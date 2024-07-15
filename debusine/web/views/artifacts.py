@@ -54,7 +54,7 @@ from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.files import (
     FileDownloadMixin,
     FileUI,
-    FileView,
+    FileWidget,
     PathMixin,
 )
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
@@ -97,7 +97,6 @@ class ArtifactView(RightbarUIView, abc.ABC):
 
 class ArtifactDetailView(
     ArtifactView,
-    FileView,
     ValidatePermissionsMixin,
     DetailViewBase[Artifact],
 ):
@@ -168,17 +167,6 @@ class ArtifactDetailView(
             )
         return file_list
 
-    def get_file_in_artifact(self) -> FileInArtifact | None:
-        """
-        Return the FileInArtifact object to display.
-
-        It returns None of this artifact has more than one file.
-        """
-        if len(self.file_list) == 1:
-            return self.file_list[0]
-        else:
-            return None
-
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
         context = super().get_context_data(**kwargs)
@@ -193,13 +181,16 @@ class ArtifactDetailView(
         context["artifact_label"] = self.object.get_label()
         context["file_list"] = self.file_list
         context["artifact_data"] = format_yaml(self.object.data)
+
+        if len(self.file_list) == 1:
+            context["file"] = FileWidget.create(self.file_list[0])
+
         return context
 
 
 class ArtifactDetailFileView(
     ValidatePermissionsMixin,
     ArtifactView,
-    FileView,
     DetailViewBase[FileInArtifact],
 ):
     """Display a file from an artifact."""
@@ -231,10 +222,6 @@ class ArtifactDetailFileView(
         """Artifact for this view."""
         return self.object.artifact
 
-    def get_file_in_artifact(self) -> FileInArtifact:
-        """Return the file to display."""
-        return self.object
-
     def get_title(self) -> str:
         """Return the page title."""
         return self.object.path
@@ -248,6 +235,12 @@ class ArtifactDetailFileView(
             ui_shortcuts.create_artifact_view(self.object.artifact)
         )
         return shortcuts
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add the file to display."""
+        context = super().get_context_data(**kwargs)
+        context["file"] = FileWidget.create(self.object)
+        return context
 
 
 class ArtifactDetailFileViewRaw(

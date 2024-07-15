@@ -13,7 +13,7 @@ import abc
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from django.template.context import BaseContext
+from django.template.context import Context
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -72,7 +72,7 @@ class Widget(abc.ABC):
     """Base class for template-renderable elements."""
 
     @abc.abstractmethod
-    def render(self, context: BaseContext) -> str:
+    def render(self, context: Context) -> str:
         """Render the element."""
 
 

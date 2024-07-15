@@ -15,11 +15,9 @@ import unittest
 from typing import ClassVar, NamedTuple, cast
 from unittest import mock
 
-from django.core.exceptions import ImproperlyConfigured
 from django.http.request import HttpHeaders
 from django.http.response import HttpResponseBase
 from django.utils.datastructures import CaseInsensitiveMapping
-from django.views.generic.base import View
 
 from rest_framework import status
 
@@ -31,21 +29,15 @@ from debusine.db.models import (
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.views import ProblemResponse
 from debusine.test.django import TestCase
+from debusine.web.views import files
 from debusine.web.views.files import (
     FileDownloadMixin,
     FileUI,
-    FileView,
-    FileViewTypes,
+    FileWidget,
     MAX_FILE_SIZE,
     PathMixin,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
-
-
-class TestableFileView(FileView, View):
-    """FileView that can be instantiated as a view."""
-
-    pass
 
 
 class FileUITests(unittest.TestCase):
@@ -58,38 +50,46 @@ class FileUITests(unittest.TestCase):
             """Define a subtest."""
 
             filename: str
-            view_type: FileViewTypes
+            widget_class: type[FileWidget]
             content_type: str
             size: int = 1024
 
         sub_tests = [
             SubTest(
-                "build.changes", FileViewTypes.TEXT, "text/plain; charset=utf-8"
-            ),
-            SubTest(
-                "file.log", FileViewTypes.TEXT, "text/plain; charset=utf-8"
-            ),
-            SubTest(
-                "file.txt", FileViewTypes.TEXT, "text/plain; charset=utf-8"
-            ),
-            SubTest(
-                "hello.build", FileViewTypes.TEXT, "text/plain; charset=utf-8"
-            ),
-            SubTest(
-                "hello.buildinfo",
-                FileViewTypes.TEXT,
+                "build.changes",
+                files.TextFileWidget,
                 "text/plain; charset=utf-8",
             ),
             SubTest(
-                "file.sources", FileViewTypes.TEXT, "text/plain; charset=utf-8"
+                "file.log", files.TextFileWidget, "text/plain; charset=utf-8"
             ),
             SubTest(
-                "readme.md", FileViewTypes.TEXT, "text/markdown; charset=utf-8"
+                "file.txt", files.TextFileWidget, "text/plain; charset=utf-8"
             ),
-            SubTest("a.out", FileViewTypes.BINARY, "application/octet-stream"),
+            SubTest(
+                "hello.build", files.TextFileWidget, "text/plain; charset=utf-8"
+            ),
+            SubTest(
+                "hello.buildinfo",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "file.sources",
+                files.TextFileWidget,
+                "text/plain; charset=utf-8",
+            ),
+            SubTest(
+                "readme.md",
+                files.TextFileWidget,
+                "text/markdown; charset=utf-8",
+            ),
+            SubTest(
+                "a.out", files.BinaryFileWidget, "application/octet-stream"
+            ),
             SubTest(
                 "big.bin",
-                FileViewTypes.TOO_BIG,
+                files.TooBigFileWidget,
                 "application/octet-stream",
                 2**32,
             ),
@@ -101,7 +101,7 @@ class FileUITests(unittest.TestCase):
                 file_in_artifact.file = File(size=sub_test.size)
                 fileui = FileUI.from_file_in_artifact(file_in_artifact)
                 self.assertEqual(fileui.content_type, sub_test.content_type)
-                self.assertEqual(fileui.view_type, sub_test.view_type)
+                self.assertEqual(fileui.widget_class, sub_test.widget_class)
 
     def test_compressed(self) -> None:
         """Test from_file_in_artifact with a compressed file."""
@@ -109,7 +109,7 @@ class FileUITests(unittest.TestCase):
         file_in_artifact.file = File(size=123)
         fileui = FileUI.from_file_in_artifact(file_in_artifact)
         self.assertEqual(fileui.content_type, "application/gzip")
-        self.assertEqual(fileui.view_type, "binary")
+        self.assertEqual(fileui.widget_class, files.BinaryFileWidget)
 
 
 class PathMixinTests(ViewTestMixin, unittest.TestCase):
@@ -343,7 +343,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             self.assertEqual(response.url, destination_url)
 
 
-class FileViewTests(ViewTestMixin, TestCase):
+class FileWidgetTests(ViewTestMixin, TestCase):
     """Test FileView."""
 
     contents: ClassVar[dict[str, bytes]]
@@ -376,58 +376,10 @@ class FileViewTests(ViewTestMixin, TestCase):
         cls.large.file.size = 2**32
         cls.large.file.save()
 
-    def get_view(
-        self, file_in_artifact: FileInArtifact | None
-    ) -> type[TestableFileView]:
-        """Get a FileView for file_in_artifact."""
-
-        class _ConcreteFileView(TestableFileView):
-            def get_file_in_artifact(self) -> FileInArtifact | None:
-                return file_in_artifact
-
-        return _ConcreteFileView
-
-    def test_abstract(self) -> None:
-        """Ensure an unspecialised class raises ImproperlyConfigured."""
-        view = FileView()
-        with self.assertRaisesRegex(
-            ImproperlyConfigured,
-            "please provide a get_file_in_artifact implementation",
-        ):
-            view.get_file_in_artifact()
-
-        with self.assertRaisesRegex(
-            ImproperlyConfigured,
-            "please provide a get_file_in_artifact implementation",
-        ):
-            view.file_in_artifact
-
-    def test_getters_fileinartifact(self) -> None:
-        """Test view getters with a FileInArtifact."""
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(self.text), request)
-        self.assertEqual(view.get_file_in_artifact(), self.text)
-        self.assertEqual(view.file_in_artifact, self.text)
-
-        file_ui = FileUI.from_file_in_artifact(self.text)
-        self.assertEqual(view.get_file_ui(), file_ui)
-        self.assertEqual(view.file_ui, file_ui)
-
-    def test_getters_none(self) -> None:
-        """Test view getters with no FileInArtifact."""
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(None), request)
-        self.assertIsNone(view.get_file_in_artifact())
-        self.assertIsNone(view.file_in_artifact)
-        self.assertIsNone(view.get_file_ui())
-        self.assertIsNone(view.file_ui)
-
     def test_context_data_text(self) -> None:
         """Test context for text files."""
         file = self.text
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(file), request)
-        context = view.get_context_data()
+        context = FileWidget.create(file).get_context_data()
 
         file_linenumbers = context.pop("file_linenumbers")
         self.assertIn("L1", file_linenumbers)
@@ -437,19 +389,15 @@ class FileViewTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context,
             {
-                "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_template": "web/_file_text.html",
             },
         )
 
     def test_context_data_dsc(self) -> None:
         """Test context for text files."""
         file = self.dsc
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(file), request)
-        context = view.get_context_data()
+        context = FileWidget.create(file).get_context_data()
 
         file_linenumbers = context.pop("file_linenumbers")
         self.assertIn("L1", file_linenumbers)
@@ -459,66 +407,44 @@ class FileViewTests(ViewTestMixin, TestCase):
         self.assertEqual(
             context,
             {
-                "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_template": "web/_file_text.html",
             },
         )
 
     def test_context_data_empty(self) -> None:
         """Test context for empty binary files."""
         file = self.empty
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(file), request)
+        context = FileWidget.create(file).get_context_data()
         self.assertEqual(
-            view.get_context_data(),
+            context,
             {
-                "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_template": "web/_file_binary.html",
             },
         )
 
     def test_context_data_binary(self) -> None:
         """Test context for binary files."""
         file = self.binary
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(file), request)
+        context = FileWidget.create(file).get_context_data()
         self.assertEqual(
-            view.get_context_data(),
+            context,
             {
-                "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_template": "web/_file_binary.html",
             },
         )
 
     def test_context_data_large(self) -> None:
         """Test context for files too large."""
         file = self.large
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(file), request)
+        context = FileWidget.create(file).get_context_data()
         self.assertEqual(
-            view.get_context_data(),
+            context,
             {
-                "view": view,
                 "file_in_artifact": file,
                 "file_ui": FileUI.from_file_in_artifact(file),
-                "file_template": "web/_file_too_big.html",
                 "file_max_size": MAX_FILE_SIZE,
-            },
-        )
-
-    def test_context_data_none(self) -> None:
-        """Test context with no file."""
-        request = self.make_request("/")
-        view = self.instantiate_view_class(self.get_view(None), request)
-        self.assertEqual(
-            view.get_context_data(),
-            {
-                "view": view,
             },
         )

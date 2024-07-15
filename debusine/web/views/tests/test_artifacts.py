@@ -481,9 +481,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
                 ui_shortcuts.create_artifact_view(self.artifact),
             ],
         )
-        self.assertEqual(
-            response.context["file_template"], "web/_file_text.html"
-        )
+        self.assertIn("file", response.context)
 
 
 class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):

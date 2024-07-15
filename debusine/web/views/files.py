@@ -15,17 +15,16 @@ import mimetypes
 import mmap
 import os.path
 from collections.abc import Generator, Iterable, Iterator
-from enum import StrEnum
 from functools import cached_property
 from pathlib import Path
 from typing import Any, IO, NamedTuple, Self, TYPE_CHECKING
 
-from django.core.exceptions import ImproperlyConfigured
 from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
+from django.template.context import Context
 from django.utils.safestring import SafeString
-from django.views.generic.base import ContextMixin, View
+from django.views.generic.base import View
 
 import pygments
 import pygments.formatters
@@ -36,6 +35,7 @@ from rest_framework import status
 from debusine.db.models import FileInArtifact
 from debusine.server.views import ProblemResponse
 from debusine.utils import parse_range_header
+from debusine.web.views.base import Widget
 
 if TYPE_CHECKING:
     HtmlFormatter = pygments.formatters.HtmlFormatter
@@ -52,21 +52,13 @@ else:
 MAX_FILE_SIZE = 2 * 1024 * 1024
 
 
-class FileViewTypes(StrEnum):
-    """Tags used to drive specialised views for files."""
-
-    TEXT = "text"
-    BINARY = "binary"
-    TOO_BIG = "too_big"
-
-
 class FileUI(NamedTuple):
     """Information about how to display a file."""
 
     #: content type to use for downloads
     content_type: str
     #: tag identifying specialised view functions to display the file
-    view_type: FileViewTypes
+    widget_class: type["FileWidget"]
     #: pygments lexer to use (default: autodetect from mimetype)
     pygments_lexer: str | None = None
 
@@ -80,19 +72,19 @@ class FileUI(NamedTuple):
         # Another thing we may want to consider is adding a content_type
         # argument to File.
         content_type: str
-        view_type: FileViewTypes
+        widget_class: type["FileWidget"]
         pygments_lexer: str | None = None
         match os.path.splitext(file.path)[1]:
             case ".buildinfo" | ".dsc" | ".changes":
                 content_type = "text/plain; charset=utf-8"
-                view_type = FileViewTypes.TEXT
+                widget_class = TextFileWidget
                 pygments_lexer = "debcontrol"
             case ".txt" | ".log" | ".build" | ".buildlog" | ".sources":
                 content_type = "text/plain; charset=utf-8"
-                view_type = FileViewTypes.TEXT
+                widget_class = TextFileWidget
             case '.md':
                 content_type = "text/markdown; charset=utf-8"
-                view_type = FileViewTypes.TEXT
+                widget_class = TextFileWidget
             case _:
                 # Logic taken from django FileResponse.set_headers
                 encoding_map = {
@@ -106,12 +98,12 @@ class FileUI(NamedTuple):
                 # uncompressing files.
                 if encoding:
                     content_type = encoding_map.get(encoding, content_type)
-                view_type = FileViewTypes.BINARY
+                widget_class = BinaryFileWidget
 
         if file.file.size > MAX_FILE_SIZE:
-            view_type = FileViewTypes.TOO_BIG
+            widget_class = TooBigFileWidget
 
-        return cls(content_type, view_type, pygments_lexer)
+        return cls(content_type, widget_class, pygments_lexer)
 
 
 class LinenoHtmlFormatter(HtmlFormatter[Any]):
@@ -141,40 +133,25 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
         )
 
 
-class FileView(ContextMixin):
-    """View mixin to handle displaying file contents."""
+class FileWidget(Widget):
+    """Widget that displays a file."""
 
-    def get_file_in_artifact(self) -> FileInArtifact | None:
-        """
-        Return the FileInArtifact object to display.
+    template_name: str
 
-        To optimize querying the FileInArtifact object, note that the view is
-        likely to access:
-        * `artifact`
-        * `artifact.workspace`
-        * `artifact.workspace.default_file_store`
-        * `file`
-        """
-        raise ImproperlyConfigured(
-            "please provide a get_file_in_artifact implementation"
-        )
+    def __init__(
+        self, file_in_artifact: FileInArtifact, file_ui: FileUI
+    ) -> None:
+        """Initialize object with a file to display."""
+        self.file_in_artifact = file_in_artifact
+        self.file_ui = file_ui or FileUI.from_file_in_artifact(file_in_artifact)
 
-    @cached_property
-    def file_in_artifact(self) -> FileInArtifact | None:
-        """Cached version of get_file_in_artifact."""
-        return self.get_file_in_artifact()
-
-    def get_file_ui(self) -> FileUI | None:
-        """Return the FileUI object to drive the display."""
-        if self.file_in_artifact:
-            return FileUI.from_file_in_artifact(self.file_in_artifact)
-        else:
-            return None
-
-    @cached_property
-    def file_ui(self) -> FileUI | None:
-        """Cached version of get_file_ui."""
-        return self.get_file_ui()
+    @classmethod
+    def create(
+        cls, file_in_artifact: FileInArtifact, file_ui: FileUI | None = None
+    ) -> "FileWidget":
+        """Create a file widget for the given file."""
+        file_ui = file_ui or FileUI.from_file_in_artifact(file_in_artifact)
+        return file_ui.widget_class(file_in_artifact, file_ui)
 
     @contextlib.contextmanager
     def _open_file(self) -> Iterator[IO[bytes]]:
@@ -184,15 +161,35 @@ class FileView(ContextMixin):
         with file_backend.get_stream(self.file_in_artifact.file) as stream:
             yield stream
 
+    def get_context_data(self) -> dict[str, Any]:
+        """Return the context for this widget."""
+        return {
+            "file_in_artifact": self.file_in_artifact,
+            "file_ui": self.file_ui,
+        }
+
+    def render(self, context: Context) -> str:
+        """Render the widget."""
+        assert context.template is not None
+        template = context.template.engine.get_template(self.template_name)
+        with context.update(self.get_context_data()):
+            return template.render(context)
+
+
+class TextFileWidget(FileWidget):
+    """Show text files."""
+
+    template_name = "web/_file_text.html"
+
     # add_context_data_* names match FileViewTypes enum options
 
-    def add_context_data_text(self, context: dict[str, Any]) -> None:
+    def get_context_data(self) -> dict[str, Any]:
         """Add context data for text files."""
+        context = super().get_context_data()
         # Generate CSS with:
         # python3 -m pygments -S github-dark -f html \
         #     > debusine/web/static/web/css/debusine-code-highlight.css
         # See https://pygments.org/styles/ for a list of styles
-        assert self.file_ui is not None
         if self.file_ui.pygments_lexer:
             lexer = pygments.lexers.get_lexer_by_name(
                 self.file_ui.pygments_lexer
@@ -215,27 +212,24 @@ class FileView(ContextMixin):
 
         context["file_linenumbers"] = SafeString(formatter.render_linenos())
         context["file_content"] = SafeString(formatted)
+        return context
 
-    def add_context_data_binary(self, context: dict[str, Any]) -> None:
-        """Add context data for binary files."""
-        pass
 
-    def add_context_data_too_big(self, context: dict[str, Any]) -> None:
+class BinaryFileWidget(FileWidget):
+    """Show binary files."""
+
+    template_name = "web/_file_binary.html"
+
+
+class TooBigFileWidget(FileWidget):
+    """Show files that are too big to be loaded."""
+
+    template_name = "web/_file_too_big.html"
+
+    def get_context_data(self) -> dict[str, Any]:
         """Add context data for files too big to display."""
+        context = super().get_context_data()
         context["file_max_size"] = MAX_FILE_SIZE
-
-    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Add context information to render a file."""
-        context = super().get_context_data(**kwargs)
-        if self.file_in_artifact is None:
-            return context
-        assert self.file_ui is not None
-        context["file_in_artifact"] = self.file_in_artifact
-        context["file_ui"] = self.file_ui
-        context["file_template"] = f"web/_file_{self.file_ui.view_type}.html"
-        func = getattr(self, f"add_context_data_{self.file_ui.view_type}", None)
-        assert func is not None
-        func(context)
         return context
 
 
