@@ -9,12 +9,18 @@
 
 """Template tag library to render Debusine UI elements."""
 
+import logging
+from datetime import datetime
+
 from django import template
+from django.conf import settings
 from django.db.models import Model
 from django.utils.html import format_html
 
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
+
+logger = logging.getLogger("debusine.web")
 
 register = template.Library()
 
@@ -33,14 +39,16 @@ def widget(context, widget: Widget) -> str:
     """Render a UI widget."""
     try:
         return widget.render(context)
-    except Exception as e:
-        # FIXME: do we show an error like this? Is there a risk of accidentally
-        # exposing sensitive information?
-        # FIXME: do we return the empty string instead?
-        # FIXME: do we log the error?
+    except Exception:
+        if settings.DEBUG:
+            raise
+        # When running in production, avoid leaking possibly sensitive error
+        # information while providing enough information for a potential bug
+        # report to locate the stack trace in the logs
+        logger.warning("widget %r failed to render", widget, exc_info=True)
         return format_html(
-            "<span class='bg-danger text-white'>{widget}"
-            " failed to render: {error}",
+            "<span class='bg-danger text-white'>{ts} UTC: {widget}"
+            " failed to render",
             widget=widget.__class__.__name__,
-            error=str(e),
+            ts=datetime.utcnow().isoformat(),
         )

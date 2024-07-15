@@ -19,7 +19,7 @@ from asgiref.sync import sync_to_async
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.test import TestCase
+from django.test import override_settings
 from django.utils import timezone
 
 try:
@@ -55,6 +55,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.signing.tasks import SigningNoop
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     BaseDynamicTaskData,
@@ -64,8 +65,7 @@ from debusine.tasks.models import (
 from debusine.tasks.noop import Noop
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
-from debusine.test import TestHelpersMixin
-from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.django import ChannelsHelpersMixin, TestCase
 from debusine.test.utils import preserve_task_registry
 
 
@@ -89,7 +89,7 @@ class WorkRequestManagerTestsTestWorkflow(
         raise NotImplementedError()
 
 
-class WorkRequestManagerTests(TestHelpersMixin, TestCase):
+class WorkRequestManagerTests(TestCase):
     """Tests for WorkRequestManager."""
 
     def test_create_workflow(self) -> None:
@@ -546,7 +546,7 @@ class WorkRequestManagerTests(TestHelpersMixin, TestCase):
         )
 
 
-class WorkRequestTests(TestHelpersMixin, TestCase):
+class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
 
     user: ClassVar[User]
@@ -1512,6 +1512,21 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(wr.get_label(), "noop")
 
+    def test_get_label_from_bad_task_data(self):
+        """Test getting label from inconsistent task data."""
+        wr = WorkRequest(
+            pk=42, task_type=TaskTypes.WORKER, task_name="sbuild", task_data={}
+        )
+
+        with override_settings(DEBUG=True):
+            with self.assertRaises(TaskConfigError):
+                wr.get_label()
+
+        with override_settings(DEBUG=False):
+            with self.assertLogs("debusine.db.models.work_requests") as log:
+                self.assertEqual(wr.get_label(), "sbuild")
+        self.assertIn("task 42 has invalid data", log.output[0].split("\n")[0])
+
     def test_get_label_from_data_reuse_model(self):
         """Test getting label reusing the model instance."""
         wr = WorkRequest(
@@ -1523,7 +1538,7 @@ class WorkRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(wr.get_label(task), "noop")
 
 
-class WorkRequestWorkerTests(ChannelsHelpersMixin, TestHelpersMixin, TestCase):
+class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""
 
     def setUp(self):

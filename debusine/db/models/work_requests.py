@@ -14,6 +14,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
 
+from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
 from django.db.models import (
@@ -1221,8 +1222,14 @@ class WorkRequest(models.Model):
 
         Optionally reuse an already instantiated task.
         """
-        if task is None:
-            task = self.get_task()
+        try:
+            if task is None:
+                task = self.get_task()
+        except TaskConfigError:
+            if settings.DEBUG:
+                raise
+            logger.warning("task %s has invalid data", self, exc_info=True)
+            return self.task_name
         return task.get_label()
 
 
