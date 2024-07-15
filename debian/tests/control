@@ -99,4 +99,4 @@ Depends:
  redis-server,
  ssl-cert,
  sudo,
-Restrictions: allow-stderr, needs-root
+Restrictions: allow-stderr, needs-root, isolation-container
