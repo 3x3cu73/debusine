@@ -29,6 +29,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    StrMaxLength255,
 )
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
@@ -260,7 +261,11 @@ class ExternalTaskHelperMixin(
                 {
                     "system.tar.xz": FileResponse(
                         size=4001,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -299,7 +304,11 @@ class ExternalTaskHelperMixin(
                 {
                     "image.qcow2": FileResponse(
                         size=4001,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -333,7 +342,11 @@ class ExternalTaskHelperMixin(
                 {
                     "foo_1.0-1.dsc": FileResponse(
                         size=10,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -368,7 +381,11 @@ class ExternalTaskHelperMixin(
                 {
                     "foo_1.0-1_all.deb": FileResponse(
                         size=10,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
