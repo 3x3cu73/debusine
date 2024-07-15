@@ -53,6 +53,7 @@ from debusine.client.models import (
     RelationResponse,
     RelationsResponse,
     RemoteArtifact,
+    StrMaxLength255,
     WorkRequestRequest,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
@@ -833,7 +834,10 @@ class DebusineTests(TestCase):
                     "system.tar.xz": FileResponse(
                         size=len(contents),
                         checksums={
-                            "sha256": hashlib.sha256(contents).hexdigest()
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255,
+                                hashlib.sha256(contents).hexdigest(),
+                            )
                         },
                         type="file",
                         url=pydantic.parse_obj_as(

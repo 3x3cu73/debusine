@@ -26,6 +26,7 @@ from debusine.client.models import (
     RelationCreateRequest,
     RelationResponse,
     RelationsResponse,
+    StrMaxLength255,
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
@@ -50,50 +51,57 @@ class WorkRequestTests(TestCase):
 class FileTests(TestCase):
     """Tests for the FileRequest."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up testing objects."""
         self.size = 10
         self.checksums = {
-            "sha256": "bf2cb58a68f684d95a3b78ef8f661c"
-            "9a4e5b09e82cc8f9cc88cce90528caeb27"
+            "sha256": pydantic.parse_obj_as(
+                StrMaxLength255,
+                "bf2cb58a68f684d95a3b78ef8f661c"
+                "9a4e5b09e82cc8f9cc88cce90528caeb27",
+            )
         }
-        self.file_type = "file"
 
         self.file = FileRequest(
-            size=self.size, checksums=self.checksums, type=self.file_type
+            size=self.size, checksums=self.checksums, type="file"
         )
 
-    def test_fields(self):
+    def test_fields(self) -> None:
         """Assert expected fields."""
         self.assertEqual(self.file.size, 10)
         self.assertEqual(self.file.checksums, self.checksums)
-        self.assertEqual(self.file.type, self.file_type)
+        self.assertEqual(self.file.type, "file")
 
-    def test_size_positive_integer(self):
+    def test_size_positive_integer(self) -> None:
         """Assert size cannot be negative."""
-        with self.assertRaises(pydantic.ValidationError):
-            FileRequest(
-                size=-10, checksums=self.checksums, file_type=self.file_type
-            )
+        with self.assertRaisesRegex(
+            pydantic.ValidationError,
+            r"ensure this value is greater than or equal to 0",
+        ):
+            FileRequest(size=-10, checksums=self.checksums, type="file")
 
-    def test_size_zero_is_valid(self):
+    def test_size_zero_is_valid(self) -> None:
         """Assert size can be zero."""
-        FileRequest(size=0, checksums=self.checksums, type=self.file_type)
+        FileRequest(size=0, checksums=self.checksums, type="file")
 
-    def test_file_type_only_file(self):
+    def test_file_type_only_file(self) -> None:
         """Assert file_type cannot be "link" (only "file")."""
-        with self.assertRaises(pydantic.ValidationError):
+        with self.assertRaisesRegex(
+            pydantic.ValidationError, r"permitted: 'file'.*given=link"
+        ):
             FileRequest(
-                size=self.size, checksums=self.checksums, file_type="link"
+                size=self.size,
+                checksums=self.checksums,
+                type="link",  # type: ignore[arg-type]
             )
 
-    def test_checksum_not_bigger_than_255(self):
+    def test_checksum_not_bigger_than_255(self) -> None:
         """Assert checksums cannot be longer than 255."""
-        checksums = {"sha256": "a" * 256}
-        with self.assertRaises(pydantic.ValidationError):
-            FileRequest(
-                size=self.size, checksums=checksums, file_type=self.file_type
-            )
+        checksums = {"sha256": StrMaxLength255("a" * 256)}
+        with self.assertRaisesRegex(
+            pydantic.ValidationError, r"max_length.*255"
+        ):
+            FileRequest(size=self.size, checksums=checksums, type="file")
 
 
 class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
