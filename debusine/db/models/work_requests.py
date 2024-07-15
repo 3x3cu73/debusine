@@ -199,7 +199,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 category=CollectionCategory.WORKFLOW_INTERNAL,
                 workspace=work_request.workspace,
                 retains_artifacts=Collection.RetainsArtifacts.WORKFLOW,
-                workflow=work_request,
             )
             work_request.save()
 
@@ -472,8 +471,12 @@ class WorkRequest(models.Model):
     event_reactions_json = JSONField(
         default=dict, blank=True, db_column="event_reactions"
     )
-    internal_collection = models.ForeignKey(
-        "Collection", null=True, blank=True, on_delete=models.PROTECT
+    internal_collection = models.OneToOneField(
+        "Collection",
+        related_name="workflow",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
     )
     expiration_delay = models.DurationField(blank=True, null=True)
     supersedes = models.OneToOneField(
