@@ -16,6 +16,8 @@ import logging
 import signal
 import socket
 import threading
+from collections.abc import Awaitable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 from unittest import mock
@@ -28,6 +30,8 @@ from aiohttp.web_exceptions import (
     HTTPForbidden,
     HTTPInternalServerError,
 )
+
+from multidict import CIMultiDict, CIMultiDictProxy
 
 import tenacity
 
@@ -73,20 +77,20 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
         self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Cleanup after executing a test."""
         super().tearDown()
         # Restore signal handlers. Cli.execute() changes them
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    async def tearDownAsync(self):
+    async def tearDownAsync(self) -> None:
         """Asynchronous cleanup."""
         await super().tearDownAsync()
         if self.worker:
             await self.worker.close()
 
-    def setup_valid_token(self):
+    def setup_valid_token(self) -> None:
         """Set a valid token in the test server and client configuration."""
         token = '6c931875627131b5135b7de3371c44'
         self.server_config.registered_token = token
@@ -94,17 +98,17 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     def setup_worker(
         self,
-        config=None,
+        config: ConfigHandler | None = None,
         *,
-        connect=False,
-        log_file=None,
-        log_level=None,
+        connect: bool = False,
+        log_file: str | None = None,
+        log_level: str | None = None,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
-        assert_raise_try_again_called=False,
-        disable_endless_retry=True,
-    ):
+        assert_raise_try_again_called: bool = False,
+        disable_endless_retry: bool = True,
+    ) -> None:
         """Set a new worker to self.worker (with config or self.config)."""
         if config is None:
             config = self.config
@@ -132,7 +136,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         if assert_raise_try_again_called:
             raise_try_again_mock.assert_called()
 
-    def patch_http_method(self, http_method: str, **kwargs):
+    def patch_http_method(self, http_method: str, **kwargs: Any) -> MagicMock:
         """Patch a specific HTTP method of Worker's HTTP Client."""
         # setup_worker must be called first.
         assert self.worker is not None
@@ -146,7 +150,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def patch_worker(self, attribute, **kwargs):
+    def patch_worker(self, attribute, **kwargs) -> mock.AsyncMock:
         """Patch an attribute of the worker object."""
         patcher = mock.patch.object(self.worker, attribute, autospec=True)
         mocked = patcher.start()
@@ -156,12 +160,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         return mocked
 
     @staticmethod
-    def async_run(coroutine):
+    def async_run(coroutine: Awaitable[Any]) -> None:
         """Run coroutine in an event loop."""
         loop = asyncio.get_event_loop()
         loop.run_until_complete(coroutine)
 
-    def patch_config_handler(self):
+    def patch_config_handler(self) -> MagicMock:
         """
         Patch ConfigHandler class.
 
@@ -175,24 +179,24 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         return config_handler_mocked
 
-    def test_worker_init(self):
+    def test_worker_init(self) -> None:
         """Init without any keyword."""
         mocked_config_handler = self.patch_config_handler()
 
-        worker = Worker(log_file='/dev/null', log_level=logging.WARNING)
+        worker = Worker(log_file="/dev/null", log_level="WARNING")
 
         # Worker() created a ConfigHandler default object and set it
         # to Worker._config
         self.assertIsNotNone(worker._config)
         mocked_config_handler.assert_called_once_with()
 
-    def test_worker_init_signing(self):
+    def test_worker_init_signing(self) -> None:
         """Signing workers use different dirs and require an HTTPS api-url."""
         mocked_config_handler = self.patch_config_handler()
 
         worker = Worker(
             log_file="/dev/null",
-            log_level=logging.WARNING,
+            log_level="WARNING",
             worker_type=WorkerType.SIGNING,
         )
 
@@ -205,13 +209,14 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             require_https=True,
         )
 
-    def test_worker_init_use_config_handler(self):
+    def test_worker_init_use_config_handler(self) -> None:
         """worker.set_config_handler() sets the ConfigHandler."""
-        self.setup_worker(log_file='/dev/null', log_level=logging.WARNING)
+        self.setup_worker(log_file="/dev/null", log_level="WARNING")
+        assert self.worker is not None
 
         self.assertIs(self.worker._config, self.config)
 
-    def test_registration_success(self):
+    def test_registration_success(self) -> None:
         """
         Worker client registers successfully.
 
@@ -243,7 +248,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             },
         )
 
-    def test_registration_failure(self):
+    def test_registration_failure(self) -> None:
         """
         Worker client registration failure.
 
@@ -258,17 +263,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         self.setup_worker()
+        assert self.worker is not None
         with (
             self.assertLogsContains(log_message),
             self.assertRaisesSystemExit(3),
         ):
             self.async_run(self.worker.connect())
 
-    def test_connection_success(self):
+    def test_connection_success(self) -> None:
         """Worker client connects successfully."""
         self.setup_valid_token()
 
         self.setup_worker(connect=True)
+        assert self.server_latest_request is not None
         self.assertEqual(
             self.server_latest_request.path, '/api/ws/1.0/worker/connect/'
         )
@@ -284,7 +291,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         return mocked
 
-    def test_connection_failure(self):
+    def test_connection_failure(self) -> None:
         """Worker client cannot connect: invalid token."""
         self.registered_token = 'f924ba0099588bf6'
 
@@ -292,15 +299,17 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker(connect=True, assert_raise_try_again_called=True)
 
+        assert self.server_latest_request is not None
         self.assertEqual(
             self.server_latest_request.path, '/api/ws/1.0/worker/connect/'
         )
         self.assertFalse(self.server_latest_request.is_authenticated)
 
-    async def test_connection_reset_error(self):
+    async def test_connection_reset_error(self) -> None:
         """Worker client handles ConnectionResetError exception."""
         self.setup_valid_token()
         self.setup_worker()
+        assert self.worker is not None
 
         self.patch_worker("_process_message", side_effect=ConnectionResetError)
         mock_wait_before_reconnect = self.patch_worker(
@@ -326,14 +335,17 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # and exception because side_effect=[None]
         self.assertEqual(mock_wait_before_reconnect.call_count, 2)
 
-    async def test_connection_read_error(self):
+    async def test_connection_read_error(self) -> None:
         """Worker cannot read data from the server (low level disconnection)."""
         self.setup_worker()
+        assert self.worker is not None
         mock_post = self.patch_http_method(
             "post",
             side_effect=aiohttp.client_exceptions.ClientResponseError(
-                RequestInfo(URL('https://test.com'), '', {}),
-                aiohttp.ClientResponse,
+                RequestInfo(
+                    URL('https://test.com'), '', CIMultiDictProxy(CIMultiDict())
+                ),
+                (),
             ),
         )
         log_message = (
@@ -348,9 +360,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(mock_post.called)
 
-    async def test_client_connector_error(self):
+    async def test_client_connector_error(self) -> None:
         """Worker cannot connect to the server: server unreachable."""
         self.setup_worker()
+        assert self.worker is not None
         connection_key = mock.create_autospec(
             spec=aiohttp.client_exceptions.ConnectionKey
         )
@@ -369,7 +382,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(mock_post.called)
 
-    def test_connection_rejected(self):
+    def test_connection_rejected(self) -> None:
         """Worker tries to connect, server returns 500."""
         self.server_config.register_response_status_code = (
             HTTPInternalServerError.status_code
@@ -380,6 +393,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         self.setup_worker()
+        assert self.worker is not None
 
         with (
             self.assertLogsContains(log_message),
@@ -387,7 +401,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ):
             self.async_run(self.worker.connect())
 
-    async def test_connection_error_connection_refused(self):
+    async def test_connection_error_connection_refused(self) -> None:
         """Worker client cannot connect: connection refused."""
         # Because the token exists the worker will try to connect
         # instead of to register
@@ -396,6 +410,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         await self.server.close()
 
         self.setup_worker()
+        assert self.worker is not None
         mocked_sleep = self.patch_worker(
             "_asyncio_sleep", side_effect=[None, None]
         )
@@ -417,7 +432,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # and exception because mocked_sleep.side_effect=[None, None]
         self.assertEqual(mocked_sleep.call_count, 3)
 
-    async def test_do_wait_for_messages_raise_value_error(self):
+    async def test_do_wait_for_messages_raise_value_error(self) -> None:
         """Exception ValueError is raised (not retried via tenacity)."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -425,6 +440,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ]
 
         self.setup_worker()
+        assert self.worker is not None
 
         exception = ValueError
         self.patch_worker("_process_message", side_effect=exception)
@@ -432,7 +448,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertRaises(exception):
             await self.worker.connect()
 
-    async def test_connection_error_token_disabled_try_again(self):
+    async def test_connection_error_token_disabled_try_again(self) -> None:
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -443,6 +459,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertIsNone(self.server_latest_request)
 
         self.setup_worker()
+        assert self.worker is not None
         mocked_method = self.patch_worker(
             '_asyncio_sleep', side_effect=[None, None]
         )
@@ -470,7 +487,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(token_is_disabled_found)
 
-    async def test_process_message_dynamic_metadata_request(self):
+    async def test_process_message_dynamic_metadata_request(self) -> None:
         """Worker receives a request to send the dynamic metadata."""
         executors_metadata = {"executor:unshare:available": True}
         tasks_metadata = {
@@ -503,6 +520,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertIsNone(self.server_latest_request)
 
         self.setup_worker()
+        assert self.worker is not None
         await self.worker.connect()
 
         # The server sends a 'request_dynamic_metadata' and the worker
@@ -510,6 +528,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # analyze_worker_all_executors, and
         # BaseTask.analyze_worker_all_tasks
 
+        assert self.server_latest_request is not None
         self.assertEqual(
             self.server_latest_request.path, '/api/1.0/worker/dynamic-metadata/'
         )
@@ -525,7 +544,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             },
         )
 
-    async def test_process_message_dynamic_metadata_request_signing(self):
+    async def test_process_message_dynamic_metadata_request_signing(
+        self,
+    ) -> None:
         """Signing workers send the correct worker type in dynamic metadata."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -534,6 +555,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertIsNone(self.server_latest_request)
 
         self.setup_worker(worker_type=WorkerType.SIGNING)
+        assert self.worker is not None
         with (
             mock.patch(
                 "debusine.worker._worker.analyze_worker_all_executors",
@@ -546,6 +568,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ):
             await self.worker.connect()
 
+        assert self.server_latest_request is not None
         self.assertEqual(
             self.server_latest_request.path, "/api/1.0/worker/dynamic-metadata/"
         )
@@ -557,7 +580,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             },
         )
 
-    def assert_request_done_times(self, method, path, times):
+    def assert_request_done_times(
+        self, method: str, path: str, times: int
+    ) -> None:
         """Assert that request method regexp_path has been done times."""
         count = 0
         for request in self.server_requests:
@@ -570,12 +595,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self,
         task_type: TaskTypes,
         task_name: str,
-        execute_result,
-        json_result,
+        execute_result: bool,
+        json_result: str,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
-    ):
+    ) -> None:
         """Worker fetches the task and validates submitted JSON."""
         task_class = BaseTask.class_from_name(task_type, task_name)
 
@@ -635,19 +660,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             work_request_completed_mocked.mock_calls[0][1][1], json_result
         )
 
-    async def test_task_is_received_executed_submit_success(self):
+    async def test_task_is_received_executed_submit_success(self) -> None:
         """Receive a task, execute it and submit success completion."""
         await self.receive_task_submit_result(
             TaskTypes.WORKER, "sbuild", True, "success"
         )
 
-    async def test_task_is_received_executed_submit_failure(self):
+    async def test_task_is_received_executed_submit_failure(self) -> None:
         """Receive a task, executes it (failure) and submits failure."""
         await self.receive_task_submit_result(
             TaskTypes.WORKER, "sbuild", False, "failure"
         )
 
-    async def test_print_no_work_request_available(self):
+    async def test_print_no_work_request_available(self) -> None:
         """Worker logs 'No work request available'."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -658,18 +683,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         self.setup_worker()
+        assert self.worker is not None
 
         log_message = 'No work request available'
 
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             await self.worker.connect()
 
-    async def test_log_work_request_ignored_already_running(self):
+    async def test_log_work_request_ignored_already_running(self) -> None:
         """Worker receive two Work Request available, fetches only one."""
         lock = threading.Lock()
         lock.acquire()
 
-        def wait(sbuild_self):  # noqa: U100
+        def wait(sbuild_self) -> None:  # noqa: U100
             lock.acquire()
             lock.release()
 
@@ -697,6 +723,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ]
 
         self.setup_worker()
+        assert self.worker is not None
         self.patch_worker("_asyncio_sleep")
         mocked_lock = self.patch_worker("_task_lock")
         mocked_lock.acquire.side_effect = [True] + [False] * 61
@@ -726,7 +753,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         while self.worker._task_exec_future is not None:
             await asyncio.sleep(0)
 
-    async def test_log_work_request_cannot_report_exit(self):
+    async def test_log_work_request_cannot_report_exit(self) -> None:
         """Worker can't report to the server, exits."""
         # Can't catch SystemExit from main thread in async tests
         patcher = mock.patch(
@@ -753,6 +780,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         ]
 
         self.setup_worker()
+        assert self.worker is not None
 
         work_request_completed_mocked = (
             self.patch_debusine_work_request_completed_update()
@@ -766,8 +794,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             patched_exit_thread.assert_called()
 
     async def assert_invalid_get_next_for_worker_logging(
-        self, get_next_for_worker
-    ):
+        self, get_next_for_worker: ServerConfig.GetNextForWorkerResponse
+    ) -> None:
         """Assert log_message is logged for get_next_for_worker response."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -776,19 +804,22 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.server_config.get_next_for_worker = get_next_for_worker
 
         self.setup_worker()
+        assert self.worker is not None
 
         with self.assertLogsContains(
             "Invalid WorkRequest received from", level=logging.WARNING
         ):
             await self.worker.connect()
 
-    async def test_request_work_request_invalid_work_request_response(self):
+    async def test_request_work_request_invalid_work_request_response(
+        self,
+    ) -> None:
         """Worker logs 'Invalid content of...'."""
         await self.assert_invalid_get_next_for_worker_logging(
             ServerConfig.GetNextForWorkerResponse.INVALID_WORK_REQUEST
         )
 
-    async def test_request_work_request_invalid_json_response(self):
+    async def test_request_work_request_invalid_json_response(self) -> None:
         """Worker logs 'Invalid JSON response...'."""
         await self.assert_invalid_get_next_for_worker_logging(
             ServerConfig.GetNextForWorkerResponse.INVALID_JSON
@@ -796,11 +827,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
     async def assert_execute_work_request_send_and_log_error(
         self,
-        error_msg,
+        error_msg: str,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
-    ):
+    ) -> None:
         """Assert error is sent to the server and logged."""
         self.setup_valid_token()
         self.server_config.connect_response_bodies = [
@@ -832,7 +863,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
         self.assertEqual(work_request_completed_mocked.call_args[0][1], "error")
 
-    async def test_task_configure_error_submit_error(self):
+    async def test_task_configure_error_submit_error(self) -> None:
         """Sbuild.configure fails, Worker submits error."""
         patcher = mock.patch.object(Sbuild, '_configure', autospec=True)
         mocked_configure = patcher.start()
@@ -843,7 +874,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error configure: Invalid schema'
         )
 
-    async def test_server_task_on_external_worker(self):
+    async def test_server_task_on_external_worker(self) -> None:
         """An external worker refuses to run a server task."""
 
         class ServerTestData(task_models.BaseTaskData):
@@ -859,7 +890,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.addCleanup(
@@ -870,12 +901,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             id=52,
             task_type="Server",
             task_name="servertest",
-            created_at="2022-01-05T11:14:22.242178Z",
+            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
             worker=58,
             task_data={},
+            dynamic_task_data={},
             priority_base=0,
             priority_adjustment=0,
             status="running",
@@ -891,7 +923,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             "Task: servertest is of type Server, not Worker"
         )
 
-    async def test_signing_task_on_external_worker(self):
+    async def test_signing_task_on_external_worker(self) -> None:
         """An external worker refuses to run a signing task."""
 
         class SigningTestData(task_models.BaseTaskData):
@@ -915,12 +947,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             id=52,
             task_type="Signing",
             task_name="signingtest",
-            created_at="2022-01-05T11:14:22.242178Z",
+            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
             worker=58,
             task_data={},
+            dynamic_task_data={},
             priority_base=0,
             priority_adjustment=0,
             status="running",
@@ -936,18 +969,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             "Task: signingtest is of type Signing, not Worker"
         )
 
-    async def test_worker_task_on_signing_worker(self):
+    async def test_worker_task_on_signing_worker(self) -> None:
         """A signing worker refuses to run a worker task."""
         next_work_request = WorkRequestResponse(
             id=52,
             task_type="Worker",
             task_name="noop",
-            created_at="2022-01-05T11:14:22.242178Z",
+            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
             worker=58,
             task_data={},
+            dynamic_task_data={},
             priority_base=0,
             priority_adjustment=0,
             status="running",
@@ -964,7 +998,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             worker_type=WorkerType.SIGNING,
         )
 
-    async def test_signing_task_on_signing_worker(self):
+    async def test_signing_task_on_signing_worker(self) -> None:
         """A signing worker can run a signing task."""
 
         class SigningTestData(task_models.BaseTaskData):
@@ -988,12 +1022,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             id=52,
             task_type="Signing",
             task_name="signingtest",
-            created_at="2022-01-05T11:14:22.242178Z",
+            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
             worker=58,
             task_data={},
+            dynamic_task_data={},
             priority_base=0,
             priority_adjustment=0,
             status="running",
@@ -1013,18 +1048,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             worker_type=WorkerType.SIGNING,
         )
 
-    async def test_unknown_task_name(self):
+    async def test_unknown_task_name(self) -> None:
         """A worker refuses to run a task with an unknown name."""
         next_work_request = WorkRequestResponse(
             id=52,
             task_type="Worker",
             task_name="nonexistent",
-            created_at="2022-01-05T11:14:22.242178Z",
+            created_at=datetime.fromisoformat("2022-01-05T11:14:22.242178Z"),
             started_at=None,
             completed_at=None,
             duration=None,
             worker=58,
             task_data={},
+            dynamic_task_data={},
             priority_base=0,
             priority_adjustment=0,
             status="running",
@@ -1055,7 +1091,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    async def test_task_execution_error_submit_error(self):
+    async def test_task_execution_error_submit_error(self) -> None:
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
@@ -1066,20 +1102,22 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             'Task: sbuild Error execute: No suitable schroot'
         )
 
-    async def test_process_message_invalid_msg(self):
+    async def test_process_message_invalid_msg(self) -> None:
         """Worker._process_message returns False."""
         msg = WSMessage(WSMsgType.TEXT, '{"text": "something"}', None)
 
-        TestTaskMixin, self.setup_worker()
+        self.setup_worker()
+        assert self.worker is not None
 
         message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    async def test_process_message_txt_without_msg_key(self):
+    async def test_process_message_txt_without_msg_key(self) -> None:
         """Worker._process_message returns False (no msg text)."""
         msg = WSMessage(WSMsgType.TEXT, '{"foo": "bar"}', None)
         self.setup_worker()
+        assert self.worker is not None
 
         log_message = "Disconnected. Reason: 'unknown'"
 
@@ -1088,7 +1126,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    async def test_process_message_raise_token_disabled_error_disabled(self):
+    async def test_process_message_raise_token_disabled_error_disabled(
+        self,
+    ) -> None:
         """Worker._process_message logs reason of worker's not connection."""
         msg = WSMessage(
             WSMsgType.TEXT,
@@ -1096,13 +1136,16 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             None,
         )
         self.setup_worker()
+        assert self.worker is not None
 
         with self.assertRaises(TokenDisabledError) as exc:
             await self.worker._process_message(msg)
 
         self.assertEqual(str(exc.exception), "Disabled token")
 
-    async def test_process_message_raise_token_disabled_error_unknown(self):
+    async def test_process_message_raise_token_disabled_error_unknown(
+        self,
+    ) -> None:
         """Worker._process_message logs reason of worker's, exc is 'Unknown'."""
         msg = WSMessage(
             WSMsgType.TEXT,
@@ -1110,13 +1153,16 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             None,
         )
         self.setup_worker()
+        assert self.worker is not None
 
         with self.assertRaises(TokenDisabledError) as exc:
             await self.worker._process_message(msg)
 
         self.assertEqual(str(exc.exception), "Unknown")
 
-    async def test_process_message_unknown_reason_code_is_logged_ignored(self):
+    async def test_process_message_unknown_reason_code_is_logged_ignored(
+        self,
+    ) -> None:
         """Worker logs and returns False for msg with an unknown reason_code."""
         msg = WSMessage(
             WSMsgType.TEXT,
@@ -1126,26 +1172,29 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         self.setup_worker()
+        assert self.worker is not None
 
         with self.assertLogsContains('SOMETHING_NOT_IMPLEMENTED'):
             processed = await self.worker._process_message(msg)
 
         self.assertFalse(processed)
 
-    async def test_process_message_non_text_type(self):
+    async def test_process_message_non_text_type(self) -> None:
         """Worker._process_message returns False for non-text type."""
         msg = WSMessage(WSMsgType.PING, None, None)
         self.setup_worker()
+        assert self.worker is not None
 
         message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    async def test_process_message_invalid_msg_type(self):
+    async def test_process_message_invalid_msg_type(self) -> None:
         """Worker._process_message return False for an invalid message type."""
         msg = 'Something not an instance of WMessage'
 
         self.setup_worker()
+        assert self.worker is not None
 
         log_message = (
             "Worker._process_message: unexpected type: <class 'str'> is not an "
@@ -1156,17 +1205,18 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    async def test_process_message_invalid_json(self):
+    async def test_process_message_invalid_json(self) -> None:
         """Worker._process_message return False if the JSON is invalid."""
         msg = WSMessage(WSMsgType.TEXT, '{[', None)
 
         self.setup_worker()
+        assert self.worker is not None
 
         message_processed = await self.worker._process_message(msg)
 
         self.assertFalse(message_processed)
 
-    def patch_config_handler_fail(self, config_handler):
+    def patch_config_handler_fail(self, config_handler) -> MagicMock:
         """
         Patch ConfigHandler._fail and returns mock.
 
@@ -1179,7 +1229,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         return fail_mocked
 
-    async def test_invalid_configuration_missing_debusine_url(self):
+    async def test_invalid_configuration_missing_debusine_url(self) -> None:
         """Worker() raises an exception: api_url is not in [General]."""
         config_temp_directory = self.create_temp_config_directory(
             {'General': {}}
@@ -1199,7 +1249,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
-    async def test_invalid_configuration_missing_general_section(self):
+    async def test_invalid_configuration_missing_general_section(self) -> None:
         """Worker() raises an exception: [General] section is not available."""
         config_temp_directory = self.create_temp_config_directory({})
         config = ConfigHandler(directories=[config_temp_directory])
@@ -1216,7 +1266,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
-    async def test_invalid_configuration_api_url_not_https(self):
+    async def test_invalid_configuration_api_url_not_https(self) -> None:
         """A worker configured to require an HTTPS api-url fails with HTTP."""
         config_temp_directory = self.create_temp_config_directory(
             {"General": {"api-url": "http://example.org/"}}
@@ -1237,7 +1287,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called_with(log_message)
 
-    async def test_valid_configuration_api_url_https(self):
+    async def test_valid_configuration_api_url_https(self) -> None:
         """A worker configured to require an HTTPS api-url accepts HTTPS."""
         config_temp_directory = self.create_temp_config_directory(
             {"General": {"api-url": "https://example.org/"}}
@@ -1248,16 +1298,19 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.setup_worker(config)
 
-    def assert_functools_partial_equal(self, partial1, partial2):
+    def assert_functools_partial_equal(
+        self, partial1: functools.partial[Any], partial2: functools.partial[Any]
+    ) -> None:
         """Assert two functools.partials are semantically equal."""
         # functools.partial does not implement __eq__
         self.assertEqual(partial1.func, partial2.func)
         self.assertEqual(partial1.args, partial2.args)
         self.assertEqual(partial1.keywords, partial2.keywords)
 
-    async def test_main_calls_connect(self):
+    async def test_main_calls_connect(self) -> None:
         """Ensure worker.main() calls worker.connect()."""
         self.setup_worker()
+        assert self.worker is not None
         mock_connect = self.patch_worker("connect")
 
         patcher = mock.patch.object(
@@ -1290,7 +1343,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         mock_connect.assert_awaited()
 
-    async def test_create_task_signal_int_term_handler(self):
+    async def test_create_task_signal_int_term_handler(self) -> None:
         """
         Test Task returned from Worker._create_task_signal_int_term_handler.
 
@@ -1303,6 +1356,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         possible but only if accessing Task._coro private method.
         """
         self.setup_worker()
+        assert self.worker is not None
 
         test_signals = [signal.SIGINT, signal.SIGTERM]
 
@@ -1324,7 +1378,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         argv_setup: dict[str, Any],
         config_setup: dict[str, Any],
         expected: dict[str, Any],
-    ):
+    ) -> None:
         """
         Assert logging setup for argv_setup and config_setup.
 
@@ -1364,14 +1418,14 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(called_args['filename'], expected['filename'])
         self.assertEqual(called_args['level'], expected['level'])
 
-    def test_setup_logging_no_logging_configuration(self):
+    def test_setup_logging_no_logging_configuration(self) -> None:
         """Logging system: no explicit setup: use Worker.DEFAULT_LOG_LEVEL."""
         argv_setup = {'log_file': None, 'log_level': None}
         config_setup = {'log-file': None, 'log-level': None}
         expected = {'filename': None, 'level': Worker.DEFAULT_LOG_LEVEL}
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
-    def test_setup_logging_from_constructor(self):
+    def test_setup_logging_from_constructor(self) -> None:
         """Logging system: use settings from the Worker constructor."""
         log_file = '/var/log/debusine.log'
         argv_setup = {'log_file': log_file, 'log_level': logging.DEBUG}
@@ -1380,7 +1434,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
-    def test_setup_logging_from_config(self):
+    def test_setup_logging_from_config(self) -> None:
         """Logging system: use settings from the configuration file."""
         log_file = '/var/log/debusine.log'
         argv_setup = {'log_file': None, 'log_level': None}
@@ -1388,7 +1442,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         expected = {'filename': log_file, 'level': logging.DEBUG}
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
-    def test_setup_logging_worker_constructor_overwrites_config(self):
+    def test_setup_logging_worker_constructor_overwrites_config(self) -> None:
         """Logging system: use settings from the Worker constructor."""
         log_file = '/var/log/debusine.log'
         argv_setup = {'log_file': log_file, 'log_level': logging.DEBUG}
@@ -1397,7 +1451,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assert_logging_setup(argv_setup, config_setup, expected)
 
-    def test_setup_logging_cannot_open_log_file(self):
+    def test_setup_logging_cannot_open_log_file(self) -> None:
         """Worker raises SystemExit if the log-file cannot be opened."""
         patched = mock.patch('debusine.worker.Worker._fail', autospec=True)
 
@@ -1410,16 +1464,17 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         fail_mocked.assert_called()
 
-    def test_log_forced_exit(self):
+    def test_log_forced_exit(self) -> None:
         """log_forced_exit logs the event."""
         self.setup_worker()
+        assert self.worker is not None
 
         with self.assertLogsContains(
             "Terminated with signal SIGINT", level=logging.INFO
         ):
             self.worker.log_forced_exit(signal.SIGINT)
 
-    async def test_asyncio_sleep(self):
+    async def test_asyncio_sleep(self) -> None:
         """Worker._asyncio_sleep calls asyncio.sleep."""
         patched = mock.patch('asyncio.sleep', autospec=True)
         mocked = patched.start()
@@ -1429,9 +1484,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         mocked.assert_called_with(1.5)
 
-    async def test_send_task_result_do_not_send_aborted_task(self):
+    async def test_send_task_result_do_not_send_aborted_task(self) -> None:
         """Assert that _send_task_result does not send the result (aborted)."""
         self.setup_worker()
+        assert self.worker is not None
 
         work_request_completed_update = (
             self.patch_debusine_work_request_completed_update()
@@ -1448,11 +1504,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         work_request_completed_update.assert_not_called()
 
-    async def test_signal_int_term_handler(self):
+    async def test_signal_int_term_handler(self) -> None:
         """Test signal handler logs "Terminated..." and closes the session."""
         self.setup_worker()
+        assert self.worker is not None
 
         await self.worker.connect()
+        assert self.worker._aiohttp_client_session is not None
 
         self.assertFalse(self.worker._aiohttp_client_session.closed)
 
@@ -1461,9 +1519,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.worker._aiohttp_client_session.closed)
 
-    async def test_signal_int_term_handler_cancels_task(self):
+    async def test_signal_int_term_handler_cancels_task(self) -> None:
         """Test signal handler aborts() the task."""
         self.setup_worker()
+        assert self.worker is not None
         self.worker._task_running = Noop({"result": False})
 
         self.assertFalse(self.worker._task_running.aborted)
@@ -1473,11 +1532,13 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertTrue(self.worker._task_running.aborted)
 
-    async def test_setup_signal_int_term_handler(self):
+    async def test_setup_signal_int_term_handler(self) -> None:
         """Test that SIGINT/SIGTERM setup is done in Worker.main()."""
         self.setup_worker()
+        assert self.worker is not None
 
         self.worker._set_main_event_loop()
+        assert self.worker._main_event_loop is not None
 
         self.assertFalse(
             self.worker._main_event_loop.remove_signal_handler(signal.SIGINT)
@@ -1495,15 +1556,17 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.worker._main_event_loop.remove_signal_handler(signal.SIGTERM)
         )
 
-    def test_raise_try_again(self):
+    def test_raise_try_again(self) -> None:
         """Assert Worker._raise_try_again() raise tenacity.TryAgain()."""
         self.setup_worker(disable_endless_retry=False)
+        assert self.worker is not None
 
         self.assertRaises(tenacity.TryAgain, self.worker._raise_try_again)
 
-    def test_reset_retry_counter(self):
+    def test_reset_retry_counter(self) -> None:
         """Assert Worker._reset_retry_counter reset the counter and boolean."""
         self.setup_worker()
+        assert self.worker is not None
 
         retry_state = MagicMock()
 

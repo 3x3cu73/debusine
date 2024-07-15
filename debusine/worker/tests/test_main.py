@@ -22,20 +22,19 @@ class MainTests(TestHelpersMixin, TestCase):
 
     DEFAULT_ARGV = ['--log-file', '/dev/null']
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
         self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
 
-        self.config_handler_mocked = None
         self.patch_config_handler()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Restore default signals (__main__.main() changes them)."""
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def patch_config_handler(self):
+    def patch_config_handler(self) -> None:
         """Mock ConfigHandler to avoid trying to access config.ini."""
         config_handler_patcher = mock.patch(
             'debusine.worker._worker.ConfigHandler', autospec=True
@@ -44,7 +43,7 @@ class MainTests(TestHelpersMixin, TestCase):
         self.config_handler_mocked().log_level = None
         self.addCleanup(config_handler_patcher.stop)
 
-    def patch_worker_main(self):
+    def patch_worker_main(self) -> mock.MagicMock:
         """Patch and return mock for Worker.main()."""
         patch = mock.patch(
             "debusine.worker.__main__.Worker.main", autospec=True
@@ -54,7 +53,7 @@ class MainTests(TestHelpersMixin, TestCase):
 
         return main_mocked
 
-    def test_main_entry_point(self):
+    def test_main_entry_point(self) -> None:
         """Worker's main entry point calls Worker().main()."""
         mocked_main = self.patch_worker_main()
 
@@ -63,7 +62,7 @@ class MainTests(TestHelpersMixin, TestCase):
         mocked_main.assert_awaited_once()
         self.config_handler_mocked.assert_called()
 
-    def patch_worker(self):
+    def patch_worker(self) -> mock.MagicMock:
         """Patch Worker class and returns its mock."""
         patch = mock.patch("debusine.worker.__main__.Worker", autospec=True)
         worker_mocked = patch.start()
@@ -73,7 +72,7 @@ class MainTests(TestHelpersMixin, TestCase):
 
         return worker_mocked
 
-    def test_main_entry_point_log_file(self):
+    def test_main_entry_point_log_file(self) -> None:
         """Worker main entry point calls run_worker() with the right params."""
         worker_mocked = self.patch_worker()
 
@@ -81,7 +80,7 @@ class MainTests(TestHelpersMixin, TestCase):
 
         worker_mocked.assert_called_with(log_file='/dev/null', log_level=None)
 
-    def test_main_entry_point_no_log_file(self):
+    def test_main_entry_point_no_log_file(self) -> None:
         """Worker main entry point calls run_worker() with the right params."""
         worker_mocked = self.patch_worker()
 
