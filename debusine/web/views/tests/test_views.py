@@ -15,6 +15,7 @@ from unittest import mock
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 
@@ -28,7 +29,9 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.test.django import TestCase
+from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import UserTokenDeleteView
+from debusine.web.views.base import Widget
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -148,17 +151,21 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(user)
 
-        work_request = self.create_work_request(created_by=user, id=11)
-        work_request = self.create_work_request(created_by=user, id=12)
+        work_request1 = self.create_work_request(
+            task_name="noop", created_by=user, id=11
+        )
+        work_request2 = self.create_work_request(
+            task_name="noop", created_by=user, id=12
+        )
 
         response = self.client.get(reverse("homepage:homepage"))
+        tree = self.assertHTMLValid(response)
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        self.assertWorkRequestRow(table.tbody.tr[0], work_request2)
+        self.assertWorkRequestRow(table.tbody.tr[1], work_request1)
 
         # the view does not have the handle to sort the table
         self.assertNotContains(response, _sort_table_handle, html=True)
-
-        self.assertContains(
-            response, _html_work_request_row(work_request), html=True
-        )
 
         # latest first
         self.assertEqual(response.context["work_request_list"][0].id, 12)
@@ -182,19 +189,15 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         root = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=user
         )
-        synchronization_point = (
-            WorkRequest.objects.create_synchronization_point(
-                parent=root, step="test"
-            )
+        WorkRequest.objects.create_synchronization_point(
+            parent=root, step="test"
         )
 
         response = self.client.get(reverse("homepage:homepage"))
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, _html_work_request_row(root), html=True)
-        self.assertNotContains(
-            response, _html_work_request_row(synchronization_point), html=True
-        )
+        tree = self.assertHTMLValid(response)
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        self.assertWorkRequestRow(table.tbody.tr[0], root)
+        self.assertEqual(len(table.tbody.tr), 1)
 
     def test_messages(self):
         """Messages from django.contrib.messages are displayed."""
@@ -639,25 +642,42 @@ class UserTokenDeleteViewTests(TestCase):
         self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 1)
 
 
+class WidgetTests(TestCase):
+    """Test widget infrastructure."""
+
+    def test_render(self):
+        """Test rendering a widget."""
+
+        class _TestWidget(Widget):
+            def render(self, _):  # noqa: U101
+                return "RENDERED"
+
+        self.assertEqual(
+            template_debusine.widget(None, _TestWidget()), "RENDERED"
+        )
+
+    def test_render_error(self):
+        """Test rendering a widget that raises on render."""
+
+        class _TestWidget(Widget):
+            def render(self, _):  # noqa: U101
+                raise RuntimeError("ERROR")
+
+        with override_settings(DEBUG=False):
+            with self.assertLogs("debusine.web") as log:
+                self.assertRegex(
+                    template_debusine.widget(None, _TestWidget()),
+                    "<span class='[^']+'>.+UTC: .+failed to render</span>$",
+                )
+            self.assertIn("failed to render", log.output[0].split("\n")[0])
+
+        with override_settings(DEBUG=True):
+            with self.assertRaises(RuntimeError) as e:
+                template_debusine.widget(None, _TestWidget())
+            self.assertEqual(str(e.exception), "ERROR")
+
+
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
-
-
-def _html_work_request_row(work_request: WorkRequest) -> str:
-    """Return HTML for a row containing work request information."""
-    work_request_url = reverse(
-        "work-requests:detail", kwargs={"pk": work_request.id}
-    )
-
-    return (
-        f'<tr>'
-        f'<td><a href="{work_request_url}">{work_request.id}</a></td>'
-        f"<td>{_date_format(work_request.created_at)}</td>"
-        f"<td>{work_request.task_type}</td>"
-        f"<td>{work_request.task_name}</td>"
-        f"<td>{_html_work_request_status(work_request.status)}</td>"
-        f"<td>{_html_work_request_result(work_request.result)}</td>"
-        f'</tr>'
-    )
 
 
 def _html_collapse_token(key: str) -> str:
@@ -671,44 +691,6 @@ def _html_collapse_token(key: str) -> str:
             <code>{key}</code>
         </div>
     '''
-
-
-def _html_work_request_result(result: str) -> str:
-    if result == "success":
-        text_bg = "text-bg-success"
-        text = "Success"
-    elif result == "failure":
-        text_bg = "text-bg-warning"
-        text = "Failure"
-    elif result == "error":
-        text_bg = "text-bg-danger"
-        text = "Error"
-    else:
-        return ""
-
-    return f'<span class="badge {text_bg}">{text}</span>'
-
-
-def _html_work_request_status(status: str) -> str:
-    if status == "pending":
-        text_bg = "text-bg-secondary"
-        text = "Pending"
-    elif status == "running":
-        text_bg = "text-bg-secondary"
-        text = "Running"
-    elif status == "completed":
-        text_bg = "text-bg-primary"
-        text = "Completed"
-    elif status == "aborted":
-        text_bg = "text-bg-dark"
-        text = "Aborted"
-    elif status == "blocked":
-        text_bg = "text-bg-secondary"
-        text = "Blocked"
-    else:
-        assert False
-
-    return f'<span class="badge {text_bg}">{text}</span>'
 
 
 def _html_check_icon(value: bool) -> str:

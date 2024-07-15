@@ -135,21 +135,17 @@ class ArtifactDetailView(
         # behaviour, and I'll postpone doing it until we have more cases that
         # should make it more obvious which way to refactor the code to avoid
         # a scattering of UI-related category matches
-        if work_request := self.object.created_by_work_request:
-            shortcuts.append(
-                ui_shortcuts.create_work_request_view(work_request)
-            )
-            if self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG:
-                try:
-                    build_log = Artifact.objects.filter(
-                        created_by_work_request=work_request,
-                        category=ArtifactCategory.PACKAGE_BUILD_LOG,
-                    ).latest("created_at")
-                    shortcuts.append(
-                        ui_shortcuts.create_artifact_view(build_log)
-                    )
-                except Artifact.DoesNotExist:
-                    pass
+        if (work_request := self.object.created_by_work_request) and (
+            self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG
+        ):
+            try:
+                build_log = Artifact.objects.filter(
+                    created_by_work_request=work_request,
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                ).latest("created_at")
+                shortcuts.append(ui_shortcuts.create_artifact_view(build_log))
+            except Artifact.DoesNotExist:
+                pass
         shortcuts.append(ui_shortcuts.create_artifact_download(self.object))
 
         return shortcuts

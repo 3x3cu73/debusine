@@ -158,8 +158,8 @@ def create_work_request(
     if work_request is None:
         return SidebarElement(**kwargs)
 
-    kwargs["detail"] = f"{work_request.task_type} task"
-    kwargs["value"] = f"{work_request.id} {work_request.task_name}"
+    kwargs["detail"] = f"{work_request.task_type} {work_request.task_name} task"
+    kwargs["value"] = work_request.get_label()
 
     if not link:
         return SidebarElement(**kwargs)

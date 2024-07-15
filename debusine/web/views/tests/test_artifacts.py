@@ -226,7 +226,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_list(self) -> None:
         """View shows a list of files."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(task_name="noop")
         self.artifact.created_by_work_request = work_request
         self.artifact.save()
         response = self._get()
@@ -282,7 +282,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_source_with_work_request(self) -> None:
         """Check UI shortcuts for artifact with a work request."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(task_name="noop")
         artifact = self.playground.create_source_artifact()
         artifact.created_by_work_request = work_request
         artifact.save()
@@ -291,7 +291,6 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                ui_shortcuts.create_work_request_view(work_request),
                 ui_shortcuts.create_artifact_download(artifact),
             ],
         )
@@ -310,7 +309,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log_with_work_request(self) -> None:
         """Check UI shortcuts for build logs part of a work request."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(task_name="noop")
         artifact = self.playground.create_build_log_artifact(
             work_request=work_request
         )
@@ -319,14 +318,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                ui_shortcuts.create_work_request_view(work_request),
                 ui_shortcuts.create_artifact_download(artifact),
             ],
         )
 
     def test_ui_shortcuts_related_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(task_name="noop")
         self.artifact.created_by_work_request = work_request
         self.artifact.save()
         build_log = self.playground.create_build_log_artifact(
@@ -337,7 +335,6 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                ui_shortcuts.create_work_request_view(work_request),
                 ui_shortcuts.create_artifact_view(build_log),
                 ui_shortcuts.create_artifact_download(self.artifact),
             ],
@@ -345,7 +342,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_multiple_build_log(self) -> None:
         """Check UI shortcuts for a work request with multiple build logs."""
-        work_request = self.playground.create_work_request()
+        work_request = self.playground.create_work_request(task_name="noop")
         self.artifact.created_by_work_request = work_request
         self.artifact.save()
         # This can happen if the work request is retried.
@@ -358,7 +355,6 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(
             response.context["main_ui_shortcuts"],
             [
-                ui_shortcuts.create_work_request_view(work_request),
                 ui_shortcuts.create_artifact_view(build_logs[-1]),
                 ui_shortcuts.create_artifact_download(self.artifact),
             ],

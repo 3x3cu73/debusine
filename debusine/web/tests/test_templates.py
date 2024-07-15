@@ -19,10 +19,45 @@ from django.test import TestCase
 from django.urls import Resolver404
 
 from debusine.db.models import WorkRequest
-from debusine.web.views.tests.test_views import (
-    _html_work_request_result,
-    _html_work_request_status,
-)
+
+
+def _html_work_request_result(result: str) -> str:
+    match result:
+        case "success":
+            text_bg = "text-bg-success"
+            text = "Success"
+        case "failure":
+            text_bg = "text-bg-warning"
+            text = "Failure"
+        case "error":
+            text_bg = "text-bg-danger"
+            text = "Error"
+        case _ as unreachable:
+            raise AssertionError(f"unsupported result {unreachable}")
+
+    return f'<span class="badge {text_bg}">{text}</span>'
+
+
+def _html_work_request_status(status: str) -> str:
+    if status == "pending":
+        text_bg = "text-bg-secondary"
+        text = "Pending"
+    elif status == "running":
+        text_bg = "text-bg-secondary"
+        text = "Running"
+    elif status == "completed":
+        text_bg = "text-bg-primary"
+        text = "Completed"
+    elif status == "aborted":
+        text_bg = "text-bg-dark"
+        text = "Aborted"
+    elif status == "blocked":
+        text_bg = "text-bg-secondary"
+        text = "Blocked"
+    else:
+        assert False
+
+    return f'<span class="badge {text_bg}">{text}</span>'
 
 
 class TemplateTests(TestCase):

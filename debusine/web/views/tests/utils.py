@@ -17,11 +17,14 @@ from typing import Any, TYPE_CHECKING, TypeVar, cast
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
+from django.urls import reverse
+from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
 
 import lxml.etree
 import lxml.objectify
 
+from debusine.db.models import WorkRequest
 from debusine.web.utils import ui_prototype
 
 if TYPE_CHECKING:
@@ -123,6 +126,25 @@ class ViewTestMixin(unittest.TestCase):
         sample = " ".join(sample.strip().split())
         text = " ".join(text.strip().split())
         self.assertEqual(sample, text)
+
+    def assertWorkRequestRow(
+        self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest
+    ) -> None:
+        """Ensure the row shows the given work request."""
+        work_request_url = reverse(
+            "work-requests:detail", kwargs={"pk": work_request.id}
+        )
+
+        self.assertTextContentEqual(tr.td[0], str(work_request.id))
+        self.assertEqual(tr.td[0].a.get("href"), work_request_url)
+        self.assertEqual(
+            tr.td[1].get("title"),
+            django_date_format(work_request.created_at, "DATETIME_FORMAT"),
+        )
+        self.assertTextContentEqual(tr.td[2], work_request.task_type)
+        self.assertTextContentEqual(tr.td[3], work_request.get_label())
+        self.assertTextContentEqual(tr.td[4], work_request.status.capitalize())
+        self.assertTextContentEqual(tr.td[5], work_request.result.capitalize())
 
     def workspace_list_table_rows(
         self, tree: lxml.etree._Element

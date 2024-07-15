@@ -9,11 +9,18 @@
 
 """Template tag library to render Debusine UI elements."""
 
+import logging
+from datetime import datetime
+
 from django import template
+from django.conf import settings
 from django.db.models import Model
+from django.utils.html import format_html
 
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
+
+logger = logging.getLogger("debusine.web")
 
 register = template.Library()
 
@@ -30,4 +37,18 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
 @register.simple_tag(takes_context=True)
 def widget(context, widget: Widget) -> str:
     """Render a UI widget."""
-    return widget.render(context)
+    try:
+        return widget.render(context)
+    except Exception:
+        if settings.DEBUG:
+            raise
+        # When running in production, avoid leaking possibly sensitive error
+        # information while providing enough information for a potential bug
+        # report to locate the stack trace in the logs
+        logger.warning("widget %r failed to render", widget, exc_info=True)
+        return format_html(
+            "<span class='bg-danger text-white'>{ts} UTC: {widget}"
+            " failed to render</span>",
+            widget=widget.__class__.__name__,
+            ts=datetime.utcnow().isoformat(),
+        )
