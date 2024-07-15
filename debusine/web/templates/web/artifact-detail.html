@@ -10,10 +10,11 @@
         <div class="card-header">Metadata</div>
         <div class="card-body text-white bg-dark">{{ artifact_data }}</div>
     </div>
-    <h2>Files</h2>
-    {% if file_template %}
-        {% include file_template %}
+    {% if file %}
+        <h2>File</h2>
+        {% widget file %}
     {% elif file_list %}
+        <h2>Files</h2>
         <table id="file-list" class="table table-sm">
             <thead>
                 <tr>
@@ -42,6 +43,7 @@
             </tbody>
         </table>
     {% else %}
+        <h2>Files</h2>
         <p id="no-files">The artifact does not have any files.</p>
     {% endif %}
     <br>
