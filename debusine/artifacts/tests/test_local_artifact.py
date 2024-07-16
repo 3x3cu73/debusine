@@ -13,9 +13,15 @@ import base64
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any, ClassVar
 from unittest import mock
 
 import debian.deb822 as deb822
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 import debusine.artifacts.models as data_models
 from debusine.artifacts import (
@@ -38,7 +44,7 @@ from debusine.artifacts.local_artifact import (
     DebianSystemTarballArtifact,
     deb822dict_to_dict,
 )
-from debusine.client.models import FileRequest
+from debusine.client.models import FileRequest, StrMaxLength255
 from debusine.test import TestCase
 
 
@@ -56,7 +62,7 @@ def unregister_local_artifact_subclass(
 class LocalArtifactTests(TestCase):
     """Tests for LocalArtifact class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""  # noqa: D202
 
         # Register a custom artifact category, taking care that it doesn't
@@ -71,8 +77,8 @@ class LocalArtifactTests(TestCase):
         )
 
         self.category = TestArtifact._category
-        self.data = {}
-        self.files = {}
+        self.data = data_models.EmptyArtifactData()
+        self.files: dict[str, Path] = {}
 
         self.local_artifact = TestArtifact(
             category=self.category,
@@ -80,7 +86,7 @@ class LocalArtifactTests(TestCase):
             data=self.data,
         )
 
-    def test_add_local_file_in_root(self):
+    def test_add_local_file_in_root(self) -> None:
         """add_local_file() add the file in .files."""
         file = self.create_temporary_file()
         self.local_artifact.add_local_file(file)
@@ -90,7 +96,7 @@ class LocalArtifactTests(TestCase):
             {file.name: file},
         )
 
-    def test_add_local_file_in_override_name(self):
+    def test_add_local_file_in_override_name(self) -> None:
         """add_local_file() with override_name."""
         file = self.create_temporary_file()
 
@@ -99,7 +105,7 @@ class LocalArtifactTests(TestCase):
 
         self.assertEqual(self.local_artifact.files, {name: file})
 
-    def test_add_local_file_artifact_base_dir_does_not_exist(self):
+    def test_add_local_file_artifact_base_dir_does_not_exist(self) -> None:
         """add_local_file() raise ValueError: directory does not exist."""
         file = self.create_temporary_file()
         artifact_base_dir = Path("/does/not/exist")
@@ -111,7 +117,9 @@ class LocalArtifactTests(TestCase):
                 file, artifact_base_dir=artifact_base_dir
             )
 
-    def test_add_local_file_relative_to_artifact_base_dir_does_not_exist(self):
+    def test_add_local_file_relative_to_artifact_base_dir_does_not_exist(
+        self,
+    ) -> None:
         """add_local_file() raise ValueError: filename does not exist."""
         artifact_base_dir = self.create_temporary_directory()
         filename = Path("README.txt")
@@ -125,7 +133,7 @@ class LocalArtifactTests(TestCase):
                 filename, artifact_base_dir=artifact_base_dir
             )
 
-    def test_add_local_file_absolute_does_not_exist(self):
+    def test_add_local_file_absolute_does_not_exist(self) -> None:
         """add_local_file() raise ValueError: filename does not exist."""
         empty_dir = self.create_temporary_directory()
 
@@ -134,14 +142,14 @@ class LocalArtifactTests(TestCase):
         with self.assertRaisesRegex(ValueError, f'"{filename}" does not exist'):
             self.local_artifact.add_local_file(filename)
 
-    def test_add_local_file_is_not_a_file(self):
+    def test_add_local_file_is_not_a_file(self) -> None:
         """add_local_file() raise ValueError: expected file is a directory."""
         empty_dir = self.create_temporary_directory()
 
         with self.assertRaisesRegex(ValueError, f'"{empty_dir}" is not a file'):
             self.local_artifact.add_local_file(empty_dir)
 
-    def test_add_local_file_relative_to_artifact_base_dir(self):
+    def test_add_local_file_relative_to_artifact_base_dir(self) -> None:
         """add_local_file() add relative file from an absolute directory."""
         artifact_base_dir = self.create_temporary_directory()
         filename = Path("README.txt")
@@ -154,7 +162,9 @@ class LocalArtifactTests(TestCase):
 
         self.assertEqual(self.local_artifact.files, {'README.txt': file})
 
-    def test_add_local_file_artifact_raise_value_error_dir_is_relative(self):
+    def test_add_local_file_artifact_raise_value_error_dir_is_relative(
+        self,
+    ) -> None:
         """add_local_file() raise ValueError if base_dir is relative."""
         directory = Path("does-not-exist")
         file = directory / "README.txt"
@@ -165,7 +175,7 @@ class LocalArtifactTests(TestCase):
                 file, artifact_base_dir=directory
             )
 
-    def test_add_local_file_absolute_path_no_artifact_base_dir(self):
+    def test_add_local_file_absolute_path_no_artifact_base_dir(self) -> None:
         """add_local_file() adds file. No artifact path or artifact_dir."""
         file = self.create_temporary_file()
 
@@ -176,7 +186,7 @@ class LocalArtifactTests(TestCase):
             {file.name: file},
         )
 
-    def test_add_local_file_duplicated_raise_value_error(self):
+    def test_add_local_file_duplicated_raise_value_error(self) -> None:
         """add_local_file() raise ValueError: file is already added."""
         file = self.create_temporary_file()
         self.local_artifact.add_local_file(file)
@@ -188,7 +198,7 @@ class LocalArtifactTests(TestCase):
         ):
             self.local_artifact.add_local_file(file)
 
-    def test_serialize_for_create(self):
+    def test_serialize_for_create(self) -> None:
         """serialize_for_create_artifact return the expected dictionary."""
         workspace = "workspace"
         self.assertEqual(
@@ -205,14 +215,14 @@ class LocalArtifactTests(TestCase):
             },
         )
 
-    def test_serialize_for_create_no_workspace(self):
+    def test_serialize_for_create_no_workspace(self) -> None:
         """serialize_for_create_artifact return dictionary without workspace."""
         self.assertNotIn(
             "workspace",
             self.local_artifact.serialize_for_create_artifact(workspace=None),
         )
 
-    def test_validate_model_on_serialization(self):
+    def test_validate_model_on_serialization(self) -> None:
         """serialize_for_create_artifact raise ValueError: invalid artifact."""
         file = self.create_temporary_file(suffix=".changes")
         artifact = Upload(
@@ -235,7 +245,7 @@ class LocalArtifactTests(TestCase):
         with self.assertRaisesRegex(ValueError, "^Model validation failed:"):
             artifact.serialize_for_create_artifact(workspace="System")
 
-    def test_serialize_for_create_with_work_request(self):
+    def test_serialize_for_create_with_work_request(self) -> None:
         """serialize_for_create_artifact include the work_request."""
         workspace = "workspace"
         work_request = 5
@@ -246,7 +256,7 @@ class LocalArtifactTests(TestCase):
 
         self.assertEqual(serialized["work_request"], work_request)
 
-    def test_validate_category(self):
+    def test_validate_category(self) -> None:
         """Creating a new artifact validates its category."""
         self.assertRaisesRegex(
             ValueError,
@@ -257,23 +267,23 @@ class LocalArtifactTests(TestCase):
             data=self.data,
         )
 
-    def test_validate_files_length(self):
+    def test_validate_files_length(self) -> None:
         """_validate_files_length return the files."""
         files = {"package1.deb": Path(), "package2.deb": Path()}
         self.assertEqual(
             LocalArtifact._validate_files_length(files, len(files)), files
         )
 
-    def test_validate_files_length_raise_error(self):
+    def test_validate_files_length_raise_error(self) -> None:
         """_validate_files_length raise ValueError."""
-        files = {}
+        files: dict[str, Path] = {}
         expected = 1
         with self.assertRaisesRegex(
             ValueError, f"Expected number of files: {expected} Actual: 0"
         ):
             LocalArtifact._validate_files_length(files, expected)
 
-    def test_serialize_for_create_with_expire_at(self):
+    def test_serialize_for_create_with_expire_at(self) -> None:
         """serialize_for_create_artifact include the expire_at."""
         expire_at = datetime.now() + timedelta(days=1)
 
@@ -287,10 +297,14 @@ class LocalArtifactTests(TestCase):
 class PackageBuildLogTests(TestCase):
     """Tests for PackageBuildLog."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up for the tests."""
         self.file = FileRequest(
-            size=10, checksums={"sha256": "hash"}, type="file"
+            size=10,
+            checksums={
+                "sha256": pydantic.parse_obj_as(StrMaxLength255, "hash")
+            },
+            type="file",
         )
 
         self.directory = self.create_temporary_directory()
@@ -299,7 +313,7 @@ class PackageBuildLogTests(TestCase):
         self.build_file = self.directory / self.build_filename
         self.build_file.write_text("A line of log")
 
-    def test_create(self):
+    def test_create(self) -> None:
         """create() method return the expected PackageBuildLog."""
         source = "hello"
         version = "2.10-2"
@@ -310,11 +324,9 @@ class PackageBuildLogTests(TestCase):
             version=version,
         )
 
-        expected_data = {
-            "source": source,
-            "version": version,
-            "filename": "log.build",
-        }
+        expected_data = data_models.DebianPackageBuildLog(
+            source=source, version=version, filename="log.build"
+        )
         expected_files = {self.build_filename: self.build_file}
 
         expected = PackageBuildLog(
@@ -325,14 +337,14 @@ class PackageBuildLogTests(TestCase):
         self.assertEqual(artifact, expected)
         self.assertIsInstance(artifact, PackageBuildLog)
 
-    def test_validate_files_must_be_one_raise(self):
+    def test_validate_files_must_be_one_raise(self) -> None:
         """Raise ValueError: unexpected number of files."""
         with self.assertRaisesRegex(
             ValueError, "^Expected number of files: 1 Actual: 0$"
         ):
             PackageBuildLog.validate_files_length_is_one({})
 
-    def test_validate_files_number_success(self):
+    def test_validate_files_number_success(self) -> None:
         """files_number_must_be_one() return files."""
         files = {"log.build": self.file}
 
@@ -341,13 +353,13 @@ class PackageBuildLogTests(TestCase):
             files,
         )
 
-    def test_validate_file_ends_with_build(self):
+    def test_validate_file_ends_with_build(self) -> None:
         """File ends with .build: files_must_end_in_build return files."""
         files = {"log.build": self.file}
 
         self.assertEqual(PackageBuildLog.file_must_end_in_build(files), files)
 
-    def test_validate_file_ends_with_build_raise_value_error(self):
+    def test_validate_file_ends_with_build_raise_value_error(self) -> None:
         """Raise ValueError: file does not end in .build."""
         file = self.create_temporary_file(suffix=".txt")
 
@@ -359,7 +371,7 @@ class PackageBuildLogTests(TestCase):
         with self.assertRaisesRegex(ValueError, expected_message):
             PackageBuildLog.file_must_end_in_build({file.name: file})
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         artifact = PackageBuildLog.create(
             file=self.build_file, source="hello", version="2.10-2"
@@ -374,7 +386,7 @@ class PackageBuildLogTests(TestCase):
 class UploadTests(TestCase):
     """Tests for Upload."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.workspace = "workspace"
 
@@ -392,10 +404,14 @@ class UploadTests(TestCase):
         )
 
         self.file = FileRequest(
-            size=10, checksums={"sha256": "hash"}, type="file"
+            size=10,
+            checksums={
+                "sha256": pydantic.parse_obj_as(StrMaxLength255, "hash")
+            },
+            type="file",
         )
 
-    def test_create(self):
+    def test_create(self) -> None:
         """create() return the correct object."""
         directory = self.create_temporary_directory()
 
@@ -415,10 +431,7 @@ class UploadTests(TestCase):
             dsc.name: dsc,
             deb.name: deb,
         }
-        data = {
-            "changes_fields": changes,
-            "type": "dpkg",
-        }
+        data = data_models.DebianUpload(changes_fields=changes, type="dpkg")
 
         expected = Upload(
             category=Upload._category,
@@ -428,7 +441,7 @@ class UploadTests(TestCase):
 
         self.assertEqual(artifact, expected)
 
-    def test_create_skip_excluded_files(self):
+    def test_create_skip_excluded_files(self) -> None:
         """Upload.create() does not add the excluded file."""
         changes_file = self.create_temporary_file(suffix=".changes")
 
@@ -444,7 +457,7 @@ class UploadTests(TestCase):
 
         self.assertEqual(binary_upload.files, files)
 
-    def test_create_no_files_in_changes(self):
+    def test_create_no_files_in_changes(self) -> None:
         """Upload.create() return a package, .changes has no files."""
         changes_file = self.create_temporary_file(suffix=".changes")
 
@@ -456,7 +469,7 @@ class UploadTests(TestCase):
 
         self.assertEqual(binary_upload.files, files)
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         directory = self.create_temporary_directory()
         output_file = self.create_temporary_file(
@@ -470,7 +483,7 @@ class UploadTests(TestCase):
             artifact.serialize_for_create_artifact(workspace="some workspace")
         )
 
-    def test_files_no_contain_changes_raise_value_error(self):
+    def test_files_no_contain_changes_raise_value_error(self) -> None:
         """Raise ValueError: missing expected .changes file."""
         file = self.create_temporary_file()
 
@@ -480,7 +493,7 @@ class UploadTests(TestCase):
         with self.assertRaisesRegex(ValueError, expected_message):
             Upload.files_contain_changes(files)
 
-    def test_files_contain_2_changes_raise_value_error(self):
+    def test_files_contain_2_changes_raise_value_error(self) -> None:
         """Raise ValueError: missing expected .changes file."""
         file1 = self.create_temporary_file(suffix=".changes")
         file2 = self.create_temporary_file(suffix=".changes")
@@ -494,7 +507,7 @@ class UploadTests(TestCase):
         with self.assertRaisesRegex(ValueError, expected_message):
             Upload.files_contain_changes(files)
 
-    def test_files_contain_changes_return_files(self):
+    def test_files_contain_changes_return_files(self) -> None:
         """Return files: .changes found."""
         changes_file = self.create_temporary_file(suffix=".changes")
 
@@ -504,7 +517,7 @@ class UploadTests(TestCase):
 
         self.assertEqual(Upload.files_contain_changes(files), files)
 
-    def test_files_contains_files_in_changes_call_implementation(self):
+    def test_files_contains_files_in_changes_call_implementation(self) -> None:
         """Test files_contains_files_in_dsc call the utils method."""
         result = {"a": "b"}
         patcher = mock.patch(
@@ -514,7 +527,7 @@ class UploadTests(TestCase):
         mocked.return_value = result
         self.addCleanup(patcher.stop)
 
-        files = {}
+        files: dict[str, Path] = {}
 
         self.assertEqual(Upload.files_contains_files_in_changes(files), result)
 
@@ -528,32 +541,34 @@ class UploadTests(TestCase):
 class Deb822DictToDictTests(TestCase):
     """Tests for deb822dict_to_dict function."""
 
-    def assert_deb822dict_return_correct_value(self, value, expected):
+    def assert_deb822dict_return_correct_value(
+        self, value: Any, expected: Any
+    ) -> None:
         """Use deb822dict_to_dict(value) and check compare with expected."""
         actual = deb822dict_to_dict(value)
 
         self.assertEqual(actual, expected)
         json.dumps(actual)
 
-    def test_dict(self):
+    def test_dict(self) -> None:
         """Python dictionary is returned as it is."""
         to_convert = {"a": "b"}
         expected = {"a": "b"}
         self.assert_deb822dict_return_correct_value(to_convert, expected)
 
-    def test_deb822_dict(self):
+    def test_deb822_dict(self) -> None:
         """Deb822Dict is converted to a Python dict."""
         to_convert = deb822.Deb822Dict({"a": "b"})
         expected = {"a": "b"}
         self.assert_deb822dict_return_correct_value(to_convert, expected)
 
-    def test_list(self):
+    def test_list(self) -> None:
         """A list with a Deb822Dict is returned as expected."""
         to_convert = ["key", deb822.Deb822Dict({"a": "b"})]
         expected = ["key", {"a": "b"}]
         self.assert_deb822dict_return_correct_value(to_convert, expected)
 
-    def test_str(self):
+    def test_str(self) -> None:
         """A string is returned as it is."""
         to_convert = deb822dict_to_dict("all")
         expected = "all"
@@ -563,7 +578,7 @@ class Deb822DictToDictTests(TestCase):
 class BinaryPackageTests(TestCase):
     """Tests for BinaryPackage."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """create() return the expected package: correct data and files."""
         srcpkg_name = "hello-traditional"
         srcpkg_version = "2.10-2"
@@ -599,7 +614,7 @@ class BinaryPackageTests(TestCase):
         self.assertEqual(package.data, expected_data)
         self.assertEqual(package.files, expected_files)
 
-    def test_files_must_end_in_deb_or_udeb(self):
+    def test_files_must_end_in_deb_or_udeb(self) -> None:
         """files_must_end_in_deb_or_udeb() returns the files."""
         for name in ("hello_2.10-2_amd64.deb", "hello_2.10-2_amd64.udeb"):
             self.assertEqual(
@@ -607,7 +622,7 @@ class BinaryPackageTests(TestCase):
                 {name: None},
             )
 
-    def test_files_must_end_in_deb_raise_value_error(self):
+    def test_files_must_end_in_deb_raise_value_error(self) -> None:
         """files_must_end_in_deb_or_udeb() raises ValueError."""
         filename = "README.txt"
         files = {filename: None}
@@ -618,25 +633,25 @@ class BinaryPackageTests(TestCase):
         ):
             BinaryPackage.files_must_end_in_deb_or_udeb(files)
 
-    def test_files_exactly_one(self):
+    def test_files_exactly_one(self) -> None:
         """files_exactly_one() returns the files."""
         files = {"hello.deb": None}
 
         self.assertEqual(BinaryPackage.files_exactly_one(files), files)
 
-    def test_files_exactly_one_no_files(self):
+    def test_files_exactly_one_no_files(self) -> None:
         """files_exactly_one() raises ValueError: zero files."""
         with self.assertRaisesRegex(ValueError, "Must have exactly one file"):
             BinaryPackage.files_exactly_one({})
 
-    def test_files_exactly_one_too_many_files(self):
+    def test_files_exactly_one_too_many_files(self) -> None:
         """files_exactly_one() raises ValueError: too many files."""
         with self.assertRaisesRegex(ValueError, "Must have exactly one file"):
             BinaryPackage.files_exactly_one(
                 {"hello.deb": None, "hello2.deb": None}
             )
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         directory = self.create_temporary_directory()
         file = directory / "hello_2.10-2_amd64.deb"
@@ -654,7 +669,7 @@ class BinaryPackageTests(TestCase):
 class BinaryPackagesTests(TestCase):
     """Tests for BinaryPackages."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """create() return the expected package: correct data and files."""
         srcpkg_name = "hello"
         srcpkg_version = "2.10-2"
@@ -692,7 +707,7 @@ class BinaryPackagesTests(TestCase):
         self.assertEqual(package.data, expected_data)
         self.assertEqual(package.files, expected_files)
 
-    def test_files_must_end_in_deb_or_udeb(self):
+    def test_files_must_end_in_deb_or_udeb(self) -> None:
         """files_must_end_in_deb_or_udeb() return the files."""
         files = {
             "hello_2.10-2_amd64.deb": None,
@@ -703,7 +718,7 @@ class BinaryPackagesTests(TestCase):
             files,
         )
 
-    def test_files_must_end_in_deb_raise_value_error(self):
+    def test_files_must_end_in_deb_raise_value_error(self) -> None:
         """files_must_end_in_deb_or_udeb() raise ValueError."""
         filename = "README.txt"
         files = {filename: None}
@@ -714,18 +729,18 @@ class BinaryPackagesTests(TestCase):
         ):
             BinaryPackages.files_must_end_in_deb_or_udeb(files)
 
-    def test_files_more_than_zero(self):
+    def test_files_more_than_zero(self) -> None:
         """files_more_than_zero() return the files."""
         files = {"hello.deb": None, "hello2.deb": None}
 
         self.assertEqual(BinaryPackages.files_more_than_zero(files), files)
 
-    def test_files_more_than_zero_raise_value_error(self):
+    def test_files_more_than_zero_raise_value_error(self) -> None:
         """files_more_than_zero() raise ValueError: zero files."""
         with self.assertRaisesRegex(ValueError, "Must have at least one file"):
             BinaryPackages.files_more_than_zero({})
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         file = self.create_temporary_file(suffix=".deb")
         artifact = BinaryPackages.create(
@@ -747,7 +762,7 @@ class BinaryPackagesTests(TestCase):
 class WorkRequestDebugLogsTests(TestCase):
     """Tests for WorkRequestDebugLogs class."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test create(): return instance with expected files and category."""
         log_file_1 = self.create_temporary_file()
         log_file_2 = self.create_temporary_file()
@@ -764,7 +779,7 @@ class WorkRequestDebugLogsTests(TestCase):
 
         self.assertEqual(artifact, expected)
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         log_file_1 = self.create_temporary_file()
         log_file_2 = self.create_temporary_file()
@@ -781,7 +796,7 @@ class WorkRequestDebugLogsTests(TestCase):
 class SourcePackageTests(TestCase):
     """Tests for SourcePackage class."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test create(): return expected instance."""
         file = self.create_temporary_file()
         dsc_file = self.create_temporary_file(suffix=".dsc")
@@ -807,7 +822,7 @@ class SourcePackageTests(TestCase):
         self.assertEqual(package.files, expected_files)
         self.assertEqual(package.data, expected_data)
 
-    def test_files_no_contain_dsc_raise_value_error(self):
+    def test_files_no_contain_dsc_raise_value_error(self) -> None:
         """Raise ValueError: missing expected .dsc file."""
         file = self.create_temporary_file()
 
@@ -819,7 +834,7 @@ class SourcePackageTests(TestCase):
                 files,
             )
 
-    def test_files_contains_dsc_return_files(self):
+    def test_files_contains_dsc_return_files(self) -> None:
         """Return all files: .dsc is in the files."""
         file = self.create_temporary_file(suffix=".dsc")
 
@@ -832,7 +847,7 @@ class SourcePackageTests(TestCase):
             files,
         )
 
-    def test_files_contains_files_in_dsc_call_implementation(self):
+    def test_files_contains_files_in_dsc_call_implementation(self) -> None:
         """Test files_contains_files_in_dsc call the utils method."""
         result = {"a": "b"}
         patcher = mock.patch(
@@ -842,7 +857,7 @@ class SourcePackageTests(TestCase):
         mocked.return_value = result
         self.addCleanup(patcher.stop)
 
-        files = {}
+        files: dict[str, Path] = {}
 
         self.assertEqual(
             SourcePackage.files_contains_files_in_dsc(files), result
@@ -850,7 +865,7 @@ class SourcePackageTests(TestCase):
 
         mocked.assert_called_with(".dsc", deb822.Dsc, files)
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         dir_ = self.create_temporary_directory()
         dsc_file = self.create_temporary_file(suffix=".dsc", directory=dir_)
@@ -874,25 +889,32 @@ class SourcePackageTests(TestCase):
 class LintianTests(TestCase):
     """Tests for the LintianArtifact."""
 
+    output_content: ClassVar[bytes]
+    summary: ClassVar[data_models.DebianLintianSummary]
+    analysis_content: ClassVar[bytes]
+
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         """Set up common data for the tests."""
         cls.output_content = (
             b"W: python-ping3 source: missing-license-"
             b"paragraph-in-dep5-copyright gpl-3 [debian/copyright:33]\n"
             b"P: python-ping3 source: maintainer-manual-page [debian/ping3.1]\n"
         )
-        cls.summary = {
-            "tags_count_by_severity": {"error": 1, "warning": 1},
-            "package_filename": {
+        cls.summary = data_models.DebianLintianSummary(
+            tags_count_by_severity={
+                data_models.DebianLintianSeverity.ERROR: 1,
+                data_models.DebianLintianSeverity.WARNING: 1,
+            },
+            package_filename={
                 "binutils": "binutils_1.0.dsc",
                 "cynthiune.app": "cynthiune.app_1.0_amd64.deb",
             },
-            "tags_found": ["license-problem-convert-utf-code", "vcs-obsolete"],
-            "overridden_tags_found": [],
-            "lintian_version": "1.0.0",
-            "distribution": "bookworm",
-        }
+            tags_found=["license-problem-convert-utf-code", "vcs-obsolete"],
+            overridden_tags_found=[],
+            lintian_version="1.0.0",
+            distribution="bookworm",
+        )
         cls.analysis_content = json.dumps(
             {
                 "tags": [
@@ -918,7 +940,7 @@ class LintianTests(TestCase):
             }
         ).encode("utf-8")
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test create(): return expected class with the files."""
         output = self.create_temporary_file(
             suffix=".txt", contents=self.output_content
@@ -943,7 +965,7 @@ class LintianTests(TestCase):
             },
         )
 
-    def test_validate_file_analysis_is_json_valid(self):
+    def test_validate_file_analysis_is_json_valid(self) -> None:
         """Test validate_file_analysis_is_json: return files."""
         analysis = self.create_temporary_file(contents=b"{}")
         files = {"analysis.json": analysis}
@@ -953,7 +975,7 @@ class LintianTests(TestCase):
             files,
         )
 
-    def test_validate_file_analysis_json_raise_value_error(self):
+    def test_validate_file_analysis_json_raise_value_error(self) -> None:
         """Test validate_file_analysis_is_json: raise ValueError."""
         analysis = self.create_temporary_file(contents=b":")  # invalid
 
@@ -963,20 +985,22 @@ class LintianTests(TestCase):
                 {"analysis.json": analysis}
             )
 
-    def test_validate_required_files_valid(self):
+    def test_validate_required_files_valid(self) -> None:
         """Test validate_required_files: is valid. return files."""
         files = {"analysis.json": "", "lintian.txt": ""}
 
         self.assertEqual(LintianArtifact._validate_required_files(files), files)
 
-    def test_validate_required_files_missing_file_raise_value_error(self):
+    def test_validate_required_files_missing_file_raise_value_error(
+        self,
+    ) -> None:
         """Test validate_required_files: not valid, raise ValueError."""
         msg = r"^Files required: " r"\['analysis.json', 'lintian.txt'\]$"
 
         with self.assertRaisesRegex(ValueError, msg):
             LintianArtifact._validate_required_files({"summary.json": ""})
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         output = self.create_temporary_file(
             suffix=".txt", contents=self.output_content
@@ -999,9 +1023,9 @@ class LintianTests(TestCase):
 class AutopkgtestArtifactTests(TestCase):
     """Tests for AutopkgtestArtifact class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
-        self.data_contents = {
+        self.data_contents: dict[str, Any] = {
             "results": {
                 "test": {
                     "status": "PASS",
@@ -1018,7 +1042,7 @@ class AutopkgtestArtifactTests(TestCase):
             "distribution": "debian:sid",
         }
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test _create()."""
         directory = self.create_temporary_directory()
 
@@ -1052,7 +1076,7 @@ class AutopkgtestArtifactTests(TestCase):
             },
         )
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         directory = self.create_temporary_directory()
         (directory / "summary").write_text("summary content")
@@ -1072,7 +1096,7 @@ class AutopkgtestArtifactTests(TestCase):
 class DebianSystemTarballArtifactTests(TestCase):
     """Tests for DebianSystemTarballArtifactTests."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test _create()."""
         system_tar_xz = self.create_temporary_file(
             suffix=".tar.xz", contents=b"some-file-contents"
@@ -1095,7 +1119,7 @@ class DebianSystemTarballArtifactTests(TestCase):
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data.filename, system_tar_xz.name)
 
-    def test_validate_file_name_ends_in_tar_xz(self):
+    def test_validate_file_name_ends_in_tar_xz(self) -> None:
         """validate_file_name_ends_in_tar_xz is valid: return files."""
         system_tar_xz = self.create_temporary_file(
             suffix=".tar.xz", contents=b"some-file-contents"
@@ -1110,7 +1134,7 @@ class DebianSystemTarballArtifactTests(TestCase):
             files,
         )
 
-    def test_validate_file_name_ends_in_tar_xz_two_files_raise(self):
+    def test_validate_file_name_ends_in_tar_xz_two_files_raise(self) -> None:
         """validate_file_name_ends_in_tar_xz raise ValueError with two files."""
         file1 = self.create_temporary_file(
             suffix="temp", contents=b"some-file-contents"
@@ -1128,7 +1152,7 @@ class DebianSystemTarballArtifactTests(TestCase):
                 files
             )
 
-    def test_validate_file_name_ends_in_tar_xz_not_valid_raise(self):
+    def test_validate_file_name_ends_in_tar_xz_not_valid_raise(self) -> None:
         """validate_file_name_ends_in_tar_xz raise ValueError."""
         file = self.create_temporary_file(
             suffix="temp", contents=b"some-file-contents"
@@ -1146,8 +1170,10 @@ class DebianSystemTarballArtifactTests(TestCase):
 class BlhcArtifactTests(TestCase):
     """Tests for BlhcArtifact class."""
 
+    output_content: ClassVar[bytes]
+
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         """Set up common data for the tests."""
         cls.output_content = (
             b"LDFLAGS missing (-fPIE -pie): /usr/bin/c++  -g -O2 -fstack-"
@@ -1156,7 +1182,7 @@ class BlhcArtifactTests(TestCase):
             b"-o ../bin/printf-test\n"
         )
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test _create()."""
         output = self.create_temporary_file(
             suffix=".txt", contents=self.output_content
@@ -1174,7 +1200,7 @@ class BlhcArtifactTests(TestCase):
             },
         )
 
-    def test_json_serializable(self):
+    def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         """upload_artifact() and relation_create() is called."""
         # Create file for the artifact
@@ -1193,7 +1219,7 @@ class BlhcArtifactTests(TestCase):
 class DebianSystemImageArtifactTests(TestCase):
     """Tests for DebianSystemImageArtifactTests."""
 
-    def test_create_tar_xz(self):
+    def test_create_tar_xz(self) -> None:
         """Test _create() with .tar.xz."""
         system_tar_xz = self.create_temporary_file(
             suffix=".tar.xz", contents=b"some-file-contents"
@@ -1219,7 +1245,7 @@ class DebianSystemImageArtifactTests(TestCase):
         self.assertEqual(artifact.files, {system_tar_xz.name: system_tar_xz})
         self.assertEqual(artifact.data.filename, system_tar_xz.name)
 
-    def test_create_qcow2(self):
+    def test_create_qcow2(self) -> None:
         """Test _create() with .qcow2."""
         system_qcow2 = self.create_temporary_file(
             suffix=".qcow2", contents=b"some-file-contents"
@@ -1245,7 +1271,7 @@ class DebianSystemImageArtifactTests(TestCase):
         self.assertEqual(artifact.files, {system_qcow2.name: system_qcow2})
         self.assertEqual(artifact.data.filename, system_qcow2.name)
 
-    def test_validate_file_name_ending_tar_xz(self):
+    def test_validate_file_name_ending_tar_xz(self) -> None:
         """validate_files is .tar.xz: return files."""
         system_tar_xz = self.create_temporary_file(
             suffix=".tar.xz", contents=b"some-file-contents"
@@ -1258,7 +1284,7 @@ class DebianSystemImageArtifactTests(TestCase):
             files,
         )
 
-    def test_validate_file_name_ending_qcow2(self):
+    def test_validate_file_name_ending_qcow2(self) -> None:
         """validate_files is .qcow2: return files."""
         system_qcow2 = self.create_temporary_file(
             suffix=".qcow2", contents=b"some-file-contents"
@@ -1271,7 +1297,7 @@ class DebianSystemImageArtifactTests(TestCase):
             files,
         )
 
-    def test_validate_two_files(self):
+    def test_validate_two_files(self) -> None:
         """validate_files raise ValueError if not one file."""
         file1 = self.create_temporary_file(
             suffix="temp", contents=b"some-file-contents"
@@ -1287,7 +1313,7 @@ class DebianSystemImageArtifactTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSystemImageArtifact._validate_files(files)
 
-    def test_validate_file_name_ending_not_valid_raise(self):
+    def test_validate_file_name_ending_not_valid_raise(self) -> None:
         """validate_files raise ValueError with other file ending."""
         file = self.create_temporary_file(
             suffix="temp", contents=b"some-file-contents"
@@ -1336,7 +1362,7 @@ class SigningInputArtifactTests(TestCase):
         self.assertEqual(artifact.data, {"trusted_certs": None})
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
 
-    def test_create_trusted_certs(self):
+    def test_create_trusted_certs(self) -> None:
         """Create a SigningInputArtifact with trusted_certs."""
         base_dir = self.create_temporary_directory()
         unsigned_1 = base_dir / "package" / "dir" / "file"
@@ -1360,7 +1386,7 @@ class SigningInputArtifactTests(TestCase):
             },
         )
 
-    def test_create_no_files(self):
+    def test_create_no_files(self) -> None:
         """A SigningInputArtifact must have at least one file."""
         base_dir = self.create_temporary_directory()
 

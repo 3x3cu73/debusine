@@ -44,7 +44,7 @@ class ArtifactPlaygroundTest(TestCase):
         )
         self.assert_source_artifact_equal(src.data, version="1.0")
 
-    def test_package_build_log(self):
+    def test_package_build_log(self) -> None:
         """Check building a package build log."""
         workdir = self.create_temporary_directory()
         filename = "hello_1.0-1_source.build"
@@ -55,7 +55,7 @@ class ArtifactPlaygroundTest(TestCase):
         self.assertEqual(buildlog.data.version, "1.0-1")
         self.assertEqual(buildlog.data.filename, filename)
 
-    def test_package_build_log_args(self):
+    def test_package_build_log_args(self) -> None:
         """Check building a package build log overriding source/version."""
         workdir = self.create_temporary_directory()
         filename = "hello_1.0-1_source.build"
@@ -82,14 +82,14 @@ class ArtifactPlaygroundTest(TestCase):
         self.assertEqual(buildlog.data.version, "2.0")
         self.assertEqual(buildlog.data.filename, filename)
 
-    def test_package_build_log_invalid_filename(self):
+    def test_package_build_log_invalid_filename(self) -> None:
         """Check creating a build log with an invalid name."""
         workdir = self.create_temporary_directory()
         (file := workdir / "foo.build").touch()
         with self.assertRaisesRegex(ValueError, "cannot be inferred"):
             ArtifactPlayground.create_package_build_log(file)
 
-    def test_binary_package(self):
+    def test_binary_package(self) -> None:
         """Check building a binary package."""
         workdir = self.create_temporary_directory()
         binary = ArtifactPlayground.create_binary_package(workdir)
