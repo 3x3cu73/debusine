@@ -19,7 +19,7 @@ import os
 import signal
 import stat
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
@@ -41,6 +41,7 @@ from debusine.client.models import (
     CreateWorkflowRequest,
     RemoteArtifact,
     WorkRequestRequest,
+    WorkRequestResponse,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
@@ -55,7 +56,7 @@ from debusine.test.utils import (
 class BaseCliTests(TestHelpersMixin, TestCase):
     """Basic functionality to implement tests for the Cli class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Configure test object."""
         debian_server = {
             'api-url': 'https://debusine.debian.org/api',
@@ -72,13 +73,13 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
         self.default_sigterm_handler = signal.getsignal(signal.SIGTERM)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Cleanup after executing a test."""
         # Restore signal handlers. Cli.execute() changes them
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def create_cli(self, argv, create_config=True) -> Cli:
+    def create_cli(self, argv: list[str], create_config=True) -> Cli:
         """
         Return a Cli object using argv, self.stdout and self.stderr.
 
@@ -98,7 +99,7 @@ class BaseCliTests(TestHelpersMixin, TestCase):
 
         return Cli(argv)
 
-    def create_config_file(self):
+    def create_config_file(self) -> str:
         """Write a config file and returns the path."""
         config_directory = self.create_temp_config_directory(
             {
@@ -186,7 +187,7 @@ class BaseCliTests(TestHelpersMixin, TestCase):
 class CliTests(BaseCliTests):
     """Tests for the debusine command line interface generic functionality."""
 
-    def test_client_without_parameters(self):
+    def test_client_without_parameters(self) -> None:
         """
         Executing the client without any parameter returns an error.
 
@@ -203,7 +204,7 @@ class CliTests(BaseCliTests):
 
         self.assertTrue(len(stderr.getvalue()) > 80)
 
-    def test_client_help_include_default_setting(self):
+    def test_client_help_include_default_setting(self) -> None:
         """Cli.execute() help include ConfigHandler.DEFAULT_CONFIG_FILE_PATH."""
         stdout = io.StringIO()
 
@@ -223,7 +224,9 @@ class CliTests(BaseCliTests):
             str(ConfigHandler.DEFAULT_CONFIG_FILE_PATH).replace(' ', ''), output
         )
 
-    def assert_client_object_use_specific_server(self, args, server_config):
+    def assert_client_object_use_specific_server(
+        self, args: list[str], server_config: dict[str, str]
+    ) -> None:
         """Assert that Cli uses Debusine with the correct endpoint."""
         cli = self.create_cli(args)
 
@@ -234,20 +237,20 @@ class CliTests(BaseCliTests):
         self.assertEqual(debusine.base_api_url, server_config['api-url'])
         self.assertEqual(debusine.token, server_config['token'])
 
-    def test_use_default_server(self):
+    def test_use_default_server(self) -> None:
         """Ensure debusine object uses the default server."""
         self.assert_client_object_use_specific_server(
             ['show-work-request', '10'], self.servers[self.default_server]
         )
 
-    def test_use_explicit_server(self):
+    def test_use_explicit_server(self) -> None:
         """Ensure debusine object uses the Kali server when requested."""
         self.assert_client_object_use_specific_server(
             ['--server', 'kali', 'show-work-request', '10'],
             self.servers["kali"],
         )
 
-    def test_build_debusine_object_logging_warning(self):
+    def test_build_debusine_object_logging_warning(self) -> None:
         """Cli with --silent create and pass logger level WARNING."""
         cli = self.create_cli(["--silent", "show-work-request", "10"])
 
@@ -266,7 +269,7 @@ class CliTests(BaseCliTests):
         debusine._logger.warning(msg)
         mocked_sys_stderr.assert_called_with(msg + "\n")
 
-    def test_build_debusine_object_logging_info(self):
+    def test_build_debusine_object_logging_info(self) -> None:
         """Cli without --silent create and pass logger level INFO."""
         cli = self.create_cli(["show-work-request", "10"])
 
@@ -276,7 +279,7 @@ class CliTests(BaseCliTests):
 
         self.assertEqual(debusine._logger.level, logging.INFO)
 
-    def test_debug(self):
+    def test_debug(self) -> None:
         """Cli with --debug."""
         cli = self.create_cli(["--debug", "show-work-request", "10"])
 
@@ -287,14 +290,17 @@ class CliTests(BaseCliTests):
         # Test the logger
         msg = "This is a test"
         mocked_sys_stderr = self.patch_sys_stderr_write()
-        http.client.print(msg)
+        # http.client uses the print builtin, and debusine.client.cli
+        # monkey-patches that, but it doesn't have an official type
+        # annotation.
+        http.client.print(msg)  # type: ignore[attr-defined]
         mocked_sys_stderr.assert_called_with("DEBUG:requests:" + msg + "\n")
 
-    def test_api_call_or_fail_not_found(self):
+    def test_api_call_or_fail_not_found(self) -> None:
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseNotFound():
+        def raiseNotFound() -> None:
             raise NotFoundError('Not found')
 
         stderr, stdout = self.capture_output(
@@ -305,11 +311,11 @@ class CliTests(BaseCliTests):
 
         self.assertEqual(stderr, "Not found\n")
 
-    def test_api_call_or_fail_unexpected_error(self):
+    def test_api_call_or_fail_unexpected_error(self) -> None:
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseUnexpectedResponseError():
+        def raiseUnexpectedResponseError() -> None:
             raise exceptions.UnexpectedResponseError('Not available')
 
         stderr, stdout = self.capture_output(
@@ -320,7 +326,7 @@ class CliTests(BaseCliTests):
 
         self.assertEqual(stderr, "Not available\n")
 
-    def test_api_call_or_fail_client_forbidden_error(self):
+    def test_api_call_or_fail_client_forbidden_error(self) -> None:
         """
         _api_call_or_fail print error message and exit.
 
@@ -328,7 +334,7 @@ class CliTests(BaseCliTests):
         """
         cli = self.create_cli([], create_config=False)
 
-        def raiseClientForbiddenError():
+        def raiseClientForbiddenError() -> None:
             raise exceptions.ClientForbiddenError('Invalid token')
 
         stderr, stdout = self.capture_output(
@@ -339,7 +345,7 @@ class CliTests(BaseCliTests):
 
         self.assertEqual(stderr, "Server rejected connection: Invalid token\n")
 
-    def test_api_call_or_fail_client_connection_error(self):
+    def test_api_call_or_fail_client_connection_error(self) -> None:
         """
         _api_call_or_fail print error message and exit.
 
@@ -347,7 +353,7 @@ class CliTests(BaseCliTests):
         """
         cli = self.create_cli([], create_config=False)
 
-        def raiseClientConnectionError():
+        def raiseClientConnectionError() -> None:
             raise exceptions.ClientConnectionError('Connection refused')
 
         stderr, stdout = self.capture_output(
@@ -361,7 +367,7 @@ class CliTests(BaseCliTests):
             'Error connecting to debusine: Connection refused\n',
         )
 
-    def test_api_call_or_fail_success(self):
+    def test_api_call_or_fail_success(self) -> None:
         """
         _api_call_or_fail print error message.
 
@@ -373,7 +379,7 @@ class CliTests(BaseCliTests):
 
         self.assertEqual(data, 'some data from the server')
 
-    def test_signal_handlers_set_on_exec(self):
+    def test_signal_handlers_set_on_exec(self) -> None:
         """Test that the signal handlers are set on exec()."""
         cli = self.create_cli(["show-work-request", "1"])
 
@@ -395,12 +401,12 @@ class CliTests(BaseCliTests):
         self.assertEqual(signal.getsignal(signal.SIGINT), cli._exit)
         self.assertEqual(signal.getsignal(signal.SIGTERM), cli._exit)
 
-    def test_exit_raise_system_exit_0(self):
+    def test_exit_raise_system_exit_0(self) -> None:
         """Cli._exit raise SystemExit(0)."""
         with self.assertRaisesSystemExit(0):
             Cli._exit(None, None)
 
-    def test_print_yaml(self):
+    def test_print_yaml(self) -> None:
         """Cli._print_yaml prints yaml to stdout."""
         cli = self.create_cli([])
         data = {"message": "x" * 100}
@@ -413,7 +419,7 @@ class CliTests(BaseCliTests):
 class CliCreateArtifactTests(BaseCliTests):
     """Tests for the Cli functionality related to create artifacts."""
 
-    def create_files_to_upload(self):
+    def create_files_to_upload(self) -> list[Path]:
         """Create three files to upload in the temp directory."""
         return [
             self.create_temporary_file(prefix="pkg_1.0.dsc", contents=b"test"),
@@ -584,7 +590,7 @@ class CliCreateArtifactTests(BaseCliTests):
         files_to_upload: list[Path],
         upload_base_directory: Path | None = None,
         expire_at: datetime | None = None,
-    ):
+    ) -> None:
         """
         Cli parse the command line and calls Debusine.create_artifact.
 
@@ -649,11 +655,11 @@ class CliCreateArtifactTests(BaseCliTests):
             artifact_request.files, paths_in_artifact_to_file_models
         )
 
-    def test_create_artifact_absolute_file_paths(self):
+    def test_create_artifact_absolute_file_paths(self) -> None:
         """Test create an artifact uploading files by absolute path."""
         self.assert_create_artifact_success(self.create_files_to_upload())
 
-    def test_create_artifact_relative_file_path(self):
+    def test_create_artifact_relative_file_path(self) -> None:
         """Test create an artifact uploading a file by relative to cwd."""
         file_path = self.create_temporary_file(directory=os.getcwd())
 
@@ -661,7 +667,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
         self.assert_create_artifact_success([Path(file_name)])
 
-    def test_create_artifact_relative_file_path_in_subdirectory(self):
+    def test_create_artifact_relative_file_path_in_subdirectory(self) -> None:
         """Test create an artifact uploading a file from a subdir of cwd."""
         temp_directory = self.create_temporary_directory(directory=os.getcwd())
         file_path = temp_directory / "file1.data"
@@ -671,7 +677,7 @@ class CliCreateArtifactTests(BaseCliTests):
             [file_path.relative_to(os.getcwd())]
         )
 
-    def test_create_artifact_upload_base_directory(self):
+    def test_create_artifact_upload_base_directory(self) -> None:
         """Create artifact with an abs file path in a abs path directory."""
         temp_directory = self.create_temporary_directory()
 
@@ -679,14 +685,14 @@ class CliCreateArtifactTests(BaseCliTests):
 
         self.assert_create_artifact_success([file], temp_directory)
 
-    def test_create_artifact_expire_at(self):
+    def test_create_artifact_expire_at(self) -> None:
         """Test create an artifact uploading files by absolute path."""
         expire_at = datetime.now() + timedelta(days=1)
         self.assert_create_artifact_success(
             self.create_files_to_upload(), expire_at=expire_at
         )
 
-    def test_create_artifact_debusine_upload_files_fail(self):
+    def test_create_artifact_debusine_upload_files_fail(self) -> None:
         """Debusine.create_artifact fails: cannot connect to the server."""
         files_to_upload = self.create_files_to_upload()
 
@@ -715,12 +721,12 @@ class CliCreateArtifactTests(BaseCliTests):
         )
         self.assertTrue(stderr.startswith("Error connecting to debusine:"))
 
-    def test_create_artifact_read_stdin(self):
+    def test_create_artifact_read_stdin(self) -> None:
         """Cli create an artifact reading the data from stdin."""
         artifact_id = 2
         artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         workspace = "default"
-        data = {}
+        data: dict[str, Any] = {}
 
         create_artifact_return_value = create_artifact_response(
             id=artifact_id,
@@ -746,7 +752,7 @@ class CliCreateArtifactTests(BaseCliTests):
         )
         self.assertEqual(artifact_request.data, data)
 
-    def test_create_artifact_invalid_data_file_type(self):
+    def test_create_artifact_invalid_data_file_type(self) -> None:
         """Cli try to create an artifact, data file does not contain a dict."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             ArtifactCategory.SOURCE_PACKAGE,
@@ -758,7 +764,7 @@ class CliCreateArtifactTests(BaseCliTests):
             stderr, "Error: data must be a dictionary. It is: str\n"
         )
 
-    def test_create_artifact_invalid_yaml_in_data_file(self):
+    def test_create_artifact_invalid_yaml_in_data_file(self) -> None:
         """Cli try to create an artifact, data file contains invalid YAML."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             ArtifactCategory.SOURCE_PACKAGE,
@@ -769,7 +775,7 @@ class CliCreateArtifactTests(BaseCliTests):
         self.assertRegex(stderr, "^Error parsing YAML:")
         self.assertRegex(stderr, r"Fix the YAML data\n$")
 
-    def test_create_artifact_cannot_read_data(self):
+    def test_create_artifact_cannot_read_data(self) -> None:
         """Cli try to create an artifact with a data file cannot be read."""
         data_file = "/tmp/debusine-test-file-does-not-exist"
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
@@ -782,7 +788,7 @@ class CliCreateArtifactTests(BaseCliTests):
         # (the rest of the message is up to argparse)
         self.assertRegex(stderr, data_file)
 
-    def test_create_artifact_without_workspace_success(self):
+    def test_create_artifact_without_workspace_success(self) -> None:
         """Cli try to create an artifact with workspace=None."""
         artifact_id = 2
         expected_workspace = "default"
@@ -792,7 +798,7 @@ class CliCreateArtifactTests(BaseCliTests):
             "type": "dpkg",
             "dsc_fields": {},
         }
-        files_to_upload = []
+        files_to_upload: list[str] = []
 
         create_artifact_return_value = create_artifact_response(
             id=artifact_id,
@@ -819,7 +825,7 @@ class CliCreateArtifactTests(BaseCliTests):
             stderr_actual,
         )
 
-    def test_create_artifact_workspace_not_found(self):
+    def test_create_artifact_workspace_not_found(self) -> None:
         """Cli try to create an artifact for a non-existing workspace."""
         workspace_name = "does-not-exist"
         title_error = f'Workspace "{workspace_name}" cannot be found'
@@ -844,7 +850,7 @@ class CliCreateArtifactTests(BaseCliTests):
         self.assertEqual(stderr_actual, "")
         self.assertEqual(stdout_actual, stdout_expected)
 
-    def test_create_artifact_with_two_files_of_same_name(self):
+    def test_create_artifact_with_two_files_of_same_name(self) -> None:
         """Cannot create an artifact with two files having the same path."""
         file_name = "file1"
         # Create a file to be uploaded in a directory
@@ -873,7 +879,7 @@ class CliCreateArtifactTests(BaseCliTests):
             f'("{file_in_dir1}" and "{file_in_dir2}")\n',
         )
 
-    def test_create_artifact_invalid_category(self):
+    def test_create_artifact_invalid_category(self) -> None:
         """Cli try to create an artifact with a category that does not exist."""
         stderr, stdout, mocked_create_artifact = self.create_artifact_via_cli(
             "missing:does-not-exist",
@@ -981,8 +987,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
         expected_files: int,
         stdout: str,
         stderr: str,
-        extended_artifacts: list[str] | None = None,
-        related_artifacts: list[str] | None = None,
+        extended_artifacts: list[int] | None = None,
+        related_artifacts: list[int] | None = None,
         expected_expire_at: datetime | None = None,
     ) -> list[LocalArtifact[Any]]:
         """
@@ -1052,7 +1058,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self,
         *,
         workspace: str | None = None,
-        upload: str | None = None,
+        upload: str | os.PathLike[str] | None = None,
         expire_at: datetime | None = None,
         upload_artifact_side_effect: (
             BaseException | type[BaseException] | None
@@ -1107,7 +1113,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         files: list[Path],
         workspace: str = "test",
         expire_at: datetime | None = None,
-    ):
+    ) -> None:
         """
         Call import-debian-artifact to import a source package.
 
@@ -1139,7 +1145,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(len(artifacts), 1)
         self.assertSourcePackage(artifacts[0])
 
-    def assertSourcePackage(self, artifact: LocalArtifact[Any]):
+    def assertSourcePackage(self, artifact: LocalArtifact[Any]) -> None:
         """Assert that artifact is a .dsc with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.SOURCE_PACKAGE)
         self.assertEqual(artifact.data.name, "hello-traditional")
@@ -1154,7 +1160,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assertBinaryPackage(
         self, artifact: LocalArtifact[Any], binnmu: bool = False
-    ):
+    ) -> None:
         """Assert that artifact is a .deb with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.BINARY_PACKAGE)
         version = "1.0"
@@ -1180,7 +1186,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assertBinaryPackages(
         self, artifact: LocalArtifact[Any], binnmu: bool = False
-    ):
+    ) -> None:
         """Assert that artifact is a deb set with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.BINARY_PACKAGES)
         deb_version = "1.0"
@@ -1198,7 +1204,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assertUpload(
         self, artifact: LocalArtifact[Any], file_names: set[str], binnmu=False
-    ):
+    ) -> None:
         """Assert that artifact is an Upload with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.UPLOAD)
         self.assertEqual(artifact.data.type, "dpkg")
@@ -1208,23 +1214,23 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(artifact.data.changes_fields["Source"], expected)
         self.assertEqual(set(artifact.files), file_names)
 
-    def test_import_debian_artifact_dsc(self):
+    def test_import_debian_artifact_dsc(self) -> None:
         """Test import a .dsc from a local path."""
         files = self.create_dsc()
         self.assert_import_dsc(files[0], files)
 
-    def test_import_debian_artifact_expire_at(self):
+    def test_import_debian_artifact_expire_at(self) -> None:
         """Test import a .dsc from a local path, with expiry."""
         expire_at = datetime.now() + timedelta(days=1)
         files = self.create_dsc()
         self.assert_import_dsc(files[0], files, expire_at=expire_at)
 
-    def test_import_debian_artifact_workspace(self):
+    def test_import_debian_artifact_workspace(self) -> None:
         """Test import a .dsc from a local path, with a workspace."""
         files = self.create_dsc()
         self.assert_import_dsc(files[0], files, workspace="different")
 
-    def test_import_debian_artifact_source_changes(self):
+    def test_import_debian_artifact_source_changes(self) -> None:
         """Test import a source upload from a local path."""
         files = self.create_upload(source=True, binary=False)
         workspace = "test"
@@ -1248,7 +1254,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertUpload(artifacts[0], {file.name for file in files})
         self.assertSourcePackage(artifacts[1])
 
-    def test_import_debian_artifact_binary_changes(self):
+    def test_import_debian_artifact_binary_changes(self) -> None:
         """Test import a binary upload from a local path."""
         files = self.create_upload(source=False, binary=True)
         workspace = "test"
@@ -1273,7 +1279,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertBinaryPackage(artifacts[1])
         self.assertBinaryPackages(artifacts[2])
 
-    def test_import_debian_artifact_binnmu_changes(self):
+    def test_import_debian_artifact_binnmu_changes(self) -> None:
         """Test import a binnmu binary upload from a local path."""
         files = self.create_upload(source=False, binary=True, binnmu=True)
         workspace = "test"
@@ -1300,7 +1306,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertBinaryPackage(artifacts[1], binnmu=True)
         self.assertBinaryPackages(artifacts[2], binnmu=True)
 
-    def test_import_debian_artifact_mixed_changes(self):
+    def test_import_debian_artifact_mixed_changes(self) -> None:
         """Test import a source+binary upload from a local path."""
         files = self.create_upload(source=True, binary=True)
         workspace = "test"
@@ -1326,7 +1332,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertBinaryPackages(artifacts[2])
         self.assertSourcePackage(artifacts[3])
 
-    def test_import_debian_artifact_fails_to_connect(self):
+    def test_import_debian_artifact_fails_to_connect(self) -> None:
         """Debusine.upload_artifact fails: cannot connect to the server."""
         files = self.create_dsc()
 
@@ -1338,7 +1344,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         )
         self.assertTrue(stderr.startswith("Error connecting to debusine:"))
 
-    def test_import_debian_artifact_multiple_dsc(self):
+    def test_import_debian_artifact_multiple_dsc(self) -> None:
         """import-debian-artifact fails when given two .dscs."""
         files = self.create_upload(source=True, binary=False, extra_dsc=True)
         stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
@@ -1349,7 +1355,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             stderr, r"^Expecting exactly 1 \.dsc in source package, found 2$"
         )
 
-    def test_import_debian_artifact_binary_changes_without_debs(self):
+    def test_import_debian_artifact_binary_changes_without_debs(self) -> None:
         """import-debian-artifact fails with a binary upload without debs."""
         changes = self.create_temporary_file(suffix=".changes")
         changes.write_bytes(
@@ -1378,7 +1384,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             r"^Expecting at least one \.deb per arch in binary packages$",
         )
 
-    def test_import_debian_artifact_deb_extension(self):
+    def test_import_debian_artifact_deb_extension(self) -> None:
         """import-debian-artifact fails when given a .deb file directly."""
         file = self.create_temporary_file(suffix=".deb")
         stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
@@ -1395,7 +1401,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             ),
         )
 
-    def test_import_debian_artifact_unknown_extension(self):
+    def test_import_debian_artifact_unknown_extension(self) -> None:
         """import-debian-artifact fails when given a .foo file."""
         file = self.create_temporary_file(suffix=".foo")
         stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
@@ -1412,7 +1418,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             ),
         )
 
-    def test_import_debian_artifact_missing_file(self):
+    def test_import_debian_artifact_missing_file(self) -> None:
         """import-debian-artifact fails when a named file is missing."""
         file = "/tmp/nonexistent.dsc"
         stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
@@ -1427,7 +1433,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
             ),
         )
 
-    def test_import_debian_artifact_missing_referenced_file(self):
+    def test_import_debian_artifact_missing_referenced_file(self) -> None:
         """import-debian-artifact fails when a referenced file is missing."""
         files = self.create_dsc()
         files[1].unlink()
@@ -1443,7 +1449,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         )
         self.assertEqual(stdout, stdout_expected)
 
-    def test_import_debian_artifact_workspace_not_found(self):
+    def test_import_debian_artifact_workspace_not_found(self) -> None:
         """import-debian-artifact fails when the named workspace is missing."""
         workspace_name = "does-not-exist"
         title_error = f'Workspace "{workspace_name}" cannot be found'
@@ -1482,7 +1488,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
 
         return mocked_work_request_create
 
-    def test_create_work_request_invalid_task_name(self):
+    def test_create_work_request_invalid_task_name(self) -> None:
         """Cli parse the CLI and stdin to create a WorkRequest bad task_name."""
         mocked_work_request_create = self.patch_work_request_create()
         task_name = "task-name"
@@ -1515,7 +1521,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         mocked_post_work_request: MagicMock,
         work_request_request: WorkRequestRequest,
         data_from_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Call cli.execute() and assert the work request is created.
 
@@ -1557,7 +1563,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         workspace: str | None = None,
         event_reactions: dict[str, Any] = {},
         use_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Test create-work-request using workspace/stdin/stdin-data.
 
@@ -1614,30 +1620,30 @@ class CliCreateWorkRequestTests(BaseCliTests):
             data_from_stdin=use_stdin,
         )
 
-    def test_create_work_request_specific_workspace(self):
+    def test_create_work_request_specific_workspace(self) -> None:
         """Cli parse the command line and use workspace."""
         workspace_name = "Testing"
         args = ["sbuild", "--workspace", workspace_name]
         self.verify_create_work_request_scenario(args, workspace=workspace_name)
 
-    def test_create_work_request_event_reactions(self):
+    def test_create_work_request_event_reactions(self) -> None:
         """Cli parse the command line and provide even_reactions."""
         args = ["sbuild"]
         self.verify_create_work_request_scenario(
             args, event_reactions={'on_success': [{'send-notifications': {}}]}
         )
 
-    def test_create_work_request_success_data_from_file(self):
+    def test_create_work_request_success_data_from_file(self) -> None:
         """Cli parse the command line and read file to create a work request."""
         args = ["sbuild"]
         self.verify_create_work_request_scenario(args)
 
-    def test_create_work_request_success_data_from_stdin(self):
+    def test_create_work_request_success_data_from_stdin(self) -> None:
         """Cli parse the command line and stdin to create a work request."""
         args = ["sbuild"]
         self.verify_create_work_request_scenario(args, use_stdin=True)
 
-    def test_create_work_request_data_is_empty(self):
+    def test_create_work_request_data_is_empty(self) -> None:
         """Cli parse command line to create a work request with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
@@ -1653,7 +1659,7 @@ class CliCreateWorkRequestTests(BaseCliTests):
         )
         self.assertEqual(stdout, "")
 
-    def test_create_work_request_yaml_errors_failed(self):
+    def test_create_work_request_yaml_errors_failed(self) -> None:
         """cli.execute() deal with different invalid task_data."""
         work_requests = [
             {
@@ -1736,19 +1742,21 @@ class CliRetryWorkRequestTests(BaseCliTests):
 class CliWorkRequestListTests(BaseCliTests):
     """Tests for CLI list-work-requests method."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.artifact = create_artifact_response(
             id=1,
         )
         super().setUp()
 
-    def test_list_work_requests_success(self):
+    def test_list_work_requests_success(self) -> None:
         """CLI lists work requests and prints them."""
         work_request_response_1 = create_work_request_response(id=1)
         work_request_response_2 = create_work_request_response(id=2)
 
-        def work_request_iter(self):
+        def work_request_iter(
+            self,
+        ) -> Generator[WorkRequestResponse, None, None]:
             yield work_request_response_1
             yield work_request_response_2
 
@@ -1798,7 +1806,7 @@ class CliWorkRequestListTests(BaseCliTests):
 class CliWorkRequestStatusTests(BaseCliTests):
     """Tests for the Cli functionality related to work request status."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.artifact = create_artifact_response(
             id=1,
@@ -1819,7 +1827,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
         artifact.id = artifact_id
         return artifact
 
-    def test_show_work_request_success(self):
+    def test_show_work_request_success(self) -> None:
         """Cli use Debusine to fetch a WorkRequest and prints it to stdout."""
         patcher = mock.patch.object(Debusine, 'work_request_get', autospec=True)
         created_at = datetime.now()
@@ -1886,7 +1894,7 @@ class CliWorkRequestStatusTests(BaseCliTests):
 class CliCreateWorkflowTemplateTests(BaseCliTests):
     """Tests for the CLI `create-workflow-template` command."""
 
-    def test_invalid_task_name(self):
+    def test_invalid_task_name(self) -> None:
         """CLI fails if the task name is bad."""
         task_name = "task-name"
 
@@ -1918,7 +1926,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         mocked_workflow_template_create: MagicMock,
         workflow_template_request: WorkflowTemplateRequest,
         data_from_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Call cli.execute() and assert the workflow template is created.
 
@@ -1956,7 +1964,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         workspace: str | None = None,
         priority: int = 0,
         use_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Test create-workflow-template using workspace/stdin/stdin-data.
 
@@ -2012,7 +2020,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
                 data_from_stdin=use_stdin,
             )
 
-    def test_specific_workspace(self):
+    def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
         workspace_name = "Testing"
         args = ["sbuild-test", "sbuild", "--workspace", workspace_name]
@@ -2020,17 +2028,17 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
             args, workspace=workspace_name
         )
 
-    def test_success_data_from_file(self):
+    def test_success_data_from_file(self) -> None:
         """CLI creates a workflow template with data from a file."""
         args = ["sbuild-test", "sbuild"]
         self.verify_create_workflow_template_scenario(args)
 
-    def test_success_data_from_stdin(self):
+    def test_success_data_from_stdin(self) -> None:
         """CLI creates a workflow template with data from stdin."""
         args = ["sbuild-test", "sbuild"]
         self.verify_create_workflow_template_scenario(args, use_stdin=True)
 
-    def test_data_is_empty(self):
+    def test_data_is_empty(self) -> None:
         """CLI rejects a workflow template with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
@@ -2052,7 +2060,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
         )
         self.assertEqual(stdout, "")
 
-    def test_yaml_errors_failed(self):
+    def test_yaml_errors_failed(self) -> None:
         """cli.execute() deals with different invalid task_data."""
         workflow_templates = [
             {
@@ -2090,7 +2098,7 @@ class CliCreateWorkflowTemplateTests(BaseCliTests):
 class CliCreateWorkflowTests(BaseCliTests):
     """Tests for the CLI `create-workflow` command."""
 
-    def test_invalid_template_name(self):
+    def test_invalid_template_name(self) -> None:
         """CLI fails if the template name is bad."""
         template_name = "template-name"
 
@@ -2122,7 +2130,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         mocked_workflow_create: MagicMock,
         workflow_request: CreateWorkflowRequest,
         data_from_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Call cli.execute() and assert the workflow template is created.
 
@@ -2160,7 +2168,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         cli_args: list[str],
         workspace: str | None = None,
         use_stdin: bool = False,
-    ):
+    ) -> None:
         """
         Test create-workflow using workspace/stdin/stdin-data.
 
@@ -2207,23 +2215,23 @@ class CliCreateWorkflowTests(BaseCliTests):
                 data_from_stdin=use_stdin,
             )
 
-    def test_specific_workspace(self):
+    def test_specific_workspace(self) -> None:
         """CLI parses the command line and uses --workspace."""
         workspace_name = "Testing"
         args = ["sbuild-amd64-arm64", "--workspace", workspace_name]
         self.verify_create_workflow_scenario(args, workspace=workspace_name)
 
-    def test_success_data_from_file(self):
+    def test_success_data_from_file(self) -> None:
         """CLI creates a workflow with data from a file."""
         args = ["sbuild-amd64-arm64"]
         self.verify_create_workflow_scenario(args)
 
-    def test_success_data_from_stdin(self):
+    def test_success_data_from_stdin(self) -> None:
         """CLI creates a workflow with data from stdin."""
         args = ["sbuild-amd64-arm64"]
         self.verify_create_workflow_scenario(args, use_stdin=True)
 
-    def test_data_is_empty(self):
+    def test_data_is_empty(self) -> None:
         """CLI creates a workflow with empty data."""
         empty_file = self.create_temporary_file()
         cli = self.create_cli(
@@ -2239,7 +2247,7 @@ class CliCreateWorkflowTests(BaseCliTests):
         )
         self.assertEqual(stdout, "")
 
-    def test_yaml_errors_failed(self):
+    def test_yaml_errors_failed(self) -> None:
         """cli.execute() deals with different invalid task_data."""
         workflows = [
             {
@@ -2275,48 +2283,29 @@ class CliCreateWorkflowTests(BaseCliTests):
 class CliDownloadArtifact(BaseCliTests):
     """Tests for the Cli functionality related to downloading an artifact."""
 
-    def test_download_artifact(self):
+    def test_download_artifact(self) -> None:
         """download-artifact call debusine.download_artifact()."""
         artifact_id = str(10)
+        destination = Path.cwd()
 
         debusine = self.patch_build_debusine_object()
 
-        tests = [
-            {
-                "args": ["download-artifact", artifact_id, "--tarball"],
-                "tarball": True,
-                "destination": Path.cwd(),
-            },
-            {
-                "args": ["download-artifact", artifact_id],
-                "tarball": False,
-                "destination": Path.cwd(),
-            },
-            {
-                "args": ["-s", "download-artifact", artifact_id, "--tarball"],
-                "tarball": True,
-                "destination": Path.cwd(),
-            },
-            {
-                "args": ["-s", "download-artifact", artifact_id],
-                "tarball": False,
-                "destination": Path.cwd(),
-            },
-        ]
-
-        for test in tests:
-            with self.subTest(test=test):
-                cli = self.create_cli(test["args"])
+        for args, tarball in (
+            (["download-artifact", artifact_id, "--tarball"], True),
+            (["download-artifact", artifact_id], False),
+            (["-s", "download-artifact", artifact_id, "--tarball"], True),
+            (["-s", "download-artifact", artifact_id], False),
+        ):
+            with self.subTest(args=args):
+                cli = self.create_cli(args)
 
                 cli.execute()
 
                 debusine.return_value.download_artifact.assert_called_with(
-                    int(artifact_id),
-                    destination=test["destination"],
-                    tarball=test["tarball"],
+                    int(artifact_id), destination=destination, tarball=tarball
                 )
 
-    def test_download_artifact_target_directory_no_write_access(self):
+    def test_download_artifact_target_directory_no_write_access(self) -> None:
         """_download_artifact target_directory no write access."""
         # Similar as other tests: avoid building the debusine object
         # (not relevant for this test)
@@ -2346,7 +2335,7 @@ class CliDownloadArtifact(BaseCliTests):
 class CliShowArtifactTests(BaseCliTests):
     """Tests for Cli show-artifact."""
 
-    def test_show_artifact(self):
+    def test_show_artifact(self) -> None:
         """Test show-artifact shows the information."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
@@ -2380,7 +2369,7 @@ class CliShowArtifactTests(BaseCliTests):
 class CliOnWorkRequestTests(BaseCliTests):
     """Tests for Cli on-work-request-completed."""
 
-    def test_command_does_not_exist(self):
+    def test_command_does_not_exist(self) -> None:
         """Cli report that command does not exist."""
         command = "/some/file/does/not/exist"
         cli = self.create_cli(["on-work-request-completed", command])
@@ -2394,7 +2383,7 @@ class CliOnWorkRequestTests(BaseCliTests):
         )
         self.assertEqual(stdout, "")
 
-    def test_command_is_not_executable(self):
+    def test_command_is_not_executable(self) -> None:
         """Cli report that command is not executable."""
         command = self.create_temporary_file()
         cli = self.create_cli(["on-work-request-completed", str(command)])
@@ -2414,7 +2403,7 @@ class CliOnWorkRequestTests(BaseCliTests):
         workspaces: list[str] | None = None,
         last_completed_at: Path | None = None,
         silent: bool | None = False,
-    ):
+    ) -> None:
         """Cli call debusine.on_work_request_completed."""
         command = self.create_temporary_file()
         command.chmod(stat.S_IXUSR | stat.S_IRUSR)
@@ -2448,15 +2437,17 @@ class CliOnWorkRequestTests(BaseCliTests):
             working_directory=Path.cwd(),
         )
 
-    def test_debusine_on_work_request_completed(self):
+    def test_debusine_on_work_request_completed(self) -> None:
         """Cli call debusine.on_work_request_completed."""
         self.debusine_on_work_request_completed_is_called(silent=True)
 
-    def test_debusine_on_work_request_completed_with_workspace(self):
+    def test_debusine_on_work_request_completed_with_workspace(self) -> None:
         """Cli call debusine.on_work_request_completed."""
         self.debusine_on_work_request_completed_is_called(workspaces=["System"])
 
-    def test_debusine_on_work_request_completed_create_last_completed(self):
+    def test_debusine_on_work_request_completed_create_last_completed(
+        self,
+    ) -> None:
         """
         Cli call debusine.on_work_request_completed.
 
@@ -2472,7 +2463,9 @@ class CliOnWorkRequestTests(BaseCliTests):
         expected = json.dumps({"last_completed_at": None}, indent=2) + "\n"
         self.assertEqual(last_completed_at.read_text(), expected)
 
-    def test_debusine_on_work_request_completed_last_completed_existed(self):
+    def test_debusine_on_work_request_completed_last_completed_existed(
+        self,
+    ) -> None:
         """Cli call debusine.on_work_request_completed."""
         contents = json.dumps({"last_completed_at": None}).encode("utf-8")
         last_completed_at = self.create_temporary_file(contents=contents)
@@ -2481,7 +2474,9 @@ class CliOnWorkRequestTests(BaseCliTests):
             last_completed_at=last_completed_at
         )
 
-    def test_debusine_on_work_request_last_completed_no_write_permission(self):
+    def test_debusine_on_work_request_last_completed_no_write_permission(
+        self,
+    ) -> None:
         """Cli cannot write to last-completed-at file."""
         cannot_write = self.create_temporary_file()
         cannot_write.chmod(0o444)
@@ -2504,7 +2499,9 @@ class CliOnWorkRequestTests(BaseCliTests):
             f'denied for "{str(cannot_write)}"\n',
         )
 
-    def test_debusine_on_work_request_last_completed_no_read_permission(self):
+    def test_debusine_on_work_request_last_completed_no_read_permission(
+        self,
+    ) -> None:
         """Cli cannot write to last-completed-at file."""
         cannot_write = self.create_temporary_file()
         cannot_write.chmod(0o333)
@@ -2527,7 +2524,9 @@ class CliOnWorkRequestTests(BaseCliTests):
             f'denied for "{str(cannot_write)}"\n',
         )
 
-    def test_debusine_on_work_request_dir_last_completed_no_permission(self):
+    def test_debusine_on_work_request_dir_last_completed_no_permission(
+        self,
+    ) -> None:
         """Cli cannot write to last-completed-at directory."""
         directory = self.create_temporary_directory()
         directory.chmod(0o000)
