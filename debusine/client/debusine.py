@@ -20,6 +20,7 @@ import functools
 import io
 import json
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
@@ -607,7 +608,7 @@ class Debusine:
     def _on_work_request_completed(
         self,
         *,
-        command: str,
+        command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
         msg_content,
@@ -635,7 +636,7 @@ class Debusine:
         self,
         *,
         url: str,
-        command: str,
+        command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
     ):
