@@ -44,7 +44,10 @@ if TYPE_CHECKING:
 
     from debusine.db.models.auth import User
     from debusine.db.models.workers import Worker
-    from debusine.server.workflows.models import WorkRequestWorkflowData
+    from debusine.server.workflows.models import (
+        WorkRequestManualUnblockAction,
+        WorkRequestWorkflowData,
+    )
 else:
     TypedModelMeta = object
 
@@ -53,6 +56,10 @@ logger = logging.getLogger(__name__)
 
 class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
+
+
+class CannotUnblock(Exception):
+    """Exception raised if a work request cannot be unblocked."""
 
 
 class InternalTaskError(Exception):
@@ -1129,6 +1136,59 @@ class WorkRequest(models.Model):
         for child in self.children.filter(status=WorkRequest.Statuses.BLOCKED):
             if child.can_be_automatically_unblocked():
                 child.mark_pending()
+
+    def review_manual_unblock(
+        self,
+        *,
+        user: "User",
+        notes: str,
+        action: "WorkRequestManualUnblockAction | None",
+    ) -> None:
+        """Review a work request awaiting manual unblocking."""
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import (
+            WorkRequestManualUnblockAction,
+            WorkRequestManualUnblockData,
+            WorkRequestManualUnblockLog,
+        )
+
+        if self.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
+            raise CannotUnblock(
+                f"Work request {self.id} cannot be manually unblocked"
+            )
+        if (
+            not self.is_part_of_workflow
+            or (workflow_data := self.workflow_data) is None
+        ):
+            raise CannotUnblock(
+                f"Work request {self.id} is not part of a workflow"
+            )
+        if not self.can_be_unblocked():
+            raise CannotUnblock(f"Work request {self.id} cannot be unblocked")
+
+        if workflow_data.manual_unblock is None:
+            workflow_data.manual_unblock = WorkRequestManualUnblockData()
+        manual_unblock_log = list(workflow_data.manual_unblock.log)
+        manual_unblock_log.append(
+            WorkRequestManualUnblockLog(
+                user_id=user.id,
+                timestamp=timezone.now(),
+                notes=notes,
+                action=action,
+            )
+        )
+        workflow_data.manual_unblock.log = manual_unblock_log
+        self.workflow_data = workflow_data
+        self.save()
+
+        match action:
+            case WorkRequestManualUnblockAction.ACCEPT:
+                # Always succeeds, since we already checked that the current
+                # status is BLOCKED (via `work_request.can_be_unblocked()`).
+                assert self.mark_pending()
+            case WorkRequestManualUnblockAction.REJECT:
+                # The current implementation always aborts the work request.
+                assert self.mark_aborted()
 
     def mark_aborted(self) -> bool:
         """

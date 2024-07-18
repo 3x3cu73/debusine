@@ -15,7 +15,6 @@ from typing import Any
 
 from django.http import Http404
 from django.http.response import HttpResponseBase
-from django.utils import timezone
 
 try:
     import pydantic.v1 as pydantic
@@ -35,7 +34,7 @@ from debusine.db.models import (
     Token,
     WorkRequest,
 )
-from debusine.db.models.work_requests import CannotRetry
+from debusine.db.models.work_requests import CannotRetry, CannotUnblock
 from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkRequestUnblockSerializer,
@@ -50,11 +49,6 @@ from debusine.server.views.base import (
     ListAPIViewBase,
     ProblemResponse,
     UpdateAPIViewBase,
-)
-from debusine.server.workflows.models import (
-    WorkRequestManualUnblockAction,
-    WorkRequestManualUnblockData,
-    WorkRequestManualUnblockLog,
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import ActionTypes, TaskTypes
@@ -339,45 +333,12 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
         assert token is not None
         assert token.user is not None
 
-        if work_request.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
-            return ProblemResponse(
-                f"Work request {work_request.id} cannot be manually unblocked"
+        try:
+            work_request.review_manual_unblock(
+                user=token.user, notes=notes, action=action
             )
-        if (
-            not work_request.is_part_of_workflow
-            or (workflow_data := work_request.workflow_data) is None
-        ):
-            return ProblemResponse(
-                f"Work request {work_request.id} is not part of a workflow"
-            )
-        if not work_request.can_be_unblocked():
-            return ProblemResponse(
-                f"Work request {work_request.id} cannot be unblocked"
-            )
-
-        if workflow_data.manual_unblock is None:
-            workflow_data.manual_unblock = WorkRequestManualUnblockData()
-        manual_unblock_log = list(workflow_data.manual_unblock.log)
-        manual_unblock_log.append(
-            WorkRequestManualUnblockLog(
-                user_id=token.user.id,
-                timestamp=timezone.now(),
-                notes=notes,
-                action=action,
-            )
-        )
-        workflow_data.manual_unblock.log = manual_unblock_log
-        work_request.workflow_data = workflow_data
-        work_request.save()
-
-        match action:
-            case WorkRequestManualUnblockAction.ACCEPT:
-                # Always succeeds, since we already checked that the current
-                # status is BLOCKED (via `work_request.can_be_unblocked()`).
-                assert work_request.mark_pending()
-            case WorkRequestManualUnblockAction.REJECT:
-                # The current implementation always aborts the work request.
-                assert work_request.mark_aborted()
+        except CannotUnblock as e:
+            return ProblemResponse(str(e))
 
         return Response(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
