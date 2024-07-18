@@ -1527,6 +1527,16 @@ class WorkRequestTests(TestCase):
                 self.assertEqual(wr.get_label(), "sbuild")
         self.assertIn("task 42 has invalid data", log.output[0].split("\n")[0])
 
+    def test_get_label_for_internal_task(self):
+        """Test getting label for an internal task."""
+        wr = WorkRequest.objects.create_synchronization_point(
+            parent=self.workflow,
+            step="test",
+            display_name="Test",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        self.assertEqual(wr.get_label(), "Test")
+
     def test_get_label_from_data_reuse_model(self):
         """Test getting label reusing the model instance."""
         wr = WorkRequest(

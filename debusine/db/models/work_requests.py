@@ -1292,7 +1292,11 @@ class WorkRequest(models.Model):
             if settings.DEBUG:
                 raise
             logger.warning("task %s has invalid data", self, exc_info=True)
-            return self.task_name
+            return self.workflow_display_name
+        except InternalTaskError:
+            # Internal tasks can't be instantiated, but it's still useful to
+            # be able to render some kind of label for them.
+            return self.workflow_display_name
         return task.get_label()
 
 
