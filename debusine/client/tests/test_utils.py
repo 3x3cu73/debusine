@@ -39,7 +39,7 @@ from debusine.test import TestHelpersMixin
 class RequestsPutOrConnectionErrorTests(TestCase):
     """Tests for requests_put_or_connection_error."""
 
-    def test_requests_put_raise_exc_without_request(self):
+    def test_requests_put_raise_exc_without_request(self) -> None:
         """
         requests_put_or_connection_error handles exceptions without a request.
 
@@ -61,7 +61,7 @@ class RequestsPutOrConnectionErrorTests(TestCase):
 class DgetDownloadTests(TestHelpersMixin, TestCase):
     """Tests for our dget client."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Configure fake http responses."""
         self.workdir = self.create_temporary_directory()
 
@@ -94,7 +94,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         if not hasattr(self.r_mock, "get"):  # pragma: no cover
             self.r_mock.get = mock_get
         if not hasattr(self.r_mock, "upsert"):  # pragma: no cover
-            self.r_mock.upsert = mock_upsert
+            self.r_mock.upsert = mock_upsert  # type: ignore[method-assign]
 
         self.bodies = {
             "foo.deb": b"abc123",
@@ -114,7 +114,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         files: list[str],
         break_hashes: set[str] = set(),
         break_sizes: set[str] = set(),
-    ):
+    ) -> None:
         file_type: type[Deb822]
         if filename.endswith(".changes"):
             file_type = Changes
@@ -138,7 +138,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         self,
         break_hashes: set[str] = set(),
         break_sizes: set[str] = set(),
-    ):
+    ) -> None:
         """Add / replace the .dsc response."""
         self._set_response(
             "foo_1.0-2.dsc",
@@ -155,7 +155,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             break_sizes=break_sizes,
         )
 
-    def set_changes_response(self):
+    def set_changes_response(self) -> None:
         """Add / replace the .changes response."""
         self._set_response(
             "foo_1.0-2_source.changes",
@@ -172,14 +172,14 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_download_file_downloads(self):
+    def test_download_file_downloads(self) -> None:
         """Check `download_file` writes the expected file."""
         dest = self.workdir / "foo.deb"
         download_file("http://example.com/foo.deb", dest)
         self.assertTrue(dest.exists())
         self.assertEqual(dest.read_bytes(), b"abc123")
 
-    def test_download_file_stats(self):
+    def test_download_file_stats(self) -> None:
         """Check the return value of `download_file`."""
         dest = self.workdir / "foo.deb"
         stats = download_file("http://example.com/foo.deb", dest)
@@ -194,7 +194,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             stats,
         )
 
-    def test_download_file_logging(self):
+    def test_download_file_logging(self) -> None:
         """Ensure `download_file` logs its requests."""
         dest = self.workdir / "foo.deb"
         with self.assertLogsContains(
@@ -203,7 +203,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         ):
             download_file("http://example.com/foo.deb", dest)
 
-    def test_download_file_size(self):
+    def test_download_file_size(self) -> None:
         """Ensure `download_file` logs the size of files it's downloading."""
         dest = self.workdir / "big.deb"
         self.r_mock.get(
@@ -219,13 +219,13 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         messages = [record.message for record in cm.records]
         self.assertIn("Size: 0.01 MiB", messages)
 
-    def test_dget_file(self):
+    def test_dget_file(self) -> None:
         """Test that `dget` can download a .deb."""
         dget("http://example.com/foo.deb", self.workdir)
         dest = self.workdir / "foo.deb"
         self.assertTrue(dest.exists())
 
-    def test_dget_subdir(self):
+    def test_dget_subdir(self) -> None:
         """Ensure `dget` correctly handles sub-directories."""
         dest = self.workdir / "test.deb"
         self.r_mock.get(
@@ -235,14 +235,14 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         dget("http://example.com/subdir/test.deb", self.workdir)
         self.assertTrue(dest.exists())
 
-    def test_dget_dsc(self):
+    def test_dget_dsc(self) -> None:
         """Test that `dget` can download a .dsc."""
         dget("http://example.com/foo_1.0-2.dsc", self.workdir)
         self.assertTrue((self.workdir / "foo_1.0-2.dsc").exists())
         self.assertTrue((self.workdir / "foo_1.0-2.debian.tar.xz").exists())
         self.assertTrue((self.workdir / "foo_1.0.orig.tar.xz").exists())
 
-    def test_dget_source_changes(self):
+    def test_dget_source_changes(self) -> None:
         """Test that `dget` can download a _source.changes."""
         dget("http://example.com/foo_1.0-2_source.changes", self.workdir)
         self.assertTrue((self.workdir / "foo_1.0-2_source.changes").exists())
@@ -251,7 +251,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         # Test that we recurse through the .dsc to find the orig tarball
         self.assertTrue((self.workdir / "foo_1.0.orig.tar.xz").exists())
 
-    def test_dget_only_downloads_files_once(self):
+    def test_dget_only_downloads_files_once(self) -> None:
         """Check that `dget` downloads aren't unnecessarily repeated."""
         with self.assertLogs(logger="debusine.client.utils") as cm:
             dget("http://example.com/foo_1.0-2_source.changes", self.workdir)
@@ -266,7 +266,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         self.assertTrue((self.workdir / "foo_1.0-2.debian.tar.xz").exists())
         self.assertTrue((self.workdir / "foo_1.0.orig.tar.xz").exists())
 
-    def test_dget_garbage_dsc(self):
+    def test_dget_garbage_dsc(self) -> None:
         """If we can't parse it, `dget` simply downloads the .dsc."""
         self.r_mock.get(
             "http://example.com/garbage.dsc",
@@ -275,7 +275,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         dget("http://example.com/garbage.dsc", self.workdir)
         self.assertTrue((self.workdir / "garbage.dsc").exists())
 
-    def test_dget_garbage_changes(self):
+    def test_dget_garbage_changes(self) -> None:
         """If we can't parse it, `dget` simply downloads the .changes."""
         self.r_mock.get(
             "http://example.com/garbage.changes",
@@ -284,7 +284,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         dget("http://example.com/garbage.changes", self.workdir)
         self.assertTrue((self.workdir / "garbage.changes").exists())
 
-    def test_dget_verifies_sha256(self):
+    def test_dget_verifies_sha256(self) -> None:
         """`dget` verifies SHA256 hashes."""
         self.set_dsc_response(break_hashes={"sha256"})
         with self.assertRaisesRegex(
@@ -294,7 +294,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         ):
             dget("http://example.com/foo_1.0-2.dsc", self.workdir)
 
-    def test_dget_verifies_sha1(self):
+    def test_dget_verifies_sha1(self) -> None:
         """`dget` verifies SHA1 hashes."""
         self.set_dsc_response(break_hashes={"sha1"})
         with self.assertRaisesRegex(
@@ -304,7 +304,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         ):
             dget("http://example.com/foo_1.0-2.dsc", self.workdir)
 
-    def test_dget_verifies_md5(self):
+    def test_dget_verifies_md5(self) -> None:
         """`dget` verifies MD5 hashes."""
         self.set_dsc_response(break_hashes={"md5"})
         with self.assertRaisesRegex(
@@ -314,7 +314,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         ):
             dget("http://example.com/foo_1.0-2.dsc", self.workdir)
 
-    def test_dget_verifies_size(self):
+    def test_dget_verifies_size(self) -> None:
         """`dget` will spot size mismatch between entries in dsc file."""
         self.set_dsc_response(break_sizes={"sha256"})
         with self.assertRaises(ContentValidationError) as cm:
@@ -325,7 +325,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             str(cm.exception),
         )
 
-    def test_dget_verifies_previously_downloaded_hash(self):
+    def test_dget_verifies_previously_downloaded_hash(self) -> None:
         """`dget` spots files differing between .dsc and .changes files."""
         self.set_dsc_response(break_hashes={"sha256"})
         self.set_changes_response()
@@ -336,7 +336,7 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
         ):
             dget("http://example.com/foo_1.0-2_source.changes", self.workdir)
 
-    def test_dget_rejects_path_traversal(self):
+    def test_dget_rejects_path_traversal(self) -> None:
         """`dget` will refuse to download a dsc file with / in filenames."""
         self.r_mock.get(
             "http://example.com/traversal.dsc",
@@ -362,26 +362,26 @@ class DgetDownloadTests(TestHelpersMixin, TestCase):
             str(cm.exception),
         )
 
-    def test_get_debian_package_local_file(self):
+    def test_get_debian_package_local_file(self) -> None:
         """`get_debian_package` will return a Path to a local .deb file."""
         source = self.workdir / "foo.deb"
         source.write_bytes(b"test file")
         with get_debian_package(str(source)) as package:
             self.assertEqual(package, source)
 
-    def test_get_debian_package_file_url(self):
+    def test_get_debian_package_file_url(self) -> None:
         """`get_debian_package` will return a Path to a file://...deb URL."""
         source = self.workdir / "foo.deb"
         source.write_bytes(b"test file")
         with get_debian_package(f"file://{source}") as package:
             self.assertEqual(package, source)
 
-    def test_get_debian_package_http_url(self):
+    def test_get_debian_package_http_url(self) -> None:
         """`get_debian_package` will download a deb by http."""
         with get_debian_package("http://example.com/foo.deb") as package:
             self.assertEqual(package.read_bytes(), b"abc123")
 
-    def test_get_debian_package_ftp_url(self):
+    def test_get_debian_package_ftp_url(self) -> None:
         """`get_debian_package` can't take ftp:// URLs."""
         with self.assertRaisesRegex(ValueError, r"Not a supported URL scheme:"):
             with get_debian_package("ftp://example.com/foo.deb"):
@@ -392,7 +392,7 @@ class GetUrlContentsSha256sumTests(TestCase):
     """Tests for get_url_contents_sha256sum function."""
 
     @responses.activate
-    def test_get_url_contents_sha256sum(self):
+    def test_get_url_contents_sha256sum(self) -> None:
         """get_url_contents_sha256sum function return contents and sha256."""
         url = "https://example.com"
         max_size = 100
@@ -409,7 +409,7 @@ class GetUrlContentsSha256sumTests(TestCase):
         self.assertEqual(returned_sha256sum, sha256sum)
 
     @responses.activate
-    def test_get_url_contents_sha256sum_too_large(self):
+    def test_get_url_contents_sha256sum_too_large(self) -> None:
         """get_url_contents_sha256sum function raise ContentTooLargeError."""
         url = "https://example.com"
         max_size = 10

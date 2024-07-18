@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -126,7 +126,7 @@ class Debusine:
 
     def work_request_update(
         self, work_request_id: int, *, priority_adjustment: int
-    ) -> None:
+    ) -> WorkRequestResponse:
         """Update properties of work_request_id."""
         return self._debusine_http_client.patch(
             path=f"/work-request/{work_request_id}/",
@@ -387,7 +387,7 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: dict[str, str | None]):
+    def _get_fileobj_streaming(url: str, *, headers: Mapping[str, str | None]):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True)

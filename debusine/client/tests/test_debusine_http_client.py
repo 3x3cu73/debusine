@@ -37,12 +37,12 @@ class TestResponse(StrictBaseModel):
 class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     """Tests for the DebusineHttpClient."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize member variables for the tests."""
         self.api_url = "https://debusine.debian.org/api/1.0"
         self.token = "token-for-server"
 
-    def responses_add_test_endpoint(self, status):
+    def responses_add_test_endpoint(self, status: int) -> None:
         """
         Add a response (requests.get() will receive this response).
 
@@ -57,13 +57,13 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
     @staticmethod
     def responses_add_problem(
-        method,
-        url,
-        title,
-        detail=None,
-        validation_errors=None,
-        status=requests.codes.bad_request,
-    ):
+        method: str,
+        url: str,
+        title: str,
+        detail: str | None = None,
+        validation_errors: dict[str, str] | None = None,
+        status: int = requests.codes.bad_request,
+    ) -> None:
         """Add a debusine problem+json to responses."""
         response = {
             "title": title,
@@ -82,7 +82,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     @staticmethod
     def responses_add_paginated_responses(
         base_url: str, *, length: int = 4, page_size: int = 3
-    ):
+    ) -> None:
         """Add a set of responses for paginated listing requests."""
         objects = deque(TestResponse(id=i) for i in range(length))
 
@@ -120,7 +120,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         else:  # pragma: no cover
             pass
 
-    def test_api_request_get_with_body_raise_value_error(self):
+    def test_api_request_get_with_body_raise_value_error(self) -> None:
         """Raise ValueError if passing a body for the GET method."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
@@ -131,7 +131,9 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             )
 
     @responses.activate
-    def test_api_request_expected_class_none_response_content_raise_error(self):
+    def test_api_request_expected_class_none_response_content_raise_error(
+        self,
+    ) -> None:
         """Raise UnexpectedResponseError: response was not empty."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
 
@@ -150,7 +152,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         ):
             debusine_client._api_request(method, self.api_url, None, data=None)
 
-    def test_api_request_only_valid_methods(self):
+    def test_api_request_only_valid_methods(self) -> None:
         """Raise ValueError if the method is not recognized."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
@@ -159,7 +161,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             debusine_client._api_request("BAD-METHOD", "", TestResponse)
 
     @responses.activate
-    def test_api_request_not_found_raise_exception(self):
+    def test_api_request_not_found_raise_exception(self) -> None:
         """Raise NotFoundError if the request returns 404."""
         self.responses_add_test_endpoint(status=requests.codes.not_found)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
@@ -169,7 +171,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.assert_token_key_included_in_all_requests(self.token)
 
     @responses.activate
-    def test_api_request_raise_debusine_error(self):
+    def test_api_request_raise_debusine_error(self) -> None:
         """Raise DebusineError: server returned HTTP 400 and error message."""
         title = "Cannot update task"
         detail = "Invalid task_name"
@@ -191,7 +193,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         )
 
     @responses.activate
-    def test_api_request_raise_token_disabled_error(self):
+    def test_api_request_raise_token_disabled_error(self) -> None:
         """Raise TokenDisabledError: server returned HTTP 403."""
         responses.add(
             responses.GET,
@@ -208,7 +210,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
-    def test_api_request_raise_403_error_with_detail(self):
+    def test_api_request_raise_403_error_with_detail(self) -> None:
         """Raise TokenDisabledError: server returned HTTP 403 with detail."""
         title = "Error"
         detail = "You do not have permission to perform this action."
@@ -233,7 +235,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         )
 
     @responses.activate
-    def test_api_request_raise_unexpected_error(self):
+    def test_api_request_raise_unexpected_error(self) -> None:
         """Raise UnexpectedResponseError for unexpected status code."""
         self.responses_add_test_endpoint(status=requests.codes.teapot)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
@@ -247,7 +249,9 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.assert_token_key_included_in_all_requests(self.token)
 
     @responses.activate
-    def test_api_request_raise_unexpected_response_400_no_error_msg(self):
+    def test_api_request_raise_unexpected_response_400_no_error_msg(
+        self,
+    ) -> None:
         """Raise UnexpectedError: server returned HTTP 400 and no error msg."""
         responses.add(
             responses.GET,
@@ -264,7 +268,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
-    def test_api_request_raise_unexpected_response_400_no_json(self):
+    def test_api_request_raise_unexpected_response_400_no_json(self) -> None:
         """Raise UnexpectedError: server returned HTTP 400 and no JSON."""
         responses.add(
             responses.GET,
@@ -281,7 +285,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
     @responses.activate
-    def test_api_request_returns_not_json_raise_exception(self):
+    def test_api_request_returns_not_json_raise_exception(self) -> None:
         """Raise UnexpectedResponseError if body is not a valid JSON."""
         responses.add(
             responses.GET,
@@ -297,7 +301,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
 
         self.assert_token_key_included_in_all_requests(self.token)
 
-    def test_api_request_create_and_use_session(self):
+    def test_api_request_create_and_use_session(self) -> None:
         """_api_request method create a session, uses and re-uses it."""
         session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
@@ -326,7 +330,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         # Same session re-used
         self.assertIs(debusine_client._session, session)
 
-    def test_api_request_no_token(self):
+    def test_api_request_no_token(self) -> None:
         """_api_request sends no Token header if the client has no token."""
         session_patch = mock.patch("requests.Session", autospec=True)
         session_mock = session_patch.start()
@@ -344,7 +348,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         )
 
     @responses.activate
-    def test_api_request_submit_data_different_status_codes(self):
+    def test_api_request_submit_data_different_status_codes(self) -> None:
         """_api_request() return requests.codes.ok or created."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         data = {"foo": "bar"}
@@ -372,10 +376,11 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             )
 
             self.assert_token_key_included_in_all_requests(self.token)
+            assert responses.calls[0].request.body is not None
             self.assertEqual(json.loads(responses.calls[0].request.body), data)
 
     @responses.activate
-    def test_debusine_error_details_combinations_everything(self):
+    def test_debusine_error_details_combinations_everything(self) -> None:
         """Test combinations of status and body for _debusine_error_details."""
         json_with_error_message = {'title': 'error message'}
         no_json = 'There is no JSON'
@@ -383,53 +388,35 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         content_type_problem = 'application/problem+json'
         content_type_not_problem = 'application/json'
 
-        all_tests = [
-            {
-                'body': json_with_error_message,
-                'expected': json_with_error_message,
-                'content_type': content_type_problem,
-            },
-            {
-                'body': json_with_error_message,
-                'expected': None,
-                'content_type': content_type_not_problem,
-            },
-            {
-                'body': no_json,
-                'expected': None,
-                'content_type': content_type_problem,
-            },
-            {
-                'body': json_with_error_message,
-                'expected': None,
-                'content_type': content_type_not_problem,
-            },
-            {
-                'body': no_json,
-                'expected': None,
-                'content_type': content_type_problem,
-            },
-        ]
-
-        for test in all_tests:
-            with self.subTest(test=test):
+        for body, expected, content_type in (
+            (
+                json_with_error_message,
+                json_with_error_message,
+                content_type_problem,
+            ),
+            (json_with_error_message, None, content_type_not_problem),
+            (no_json, None, content_type_problem),
+            (json_with_error_message, None, content_type_not_problem),
+            (no_json, None, content_type_problem),
+        ):
+            with self.subTest(body=body):
                 responses.reset()
-                kwargs = {'content_type': test['content_type']}
+                kwargs: dict[str, Any] = {'content_type': content_type}
 
-                if isinstance(test['body'], dict):
-                    kwargs['json'] = test['body']
+                if isinstance(body, dict):
+                    kwargs['json'] = body
                 else:
-                    kwargs['body'] = test['body']
+                    kwargs['body'] = body
 
                 responses.add(responses.GET, self.api_url, **kwargs)
                 response = requests.get(self.api_url)
 
                 error = DebusineHttpClient._debusine_problem(response)
 
-                self.assertEqual(error, test['expected'])
+                self.assertEqual(error, expected)
 
     @responses.activate
-    def test_api_request_raise_client_connection_error(self):
+    def test_api_request_raise_client_connection_error(self) -> None:
         """Raise ClientConnectionError for RequestException/ConnectionError."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
 
@@ -453,7 +440,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
                     )
 
     @responses.activate
-    def test_iter_paginated_get_iterates(self):
+    def test_iter_paginated_get_iterates(self) -> None:
         """iter_paginated_get() iterates across pages."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         self.responses_add_paginated_responses(
@@ -467,7 +454,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.assertEqual(obj.page, 2)
 
     @responses.activate
-    def test_iter_paginated_get_terminates(self):
+    def test_iter_paginated_get_terminates(self) -> None:
         """iter_paginated_get() terminates at the end."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         self.responses_add_paginated_responses(
@@ -486,7 +473,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         )
 
     @responses.activate
-    def test_iter_paginated_get_handles_empty_set(self):
+    def test_iter_paginated_get_handles_empty_set(self) -> None:
         """iter_paginated_get() handles an empty resultset."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         self.responses_add_paginated_responses(
@@ -497,7 +484,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.assertEqual(response, [])
 
     @responses.activate
-    def test_iter_paginated_get_invalid_pagination_structure(self):
+    def test_iter_paginated_get_invalid_pagination_structure(self) -> None:
         """iter_paginated_get() handles an invalid pagination response."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         responses.add(
@@ -512,7 +499,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             next(debusine_client.iter_paginated_get("", TestResponse))
 
     @responses.activate
-    def test_iter_paginated_get_invalid_response(self):
+    def test_iter_paginated_get_invalid_response(self) -> None:
         """iter_paginated_get() handles an invalid object in responses."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         responses.add(
