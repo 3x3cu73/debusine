@@ -153,29 +153,6 @@ Then you install a bunch of packages:
    important dependencies and that perform any system wide setup we might
    need.
 
-Create and initialize the database
-----------------------------------
-
-Debusine needs a PostgreSQL database and you need to initialize it
-with the proper tables for debusine:
-
-.. code-block:: console
-
-   root@debusine:~# sudo -u postgres createuser debusine-server
-   could not change directory to "/root": Permission denied
-   root@debusine:~# sudo -u postgres createdb --owner debusine-server debusine
-   could not change directory to "/root": Permission denied
-   root@debusine:~# sudo -u debusine-server debusine-admin migrate
-   Operations to perform:
-     Apply all migrations: admin, auth, contenttypes, db, sessions
-   Running migrations:
-     Applying contenttypes.0001_initial... OK
-     […]
-     Applying sessions.0001_initial... OK
-
-At this point, the debusine server is functional but we haven't enabled
-its web interface yet.
-
 Configure the webserver
 -----------------------
 

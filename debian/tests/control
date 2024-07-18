@@ -15,6 +15,7 @@ Restrictions: allow-stderr
 
 Tests: unit-tests-server
 Depends:
+ dbconfig-no-thanks,
  debusine-server,
  postgresql,
  python3-lxml,
@@ -23,6 +24,7 @@ Restrictions: allow-stderr, needs-root
 
 Tests: unit-tests-signing
 Depends:
+ dbconfig-no-thanks,
  debusine-signing,
  postgresql,
  python3-cryptography,
@@ -88,6 +90,7 @@ Restrictions: allow-stderr, needs-root, isolation-container, needs-internet
 Tests: integration-tests-generic
 Depends:
  ca-certificates,
+ dbconfig-no-thanks,
  debusine-client,
  debusine-server,
  debusine-worker,
@@ -96,4 +99,4 @@ Depends:
  redis-server,
  ssl-cert,
  sudo,
-Restrictions: allow-stderr, needs-root
+Restrictions: allow-stderr, needs-root, isolation-container

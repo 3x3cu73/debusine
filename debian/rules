@@ -34,6 +34,7 @@ execute_after_dh_auto_install:
 	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/server; \
 	CONFIG_DEST_DIR=debian/tmp/$$CONFIG_DEST_PACKAGED_DIR; \
 	mkdir -p "$$CONFIG_DEST_DIR"; \
+	rm "$$CONFIG_SRC_DIR/db_postgresql.py"; \
 	rm "$$CONFIG_SRC_DIR/selected.py"; \
 	mv "$$CONFIG_SRC_DIR/"* "$$CONFIG_DEST_DIR"; \
 	rmdir "$$CONFIG_SRC_DIR"; \
@@ -45,6 +46,7 @@ execute_after_dh_auto_install:
 	CONFIG_DEST_PACKAGED_DIR=/etc/debusine/signing; \
 	CONFIG_DEST_DIR=debian/tmp/$$CONFIG_DEST_PACKAGED_DIR; \
 	mkdir -p "$$CONFIG_DEST_DIR"; \
+	rm "$$CONFIG_SRC_DIR/db_postgresql.py"; \
 	rm "$$CONFIG_SRC_DIR/selected.py"; \
 	mv "$$CONFIG_SRC_DIR/"* "$$CONFIG_DEST_DIR"; \
 	rmdir "$$CONFIG_SRC_DIR"; \
@@ -78,3 +80,7 @@ execute_after_dh_installsystemd:
 	dh_installsystemd --package=debusine-server --no-start \
 		--name=debusine-server-monthly-cleanup \
 		debusine-server-monthly-cleanup.service
+	dh_installsystemd --package=debusine-server \
+		--name=debusine-server-migrate
+	dh_installsystemd --package=debusine-signing \
+		--name=debusine-signing-migrate
