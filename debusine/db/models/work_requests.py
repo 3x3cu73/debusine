@@ -1185,10 +1185,14 @@ class WorkRequest(models.Model):
             case WorkRequestManualUnblockAction.ACCEPT:
                 # Always succeeds, since we already checked that the current
                 # status is BLOCKED (via `work_request.can_be_unblocked()`).
-                assert self.mark_pending()
+                if not self.mark_pending():
+                    raise AssertionError(
+                        "Work request could not be marked pending"
+                    )
             case WorkRequestManualUnblockAction.REJECT:
                 # The current implementation always aborts the work request.
-                assert self.mark_aborted()
+                if not self.mark_aborted():
+                    raise AssertionError("Work request could not be aborted")
 
     def mark_aborted(self) -> bool:
         """

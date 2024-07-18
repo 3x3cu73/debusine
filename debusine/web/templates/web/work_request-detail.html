@@ -29,6 +29,34 @@
                 <li>{% include "web/_work_request-descendants.html" %}</li>
             {% endif %}
         </ul>
+        {% if perms.db.change_workrequest and work_request.can_be_unblocked and work_request.unblock_strategy == "manual" %}
+            <div class="card mb-2">
+                <div class="card-header">Review blocked workflow step</div>
+                <div class="card-body">
+                    {% if manual_unblock_log_entries %}
+                        {% include "web/_manual_unblock_log.html" with manual_unblock_log_entries=manual_unblock_log_entries only %}
+                    {% endif %}
+                    <form id="manual-unblock-form"
+                          method="post"
+                          action="{% url "work_requests:unblock" pk=work_request.id %}">
+                        {% csrf_token %}
+                        {{ manual_unblock_form.as_p }}
+                        <input class="btn btn-success btn-sm"
+                               type="submit"
+                               name="action"
+                               value="Accept">
+                        <input class="btn btn-danger btn-sm"
+                               type="submit"
+                               name="action"
+                               value="Reject">
+                        <input class="btn btn-info btn-sm"
+                               type="submit"
+                               name="action"
+                               value="Record notes only">
+                    </form>
+                </div>
+            </div>
+        {% endif %}
     {% endif %}
     {% if validation_error %}
         <h2>Validation error</h2>

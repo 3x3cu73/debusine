@@ -289,6 +289,16 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         fields = ["workspace", "task_name", "task_data"]
 
 
+class WorkRequestUnblockForm(BootstrapMixin, Form):
+    """Form for reviewing a work request awaiting manual approval."""
+
+    # Django defaults to 10 rows, which is a bit much.  Just make it clear
+    # that we accept multi-line input.
+    notes = CharField(
+        required=False, empty_value=None, widget=Textarea(attrs={"rows": 3})
+    )
+
+
 class MultipleFileInput(ClearableFileInput):
     """ClearableFileInput allowing to select multiple files."""
 
