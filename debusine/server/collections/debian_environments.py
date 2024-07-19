@@ -123,7 +123,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User | None = None,
-    ):
+    ) -> None:
         """Remove the artifact from the collection."""
         # Retention logic will remove the artifact, now only marked as
         # removed

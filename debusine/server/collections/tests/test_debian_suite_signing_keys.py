@@ -135,7 +135,7 @@ class DebianSuiteSigningKeysManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(signing_key_artifact_2, user=self.user)
 
-    def test_do_add_artifact_replace(self):
+    def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         signing_key_artifact_1 = self.create_signing_key(
             KeyPurpose.UEFI, "0" * 64
@@ -159,7 +159,7 @@ class DebianSuiteSigningKeysManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item_2.artifact, signing_key_artifact_2)
         self.assertIsNone(collection_item_2.removed_at)
 
-    def test_do_add_artifact_replace_nonexistent(self):
+    def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         signing_key_artifact = self.create_signing_key(
             KeyPurpose.UEFI, "0" * 64

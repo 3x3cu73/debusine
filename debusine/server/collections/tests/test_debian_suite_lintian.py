@@ -137,7 +137,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteLintianManager(collection)
 
-    def test_get_related_source_package_direct(self):
+    def test_get_related_source_package_direct(self) -> None:
         """Analysis relates directly to a source package."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         summary = {
@@ -154,7 +154,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
-    def test_get_related_source_package_via_binary_package(self):
+    def test_get_related_source_package_via_binary_package(self) -> None:
         """Analysis relates to a source package via `debian:binary-package`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         binary_package_artifact = self.create_binary_package("hello", "1.0")
@@ -177,7 +177,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
-    def test_get_related_source_package_via_binary_packages(self):
+    def test_get_related_source_package_via_binary_packages(self) -> None:
         """Analysis relates to a source package via `debian:binary-packages`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         binary_packages_artifact = self.create_binary_packages(
@@ -204,7 +204,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
-    def test_get_related_source_package_via_upload(self):
+    def test_get_related_source_package_via_upload(self) -> None:
         """Analysis relates to a source package via `debian:upload`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         binary_package_artifact = self.create_binary_package("hello", "1.0")
@@ -235,14 +235,14 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
-    def test_get_lintian_architecture_source(self):
+    def test_get_lintian_architecture_source(self) -> None:
         """Get the architecture name for a source analysis."""
         self.assertEqual(
             self.manager.get_lintian_architecture({"hello": "hello_1.0.dsc"}),
             "source",
         )
 
-    def test_get_lintian_architecture_binary_all(self):
+    def test_get_lintian_architecture_binary_all(self) -> None:
         """Get the architecture name for a binary-all analysis."""
         self.assertEqual(
             self.manager.get_lintian_architecture(
@@ -254,7 +254,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "all",
         )
 
-    def test_get_lintian_architecture_binary_any(self):
+    def test_get_lintian_architecture_binary_any(self) -> None:
         """Get the architecture name for a binary-any analysis."""
         self.assertEqual(
             self.manager.get_lintian_architecture(
@@ -266,7 +266,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "amd64",
         )
 
-    def test_get_lintian_architecture_binary_any_udeb(self):
+    def test_get_lintian_architecture_binary_any_udeb(self) -> None:
         """Get the architecture name for a binary-any analysis with a udeb."""
         self.assertEqual(
             self.manager.get_lintian_architecture(
@@ -275,14 +275,14 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             "amd64",
         )
 
-    def test_get_lintian_architecture_no_architectures(self):
+    def test_get_lintian_architecture_no_architectures(self) -> None:
         """`get_lintian_architecture` raises error: no architectures."""
         with self.assertRaisesRegex(
             ItemAdditionError, "Could not infer any architectures for analysis"
         ):
             self.manager.get_lintian_architecture({"hello": "nonsense"})
 
-    def test_get_lintian_architecture_multiple_architectures(self):
+    def test_get_lintian_architecture_multiple_architectures(self) -> None:
         """`get_lintian_architecture` raises error: multiple architectures."""
         with self.assertRaisesRegex(
             ItemAdditionError,
@@ -422,7 +422,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             collection_item.data["derived_from"], [source_package_item.id]
         )
 
-    def test_do_add_artifact_replace(self):
+    def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         summary = {
@@ -455,7 +455,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, lintian_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_do_add_artifact_replace_nonexistent(self):
+    def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         summary = {

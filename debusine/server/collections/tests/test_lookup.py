@@ -175,7 +175,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         """Assert that a lookup's result is as expected."""
         if user is True:
             user = self.user
@@ -196,7 +196,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         """Assert that a lookup fails."""
         if user is True:
             user = self.user
