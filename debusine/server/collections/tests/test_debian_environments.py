@@ -31,7 +31,7 @@ from debusine.test import TestHelpersMixin
 class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
     """Tests for DebianEnvironmentsManager."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
@@ -47,7 +47,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
         self.manager = DebianEnvironmentsManager(collection=self.collection)
 
-    def test_init_wrong_collection_category_raise_value_error(self):
+    def test_init_wrong_collection_category_raise_value_error(self) -> None:
         """Init raise ValueError: wrong collection category."""
         category = "debian:something-else"
         collection = Collection.objects.create(
@@ -61,7 +61,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianEnvironmentsManager(collection)
 
-    def test_do_add_artifact(self):
+    def test_do_add_artifact(self) -> None:
         """Test do_add_artifact adds the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
@@ -78,7 +78,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             collection_item.data, {**data, "variant": None, "backend": None}
         )
 
-    def test_do_add_artifact_raise_item_addition_error(self):
+    def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact_1, _ = self.create_artifact(
@@ -97,7 +97,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(artifact_2, user=self.user)
 
-    def test_do_add_artifact_override_codename(self):
+    def test_do_add_artifact_override_codename(self) -> None:
         """`do_add_artifact` can be told to override the codename."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -121,7 +121,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_do_add_artifact_variant(self):
+    def test_do_add_artifact_variant(self) -> None:
         """`do_add_artifact` can be told to set a variant name."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
@@ -147,7 +147,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_do_add_artifact_backend(self):
+    def test_do_add_artifact_backend(self) -> None:
         """`do_add_artifact` can be told to set a backend name."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
@@ -171,7 +171,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_do_add_artifact_replace(self):
+    def test_do_add_artifact_replace(self) -> None:
         """do_add_artifact can replace an existing artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
@@ -196,7 +196,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_do_add_artifact_replace_nonexistent(self):
+    def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         data = {"codename": "bookworm", "architecture": "amd64"}
         artifact, _ = self.create_artifact(
@@ -211,7 +211,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.name, "tarball:bookworm:amd64")
         self.assertEqual(collection_item.artifact, artifact)
 
-    def test_do_remove_artifact(self):
+    def test_do_remove_artifact(self) -> None:
         """Test do_remove_artifact removes the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
 
@@ -233,7 +233,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.removed_by_user, self.user)
         self.assertIsInstance(collection_item.removed_at, datetime.datetime)
 
-    def test_do_remove_collection_raise_item_removal_error(self):
+    def test_do_remove_collection_raise_item_removal_error(self) -> None:
         """
         Test do_remove_collection raise ItemRemovalError.
 
@@ -253,7 +253,7 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ItemRemovalError, msg):
             self.manager.do_remove_collection(collection, user=self.user)
 
-    def test_do_add_collection_raise_item_addition_error(self):
+    def test_do_add_collection_raise_item_addition_error(self) -> None:
         """
         Test do_add_collection raise ItemAdditionError.
 
@@ -273,28 +273,28 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ItemAdditionError, msg):
             self.manager.do_add_collection(collection, user=self.user)
 
-    def test_lookup_not_enough_colons_raise_lookup_error(self):
+    def test_lookup_not_enough_colons_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: unexpected number of colons."""
         msg = '^Unexpected lookup format: "a"$'
 
         with self.assertRaisesRegex(LookupError, msg):
             self.manager.lookup("a")
 
-    def test_lookup_unexpected_format_raise_lookup_error(self):
+    def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: invalid format."""
         msg = '^Unexpected lookup format: "targz:codename=bookworm"$'
 
         with self.assertRaisesRegex(LookupError, msg):
             self.manager.lookup("targz:codename=bookworm")
 
-    def test_lookup_return_none(self):
+    def test_lookup_return_none(self) -> None:
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(
             self.manager.lookup("match:codename=bookworm:architecture=amd64")
         )
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
-    def test_lookup_return_matching_collection_item(self):
+    def test_lookup_return_matching_collection_item(self) -> None:
         """Test lookup return artifacts."""
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,

@@ -57,7 +57,7 @@ class CollectionManagerInterface(ABC):
 
     MANAGERS: dict[str, type["CollectionManagerInterface"]] = {}
 
-    def __init__(self, collection: Collection):
+    def __init__(self, collection: Collection) -> None:
         """
         Instantiate collection manager.
 
@@ -170,7 +170,7 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,
         *,
         user: User | None = None,
-    ):
+    ) -> None:
         """
         Remove the artifact from the managed collection.
 
@@ -189,7 +189,7 @@ class CollectionManagerInterface(ABC):
         collection: Collection,
         *,
         user: User | None,
-    ):
+    ) -> None:
         """
         Remove the collection from the managed collection.
 
@@ -254,7 +254,7 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,  # noqa: U100
         *,
         user: User | None = None,  # noqa: U100
-    ):  # pragma: no cover
+    ) -> None:  # pragma: no cover
         """
         Remove the artifact from the managed collection.
 
@@ -292,7 +292,7 @@ class CollectionManagerInterface(ABC):
         collection: Collection,  # noqa: U100
         *,
         user: User | None = None,  # noqa: U100
-    ):
+    ) -> None:
         """
         Remove the collection from the managed collection.
 

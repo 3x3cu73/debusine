@@ -30,7 +30,7 @@ from debusine.test import TestHelpersMixin
 class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
     """Tests for WorkflowInternalManager skeleton/placeholder."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
@@ -46,7 +46,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         self.manager = WorkflowInternalManager(collection=self.collection)
 
-    def test_do_add_artifact_no_name(self):
+    def test_do_add_artifact_no_name(self) -> None:
         """`do_add_artifact` requires an item name."""
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
@@ -58,7 +58,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(artifact_1, user=self.user)
 
-    def test_do_add_artifact_raise_item_addition_error(self):
+    def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """Test do_add_artifact raise error on Integrity issue."""
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
@@ -72,7 +72,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
                     artifact_1, user=self.user, name="actiontest"
                 )
 
-    def test_do_add_artifact_replace(self):
+    def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
@@ -96,7 +96,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, artifact_2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_do_add_artifact_replace_nonexistent(self):
+    def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
@@ -109,14 +109,14 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.name, "test")
         self.assertEqual(collection_item.artifact, artifact)
 
-    def test_lookup_unexpected_format_raise_lookup_error(self):
+    def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: invalid format."""
         msg = '^Unexpected lookup format: "foo:bar"$'
 
         with self.assertRaisesRegex(LookupError, msg):
             self.manager.lookup("foo:bar")
 
-    def test_equal(self):
+    def test_equal(self) -> None:
         """Test __eq__."""
         collection = Collection.objects.create(
             name="TestDebianSuite",

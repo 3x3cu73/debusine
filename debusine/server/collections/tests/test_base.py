@@ -14,7 +14,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -52,7 +52,7 @@ class TestInstance(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User | None = None,
-    ):
+    ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError()
 
@@ -72,7 +72,7 @@ class TestInstance(CollectionManagerInterface):
         collection: Collection,
         *,
         user: User | None = None,
-    ):
+    ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError
 
@@ -80,7 +80,7 @@ class TestInstance(CollectionManagerInterface):
 class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
     """Tests for CollectionManagerInterface."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
@@ -95,12 +95,12 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         )
         self.manager = TestInstance(self.collection)
 
-    def test_add_artifact(self):
+    def test_add_artifact(self) -> None:
         """Test add_artifact() call do_add_artifact()."""
-        category = "debusine:something"
+        category = ArtifactCategory.TEST
         artifact, _ = self.create_artifact(category=category)
 
-        self.manager.VALID_ARTIFACT_CATEGORIES = {category}
+        self.manager.VALID_ARTIFACT_CATEGORIES = frozenset({category})
 
         with patch.object(self.manager, "do_add_artifact") as mocked:
             self.manager.add_artifact(artifact, user=self.user)
@@ -109,10 +109,14 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             artifact, user=self.user, variables=None, name=None, replace=False
         )
 
-    def test_add_artifact_invalid_category_raise_item_addition_error(self):
+    def test_add_artifact_invalid_category_raise_item_addition_error(
+        self,
+    ) -> None:
         """Test add_artifact() raise ItemAdditionError(): invalid category."""
         category = "invalid"
-        artifact, _ = self.create_artifact(category=category)
+        artifact, _ = self.create_artifact(
+            category=category,  # type: ignore[arg-type]
+        )
 
         msg = (
             f'^Artifact category "{category}" '
@@ -126,9 +130,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             user=self.user,
         )
 
-    def test_add_artifact_any_category_valid(self):
+    def test_add_artifact_any_category_valid(self) -> None:
         """If VALID_ARTIFACT_CATEGORIES is None, any category is valid."""
-        category = "debusine:anything"
+        category = ArtifactCategory.TEST
         artifact, _ = self.create_artifact(category=category)
         self.manager.VALID_ARTIFACT_CATEGORIES = None
 
@@ -139,11 +143,11 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             artifact, user=self.user, variables=None, name=None, replace=False
         )
 
-    def test_add_collection(self):
+    def test_add_collection(self) -> None:
         """Test add_collection() call do_add_collection()."""
-        category = "debusine:something"
+        category = CollectionCategory.TEST
 
-        self.manager.VALID_COLLECTION_CATEGORIES = {category}
+        self.manager.VALID_COLLECTION_CATEGORIES = frozenset({category})
 
         collection = Collection.objects.create(
             name="Testing", category=category, workspace=self.workspace
@@ -156,7 +160,9 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             collection, user=self.user, variables=None, name=None
         )
 
-    def test_add_collection_invalid_category_raise_item_addition_error(self):
+    def test_add_collection_invalid_category_raise_item_addition_error(
+        self,
+    ) -> None:
         """Test add_artifact() raise ItemAdditionError(): invalid category."""
         category = "invalid"
         collection = Collection.objects.create(
@@ -175,7 +181,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             user=self.user,
         )
 
-    def test_add_collection_any_category_valid(self):
+    def test_add_collection_any_category_valid(self) -> None:
         """If VALID_COLLECTION_CATEGORIES is None, any category is valid."""
         category = "debusine:anything"
         collection = Collection.objects.create(
@@ -190,7 +196,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             collection, user=self.user, variables=None, name=None
         )
 
-    def test_remove_artifact(self):
+    def test_remove_artifact(self) -> None:
         """Test remove_artifact() call do_remove_artifact()."""
         artifact, _ = self.create_artifact()
 
@@ -199,7 +205,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
 
         mocked.assert_called_with(artifact, user=self.user)
 
-    def test_remove_collection(self):
+    def test_remove_collection(self) -> None:
         """Test remove_collection() call do_remove_collection()."""
         collection = Collection.objects.create(
             name="Testing", category="Testing", workspace=self.workspace
@@ -221,7 +227,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
-    def test_get_manager_for(self):
+    def test_get_manager_for(self) -> None:
         """Test getting specialized manager."""
         collection = Collection.objects.create(
             name="Testing",
