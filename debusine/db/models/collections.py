@@ -65,9 +65,6 @@ class Collection(models.Model):
         choices=RetainsArtifacts.choices,
         default=RetainsArtifacts.ALWAYS,
     )
-    workflow = models.ForeignKey(
-        "WorkRequest", null=True, blank=True, on_delete=models.PROTECT
-    )
 
     child_artifacts = models.ManyToManyField(
         "db.Artifact",
