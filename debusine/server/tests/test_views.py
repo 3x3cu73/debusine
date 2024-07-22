@@ -939,10 +939,7 @@ class ArtifactTests(TestCase):
 
         # Add a file (without "uploading" it) to test that files_to_upload
         # returns it.
-        fileobj, _ = File.get_or_create(
-            hash_digest=b"something",
-            size=100,
-        )
+        fileobj = self.create_file()
         path_in_artifact = "README.txt"
         FileInArtifact.objects.create(
             artifact=artifact, file=fileobj, path=path_in_artifact
@@ -1237,10 +1234,7 @@ class UploadFileViewTests(TestCase):
 
         self.file_hash = self.hash_data(self.file_contents)
 
-        self.file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.file_hash),
-            size=self.file_size,
-        )
+        self.file = self.create_file(self.file_contents)
         self.file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
         )
@@ -1358,9 +1352,7 @@ class UploadFileViewTests(TestCase):
         data = b"test"
         path_in_artifact = "src/README"
 
-        file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.hash_data(data)), size=len(data)
-        )
+        file = self.create_file(data)
         FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )
@@ -1435,9 +1427,7 @@ class UploadFileViewTests(TestCase):
         file_size = settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1000
         data = next(data_generator(file_size))
         path_in_artifact = self.path_in_artifact + ".2"
-        file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.hash_data(data)), size=file_size
-        )
+        file = self.create_file(data)
         FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )

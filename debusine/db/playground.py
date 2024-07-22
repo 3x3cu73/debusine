@@ -355,10 +355,7 @@ class Playground(ArtifactPlayground):
 
             for path, contents in files_contents.items():
                 if skip_add_files_in_store:
-                    fileobj, _ = File.get_or_create(
-                        hash_digest=_calculate_hash_from_data(contents),
-                        size=len(contents),
-                    )
+                    fileobj = self.create_file(contents)
                 else:
                     fileobj = self.create_file_in_backend(
                         file_backend, contents

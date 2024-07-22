@@ -800,11 +800,7 @@ class FileUploadTests(TestCase):
     def test_no_two_fileobj_to_same_path(self):
         """Test cannot create two FileUpload with same path."""
         data = next(data_generator(self.file_size))
-
-        file, _ = File.get_or_create(
-            hash_digest=_calculate_hash_from_data(data), size=len(data)
-        )
-
+        file = self.create_file(data)
         new_file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path="README-2", file=file
         )

@@ -22,11 +22,9 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     CollectionItemMatchConstraint,
-    File,
     FileInArtifact,
     default_workspace,
 )
-from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import DebianSuiteManager, ItemAdditionError
 from debusine.server.collections.debian_suite import make_pool_filename
 from debusine.test import TestHelpersMixin
@@ -488,14 +486,11 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path}".encode()
-                digest = _calculate_hash_from_data(contents)
-                file, _ = File.get_or_create(
-                    hash_digest=digest, size=len(contents)
-                )
+                file = self.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )
-                path_digests.append((path, digest.hex()))
+                path_digests.append((path, file.hash_digest.hex()))
             source_package_artifacts.append(artifact)
 
         collection_items = [
@@ -549,10 +544,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path} at {version}".encode()
-                digest = _calculate_hash_from_data(contents)
-                file, _ = File.get_or_create(
-                    hash_digest=digest, size=len(contents)
-                )
+                file = self.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )
