@@ -39,7 +39,11 @@ import requests
 import responses
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    EmptyArtifactData,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -73,7 +77,7 @@ from debusine.test.utils import (
 class DebusineTests(TestCase):
     """Tests for the Debusine class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize tests."""
         self.api_url = "https://debusine.debian.org/api"
 
@@ -82,7 +86,7 @@ class DebusineTests(TestCase):
         self.debusine = Debusine(self.api_url, self.token, logger=self.logger)
 
     @responses.activate
-    def test_work_request_iter(self):
+    def test_work_request_iter(self) -> None:
         """Debusine.work_request_iter yields work requests."""
         work_requests = [
             create_work_request_response(id=1),
@@ -100,7 +104,7 @@ class DebusineTests(TestCase):
         self.assert_token_key_included_in_all_requests('token')
 
     @responses.activate
-    def test_work_request_get(self):
+    def test_work_request_get(self) -> None:
         """Debusine.work_request_get returns the work request."""
         work_request_id = 10
         work_request_response = create_work_request_response(id=work_request_id)
@@ -159,7 +163,9 @@ class DebusineTests(TestCase):
         )
         self.assert_token_key_included_in_all_requests("token")
 
-    def verify_work_request_create_success(self, workspace: str | None = None):
+    def verify_work_request_create_success(
+        self, workspace: str | None = None
+    ) -> None:
         """
         Verify Debusine.work_request_create().
 
@@ -220,7 +226,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_work_request_create_success(self):
+    def test_work_request_create_success(self) -> None:
         """
         Post a new work request for workspace "Testing".
 
@@ -228,7 +234,7 @@ class DebusineTests(TestCase):
         """
         self.verify_work_request_create_success(workspace="Testing")
 
-    def test_work_request_completed_path(self):
+    def test_work_request_completed_path(self) -> None:
         """Debusine.work_request_completed_path() return expected path."""
         work_request_id = 67
         self.assertEqual(
@@ -237,7 +243,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_work_request_completed_update(self):
+    def test_work_request_completed_update(self) -> None:
         """work_request_completed_path() make the expected HTTP request."""
         work_request_id = 68
 
@@ -251,7 +257,7 @@ class DebusineTests(TestCase):
         self.debusine.work_request_completed_update(work_request_id, "success")
 
     @responses.activate
-    def test_work_request_create_no_workspace_success(self):
+    def test_work_request_create_no_workspace_success(self) -> None:
         """
         Post a new work request without a workspace.
 
@@ -263,7 +269,7 @@ class DebusineTests(TestCase):
 
     def verify_workflow_template_create_success(
         self, workspace: str | None = None
-    ):
+    ) -> None:
         """
         Verify Debusine.workflow_template_create().
 
@@ -328,16 +334,18 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_workflow_template_create_success(self):
+    def test_workflow_template_create_success(self) -> None:
         """Post a new workflow template."""
         self.verify_workflow_template_create_success(workspace="Testing")
 
     @responses.activate
-    def test_workflow_template_create_no_workspace_success(self):
+    def test_workflow_template_create_no_workspace_success(self) -> None:
         """Post a new workflow template."""
         self.verify_workflow_template_create_success(workspace=None)
 
-    def verify_workflow_create_success(self, workspace: str | None = None):
+    def verify_workflow_create_success(
+        self, workspace: str | None = None
+    ) -> None:
         """
         Verify Debusine.workflow_create().
 
@@ -392,12 +400,12 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_workflow_create_success(self):
+    def test_workflow_create_success(self) -> None:
         """Post a new workflow."""
         self.verify_workflow_create_success(workspace="Testing")
 
     @responses.activate
-    def test_workflow_create_no_workspace_success(self):
+    def test_workflow_create_no_workspace_success(self) -> None:
         """Post a new workflow with no workspace."""
         self.verify_workflow_create_success(workspace=None)
 
@@ -409,14 +417,14 @@ class DebusineTests(TestCase):
         }
 
     @responses.activate
-    def test_artifact_get(self):
+    def test_artifact_get(self) -> None:
         """Test artifact_get() return ArtifactResponse."""
         artifact_id = 2
         workspace = "test"
         download_artifact_tar_gz_url = "https://example.com/path/"
         category = "Testing"
         created_at = datetime.datetime.utcnow()
-        data = {}
+        data: dict[str, Any] = {}
 
         get_artifact_response = create_artifact_response(
             id=artifact_id,
@@ -450,7 +458,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_artifact_create_success(self):
+    def test_artifact_create_success(self) -> None:
         """Test artifact_create succeeds."""
         files = self.files_for_artifact()
 
@@ -477,7 +485,7 @@ class DebusineTests(TestCase):
         artifact_to_post = WorkRequestDebugLogs(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             files=files,
-            data={},
+            data=EmptyArtifactData(),
         )
 
         actual_artifact_response = self.debusine.artifact_create(
@@ -491,6 +499,7 @@ class DebusineTests(TestCase):
 
         self.assert_token_key_included_in_all_requests(self.token)
 
+        assert responses.calls[0].request.body is not None
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             artifact_to_post.serialize_for_create_artifact(
@@ -501,7 +510,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_upload_files(self):
+    def test_upload_files(self) -> None:
         """Client upload files to the server (Debusine.upload_files)."""
         file_relative = self.create_temporary_file(prefix="main.c")
 
@@ -538,7 +547,7 @@ class DebusineTests(TestCase):
         for url in urls:
             self.assertTrue(responses.assert_call_count(url, 1))
 
-    def test_upload_files_invalid_base_directory(self):
+    def test_upload_files_invalid_base_directory(self) -> None:
         """Base directory is None but there is a relative file path."""
         file_path = "src/main.c"
 
@@ -553,13 +562,13 @@ class DebusineTests(TestCase):
             self.debusine.upload_files(artifact_id, files_to_upload, None)
 
     @responses.activate
-    def test_upload_artifact(self):
+    def test_upload_artifact(self) -> None:
         """upload_artifact() uploads the artifact and associated files."""
         category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         workspace = "the-workspace"
         work_request = 6
 
-        data = {}
+        data = EmptyArtifactData()
         filename = "README.txt"
         file_path = self.create_temporary_file()
         files = {
@@ -601,16 +610,15 @@ class DebusineTests(TestCase):
         self.assertEqual(len(responses.calls), 2)
 
     @responses.activate
-    def test_relation_create(self):
+    def test_relation_create(self) -> None:
         """relation_create() makes an HTTP post."""
         artifact_id = 1
         target_id = 2
-        relation_type = "extends"
 
         url = self.api_url + "/1.0/artifact-relation/"
 
         response_body = RelationResponse(
-            id=7, artifact=artifact_id, target=target_id, type=relation_type
+            id=7, artifact=artifact_id, target=target_id, type="extends"
         )
         responses.add(
             responses.POST,
@@ -618,16 +626,17 @@ class DebusineTests(TestCase):
             json=dict(response_body),
         )
 
-        self.debusine.relation_create(artifact_id, target_id, relation_type)
+        self.debusine.relation_create(artifact_id, target_id, "extends")
 
         responses.assert_call_count(url, 1)
 
+        assert responses.calls[0].request.body is not None
         request_body = json.loads(responses.calls[0].request.body)
 
         self.assertEqual(
             request_body,
             RelationCreateRequest(
-                artifact=artifact_id, target=target_id, type=relation_type
+                artifact=artifact_id, target=target_id, type="extends"
             ),
         )
 
@@ -708,7 +717,7 @@ class DebusineTests(TestCase):
         destination: Path,
         *,
         tarball: bool,
-    ):
+    ) -> ArtifactResponse:
         """Mock _get_fileobj_streaming, call self.debusine.download_artifact."""
         patcher = mock.patch.object(
             self.debusine, "_get_fileobj_streaming", autospec=True
@@ -722,7 +731,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_download_artifact_failed(self):
+    def test_download_artifact_failed(self) -> None:
         """download_artifact() download an invalid tar file Raise exception."""
         artifact_response = self.add_get_download_artifact_response()
 
@@ -754,7 +763,7 @@ class DebusineTests(TestCase):
         return compressed, file
 
     @responses.activate
-    def test_download_artifact_untar(self):
+    def test_download_artifact_untar(self) -> None:
         """download_artifact() download the artifact and untar it."""
         compressed, file = self.create_tar()
         downloaded_directory = self.create_temporary_directory()
@@ -788,7 +797,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_download_artifact_tarball(self):
+    def test_download_artifact_tarball(self) -> None:
         """download_artifact() download the artifact as .tar.gz."""
         compressed, file = self.create_tar()
         downloaded_directory = self.create_temporary_directory()
@@ -859,7 +868,7 @@ class DebusineTests(TestCase):
         artifact_id: int,
         path_in_artifact: str,
         destination: Path,
-    ):
+    ) -> ArtifactResponse:
         """Mock _get_fileobj_streaming, call debusine.download_artifact_file."""
         patcher = mock.patch.object(
             self.debusine, "_get_fileobj_streaming", autospec=True
@@ -873,7 +882,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_download_artifact_file_missing_path(self):
+    def test_download_artifact_file_missing_path(self) -> None:
         """download_artifact_file() requires path_in_artifact to exist."""
         artifact_response = self.add_get_download_artifact_file_response(b"")
 
@@ -889,7 +898,7 @@ class DebusineTests(TestCase):
             )
 
     @responses.activate
-    def test_download_artifact_file(self):
+    def test_download_artifact_file(self) -> None:
         """download_artifact_file() downloads the requested file."""
         file = io.BytesIO(b"File contents")
         downloaded_directory = self.create_temporary_directory()
@@ -908,7 +917,7 @@ class DebusineTests(TestCase):
         )
 
     @responses.activate
-    def test_lookup_single(self):
+    def test_lookup_single(self) -> None:
         """lookup_single() performs the requested lookup."""
         responses.add(
             responses.POST,
@@ -925,7 +934,7 @@ class DebusineTests(TestCase):
             lookup="collection/artifact",
             work_request=1,
             expect_type=CollectionItemType.ARTIFACT,
-            default_category="test",
+            default_category=CollectionCategory.TEST,
         )
 
         self.assertEqual(
@@ -934,18 +943,19 @@ class DebusineTests(TestCase):
                 result_type=CollectionItemType.ARTIFACT, artifact=1
             ),
         )
+        assert responses.calls[0].request.body is not None
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             {
                 "lookup": "collection/artifact",
                 "work_request": 1,
-                "default_category": "test",
+                "default_category": CollectionCategory.TEST,
                 "expect_type": CollectionItemType.ARTIFACT,
             },
         )
 
     @responses.activate
-    def test_lookup_multiple(self):
+    def test_lookup_multiple(self) -> None:
         """lookup_multiple() performs the requested lookup."""
         responses.add(
             responses.POST,
@@ -965,7 +975,7 @@ class DebusineTests(TestCase):
             lookup=LookupMultiple.parse_obj({"collection": "collection"}),
             work_request=1,
             expect_type=CollectionItemType.ARTIFACT,
-            default_category="test",
+            default_category=CollectionCategory.TEST,
         )
 
         self.assertEqual(
@@ -981,6 +991,7 @@ class DebusineTests(TestCase):
                 ]
             ),
         )
+        assert responses.calls[0].request.body is not None
         self.assertEqual(
             json.loads(responses.calls[0].request.body),
             {
@@ -995,12 +1006,12 @@ class DebusineTests(TestCase):
                     }
                 ],
                 "work_request": 1,
-                "default_category": "test",
+                "default_category": CollectionCategory.TEST,
                 "expect_type": CollectionItemType.ARTIFACT,
             },
         )
 
-    def test_get_fileobj_streaming(self):
+    def test_get_fileobj_streaming(self) -> None:
         """Test requests.get() is called as expected."""
         patcher = mock.patch("requests.get", autospec=True)
         mocker = patcher.start()
@@ -1029,7 +1040,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
     responses library used by DebusineTests).
     """
 
-    async def setUpAsync(self):
+    async def setUpAsync(self) -> None:
         """Set up tests."""
         await super().setUpAsync()
 
@@ -1071,7 +1082,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
         return command, output_file
 
-    async def test_wait_and_execute_command(self):
+    async def test_wait_and_execute_command(self) -> None:
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
@@ -1080,7 +1091,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         )
         self.assertEqual(self.requests[-1].headers["Token"], self.token)
 
-    async def test_wait_and_execute_two_commands(self):
+    async def test_wait_and_execute_two_commands(self) -> None:
         """Two WorkRequests finished: two commands are executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
@@ -1088,7 +1099,9 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             on_completed_work_requests=2,
         )
 
-    async def test_wait_and_execute_command_relative_to_working_directory(self):
+    async def test_wait_and_execute_command_relative_to_working_directory(
+        self,
+    ) -> None:
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: f"./{cmd.name}",
@@ -1098,10 +1111,10 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
     async def execute_wait_and_execute(
         self,
-        command_modifier: Callable[[Path], Path],
+        command_modifier: Callable[[Path], str | os.PathLike[str]],
         working_directory: Callable[[Path], Path],
         on_completed_work_requests: int,
-    ):
+    ) -> None:
         """
         Test self.debusine._wait_and_execute().
 
@@ -1156,7 +1169,9 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             ],
         )
 
-    async def test_wait_and_execute_command_write_last_completed_file(self):
+    async def test_wait_and_execute_command_write_last_completed_file(
+        self,
+    ) -> None:
         """wait_and_execute_command update last_completed_at file."""
         last_completed_at = self.create_temporary_file()
 
@@ -1189,7 +1204,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
         return mocked
 
-    async def test_wait_and_execute_command_retry(self):
+    async def test_wait_and_execute_command_retry(self) -> None:
         """Client get disconnected: try again."""
         attempts = 2
         tenacity_sleep_mocked = self.patch_tenacity_sleep(attempts)
@@ -1228,7 +1243,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
         self.logger.error.assert_has_calls([call("  Error: %s", exc)] * 3)
 
-    async def test_wait_and_execute_command_fail(self):
+    async def test_wait_and_execute_command_fail(self) -> None:
         """Command cannot be executed: raise FileNotFoundError."""
         with self.assertRaises(FileNotFoundError):
             await self.debusine._wait_and_execute(
@@ -1238,7 +1253,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
                 last_completed_at=None,
             )
 
-    async def test_wait_and_execute_no_token(self):
+    async def test_wait_and_execute_no_token(self) -> None:
         """_wait_and_execute works even if it has no token."""
         self.debusine = Debusine(self.api_url, None, logger=self.logger)
         await self.execute_wait_and_execute(
@@ -1248,7 +1263,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         )
         self.assertNotIn("Token", self.requests[-1].headers)
 
-    async def test_tenacity_sleep(self):
+    async def test_tenacity_sleep(self) -> None:
         """Debusine._tenacity_sleep call asyncio.sleep."""
         patched = mock.patch("asyncio.sleep", autospec=True)
         mocked = patched.start()
@@ -1269,7 +1284,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
 
         return mocked
 
-    def test_on_work_request_completed(self):
+    def test_on_work_request_completed(self) -> None:
         """on_work_request_completed call _wait_and_executed. No workspaces."""
         command = "this-is-the-command"
 
@@ -1291,7 +1306,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             last_completed_at=None,
         )
 
-    def test_on_work_request_completed_with_workspaces(self):
+    def test_on_work_request_completed_with_workspaces(self) -> None:
         """on_work_request_completed call _wait_and_execute with workspaces."""
         workspace = "lts"
         command = "this-is-the-command"
@@ -1314,7 +1329,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             last_completed_at=None,
         )
 
-    def test_on_work_request_completed_last_completed_at(self):
+    def test_on_work_request_completed_last_completed_at(self) -> None:
         """
         on_work_request_completed call _wait_and_execute with last_completed.
 
@@ -1348,7 +1363,9 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
             last_completed_at=last_completed_at_file,
         )
 
-    def test_on_work_request_completed_last_completed_at_does_not_exist(self):
+    def test_on_work_request_completed_last_completed_at_does_not_exist(
+        self,
+    ) -> None:
         """
         on_work_request_completed call _wait_and_execute with last_completed.
 

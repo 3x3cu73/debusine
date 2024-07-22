@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """DebusineHttpClient interact with the debusine server API."""
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Generator
 from typing import Any, TypeVar, overload
 
 try:
@@ -42,7 +42,7 @@ class DebusineHttpClient:
 
     def iter_paginated_get(
         self, path: str, expected_class: type[ClientModel]
-    ) -> Iterable[ClientModel]:
+    ) -> Generator[ClientModel, None, None]:
         """
         Iterate through a paginated listing endpoint.
 

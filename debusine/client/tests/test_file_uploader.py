@@ -10,6 +10,7 @@
 """Unit tests for the FileUploader class."""
 
 import mmap
+from collections.abc import Callable
 from unittest import TestCase, mock
 
 import requests
@@ -26,10 +27,12 @@ from debusine.test import TestHelpersMixin
 from debusine.utils import parse_range_header
 
 
-def body_matcher(expected_body):  # pragma: no cover
+def body_matcher(
+    expected_body,
+) -> Callable[..., tuple[bool, str]]:  # pragma: no cover
     """Matcher for the body's content of a request. Used by responses.add."""
 
-    def match(request):
+    def match(request) -> tuple[bool, str]:
         """Return True if request_body matches expected_body."""
         if isinstance(request.body, mmap.mmap):
             position = request.body.tell()
@@ -53,7 +56,7 @@ def body_matcher(expected_body):  # pragma: no cover
 class UnexpectedStatusCodeErrorTests(TestCase):
     """Tests for UnexpectedStatusCodeError."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up object with fake response."""
         mocked_request = mock.create_autospec(spec=requests.models.Request)
         mocked_request.method = "PUT"
@@ -67,7 +70,7 @@ class UnexpectedStatusCodeErrorTests(TestCase):
         self.mocked_response.status_code = requests.codes.bad_request
         self.mocked_response.content = "Error from the server"
 
-    def test_str_without_content_range(self):
+    def test_str_without_content_range(self) -> None:
         """Test for the human-readable string: content-range was not sent."""
         status_code_error = UnexpectedStatusCodeError(self.mocked_response)
 
@@ -81,7 +84,7 @@ class UnexpectedStatusCodeErrorTests(TestCase):
             f"Response body:\n{mocked_response.content}",
         )
 
-    def test_str_with_content_range(self):
+    def test_str_with_content_range(self) -> None:
         """Test for the human-readable string: content-range was in headers."""
         self.mocked_response.request.headers = {"Content-Range": "*/4"}
 
@@ -102,7 +105,7 @@ class UnexpectedStatusCodeErrorTests(TestCase):
 class FileUploaderTests(TestHelpersMixin, TestCase):
     """Tests for the debusine command line interface."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.url = "https://localhost:8011/1.0/artifact/2/README.md"
         self.token = "21efb7587bd10b8eb2c56b4280b4c4a92a9"
@@ -112,7 +115,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         self.file_content = b"test-content"
         self.file_path = self.create_temporary_file(contents=self.file_content)
 
-    def add_partial_response(self, status, response_range):
+    def add_partial_response(self, status: int, response_range: str) -> None:
         """
         Add response: for PUT in self.url with empty body.
 
@@ -130,10 +133,10 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
     def setup_partial_file_uploaded(
         self,
         /,
-        uploaded_size,
-        status_code_file_status=requests.codes.partial_content,
-        status_code_upload=requests.codes.created,
-    ):
+        uploaded_size: int,
+        status_code_file_status: int = requests.codes.partial_content,
+        status_code_upload: int = requests.codes.created,
+    ) -> str:
         """Set up responses for a file partially uploaded."""
         file_size = len(self.file_content)
 
@@ -155,7 +158,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         return content_range
 
     @responses.activate
-    def test_file_uploader_check_file_was_completed(self):
+    def test_file_uploader_check_file_was_completed(self) -> None:
         """
         Client sends PUT Content-Range: */file_size. Server return HTTP 200.
 
@@ -181,7 +184,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         self.assertIsNone(request.body)
 
     @responses.activate
-    def test_file_uploader_uploads_part_of_file(self):
+    def test_file_uploader_uploads_part_of_file(self) -> None:
         """Client check and need to upload part of a file."""
         content_range_to_upload = self.setup_partial_file_uploaded(
             uploaded_size=2
@@ -204,7 +207,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         )
 
     @responses.activate
-    def test_file_upload_file_status_raise_unexpected_status(self):
+    def test_file_upload_file_status_raise_unexpected_status(self) -> None:
         """
         Client check status of the file, server return unexpected code.
 
@@ -218,7 +221,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             self.file_uploader.upload(self.file_path, self.url)
 
     @responses.activate
-    def test_file_uploader_uploads_part_of_file_unexpected_status(self):
+    def test_file_uploader_uploads_part_of_file_unexpected_status(self) -> None:
         """
         Client try to upload a file, server return unexpected code.
 
@@ -232,7 +235,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             self.file_uploader.upload(self.file_path, self.url)
 
     @responses.activate
-    def test_file_upload_conflict_uploading_file(self):
+    def test_file_upload_conflict_uploading_file(self) -> None:
         """Client upload file, there is a conflict and uploads it again."""
 
         def succeeds_after_one_attempt(request):  # noqa: U100
@@ -263,7 +266,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         self.file_uploader.upload(self.file_path, self.url)
 
-    def add_response(self, start_position, status, /, skip_range=False):
+    def add_response(
+        self, start_position: int, status: int, /, skip_range: bool = False
+    ) -> int:
         """Add a response matching self.file_content (size=chunk size)."""
         end_position = start_position + self.file_uploader._MAX_CHUNK_SIZE_BYTES
 
@@ -284,7 +289,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         return min(end_position, len(self.file_content))
 
     @responses.activate
-    def test_upload_server_does_not_include_content_range_response(self):
+    def test_upload_server_does_not_include_content_range_response(
+        self,
+    ) -> None:
         """
         Client upload a chunk, server does not include range header.
 
@@ -300,7 +307,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             self.file_uploader.upload(self.file_path, self.url)
 
     @responses.activate
-    def test_upload_file_in_chunks(self):
+    def test_upload_file_in_chunks(self) -> None:
         """Client upload the file in chunks."""
         self.file_uploader._MAX_CHUNK_SIZE_BYTES = 5
 
@@ -313,7 +320,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         self.file_uploader.upload(self.file_path, self.url)
 
-    def test_parse_range_or_raise_exception_return_range(self):
+    def test_parse_range_or_raise_exception_return_range(self) -> None:
         """Return the range (range is in the header and well formatted)."""
         response = mock.create_autospec(
             spec=requests.models.Response, headers={"Range": "bytes=0-20/20"}
@@ -324,7 +331,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             parse_range_header(response.headers),
         )
 
-    def test_parse_range_or_raise_exception_exception_no_header(self):
+    def test_parse_range_or_raise_exception_exception_no_header(self) -> None:
         """Method raise exception: expected header not found."""
         method = "PUT"
         url = "https://test.com"
@@ -342,7 +349,9 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
         ):
             FileUploader._parse_range_or_raise_exception(response)
 
-    def test_parse_range_or_raise_exception_exception_invalid_header(self):
+    def test_parse_range_or_raise_exception_exception_invalid_header(
+        self,
+    ) -> None:
         """Method raise exception: header "range" is not valid."""
         response = mock.create_autospec(
             spec=requests.models.Response,
@@ -361,7 +370,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             FileUploader._parse_range_or_raise_exception(response)
 
     @responses.activate
-    def test_file_upload_server_does_not_return_range(self):
+    def test_file_upload_server_does_not_return_range(self) -> None:
         """
         Client check status of the file, server return invalid response.
 
@@ -377,7 +386,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             self.file_uploader.upload(self.file_path, self.url)
 
     @responses.activate
-    def test_file_upload_conflict_always_conflict(self):
+    def test_file_upload_conflict_always_conflict(self) -> None:
         """Client upload file, there is always a conflict. Raise exception."""
         self.setup_partial_file_uploaded(
             uploaded_size=2, status_code_upload=requests.codes.conflict
@@ -399,7 +408,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         responses.assert_call_count(self.url, url_called_times)
 
-    def test_upload_file_put_fails(self):
+    def test_upload_file_put_fails(self) -> None:
         """FileUpload._upload_file() requests.put() raise exception."""
         request = mock.create_autospec(
             spec=requests.models.Request, url="https://test.com"
@@ -414,7 +423,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
                 self.file_path, len(self.file_content), "https://test.com"
             )
 
-    def patch_sleep(self):
+    def patch_sleep(self) -> mock.MagicMock:
         """Patch time.sleep(), return its mock."""
         patcher = mock.patch("time.sleep", autospec=True)
         mocked_sleep = patcher.start()
@@ -423,7 +432,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         return mocked_sleep
 
-    def patch_requests_put(self, side_effect):
+    def patch_requests_put(self, side_effect) -> mock.MagicMock:
         """Patch requests.put(), return its mock."""
         patcher = mock.patch("requests.put", autospec=True)
         mocked_put = patcher.start()
@@ -433,7 +442,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
 
         return mocked_put
 
-    def test_upload_chunk_retries(self):
+    def test_upload_chunk_retries(self) -> None:
         """FileUploader._upload_chunk() called twice: once failed."""
         mocked_sleep = self.patch_sleep()
 
@@ -458,7 +467,7 @@ class FileUploaderTests(TestHelpersMixin, TestCase):
             self.file_uploader._CHUNK_UPLOAD_RETRY_WAIT_SECS
         )
 
-    def test_upload_chunk_raise_clientconnectionerror(self):
+    def test_upload_chunk_raise_clientconnectionerror(self) -> None:
         """FileUploader._upload_chunk() called MAX_CHUNK_UPLOAD_RETIRES."""
         mocked_sleep = self.patch_sleep()
 
