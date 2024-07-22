@@ -1855,6 +1855,58 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         await sync_to_async(assert_final_status)()
 
+    def test_de_assign_worker_from_running(self):
+        """Worker is de-assigned from a work request (was running)."""
+        worker = Worker.objects.create_with_fqdn(
+            "test", token=Token.objects.create()
+        )
+        self.work_request.assign_worker(worker)
+
+        self.work_request.mark_running()
+
+        self.assertEqual(self.work_request.worker, worker)
+        self.assertIsInstance(self.work_request.started_at, datetime)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.RUNNING)
+
+        self.assertTrue(self.work_request.de_assign_worker())
+
+        self.work_request.refresh_from_db()
+
+        self.assertIsNone(self.work_request.worker)
+        self.assertIsNone(self.work_request.started_at)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+
+    def test_de_assign_worker_from_pending(self):
+        """Worker is de-assigned from a work request (was pending)."""
+        worker = Worker.objects.create_with_fqdn(
+            "test", token=Token.objects.create()
+        )
+        self.work_request.assign_worker(worker)
+
+        self.assertEqual(self.work_request.worker, worker)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+
+        self.assertTrue(self.work_request.de_assign_worker())
+
+        self.work_request.refresh_from_db()
+
+        self.assertIsNone(self.work_request.worker)
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+
+    def test_de_assign_worker_returns_false(self):
+        """Worker cannot be de-assigned: was not in pending or running."""
+        self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+        log_msg = (
+            f"WorkRequest {self.work_request.pk} cannot be de-assigned: "
+            f"current status: {self.work_request.status}"
+        )
+
+        with self.assertLogsContains(
+            log_msg, logger="debusine.db.models", level=logging.DEBUG
+        ):
+            self.assertFalse(self.work_request.de_assign_worker())
+
     def test_duration(self):
         """duration() returns the correct duration."""
         self.work_request.started_at = datetime(2022, 3, 7, 10, 51)

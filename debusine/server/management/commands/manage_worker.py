@@ -10,8 +10,10 @@
 """debusine-admin command to manage workers."""
 
 from django.core.management.base import CommandError
+from django.db import transaction
+from django.db.models import Q
 
-from debusine.db.models import Worker
+from debusine.db.models import WorkRequest, Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.tasks.models import WorkerType
 
@@ -58,6 +60,12 @@ class Command(DebusineBaseCommand):
         if action == 'enable':
             worker.token.enable()
         elif action == 'disable':
-            worker.token.disable()
+            with transaction.atomic():
+                worker.token.disable()
+                for work_request in worker.assigned_work_requests.filter(
+                    Q(status=WorkRequest.Statuses.RUNNING)
+                    | Q(status=WorkRequest.Statuses.PENDING)
+                ):
+                    work_request.de_assign_worker()
         else:  # pragma: no cover
             pass  # Never reached

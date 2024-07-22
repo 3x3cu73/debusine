@@ -1154,6 +1154,29 @@ class WorkRequest(models.Model):
         self.save()
         notifications.notify_work_request_assigned(self)
 
+    def de_assign_worker(self) -> bool:
+        """
+        De-assign a worker from this work request.
+
+        Only allowed if the status is RUNNING or PENDING.
+        """
+        if self.status not in {
+            WorkRequest.Statuses.RUNNING,
+            WorkRequest.Statuses.PENDING,
+        }:
+            logger.debug(
+                "WorkRequest %d cannot be de-assigned: current status: %s",
+                self.pk,
+                self.status,
+            )
+            return False
+
+        self.worker = None
+        self.started_at = None
+        self.status = WorkRequest.Statuses.PENDING
+        self.save()
+        return True
+
     @property
     def duration(self) -> float | None:
         """Return duration in seconds between started_at and completed_at."""
