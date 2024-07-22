@@ -80,7 +80,7 @@ The ``task_data`` associated to this task can contain the following keys:
     and made available to apt when installing build-dependencies.
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
-   distribution.
+  distribution.
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``), required if ``backend`` is not ``schroot``):
   artifact of category ``debian:system-tarball`` or ``debian:system-image``
