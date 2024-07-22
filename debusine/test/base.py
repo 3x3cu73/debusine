@@ -219,7 +219,7 @@ class TestCase(unittest.TestCase):
         failure_exception_if_needed(logs, message, expected_count)
 
     @staticmethod
-    def write_dsc_example_file(path: Path) -> dict[str, str]:
+    def write_dsc_example_file(path: Path) -> dict[str, Any]:
         """Write a DSC file into file. Files in .dsc are not created."""
         metadata = {
             "source": "hello",
