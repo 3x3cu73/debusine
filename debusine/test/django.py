@@ -25,6 +25,7 @@ from channels.layers import get_channel_layer
 
 import django.test
 from django.db.models import Model
+from django.http.response import HttpResponseBase
 
 import requests
 
@@ -48,8 +49,6 @@ from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
-
-    from debusine.server.views import ProblemResponse
 
 
 @runtime_checkable
@@ -101,7 +100,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
     def assertResponseProblem(
         self,
-        response: "ProblemResponse",
+        response: HttpResponseBase,
         title: str,
         detail_pattern: str | None = None,
         status_code: int = requests.codes.bad_request,

@@ -12,13 +12,12 @@
 from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TYPE_CHECKING
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db.models import Max
 from django.http import HttpResponse
-from django.http.response import HttpResponseBase
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -37,23 +36,24 @@ from debusine.db.models import (
 from debusine.server.serializers import (
     WorkRequestSerializer,
 )
-from debusine.server.views.base import ProblemResponse
 from debusine.server.views.work_requests import (
     WorkRequestPagination,
 )
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
-from debusine.test.django import JSONResponseProtocol, TestCase
+from debusine.test.django import TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
 
     def check_response_for_work_request(
-        self, response: HttpResponse, work_request: WorkRequest
+        self, response: "_MonkeyPatchedWSGIResponse", work_request: WorkRequest
     ):
         """Ensure the json data corresponds to the supplied work request."""
-        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
@@ -93,13 +93,12 @@ class WorkRequestTestCase(TestCase):
 
     def check_response_for_work_request_list(
         self,
-        response: HttpResponse,
+        response: "_MonkeyPatchedWSGIResponse",
         work_requests: list[WorkRequest],
         start: int = 0,
         page_size: int | None = None,
     ):
         """Ensure the json data corresponds to this list of work requests."""
-        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
@@ -220,7 +219,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
         work_request_serialized: dict[str, Any],
         token: Token | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Post work_request to the endpoint api:work-requests."""
         if token is None:
             token = self.token
@@ -323,7 +322,6 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ) as mock_schedule_task_delay,
         ):
             response = self.post_work_requests(work_request_serialized)
-        assert isinstance(response, JSONResponseProtocol)
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
@@ -679,7 +677,7 @@ class WorkRequestRetryViewTests(TestCase):
         self,
         work_request_id: int | None = None,
         token: Token | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Post work_request to the endpoint api:work-requests."""
         return self.client.post(
             reverse(
@@ -785,7 +783,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         token: Token | None = None,
         notes: str | None = None,
         action: WorkRequestManualUnblockAction | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Post work_request to the endpoint api:work-request-unblock."""
         data: dict[str, str] = {}
         if notes is not None:
@@ -830,7 +828,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         """Unblocking work requests requires a special permission."""
         response = self.post(work_request_id=self.work_request.id, notes="x")
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response,
             "Error",
@@ -846,7 +843,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         )
         response = self.post(work_request_id=self.work_request.id)
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response,
             "Error",
@@ -863,7 +859,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         response = self.post(work_request_id=max_id + 1)
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response,
             "Error",
@@ -882,7 +877,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         response = self.post(work_request_id=self.work_request.id, notes="x")
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response,
             f"Work request {self.work_request.id} cannot be manually unblocked",
@@ -902,7 +896,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         response = self.post(work_request_id=work_request.id, notes="x")
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response,
             f"Work request {work_request.id} is not part of a workflow",
@@ -919,7 +912,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         response = self.post(work_request_id=self.work_request.id, notes="x")
 
-        assert isinstance(response, ProblemResponse)
         self.assertResponseProblem(
             response, f"Work request {self.work_request.id} cannot be unblocked"
         )
