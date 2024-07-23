@@ -225,7 +225,7 @@ class WorkRequestFormTests(TestCase):
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
-        cls.workspace = Workspace.objects.first()
+        cls.workspace = Workspace.objects.earliest("id")
 
     def test_form_initialization(self):
         """Form initialization set form.user."""
@@ -443,7 +443,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         cls.artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         cls.form_data = {
             "category": cls.artifact_category,
-            "workspace": Workspace.objects.first(),
+            "workspace": Workspace.objects.earliest("id"),
         }
 
     def test_form_initialization(self):
@@ -463,7 +463,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     def test_form_save_commit(self):
         """Form save(commit=True) set created_by and saves into the DB."""
         category = self.artifact_category
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
 
         files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
 
@@ -510,7 +510,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
     def test_form_save_no_commit(self):
         """Form save(commit=False): not saved to the DB."""
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
 
         files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
 
@@ -554,7 +554,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": self.artifact_category,
-                "workspace": Workspace.objects.first().id,
+                "workspace": Workspace.objects.earliest("id").id,
                 "data": {},
                 "expiration_delay_in_days": -1,
             },
@@ -592,7 +592,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.first().id,
+                "workspace": Workspace.objects.earliest("id").id,
                 "data": {},
                 "expire_at": None,
             },
@@ -623,7 +623,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.first().id,
+                "workspace": Workspace.objects.earliest("id").id,
                 "data": data,
                 "expire_at": None,
             },
@@ -668,7 +668,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.first().id,
+                "workspace": Workspace.objects.earliest("id").id,
                 "data": data,
                 "expire_at": None,
             },
@@ -719,7 +719,7 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
             labels,
             [
                 workspace_choice_field.empty_label,
-                Workspace.objects.first().name,
+                Workspace.objects.earliest("id").name,
             ],
         )
 
@@ -733,7 +733,7 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
 
     def test_choices_no_user(self):
         """Choices for if no user: only the public workspaces."""
-        default_workspace = Workspace.objects.first()
+        default_workspace = Workspace.objects.earliest("id")
         default_workspace.public = False
         default_workspace.save()
 
@@ -752,7 +752,7 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
 
     def test_choices_with_user(self):
         """Private workspace included in the choices: user has access."""
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         workspace.public = False
         workspace.save()
 

@@ -931,8 +931,7 @@ class CreateArtifactViewTests(TestCase):
         response = self.client.post(reverse("artifacts:create"), post_data)
         self.assertEqual(response.status_code, 302)
 
-        artifact = Artifact.objects.first()
-        assert artifact is not None
+        artifact = Artifact.objects.latest("id")
 
         self.assertRedirects(
             response,

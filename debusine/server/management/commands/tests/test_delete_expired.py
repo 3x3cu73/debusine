@@ -800,7 +800,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         )
 
         self.assertTrue(Artifact.objects.filter(id=artifact.id).exists())
-        file_in_store = FileInStore.objects.first()
+        file_in_store = FileInStore.objects.latest("id")
         fileobj = file_in_store.file
         store_backend = file_in_store.store.get_backend_object()
 
