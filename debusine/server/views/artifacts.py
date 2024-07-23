@@ -161,7 +161,7 @@ class ArtifactView(views.APIView):
                 file_deserialized["checksums"]["sha256"]
             )
 
-            fileobj, created = File.get_or_create(
+            fileobj, created = File.objects.get_or_create(
                 hash_digest=hash_digest,
                 size=file_size,
             )

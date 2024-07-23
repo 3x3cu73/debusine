@@ -11,6 +11,7 @@
 
 import hashlib
 import os
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
@@ -37,6 +38,27 @@ else:
     TypedModelMeta = object
 
 
+class FileManager(models.Manager["File"]):
+    """Manager for File model."""
+
+    def get_or_create(
+        self,
+        defaults: MutableMapping[str, Any] | None = None,
+        hash_digest: bytes | None = None,
+        **kwargs: Any,
+    ) -> "tuple[File, bool]":
+        """
+        Get or create a File.
+
+        If hash_digest is given, it must be computed using
+        File.current_hash_algorithm.
+        """
+        kwargs = kwargs.copy()
+        if hash_digest is not None:
+            kwargs[File.current_hash_algorithm] = hash_digest
+        return super().get_or_create(defaults, **kwargs)
+
+
 class File(models.Model):
     """
     Database model of a file.
@@ -47,6 +69,8 @@ class File(models.Model):
     field. This allows, if ever needed, to change the hash algorithm only
     modifying this class without changing the users of this class.
     """
+
+    objects = FileManager()
 
     current_hash_algorithm = "sha256"
 
@@ -79,11 +103,9 @@ class File(models.Model):
     @classmethod
     def from_local_path(cls, local_path: Path) -> "File":
         """Return a File with the fields."""
-        kwargs: dict[str, Any] = {
-            File.current_hash_algorithm: cls.calculate_hash(local_path)
-        }
-        file, created = File.objects.get_or_create(
-            **kwargs, size=os.stat(local_path).st_size
+        file, created = cls.objects.get_or_create(
+            hash_digest=cls.calculate_hash(local_path),
+            size=os.stat(local_path).st_size,
         )
         return file
 
@@ -105,12 +127,6 @@ class File(models.Model):
     def calculate_hash(cls, file_path: Path) -> bytes:
         """Return hash for the file."""
         return calculate_hash(file_path, cls.current_hash_algorithm)
-
-    @classmethod
-    def get_or_create(cls, *, hash_digest: bytes, size: int):
-        """Call File.objects.get_or_create with the correct parameters."""
-        kwargs: dict[str, Any] = {cls.current_hash_algorithm: hash_digest}
-        return cls.objects.get_or_create(**kwargs, size=size)
 
 
 class _FileStoreBackendChoices(models.TextChoices):

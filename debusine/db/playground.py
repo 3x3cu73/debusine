@@ -261,7 +261,9 @@ class Playground(ArtifactPlayground):
         :param contents: used to compute hash digest and size
         """
         hashed = _calculate_hash_from_data(contents)
-        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
+        file, _ = File.objects.get_or_create(
+            hash_digest=hashed, size=len(contents)
+        )
         return file
 
     def create_file_in_backend(

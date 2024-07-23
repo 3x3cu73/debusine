@@ -284,32 +284,32 @@ class FileTests(TestCase):
         ):
             File.objects.create(hash_digest=b"", size=5)
 
-    def test_get_or_create_not_created(self):
+    def test_get_or_create_not_created(self) -> None:
         """
-        File.get_or_create returns created=False.
+        File.objects.get_or_create returns created=False.
 
-        File.get_or_create() tried to create a file with the same file_hash
-        and size as one already existing.
+        File.objects.get_or_create() tried to create a file with the same
+        file_hash and size as one already existing.
         """
-        fileobj, created = File.get_or_create(
+        fileobj, created = File.objects.get_or_create(
             hash_digest=self.file_hash, size=len(self.file_contents)
         )
 
         self.assertEqual(self.file, fileobj)
         self.assertFalse(created)
 
-    def test_get_or_create_created(self):
+    def test_get_or_create_created(self) -> None:
         """
-        File.get_or_create returns created=True.
+        File.objects.get_or_create returns created=True.
 
-        File.get_or_create() created a new File (file_hash and size did not
-        exist).
+        File.objects.get_or_create() created a new File (file_hash and size
+        did not exist).
         """
         file_contents = self.file_contents + b"-new-contents"
         hash_digest = _calculate_hash_from_data(file_contents)
         size = len(file_contents)
 
-        fileobj, created = File.get_or_create(
+        fileobj, created = File.objects.get_or_create(
             hash_digest=hash_digest, size=size
         )
 
