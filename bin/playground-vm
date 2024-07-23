@@ -87,10 +87,10 @@ DEPLOY_PLAYBOOK = r"""
        state: present
        update_cache: true
        cache_valid_time: 3600
-   - name: "Fetch debusine branch {{source_branch}}"
+   - name: "Fetch debusine branch {{source_repository_path}}:{{source_branch}}"
      ansible.builtin.git:
        dest: "/srv/sources/debusine"
-       repo: "https://salsa.debian.org/freexian-team/debusine.git"
+       repo: "https://salsa.debian.org/{{source_repository_path}}.git"
        version: "{{source_branch}}"
        force: true
      register: fetch_sources
@@ -255,6 +255,13 @@ class Playground(contextlib.ExitStack):
     def mr(self) -> gitlab.v4.objects.MergeRequest:
         """Get the gitlab merge request object."""
         return self.debusine.mergerequests.get(self.args.mr)
+
+    @cached_property
+    def mr_source_repository_path(self) -> str:
+        """Get the merge request's source repository path."""
+        return self.gitlab.projects.get(
+            self.mr.source_project_id
+        ).path_with_namespace
 
     @cached_property
     def server(self) -> hcloud.servers.client.BoundServer:
@@ -490,6 +497,9 @@ class AnsibleEnvironment(contextlib.ExitStack):
                 "hostname": self.playground.server.name
                 + "."
                 + self.playground.dns.domain,
+                "source_repository_path": (
+                    self.playground.mr_source_repository_path
+                ),
                 "source_branch": self.playground.mr.source_branch,
             }
         )
@@ -638,7 +648,7 @@ class List(Command):
             mr_table.add_row(
                 f"[link={mr.web_url}]!{mr.iid}[/link]",
                 f"[link={mr.author['web_url']}]{mr.author['name']}[/link]",
-                mr.source_branch,
+                f"{mr.source_branch}",
                 mr.title,
                 server_names,
             )
