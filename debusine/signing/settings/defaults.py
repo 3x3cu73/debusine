@@ -82,6 +82,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 INSTALLED_APPS: list[str] = [
     'debusine.signing',
+    'debusine.signing.db',
 ]
 
 # See http://docs.djangoproject.com/en/dev/topics/logging for

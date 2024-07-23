@@ -19,7 +19,8 @@ from django.core.management import CommandError
 from django.db import IntegrityError
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.signing.models import AuditLog, Key, ProtectedKeyPKCS11Static
+from debusine.signing.db.models import AuditLog, Key
+from debusine.signing.models import ProtectedKeyPKCS11Static
 
 
 class Command(DebusineBaseCommand):

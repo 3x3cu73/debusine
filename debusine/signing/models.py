@@ -10,39 +10,25 @@
 """Signing service data models."""
 
 import base64
-import re
-import subprocess
 from abc import ABC, abstractmethod
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from enum import StrEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import (
-    Annotated,
-    AnyStr,
-    BinaryIO,
-    Literal,
-    Self,
-    TYPE_CHECKING,
-    TypeAlias,
-)
+from typing import Annotated, Literal, Self, TYPE_CHECKING
 
 from django.conf import settings
-from django.db import models
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.utils import calculate_hash
+from debusine.signing.utils import SensitiveTemporaryDirectory
 
 if TYPE_CHECKING:
-    from django_stubs_ext.db.models import TypedModelMeta
     from nacl.public import PrivateKey, PublicKey
-else:
-    TypedModelMeta = object
 
 
 class ProtectedKeyError(Exception):
@@ -54,31 +40,6 @@ class ProtectedKeyStorage(StrEnum):
 
     NACL = "nacl"
     PKCS11_STATIC = "pkcs11-static"
-
-
-# TODO: The signing worker's systemd unit must use something along the lines
-# of "TemporaryFileSystem=/tmp:noswap /var/tmp:noswap" so that private keys
-# don't end up on disk.  The "noswap" option was added in Linux 6.4, so we'd
-# either have to skip it and accept the possibility that private keys might
-# be swapped to disk under memory pressure, or use a backported kernel for
-# signing workers.
-class SensitiveTemporaryDirectory(TemporaryDirectory[AnyStr]):
-    """
-    A temporary directory that may contain sensitive data.
-
-    This class does nothing special right now, but it provides a marker for
-    places where we might need to add additional safety checks.
-    """
-
-    def __repr__(self) -> str:
-        """
-        Adjust repr to note that this instance contains sensitive data.
-
-        This has the effect that resource warnings about instances of this
-        class not being cleaned up correctly will have something noticeable
-        in their text.
-        """
-        return super().__repr__() + " (SENSITIVE)"
 
 
 class BaseAvailableKey(ABC):
@@ -311,271 +272,3 @@ class ProtectedKey(pydantic.BaseModel):
         """
         with self.__root__.available(public_key) as available:
             yield available
-
-
-def _openssl_generate(
-    common_name: str, certificate_days: int, log_file: BinaryIO | None = None
-) -> tuple[bytes, bytes]:
-    """Generate a new private key and certificate using OpenSSL."""
-    with SensitiveTemporaryDirectory("debusine-openssl-generate-") as tmp:
-        key = Path(tmp, "tmp.key")
-        certificate = Path(tmp, "tmp.crt")
-        # openssl-req(1ssl) says: 'Special characters may be escaped by "\"
-        # (backslash), whitespace is retained.'  "/" and "=" are special
-        # since they are used to delimit successive types and values.
-        quoted_common_name = re.sub(r'([/=])', r'\\\1', common_name)
-        subprocess.run(
-            [
-                "openssl",
-                "req",
-                "-new",
-                "-newkey",
-                "rsa:2048",
-                "-x509",
-                "-subj",
-                f"/CN={quoted_common_name}/",
-                "-days",
-                str(certificate_days),
-                "-noenc",
-                "-sha256",
-                "-keyout",
-                key,
-                "-out",
-                certificate,
-            ],
-            check=True,
-            stdout=log_file,
-            stderr=log_file,
-        )
-        return key.read_bytes(), certificate.read_bytes()
-
-
-def _x509_fingerprint(
-    certificate: bytes, log_file: BinaryIO | None = None
-) -> str:
-    """Get the SHA-256 fingerprint of an X.509 certificate."""
-    return (
-        subprocess.run(
-            [
-                "openssl",
-                "x509",
-                "-inform",
-                "PEM",
-                "-noout",
-                "-fingerprint",
-                "-sha256",
-            ],
-            check=True,
-            input=certificate,
-            stdout=subprocess.PIPE,
-            stderr=log_file,
-        )
-        .stdout.decode()
-        .rstrip("\n")
-        # "sha256 Fingerprint=AA:BB:CC:..."
-        .split("=", 1)[1]
-        .replace(":", "")
-    )
-
-
-def _sbsign(
-    private_key: ProtectedKey,
-    public_key: bytes,
-    data_path: Path,
-    signature_path: Path,
-    log_file: BinaryIO | None = None,
-):
-    """Sign a UEFI boot image using `sbsign`."""
-    with private_key.available(public_key) as available:
-        subprocess.run(
-            [
-                "sbsign",
-                *available.sbsign_args,
-                "--output",
-                signature_path,
-                data_path,
-            ],
-            check=True,
-            stdout=log_file,
-            stderr=log_file,
-        )
-
-
-class _KeyPurpose(models.TextChoices):
-    """Choices for Key.purpose."""
-
-    UEFI = "uefi", "UEFI Secure Boot"
-
-
-class AuditLog(models.Model):
-    """An audit log entry."""
-
-    objects = models.Manager["AuditLog"]()
-
-    class Event(models.TextChoices):
-        GENERATE = "generate", "Generate"
-        SIGN = "sign", "Sign"
-        REGISTER = "register", "Register an externally-generated key"
-
-    purpose = models.CharField(max_length=7, choices=_KeyPurpose.choices)
-    fingerprint = models.CharField(max_length=64)
-    event = models.CharField(max_length=8, choices=Event.choices)
-    data = models.JSONField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    created_by_work_request_id = models.IntegerField(blank=True, null=True)
-
-    class Meta(TypedModelMeta):
-        app_label = "signing"
-        indexes = [
-            models.Index(
-                "purpose",
-                "fingerprint",
-                name="%(app_label)s_%(class)s_key_idx",
-            ),
-            models.Index(
-                "created_by_work_request_id",
-                name="%(app_label)s_%(class)s_wr_idx",
-            ),
-        ]
-
-
-class KeyManager(models.Manager["Key"]):
-    """Manager for the Key model."""
-
-    def get_fingerprint(
-        self,
-        *,
-        purpose: _KeyPurpose,
-        public_key: bytes,
-        log_file: BinaryIO | None = None,
-    ) -> str:
-        """Get the fingerprint for a public key."""
-        match purpose:
-            case _KeyPurpose.UEFI:
-                return _x509_fingerprint(public_key, log_file=log_file)
-            case _ as unreachable:
-                raise AssertionError(f"Unexpected purpose: {unreachable}")
-
-    def create_key(
-        self,
-        *,
-        purpose: _KeyPurpose,
-        fingerprint: str,
-        private_key: BaseProtectedKey,
-        public_key: bytes,
-        description: str,
-        event: AuditLog.Event = AuditLog.Event.GENERATE,
-        created_by_work_request_id: int | None = None,
-    ) -> "Key":
-        """Create a new key and add an audit log entry for it."""
-        key = self.create(
-            purpose=purpose,
-            fingerprint=fingerprint,
-            private_key=private_key.dict(),
-            public_key=public_key,
-        )
-        AuditLog.objects.create(
-            event=event,
-            purpose=purpose,
-            fingerprint=fingerprint,
-            data={"description": description},
-            created_by_work_request_id=created_by_work_request_id,
-        )
-        return key
-
-    def generate(
-        self,
-        purpose: _KeyPurpose,
-        description: str,
-        created_by_work_request_id: int,
-        log_file: BinaryIO | None = None,
-    ) -> "Key":
-        """Generate a new key."""
-        match purpose:
-            case _KeyPurpose.UEFI:
-                # For now we just hardcode the certificate lifetime: 15
-                # years is enough to extend from the start of the
-                # development period of a Debian release to the end of
-                # Freexian's extended LTS period.
-                days = 15 * 365
-                private_key, public_key = _openssl_generate(
-                    description, days, log_file=log_file
-                )
-            case _ as unreachable:
-                raise AssertionError(f"Unexpected purpose: {unreachable}")
-
-        fingerprint = self.get_fingerprint(
-            purpose=purpose, public_key=public_key, log_file=log_file
-        )
-        return self.create_key(
-            purpose=purpose,
-            fingerprint=fingerprint,
-            private_key=ProtectedKeyNaCl.encrypt(
-                settings.DEBUSINE_SIGNING_PRIVATE_KEYS[0].public_key,
-                private_key,
-            ),
-            public_key=public_key,
-            description=description,
-            created_by_work_request_id=created_by_work_request_id,
-        )
-
-
-class Key(models.Model):
-    """A key managed by the debusine signing service."""
-
-    objects = KeyManager()
-
-    Purpose: TypeAlias = _KeyPurpose
-
-    purpose = models.CharField(max_length=7, choices=Purpose.choices)
-    fingerprint = models.CharField(max_length=64)
-    private_key = models.JSONField()
-    public_key = models.BinaryField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(blank=True, null=True)
-
-    class Meta(TypedModelMeta):
-        app_label = "signing"
-        constraints = [
-            models.UniqueConstraint(
-                fields=("purpose", "fingerprint"),
-                name="%(app_label)s_%(class)s_unique_purpose_fingerprint",
-            )
-        ]
-
-    @property
-    def stored_private_key(self) -> ProtectedKey:
-        """Access private_key as a pydantic model."""
-        return ProtectedKey.parse_obj(self.private_key)
-
-    def sign(
-        self,
-        data_path: Path,
-        signature_path: Path,
-        created_by_work_request_id: int,
-        log_file: BinaryIO | None = None,
-    ) -> None:
-        """
-        Sign data in `data_path` using this key.
-
-        `signature_path` will be overwritten with the resulting signature.
-        """
-        match self.purpose:
-            case _KeyPurpose.UEFI:
-                _sbsign(
-                    self.stored_private_key,
-                    self.public_key,
-                    data_path=data_path,
-                    signature_path=signature_path,
-                    log_file=log_file,
-                )
-            case _ as unreachable:
-                raise AssertionError(f"Unexpected purpose: {unreachable}")
-
-        AuditLog.objects.create(
-            event=AuditLog.Event.SIGN,
-            purpose=self.purpose,
-            fingerprint=self.fingerprint,
-            data={"data_sha256": calculate_hash(data_path, "sha256").hex()},
-            created_by_work_request_id=created_by_work_request_id,
-        )

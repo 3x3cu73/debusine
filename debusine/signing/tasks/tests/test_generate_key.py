@@ -23,7 +23,7 @@ from nacl.public import PrivateKey, SealedBox
 from debusine.artifacts import SigningKeyArtifact, WorkRequestDebugLogs
 from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
 from debusine.client.debusine import Debusine
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
 from debusine.signing.tasks.generate_key import GenerateKey
 from debusine.test import TestCase
 

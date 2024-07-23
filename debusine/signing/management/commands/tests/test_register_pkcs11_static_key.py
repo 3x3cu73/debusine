@@ -19,7 +19,8 @@ from unittest import mock
 from django.core.management import CommandError
 
 from debusine.django.management.tests import call_command
-from debusine.signing.models import AuditLog, Key, ProtectedKeyPKCS11Static
+from debusine.signing.db.models import AuditLog, Key
+from debusine.signing.models import ProtectedKeyPKCS11Static
 from debusine.signing.tests import make_fake_fingerprint
 from debusine.test import TestCase
 

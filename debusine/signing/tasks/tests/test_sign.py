@@ -46,7 +46,7 @@ from debusine.client.models import (
     FilesResponseType,
     RemoteArtifact,
 )
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
 from debusine.tasks.models import WorkerType

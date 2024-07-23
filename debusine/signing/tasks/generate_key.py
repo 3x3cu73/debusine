@@ -12,7 +12,7 @@
 from pathlib import Path
 
 from debusine.artifacts import SigningKeyArtifact
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks.models import BaseDynamicTaskData

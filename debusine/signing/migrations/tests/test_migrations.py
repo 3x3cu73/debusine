@@ -13,7 +13,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
-from debusine.signing.models import ProtectedKeyStorage, _KeyPurpose
+from debusine.signing.db.models import _KeyPurpose
+from debusine.signing.models import ProtectedKeyStorage
 
 
 class MigrationTests(TestCase):
