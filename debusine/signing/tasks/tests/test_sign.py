@@ -20,6 +20,8 @@ from unittest import mock, skipUnless
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+import gpg
+
 from nacl.public import PrivateKey
 
 try:
@@ -47,6 +49,7 @@ from debusine.client.models import (
     RemoteArtifact,
 )
 from debusine.signing.db.models import Key
+from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
 from debusine.tasks.models import WorkerType
@@ -175,6 +178,20 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
                 {
                     "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:available:uefi": True,
+                    "signing:sign:version": task.TASK_VERSION,
+                }
+            )
+        )
+
+    def test_can_run_on_openpgp(self) -> None:
+        """can_run_on always returns True for OpenPGP."""
+        task = Sign(
+            task_data={"purpose": KeyPurpose.OPENPGP, "unsigned": 2, "key": 1}
+        )
+        self.assertTrue(
+            task.can_run_on(
+                {
+                    "system:worker_type": WorkerType.SIGNING,
                     "signing:sign:version": task.TASK_VERSION,
                 }
             )
@@ -317,6 +334,55 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
 
         self.assertEqual(task._files, responses[2].files)
         self.assertEqual(task._key, key)
+
+    def test_fetch_input_mismatched_purpose(self) -> None:
+        """fetch_input requires purpose to match key.purpose."""
+        fingerprint = "0" * 64
+        signing_key = SigningKeyArtifact.create(
+            KeyPurpose.UEFI, fingerprint=fingerprint, public_key=b""
+        )
+        signing_key_id = 1
+        signing_input = SigningInputArtifact.create(
+            [], self.create_temporary_directory()
+        )
+        signing_input_id = 2
+        responses = {
+            response.id: response
+            for response in (
+                self.make_artifact_response(signing_key, signing_key_id),
+                self.make_artifact_response(signing_input, signing_input_id),
+            )
+        }
+
+        def download_artifact(
+            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+        ) -> ArtifactResponse:
+            return responses[artifact_id]
+
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.OPENPGP,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
+            dynamic_task_data={
+                "unsigned_id": signing_input_id,
+                "key_id": signing_key_id,
+            },
+        )
+        debusine_mock = self.mock_debusine(task)
+        debusine_mock.download_artifact.side_effect = download_artifact
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+        destination = self.create_temporary_directory()
+
+        self.assertFalse(task.fetch_input(destination))
+
+        self.assertEqual(
+            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            "Signing key has purpose uefi; expected openpgp\n",
+        )
 
     def test_fetch_input_missing_key(self) -> None:
         """fetch_input requires the signing key to exist in the database."""
@@ -568,6 +634,145 @@ class SignIntegrationTests(
             check=True,
             stdout=subprocess.DEVNULL,
         )
+
+    def test_openpgp(self) -> None:
+        """Integration test: sign using a real OpenPGP key."""
+        service_private_key = PrivateKey.generate()
+        with (
+            override_settings(
+                DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
+            ),
+            open(os.devnull, "wb") as log_file,
+        ):
+            key = Key.objects.generate(
+                Key.Purpose.OPENPGP, "An OpenPGP key", 1, log_file
+            )
+        signing_key = SigningKeyArtifact.create(
+            KeyPurpose.OPENPGP,
+            fingerprint=key.fingerprint,
+            public_key=key.public_key,
+        )
+        signing_key_id = 1
+        temp_path = self.create_temporary_directory()
+        (changes_path := temp_path / "foo.changes").write_text(
+            "A changes file\n"
+        )
+        signing_input = SigningInputArtifact.create([changes_path], temp_path)
+        signing_input_id = 2
+        responses = {
+            response.id: response
+            for response in (
+                self.make_artifact_response(signing_key, signing_key_id),
+                self.make_artifact_response(signing_input, signing_input_id),
+            )
+        }
+        uploaded_paths: list[Path] = []
+        output_path = self.create_temporary_directory()
+        signing_output_id = 3
+
+        def download_artifact(
+            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
+        ) -> ArtifactResponse:
+            if artifact_id == signing_input_id:
+                shutil.copy(changes_path, destination)
+            return responses[artifact_id]
+
+        def upload_artifact(
+            local_artifact: LocalArtifact[Any], **kwargs: Any
+        ) -> RemoteArtifact:
+            nonlocal uploaded_paths
+            for path in local_artifact.files.values():
+                uploaded_paths.append(path)
+                shutil.copy(path, output_path)
+            return RemoteArtifact(id=signing_output_id, workspace="System")
+
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.OPENPGP,
+                "unsigned": signing_input_id,
+                "key": signing_key_id,
+            },
+            dynamic_task_data={
+                "unsigned_id": signing_input_id,
+                "key_id": signing_key_id,
+            },
+        )
+        debusine_mock = self.mock_debusine(task)
+        debusine_mock.download_artifact.side_effect = download_artifact
+        debusine_mock.upload_artifact.side_effect = upload_artifact
+        task.work_request_id = 1
+        task.workspace_name = "System"
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+
+        with override_settings(
+            DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
+        ):
+            self.assertTrue(task.execute())
+
+        # The task uploaded an artifact with the expected properties.
+        self.assertEqual(len(uploaded_paths), 2)
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                mock.call(
+                    SigningOutputArtifact(
+                        category=SigningOutputArtifact._category,
+                        files={"foo.changes.sig": uploaded_paths[0]},
+                        data=DebusineSigningOutput(
+                            purpose=KeyPurpose.OPENPGP,
+                            fingerprint=key.fingerprint,
+                            results=[
+                                SigningResult(
+                                    file="foo.changes",
+                                    output_file="foo.changes.sig",
+                                )
+                            ],
+                        ),
+                    ),
+                    workspace="System",
+                    work_request=1,
+                ),
+                mock.call(
+                    WorkRequestDebugLogs(
+                        category=WorkRequestDebugLogs._category,
+                        data=EmptyArtifactData(),
+                        files={
+                            "cmd-output.log": (
+                                Path(debug_log_files_directory.name)
+                                / "cmd-output.log"
+                            )
+                        },
+                    ),
+                    workspace="System",
+                    work_request=1,
+                ),
+            ]
+        )
+        debusine_mock.relation_create.assert_has_calls(
+            [
+                mock.call(signing_output_id, signing_input_id, "relates-to"),
+                mock.call(signing_output_id, signing_key_id, "relates-to"),
+            ]
+        )
+
+        # The file was properly signed.
+        with (
+            TemporaryDirectory(prefix="debusine-tests-") as tmp,
+            gpg_ephemeral_context(Path(tmp)) as ctx,
+        ):
+            import_result = ctx.key_import(bytes(key.public_key))
+            assert getattr(import_result, "imported", 0) == 1
+            data, result = ctx.verify(
+                (output_path / "foo.changes.sig").read_bytes()
+            )
+            self.assertEqual(data, b"A changes file\n")
+            self.assertEqual(result.signatures[0].fpr, key.fingerprint)
+            # We configure this in gpg_ephemeral_context, but make sure of
+            # it.
+            self.assertEqual(
+                result.signatures[0].hash_algo, gpg.constants.MD_SHA512
+            )
 
     def test_label(self) -> None:
         """Test get_label."""

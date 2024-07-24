@@ -177,6 +177,7 @@ Depends:
  dbconfig-pgsql | dbconfig-no-thanks,
  openssl,
  python3-debusine-signing (= ${source:Version}),
+ python3-gpg,
  ${misc:Depends},
  ${python3:Depends},
 Recommends:

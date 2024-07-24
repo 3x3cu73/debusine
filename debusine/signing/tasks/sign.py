@@ -58,11 +58,14 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         if not super().can_run_on(worker_metadata):
             return False
 
-        available_key = self.prefix_with_task_name(
-            f"available:{self.data.purpose}"
-        )
-        if not worker_metadata.get(available_key, False):
-            return False
+        # OpenPGP support is implemented in Python and is always available.
+        # Other key purposes require external tools.
+        if self.data.purpose != KeyPurpose.OPENPGP:
+            available_key = self.prefix_with_task_name(
+                f"available:{self.data.purpose}"
+            )
+            if not worker_metadata.get(available_key, False):
+                return False
 
         return True
 
@@ -100,8 +103,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             self.dynamic_data.key_id, destination
         )
         purpose = key_artifact.data["purpose"]
-        # TODO: We can't test this until more than one KeyPurpose is defined.
-        if purpose != self.data.purpose:  # pragma: no cover
+        if purpose != self.data.purpose:
             self.append_to_log_file(
                 "fetch_input.log",
                 [

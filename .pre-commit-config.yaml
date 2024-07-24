@@ -13,6 +13,8 @@ repos:
           # .gitlab-ci.yml uses extensions, so do a syntax-only check.
           - --unsafe
       - id: debug-statements
+      - id: file-contents-sorter
+        files: ^\.codespell-ignore
   - repo: https://github.com/asottile/pyupgrade
     rev: v3.16.0
     hooks:
@@ -48,6 +50,7 @@ repos:
     rev: v2.3.0
     hooks:
       - id: codespell
+        args: ["-I", ".codespell-ignore"]
         exclude: ^(data/|debusine/web/static/web/css/debusine-code-highlight.css)
   - repo: https://github.com/pre-commit/mirrors-mypy
     # Deliberately pinned to an old version for compatibility with Django
