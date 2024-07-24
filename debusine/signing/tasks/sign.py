@@ -19,7 +19,7 @@ from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import KeyPurpose, SigningResult
 from debusine.client.models import FilesResponseType
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
