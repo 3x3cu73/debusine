@@ -80,7 +80,7 @@ The ``task_data`` associated to this task can contain the following keys:
     and made available to apt when installing build-dependencies.
 
 * ``distribution`` (required if ``backend`` is ``schroot``): name of the target
-   distribution.
+  distribution.
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``), required if ``backend`` is not ``schroot``):
   artifact of category ``debian:system-tarball`` or ``debian:system-image``
@@ -120,6 +120,14 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``build_path`` (optional, default unset): forces the build to happen
   through a path named according to the passed value. When this value
   is not set, there's no restriction on the name of the path.
+
+* ``binnmu`` (optional, default unset): build a `binNMU
+  <https://wiki.debian.org/binNMU>`_:
+
+  * ``changelog``: one line of text for the Debian changelog entry
+  * ``suffix``: suffix appended to the binary package version, e.g. ``+b1``
+  * ``timestamp`` (optional, default is now): changelog date
+  * ``maintainer`` (optional, default is uploader): changelog author
 
 .. _system-bootstrap-task:
 
