@@ -1148,7 +1148,7 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def assign_worker(self, worker) -> None:
+    def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
         self.worker = worker
         self.save()
