@@ -17,8 +17,11 @@ from typing import ClassVar
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
+from django.core.validators import ProhibitNullCharactersValidator
 from django.urls import reverse
 from django.utils import timezone
+
+from lxml import html
 
 from rest_framework import status
 
@@ -29,6 +32,11 @@ from debusine.db.models import (
     WorkRequest,
     WorkflowTemplate,
     Workspace,
+)
+from debusine.server.workflows.models import (
+    WorkRequestManualUnblockAction,
+    WorkRequestManualUnblockData,
+    WorkRequestManualUnblockLog,
 )
 from debusine.tasks import Lintian
 from debusine.test.django import TestCase
@@ -534,6 +542,67 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
+    def test_workflow_manual_unblock_log(self) -> None:
+        """A work request's manual unblock log is rendered if present."""
+        user = self.get_test_user()
+        self.add_user_permission(user, WorkRequest, "change_workrequest")
+        template = self.create_workflow_template("test", "noop")
+        root = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=self.get_test_user(),
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        work_request = WorkRequest.objects.create_synchronization_point(
+            parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
+        )
+        work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        workflow_data = work_request.workflow_data
+        workflow_data.manual_unblock = WorkRequestManualUnblockData(
+            log=[
+                WorkRequestManualUnblockLog(
+                    user_id=self.get_test_user().id,
+                    timestamp=timezone.now(),
+                    notes="LGTM",
+                    action=WorkRequestManualUnblockAction.ACCEPT,
+                )
+            ]
+        )
+        work_request.workflow_data = workflow_data
+        work_request.save()
+
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
+        self.assertEqual(len(tbody.tr), 1)
+        self.assertEqual(tbody.tr.td[1], self.get_test_user().username)
+        self.assertHTMLEqual(
+            html.tostring(tbody.tr.td[2], encoding="unicode"),
+            '<td>'
+            '<span class="bi bi-check2 text-success" title="Accept"></span>'
+            '</td>',
+        )
+        self.assertTextContentEqual(tbody.tr.td[3], "LGTM")
+
+        form = tree.xpath("//form[@id='manual-unblock-form']")[0]
+        self.assertEqual(
+            form.get("action"),
+            reverse("work_requests:unblock", kwargs={"pk": work_request.id}),
+        )
+        submit_buttons = [
+            tag for tag in form.input if tag.get("type") == "submit"
+        ]
+        self.assertEqual(
+            ["Accept", "Reject", "Record notes only"],
+            [tag.get("value") for tag in submit_buttons],
+        )
+
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestListView class."""
@@ -932,3 +1001,236 @@ class WorkRequestRetryViewTests(TestCase):
                 kwargs={"pk": new_wr.pk},
             ),
         )
+
+
+class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
+    """Tests for WorkRequestUnblockView."""
+
+    user: ClassVar[User]
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.user = cls.get_test_user()
+        template = cls.create_workflow_template("test", "noop")
+        cls.workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=cls.user,
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        cls.work_request = WorkRequest.objects.create_synchronization_point(
+            parent=cls.workflow,
+            step="test",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        cls.work_request.save()
+
+    def test_not_logged_in(self) -> None:
+        """A non-authenticated request cannot review a blocked work request."""
+        for method in ("get", "post"):
+            with self.subTest(method):
+                response = getattr(self.client, method)(
+                    reverse(
+                        "work_requests:unblock",
+                        kwargs={"pk": self.work_request.pk},
+                    )
+                )
+
+                self.assertContains(
+                    response,
+                    "You need to be authenticated to review a blocked Work "
+                    "Request",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    html=True,
+                )
+
+    def test_without_permission(self) -> None:
+        """A special permission is required."""
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            )
+        )
+
+        self.assertContains(
+            response,
+            "You need to be authenticated to review a blocked Work Request",
+            status_code=status.HTTP_403_FORBIDDEN,
+            html=True,
+        )
+
+    def test_does_not_exist(self) -> None:
+        """Try unblocking a nonexistent work request."""
+        pk = self.work_request.pk
+        self.work_request.delete()
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("work_requests:unblock", kwargs={"pk": pk}),
+            {"action": "Accept"},
+        )
+
+        self.assertContains(
+            response,
+            f"Work request {pk} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
+    def test_invalid_form(self) -> None:
+        """The view returns 400 if the form is invalid."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "\0"},
+        )
+
+        self.assertContains(
+            response,
+            str(ProhibitNullCharactersValidator.message),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_invalid_action(self) -> None:
+        """The view returns 400 if the action parameter is invalid."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Nonsense"},
+        )
+
+        self.assertContains(
+            response,
+            "Invalid action parameter: 'Nonsense'",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_cannot_unblock(self) -> None:
+        """The view returns 400 if the work request cannot be unblocked."""
+        self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
+        self.work_request.save()
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Accept"},
+        )
+
+        self.assertContains(
+            response,
+            f"Cannot unblock: Work request {self.work_request.pk} cannot be "
+            f"manually unblocked",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_accept(self) -> None:
+        """Accept a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Accept"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertIsNone(manual_unblock.log[0].notes)
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+
+    def test_reject(self) -> None:
+        """Reject a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "Go away", "action": "Reject"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+
+    def test_record_notes_only(self) -> None:
+        """Record notes on a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "Not sure", "action": "Record notes only"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.BLOCKED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Not sure")
+        self.assertIsNone(manual_unblock.log[0].action)

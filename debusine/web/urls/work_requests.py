@@ -32,6 +32,11 @@ urlpatterns = [
         name="retry",
     ),
     path(
+        "<int:pk>/unblock/",
+        views.WorkRequestUnblockView.as_view(),
+        name="unblock",
+    ),
+    path(
         "create/",
         views.WorkRequestCreateView.as_view(),
         name="create",

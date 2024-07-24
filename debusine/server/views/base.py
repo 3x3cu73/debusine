@@ -236,7 +236,7 @@ class ValidatePermissionsMixin:
         """
         for permission_class in self.permission_classes:
             permission = permission_class()
-            if not permission.has_permission(self.request, None):
+            if not permission.has_permission(self.request, self):
                 message = getattr(self, "permission_denied_message", None)
                 raise PermissionDenied(message)
 

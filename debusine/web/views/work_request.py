@@ -13,27 +13,38 @@ import functools
 from typing import Any
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic.base import View
 
-from debusine.db.models import Artifact, WorkRequest, Workspace
-from debusine.db.models.work_requests import CannotRetry
+from rest_framework import status
+from rest_framework.permissions import DjangoModelPermissions
+
+from debusine.db.models import Artifact, User, WorkRequest, Workspace
+from debusine.db.models.work_requests import (
+    CannotRetry,
+    CannotUnblock,
+    InternalTaskError,
+)
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
+from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
-from debusine.web.forms import WorkRequestForm
+from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
 from debusine.web.utils import ui_prototype
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
     BaseUIView,
     CreateViewBase,
     DetailViewBase,
+    FormMixinBase,
     ListViewBase,
 )
 from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
@@ -103,6 +114,28 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         """Get the title for the page."""
         return f"{self.object.id}: {self.object.get_label()}"
 
+    def get_manual_unblock_log(self) -> list[dict[str, Any]]:
+        """Get a representation of the manual unblock log."""
+        workflow_data = self.object.workflow_data
+        if workflow_data is None or workflow_data.manual_unblock is None:
+            return []
+
+        users = {
+            user.id: user
+            for user in get_user_model().objects.filter(
+                id__in={log.user_id for log in workflow_data.manual_unblock.log}
+            )
+        }
+        return [
+            {
+                "timestamp": log.timestamp,
+                "user": users.get(log.user_id, f"Deleted user {log.user_id}"),
+                "action": log.action,
+                "notes": log.notes,
+            }
+            for log in workflow_data.manual_unblock.log
+        ]
+
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
         Add context to the default DetailView context.
@@ -116,6 +149,9 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         if plugin_view is not None and self._current_view_is_specialized():
             return {**context, **plugin_view().get_context_data(self.object)}
 
+        context["manual_unblock_log_entries"] = self.get_manual_unblock_log()
+        context["manual_unblock_form"] = WorkRequestUnblockForm()
+
         if self._validation_error_message is not None:
             context["validation_error"] = self._validation_error_message
         elif plugin_view:
@@ -125,7 +161,7 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
 
         try:
             task = self.object.get_task()
-        except TaskConfigError:
+        except (TaskConfigError, InternalTaskError):
             task = None
         source_artifacts: list[Artifact] = []
         try:
@@ -298,3 +334,85 @@ class WorkRequestRetryView(ValidatePermissionsMixin, View):
             return redirect("work_requests:detail", pk=self.work_request.pk)
 
         return redirect("work_requests:detail", pk=new_work_request.pk)
+
+
+class WorkRequestUnblockViewPermissions(DjangoModelPermissions):
+    """Custom permissions for :py:class:`WorkRequestUnblockView`."""
+
+    perms_map = {
+        **DjangoModelPermissions.perms_map,
+        # By default DjangoModelPermissions assumes that POST is used to
+        # create new objects, but in this case we're using it to change an
+        # existing object.
+        "POST": ["%(app_label)s.change_%(model_name)s"],
+    }
+
+
+class WorkRequestUnblockView(
+    ValidatePermissionsMixin, FormMixinBase[WorkRequestUnblockForm], View
+):
+    """Form view for reviewing a work request awaiting manual approval."""
+
+    permission_denied_message = (
+        "You need to be authenticated to review a blocked Work Request"
+    )
+    # TODO: We should replace this with some finer-grained ACL once we have
+    # that sort of thing.  It would be useful to grant the ability to edit
+    # manual unblocks without being able to freely edit work requests, or
+    # the ability to edit manual unblocks only in certain contexts.
+    permission_classes = [WorkRequestUnblockViewPermissions]
+    form_class = WorkRequestUnblockForm
+    queryset = WorkRequest.objects
+
+    @functools.cached_property
+    def work_request(self) -> WorkRequest:
+        """Return the work request for this request."""
+        try:
+            return WorkRequest.objects.get(pk=self.kwargs["pk"])
+        except WorkRequest.DoesNotExist:
+            raise Http404(f"Work request {self.kwargs['pk']} not found")
+
+    @catch_http_errors
+    def post(
+        self, request: HttpRequest, *args, **kwargs  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        form = self.get_form()
+        if not form.is_valid():
+            # TODO: This is ugly and we should probably try to render
+            # work_requests:detail with inline unblock form errors instead.
+            # However, since the form is so limited it's very difficult to
+            # actually hit this case in practice, so it doesn't seem worth
+            # the effort for now.
+            return render(
+                request,
+                "400.html",
+                context={"error": form.errors.as_json()},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # This view requires a permission, so the user can't be an
+        # AnonymousUser by this point.
+        assert isinstance(request.user, User)
+
+        raw_action = request.POST["action"]
+        action: WorkRequestManualUnblockAction | None
+        match raw_action:
+            case "Accept":
+                action = WorkRequestManualUnblockAction.ACCEPT
+            case "Reject":
+                action = WorkRequestManualUnblockAction.REJECT
+            case "Record notes only":
+                action = None
+            case _:
+                raise HttpError400(f"Invalid action parameter: {raw_action!r}")
+
+        try:
+            self.work_request.review_manual_unblock(
+                user=request.user,
+                notes=form.cleaned_data["notes"],
+                action=action,
+            )
+        except CannotUnblock as e:
+            raise HttpError400(f"Cannot unblock: {e}")
+        return redirect("work_requests:detail", pk=self.work_request.pk)
