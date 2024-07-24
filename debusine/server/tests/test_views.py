@@ -9,14 +9,13 @@
 
 """Tests for the views."""
 
-import binascii
 import hashlib
 import secrets
 import shutil
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -53,6 +52,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
@@ -84,6 +84,9 @@ from debusine.test.django import TestCase
 from debusine.test.utils import (
     data_generator,
 )
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class RegisterViewTests(TestCase):
@@ -551,7 +554,7 @@ class ArtifactTests(TestCase):
         token_key: str,
         data: dict[str, Any],
         hostname: str | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """
         Call self.client.post() to api-artifact-create.
 
@@ -574,9 +577,9 @@ class ArtifactTests(TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_create_artifact(self):
+    def test_create_artifact(self) -> None:
         """An artifact is created."""
-        # file_already_uploaded is in the File and Store tables. The file
+        # file_already_uploaded_* is in the File and Store tables. The file
         # was already created and uploaded
 
         # Test will ensure that the empty file is created in the store.
@@ -584,32 +587,19 @@ class ArtifactTests(TestCase):
         # a previous test
         self.empty_store_directory()
 
-        file_already_uploaded = {
-            "path": "AUTHORS",
-            "hash_digest": "164a3bc86c0fe9a7aa15cfa9156e9be1"
-            "124aad69ea757a011be1f1a13502409f",
-            "size": 3827,
-        }
+        file_already_uploaded_path = "AUTHORS"
+        file_already_uploaded_contents = b"contents of AUTHORS"
         self.create_file_object(
-            binascii.unhexlify(file_already_uploaded["hash_digest"]),
-            file_already_uploaded["size"],
+            _calculate_hash_from_data(file_already_uploaded_contents),
+            len(file_already_uploaded_contents),
         )
 
-        # file_exists_not_uploaded exists in the File table but is not in
+        # file_exists_not_uploaded_* exists in the File table but is not in
         # the Store. The client should upload it (we do not know if another
         # client would upload it or not)
-        file_exists_not_uploaded = {
-            "path": "src/dd.c",
-            "hash_digest": "69752aa046d1b4f58c739239960d20ac"
-            "67de7d7ab2996849f17f2a3653faf7da",
-            "size": 78364,
-        }
-        File.get_or_create(
-            hash_digest=binascii.unhexlify(
-                file_exists_not_uploaded["hash_digest"]
-            ),
-            size=file_exists_not_uploaded["size"],
-        )
+        file_exists_not_uploaded_path = "src/dd.c"
+        file_exists_not_uploaded_contents = b"contents of src/dd.c"
+        self.create_file(file_exists_not_uploaded_contents)
 
         path_in_artifact_empty_file = "src/.dirstamp"
         category = "testing"
@@ -617,28 +607,38 @@ class ArtifactTests(TestCase):
             "workspace": self.default_workspace_name,
             "category": category,
             "files": {
-                file_already_uploaded["path"]: {
+                file_already_uploaded_path: {
                     "type": "file",
-                    "size": file_already_uploaded["size"],
+                    "size": len(file_already_uploaded_contents),
                     "checksums": {
-                        "sha256": file_already_uploaded["hash_digest"],
-                        "md5": "7d13cb5b2bee07003d2b69ccbd256e65",
+                        "sha256": hashlib.sha256(
+                            file_already_uploaded_contents
+                        ).hexdigest(),
+                        "md5": hashlib.md5(
+                            file_already_uploaded_contents
+                        ).hexdigest(),
                     },
                 },
-                file_exists_not_uploaded["path"]: {
+                file_exists_not_uploaded_path: {
                     "type": "file",
-                    "size": file_exists_not_uploaded["size"],
+                    "size": len(file_exists_not_uploaded_contents),
                     "checksums": {
-                        "sha256": file_exists_not_uploaded["hash_digest"],
-                        "md5": "11e0fffdb84afaf177be2a7d56fbae31",
+                        "sha256": hashlib.sha256(
+                            file_exists_not_uploaded_contents
+                        ).hexdigest(),
+                        "md5": hashlib.md5(
+                            file_exists_not_uploaded_contents
+                        ).hexdigest(),
                     },
                 },
                 "src/seq.c": {
                     "type": "file",
                     "size": 21750,
                     "checksums": {
-                        "sha256": "acd6454390756911a464b426dcc49027055c"
-                        "ddf9258112dfd7a52ee96e231352",
+                        "sha256": (
+                            "acd6454390756911a464b426dcc49027055c"
+                            "ddf9258112dfd7a52ee96e231352"
+                        ),
                         "md5": "e13c3d5d2489a7ef6b697379f74c2fd4",
                     },
                 },
@@ -646,9 +646,8 @@ class ArtifactTests(TestCase):
                     "type": "file",
                     "size": 0,
                     "checksums": {
-                        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae4"
-                        "1e4649b934ca495991b7852b855",
-                        "md5": "d41d8cd98f00b204e9800998ecf8427e",
+                        "sha256": hashlib.sha256().hexdigest(),
+                        "md5": hashlib.md5().hexdigest(),
                     },
                 },
             },
@@ -711,6 +710,7 @@ class ArtifactTests(TestCase):
             )
 
             local_path = file_backend.get_local_path(file_in_artifact.file)
+            assert local_path is not None
             if size == 0:
                 # Empty files are created
                 empty_file_stat = local_path.stat()
@@ -939,10 +939,7 @@ class ArtifactTests(TestCase):
 
         # Add a file (without "uploading" it) to test that files_to_upload
         # returns it.
-        fileobj, _ = File.get_or_create(
-            hash_digest=b"something",
-            size=100,
-        )
+        fileobj = self.create_file()
         path_in_artifact = "README.txt"
         FileInArtifact.objects.create(
             artifact=artifact, file=fileobj, path=path_in_artifact
@@ -1237,10 +1234,7 @@ class UploadFileViewTests(TestCase):
 
         self.file_hash = self.hash_data(self.file_contents)
 
-        self.file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.file_hash),
-            size=self.file_size,
-        )
+        self.file = self.create_file(self.file_contents)
         self.file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
         )
@@ -1358,9 +1352,7 @@ class UploadFileViewTests(TestCase):
         data = b"test"
         path_in_artifact = "src/README"
 
-        file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.hash_data(data)), size=len(data)
-        )
+        file = self.create_file(data)
         FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )
@@ -1435,9 +1427,7 @@ class UploadFileViewTests(TestCase):
         file_size = settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1000
         data = next(data_generator(file_size))
         path_in_artifact = self.path_in_artifact + ".2"
-        file, _ = File.get_or_create(
-            hash_digest=binascii.unhexlify(self.hash_data(data)), size=file_size
-        )
+        file = self.create_file(data)
         FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )

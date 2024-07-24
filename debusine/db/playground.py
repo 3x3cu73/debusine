@@ -261,7 +261,9 @@ class Playground(ArtifactPlayground):
         :param contents: used to compute hash digest and size
         """
         hashed = _calculate_hash_from_data(contents)
-        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
+        file, _ = File.objects.get_or_create(
+            hash_digest=hashed, size=len(contents)
+        )
         return file
 
     def create_file_in_backend(
@@ -355,10 +357,7 @@ class Playground(ArtifactPlayground):
 
             for path, contents in files_contents.items():
                 if skip_add_files_in_store:
-                    fileobj, _ = File.get_or_create(
-                        hash_digest=_calculate_hash_from_data(contents),
-                        size=len(contents),
-                    )
+                    fileobj = self.create_file(contents)
                 else:
                     fileobj = self.create_file_in_backend(
                         file_backend, contents

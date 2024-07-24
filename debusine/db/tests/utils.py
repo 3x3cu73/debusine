@@ -141,7 +141,7 @@ class RunInThreadAndCloseDBConnections:
         self._thread.join()
 
 
-def _calculate_hash_from_data(data):
+def _calculate_hash_from_data(data: bytes) -> bytes:
     hasher = hashlib.new(File.current_hash_algorithm)
     hasher.update(data)
     return hasher.digest()
