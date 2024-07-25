@@ -9,8 +9,6 @@
 
 """Unit tests for the models."""
 
-import binascii
-import hashlib
 from datetime import timedelta
 from pathlib import Path
 from typing import ClassVar
@@ -190,16 +188,46 @@ class TokenManagerTests(TestCase):
 class FileManagerTests(TestCase):
     """Unit tests for the ``FileManager`` class."""
 
-    def test_create(self):
-        """FileManager.create() supports the generic hash_digest field."""
-        file_hash = (
-            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
-        )
-        file = File.objects.create(
-            hash_digest=binascii.unhexlify(file_hash), size=5
+    def setUp(self) -> None:
+        """Set up File to be used in the tests."""
+        self.file_contents = b"test"
+        self.file_hash = _calculate_hash_from_data(self.file_contents)
+
+        self.file = self.create_file(self.file_contents)
+
+    def test_get_or_create_not_created(self) -> None:
+        """
+        File.objects.get_or_create returns created=False.
+
+        File.objects.get_or_create() tried to create a file with the same
+        file_hash and size as one already existing.
+        """
+        fileobj, created = File.objects.get_or_create(
+            hash_digest=self.file_hash, size=len(self.file_contents)
         )
 
-        self.assertEqual(file.hash_digest.hex(), file_hash)
+        self.assertEqual(self.file, fileobj)
+        self.assertFalse(created)
+
+    def test_get_or_create_created(self) -> None:
+        """
+        File.objects.get_or_create returns created=True.
+
+        File.objects.get_or_create() created a new File (file_hash and size
+        did not exist).
+        """
+        file_contents = self.file_contents + b"-new-contents"
+        hash_digest = _calculate_hash_from_data(file_contents)
+        size = len(file_contents)
+
+        fileobj, created = File.objects.get_or_create(
+            hash_digest=hash_digest, size=size
+        )
+
+        self.assertIsInstance(fileobj, File)
+        self.assertEqual(fileobj.hash_digest, hash_digest)
+        self.assertEqual(fileobj.size, size)
+        self.assertTrue(created)
 
 
 class FileTests(TestCase):
@@ -217,23 +245,21 @@ class FileTests(TestCase):
         self.assertEqual(self.file.sha256, self.file_hash)
         self.assertEqual(self.file.sha256.hex(), self.file_hash.hex())
 
-    def test_hash_digest_getter(self):
+    def test_hash_digest_getter(self) -> None:
         """File.hash_digest return the expected hash digest."""
         self.assertIsInstance(self.file.hash_digest, bytes)
         self.assertEqual(self.file.hash_digest, self.file_hash)
         self.assertEqual(self.file.hash_digest.hex(), self.file_hash.hex())
 
-    def test_hash_digest_setter(self):
+    def test_hash_digest_setter(self) -> None:
         """File.hash_digest setter sets the hash digest."""
-        the_hash = (
-            '960fd32831fc6d6dbf5c4d141bff1a75d37bec521e52cb89e69780612a4ca04a'
-        )
-        self.file.hash_digest = binascii.unhexlify(the_hash)
+        the_hash = _calculate_hash_from_data(b"some data")
+        self.file.hash_digest = the_hash
 
         self.file.save()
         self.file.refresh_from_db()
 
-        self.assertEqual(self.file.hash_digest.hex(), the_hash)
+        self.assertEqual(self.file.hash_digest, the_hash)
 
     def test_calculate_hash(self):
         """calculate_hash returns the expected hash digest."""
@@ -269,54 +295,21 @@ class FileTests(TestCase):
                 }
             )
 
-    def test_hash_can_be_duplicated(self):
+    def test_hash_can_be_duplicated(self) -> None:
         """File with the same hash_digest and different size can be created."""
-        file_existing = File.objects.all().first()
-        file_new = File.objects.create(
+        file_existing = File.objects.earliest("id")
+        file_new, _ = File.objects.get_or_create(
             hash_digest=file_existing.hash_digest, size=file_existing.size + 10
         )
         self.assertIsNotNone(file_new.id)
+        self.assertNotEqual(file_new.id, file_existing.id)
 
-    def test_constraint_hash_digest_not_empty(self):
+    def test_constraint_hash_digest_not_empty(self) -> None:
         """File.hash_digest cannot be empty."""
         with self.assertRaisesRegex(
             django.db.utils.IntegrityError, "db_file_sha256_not_empty"
         ):
-            File.objects.create(hash_digest=b"", size=5)
-
-    def test_get_or_create_not_created(self) -> None:
-        """
-        File.objects.get_or_create returns created=False.
-
-        File.objects.get_or_create() tried to create a file with the same
-        file_hash and size as one already existing.
-        """
-        fileobj, created = File.objects.get_or_create(
-            hash_digest=self.file_hash, size=len(self.file_contents)
-        )
-
-        self.assertEqual(self.file, fileobj)
-        self.assertFalse(created)
-
-    def test_get_or_create_created(self) -> None:
-        """
-        File.objects.get_or_create returns created=True.
-
-        File.objects.get_or_create() created a new File (file_hash and size
-        did not exist).
-        """
-        file_contents = self.file_contents + b"-new-contents"
-        hash_digest = _calculate_hash_from_data(file_contents)
-        size = len(file_contents)
-
-        fileobj, created = File.objects.get_or_create(
-            hash_digest=hash_digest, size=size
-        )
-
-        self.assertIsInstance(fileobj, File)
-        self.assertEqual(fileobj.hash_digest, hash_digest)
-        self.assertEqual(fileobj.size, size)
-        self.assertTrue(created)
+            File.objects.get_or_create(hash_digest=b"", size=5)
 
 
 class FileStoreTests(TestCase):
@@ -426,7 +419,7 @@ class FileStoreTests(TestCase):
 class FileInStoreTests(TestCase):
     """Tests for the FileInStore class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up FileInStore to be used in the tests."""
         self.file_store_name = "nas-01"
         self.file_store = FileStore.objects.create(
@@ -437,12 +430,7 @@ class FileInStoreTests(TestCase):
 
         file_contents = b"test"
 
-        self.file_hash = hashlib.new(File.current_hash_algorithm).digest()
-        self.file_length = len(file_contents)
-
-        self.file = File.objects.create(
-            hash_digest=self.file_hash, size=self.file_length
-        )
+        self.file = self.create_file(file_contents)
         self.file_in_store = FileInStore(
             store=self.file_store,
             file=self.file,

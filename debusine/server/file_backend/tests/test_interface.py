@@ -69,7 +69,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
         """Initialize file backend to be tested."""
         self.file_backend = FakeFileBackend()
 
-    def test_remove_file_not_in_file_backend(self):
+    def test_remove_file_not_in_file_backend(self) -> None:
         """
         remove_file() call _remove_file.
 
@@ -78,7 +78,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
         orphaned files in disk (not referenced by the DB) but must not have
         files in DB that don't exist in disk.
         """
-        fileobj = File.objects.create(hash_digest=b"test", size=15)
+        fileobj = self.create_file()
 
         self.file_backend.remove_file(fileobj)
 
