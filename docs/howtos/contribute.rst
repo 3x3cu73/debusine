@@ -154,6 +154,12 @@ development:
 
        $ python3 -m celery -A debusine.project worker -l INFO
 
+  #. You'll also need at least one worker, with ``sbin`` dirs in ``PATH``:
+
+     .. code-block:: console
+
+       $ PATH=/usr/sbin:/usr/bin:/sbin:/bin python3 -m debusine.worker
+
   #. Create a local Django superuser on your test instance:
 
      .. code-block:: console
