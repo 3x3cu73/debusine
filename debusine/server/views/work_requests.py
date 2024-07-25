@@ -16,11 +16,6 @@ from typing import Any
 from django.http import Http404
 from django.http.response import HttpResponseBase
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
-
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import CursorPagination
@@ -101,19 +96,6 @@ class WorkRequestView(
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        # only accept send-notification actions
-        try:
-            data["event_reactions"] = {
-                event: [
-                    action
-                    for action in reactions
-                    if action["action"] == ActionTypes.SEND_NOTIFICATION
-                ]
-                for event, reactions in data.get("event_reactions", {}).items()
-            }
-        except (TypeError, KeyError, ValueError, AttributeError):
-            return ProblemResponse("Invalid event_reactions")
-
         token = Token.objects.get(
             hash=Token._generate_hash(request.headers["token"])
         )
@@ -141,6 +123,20 @@ class WorkRequestView(
             return ProblemResponse(
                 "Cannot deserialize work request", validation_errors=errors
             )
+
+        # only accept send-notification actions
+        for event, reactions in work_request_deserialized.validated_data.get(
+            "event_reactions_json", {}
+        ).items():
+            for action in reactions:
+                if action["action"] != ActionTypes.SEND_NOTIFICATION:
+                    return ProblemResponse(
+                        "Invalid event_reactions",
+                        detail=(
+                            f"Action type {action['action']!r} is not allowed "
+                            f"here"
+                        ),
+                    )
 
         if len(non_existing_channels := self._non_existing_channels(data)) > 0:
             return ProblemResponse(
@@ -178,12 +174,6 @@ class WorkRequestView(
         w = work_request_deserialized.save(task_type=task_type)
 
         w.refresh_from_db()
-
-        # Force EventReactions parsing
-        try:
-            w.event_reactions
-        except (TypeError, pydantic.ValidationError):
-            return ProblemResponse("Invalid event_reactions")
 
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
