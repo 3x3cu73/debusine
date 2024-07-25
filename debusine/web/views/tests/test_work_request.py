@@ -802,7 +802,7 @@ class WorkRequestCreateViewTests(TestCase):
     def test_create_work_request(self):
         """Post to "work_requests:create" to create a work request."""
         self.client.force_login(self.user)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         name = "sbuild"
         task_data_yaml = textwrap.dedent(
             """
@@ -829,7 +829,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         # The work request got created
-        work_request = WorkRequest.objects.first()
+        work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
 
         # and has the user assigned
@@ -844,7 +844,7 @@ class WorkRequestCreateViewTests(TestCase):
     def test_create_work_request_user_rights(self):
         """Test "work_requests:create" depending on user rights."""
         self.client.force_login(self.superuser)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
@@ -863,7 +863,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         # The work request got created
-        work_request = WorkRequest.objects.first()
+        work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
 
         # and has the user assigned
@@ -876,7 +876,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         self.client.force_login(self.user)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
@@ -911,7 +911,7 @@ class WorkRequestRetryViewTests(TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.user = cls.get_test_user()
-        cls.workspace = Workspace.objects.first()
+        cls.workspace = Workspace.objects.earliest("id")
         cls.work_request = cls.create_work_request(
             workspace=cls.workspace,
             task_name="noop",

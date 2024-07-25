@@ -26,7 +26,7 @@ class CreateTokenCommandTests(TestCase):
         get_user_model().objects.create_user(username=username, password="1234")
         stdout, stderr, exit_code = call_command('create_token', username)
 
-        token = Token.objects.first()
+        token = Token.objects.latest("id")
 
         # The token key is not stored in the db, so we need to hash the token
         # we got.
