@@ -279,7 +279,7 @@ class CollectionItemDetailView(
         except CollectionItem.DoesNotExist:
             raise Http404(
                 f"{self.kwargs['iid']} ({self.kwargs['iname']})"
-                " item not found in"
+                " item not found in "
                 f"{self.kwargs['cname']}@{self.kwargs['ccat']}"
             )
 
