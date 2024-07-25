@@ -28,7 +28,7 @@ from django.urls import reverse
 
 import jsonpath_rw
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
 
@@ -123,6 +123,25 @@ class Collection(models.Model):
 
 class CollectionItemManager(models.Manager["CollectionItem"]):
     """Manager for CollectionItem model."""
+
+    @staticmethod
+    def create_from_bare_data(
+        category: BareDataCategory,
+        *,
+        parent_collection: Collection,
+        name: str,
+        data: dict[str, Any],
+        created_by_user: "User",
+    ) -> "CollectionItem":
+        """Create a CollectionItem from bare data."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.BARE,
+            category=category,
+            data=data,
+            created_by_user=created_by_user,
+        )
 
     @staticmethod
     def create_from_artifact(

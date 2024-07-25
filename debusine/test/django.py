@@ -29,12 +29,16 @@ from django.http.response import HttpResponseBase
 
 import requests
 
-# Relative import needed to break an import loop
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
+    CollectionItem,
     File,
     Token,
     User,
@@ -45,6 +49,7 @@ from debusine.db.models import (
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
+# Relative import needed to break an import loop
 from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
@@ -362,6 +367,25 @@ class TestCase(
         """Create a workflow template."""
         return cls.playground.create_workflow_template(
             name, task_name, workspace=workspace, task_data=task_data
+        )
+
+    @classmethod
+    def create_bare_data_item(
+        cls,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: BareDataCategory = BareDataCategory.TEST,
+        data: dict[str, Any] | None = None,
+        created_by_user: User | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding bare data."""
+        return cls.playground.create_bare_data_item(
+            parent_collection,
+            name,
+            category=category,
+            data=data,
+            created_by_user=created_by_user,
         )
 
 

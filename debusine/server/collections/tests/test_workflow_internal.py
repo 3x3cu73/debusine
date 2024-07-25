@@ -14,11 +14,12 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import (
-    Collection,
-    default_workspace,
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
 )
+from debusine.db.models import Collection, CollectionItem, default_workspace
 from debusine.server.collections import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -45,6 +46,53 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         )
 
         self.manager = WorkflowInternalManager(collection=self.collection)
+
+    def test_do_add_bare_data_no_name(self) -> None:
+        """`do_add_bare_data` requires an item name."""
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            "Adding to debusine:workflow-internal requires an item name",
+        ):
+            self.manager.add_bare_data(BareDataCategory.TEST, user=self.user)
+
+    def test_do_add_bare_data_raise_item_addition_error(self) -> None:
+        """Test do_add_bare_data raise error on Integrity issue."""
+        with mock.patch(
+            "debusine.db.models.CollectionItem.objects.create_from_bare_data"
+        ) as mocked:
+            mocked.side_effect = IntegrityError
+            with self.assertRaises(ItemAdditionError):
+                self.manager.add_bare_data(
+                    BareDataCategory.TEST, user=self.user, name="actiontest"
+                )
+
+    def test_do_add_bare_data_replace(self) -> None:
+        """`do_add_bare_data` can replace an existing artifact."""
+        collection_item = self.manager.add_bare_data(
+            BareDataCategory.TEST, user=self.user, name="test"
+        )
+
+        collection_item2 = self.manager.add_bare_data(
+            BareDataCategory.TEST, user=self.user, name="test", replace=True
+        )
+
+        collection_item.refresh_from_db()
+        self.assertEqual(collection_item.name, "test")
+        self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertIsNotNone(collection_item.removed_at)
+        self.assertEqual(collection_item2.name, "test")
+        self.assertEqual(collection_item2.child_type, CollectionItem.Types.BARE)
+        self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_bare_data_replace_nonexistent(self) -> None:
+        """Replacing a nonexistent bare data item is allowed."""
+        collection_item = self.manager.add_bare_data(
+            BareDataCategory.TEST, user=self.user, name="test", replace=True
+        )
+
+        self.assertEqual(collection_item.name, "test")
+        self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
 
     def test_do_add_artifact_no_name(self) -> None:
         """`do_add_artifact` requires an item name."""

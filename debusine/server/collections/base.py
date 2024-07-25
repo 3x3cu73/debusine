@@ -13,7 +13,11 @@ import re
 from abc import ABC
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -44,6 +48,10 @@ class CollectionManagerInterface(ABC):
 
     # Category of the managed collection
     COLLECTION_CATEGORY: CollectionCategory
+
+    # Valid categories of the bare data items added in the collection; if
+    # None, any category is valid
+    VALID_BARE_DATA_CATEGORIES: frozenset[BareDataCategory] | None = frozenset()
 
     # Valid categories of the artifacts added in the collection; if None,
     # any category is valid
@@ -90,6 +98,47 @@ class CollectionManagerInterface(ABC):
         """Get specialized manager subclass."""
         manager_cls = cls.MANAGERS[collection.category]
         return manager_cls(collection)
+
+    def add_bare_data(
+        self,
+        category: BareDataCategory,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
+        replace: bool = False,
+    ) -> CollectionItem:
+        """
+        Add bare data to the managed collection.
+
+        Verify that the item can be added (e.g. bare data category is valid)
+        and call
+        `self.do_add_bare_data(user=user, variables=variables)`.
+
+        :param user: user adding the data to the collection
+        :param variables: additional variables passed down to the specific
+          collection's :py:meth:`do_add_bare_data`, which may be used to
+          compute per-item data
+        :param name: set name of new collection item (implementations may
+          ignore this if they compute their own names)
+        :param replace: if True, replace an existing similar item
+        """
+        if (
+            self.VALID_BARE_DATA_CATEGORIES is not None
+            and category not in self.VALID_BARE_DATA_CATEGORIES
+        ):
+            raise ItemAdditionError(
+                f'Bare data category "{category}" '
+                f'not supported by the collection'
+            )
+
+        return self.do_add_bare_data(
+            category,
+            user=user,
+            variables=variables,
+            name=name,
+            replace=replace,
+        )
 
     def add_artifact(
         self,
@@ -165,6 +214,19 @@ class CollectionManagerInterface(ABC):
             collection, user=user, variables=variables, name=name
         )
 
+    def remove_bare_data(self, name: str, *, user: User | None = None) -> None:
+        """
+        Remove the bare data item from the managed collection.
+
+        Verify that the item can be removed and call
+        self.do_remove_bare_data(user=user).
+
+        :param user: user removing the item from the collection
+        """
+        # Check that the item can be removed
+        # raise ItemRemovalError() if needed
+        self.do_remove_bare_data(name, user=user)
+
     def remove_artifact(
         self,
         artifact: Artifact,
@@ -227,6 +289,45 @@ class CollectionManagerInterface(ABC):
             except CollectionItem.DoesNotExist:
                 return None
         return self.do_lookup(query)
+
+    def do_add_bare_data(
+        self,
+        category: BareDataCategory,  # noqa: U100
+        *,
+        user: User,  # noqa: U100
+        variables: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None,  # noqa: U100
+        replace: bool = False,  # noqa: U100
+    ) -> CollectionItem:  # pragma: no cover
+        """
+        Add bare data into the managed collection.
+
+        Called by add_bare_data().
+
+        :raise ItemAdditionError: the item cannot be added: breaks
+          collection's constraints.
+        """
+        raise ItemAdditionError(
+            f'Cannot add bare data into "{self.COLLECTION_CATEGORY}"'
+        )
+
+    def do_remove_bare_data(
+        self,
+        name: str,  # noqa: U100
+        *,
+        user: User | None = None,  # noqa: U100
+    ) -> None:  # pragma: no cover
+        """
+        Remove a bare data item from the managed collection.
+
+        Called by remove_bare_data().
+
+        :raise: ItemRemovalError: the item cannot be removed: breaks
+          collection's constraints.
+        """
+        raise ItemRemovalError(
+            f'Cannot remove bare data from "{self.COLLECTION_CATEGORY}"'
+        )
 
     def do_add_artifact(
         self,

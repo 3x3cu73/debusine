@@ -17,7 +17,11 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -245,6 +249,27 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
+
+    def test_create_from_bare_data(self):
+        """Verify create_from_bare_data method."""
+        category = BareDataCategory.TEST
+        name = "some-name"
+        data = {"a": "b"}
+
+        collection_item = CollectionItem.objects.create_from_bare_data(
+            category,
+            parent_collection=self.collection,
+            name=name,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        self.assertEqual(collection_item.parent_collection, self.collection)
+        self.assertEqual(collection_item.name, name)
+        self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item.category, category)
+        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.created_by_user, self.user)
 
     def test_create_from_artifact(self):
         """Verify create_from_artifact method."""

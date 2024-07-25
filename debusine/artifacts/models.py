@@ -19,6 +19,13 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
+class BareDataCategory(enum.StrEnum):
+    """Possible categories for bare data in collection items."""
+
+    # Only implemented in tests.
+    TEST = "debusine:test"
+
+
 class ArtifactCategory(enum.StrEnum):
     """Possible artifact categories."""
 
