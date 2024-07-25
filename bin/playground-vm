@@ -526,6 +526,8 @@ class AnsibleEnvironment(contextlib.ExitStack):
         with self.path_playbook.open("w") as fd:
             yaml.safe_dump(self.playbook, stream=fd)
 
+        env = dict(os.environ)
+        env["ANSIBLE_NOCOWS"] = "1"
         subprocess.run(
             [
                 "ansible-playbook",
@@ -535,6 +537,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
             ],
             check=True,
             cwd=self.workdir,
+            env=env,
         )
 
 
