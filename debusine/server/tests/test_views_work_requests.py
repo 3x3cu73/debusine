@@ -433,7 +433,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Invalid event_reactions")
+        self.assertResponseProblem(response, "Cannot deserialize work request")
+        self.assertIn(
+            "Invalid event_reactions", str(response.json()["validation_errors"])
+        )
 
     def test_post_work_request_invalid_data(self):
         """Post request with an invalid data: returns HTTP 400 and error."""
@@ -443,7 +446,35 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Invalid event_reactions")
+        self.assertResponseProblem(response, "Cannot deserialize work request")
+        self.assertIn(
+            "Invalid event_reactions", str(response.json()["validation_errors"])
+        )
+
+    def test_post_work_request_disallowed_action(self):
+        """Action other than send-notification: returns HTTP 400 and error."""
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "event_reactions": {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": 1,
+                        "artifact_filters": {},
+                    }
+                ]
+            },
+        }
+        response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Invalid event_reactions",
+            detail_pattern=(
+                "Action type 'update-collection-with-artifacts' is not "
+                "allowed here"
+            ),
+        )
 
     def test_list_work_request_empty(self):
         """Return an empty list if there are no work requests."""

@@ -14,6 +14,11 @@ from typing import Any, Never
 
 from django.urls import reverse
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -31,7 +36,7 @@ from debusine.db.models import (
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import EventReactions, WorkerType
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
@@ -86,6 +91,14 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
                 )
 
         return data
+
+    def validate_event_reactions(self, value: Any) -> Any:
+        """Validate event reactions."""
+        try:
+            EventReactions.parse_obj(value)
+        except pydantic.ValidationError as e:
+            raise serializers.ValidationError(f"Invalid event_reactions: {e}")
+        return value
 
     class Meta:
         model = WorkRequest
