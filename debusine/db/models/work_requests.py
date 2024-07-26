@@ -461,9 +461,7 @@ class WorkRequest(models.Model):
         default=UnblockStrategy.DEPS,
         editable=False,
     )
-    dependencies = models.ManyToManyField(
-        "self", symmetrical=False, related_name="reverse_dependencies"
-    )
+    # workflow hierarchy tree (optional, null if stand-alone)
     parent = models.ForeignKey(
         "self",
         # WorkRequests are only deleted through expiration, use CASCADE
@@ -471,6 +469,10 @@ class WorkRequest(models.Model):
         blank=True,
         null=True,
         related_name="children",
+    )
+    # order of execution within a workflow hierarchy (optional)
+    dependencies = models.ManyToManyField(
+        "self", symmetrical=False, related_name="reverse_dependencies"
     )
     workflow_data_json = JSONField(
         default=dict, blank=True, db_column="workflow_data"
@@ -1027,7 +1029,7 @@ class WorkRequest(models.Model):
 
     def add_dependency(self, dependency: "WorkRequest") -> None:
         """Make this work request depend on another one."""
-        if self.parent is not None:
+        if self.is_part_of_workflow:
             # Work requests in a workflow may only depend on other work
             # requests in the same workflow.
             my_root = self.get_workflow_root()
