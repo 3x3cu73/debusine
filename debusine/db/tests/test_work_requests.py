@@ -2117,8 +2117,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             self.work_request.create_child("noop")
 
-    def test_event_reactions_update_collection(self) -> None:
-        """Update collection on task completion."""
+    def test_update_collection_with_artifacts(self) -> None:
+        """Update collection with artifacts on task completion."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
             created_by=self.get_test_user(),
@@ -2225,7 +2225,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         for action_type, actions in wr.get_triggered_actions().items():
             self.assertEqual(len(actions), 0)
 
-    def test_event_reactions_update_collection_no_name_template(self) -> None:
+    def test_update_collection_with_artifacts_no_name_template(self) -> None:
         """Without name_template, variables are passed through."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -2263,7 +2263,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertIsNotNone(item.artifact, tarball)
 
-    def test_event_reactions_update_collection_constraint_violation(
+    def test_update_collection_with_artifacts_constraint_violation(
         self,
     ) -> None:
         """Violating collection constraints is an error."""
@@ -2292,7 +2292,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-    def test_event_reactions_update_collection_invalid_artifact_filters(
+    def test_update_collection_with_artifacts_invalid_artifact_filters(
         self,
     ) -> None:
         """A failure to filter artifacts is an error."""
@@ -2320,7 +2320,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-    def test_event_reactions_update_collection_invalid_variables(self) -> None:
+    def test_update_collection_with_artifacts_invalid_variables(self) -> None:
         """A failure to expand variables is an error."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
@@ -2349,9 +2349,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-    def test_event_reactions_update_collection_different_workspace(
-        self,
-    ) -> None:
+    def test_update_collection_with_artifacts_different_workspace(self) -> None:
         """The updated collection must be in the same workspace."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
