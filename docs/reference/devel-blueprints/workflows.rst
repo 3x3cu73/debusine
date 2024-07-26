@@ -164,6 +164,7 @@ to a list of actions. Each action is described with a dictionary where the
 used to define the specifics of the action to be performed. See section
 below for details. The supported events are the following:
 
+* ``on_creation``: event triggered when the work request is created
 * ``on_success``: event triggered when the work request completes
   successfully
 * ``on_failure``: event triggered when the work request fails or errors
@@ -239,6 +240,33 @@ task with names like ``$PACKAGE_$VERSION`` by using this action::
     variables:
       package: 'deb_fields.Package'
       version: 'deb_fields.Version'
+
+.. _action-update-collection-with-data:
+
+``update-collection-with-data``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Adds or replaces a bare collection item based on the current work request.
+
+This is similar to :ref:`action-update-collection-with-artifacts`, except
+that of course it does not refer to artifacts.  This can be used in
+situations where no artifact is available, such as in ``on_creation``
+events.
+
+* ``collection`` (:ref:`lookup-single`, required): collection to update
+* ``category`` (string, required): the category of the item to add
+* ``name_template`` (string, optional): template used to generate the name
+  for the collection item.  Uses the ``str.format`` templating syntax (with
+  variables inside curly braces, referring to keys in ``data``).
+* ``data`` (dict, optional): data for the collection item.  This may also be
+  used to compute the name for the item, either via substitution into
+  ``name_template`` or by rules defined by the collection manager.
+
+.. note::
+
+   When the ``name_template`` key is not provided, it is expected that the
+   collection will compute the name for the new bare collection item.  Some
+   collection categories might not even allow you to override the name.
 
 
 Expected changes

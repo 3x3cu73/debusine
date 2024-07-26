@@ -27,7 +27,11 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -58,6 +62,7 @@ from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
     EventReactions,
     TaskTypes,
@@ -2379,6 +2384,106 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             level=logging.ERROR,
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
+
+    def test_update_collection_with_data(self) -> None:
+        """
+        Update collection with data on work request creation.
+
+        This can also be done on completion, but
+        `update-collection-with-artifacts` is usually more useful in that
+        case.
+        """
+        workflow = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        c = self.create_collection(
+            name=f"workflow-{workflow.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
+        )
+        cm = CollectionManagerInterface.get_manager_for(c)
+
+        action = ActionUpdateCollectionWithData.parse_obj(
+            {
+                "collection": "internal@collections",
+                "category": BareDataCategory.TEST,
+                "name_template": "{package}_{version}",
+                "data": {"package": "hello", "version": "1.0-1"},
+            }
+        )
+        workflow.create_child(
+            "noop", event_reactions=EventReactions(on_creation=[action])
+        )
+        item = cm.lookup("name:hello_1.0-1")
+        assert item is not None
+        self.assertEqual(item.data, {"package": "hello", "version": "1.0-1"})
+
+    def test_update_collection_with_data_no_name_template(self) -> None:
+        """Without name_template, name=None is passed."""
+        workflow = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        c = self.create_collection(
+            name=f"workflow-{workflow.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
+        )
+
+        action = ActionUpdateCollectionWithData.parse_obj(
+            {
+                "collection": "internal@collections",
+                "category": BareDataCategory.TEST,
+                "data": {"package": "hello", "version": "1.0-1"},
+            }
+        )
+        # We don't currently have a collection that accepts creating bare
+        # data items without a name, but that's OK because the log message
+        # is reasonably distinctive.
+        with self.assertLogsContains(
+            f"Cannot replace or add bare data of category "
+            f"{BareDataCategory.TEST} to collection {c}",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            workflow.create_child(
+                "noop", event_reactions=EventReactions(on_creation=[action])
+            )
+
+    def test_update_collection_with_data_different_workspace(self) -> None:
+        """The updated collection must be in the same workspace."""
+        workflow = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        different_workspace = Workspace.objects.create_with_name(name="test")
+        Collection.objects.create(
+            name="test_differentworkspace",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
+            workspace=different_workspace,
+        )
+        action = ActionUpdateCollectionWithData.parse_obj(
+            {
+                "collection": (
+                    "test_differentworkspace@debusine:workflow-internal"
+                ),
+                "category": BareDataCategory.TEST,
+            }
+        )
+        with self.assertLogsContains(
+            "'test_differentworkspace@debusine:workflow-internal' does not "
+            "exist or is hidden",
+            logger="debusine.db.models",
+            level=logging.ERROR,
+        ):
+            workflow.create_child(
+                "noop", event_reactions=EventReactions(on_creation=[action])
+            )
 
 
 class WorkflowTemplateTests(TestCase):

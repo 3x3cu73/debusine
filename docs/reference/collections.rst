@@ -367,7 +367,8 @@ data, while artifact items can help to share artifacts between all the tasks
 (and help retain them for long-running workflows).
 
 Items are normally added to this collection using the
-:ref:`action-update-collection-with-artifacts` action.
+:ref:`action-update-collection-with-artifacts` or
+:ref:`action-update-collection-with-data` action.
 
 * Variables when adding items: none; pass an item name instead
 
