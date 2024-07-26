@@ -20,6 +20,7 @@ from django.db.models import Model
 
 from debusine.artifacts.models import (
     ArtifactCategory,
+    BareDataCategory,
     CollectionCategory,
     DebianPackageBuildLog,
 )
@@ -284,6 +285,25 @@ class Playground(ArtifactPlayground):
             fd.flush()
 
             return backend.add_file(Path(fd.name))
+
+    def create_bare_data_item(
+        self,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: BareDataCategory = BareDataCategory.TEST,
+        data: dict[str, Any] | None = None,
+        created_by_user: User | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding bare data."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.BARE,
+            category=category,
+            data=data or {},
+            created_by_user=created_by_user or self.get_default_user(),
+        )
 
     def create_artifact(
         self,

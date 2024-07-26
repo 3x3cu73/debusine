@@ -14,7 +14,11 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -34,6 +38,24 @@ class TestInstance(CollectionManagerInterface):
     """Instance used for testing."""
 
     COLLECTION_CATEGORY = CollectionCategory.TEST
+
+    def do_add_bare_data(
+        self,
+        category: BareDataCategory,
+        *,
+        user: User,
+        variables: dict[str, Any] | None = None,
+        name: str | None = None,
+        replace: bool = False,
+    ) -> CollectionItem:
+        """Raise NotImplementedError."""
+        raise NotImplementedError()
+
+    def do_remove_bare_data(
+        self, name: str, *, user: User | None = None
+    ) -> None:
+        """Raise NotImplementedError."""
+        raise NotImplementedError()
 
     def do_add_artifact(
         self,
@@ -94,6 +116,47 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             workspace=self.workspace,
         )
         self.manager = TestInstance(self.collection)
+
+    def test_add_bare_data(self) -> None:
+        """Test add_bare_data() call do_add_bare_data()."""
+        category = BareDataCategory.TEST
+        self.manager.VALID_BARE_DATA_CATEGORIES = frozenset({category})
+
+        with patch.object(self.manager, "do_add_bare_data") as mocked:
+            self.manager.add_bare_data(category, user=self.user)
+
+        mocked.assert_called_with(
+            category, user=self.user, variables=None, name=None, replace=False
+        )
+
+    def test_add_bare_data_invalid_category_raise_item_addition_error(
+        self,
+    ) -> None:
+        """Test add_bare_data() raise ItemAdditionError(): invalid category."""
+        category = "invalid"
+
+        msg = (
+            f'^Bare data category "{category}" not supported by the collection$'
+        )
+        self.assertRaisesRegex(
+            ItemAdditionError,
+            msg,
+            self.manager.add_bare_data,
+            category,
+            user=self.user,
+        )
+
+    def test_add_bare_data_any_category_valid(self) -> None:
+        """If VALID_BARE_DATA_CATEGORIES is None, any category is valid."""
+        category = BareDataCategory.TEST
+        self.manager.VALID_BARE_DATA_CATEGORIES = None
+
+        with patch.object(self.manager, "do_add_bare_data") as mocked:
+            self.manager.add_bare_data(category, user=self.user)
+
+        mocked.assert_called_with(
+            category, user=self.user, variables=None, name=None, replace=False
+        )
 
     def test_add_artifact(self) -> None:
         """Test add_artifact() call do_add_artifact()."""
@@ -195,6 +258,15 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         mocked.assert_called_with(
             collection, user=self.user, variables=None, name=None
         )
+
+    def test_remove_bare_data(self) -> None:
+        """Test remove_bare_data() call do_remove_bare_data()."""
+        self.create_bare_data_item(self.collection, "test")
+
+        with patch.object(self.manager, "do_remove_bare_data") as mocked:
+            self.manager.remove_bare_data("test", user=self.user)
+
+        mocked.assert_called_with("test", user=self.user)
 
     def test_remove_artifact(self) -> None:
         """Test remove_artifact() call do_remove_artifact()."""
