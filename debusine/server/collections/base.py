@@ -104,7 +104,7 @@ class CollectionManagerInterface(ABC):
         category: BareDataCategory,
         *,
         user: User,
-        variables: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
@@ -116,9 +116,8 @@ class CollectionManagerInterface(ABC):
         `self.do_add_bare_data(user=user, variables=variables)`.
 
         :param user: user adding the data to the collection
-        :param variables: additional variables passed down to the specific
-          collection's :py:meth:`do_add_bare_data`, which may be used to
-          compute per-item data
+        :param data: per-item data; the specific collection may also use
+          this to compute the item name
         :param name: set name of new collection item (implementations may
           ignore this if they compute their own names)
         :param replace: if True, replace an existing similar item
@@ -135,7 +134,7 @@ class CollectionManagerInterface(ABC):
         return self.do_add_bare_data(
             category,
             user=user,
-            variables=variables,
+            data=data,
             name=name,
             replace=replace,
         )
@@ -295,7 +294,7 @@ class CollectionManagerInterface(ABC):
         category: BareDataCategory,  # noqa: U100
         *,
         user: User,  # noqa: U100
-        variables: dict[str, Any] | None = None,  # noqa: U100
+        data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
     ) -> CollectionItem:  # pragma: no cover

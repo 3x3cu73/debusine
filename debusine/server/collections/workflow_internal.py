@@ -41,7 +41,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
-        variables: dict[str, Any] | None = None,  # noqa: U100
+        data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
@@ -61,7 +61,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 parent_collection=self.collection,
                 created_by_user=user,
                 name=name,
-                data={},
+                data=data or {},
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
