@@ -1,3 +1,9 @@
+debusine (0.4.1~bpo12+1) bookworm-backports; urgency=medium
+
+  * Rebuild for bookworm-backports.
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 29 Jul 2024 11:51:50 +0100
+
 debusine (0.4.1) unstable; urgency=medium
 
   * New release.
