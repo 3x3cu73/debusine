@@ -54,6 +54,7 @@ If you are new to debusine, you will want to read
    reference/collections
    reference/workflows
    reference/lookup-syntax
+   reference/signing-service
    reference/faq
    reference/runtime-environment
    reference/package-repositories
