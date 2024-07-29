@@ -34,6 +34,7 @@ class _KeyPurpose(models.TextChoices):
     """Choices for Key.purpose."""
 
     UEFI = "uefi", "UEFI Secure Boot"
+    OPENPGP = "openpgp", "OpenPGP"
 
 
 class AuditLog(models.Model):
@@ -82,6 +83,12 @@ class KeyManager(models.Manager["Key"]):
         match purpose:
             case _KeyPurpose.UEFI:
                 return x509_fingerprint(public_key, log_file=log_file)
+            case _KeyPurpose.OPENPGP:
+                # Imported late because the gpg module has to be installed as a
+                # .deb.
+                from debusine.signing.gnupg import gpg_fingerprint
+
+                return gpg_fingerprint(public_key)
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 
@@ -130,6 +137,12 @@ class KeyManager(models.Manager["Key"]):
                 private_key, public_key = openssl_generate(
                     description, days, log_file=log_file
                 )
+            case _KeyPurpose.OPENPGP:
+                # Imported late because the gpg module has to be installed as a
+                # .deb.
+                from debusine.signing.gnupg import gpg_generate
+
+                private_key, public_key = gpg_generate(description)
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 
@@ -197,6 +210,17 @@ class Key(models.Model):
                     data_path=data_path,
                     signature_path=signature_path,
                     log_file=log_file,
+                )
+            case _KeyPurpose.OPENPGP:
+                # Imported late because the gpg module has to be installed as a
+                # .deb.
+                from debusine.signing.gnupg import gpg_sign
+
+                gpg_sign(
+                    self.stored_private_key,
+                    self.public_key,
+                    data_path=data_path,
+                    signature_path=signature_path,
                 )
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")

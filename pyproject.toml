@@ -63,9 +63,10 @@ signing = [
   "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "PyNaCl",                         # deb: python3-nacl
-                                    # Packages not in pypi
+                                    # Packages not (usefully) in pypi
                                     # deb: openssl
                                     # deb: sbsigntool [amd64 arm64 armhf i386 riscv64]
+                                    # deb: python3-gpg (>= 1.12.0)
 ]
 tests = [
   "cryptography",                   # deb: python3-cryptography
@@ -147,6 +148,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "debusine.signing.settings.local"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "gpg.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

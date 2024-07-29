@@ -459,6 +459,7 @@ class KeyPurpose(enum.StrEnum):
     """The purpose of a key."""
 
     UEFI = "uefi"
+    OPENPGP = "openpgp"
 
 
 class DebusineSigningKey(ArtifactData):
