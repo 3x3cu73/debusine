@@ -105,9 +105,9 @@ these tasks (:ref:`artifact-signing-key`, :ref:`artifact-signing-input`, and
 Signing key management
 ----------------------
 
-debusine will need a new ``debian:suite-signing-keys`` collection category,
-whose per-item data would include a mapping from package names to signing
-key fingerprint and an optional default signing key fingerprint.
+We define a :ref:`debian:suite-signing-keys <collection-suite-signing-keys>`
+collection category, allowing signing keys to be associated with suites and
+optionally with specific source package names in that suite.
 
 ``debian:suite`` collections gain a reference to a
 ``debian:suite-signing-keys`` collection suitable for that suite.
@@ -129,23 +129,23 @@ server cannot tamper with.)
 Backend overview
 ----------------
 
-We will write a new ``debusine.signing`` application.  This will be a
-separate Django application under the ``debusine`` project with its database
-models routed to a separate database, such that it can run on a separate
-system from the debusine server and workers.  It will use Django primarily
-for its database facilities: there will initially be no need for it to have
-its own server component, although it may eventually be useful to add one
-for things like reading audit logs.
+There is a ``debusine.signing`` application, which is a separate Django
+application under the ``debusine`` project with its database models routed
+to a separate database, such that it can run on a separate system from the
+debusine server and workers.  It uses Django primarily for its database
+facilities: there will initially be no need for it to have its own server
+component, although it may eventually be useful to add one for things like
+reading audit logs.
 
-This application will have a worker, reusing most of the existing
-``debusine.worker`` code.  It will send metadata to the server indicating
-that it has a new :ref:`worker type <explanation-workers>` (``Signing``),
-and it will require HTTPS connectivity to the server.  ``debusine-admin
-list_workers`` will gain an extra field for the worker type, and
-``debusine-admin manage_worker`` will require a special option to manage
-signing workers, to avoid enabling them by accident.
+This application has a worker, reusing most of the existing
+``debusine.worker`` code.  It sends metadata to the server indicating that
+it has a new :ref:`worker type <explanation-workers>` (``Signing``), and it
+requires HTTPS connectivity to the server.  ``debusine-admin list_workers``
+gains an extra field for the worker type, and ``debusine-admin
+manage_worker`` requires a special option to manage signing workers, to
+avoid enabling them by accident.
 
-There will be a new ``Signing`` task type; tasks of this type are scheduled
+There is a new ``Signing`` task type; tasks of this type are scheduled
 similarly to worker tasks, and are required to use the public API to
 interact with artifacts in the same way that worker tasks do, but they only
 execute on signing workers.  Signing workers do not take tasks of any other
