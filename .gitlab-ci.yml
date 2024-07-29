@@ -60,7 +60,9 @@ code-linting:
   script:
     - *before-test
     - apt-get install -y git libpq-dev pre-commit
-    - $DROP_PRIVS pre-commit run -a
+    # https://github.com/pypa/setuptools/issues/4519
+    - echo 'setuptools<72' >constraints.txt
+    - $DROP_PRIVS env PIP_CONSTRAINT="$(pwd)/constraints.txt" pre-commit run -a
   except:
     - schedules
 
