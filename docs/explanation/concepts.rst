@@ -341,22 +341,26 @@ Work Requests have the following important properties:
   * error: an unexpected error happened during execution
 
 * workspace: foreign key to the workspace where the task is executed
-* worker: a foreign key to the assigned worker (is NULL while
+* worker: foreign key to the assigned worker (is NULL while
   work request is pending or blocked)
-* unblock_strategy: a field specifying how the work request can move from
+* unblock_strategy: specify how the work request can move from
   ``blocked`` to ``pending`` status. Supported values are:
 
   * ``deps``: the work request can be unblocked once all the dependent
     work requests have completed
   * ``manual``: the work request must be manually unblocked
 
-* dependencies: ManyToMany relation with other ``WorkRequest`` that
-  need to complete before this one can be unblocked (if using the ``deps``
-  unblock_strategy)
-* parent: foreign key to the containing WorkRequest (or NULL when scheduled
-  outside of a workflow). The parent hierarchy will eventually reach a node of
-  type ``"workflow"``` which is the node that manages this ``WorkRequest``
-  hierarchy. See :ref:`Workflows <explanation-workflows>`.
+* parent: workflow hierarchy tree (optional, NULL when scheduled
+  outside of a workflow); foreign key to the containing
+  WorkRequest. The parent hierarchy will eventually reach a top-level
+  node of type ``WORKFLOW`` which is the node that manages this
+  ``WorkRequest`` hierarchy, possibly including sub-workflows. See
+  :ref:`Workflows <explanation-workflows>`.
+* dependencies: order of execution within a workflow hierarchy
+  (optional, hierarchy is run in parallel unless otherwise
+  constrained); ManyToMany relation with other ``WorkRequest`` (from
+  the same workflow) that need to complete before this one can be
+  unblocked (if using the ``deps`` unblock_strategy)
 * workflow_data: JSON dict controlling some workflow specific behaviour
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
