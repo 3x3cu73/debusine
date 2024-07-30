@@ -12,7 +12,15 @@
 import json
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    Literal,
+    Optional,
+    Self,
+    TYPE_CHECKING,
+    TypeAlias,
+    assert_never,
+)
 
 from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
@@ -533,7 +541,7 @@ class WorkRequest(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the current instance."""
         if self._state.adding:
-            self.process_event_reactions(on_creation=True)
+            self.process_event_reactions("on_creation")
         super().save(*args, **kwargs)
 
     @property
@@ -902,6 +910,8 @@ class WorkRequest(models.Model):
                 self.status,
             )
             return False
+        if result == self.Results.NONE:
+            raise AssertionError("result cannot be NONE")
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
@@ -909,15 +919,23 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
-        self.process_event_reactions()
+        match self.result:
+            case self.Results.SUCCESS:
+                self.process_event_reactions("on_success")
+            case self.Results.FAILURE | self.Results.ERROR:
+                self.process_event_reactions("on_failure")
+            case _ as unreachable:
+                assert_never(unreachable)
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         return True
 
-    def process_event_reactions(self, on_creation: bool = False) -> None:
+    def process_event_reactions(
+        self, event_name: Literal["on_creation", "on_success", "on_failure"]
+    ) -> None:
         """Process list of actions to perform."""
-        actions = self.get_triggered_actions(on_creation=on_creation)
-        if not on_creation:
+        actions = self.get_triggered_actions(event_name)
+        if event_name != "on_creation":
             notifications.notify_work_request_completed(
                 self, actions[ActionTypes.SEND_NOTIFICATION]
             )
@@ -929,34 +947,19 @@ class WorkRequest(models.Model):
         )
 
     def get_triggered_actions(
-        self, on_creation: bool = False
+        self, event_name: Literal["on_creation", "on_success", "on_failure"]
     ) -> dict[str, list[EventReaction]]:
         """
         Filter events to trigger, grouped by type.
 
-        :param on_creation: the work request has just been created, so only
-          return `on_creation` events.
+        :param event_name: the name of the event being triggered.
         """
         actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
-        if on_creation:
-            for action in self.event_reactions.on_creation:
-                action_type = action.action
-                actions[action_type].append(action)
-        elif self.result in (WorkRequest.Results.SUCCESS,):
-            for action in self.event_reactions.on_success:
-                action_type = action.action
-                actions[action_type].append(action)
-        elif self.result in (
-            WorkRequest.Results.FAILURE,
-            WorkRequest.Results.ERROR,
-        ):
-            for action in self.event_reactions.on_failure:
-                action_type = action.action
-                actions[action_type].append(action)
-        else:  # Results.NONE
-            pass
+        for action in getattr(self.event_reactions, event_name):
+            action_type = action.action
+            actions[action_type].append(action)
         return actions
 
     def process_update_collection_with_artifacts(

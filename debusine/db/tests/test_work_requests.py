@@ -2225,11 +2225,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertEqual(item.artifact, a_added)
 
-        # For completeness, test NONE
-        wr.result = WorkRequest.Results.NONE
-        for action_type, actions in wr.get_triggered_actions().items():
-            self.assertEqual(len(actions), 0)
-
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
         """Without name_template, variables are passed through."""
         wr = WorkRequest.objects.create(
