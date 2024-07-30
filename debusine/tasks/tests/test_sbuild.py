@@ -20,6 +20,7 @@ from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
+    SigningInputArtifact,
     Upload,
 )
 from debusine.artifacts.models import CollectionCategory, DoseDistCheck
@@ -1137,7 +1138,7 @@ class SbuildTaskTests(
 
         self.task.upload_artifacts(temp_directory, execution_success=True)
 
-        self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
+        self.assertEqual(debusine_mock.upload_artifact.call_count, 3)
 
         debusine_mock.upload_artifact.assert_has_calls(
             [
@@ -1154,6 +1155,11 @@ class SbuildTaskTests(
                     Upload.create(
                         changes_file=changes_file, exclude_files=set()
                     ),
+                    workspace=self.task.workspace_name,
+                    work_request=None,
+                ),
+                call(
+                    SigningInputArtifact.create([changes_file], temp_directory),
                     workspace=self.task.workspace_name,
                     work_request=None,
                 ),
@@ -1495,6 +1501,11 @@ summary:
                 workspace=self.task.workspace_name,
                 work_request=None,
             ),
+            call(
+                SigningInputArtifact.create([changes_file], build_directory),
+                workspace=self.task.workspace_name,
+                work_request=None,
+            ),
         ]
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
@@ -1801,6 +1812,11 @@ summary:
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
             ),
+            call(
+                SigningInputArtifact.create([changes_file], temp_directory),
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
+            ),
         ]
         self.assertEqual(
             debusine_mock.upload_artifact.call_count,
@@ -1830,11 +1846,13 @@ summary:
             "build_log": RemoteArtifact(id=1, workspace=workspace),
             "binary_upload": RemoteArtifact(id=2, workspace=workspace),
             "binary_package": RemoteArtifact(id=3, workspace=workspace),
+            "signing_input": RemoteArtifact(id=4, workspace=workspace),
         }
         self.task._create_remote_binary_packages_relations(
             artifacts["build_log"],
             artifacts["binary_upload"],
             [artifacts["binary_package"]],
+            artifacts["signing_input"],
         )
 
         return artifacts
@@ -1861,6 +1879,11 @@ summary:
             call(
                 artifacts["binary_upload"].id,
                 artifacts["binary_package"].id,
+                "relates-to",
+            ),
+            call(
+                artifacts["signing_input"].id,
+                artifacts["binary_upload"].id,
                 "relates-to",
             ),
         ]

@@ -518,20 +518,25 @@ Output artifacts and relationships:
 a. ``debian:package-build-log``: sbuild output
 
    * relates-to: ``source_artifact``
-   * relates-to: `b`
+   * relates-to: ``b``
 
 b. ``debian:binary-packages``: the binary packages (``*.deb``) built
    from the source package
 
    * relates-to: ``source_artifact``
 
-c. ``debian:upload``: `b` plus the right administrative files
+c. ``debian:upload``: ``b`` plus the right administrative files
    (``.changes``, ``.buildinfo``) necessary for its binary upload
 
-   * extends: `b`
-   * relates-to: `b`
+   * extends: ``b``
+   * relates-to: ``b``
 
-d. ``debusine:work-request-debug-logs``: debusine-specific worker logs
+d. ``debusine:signing-input``: the ``.changes`` file ready for signing if
+   required
+
+   * relates-to: ``c``
+
+e. ``debusine:work-request-debug-logs``: debusine-specific worker logs
 
    * relates-to: ``source_artifact``
 

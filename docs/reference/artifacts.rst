@@ -470,7 +470,8 @@ Category ``debusine:signing-input``
 ===================================
 
 This artifact provides input to a :ref:`Sign task <task-sign>`.  It will
-typically be created by the :ref:`Sbuild task <task-sbuild>`.
+typically be created by the :ref:`ExtractForSigning task
+<task-extract-for-signing>` or the :ref:`Sbuild task <task-sbuild>`.
 
 * Data:
 
