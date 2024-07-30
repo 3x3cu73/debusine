@@ -250,6 +250,7 @@ class CollectionItem(models.Model):
         on_delete=models.PROTECT,
         related_name="child_items",
     )
+    parent_category = models.CharField(max_length=255)
 
     collection = models.ForeignKey(
         Collection,
@@ -365,6 +366,7 @@ class CollectionItem(models.Model):
         constraints = [
             JsonDataUniqueConstraint(
                 fields=[
+                    "category",
                     "data->>'codename'",
                     "data->>'architecture'",
                     "data->>'variant'",
@@ -372,7 +374,7 @@ class CollectionItem(models.Model):
                     "parent_collection",
                 ],
                 condition=Q(
-                    category=CollectionCategory.ENVIRONMENTS,
+                    parent_category=CollectionCategory.ENVIRONMENTS,
                     removed_at__isnull=True,
                 ),
                 nulls_distinct=False,
@@ -421,6 +423,12 @@ class CollectionItem(models.Model):
                 ),
             ),
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Populate `parent_category` on save."""
+        if not self.parent_category:
+            self.parent_category = self.parent_collection.category
+        super().save(*args, **kwargs)
 
 
 class CollectionItemMatchConstraint(models.Model):

@@ -16,7 +16,7 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.models import CheckConstraint, Q
 from django.test import TestCase
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models import Collection, CollectionItem, User
 from debusine.test import TestHelpersMixin
@@ -165,7 +165,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assert_constraint_deconstruction(constraint, expected_kwargs)
 
-    def test_database_constraint(self):
+    def test_database_constraint(self) -> None:
         """
         Test cannot create two objects with duplicated data.
 
@@ -184,7 +184,12 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
             username="John", email="john@example.com"
         )
 
-        collection = Collection.objects.create(
+        collection_test = Collection.objects.create(
+            name="test",
+            category=CollectionCategory.TEST,
+            workspace=self.workspace,
+        )
+        collection_environments = Collection.objects.create(
             name="debian",
             category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
@@ -193,33 +198,51 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         item_kwargs = {
             "child_type": CollectionItem.Types.ARTIFACT,
             "artifact": self.artifact,
-            "parent_collection": collection,
             "created_by_user": self.user,
-            "data": {"codename": "bookworm", "architecture": "amd64"},
         }
 
         # Allowed by the condition: category does not have any unique constraint
         CollectionItem.objects.create(
-            **item_kwargs, name="name1", category="testing"
+            **item_kwargs,
+            name="name1",
+            category=ArtifactCategory.TEST,
+            parent_collection=collection_test,
         )
         CollectionItem.objects.create(
-            **item_kwargs, name="name2", category="testing"
+            **item_kwargs,
+            name="name2",
+            category=ArtifactCategory.TEST,
+            parent_collection=collection_test,
+        )
+
+        CollectionItem.objects.create(
+            **item_kwargs,
+            name="name3",
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            parent_collection=collection_environments,
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+
+        # Having both a tarball and an image with the same properties is
+        # allowed
+        CollectionItem.objects.create(
+            **item_kwargs,
+            name="name5",
+            category=ArtifactCategory.SYSTEM_IMAGE,
+            parent_collection=collection_environments,
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
 
         # Not allowed: the category debian:environments does not allow
         # duplicated codename and architecture in the same collection
-        CollectionItem.objects.create(
-            **item_kwargs,
-            name="name3",
-            category=CollectionCategory.ENVIRONMENTS,
-        )
-
         msg_contents = "db_collectionitem_unique_debian_environments"
         with self.assertRaisesRegex(IntegrityError, msg_contents):
             CollectionItem.objects.create(
                 **item_kwargs,
                 name="name4",
-                category=CollectionCategory.ENVIRONMENTS,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                parent_collection=collection_environments,
+                data={"codename": "bookworm", "architecture": "amd64"},
             )
 
     @staticmethod
