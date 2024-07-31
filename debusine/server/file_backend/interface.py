@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
-from typing import Generic, IO, TypeVar
+from typing import Any, Generic, IO, TypeVar
 
 import requests
 
@@ -37,7 +37,7 @@ class FileBackendInterface(Generic[FBC], ABC):
     # configuration.
     _configuration_type: type[FBC]
 
-    def __init_subclass__(cls, **kwargs):
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         """Register configuration type for a subclass."""
         super().__init_subclass__(**kwargs)
 
@@ -62,7 +62,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         """Return the path to a local copy of the file when possible or None."""
         raise NotImplementedError()
 
-    def remove_file(self, fileobj: File):
+    def remove_file(self, fileobj: File) -> None:
         """
         Remove the file from the FileStore.
 
@@ -78,7 +78,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         self._remove_file(fileobj)
 
     @abstractmethod
-    def _remove_file(self, fileobj: File):
+    def _remove_file(self, fileobj: File) -> None:
         """Remove the file pointed by fileobj from the underlying storage."""
         raise NotImplementedError()
 

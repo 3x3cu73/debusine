@@ -13,6 +13,7 @@ import contextlib
 import io
 import logging
 from collections import defaultdict
+from collections.abc import Generator
 from pathlib import Path
 
 from django.db import transaction
@@ -31,7 +32,7 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
     # In-memory file storages, indexed by configuration names
     storages: dict[str, dict[str, bytes]] = defaultdict(dict)
 
-    def __init__(self, file_store: FileStore):
+    def __init__(self, file_store: FileStore) -> None:
         """Initialize MemoryFileBackend."""
         super().__init__()
         self.db_store = file_store
@@ -74,13 +75,13 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         """Return None: no remote URL for a file in MemoryFileBackend."""
         return None
 
-    def _remove_file(self, fileobj: File):
+    def _remove_file(self, fileobj: File) -> None:
         """Remove the file pointed by fileobj from the backend."""
         hash_hex = fileobj.hash_digest.hex()
         self.storage.pop(hash_hex, None)
 
     @contextlib.contextmanager
-    def get_stream(self, fileobj: File):
+    def get_stream(self, fileobj: File) -> Generator[io.BytesIO, None, None]:
         """Yield a file-like object that can be read."""
         hash_hex = fileobj.hash_digest.hex()
         with io.BytesIO(self.storage[hash_hex]) as out:
