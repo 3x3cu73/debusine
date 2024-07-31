@@ -23,7 +23,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
     SECRET_KEY = "this-is-a-secret-key"
 
-    def create_secret_key_file(self, permissions) -> Path:
+    def create_secret_key_file(self, permissions: int) -> Path:
         """Create a secret key file, schedules deletion after test."""
         file = self.create_temporary_file(
             contents=self.SECRET_KEY.encode("utf-8")
@@ -31,19 +31,19 @@ class UtilsTests(TestHelpersMixin, TestCase):
         file.chmod(permissions)
         return file
 
-    def test_read_secret_key_reads_key(self):
+    def test_read_secret_key_reads_key(self) -> None:
         """read_secret_key return the key in the file."""
         secret_key_file = self.create_secret_key_file(0o600)
         self.assertEqual(
             self.SECRET_KEY, utils.read_secret_key(secret_key_file)
         )
 
-    def test_read_secret_key_cannot_read_file(self):
+    def test_read_secret_key_cannot_read_file(self) -> None:
         """read_secret_key cannot read the file, raises ImproperlyConfigured."""
         with self.assertRaisesRegex(ImproperlyConfigured, "Cannot read"):
             utils.read_secret_key("/tmp/a-file-that-does-not-exist-24241")
 
-    def test_read_secret_key_file_permissions_too_open(self):
+    def test_read_secret_key_file_permissions_too_open(self) -> None:
         """read_secret_key file permissions too open, raises exception."""
         secret_key_file = self.create_secret_key_file(0o640)
 

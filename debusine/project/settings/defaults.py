@@ -91,7 +91,7 @@ import os.path
 import socket
 from datetime import timedelta
 from os.path import dirname
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import django
 from django.core.exceptions import ImproperlyConfigured
@@ -450,7 +450,7 @@ _COMPUTE_DEFAULT_SETTINGS = (
 )
 
 
-def compute_default_settings(target):
+def compute_default_settings(target: dict[str, Any]) -> None:
     """
     Dynamically generate some default settings.
 
@@ -488,7 +488,7 @@ def compute_default_settings(target):
             )
 
 
-def test_data_override(config):
+def test_data_override(config: dict[str, Any]) -> None:
     """
     Setup temp data directories for testing.
 

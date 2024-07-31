@@ -23,7 +23,7 @@ from debusine.test import TestHelpersMixin
 class DefaultSettingsTests(TestHelpersMixin, TestCase):
     """Tests for manage.py. Named debusine-admin when packaged."""
 
-    def patch_execute_from_command_line(self, exception):
+    def patch_execute_from_command_line(self, exception: BaseException) -> None:
         """Patch execute_from_command_line: raise exception."""
         patcher = mock.patch(
             'django.core.management.execute_from_command_line', autospec=True
@@ -32,7 +32,9 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         mocked_pathlib_owner.side_effect = exception
         self.addCleanup(patcher.stop)
 
-    def assert_main_drops_privileges(self, program_name, target_username):
+    def assert_main_drops_privileges(
+        self, program_name: str, target_username: str
+    ) -> None:
         """Call main(), asserting that it drops privileges."""
         with (
             mock.patch("sys.argv", [program_name, "--version"]),
@@ -53,7 +55,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def assert_main_does_not_drop_privileges(self, program_name):
+    def assert_main_does_not_drop_privileges(self, program_name: str) -> None:
         """Call main(), asserting that it doesn't drop privileges."""
         stdout = io.StringIO()
 
@@ -68,8 +70,8 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         mock_execvp.assert_not_called()
 
     def assert_main_system_exit_with_stderr(
-        self, stderr_expected, program_name="debusine-admin"
-    ):
+        self, stderr_expected: str, program_name: str = "debusine-admin"
+    ) -> None:
         """Call main() assert system exit code is 3 and stderr as expected."""
         stderr = io.StringIO()
 
@@ -83,25 +85,27 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(stderr.getvalue(), stderr_expected)
 
-    def test_debusine_admin_as_root_drops_privileges(self):
+    def test_debusine_admin_as_root_drops_privileges(self) -> None:
         """main() drops privs if running debusine-admin as root."""
         self.assert_main_drops_privileges("debusine-admin", "debusine-server")
 
-    def test_debusine_admin_as_non_root_does_not_drop_privileges(self):
+    def test_debusine_admin_as_non_root_does_not_drop_privileges(self) -> None:
         """main() doesn't drop privs if running debusine-admin as non-root."""
         self.assert_main_does_not_drop_privileges("debusine-admin")
 
-    def test_debusine_signing_as_root_drops_privileges(self):
+    def test_debusine_signing_as_root_drops_privileges(self) -> None:
         """main() drops privs if running debusine-signing as root."""
         self.assert_main_drops_privileges(
             "debusine-signing", "debusine-signing"
         )
 
-    def test_debusine_signing_as_non_root_does_not_drop_privileges(self):
+    def test_debusine_signing_as_non_root_does_not_drop_privileges(
+        self,
+    ) -> None:
         """main() doesn't drop privs if running debusine-signing as non-root."""
         self.assert_main_does_not_drop_privileges("debusine-signing")
 
-    def test_improperly_configured_output(self):
+    def test_improperly_configured_output(self) -> None:
         """main() handle ImproperlyConfigured from execute_from_command_line."""
         self.patch_execute_from_command_line(ImproperlyConfigured("Error msg"))
 
@@ -109,7 +113,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
             "Improperly configured error: Error msg\n"
         )
 
-    def test_raise_error(self):
+    def test_raise_error(self) -> None:
         """main() raise non-handled exception."""
         self.patch_execute_from_command_line(OSError("Some error"))
 
@@ -120,7 +124,9 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
         ):
             main()
 
-    def assert_raise_error_permission_error(self, permission_error, msg):
+    def assert_raise_error_permission_error(
+        self, permission_error: PermissionError, msg: str
+    ) -> None:
         """Assert that permission_error is raised msg is in the stderr."""
         exception = ValueError("Some error")
         exception.__cause__ = permission_error
@@ -129,7 +135,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
 
         self.assert_main_system_exit_with_stderr(msg)
 
-    def test_permission_error_raised_unknown_file(self):
+    def test_permission_error_raised_unknown_file(self) -> None:
         """main() handle ValueError caused by PermissionError."""
         permission_error = PermissionError("Internal error")
 
@@ -139,7 +145,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
             'debusine-admin has access to the file "Unknown".\n',
         )
 
-    def test_permission_error_raised_file(self):
+    def test_permission_error_raised_file(self) -> None:
         """main() handle ValueError caused by PermissionError."""
         permission_error = PermissionError("Internal error")
 
@@ -152,7 +158,7 @@ class DefaultSettingsTests(TestHelpersMixin, TestCase):
             f'"{permission_error.filename}".\n',
         )
 
-    def test_value_error(self):
+    def test_value_error(self) -> None:
         """main() handles ValueError not caused by PermissionError."""
         self.patch_execute_from_command_line(ValueError("Some error"))
 
