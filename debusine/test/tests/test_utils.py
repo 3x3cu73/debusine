@@ -23,7 +23,7 @@ from debusine.test.utils import (
 class UtilsTest(TestCase):
     """Tests for functions in the utils module."""
 
-    def test_data_generator(self):
+    def test_data_generator(self) -> None:
         """Test utils.data_generator: assert type and properties of the data."""
         size = 100
 
@@ -46,7 +46,7 @@ class UtilsTest(TestCase):
         # Calling it again does not return the same data
         self.assertNotEqual(data_1, data_2)
 
-    def test_yesterday(self):
+    def test_yesterday(self) -> None:
         """Test utils.yesterday: return a time older than 24 from now in UTC."""
         yesterday_date = yesterday()
 
@@ -57,7 +57,7 @@ class UtilsTest(TestCase):
 
         self.assertLess(delta, timedelta(seconds=1))
 
-    def test_tomorrow(self):
+    def test_tomorrow(self) -> None:
         """Test utils.tomorrow: return a time older than 24 from now in UTC."""
         tomorrow_date = tomorrow()
 
@@ -68,7 +68,7 @@ class UtilsTest(TestCase):
 
         self.assertLessEqual(delta, timedelta(seconds=1))
 
-    def test_date_time_to_isoformat_rest_framework_utc(self):
+    def test_date_time_to_isoformat_rest_framework_utc(self) -> None:
         """Test method when timezone is UTC."""
         value = datetime(2023, 4, 21, 13, 14, 43, 999949, tzinfo=timezone.utc)
         self.assertEqual(
@@ -76,7 +76,9 @@ class UtilsTest(TestCase):
             "2023-04-21T13:14:43.999949Z",
         )
 
-    def test_date_time_to_isoformat_rest_framework_another_timezone(self):
+    def test_date_time_to_isoformat_rest_framework_another_timezone(
+        self,
+    ) -> None:
         """Test method when timezone is not UTC."""
         value = datetime(
             2023, 4, 21, 13, 14, 43, 999949, tzinfo=timezone(timedelta(hours=1))

@@ -106,7 +106,7 @@ class PlaygroundTransactionalTestMixin(TestCase):
     art2: ClassVar[Artifact]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Create a playground to setup test data."""
         super().setUpTestData()
         cls.workspace = cls.playground.get_default_workspace()
@@ -134,7 +134,7 @@ class PlaygroundTransactionalTestMixin(TestCase):
         with backend.get_stream(files2[1]) as fd:
             self.assertEqual(fd.read(), b"testtarxz")
 
-    def test_alter_file_storage_1(self):
+    def test_alter_file_storage_1(self) -> None:
         """First part of testing transactional file storage behaviour."""
         self.assertTestFixtureUnchanged()
         self.playground.default_username = "changed_username"
@@ -155,9 +155,9 @@ class PlaygroundTransactionalTestMixin(TestCase):
 
         # Remove a file
         backend = self.playground.get_default_file_store().get_backend_object()
-        backend.remove_file(self.art1.files.first())
+        backend.remove_file(self.art1.files.earliest("id"))
 
-    def test_alter_file_storage_2(self):
+    def test_alter_file_storage_2(self) -> None:
         """Second part of testing transactional file storage behaviour."""
         self.assertTestFixtureUnchanged()
 
