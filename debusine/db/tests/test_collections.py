@@ -533,7 +533,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
-            category=CollectionCategory.ENVIRONMENTS,
+            category=CollectionCategory.TEST,
             workspace=self.workspace,
         )
         self.user = get_user_model().objects.create_user(
@@ -787,16 +787,23 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_debian_environments_no_more_than_one_codename_architecture(self):
+    def test_debian_environments_no_more_than_one_codename_architecture(
+        self,
+    ) -> None:
         """Cannot create more than one duplicated active debian:environments."""
-        category = CollectionCategory.ENVIRONMENTS
+        collection = Collection.objects.create(
+            name="Name",
+            category=CollectionCategory.ENVIRONMENTS,
+            workspace=self.workspace,
+        )
+        category = ArtifactCategory.SYSTEM_TARBALL
         data = {"codename": "bookworm", "architecture": "amd64"}
 
         artifact_1, _ = self.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64",
             category=category,
-            parent_collection=self.collection,
+            parent_collection=collection,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_1,
             created_by_user=self.user,
@@ -809,7 +816,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         CollectionItem.objects.create(
             name="bookworm-amd64-2",
             category=category,
-            parent_collection=self.collection,
+            parent_collection=collection,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_2,
             created_by_user=self.user,
@@ -821,7 +828,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         CollectionItem.objects.create(
             name="bookworm-amd64-3",
             category=category,
-            parent_collection=self.collection,
+            parent_collection=collection,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_3,
             created_by_user=self.user,
@@ -833,7 +840,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         CollectionItem.objects.create(
             name="bookworm-amd64-4",
             category=category,
-            parent_collection=self.collection,
+            parent_collection=collection,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_4,
             created_by_user=self.user,
@@ -864,7 +871,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             CollectionItem.objects.create(
                 name="bookworm-amd64-6",
                 category=category,
-                parent_collection=self.collection,
+                parent_collection=collection,
                 child_type=CollectionItem.Types.ARTIFACT,
                 artifact=artifact_6,
                 created_by_user=self.user,
@@ -920,6 +927,20 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         self.assertNotIn("Collection id:", str(collection_item))
         self.assertNotIn("Artifact id:", str(collection_item))
+
+    def test_parent_category(self) -> None:
+        """`parent_category` is copied from the parent collection."""
+        collection_item = CollectionItem.objects.create(
+            name="test",
+            category=BareDataCategory.TEST,
+            child_type=CollectionItem.Types.BARE,
+            parent_collection=self.collection,
+            created_by_user=self.user,
+        )
+
+        self.assertEqual(
+            collection_item.parent_category, self.collection.category
+        )
 
     def test_get_absolute_url(self):
         """Test get_absolute_url results."""

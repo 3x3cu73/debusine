@@ -20,7 +20,11 @@ from django.db.migrations.state import StateApps
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
@@ -28,7 +32,10 @@ from debusine.db.models import (
     default_file_store,
     default_workspace,
 )
-from debusine.db.models.collections import _CollectionRetainsArtifacts
+from debusine.db.models.collections import (
+    _CollectionItemTypes,
+    _CollectionRetainsArtifacts,
+)
 from debusine.tasks.models import TaskTypes, WorkerType
 
 
@@ -888,3 +895,69 @@ class MigrationTests(TestCase):
             ],
             [False, False, True],
         )
+
+    def test_collectionitem_parent_category(self) -> None:
+        """Populating `CollectionItem.parent_category` works."""
+        migrate_from = [("db", "0068_collection_workflow_onetoone")]
+        migrate_to = [("db", "0071_collectionitem_parent_category_final")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        collection_test = old_apps.get_model("db", "Collection").objects.create(
+            name="test", category=CollectionCategory.TEST, workspace=workspace
+        )
+        collection_environments = old_apps.get_model(
+            "db", "Collection"
+        ).objects.create(
+            name="test",
+            category=CollectionCategory.ENVIRONMENTS,
+            workspace=workspace,
+        )
+        for collection, name, data in (
+            (collection_test, "1", {}),
+            (collection_test, "2", {}),
+            (collection_environments, "3", {"codename": "bookworm"}),
+            (collection_environments, "4", {"codename": "trixie"}),
+        ):
+            old_apps.get_model("db", "CollectionItem").objects.create(
+                parent_collection=collection,
+                name=name,
+                child_type=_CollectionItemTypes.BARE,
+                category=BareDataCategory.TEST,
+                data=data,
+                created_by_user=self.get_test_user_for_apps(old_apps),
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        new_items = new_apps.get_model("db", "CollectionItem").objects.all()
+        self.assertEqual(len(new_items), 4)
+        for item in new_items:
+            self.assertEqual(
+                item.parent_category, item.parent_collection.category
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(
+            [("db", "0069_collectionitem_parent_category_initial")]
+        )
+        pre_data_migration_apps = executor.loader.project_state(migrate_to).apps
+
+        pre_data_migration_items = pre_data_migration_apps.get_model(
+            "db", "CollectionItem"
+        ).objects.all()
+        self.assertEqual(len(pre_data_migration_items), 4)
+        for item in pre_data_migration_items:
+            self.assertIsNone(item.parent_category)
+
+        executor.loader.build_graph()
+        # Just make sure that this doesn't raise an exception.
+        executor.migrate(migrate_from)
