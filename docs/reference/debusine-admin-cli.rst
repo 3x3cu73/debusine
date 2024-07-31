@@ -47,7 +47,20 @@ the worker ``worker-01``:
 
   $ sudo -u debusine-server debusine-admin manage_worker enable worker-01
 
-To disable a worker: use ``disable`` instead of ``enable``.
+To disable a worker: use ``disable`` instead of ``enable``. When disabling
+a worker, any work requests assigned to the worker in RUNNING or PENDING status
+will be de-assigned and assigned to another worker.
+
+Disabling a worker only makes the worker's token disabled: the worker will not
+be able to submit any results (the server will reject any communication
+with HTTP 403) or interact with the server. No attempt is made to stop the
+worker's current task.
+
+To stop the running work requests on the worker run in the worker:
+
+.. code-block:: console
+
+  $ sudo systemctl stop debusine-worker
 
 .. _debusine-admin-edit-worker-metadata:
 

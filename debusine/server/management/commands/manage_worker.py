@@ -34,7 +34,12 @@ class Command(DebusineBaseCommand):
         parser.add_argument(
             'action',
             choices=['enable', 'disable'],
-            help='Enable or disable the worker',
+            help="Enable or disable the worker. Disabling a worker makes the "
+            "worker's token disabled (worker cannot communicate with the "
+            "server) and de-assigns work requests for the worker, which "
+            "will be assigned to another worker. No attempt is made to stop "
+            "any worker's operations but the server will not accept any "
+            "results",
         )
         parser.add_argument('worker', help='Name of the worker to modify')
 
