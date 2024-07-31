@@ -26,7 +26,7 @@ from debusine.utils import NotSupportedError
 class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
     """Tests for JsonDataUniqueConstraint class."""
 
-    def test_eq_true(self):
+    def test_eq_true(self) -> None:
         """Test equality for equal JsonDataUniqueConstraint."""
         self.assertEqual(
             JsonDataUniqueConstraint(
@@ -43,7 +43,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
             ),
         )
 
-    def test_eq_false(self):
+    def test_eq_false(self) -> None:
         """Test equality for not-equal JsonDataUniqueConstraint."""
         self.assertNotEqual(
             JsonDataUniqueConstraint(
@@ -132,7 +132,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         self.assertEqual(args, ())
         self.assertEqual(kwargs, expected_kwargs)
 
-    def test_deconstruction(self):
+    def test_deconstruction(self) -> None:
         """Test deconstruction."""
         fields = ["foo", "bar"]
         name = "unique_fields"
@@ -150,7 +150,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assert_constraint_deconstruction(constraint, expected_kwargs)
 
-    def test_deconstruction_no_condition_no_nulls_distinct(self):
+    def test_deconstruction_no_condition_no_nulls_distinct(self) -> None:
         """Test deconstruction without condition and without nulls distinct."""
         fields = ["foo", "bar"]
         name = "unique_fields"
@@ -263,7 +263,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         return str(sql)
 
-    def test_create_sql(self):
+    def test_create_sql(self) -> None:
         """
         Test create_sql method.
 
@@ -285,7 +285,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_nulls_distinct_false(self):
+    def test_create_sql_nulls_distinct_false(self) -> None:
         """Test create_sql add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -301,7 +301,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_nulls_distinct_true(self):
+    def test_create_sql_nulls_distinct_true(self) -> None:
         """Test create_sql does not add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -318,7 +318,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_distinct_none(self):
+    def test_create_sql_distinct_none(self) -> None:
         """Test create_sql does not add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -335,7 +335,9 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_raise_not_supported_distinct_false_null_field(self):
+    def test_create_sql_raise_not_supported_distinct_false_null_field(
+        self,
+    ) -> None:
         """Test create_sql raise NotImplementedError."""
         self.assertTrue(CollectionItem.removed_at.field.null)
 
@@ -353,7 +355,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(NotSupportedError, msg):
             self.run_create_sql(constraint, table_name="table")
 
-    def test_remove_sql(self):
+    def test_remove_sql(self) -> None:
         """Test remove_sql drop the constraint index."""
         name = "index_name"
         constraint = JsonDataUniqueConstraint(

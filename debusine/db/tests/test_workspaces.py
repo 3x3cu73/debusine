@@ -28,7 +28,7 @@ from debusine.test import TestHelpersMixin
 class WorkspaceManagerTests(TestCase):
     """Tests for the WorkspaceManager class."""
 
-    def test_create_with_name(self):
+    def test_create_with_name(self) -> None:
         """Test create_with_name return Workspace with default's FileStore."""
         name = "nas-01"
         created = Workspace.objects.create_with_name(name)
@@ -57,7 +57,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         return workspace.get_collection(name=name, category=category, user=user)
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
         cls.a = cls.create_workspace(name="a", public=True)
@@ -89,7 +89,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         *,
         category: CollectionCategory = CollectionCategory.SUITE,
         user: User | None = None,
-    ):
+    ) -> None:
         """Check that collection lookup yields the given result."""
         self.assertEqual(
             self._get_collection(
@@ -105,14 +105,14 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         *,
         category: CollectionCategory = CollectionCategory.SUITE,
         user: User | None = None,
-    ):
+    ) -> None:
         """Check that collection lookup fails."""
         with self.assertRaises(Collection.DoesNotExist):
             self._get_collection(
                 workspace, name=name, category=category, user=user
             )
 
-    def test_default_values_fields(self):
+    def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
         workspace = Workspace(name=name, default_file_store=FileStore.default())
@@ -123,7 +123,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         workspace.clean_fields()
         workspace.save()
 
-    def test_is_file_in_workspace_default_file_store(self):
+    def test_is_file_in_workspace_default_file_store(self) -> None:
         """
         Test is_file_in_workspace return the correct value.
 
@@ -140,7 +140,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
-    def test_is_file_in_workspace_other_file_stores(self):
+    def test_is_file_in_workspace_other_file_stores(self) -> None:
         """
         Test is_file_in_workspace return the correct value.
 
@@ -162,7 +162,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test __str__ method."""
         workspace = Workspace(name="test")
 
