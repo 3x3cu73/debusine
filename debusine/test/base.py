@@ -16,9 +16,10 @@ import shutil
 import tempfile
 import textwrap
 import unittest
+from collections.abc import Generator
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from unittest import mock
 from unittest.util import safe_repr
 
@@ -29,6 +30,9 @@ import responses
 from debusine.artifacts.local_artifact import deb822dict_to_dict
 from debusine.artifacts.models import DebianSourcePackage
 from debusine.artifacts.playground import ArtifactPlayground
+
+if TYPE_CHECKING:
+    from unittest._log import _LoggingWatcher
 
 
 class TestCase(unittest.TestCase):
@@ -42,7 +46,7 @@ class TestCase(unittest.TestCase):
     Django code.
     """
 
-    def create_temp_config_directory(self, config: dict[str, Any]):
+    def create_temp_config_directory(self, config: dict[str, Any]) -> str:
         """
         Create a temp directory with a config.ini file inside.
 
@@ -67,7 +71,7 @@ class TestCase(unittest.TestCase):
         dictionary: dict[Any, Any],
         subset: dict[Any, Any],
         msg: Any = None,
-    ):
+    ) -> None:
         """
         Implement a replacement of deprecated TestCase.assertDictContainsSubset.
 
@@ -92,7 +96,9 @@ class TestCase(unittest.TestCase):
 
             raise self.failureException(msg)
 
-    def assert_token_key_included_in_all_requests(self, expected_token):
+    def assert_token_key_included_in_all_requests(
+        self, expected_token: str
+    ) -> None:
         """Assert that the requests in responses.calls had the Token."""
         for call in responses.calls:
             headers = call.request.headers
@@ -171,7 +177,7 @@ class TestCase(unittest.TestCase):
         return Path(temp_dir.name)
 
     @contextlib.contextmanager
-    def assertRaisesSystemExit(self, exit_code):
+    def assertRaisesSystemExit(self, exit_code) -> Generator[None, None, None]:
         """Assert that raises SystemExit with the specific exit_code."""
         with self.assertRaisesRegex(
             SystemExit,
@@ -182,8 +188,8 @@ class TestCase(unittest.TestCase):
 
     @contextlib.contextmanager
     def assertLogsContains(
-        self, message, expected_count=1, **assert_logs_kwargs
-    ):
+        self, message: str, expected_count: int = 1, **assert_logs_kwargs: Any
+    ) -> "Generator[_LoggingWatcher, None, None]":
         """
         Raise failureException if message is not in the logs.
 
@@ -196,7 +202,9 @@ class TestCase(unittest.TestCase):
         :param assert_logs_kwargs: arguments for self.assertLogs()
         """
 
-        def failure_exception_if_needed(logs, message, expected_count):
+        def failure_exception_if_needed(
+            logs: "_LoggingWatcher", message: str, expected_count: int
+        ) -> None:
             all_logs = '\n'.join(logs.output)
 
             actual_times = all_logs.count(message)

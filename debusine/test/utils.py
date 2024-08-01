@@ -11,7 +11,7 @@
 
 import contextlib
 import copy
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import datetime, timedelta, timezone
 from itertools import count
 from typing import Any
@@ -159,7 +159,7 @@ def create_listing_response(
 
 
 @contextlib.contextmanager
-def preserve_task_registry():
+def preserve_task_registry() -> Generator[None, None, None]:
     """Make task registry changes ephemeral."""
     orig = BaseTask._sub_tasks
     BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)

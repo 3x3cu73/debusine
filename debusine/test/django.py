@@ -40,6 +40,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     File,
+    FileUpload,
     Token,
     User,
     WorkRequest,
@@ -98,7 +99,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
 
     def assertResponse400(
         self, response: "_MonkeyPatchedWSGIResponse", error: str
-    ):
+    ) -> None:
         """Assert that response is Http400 and contents is in response."""
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.context["error"], error)
@@ -109,7 +110,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         title: str,
         detail_pattern: str | None = None,
         status_code: int = requests.codes.bad_request,
-    ):
+    ) -> None:
         """
         Assert that response is a valid application/problem+json.
 
@@ -197,7 +198,7 @@ class TestCase(
             cls.playground = cls.enterClassContext(cls.create_playground())
 
     @classmethod
-    def get_test_user(cls):
+    def get_test_user(cls) -> User:
         """Return a test user."""
         return cls.playground.get_default_user()
 
@@ -294,7 +295,7 @@ class TestCase(
         )
 
     @classmethod
-    def create_file_upload(cls):
+    def create_file_upload(cls) -> FileUpload:
         """
         Create a new FileUpload object.
 
@@ -304,7 +305,7 @@ class TestCase(
         return cls.playground.create_file_upload()
 
     @classmethod
-    def create_file(cls, contents: bytes = b"test"):
+    def create_file(cls, contents: bytes = b"test") -> File:
         """
         Create a File model and return the saved fileobj.
 
@@ -412,7 +413,9 @@ class ChannelsHelpersMixin:
 
         return {"layer": channel_layer, "name": channel_name}
 
-    async def assert_channel_nothing_received(self, channel: dict[str, Any]):
+    async def assert_channel_nothing_received(
+        self, channel: dict[str, Any]
+    ) -> None:
         """Assert that nothing is received in channel."""
         try:
             received = await asyncio.wait_for(
@@ -425,7 +428,9 @@ class ChannelsHelpersMixin:
                 "Expected nothing. Received: '%s'" % safe_repr(received)
             )
 
-    async def assert_channel_received(self, channel: dict[str, Any], data):
+    async def assert_channel_received(
+        self, channel: dict[str, Any], data
+    ) -> None:
         """Assert that data is received in channel_layer, channel_name."""
         try:
             received = await asyncio.wait_for(
