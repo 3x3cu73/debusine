@@ -25,7 +25,7 @@ class ExternalDebianSuiteFileBackend(
 ):
     """Mirror an external repository in debusine."""
 
-    def __init__(self, file_store: FileStore):
+    def __init__(self, file_store: FileStore) -> None:
         """Initialize instance."""
         super().__init__()
         self.db_store = file_store
@@ -36,7 +36,7 @@ class ExternalDebianSuiteFileBackend(
         self.suite = self.configuration.suite
         self.components = self.configuration.components
 
-    def remove_file(self, db_file: File):  # noqa: U100
+    def remove_file(self, db_file: File) -> None:  # noqa: U100
         """
         Remove the file from the FileStore.
 
@@ -46,7 +46,7 @@ class ExternalDebianSuiteFileBackend(
             "ExternalDebianSuiteFileBackend is a read-only file backend"
         )
 
-    def _remove_file(self, db_file: File):  # noqa: U100
+    def _remove_file(self, db_file: File) -> None:  # noqa: U100
         """
         Remove the file pointed by fileobj from the underlying storage.
 
