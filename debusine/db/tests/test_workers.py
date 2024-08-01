@@ -23,7 +23,7 @@ from debusine.test import TestHelpersMixin
 class WorkerManagerTests(TestHelpersMixin, TestCase):
     """Tests for the WorkerManager."""
 
-    def test_connected(self):
+    def test_connected(self) -> None:
         """WorkerManager.connected() return the connected Workers."""
         worker_connected = Worker.objects.create_with_fqdn(
             'connected-worker', Token.objects.create()
@@ -38,7 +38,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         self.assertQuerysetEqual(Worker.objects.connected(), [worker_connected])
 
-    def test_waiting_for_work_request(self):
+    def test_waiting_for_work_request(self) -> None:
         """Test WorkerManager.waiting_for_work_request() return a Worker."""
         worker = Worker.objects.create_with_fqdn(
             'worker-a', Token.objects.create(enabled=True)
@@ -70,7 +70,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
-    def test_waiting_for_work_request_celery(self):
+    def test_waiting_for_work_request_celery(self) -> None:
         """
         Test WorkerManager.waiting_for_work_request() with Celery workers.
 
@@ -112,7 +112,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
-    def test_waiting_for_work_request_no_return_disabled_workers(self):
+    def test_waiting_for_work_request_no_return_disabled_workers(self) -> None:
         """Test WorkerManager.waiting_for_work_request() no return disabled."""
         worker_enabled = Worker.objects.create_with_fqdn(
             "worker-enabled", Token.objects.create(enabled=True)
@@ -128,7 +128,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.waiting_for_work_request(), [worker_enabled]
         )
 
-    def test_create_with_fqdn_new_fqdn(self):
+    def test_create_with_fqdn_new_fqdn(self) -> None:
         """WorkerManager.create_with_fqdn() return a worker."""
         token = Token.objects.create()
         worker = Worker.objects.create_with_fqdn(
@@ -139,7 +139,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(worker.token, token)
         self.assertIsNotNone(worker.pk)
 
-    def test_create_with_fqdn_duplicate_fqdn(self):
+    def test_create_with_fqdn_duplicate_fqdn(self) -> None:
         """
         WorkerManager.create_with_fqdn() return a worker.
 
@@ -159,7 +159,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(worker.worker_type, WorkerType.EXTERNAL)
         self.assertIsNotNone(worker.pk)
 
-    def test_get_or_create_celery(self):
+    def test_get_or_create_celery(self) -> None:
         """WorkerManager.get_or_create_celery returns a Celery worker."""
         worker = Worker.objects.get_or_create_celery()
 
@@ -170,25 +170,25 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(Worker.objects.get_or_create_celery(), worker)
 
-    def test_slugify_with_suffix_counter_1(self):
+    def test_slugify_with_suffix_counter_1(self) -> None:
         """WorkerManager._generate_unique_name does not append '-1'."""
         self.assertEqual(
             WorkerManager._generate_unique_name('worker.lan', 1), 'worker-lan'
         )
 
-    def test_slugify_with_suffix_counter_3(self):
+    def test_slugify_with_suffix_counter_3(self) -> None:
         """WorkerManager._generate_unique_name appends '-3'."""
         self.assertEqual(
             WorkerManager._generate_unique_name('worker.lan', 3), 'worker-lan-3'
         )
 
-    def test_get_worker_by_token_or_none_return_none(self):
+    def test_get_worker_by_token_or_none_return_none(self) -> None:
         """WorkerManager.get_worker_by_token_or_none() return None."""
         self.assertIsNone(
             Worker.objects.get_worker_by_token_key_or_none('non-existing-key')
         )
 
-    def test_get_worker_by_token_or_none_return_worker(self):
+    def test_get_worker_by_token_or_none_return_worker(self) -> None:
         """WorkerManager.get_worker_by_token_or_none() return the Worker."""
         token = Token.objects.create()
 
@@ -198,7 +198,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Worker.objects.get_worker_by_token_key_or_none(token.key), worker
         )
 
-    def test_get_worker_or_none_return_worker(self):
+    def test_get_worker_or_none_return_worker(self) -> None:
         """WorkerManager.get_worker_or_none() return the Worker."""
         token = Token.objects.create()
 
@@ -206,7 +206,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(Worker.objects.get_worker_or_none('worker-a'), worker)
 
-    def test_get_worker_or_none_return_none(self):
+    def test_get_worker_or_none_return_none(self) -> None:
         """WorkerManager.get_worker_or_none() return None."""
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
 
@@ -217,7 +217,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
     worker: ClassVar[Worker]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up the Worker for the tests."""
         super().setUpTestData()
         cls.worker = Worker.objects.create_with_fqdn(
@@ -227,17 +227,18 @@ class WorkerTests(TestHelpersMixin, TestCase):
         cls.worker.set_dynamic_metadata({"cpu_cores": "4"})
         cls.worker.save()
 
-    def test_mark_connected(self):
+    def test_mark_connected(self) -> None:
         """Test mark_connect method."""
         time_before = timezone.now()
         self.assertIsNone(self.worker.connected_at)
 
         self.worker.mark_connected()
+        assert self.worker.connected_at is not None
 
         self.assertGreaterEqual(self.worker.connected_at, time_before)
         self.assertLessEqual(self.worker.connected_at, timezone.now())
 
-    def test_mark_disconnected(self):
+    def test_mark_disconnected(self) -> None:
         """Test mark_disconnected method."""
         self.worker.mark_connected()
 
@@ -247,7 +248,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.worker.connected())
         self.assertIsNone(self.worker.connected_at)
 
-    def test_connected(self):
+    def test_connected(self) -> None:
         """Test connected method."""
         self.assertFalse(self.worker.connected())
 
@@ -255,7 +256,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(self.worker.connected())
 
-    def test_is_busy(self):
+    def test_is_busy(self) -> None:
         """Test is_busy method."""
         worker = Worker.objects.create_with_fqdn(
             "test", token=Token.objects.create()
@@ -279,7 +280,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(worker.is_busy())
 
-    def test_is_busy_concurrency(self):
+    def test_is_busy_concurrency(self) -> None:
         """The is_busy method handles workers with concurrency > 1."""
         worker = Worker.objects.get_or_create_celery()
         worker.concurrency = 3
@@ -292,13 +293,13 @@ class WorkerTests(TestHelpersMixin, TestCase):
         work_request.mark_aborted()
         self.assertFalse(worker.is_busy())
 
-    def test_metadata_no_conflict(self):
+    def test_metadata_no_conflict(self) -> None:
         """Test metadata method: return all the metadata."""
         self.assertEqual(
             self.worker.metadata(), {'cpu_cores': '4', 'os': 'debian'}
         )
 
-    def test_metadata_with_conflict(self):
+    def test_metadata_with_conflict(self) -> None:
         """
         Test metadata method: return all the metadata.
 
@@ -314,7 +315,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
             self.worker.metadata(), {'cpu_cores': '8', 'os': 'debian'}
         )
 
-    def test_metadata_is_deep_copy(self):
+    def test_metadata_is_deep_copy(self) -> None:
         """Test metadata does a deep copy."""
         self.worker.dynamic_metadata['schroots'] = ['buster', 'bullseye']
         self.worker.metadata()['schroots'].append('bookworm')
@@ -323,7 +324,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
             self.worker.dynamic_metadata['schroots'], ['buster', 'bullseye']
         )
 
-    def test_set_dynamic_metadata(self):
+    def test_set_dynamic_metadata(self) -> None:
         """Worker.set_dynamic_metadata sets the dynamic metadata."""
         self.worker.dynamic_metadata = {}
         self.worker.dynamic_metadata_updated_at = None
@@ -331,6 +332,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
 
         dynamic_metadata = {"cpu_cores": 4, "ram": "16"}
         self.worker.set_dynamic_metadata(dynamic_metadata)
+        assert self.worker.dynamic_metadata_updated_at is not None
 
         self.worker.refresh_from_db()
 
@@ -339,7 +341,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
             self.worker.dynamic_metadata_updated_at, timezone.now()
         )
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test WorkerTests.__str__."""
         self.assertEqual(
             self.worker.__str__(),

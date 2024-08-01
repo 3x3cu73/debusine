@@ -34,14 +34,14 @@ from debusine.test import TestHelpersMixin
 class CollectionTests(TestHelpersMixin, TestCase):
     """Tests for Collection class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
         self.workspace = self.create_workspace(name="System")
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Stringification should return Id, Name and Category."""
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
@@ -53,7 +53,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
             f"Id: {collection.id} Name: {name} Category: {category}",
         )
 
-    def test_get_absolute_url(self):
+    def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
@@ -73,7 +73,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
             ),
         )
 
-    def test_constraint_name_category_workspace(self):
+    def test_constraint_name_category_workspace(self) -> None:
         """Raise integrity error: name, category, workspace must be unique."""
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
@@ -97,7 +97,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
             name=name, category=category, workspace=other_workspace
         )
 
-    def test_name_not_empty(self):
+    def test_name_not_empty(self) -> None:
         """Cannot create Collection with an empty name."""
         with self.assertRaisesRegex(
             IntegrityError, "db_collection_name_not_empty"
@@ -108,7 +108,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
                 workspace=self.workspace,
             )
 
-    def test_category_not_empty(self):
+    def test_category_not_empty(self) -> None:
         """Cannot create Collection with an empty category."""
         with self.assertRaisesRegex(
             IntegrityError, "db_collection_category_not_empty"
@@ -117,7 +117,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
                 name="name", category="", workspace=self.workspace
             )
 
-    def test_retains_artifacts(self):
+    def test_retains_artifacts(self) -> None:
         """By default, a new Collection stops its artifacts expiring."""
         collection = Collection.objects.create(
             name="Environments",
@@ -128,7 +128,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
             collection.retains_artifacts, Collection.RetainsArtifacts.ALWAYS
         )
 
-    def test_manager(self):
+    def test_manager(self) -> None:
         """Test getting specialized manager."""
         collection = Collection.objects.create(
             name="Testing",
@@ -137,7 +137,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(type(collection.manager), DebianSuiteManager)
 
-    def test_child_items_artifacts_collections(self):
+    def test_child_items_artifacts_collections(self) -> None:
         """Child items returns expected CollectionItems, artifacts, etc."""
         collection_parent_1 = Collection.objects.create(
             name="collection-1",
@@ -238,7 +238,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
 class CollectionItemManagerTests(TestHelpersMixin, TestCase):
     """Tests for CollectionItemManager class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create objects for the tests."""
         self.workspace = self.create_workspace(name="System")
         self.collection = Collection.objects.create(
@@ -250,7 +250,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
             username="John", email="john@example.org"
         )
 
-    def test_create_from_bare_data(self):
+    def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""
         category = BareDataCategory.TEST
         name = "some-name"
@@ -271,7 +271,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
-    def test_create_from_artifact(self):
+    def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
         artifact, _ = self.create_artifact(data=data)
@@ -295,7 +295,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
-    def test_create_from_collection(self):
+    def test_create_from_collection(self) -> None:
         """Verify create_from_collection method."""
         category = "some-category"
         name = "collection-name"
@@ -323,7 +323,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
-    def test_drop_full_history(self):
+    def test_drop_full_history(self) -> None:
         """Verify drop_full_history method."""
         data = {"a": "b"}
         artifact, _ = self.create_artifact(data=data)
@@ -374,7 +374,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
-    def test_drop_full_history_no_retention_period(self):
+    def test_drop_full_history_no_retention_period(self) -> None:
         """Verify drop_full_history method without retention_period."""
         data = {"a": "b"}
         artifact, _ = self.create_artifact(data=data)
@@ -422,7 +422,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
-    def test_drop_metadata(self):
+    def test_drop_metadata(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
         artifact, _ = self.create_artifact(data=data)
@@ -474,7 +474,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep)
 
-    def test_drop_metadata_no_retention_period(self):
+    def test_drop_metadata_no_retention_period(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
         artifact, _ = self.create_artifact(data=data)
@@ -526,7 +526,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
 class CollectionItemTests(TestHelpersMixin, TestCase):
     """Tests for CollectionItem class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create objects for the tests."""
         self.artifact, _ = self.create_artifact()
 
@@ -540,7 +540,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             username="John", email="john@example.org"
         )
 
-    def test_artifact_collection_item_same_name(self):
+    def test_artifact_collection_item_same_name(self) -> None:
         """Two CollectionItem: same name, category different child_type."""
         name = "name:duplicated"
         category = "category:duplicated"
@@ -567,7 +567,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_collection_and_parent_collection_not_the_same(self):
+    def test_collection_and_parent_collection_not_the_same(self) -> None:
         """Cannot create CollectionItem with collection == parent_collection."""
         with self.assertRaisesRegex(
             IntegrityError, "db_collectionitem_distinct_parent_collection"
@@ -581,7 +581,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_only_one_active_item_in_collection(self):
+    def test_only_one_active_item_in_collection(self) -> None:
         """Cannot create duplicated CollectionItem (not removed)."""
         name = "Name of the item"
         category = ArtifactCategory.SOURCE_PACKAGE
@@ -608,7 +608,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_second_active_item_added_first_one_removed(self):
+    def test_second_active_item_added_first_one_removed(self) -> None:
         """Can create "duplicated" CollectionItem if first one is removed."""
         name = "Name of the item"
         category = ArtifactCategory.SOURCE_PACKAGE
@@ -633,7 +633,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             created_by_user=self.user,
         )
 
-    def test_artifact_related_name(self):
+    def test_artifact_related_name(self) -> None:
         """Test artifact model "related_name" to CollectionItem."""
         artifact_in_collection_1 = CollectionItem.objects.create(
             name="name-1",
@@ -659,7 +659,9 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             ordered=False,
         )
 
-    def test_artifact_constraint_are_valid_or_raise_integrity_error(self):
+    def test_artifact_constraint_are_valid_or_raise_integrity_error(
+        self,
+    ) -> None:
         """Verify constraints specific to an ARTIFACT type CollectionItem."""
         # CollectionItem of type ARTIFACT with an artifact
         CollectionItem.objects.create(
@@ -699,7 +701,9 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_collection_constraint_are_valid_or_raise_integrity_error(self):
+    def test_collection_constraint_are_valid_or_raise_integrity_error(
+        self,
+    ) -> None:
         """Verify constraints specific to a COLLECTION type CollectionItem."""
         CollectionItem.objects.create(
             name="Name",
@@ -725,7 +729,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             created_by_user=self.user,
         )
 
-    def test_collection_type_item_constraints(self):
+    def test_collection_type_item_constraints(self) -> None:
         """Verify constraints specific to a Collection type CollectionItem."""
         collection = Collection.objects.create(
             name="Collection-2", category="Category-2", workspace=self.workspace
@@ -765,7 +769,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 created_by_user=self.user,
             )
 
-    def test_bare_collection_item_constraints(self):
+    def test_bare_collection_item_constraints(self) -> None:
         """Verify constraints specific to a Bare type CollectionItem."""
         CollectionItem.objects.create(
             name="Name",
@@ -878,7 +882,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
                 data={**data, "variant": "buildd"},
             )
 
-    def test_str_collection_item_artifact(self):
+    def test_str_collection_item_artifact(self) -> None:
         """Stringification is correct for CollectionItem for ARTIFACT."""
         name = "Name of the item"
         category = ArtifactCategory.SOURCE_PACKAGE
@@ -898,7 +902,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             f"Artifact id: {self.artifact.id}",
         )
 
-    def test_str_collection_item_collection(self):
+    def test_str_collection_item_collection(self) -> None:
         """Stringification contains collection id.."""
         collection = Collection.objects.create(
             name="Collection-2", category="Category-2", workspace=self.workspace
@@ -915,7 +919,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
 
         self.assertIn(f"Collection id: {collection.id}", str(collection_item))
 
-    def test_str_collection_item_bare(self):
+    def test_str_collection_item_bare(self) -> None:
         """Stringification does not contain collection/artifact id."""
         collection_item = CollectionItem.objects.create(
             name="Name of the item",
@@ -942,7 +946,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             collection_item.parent_category, self.collection.category
         )
 
-    def test_get_absolute_url(self):
+    def test_get_absolute_url(self) -> None:
         """Test get_absolute_url results."""
         item = CollectionItem.objects.create(
             name="Name of the item",
@@ -966,7 +970,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
             ),
         )
 
-    def test_expand_variables(self):
+    def test_expand_variables(self) -> None:
         """Variables are correctly expanded, with error handling."""
         variables = {
             "$package": "deb_fields.Package",
@@ -1011,7 +1015,7 @@ class CollectionItemTests(TestHelpersMixin, TestCase):
         with self.assertRaises(KeyError):
             CollectionItem.expand_variables(variables, artifact)
 
-    def test_expand_name(self):
+    def test_expand_name(self) -> None:
         """Item name is correctly expanded."""
         item_template = "{package}_{version}"
         expanded_variables = {"package": "hello", "version": "2.10-3"}
