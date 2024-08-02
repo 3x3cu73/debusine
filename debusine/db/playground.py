@@ -242,7 +242,9 @@ class Playground(ArtifactPlayground):
         """Return a new Worker."""
         token = self.create_token_enabled()
 
-        worker = Worker.objects.create_with_fqdn("computer.lan", token)
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", token, worker_type=worker_type
+        )
 
         worker.set_dynamic_metadata(
             {

@@ -11,13 +11,13 @@
 
 from typing import ClassVar
 
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
 from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class WorkerManagerTests(TestHelpersMixin, TestCase):
@@ -241,8 +241,8 @@ class WorkerTests(TestHelpersMixin, TestCase):
     def test_mark_disconnected(self) -> None:
         """Test mark_disconnected method."""
         self.worker.mark_connected()
-
         self.assertTrue(self.worker.connected())
+
         self.worker.mark_disconnected()
 
         self.assertFalse(self.worker.connected())
@@ -292,6 +292,27 @@ class WorkerTests(TestHelpersMixin, TestCase):
         self.assertTrue(worker.is_busy())
         work_request.mark_aborted()
         self.assertFalse(worker.is_busy())
+
+    def test_running_work_requests(self):
+        """The running_work_requests return expected work requests."""
+        worker_1 = self.playground.create_worker()
+        worker_1.concurrency = 3
+        worker_1.save()
+
+        worker_2 = self.playground.create_worker()
+
+        work_request_1 = self.create_work_request(
+            worker=worker_1, mark_running=True
+        )
+        work_request_2 = self.create_work_request(
+            worker=worker_1, mark_running=True
+        )
+        self.create_work_request(worker=worker_1, mark_running=False)
+        self.create_work_request(worker=worker_2, mark_running=True)
+
+        self.assertQuerysetEqual(
+            worker_1.running_work_requests(), [work_request_1, work_request_2]
+        )
 
     def test_metadata_no_conflict(self) -> None:
         """Test metadata method: return all the metadata."""

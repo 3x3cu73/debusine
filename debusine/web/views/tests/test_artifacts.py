@@ -23,7 +23,6 @@ from django.db.models import Max
 from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
 from django.urls import reverse
-from django.utils.formats import date_format as django_date_format
 from django.utils.http import http_date
 
 import lxml
@@ -44,7 +43,7 @@ from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.artifacts import DownloadPathView
-from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
@@ -176,13 +175,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
         self.assertEqual(
             sidebar[4].detail,
-            django_date_format(artifact.created_at, "DATETIME_FORMAT"),
+            date_format(artifact.created_at),
         )
 
         if artifact.expire_at:
             self.assertEqual(
                 sidebar[5].detail,
-                django_date_format(artifact.expire_at, "DATETIME_FORMAT"),
+                date_format(artifact.expire_at),
             )
         else:
             self.assertEqual(sidebar[5].value, "never")
