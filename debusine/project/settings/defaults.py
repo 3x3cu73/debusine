@@ -183,6 +183,7 @@ MIDDLEWARE: list[str] = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
+    'debusine.server.middlewares.worker_last_seen_at.WorkerLastSeenAtMiddleware',  # noqa: E501
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',

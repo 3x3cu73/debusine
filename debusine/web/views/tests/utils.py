@@ -12,6 +12,7 @@
 import io
 import re
 import unittest
+from datetime import datetime
 from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 from django.contrib.auth.models import AnonymousUser
@@ -108,6 +109,38 @@ class ViewTestMixin(unittest.TestCase):
         self.assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
 
+    @staticmethod
+    def _normalize_node(node: lxml.objectify.ObjectifiedElement) -> str:
+        """Normalize the HTML to ignore spaces and new lines."""
+
+        def remove_new_lines_blanks(s: str) -> str:
+            # Multiple spaces to single space
+            s = re.sub(r"\s+", " ", s)
+
+            # New lines and trailing spaces are removed
+            return s.replace("\n", "").strip()
+
+        root = lxml.etree.fromstring(lxml.etree.tostring(node))
+        for element in root.iter():
+            if element.text:
+                element.text = remove_new_lines_blanks(element.text)
+            if element.tail:
+                element.tail = remove_new_lines_blanks(element.tail)
+        return lxml.etree.tostring(root, method="html", encoding="unicode")
+
+    def assertHTMLContentsEquivalent(
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        expected: str,
+    ) -> None:
+        """Ensure that node's HTML is equivalent to expected_html."""
+        expected_element = lxml.objectify.fromstring(expected)
+
+        normalized_html_node = self._normalize_node(node)
+        normalized_html_expected = self._normalize_node(expected_element)
+
+        self.assertEqual(normalized_html_node, normalized_html_expected)
+
     def assertTextContentEqual(
         self,
         node: lxml.objectify.ObjectifiedElement,
@@ -164,3 +197,16 @@ class ViewTestMixin(unittest.TestCase):
         if not table:
             self.fail("page has no collection list table")
         return table[0].tbody.tr
+
+
+def html_check_icon(value: bool) -> str:
+    """Return HTML for check icon."""
+    if value:
+        return '<i style="color:green;" class="bi bi-check2"></i>'
+    else:
+        return '<i style="color:red;" class="bi bi-x"></i>'
+
+
+def date_format(dt: datetime) -> str:
+    """Return dt datetime formatted with the Django template format."""
+    return django_date_format(dt, "DATETIME_FORMAT")

@@ -9,7 +9,7 @@
 
 """Tests for the views."""
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import ClassVar
 from unittest import mock
 
@@ -17,7 +17,6 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
-from django.utils.formats import date_format as django_date_format
 
 from rest_framework import status
 
@@ -32,7 +31,11 @@ from debusine.test.django import TestCase
 from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import UserTokenDeleteView
 from debusine.web.views.base import Widget
-from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.tests.utils import (
+    ViewTestMixin,
+    date_format,
+    html_check_icon,
+)
 
 
 class HomepageViewTests(ViewTestMixin, TestCase):
@@ -67,11 +70,11 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         )
 
     def test_html_check_icon(self) -> None:
-        """Test that _html_check_icon returns the right results."""
-        self.assertIn("green", _html_check_icon(True))
-        self.assertNotIn("green", _html_check_icon(False))
-        self.assertIn("red", _html_check_icon(False))
-        self.assertNotIn("red", _html_check_icon(True))
+        """Test that html_check_icon returns the right results."""
+        self.assertIn("green", html_check_icon(True))
+        self.assertNotIn("green", html_check_icon(False))
+        self.assertIn("red", html_check_icon(False))
+        self.assertNotIn("red", html_check_icon(True))
 
     def test_slash(self):
         """
@@ -309,8 +312,8 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
 
         return (
             "<tr>"
-            f"<td>{_html_check_icon(token.enabled)}</td>"
-            f"<td>{_date_format(token.created_at)}</td>"
+            f"<td>{html_check_icon(token.enabled)}</td>"
+            f"<td>{date_format(token.created_at)}</td>"
             f"<td>{token.comment}</td>"
             f'<td><a href="{delete_url}">Delete</a>&nbsp;|&nbsp;'
             f'<a href="{edit_url}">Edit</a></td>'
@@ -555,8 +558,8 @@ class UserTokenDeleteViewTests(TestCase):
         expected_contents = (
             "<ul>"
             f"<li>Comment: {self.token.comment}</li>"
-            f"<li>Enabled: {_html_check_icon(self.token.enabled)}</li>"
-            f"<li>Created at: {_date_format(self.token.created_at)}</li>"
+            f"<li>Enabled: {html_check_icon(self.token.enabled)}</li>"
+            f"<li>Created at: {date_format(self.token.created_at)}</li>"
             "</ul>"
         )
 
@@ -691,16 +694,3 @@ def _html_collapse_token(key: str) -> str:
             <code>{key}</code>
         </div>
     '''
-
-
-def _html_check_icon(value: bool) -> str:
-    """Return HTML for check icon."""
-    if value:
-        return '<i style="color:green;" class="bi bi-check2"></i>'
-    else:
-        return '<i style="color: red;" class="bi bi-x"></i>'
-
-
-def _date_format(dt: datetime) -> str:
-    """Return dt datetime formatted with the Django template format."""
-    return django_date_format(dt, "DATETIME_FORMAT")

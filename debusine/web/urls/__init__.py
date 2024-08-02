@@ -20,6 +20,10 @@ urlpatterns = [
         include("debusine.web.urls.work_requests", namespace="work-requests"),
     ),
     path(
+        "workers/",
+        include("debusine.web.urls.workers", namespace="workers"),
+    ),
+    path(
         "workspace/",
         include("debusine.web.urls.workspaces", namespace="workspaces"),
     ),
