@@ -73,16 +73,22 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item2 = self.manager.add_bare_data(
-            BareDataCategory.TEST, user=self.user, name="test", replace=True
+            BareDataCategory.TEST,
+            user=self.user,
+            data={"foo": "bar"},
+            name="test",
+            replace=True,
         )
 
         collection_item.refresh_from_db()
         self.assertEqual(collection_item.name, "test")
         self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item.data, {})
         self.assertEqual(collection_item.removed_by_user, self.user)
         self.assertIsNotNone(collection_item.removed_at)
         self.assertEqual(collection_item2.name, "test")
         self.assertEqual(collection_item2.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item2.data, {"foo": "bar"})
         self.assertIsNone(collection_item2.removed_at)
 
     def test_do_add_bare_data_replace_nonexistent(self) -> None:

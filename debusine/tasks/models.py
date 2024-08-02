@@ -21,6 +21,8 @@ except ImportError:
 
 import yaml
 
+from debusine.artifacts.models import BareDataCategory
+
 
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
 class classproperty:
@@ -353,10 +355,11 @@ class ActionTypes(StrEnum):
 
     SEND_NOTIFICATION = "send-notification"
     UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
+    UPDATE_COLLECTION_WITH_DATA = "update-collection-with-data"
 
 
 class ActionSendNotification(BaseTaskDataModel):
-    """structure for notifications."""
+    """Action for sending a notification."""
 
     action: Literal[ActionTypes.SEND_NOTIFICATION] = (
         ActionTypes.SEND_NOTIFICATION
@@ -366,7 +369,7 @@ class ActionSendNotification(BaseTaskDataModel):
 
 
 class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
-    """structure for collection update."""
+    """Action for updating a collection with artifacts."""
 
     action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
         ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
@@ -377,8 +380,24 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     artifact_filters: dict[str, Any]
 
 
+class ActionUpdateCollectionWithData(BaseTaskDataModel):
+    """Action for updating a collection with bare data."""
+
+    action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_DATA] = (
+        ActionTypes.UPDATE_COLLECTION_WITH_DATA
+    )
+    collection: LookupSingle
+    category: BareDataCategory
+    name_template: str | None = None
+    data: dict[str, str] | None = None
+
+
 EventReaction = Annotated[
-    Union[ActionSendNotification, ActionUpdateCollectionWithArtifacts],
+    Union[
+        ActionSendNotification,
+        ActionUpdateCollectionWithArtifacts,
+        ActionUpdateCollectionWithData,
+    ],
     pydantic.Field(discriminator="action"),
 ]
 
@@ -386,6 +405,8 @@ EventReaction = Annotated[
 class EventReactions(BaseTaskDataModel):
     """Structure for event reactions."""
 
+    on_creation: list[EventReaction] = []
+    on_unblock: list[EventReaction] = []
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 

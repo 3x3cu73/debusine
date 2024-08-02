@@ -12,7 +12,15 @@
 import json
 import logging
 from datetime import datetime, timedelta
-from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    Literal,
+    Optional,
+    Self,
+    TYPE_CHECKING,
+    TypeAlias,
+    assert_never,
+)
 
 from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
@@ -33,6 +41,7 @@ from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
     EventReaction,
     EventReactions,
     NotificationDataEmail,
@@ -529,6 +538,12 @@ class WorkRequest(models.Model):
         """Return the id of the WorkRequest."""
         return str(self.id)
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the current instance."""
+        if self._state.adding:
+            self.process_event_reactions("on_creation")
+        super().save(*args, **kwargs)
+
     @property
     def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
         """Access workflow_data_json as a python structure."""
@@ -571,6 +586,7 @@ class WorkRequest(models.Model):
         task_type: TaskTypes = TaskTypes.WORKER,
         task_data: dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        event_reactions: EventReactions | None = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
@@ -585,6 +601,9 @@ class WorkRequest(models.Model):
             task_data=task_data or {},
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
+            ),
+            event_reactions_json=(
+                event_reactions.dict() if event_reactions else {}
             ),
         )
 
@@ -891,6 +910,8 @@ class WorkRequest(models.Model):
                 self.status,
             )
             return False
+        if result == self.Results.NONE:
+            raise AssertionError("result cannot be NONE")
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
@@ -898,45 +919,59 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
-        self.process_event_reactions()
+        match self.result:
+            case self.Results.SUCCESS:
+                self.process_event_reactions("on_success")
+            case self.Results.FAILURE | self.Results.ERROR:
+                self.process_event_reactions("on_failure")
+            case _ as unreachable:
+                assert_never(unreachable)
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         return True
 
-    def process_event_reactions(self):
-        """Process list of actions to perform on completion."""
-        actions = self.get_triggered_actions()
-        notifications.notify_work_request_completed(
-            self, actions[ActionTypes.SEND_NOTIFICATION]
-        )
+    def process_event_reactions(
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> None:
+        """Process list of actions to perform."""
+        actions = self.get_triggered_actions(event_name)
+        if event_name in {"on_success", "on_failure"}:
+            notifications.notify_work_request_completed(
+                self, actions[ActionTypes.SEND_NOTIFICATION]
+            )
         self.process_update_collection_with_artifacts(
             actions[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS]
         )
+        self.process_update_collection_with_data(
+            actions[ActionTypes.UPDATE_COLLECTION_WITH_DATA]
+        )
 
-    def get_triggered_actions(self) -> dict[str, list[EventReaction]]:
-        """Filter events to trigger, grouped by type."""
+    def get_triggered_actions(
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> dict[str, list[EventReaction]]:
+        """
+        Filter events to trigger, grouped by type.
+
+        :param event_name: the name of the event being triggered.
+        """
         actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
-        if self.result in (WorkRequest.Results.SUCCESS,):
-            for action in self.event_reactions.on_success:
-                action_type = action.action
-                actions[action_type].append(action)
-        elif self.result in (
-            WorkRequest.Results.FAILURE,
-            WorkRequest.Results.ERROR,
-        ):
-            for action in self.event_reactions.on_failure:
-                action_type = action.action
-                actions[action_type].append(action)
-        else:  # Results.NONE
-            pass
+        for action in getattr(self.event_reactions, event_name):
+            action_type = action.action
+            actions[action_type].append(action)
         return actions
 
     def process_update_collection_with_artifacts(
         self, actions: list[EventReaction]
     ) -> None:
-        """Update collection following event_reactions."""
+        """Update collection with artifacts following event_reactions."""
         # local import to avoid circular dependency
         from debusine.db.models.collections import CollectionItem
         from debusine.server.collections import (
@@ -1013,9 +1048,63 @@ class WorkRequest(models.Model):
                         self.pk,
                     )
 
+    def process_update_collection_with_data(
+        self, actions: list[EventReaction]
+    ) -> None:
+        """Update collection with bare data following event_reactions."""
+        # local import to avoid circular dependency
+        from debusine.db.models.collections import CollectionItem
+        from debusine.server.collections import (
+            CollectionManagerInterface,
+            ItemAdditionError,
+            ItemRemovalError,
+        )
+        from debusine.server.collections.lookup import lookup_single
+
+        for update in actions:
+            assert isinstance(update, ActionUpdateCollectionWithData)
+            try:
+                collection = lookup_single(
+                    update.collection,
+                    self.workspace,
+                    user=self.created_by,
+                    workflow_root=self.get_workflow_root(),
+                    expect_type=CollectionItem.Types.COLLECTION,
+                ).collection
+            except LookupError as e:
+                logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
+                continue
+
+            manager = CollectionManagerInterface.get_manager_for(collection)
+            data = update.data or {}
+
+            if update.name_template is not None:
+                item_name = CollectionItem.expand_name(
+                    update.name_template, data
+                )
+            else:
+                item_name = None
+
+            try:
+                manager.add_bare_data(
+                    update.category,
+                    user=self.created_by,
+                    data=data,
+                    name=item_name,
+                    replace=True,
+                )
+            except (ItemAdditionError, ItemRemovalError):
+                logger.exception(
+                    "Cannot replace or add bare data of category %s to"
+                    " collection %s from WorkRequest %s",
+                    update.category,
+                    collection,
+                    self.pk,
+                )
+
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
-        if self.status not in (self.Statuses.BLOCKED):
+        if self.status != self.Statuses.BLOCKED:
             logger.debug(
                 "Cannot mark WorkRequest %s as pending: current status is %s",
                 self.pk,
@@ -1025,6 +1114,7 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.PENDING
         self.save()
         logger.debug("Marked WorkRequest %s as pending", self.pk)
+        self.process_event_reactions("on_unblock")
         return True
 
     def add_dependency(self, dependency: "WorkRequest") -> None:

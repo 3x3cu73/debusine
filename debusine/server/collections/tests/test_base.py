@@ -44,7 +44,7 @@ class TestInstance(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
-        variables: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
@@ -126,7 +126,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_bare_data(category, user=self.user)
 
         mocked.assert_called_with(
-            category, user=self.user, variables=None, name=None, replace=False
+            category, user=self.user, data=None, name=None, replace=False
         )
 
     def test_add_bare_data_invalid_category_raise_item_addition_error(
@@ -155,7 +155,7 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_bare_data(category, user=self.user)
 
         mocked.assert_called_with(
-            category, user=self.user, variables=None, name=None, replace=False
+            category, user=self.user, data=None, name=None, replace=False
         )
 
     def test_add_artifact(self) -> None:

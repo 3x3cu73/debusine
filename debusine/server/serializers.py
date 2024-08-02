@@ -169,7 +169,13 @@ class WorkerRegisterSerializer(serializers.Serializer[Never]):
 class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer for the data when a work request is completed."""
 
-    result = serializers.ChoiceField(choices=WorkRequest.Results)
+    result = serializers.ChoiceField(
+        choices=[
+            choice
+            for choice in WorkRequest.Results
+            if choice != WorkRequest.Results.NONE
+        ]
+    )
 
     class Meta:
         model = WorkRequest

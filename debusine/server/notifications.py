@@ -21,7 +21,7 @@ from channels_redis.core import RedisChannelLayer
 
 from django.core.mail import EmailMessage
 
-from debusine.tasks.models import ActionSendNotification
+from debusine.tasks.models import ActionSendNotification, EventReaction
 
 if TYPE_CHECKING:
     from debusine.db.models import NotificationChannel, Token, WorkRequest
@@ -62,7 +62,7 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
 
 
 def notify_work_request_completed(
-    work_request: "WorkRequest", notifications: list[ActionSendNotification]
+    work_request: "WorkRequest", notifications: list[EventReaction]
 ):  # noqa: F821
     """Notify to the interested parties that work_request is completed."""
     # Send to the channel_layer (Websockets) that the work request has completed
@@ -84,6 +84,7 @@ def notify_work_request_completed(
     # WorkRequest "notifications" section in event_reactions (e.g. email
     # notifications)
     for work_request_notification in notifications:
+        assert isinstance(work_request_notification, ActionSendNotification)
         name = work_request_notification.channel
         try:
             notification_channel = NotificationChannel.objects.get(name=name)
