@@ -2380,7 +2380,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
-    def test_update_collection_with_data(self) -> None:
+    def test_update_collection_with_data_on_creation(self) -> None:
         """
         Update collection with data on work request creation.
 
@@ -2411,6 +2411,42 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         workflow.create_child(
             "noop", event_reactions=EventReactions(on_creation=[action])
         )
+        item = cm.lookup("name:hello_1.0-1")
+        assert item is not None
+        self.assertEqual(item.data, {"package": "hello", "version": "1.0-1"})
+
+    def test_update_collection_with_data_on_unblock(self) -> None:
+        """Update collection with data when a work request is unblocked."""
+        workflow = WorkRequest.objects.create(
+            workspace=default_workspace(),
+            created_by=self.get_test_user(),
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        c = self.create_collection(
+            name=f"workflow-{workflow.id}",
+            category=CollectionCategory.WORKFLOW_INTERNAL,
+        )
+        cm = CollectionManagerInterface.get_manager_for(c)
+
+        action = ActionUpdateCollectionWithData.parse_obj(
+            {
+                "collection": "internal@collections",
+                "category": BareDataCategory.TEST,
+                "name_template": "{package}_{version}",
+                "data": {"package": "hello", "version": "1.0-1"},
+            }
+        )
+        wr = workflow.create_child(
+            "noop", event_reactions=EventReactions(on_unblock=[action])
+        )
+        wr.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        wr.save()
+
+        self.assertIsNone(cm.lookup("name:hello_1.0-1"))
+
+        wr.mark_pending()
+
         item = cm.lookup("name:hello_1.0-1")
         assert item is not None
         self.assertEqual(item.data, {"package": "hello", "version": "1.0-1"})

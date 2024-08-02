@@ -931,11 +931,14 @@ class WorkRequest(models.Model):
         return True
 
     def process_event_reactions(
-        self, event_name: Literal["on_creation", "on_success", "on_failure"]
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
     ) -> None:
         """Process list of actions to perform."""
         actions = self.get_triggered_actions(event_name)
-        if event_name != "on_creation":
+        if event_name in {"on_success", "on_failure"}:
             notifications.notify_work_request_completed(
                 self, actions[ActionTypes.SEND_NOTIFICATION]
             )
@@ -947,7 +950,10 @@ class WorkRequest(models.Model):
         )
 
     def get_triggered_actions(
-        self, event_name: Literal["on_creation", "on_success", "on_failure"]
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
     ) -> dict[str, list[EventReaction]]:
         """
         Filter events to trigger, grouped by type.
@@ -1098,7 +1104,7 @@ class WorkRequest(models.Model):
 
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
-        if self.status not in (self.Statuses.BLOCKED):
+        if self.status != self.Statuses.BLOCKED:
             logger.debug(
                 "Cannot mark WorkRequest %s as pending: current status is %s",
                 self.pk,
@@ -1108,6 +1114,7 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.PENDING
         self.save()
         logger.debug("Marked WorkRequest %s as pending", self.pk)
+        self.process_event_reactions("on_unblock")
         return True
 
     def add_dependency(self, dependency: "WorkRequest") -> None:

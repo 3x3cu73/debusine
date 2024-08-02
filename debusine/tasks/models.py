@@ -406,6 +406,7 @@ class EventReactions(BaseTaskDataModel):
     """Structure for event reactions."""
 
     on_creation: list[EventReaction] = []
+    on_unblock: list[EventReaction] = []
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 

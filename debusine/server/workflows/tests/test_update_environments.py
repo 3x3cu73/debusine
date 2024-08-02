@@ -145,6 +145,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             children[0].event_reactions_json,
             {
                 "on_creation": [],
+                "on_unblock": [],
                 "on_failure": [],
                 "on_success": expected_bookworm_reactions,
             },
@@ -212,6 +213,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             children[1].event_reactions_json,
             {
                 "on_creation": [],
+                "on_unblock": [],
                 "on_failure": [],
                 "on_success": expected_trixie_reactions,
             },
@@ -243,6 +245,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             children[2].event_reactions_json,
             {
                 "on_creation": [],
+                "on_unblock": [],
                 "on_failure": [],
                 "on_success": expected_trixie_reactions,
             },
