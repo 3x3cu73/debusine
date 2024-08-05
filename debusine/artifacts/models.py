@@ -22,6 +22,8 @@ except ImportError:
 class BareDataCategory(enum.StrEnum):
     """Possible categories for bare data in collection items."""
 
+    PACKAGE_BUILD_LOG = "debian:package-build-log"
+
     # Only implemented in tests.
     TEST = "debusine:test"
 
@@ -55,6 +57,7 @@ class CollectionCategory(enum.StrEnum):
     SUITE = "debian:suite"
     SUITE_LINTIAN = "debian:suite-lintian"
     SUITE_SIGNING_KEYS = "debian:suite-signing-keys"
+    PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
 
     # Only implemented in tests.

@@ -24,6 +24,9 @@ from debusine.server.collections.base import (  # noqa: F401
 from debusine.server.collections.debian_environments import (  # noqa: F401
     DebianEnvironmentsManager,
 )
+from debusine.server.collections.debian_package_build_logs import (  # noqa: E501, F401
+    DebianPackageBuildLogsManager,
+)
 from debusine.server.collections.debian_suite import (  # noqa: F401
     DebianSuiteManager,
 )
