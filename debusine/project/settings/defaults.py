@@ -392,6 +392,8 @@ CELERY_TASK_ROUTES = {
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
+EMAIL_TIMEOUT = 5
+
 # === Debusine specific settings ===
 
 # The fully qualified domain name for the Debusine deployment
