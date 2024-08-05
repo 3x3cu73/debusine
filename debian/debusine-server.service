@@ -11,6 +11,9 @@ WantedBy=multi-user.target
 User=debusine-server
 Group=debusine-server
 
+# https://github.com/django/daphne/pull/520
+Environment=PYTHONUNBUFFERED=1
+
 Restart=on-failure
 RestartSec=5
 
