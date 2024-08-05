@@ -14,3 +14,6 @@ Development blueprints
     package-upload
     dep-wait
     reverse-dependencies-autopkgtest
+    task-configuration
+    task-statistics
+    build-instructions
