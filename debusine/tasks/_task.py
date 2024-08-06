@@ -1191,6 +1191,7 @@ class RunCommandTask(
             # to avoid the warning but not implemented here to not delay
             # the possible shut down of debusine worker
             p.poll()
+            self._write_popen_result(cmd_log, p)
             self.logger.debug("Returncode for PID %s: %s", p.pid, p.returncode)
 
             return None
