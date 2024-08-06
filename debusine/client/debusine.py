@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -72,7 +72,9 @@ if TYPE_CHECKING:
 class _MessageProcessor(Protocol):
     """A callable that processes a message from the server."""
 
-    def __call__(self, *, msg_content: dict[str, Any]) -> None: ...
+    def __call__(
+        self, *, msg_content: dict[str, Any]
+    ) -> Coroutine[Any, Any, None] | None: ...
 
 
 class Debusine:

@@ -14,6 +14,7 @@ import os
 from collections.abc import Sequence
 from configparser import ConfigParser, NoOptionError, NoSectionError
 from pathlib import Path
+from typing import Literal, NoReturn, overload
 from urllib.parse import urlparse
 
 
@@ -41,8 +42,8 @@ class ConfigHandler(ConfigParser):
         """
         super().__init__()
 
-        self._token = None
-        self._api_url = None
+        self._token: str | None = None
+        self._api_url: str | None = None
 
         if directories is None:
             directories = self.default_directories
@@ -58,7 +59,7 @@ class ConfigHandler(ConfigParser):
 
         self._token_file = os.path.join(self._configuration_directory, 'token')
 
-    def _read_file_or_fail(self, config_filename: str):
+    def _read_file_or_fail(self, config_filename: str) -> None:
         """Read config_filename or fails."""
         files_read = self.read(config_filename)
 
@@ -66,7 +67,7 @@ class ConfigHandler(ConfigParser):
             self._fail(f'Cannot read {config_filename}')
 
     @staticmethod
-    def _fail(message):
+    def _fail(message) -> NoReturn:
         """
         Print message and fail (exits) the execution of the Worker.
 
@@ -79,7 +80,7 @@ class ConfigHandler(ConfigParser):
         raise SystemExit(3)
 
     @classmethod
-    def _choose_directory(cls, directories):
+    def _choose_directory(cls, directories: Sequence[str]) -> str:
         for possible_directory in directories:
             if os.path.isdir(possible_directory):
                 return possible_directory
@@ -87,7 +88,7 @@ class ConfigHandler(ConfigParser):
         cls._fail(f'Configuration directory cannot be found in: {directories}')
 
     @property
-    def token(self):
+    def token(self) -> str | None:
         """
         Return cached token or read it from the file.
 
@@ -112,7 +113,7 @@ class ConfigHandler(ConfigParser):
         return self._token
 
     @property
-    def api_url(self):
+    def api_url(self) -> str:
         """
         Return the value of api-url key in [General]. Caches it.
 
@@ -135,16 +136,28 @@ class ConfigHandler(ConfigParser):
         return self._api_url
 
     @property
-    def log_file(self):
+    def log_file(self) -> str | None:
         """Return the log-file to use or None."""
         return self._get_section_key('General', 'log-file', required=False)
 
     @property
-    def log_level(self):
+    def log_level(self) -> str | None:
         """Return the log-level or None."""
         return self._get_section_key('General', 'log-level', required=False)
 
-    def _get_section_key(self, section, key, *, required=True):
+    @overload
+    def _get_section_key(
+        self, section: str, key: str, *, required: Literal[True] = True
+    ) -> str: ...
+
+    @overload
+    def _get_section_key(
+        self, section: str, key: str, *, required: Literal[False]
+    ) -> str | None: ...
+
+    def _get_section_key(
+        self, section: str, key: str, *, required: bool = True
+    ) -> str | None:
         """
         Return value for the key in section.
 
@@ -175,7 +188,7 @@ class ConfigHandler(ConfigParser):
 
         return value
 
-    def _file_permissions_are_restricted_or_fail(self, file_path):
+    def _file_permissions_are_restricted_or_fail(self, file_path: str) -> None:
         try:
             valid = not bool(os.stat(file_path).st_mode & 0o077)
         except FileNotFoundError:
@@ -189,7 +202,7 @@ class ConfigHandler(ConfigParser):
                 f'group or others'
             )
 
-    def write_token(self, token):
+    def write_token(self, token: str) -> None:
         """Write token into the token file."""
         try:
             fd = os.open(
@@ -205,7 +218,7 @@ class ConfigHandler(ConfigParser):
 
         self._token = token
 
-    def validate_config_or_fail(self):
+    def validate_config_or_fail(self) -> None:
         """Validate the current configuration."""
         # The properties self.api_url and self.token can call
         # self._fail if some section or key does not exist, or if the token
