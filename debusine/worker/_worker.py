@@ -121,7 +121,7 @@ class Worker:
 
         self._aiohttp_client_session: aiohttp.ClientSession | None = None
 
-        self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
+        self._async_http_client = DebusineAsyncHttpClient(self._config)
 
         # ThreadPool for BaseTask.execute (e.g. Sbuild.exec).
         # We only allow a single thread.  We only run one task at a time
@@ -414,14 +414,13 @@ class Worker:
         ):
             await self._request_and_execute_work_request()
 
-        return await Debusine.process_async_message(
+        return await self._debusine.process_async_message(
             msg,
             {
                 "connected": connected,
                 "request_dynamic_metadata": self._send_dynamic_metadata,
                 "work_request_available": work_request_available,
             },
-            logger=logging,
         )
 
     async def _request_work_request(self) -> WorkRequestResponse | None:

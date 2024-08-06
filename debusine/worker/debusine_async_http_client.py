@@ -9,6 +9,7 @@
 
 """DebusineAsyncHttpClient: interact with the debusine server."""
 
+import logging
 from typing import Any
 
 import aiohttp
@@ -20,9 +21,8 @@ from debusine.worker.config import ConfigHandler
 class DebusineAsyncHttpClient:
     """HTTP Client to interact with the debusine server."""
 
-    def __init__(self, logging, config: ConfigHandler):
+    def __init__(self, config: ConfigHandler) -> None:
         """Initialize DebusineAsyncHttpClient."""
-        self._logging = logging
         self._config = config
 
         self._client_session: ClientSession | None = None
@@ -80,7 +80,7 @@ class DebusineAsyncHttpClient:
 
         url = f'{self._config.api_url}{path}'
 
-        self._logging.debug(
+        logging.debug(
             "HTTP %s to the server: URL: %s args: %s kwargs: %s",
             method,
             url,
