@@ -33,6 +33,7 @@ from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
+    SigningInputArtifact,
     Upload,
 )
 from debusine.artifacts.models import (
@@ -442,6 +443,27 @@ class Sbuild(
             work_request=self.work_request_id,
         )
 
+    def _upload_signing_input(
+        self, build_directory: Path
+    ) -> RemoteArtifact | None:
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
+        changes_path = debusine.utils.find_file_suffixes(
+            build_directory, [".changes"]
+        )
+        if changes_path is None:
+            return None
+
+        artifact_signing_input = SigningInputArtifact.create(
+            [changes_path], build_directory
+        )
+        return self.debusine.upload_artifact(
+            artifact_signing_input,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
+
     def _create_binary_package_local_artifacts(
         self,
         build_directory: Path,
@@ -518,6 +540,7 @@ class Sbuild(
         remote_build_log: RemoteArtifact | None,
         remote_binary_upload: RemoteArtifact | None,
         remote_binary_packages: list[RemoteArtifact],
+        remote_signing_input: RemoteArtifact | None,
     ):
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -546,6 +569,14 @@ class Sbuild(
                     remote_binary_package.id,
                     "relates-to",
                 )
+
+        if (
+            remote_binary_upload is not None
+            and remote_signing_input is not None
+        ):
+            self.debusine.relation_create(
+                remote_signing_input.id, remote_binary_upload.id, "relates-to"
+            )
 
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
@@ -604,11 +635,15 @@ class Sbuild(
                 # Upload the .changes and the rest of the files
                 remote_binary_changes = self._upload_binary_upload(directory)
 
+                # Upload the .changes on its own as signing input
+                remote_signing_input = self._upload_signing_input(directory)
+
                 # Create the relations
                 self._create_remote_binary_packages_relations(
                     remote_build_log,
                     remote_binary_changes,
                     remote_binary_packages,
+                    remote_signing_input,
                 )
 
     def get_label(self) -> str:
