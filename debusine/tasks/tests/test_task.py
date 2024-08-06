@@ -15,6 +15,7 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 import textwrap
 import time
 import traceback
@@ -1570,10 +1571,17 @@ class RunCommandTaskTests(
         """
         max_bytes = 70_000
         command = [
-            "bash",
+            sys.executable,
+            "-u",
             "-c",
-            f"for ((i=0;i<{max_bytes};i++))\n"
-            "do echo -n 'o' && echo -n 'e' >&2; done",
+            textwrap.dedent(
+                f"""\
+                import sys
+                for i in range({max_bytes}):
+                    sys.stdout.write('o')
+                    sys.stderr.write('e')
+                """
+            ),
         ]
 
         self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
