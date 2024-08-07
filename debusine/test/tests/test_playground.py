@@ -121,8 +121,8 @@ class PlaygroundTransactionalTestMixin(TestCase):
     def assertTestFixtureUnchanged(self) -> None:
         """Check that the text fixture is as originally set up."""
         self.assertEqual(self.playground.default_username, "playground")
-        files1 = list(self.art1.files.all())
-        files2 = list(self.art2.files.all())
+        files1 = list(self.art1.files.order_by("id"))
+        files2 = list(self.art2.files.order_by("id"))
         self.assertEqual(len(files1), 1)
         self.assertEqual(len(files2), 2)
         self.assertEqual(Artifact.objects.count(), 2)
