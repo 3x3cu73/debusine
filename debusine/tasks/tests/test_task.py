@@ -10,14 +10,17 @@
 """Unit tests for the base Task classes."""
 import abc
 import datetime
+import itertools
 import math
 import os
 import shlex
 import signal
 import subprocess
+import sys
 import textwrap
 import time
 import traceback
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import TestCase, mock
@@ -1006,16 +1009,19 @@ class RunCommandTaskForTesting(
     def __init__(
         self,
         abort_after_aborted_calls: int | float = math.inf,
-        wait_popen_sigkill=False,
-        pids_directory=None,
-        wait_for_sigusr1=True,
-        send_signal_to_cmd=None,
-    ):
+        wait_popen_timeouts: Iterator[int | float] | None = None,
+        wait_popen_sigkill: bool = False,
+        pids_directory: Path | None = None,
+        wait_for_sigusr1: bool = True,
+        send_signal_to_cmd: signal.Signals | None = None,
+    ) -> None:
         """
         Initialize object used in the tests.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
+        :param wait_popen_timeouts: a sequence of timeouts to use for
+          successive calls to _wait_popen
         :param wait_popen_sigkill: if True the first call to _wait_popen()
           will do super()._wait_popen() AND also kill the process group.
         :param pids_directory: the directory where the PID.log files are
@@ -1029,6 +1035,9 @@ class RunCommandTaskForTesting(
         super().__init__({})
 
         self._abort_after_aborted_calls = abort_after_aborted_calls
+        self._wait_popen_timeouts = wait_popen_timeouts or itertools.repeat(
+            0.001
+        )
         self._wait_popen_sigkill = wait_popen_sigkill
         self._pids_directory = pids_directory
         self._wait_for_sigusr1 = wait_for_sigusr1
@@ -1100,7 +1109,7 @@ class RunCommandTaskForTesting(
             self._do_wait_for_sigusr1()
 
         try:
-            result = super()._wait_popen(popen, 0.001)
+            result = super()._wait_popen(popen, next(self._wait_popen_timeouts))
         except subprocess.TimeoutExpired as exc:
             result = exc
 
@@ -1358,6 +1367,7 @@ class RunCommandTaskTests(
         """Execute script. SIGKILL is called but processes were already dead."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=2,
+            wait_popen_timeouts=iter([0, 1, 1]),
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
         )
@@ -1570,10 +1580,17 @@ class RunCommandTaskTests(
         """
         max_bytes = 70_000
         command = [
-            "bash",
+            sys.executable,
+            "-u",
             "-c",
-            f"for ((i=0;i<{max_bytes};i++))\n"
-            "do echo -n 'o' && echo -n 'e' >&2; done",
+            textwrap.dedent(
+                f"""\
+                import sys
+                for i in range({max_bytes}):
+                    sys.stdout.write('o')
+                    sys.stderr.write('e')
+                """
+            ),
         ]
 
         self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
@@ -1612,7 +1629,9 @@ class RunCommandTaskTests(
             "-c",
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting(
+            wait_popen_timeouts=itertools.repeat(5), wait_for_sigusr1=False
+        )
 
         stdout_filename = "stdout.txt"
 
