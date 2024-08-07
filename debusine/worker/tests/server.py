@@ -10,6 +10,7 @@
 """Test utility classes to help to test the Worker."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum, auto
 from typing import Any
 
@@ -20,7 +21,7 @@ from aiohttp.web_exceptions import (
     HTTPNoContent,
 )
 
-from multidict import CIMultiDictProxy
+from multidict import MultiMapping
 
 from debusine.client.models import (
     WorkRequestResponse,
@@ -77,7 +78,7 @@ class RequestStorage:
     is_authenticated: bool = False
 
     # received headers
-    headers: CIMultiDictProxy[str] | None = None
+    headers: MultiMapping[str] | None = None
 
 
 class DebusineAioHTTPTestCase(AioHTTPTestCase):
@@ -109,7 +110,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         else:
             return None
 
-    async def _update_latest_request_information(self, request):
+    async def _update_latest_request_information(
+        self, request: web.Request
+    ) -> None:
         """Save request information to self.server_latest_request."""
         request_storage = RequestStorage()
         request_storage.method = request.method
@@ -127,7 +130,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
         self.server_requests.append(request_storage)
 
-    async def get_application(self):
+    async def get_application(self) -> web.Application:
         """
         Return an instance of aiohttp.web.Application with debusine endpoints.
 
@@ -136,7 +139,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         behaviour.
         """
 
-        async def register(request):
+        async def register(request: web.Request) -> web.Response:
             await self._update_latest_request_information(request)
 
             status = self.server_config.register_response_status_code
@@ -147,12 +150,14 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             return web.Response(body=body, status=status)
 
-        async def dynamic_metadata_received(request):
+        async def dynamic_metadata_received(
+            request: web.Request,
+        ) -> web.Response:
             await self._update_latest_request_information(request)
 
             return web.Response(status=HTTPNoContent.status_code)
 
-        async def connect(request):
+        async def connect(request: web.Request) -> web.WebSocketResponse:
             ws = web.WebSocketResponse()
             await ws.prepare(request)
 
@@ -165,7 +170,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             return ws
 
-        def _create_valid_work_request():
+        def _create_valid_work_request() -> web.Response:
             task_data = {
                 "input": {
                     "source_artifact": 5,
@@ -183,12 +188,15 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 id=52,
                 task_type="Worker",
                 task_name="sbuild",
-                created_at="2022-01-05T11:14:22.242178Z",
+                created_at=datetime.fromisoformat(
+                    "2022-01-05T11:14:22.242178Z"
+                ),
                 started_at=None,
                 completed_at=None,
                 duration=None,
                 worker=58,
                 task_data=task_data,
+                dynamic_task_data=None,
                 priority_base=0,
                 priority_adjustment=0,
                 status="running",
@@ -201,7 +209,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
                 model_to_json_serializable_dict(next_work_request)
             )
 
-        async def get_next_for_worker(request):
+        async def get_next_for_worker(request: web.Request) -> web.Response:
             """Return next_work_request."""
             await self._update_latest_request_information(request)
 
@@ -225,7 +233,9 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
             else:
                 return responses[self.server_config.get_next_for_worker]()
 
-        async def collect_request_information(request):
+        async def collect_request_information(
+            request: web.Request,
+        ) -> web.Response:
             """Save the request to be tested."""
             await self._update_latest_request_information(request)
             return web.Response(status=HTTPNoContent.status_code)

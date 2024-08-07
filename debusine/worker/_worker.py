@@ -50,7 +50,7 @@ import socket
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
-from typing import Any, Literal, assert_never
+from typing import Any, Literal, NoReturn, assert_never
 
 import aiohttp
 from aiohttp.web_exceptions import HTTPCreated, HTTPOk
@@ -121,7 +121,7 @@ class Worker:
 
         self._aiohttp_client_session: aiohttp.ClientSession | None = None
 
-        self._async_http_client = DebusineAsyncHttpClient(logging, self._config)
+        self._async_http_client = DebusineAsyncHttpClient(self._config)
 
         # ThreadPool for BaseTask.execute (e.g. Sbuild.exec).
         # We only allow a single thread.  We only run one task at a time
@@ -146,12 +146,12 @@ class Worker:
         self._reset_retry_attempt_number: bool = False
 
     @functools.cached_property
-    def _debusine(self):
+    def _debusine(self) -> Debusine:
         return Debusine(
             self._config.api_url, self._config.token, logger=logging.getLogger()
         )
 
-    def _setup_logging(self):
+    def _setup_logging(self) -> None:
         """
         Set logging configuration.
 
@@ -177,12 +177,15 @@ class Worker:
         except OSError as exc:
             self._fail(f'Cannot open {log_file}: {exc}')
 
-    def _create_task_signal_int_term_handler(self, signum):
+    def _create_task_signal_int_term_handler(
+        self, signum: signal.Signals
+    ) -> asyncio.Task[None]:
         return asyncio.create_task(self._signal_int_term_handler(signum))
 
-    async def main(self):
+    async def main(self) -> None:
         """Run the worker."""
         self._set_main_event_loop()
+        assert self._main_event_loop is not None
 
         for signum in [signal.SIGINT, signal.SIGTERM]:
             self._main_event_loop.add_signal_handler(
@@ -198,17 +201,17 @@ class Worker:
 
         await self.close()
 
-    def _set_main_event_loop(self):
+    def _set_main_event_loop(self) -> None:
         self._main_event_loop = asyncio.get_running_loop()
 
-    async def _signal_int_term_handler(self, signum):
+    async def _signal_int_term_handler(self, signum: signal.Signals) -> None:
         if self._task_running is not None:
             self._task_running.abort()
 
         self.log_forced_exit(signum)
         await self.close()
 
-    async def close(self):
+    async def close(self) -> None:
         """Close the AioHTTP session."""
         if self._aiohttp_client_session is not None:
             await self._aiohttp_client_session.close()
@@ -216,14 +219,14 @@ class Worker:
         await self._async_http_client.close()
 
     @staticmethod
-    def _log_server_error(status_code, body):
+    def _log_server_error(status_code: int, body: str) -> None:
         logging.error(
             'Could not register. Server HTTP status code: %s Body: %s\n',
             status_code,
             body,
         )
 
-    async def _register(self):
+    async def _register(self) -> bool:
         """
         Create a token, registers it to debusine, saves it locally.
 
@@ -274,14 +277,14 @@ class Worker:
             return False
 
     @staticmethod
-    async def _asyncio_sleep(delay):
+    async def _asyncio_sleep(delay: float) -> None:
         """Sleep asynchronously (mocked in tests)."""
         await asyncio.sleep(delay)
 
-    def _raise_try_again(self):
+    def _raise_try_again(self) -> NoReturn:
         raise tenacity.TryAgain()
 
-    async def connect(self):
+    async def connect(self) -> None:
         """
         Connect (registering if needed) to the debusine server.
 
@@ -297,7 +300,7 @@ class Worker:
         debusine_ws_url = self._config.api_url.replace('http', 'ws', 1)
         worker_connect_ws_url = f'{debusine_ws_url}/ws/1.0/worker/connect/'
 
-        def tenacity_before_hook(retry_state):
+        def tenacity_before_hook(retry_state: tenacity.RetryCallState) -> None:
             self._reset_retry_counter(retry_state)
             self._log_trying_to_reconnect(retry_state)
 
@@ -313,6 +316,7 @@ class Worker:
         )
         async def _do_wait_for_messages() -> None:
             """Connect to the server and waits for commands."""
+            assert self._config.token
             headers = {'token': self._config.token}
 
             try:
@@ -359,24 +363,26 @@ class Worker:
 
         await _do_wait_for_messages()
 
-    def _reset_retry_counter(self, retry_state):
+    def _reset_retry_counter(
+        self, retry_state: tenacity.RetryCallState
+    ) -> None:
         if self._reset_retry_attempt_number:
             retry_state.attempt_number = 0
             self._reset_retry_attempt_number = False
 
     @staticmethod
-    def _log_trying_to_reconnect(retry_state):
+    def _log_trying_to_reconnect(retry_state: tenacity.RetryCallState) -> None:
         if retry_state.attempt_number > 1:
             logging.debug(
                 'Trying to reconnect, attempt %d', retry_state.attempt_number
             )
 
     @staticmethod
-    def _fail(message):
+    def _fail(message: str) -> NoReturn:
         logging.fatal(message)
         raise SystemExit(3)
 
-    async def _request_and_execute_work_request(self):
+    async def _request_and_execute_work_request(self) -> None:
         # Grab the task lock to make sure that the previous work request
         # completed fully. We can be notified before the end because the
         # server notifies via websocket while we are still wrapping up
@@ -398,7 +404,7 @@ class Worker:
             logging.debug('No work request available')
             self._task_lock.release()
 
-    async def _process_message(self, msg):
+    async def _process_message(self, msg: aiohttp.WSMessage) -> bool:
         """
         Process messages pushed by the debusine server to the client.
 
@@ -411,17 +417,16 @@ class Worker:
 
         async def work_request_available(
             msg_content: dict[Any, Any]  # noqa: U100
-        ):
+        ) -> None:
             await self._request_and_execute_work_request()
 
-        return await Debusine.process_async_message(
+        return await self._debusine.process_async_message(
             msg,
             {
                 "connected": connected,
                 "request_dynamic_metadata": self._send_dynamic_metadata,
                 "work_request_available": work_request_available,
             },
-            logger=logging,
         )
 
     async def _request_work_request(self) -> WorkRequestResponse | None:
@@ -449,7 +454,7 @@ class Worker:
 
     async def _send_dynamic_metadata(
         self, msg_content: dict[Any, Any]  # noqa: U100
-    ):
+    ) -> None:
         dynamic_metadata_path = '/1.0/worker/dynamic-metadata/'
 
         metadata = {
@@ -470,7 +475,7 @@ class Worker:
 
     async def _execute_work_request_and_submit_result(
         self, work_request: WorkRequestResponse
-    ):
+    ) -> None:
         task_type = TaskTypes(work_request.task_type)
         match self._worker_type:
             case WorkerType.EXTERNAL:
@@ -554,7 +559,7 @@ class Worker:
             self._task_lock.release()
 
     @staticmethod
-    async def _exit_thread():  # pragma: no cover
+    async def _exit_thread() -> NoReturn:  # pragma: no cover
         """Exit current thread, mocked in tests."""
         raise SystemExit(1)
 
@@ -607,6 +612,6 @@ class Worker:
             self._reset_state()
 
     @staticmethod
-    def log_forced_exit(signum):
+    def log_forced_exit(signum: signal.Signals) -> None:
         """Log a forced exit."""
-        return logging.info('Terminated with signal %s', signum.name)
+        logging.info('Terminated with signal %s', signum.name)

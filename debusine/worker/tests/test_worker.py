@@ -451,6 +451,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     async def test_connection_error_token_disabled_try_again(self) -> None:
         """Worker tries to connect again if server returns "TOKEN_DISABLED"."""
         self.setup_valid_token()
+        assert self.config.token is not None
         self.server_config.connect_response_bodies = [
             ServerConfig.RESPONSES['token_disabled_error']
         ]
@@ -1201,7 +1202,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             "instance of <class 'aiohttp.http_websocket.WSMessage'>"
         )
         with self.assertLogsContains(log_message, level=logging.DEBUG):
-            message_processed = await self.worker._process_message(msg)
+            message_processed = await self.worker._process_message(
+                msg  # type: ignore[arg-type]
+            )
 
         self.assertFalse(message_processed)
 

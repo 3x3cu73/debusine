@@ -13,12 +13,13 @@ import argparse
 import asyncio
 import logging
 import sys
+from collections.abc import Sequence
 
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> None:
     """Run the debusine-worker command (main entry-point)."""
     config_paths = ', '.join(ConfigHandler.default_directories)
     parser = argparse.ArgumentParser(
@@ -51,7 +52,7 @@ def main(argv):
     asyncio.run(worker.main())
 
 
-def entry_point():  # pragma: no cover
+def entry_point() -> None:  # pragma: no cover
     """Entry point for the packaging."""
     main(sys.argv[1:])
 

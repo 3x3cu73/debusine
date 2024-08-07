@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -72,7 +72,9 @@ if TYPE_CHECKING:
 class _MessageProcessor(Protocol):
     """A callable that processes a message from the server."""
 
-    def __call__(self, *, msg_content: dict[str, Any]) -> None: ...
+    def __call__(
+        self, *, msg_content: dict[str, Any]
+    ) -> Coroutine[Any, Any, None] | None: ...
 
 
 class Debusine:
@@ -669,7 +671,7 @@ class Debusine:
                 url, headers=headers, heartbeat=60
             ) as ws:
                 async for msg in ws:  # pragma: no branch
-                    await Debusine.process_async_message(
+                    await self.process_async_message(
                         msg,
                         {
                             "connected": connected,
@@ -680,7 +682,6 @@ class Debusine:
                                 last_completed_at=last_completed_at,
                             ),
                         },
-                        logger=self._logger,
                     )
 
         async with aiohttp.ClientSession() as session:
@@ -759,11 +760,10 @@ class Debusine:
         # Used for the unit tests
         await asyncio.sleep(delay)
 
-    @staticmethod
     async def process_async_message(
+        self,
         msg: aiohttp.http_websocket.WSMessage,
         msg_text_to_callable: dict["str", _MessageProcessor],
-        logger: logging.Logger,
     ) -> bool:
         """
         Process "msg": logs possible error, raise errors.
@@ -777,7 +777,7 @@ class Debusine:
         :raise TokenDisabledError: if reason_code is TOKEN_DISABLED.
         """
         if not isinstance(msg, aiohttp.http_websocket.WSMessage):
-            logger.debug(
+            self._logger.debug(
                 'Worker._process_message: unexpected type: %s '
                 'is not an instance of %s',
                 type(msg),
@@ -788,9 +788,11 @@ class Debusine:
         if msg.type == aiohttp.WSMsgType.TEXT:
             try:
                 msg_content = json.loads(msg.data)
-                logging.debug("Received from the server: '%s'", msg_content)
+                self._logger.debug(
+                    "Received from the server: '%s'", msg_content
+                )
             except json.JSONDecodeError as exc:
-                logger.info(  # noqa: G200
+                self._logger.info(  # noqa: G200
                     'Worker._process_message: JSONDecodeError on a message '
                     'received from the server: Received: "%s" Error: "%s"',
                     msg.data,
@@ -806,7 +808,7 @@ class Debusine:
                         functor(msg_content=msg_content)
                     return True
                 else:
-                    logging.debug(
+                    self._logger.debug(
                         'Debusine._process_async_message: invalid text in '
                         'msg_content received from the server: %s ',
                         text,
@@ -816,11 +818,11 @@ class Debusine:
                     reason = msg_content.get("reason", "Unknown")
                     raise TokenDisabledError(reason)
                 else:
-                    logger.error(
+                    self._logger.error(
                         'Unknown reason code (ignoring it): "%s"', reason_code
                     )
             else:
                 reason = msg_content.get('reason', 'unknown')
-                logger.info("Disconnected. Reason: '%s'", reason)
+                self._logger.info("Disconnected. Reason: '%s'", reason)
 
         return False

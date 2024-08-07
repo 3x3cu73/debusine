@@ -37,9 +37,7 @@ class TestDebusineAsyncHttpClient(server.DebusineAioHTTPTestCase, TestCase):
 
         self.config = self.build_basic_config()
 
-        self.debusine_async_http_client = DebusineAsyncHttpClient(
-            logging, self.config
-        )
+        self.debusine_async_http_client = DebusineAsyncHttpClient(self.config)
 
     async def tearDownAsync(self) -> None:
         """Tear down."""
