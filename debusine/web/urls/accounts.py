@@ -22,7 +22,10 @@ app_name = "accounts"
 urlpatterns = [
     path(
         "login/",
-        auth_views.LoginView.as_view(template_name="account/login.html"),
+        auth_views.LoginView.as_view(
+            template_name="account/login.html",
+            extra_context={"is_login_view": True},
+        ),
         name="login",
     ),
     path(
