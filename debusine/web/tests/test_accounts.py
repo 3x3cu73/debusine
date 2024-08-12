@@ -59,6 +59,18 @@ class LoginTests(ViewTestMixin, TestCase):
         )
         self.assertTrue(response.context["form"].errors)
 
+    def test_view_login_without_next(self):
+        """
+        _base.html do not include ?next=login path.
+
+        URL for accounts:login add is_login_view, _base.html use the variable
+        to not add ?next={next_path}
+        """
+        response = self.client.get(reverse("accounts:login"))
+
+        next_path = reverse("accounts:login")
+        self.assertNotContains(response, f"?next={next_path}")
+
 
 class LogoutTests(ViewTestMixin, TestCase):
     """Tests related to logout functionality."""
@@ -67,7 +79,7 @@ class LogoutTests(ViewTestMixin, TestCase):
         """
         _base.html do not include ?next=logout path.
 
-        URL for accounts:logout add variable, _base.html use the variable
+        URL for accounts:logout add is_logout_view, _base.html use the variable
         to not add ?next={next_path}
         """
         response = self.client.get(reverse("accounts:logout"))
