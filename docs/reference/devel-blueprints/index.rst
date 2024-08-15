@@ -10,3 +10,4 @@ Development blueprints
     acl
     workflows
     ui-views
+    package-upload
