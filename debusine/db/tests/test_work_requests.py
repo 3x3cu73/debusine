@@ -82,7 +82,7 @@ class TestWorkflowData(BaseWorkflowData):
 
 
 class WorkRequestManagerTestsTestWorkflow(
-    TestTaskMixin, Workflow[TestWorkflowData]
+    TestTaskMixin, Workflow[TestWorkflowData, BaseDynamicTaskData]
 ):
     """Workflow used to test instantiation of data."""
 
@@ -2568,7 +2568,9 @@ class WorkflowTemplateTests(TestCase):
         """Test orchestrator validation of task data."""
         with preserve_task_registry():
 
-            class ValidatingWorkflow(TestTaskMixin, Workflow[BaseWorkflowData]):
+            class ValidatingWorkflow(
+                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            ):
                 """Workflow used to test validation of template data."""
 
                 @classmethod

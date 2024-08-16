@@ -25,9 +25,10 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
+DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class BaseServerTask(BaseTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
+class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
     """Base class for tasks that run on server-side Celery workers."""
 
     TASK_TYPE = TaskTypes.SERVER

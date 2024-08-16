@@ -22,10 +22,15 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BackendType, SbuildBuildComponent, SbuildData
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    SbuildBuildComponent,
+    SbuildData,
+)
 
 
-class SbuildWorkflow(Workflow[SbuildWorkflowData]):
+class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     """Build a source package for all architectures of a target distribution."""
 
     TASK_NAME = "sbuild"
