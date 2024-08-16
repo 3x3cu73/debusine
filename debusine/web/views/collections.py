@@ -184,6 +184,12 @@ class CollectionSearchView(
         queryset = (
             super().get_queryset().filter(parent_collection=self.collection)
         )
+        queryset = queryset.select_related(
+            "parent_collection",
+            "parent_collection__workspace",
+            "collection",
+            "artifact",
+        )
         # FIXME: this builds the form twice: if it becomes a problem we can
         # override get_form to cache its result
         form = self.get_form()
@@ -224,7 +230,7 @@ class CollectionSearchView(
         context["collection"] = self.collection
         context["order"] = self.get_ordering().removeprefix("-")
         context["asc"] = self.request.GET.get("asc", "0")
-        items = list(self.get_queryset())
+        items = list(context["object_list"])
         context["items"] = items
         for item in items:
             self.add_object_ui_shortcuts(
