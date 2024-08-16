@@ -224,7 +224,7 @@ class CollectionSearchView(
         context["collection"] = self.collection
         context["order"] = self.get_ordering().removeprefix("-")
         context["asc"] = self.request.GET.get("asc", "0")
-        items = list(self.get_queryset())
+        items = list(context["object_list"])
         context["items"] = items
         for item in items:
             self.add_object_ui_shortcuts(

@@ -10,15 +10,20 @@
 """Tests for the collections views."""
 
 from typing import ClassVar
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
 
 from rest_framework import status
 
-from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import Collection, Workspace
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.test import TestHelpersMixin
+from debusine.web.templatetags.debusine import (
+    ui_shortcuts as template_ui_shortcuts,
+)
+from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -29,6 +34,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     workspace_private: ClassVar[Workspace]
     collection_public: ClassVar[Collection]
     collection_private: ClassVar[Collection]
+    collection_public_items: ClassVar[list[CollectionItem]]
 
     @classmethod
     def setUpTestData(cls):
@@ -46,6 +52,17 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_private,
         )
+        manager = cls.collection_public.manager
+        cls.collection_public_items = []
+        for i in range(1, 11):
+            cls.collection_public_items.append(
+                manager.add_bare_data(
+                    BareDataCategory.TEST,
+                    user=cls.playground.get_default_user(),
+                    name=f"test{i}",
+                    data={"idx": i},
+                )
+            )
 
     def test_list_permissions(self):
         """Test permissions on the collection list view."""
@@ -185,7 +202,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             "workspaces:collections:search"
         )
 
-    def test_search(self):
+    def test_search_defaults(self):
         """Test collection search view."""
         response = self.client.get(
             reverse(
@@ -199,5 +216,60 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
-        # TODO: add more functional view tests here once the actual UI
-        # interaction gets validated
+
+        ctx = response.context
+
+        self.assertCountEqual(ctx["items"], self.collection_public_items)
+
+        self.assertEqual(ctx["collection"], self.collection_public)
+        self.assertEqual(ctx["order"], "category")
+        self.assertEqual(ctx["asc"], "0")
+
+        sample_item = ctx["items"][0]
+        self.assertEqual(
+            template_ui_shortcuts(sample_item),
+            [ui_shortcuts.create_collection_item(sample_item)],
+        )
+
+        page = ctx["page_obj"]
+        self.assertEqual(page.number, 1)
+
+        paginator = page.paginator
+        self.assertEqual(paginator.per_page, 50)
+        self.assertEqual(paginator.count, 10)
+        self.assertEqual(paginator.num_pages, 1)
+
+    def test_search_pagination(self):
+        """Test collection search view pagination."""
+        with mock.patch(
+            "debusine.web.views.collections"
+            ".CollectionSearchView.get_paginate_by",
+            return_value=3,
+        ):
+            response = self.client.get(
+                reverse(
+                    "workspaces:collections:search",
+                    kwargs={
+                        "wname": "Public",
+                        "ccat": CollectionCategory.WORKFLOW_INTERNAL,
+                        "cname": "public",
+                    },
+                )
+            )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertHTMLValid(response)
+
+        ctx = response.context
+
+        self.assertEqual(len(ctx["items"]), 3)
+
+        page = ctx["page_obj"]
+        self.assertEqual(page.number, 1)
+
+        paginator = page.paginator
+        self.assertEqual(paginator.per_page, 3)
+        self.assertEqual(paginator.count, 10)
+        self.assertEqual(paginator.num_pages, 4)
+
+    # TODO: add more functional view tests here once the actual UI
+    # interaction gets validated
