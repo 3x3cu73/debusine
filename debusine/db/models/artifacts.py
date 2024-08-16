@@ -24,6 +24,7 @@ from django.db.models import (
     UniqueConstraint,
 )
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory, ArtifactData
@@ -262,6 +263,10 @@ class Artifact(models.Model):
         if expire_at is None:
             return False
         return expire_at <= at
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical URL to display the artifact."""
+        return reverse("artifacts:detail", kwargs={"artifact_id": self.id})
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""

@@ -19,6 +19,7 @@ import django.db.utils
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
@@ -606,6 +607,16 @@ class ArtifactTests(TestCase):
             f"Id: {artifact.id} "
             f"Category: {artifact.category} "
             f"Workspace: {artifact.workspace.id}",
+        )
+
+    def test_get_absolute_url(self) -> None:
+        """Test for Artifact.get_absolute_url."""
+        artifact = Artifact.objects.create(
+            workspace=Workspace.objects.create_with_name(name="test")
+        )
+        self.assertEqual(
+            artifact.get_absolute_url(),
+            reverse("artifacts:detail", kwargs={"artifact_id": artifact.pk}),
         )
 
     def test_data_validation_error(self) -> None:
