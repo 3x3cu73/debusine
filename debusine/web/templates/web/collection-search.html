@@ -35,7 +35,13 @@
                     <tr>
                         <td>{{ item.category }}</td>
                         <td>
-                            <a href="{% url 'artifacts:detail' artifact_id=item.artifact.id %}">{{ item.name }}</a>
+                            {% if item.artifact %}
+                                <a href="{{ item.artifact.get_absolute_url }}">{{ item.name }}</a>
+                            {% elif item.collection %}
+                                <a href="{{ item.collection.get_absolute_url }}">{{ item.name }}</a>
+                            {% else %}
+                                <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+                            {% endif %}
                         </td>
                         <td>{{ item.created_at|date:"Y-m-d H:i" }}</td>
                         <td>
