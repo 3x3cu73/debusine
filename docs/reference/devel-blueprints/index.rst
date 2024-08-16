@@ -13,3 +13,4 @@ Development blueprints
     ui-views
     package-upload
     dep-wait
+    reverse-dependencies-autopkgtest
