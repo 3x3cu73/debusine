@@ -121,11 +121,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     def _get_environment_lookup(self, architecture: str) -> str:
         """Build the environment lookup for building on architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
+        host_architecture = self._get_host_architecture(architecture)
         envtype = self.environment_type
 
         lookup = (
             f"{vendor}/match:format={envtype}"
-            f":codename={codename}:architecture={architecture}"
+            f":codename={codename}:architecture={host_architecture}"
             f":backend={self.data.backend}"
         )
         if self.data.environment_variant:
@@ -187,7 +188,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 # Make sure we have environments for all architectures we need
                 for arch in self.architectures:
                     # Attempt to get the environment to validate its lookup
-                    self._get_environment(self._get_host_architecture(arch))
+                    self._get_environment(arch)
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
@@ -219,63 +220,50 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
     def _populate_schroot(self, architectures: set[str]) -> None:
         """Create WorkRequests using the schroot backend."""
-        assert self.work_request is not None
-
         vendor, codename = self.data.target_distribution.split(":", 1)
-        backend = self.data.backend
-
         for architecture in sorted(architectures):
-            host_architecture = self._get_host_architecture(architecture)
-            task_data = SbuildData(
-                input=self.data.input,
-                host_architecture=host_architecture,
-                backend=backend,
-                distribution=codename,
-                build_components=[
-                    (
-                        SbuildBuildComponent.ALL
-                        if architecture == "all"
-                        else SbuildBuildComponent.ANY
-                    )
-                ],
-            )
-            self.work_request.create_child(
-                task_name="sbuild",
-                task_data=task_data.dict(),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Build {architecture}",
-                    step=f"build-{architecture}",
-                ),
-            )
+            self._populate_single(architecture, distribution=codename)
 
     def _populate_any(self, architectures: set[str]) -> None:
         """Create WorkRequests using non-schroot backends."""
-        assert self.work_request is not None
         for architecture in sorted(architectures):
-            host_architecture = self._get_host_architecture(architecture)
-            env = self._get_environment_lookup(host_architecture)
+            self._populate_single(
+                architecture,
+                environment=self._get_environment_lookup(architecture),
+            )
 
-            task_data = SbuildData(
-                input=self.data.input,
-                host_architecture=host_architecture,
-                environment=env,
-                backend=self.data.backend,
-                build_components=[
-                    (
-                        SbuildBuildComponent.ALL
-                        if architecture == "all"
-                        else SbuildBuildComponent.ANY
-                    )
-                ],
-            )
-            self.work_request.create_child(
-                task_name="sbuild",
-                task_data=task_data.dict(),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Build {architecture}",
-                    step=f"build-{architecture}",
-                ),
-            )
+    def _populate_single(
+        self,
+        architecture: str,
+        *,
+        environment: str | None = None,
+        distribution: str | None = None,
+    ):
+        """Create a single sbuild WorkRequest."""
+        assert self.work_request is not None
+        host_architecture = self._get_host_architecture(architecture)
+        task_data = SbuildData(
+            input=self.data.input,
+            host_architecture=host_architecture,
+            environment=environment,
+            backend=self.data.backend,
+            distribution=distribution,
+            build_components=[
+                (
+                    SbuildBuildComponent.ALL
+                    if architecture == "all"
+                    else SbuildBuildComponent.ANY
+                )
+            ],
+        )
+        self.work_request.create_child(
+            task_name="sbuild",
+            task_data=task_data.dict(),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"Build {architecture}",
+                step=f"build-{architecture}",
+            ),
+        )
 
     def get_label(self) -> str:
         """Return the task label."""
