@@ -271,5 +271,19 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(paginator.count, 10)
         self.assertEqual(paginator.num_pages, 4)
 
+    def test_search_query_count(self):
+        """Test that collection search makes a reasonable amount of queries."""
+        with self.assertNumQueries(7):
+            self.client.get(
+                reverse(
+                    "workspaces:collections:search",
+                    kwargs={
+                        "wname": "Public",
+                        "ccat": CollectionCategory.WORKFLOW_INTERNAL,
+                        "cname": "public",
+                    },
+                )
+            )
+
     # TODO: add more functional view tests here once the actual UI
     # interaction gets validated

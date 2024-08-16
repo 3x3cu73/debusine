@@ -184,6 +184,12 @@ class CollectionSearchView(
         queryset = (
             super().get_queryset().filter(parent_collection=self.collection)
         )
+        queryset = queryset.select_related(
+            "parent_collection",
+            "parent_collection__workspace",
+            "collection",
+            "artifact",
+        )
         # FIXME: this builds the form twice: if it becomes a problem we can
         # override get_form to cache its result
         form = self.get_form()
