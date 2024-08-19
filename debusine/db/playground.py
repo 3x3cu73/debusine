@@ -238,7 +238,11 @@ class Playground(ArtifactPlayground):
 
         return work_request
 
-    def create_worker(self, worker_type: WorkerType = WorkerType.EXTERNAL):
+    def create_worker(
+        self,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+        extra_dynamic_metadata: dict[str, Any] | None = None,
+    ):
         """Return a new Worker."""
         token = self.create_token_enabled()
 
@@ -246,14 +250,17 @@ class Playground(ArtifactPlayground):
             "computer.lan", token, worker_type=worker_type
         )
 
-        worker.set_dynamic_metadata(
-            {
-                "system:cpu_cores": 4,
-                "system:worker_type": worker_type,
-                "sbuild:version": 1,
-                "sbuild:chroots": "bullseye-amd64",
-            }
-        )
+        dynamic_metadata = {
+            "system:cpu_cores": 4,
+            "system:worker_type": worker_type,
+            "sbuild:version": 1,
+            "sbuild:chroots": "bullseye-amd64",
+        }
+
+        if extra_dynamic_metadata:
+            dynamic_metadata.update(extra_dynamic_metadata)
+
+        worker.set_dynamic_metadata(dynamic_metadata)
 
         return worker
 

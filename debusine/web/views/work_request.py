@@ -15,6 +15,7 @@ from typing import Any
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -247,6 +248,48 @@ class WorkRequestListView(
             return get_object_or_404(Workspace, name=workspace_name)
         return None
 
+    @staticmethod
+    def _filter_by_architecture(
+        work_requests: QuerySet[WorkRequest], architecture: str
+    ) -> QuerySet[WorkRequest]:
+        pending_without_host_architecture = work_requests.filter(
+            task_data__host_architecture__isnull=True
+        )
+
+        # TODO when WorkRequests have tags: have a host_architecture
+        # tag and filter in the database. This will allow:
+        # -simplify logic filtering (instead of using
+        # task_data__host_architecture and for the ones without this
+        # instantiating the Task
+        # -more efficient (done in the DB) so we can filter per architecture
+        # for any status (currently it's limited for WorkRequests where
+        # status == PENDING to avoid instantiating too many tasks
+
+        # Work requests with task_data__host_architecture=arch_param
+        # (leave out work requests for which the architecture
+        # is defined elsewhere)
+        queryset = work_requests.filter(
+            task_data__host_architecture=architecture
+        )
+
+        # For work requests which task_data__host_architecture is
+        # not there: instantiate the work requests and use
+        # Task.host_architecture(), add to the query set
+        for work_request in pending_without_host_architecture:
+            try:
+                task = work_request.get_task()
+            except TaskConfigError:
+                # When the scheduler picks this work request: will
+                # mark it
+                continue
+
+            if task.host_architecture() == architecture:
+                queryset = queryset | WorkRequest.objects.filter(
+                    id=work_request.id
+                )
+
+        return queryset
+
     def get_queryset(self):
         """Filter work requests displayed by the workspace GET parameter."""
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
@@ -258,6 +301,42 @@ class WorkRequestListView(
             # Non-authenticated users can only list WorkRequests in
             # a public workspace
             queryset = queryset.filter(workspace__public=True)
+
+        arch_param = self.request.GET.get("arch")
+        status_param = self.request.GET.get("status")
+
+        status_mapping = {
+            "pending": WorkRequest.Statuses.PENDING,
+            "running": WorkRequest.Statuses.RUNNING,
+            "completed": WorkRequest.Statuses.COMPLETED,
+            "aborted": WorkRequest.Statuses.ABORTED,
+            "blocked": WorkRequest.Statuses.BLOCKED,
+        }
+
+        status_value = status_mapping.get(status_param)
+
+        if status_param is not None and status_value is None:
+            messages.warning(
+                self.request, 'Invalid "status" parameter, ignoring it'
+            )
+
+        if status_value:
+            queryset = queryset.filter(status=status_value)
+
+        if arch_param:
+            if status_value == WorkRequest.Statuses.PENDING:
+                # Filtering by architecture is only allowed for PENDING
+                # Work Requests. Filtering by architecture, currently,
+                # requires instantiating the Task and calling
+                # host_architecture()
+                queryset = self._filter_by_architecture(queryset, arch_param)
+            else:
+                messages.warning(
+                    self.request,
+                    'Filter by architecture is only supported when '
+                    'also filtering by "status=pending", ignoring architecture'
+                    'filtering',
+                )
 
         return queryset
 

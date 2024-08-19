@@ -15,7 +15,9 @@ from types import GeneratorType
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
+from django.contrib.messages.storage.base import Message
 from django.core.exceptions import ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
 from django.urls import reverse
@@ -39,6 +41,9 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockLog,
 )
 from debusine.tasks import Lintian
+from debusine.tasks.tests.test_simplesystemimagebuild import (
+    SimpleSystemImageBuildTests,
+)
 from debusine.test.django import TestCase
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
@@ -767,6 +772,160 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(response.context["order"], "id")
         self.assertEqual(response.context["asc"], "0")
+
+    def test_filter_by_status(self):
+        """Test get_queryset() with status=XX returns expected WorkRequests."""
+        work_requests = {
+            "pending": self.playground.create_work_request(
+                status=WorkRequest.Statuses.PENDING,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "running": self.playground.create_work_request(
+                status=WorkRequest.Statuses.RUNNING,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "completed": self.playground.create_work_request(
+                status=WorkRequest.Statuses.COMPLETED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "aborted": self.playground.create_work_request(
+                status=WorkRequest.Statuses.ABORTED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "blocked": self.playground.create_work_request(
+                status=WorkRequest.Statuses.BLOCKED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+        }
+
+        for work_request_status, work_request in work_requests.items():
+            with self.subTest(work_request_status):
+                response = self.client.get(
+                    reverse("work-requests:list")
+                    + f"?status={work_request_status}"
+                )
+                self.assertQuerysetEqual(
+                    response.context_data["work_request_list"], [work_request]
+                )
+
+    def test_filter_by_architecture_invalid_status(self):
+        """
+        Test get_queryset() with invalid status returns all work requests.
+
+        It also adds a Message to the page.
+        """
+        work_request = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=invalid"
+        )
+
+        self.assertEqual(
+            list(response.context["messages"]),
+            [
+                Message(
+                    messages_constants.WARNING,
+                    'Invalid "status" parameter, ignoring it',
+                    extra_tags="",
+                )
+            ],
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"], [work_request]
+        )
+
+    def test_get_queryset_filter_by_architecture_wrong_status(self):
+        """Test get_queryset() filters by architecture only for pending."""
+        work_request = self.playground.create_work_request(
+            status=WorkRequest.Statuses.RUNNING,
+            task_name="noop",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=running&arch=amd64"
+        )
+
+        self.assertEqual(
+            list(response.context["messages"]),
+            [
+                Message(
+                    messages_constants.WARNING,
+                    'Filter by architecture is only supported when '
+                    'also filtering by "status=pending", ignoring architecture'
+                    'filtering',
+                    extra_tags="",
+                )
+            ],
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"], [work_request]
+        )
+
+    def test_filter_by_architecture(self):
+        """Test filtering by architecture."""
+        # Create two amd64 work requests
+        work_request_amd64_1 = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+            task_data={"host_architecture": "amd64"},
+        )
+        work_request_amd64_2 = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="simplesystemimagebuild",
+            workspace=self.public_workspace,
+            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+        )
+        # Assert architecture is as expected
+        self.assertEqual(
+            work_request_amd64_2.get_task().host_architecture(), "amd64"
+        )
+
+        # Create two i386 work requests
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+            task_data={"host_architecture": "i386"},
+        )
+
+        task_data_i386 = SimpleSystemImageBuildTests.SAMPLE_TASK_DATA.copy()
+        task_data_i386["bootstrap_options"]["architecture"] = "i386"
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="simplesystemimagebuild",
+            workspace=self.public_workspace,
+            task_data=task_data_i386,
+        )
+
+        # Create a work request for which "WorkRequest.get_task()" raise
+        # TaskConfigError.
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="sbuild",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=pending&arch=amd64"
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"],
+            [work_request_amd64_2, work_request_amd64_1],
+        )
 
 
 class WorkRequestCreateViewTests(TestCase):

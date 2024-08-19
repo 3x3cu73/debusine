@@ -11,6 +11,8 @@
 
 import json
 import logging
+from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import (
     Any,
@@ -26,6 +28,7 @@ from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
 from django.db.models import (
+    Count,
     F,
     JSONField,
     Q,
@@ -137,6 +140,14 @@ class _WorkRequestStatuses(models.TextChoices):
     COMPLETED = "completed", "Completed"
     ABORTED = "aborted", "Aborted"
     BLOCKED = "blocked", "Blocked"
+
+
+@dataclass
+class WorkersPendingWorkRequests:
+    """Number of workers and pending work requests."""
+
+    workers: int = 0
+    work_requests_pending: int = 0
 
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
@@ -351,6 +362,114 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 )
             )
         )
+
+    @classmethod
+    def get_architecture_status(cls) -> dict[str, WorkersPendingWorkRequests]:
+        """
+        Count number of work requests and workers per architecture.
+
+        :return: dictionary with the architectures and number of work requests
+          and workers
+        """
+        result = {}
+
+        workers_per_arch = cls._count_workers_per_architecture()
+
+        # Add architectures with pending work requests
+        for (
+            arch,
+            pending_work_requests,
+        ) in cls._count_pending_work_requests_per_architecture().items():
+            result[arch] = WorkersPendingWorkRequests(
+                workers=workers_per_arch.get(arch, 0),
+                work_requests_pending=pending_work_requests,
+            )
+
+        # Add architectures with online workers, and no pending
+        # work requests (those with pending work requests were already added)
+        listed_archs = result.keys()
+        available_archs = workers_per_arch.keys()
+
+        for arch in available_archs - listed_archs:
+            result[arch] = WorkersPendingWorkRequests(
+                workers=workers_per_arch[arch], work_requests_pending=0
+            )
+
+        return result
+
+    @staticmethod
+    def _count_pending_work_requests_per_architecture() -> dict[str, int]:
+        """Return summary of pending work requests per architecture."""
+        pending_work_requests = (
+            WorkRequest.objects.pending()
+            .filter(task_data__host_architecture__isnull=False)
+            .values("task_data__host_architecture")
+            .annotate(count=Count("id"))
+            .order_by()
+        )
+
+        result: defaultdict[str, int] = defaultdict(int)
+
+        # Add architectures with pending work requests if their
+        # "task_data" contains "host_architecture"
+
+        # TODO: count work requests per architecture using WorkRequest tags
+        # (when tags are implemented in Debusine) instead of using
+        # task_data__host_architecture or instantiating Tasks and calling
+        # host_architecture() method
+
+        for pending_host_architecture in pending_work_requests:
+            result[
+                pending_host_architecture["task_data__host_architecture"]
+            ] = pending_host_architecture["count"]
+
+        # Add architectures with pending work requests if their
+        # "task_data" does not contain "host_architecture".
+        pending_work_requests_no_host_architecture = (
+            WorkRequest.objects.pending()
+            .filter(task_data__host_architecture__isnull=True)
+            .order_by()
+        )
+
+        for (
+            pending_no_host_architecture
+        ) in pending_work_requests_no_host_architecture:
+            try:
+                task = pending_no_host_architecture.get_task()
+            except TaskConfigError:
+                # When the scheduler picks this work request: will mark it
+                # as aborted
+                continue
+
+            host_architecture = task.host_architecture()
+
+            if host_architecture is None:
+                continue
+
+            result[host_architecture] += 1
+
+        return dict(result)
+
+    @staticmethod
+    def _count_workers_per_architecture() -> dict[str, int]:
+        """
+        Return number of connected workers per architecture.
+
+        The same worker might be able to execute tasks for multiple
+        architectures.
+        """
+        from debusine.db.models.workers import Worker
+
+        result: defaultdict[str, int] = defaultdict(int)
+
+        for worker in Worker.objects.filter(token__enabled=True):
+            for arch in worker.metadata().get("system:architectures", []):
+                if worker.connected():
+                    result[arch] += 1
+                else:
+                    result.setdefault(arch, 0)
+
+        return dict(result)
 
 
 class WorkRequest(models.Model):
