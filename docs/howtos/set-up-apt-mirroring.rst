@@ -20,7 +20,7 @@ it will be stored in.
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin create_collection \
-      bookworm debian:suite
+      bookworm debian:suite </dev/null
 
 If you want to run a private mirror, you can use the ``--workspace`` option
 to create the collection in your own workspace.  However, for public
