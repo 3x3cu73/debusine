@@ -74,6 +74,21 @@ class TaskDatabase(TaskDatabaseInterface):
             )
         ]
 
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single collection using :ref:`lookup-single`."""
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection.id
+
 
 def _possible_to_schedule_for_worker(worker):
     if worker.is_busy():

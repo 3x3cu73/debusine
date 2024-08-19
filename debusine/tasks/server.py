@@ -40,3 +40,11 @@ class TaskDatabaseInterface(ABC):
         default_category: CollectionCategory | None = None,
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
+
+    @abstractmethod
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single collection using :ref:`lookup-single`."""

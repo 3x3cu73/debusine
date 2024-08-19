@@ -86,6 +86,14 @@ class FakeTaskDatabase(TaskDatabaseInterface):
             return []
         return self.multiple_lookups[(lookup, default_category)]
 
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> int:
+        """Pretend to look up a single collection."""
+        return self.single_lookups[(lookup, default_category)]
+
 
 class TaskHelperMixin(Generic[TaskClass]):
     """Helper mixin for Task tests."""

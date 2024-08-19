@@ -18,7 +18,13 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BackendType, BaseTaskData, SbuildInput
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    BaseTaskData,
+    LookupSingle,
+    SbuildInput,
+)
 
 
 class BaseWorkflowData(BaseTaskData):
@@ -93,6 +99,14 @@ class SbuildWorkflowData(BaseWorkflowData):
         unique_items=True,
     )
     environment_variant: str | None = None
+    build_logs_collection: LookupSingle | None = None
+
+
+class SbuildWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Sbuild workflow."""
+
+    input_source_artifact_id: int
+    build_logs_collection_id: int | None = None
 
 
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):

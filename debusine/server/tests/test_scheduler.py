@@ -216,6 +216,35 @@ class TaskDatabaseTests(TestCase):
                 LookupMultiple.parse_obj({"collection": "debian"})
             )
 
+    def test_lookup_single_collection(self) -> None:
+        """Look up a single collection."""
+        workspace = self.create_workspace(name="test")
+        work_request = self.create_work_request(
+            task_name="noop", workspace=workspace
+        )
+        collection = self.create_collection(
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
+        )
+        task_db = TaskDatabase(work_request)
+
+        self.assertEqual(
+            task_db.lookup_single_collection("debian@debian:environments"),
+            collection.id,
+        )
+        self.assertEqual(
+            task_db.lookup_single_collection(
+                "debian",
+                default_category=CollectionCategory.ENVIRONMENTS,
+            ),
+            collection.id,
+        )
+        with self.assertRaisesRegex(
+            LookupError,
+            "'debian' does not specify a category and the context does not "
+            "supply a default",
+        ):
+            task_db.lookup_single_collection("debian")
+
 
 class SchedulerTests(HelperMixin, TestCase):
     """Test schedule() function."""
