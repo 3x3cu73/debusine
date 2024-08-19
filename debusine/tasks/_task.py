@@ -336,6 +336,15 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return metadata
 
+    def host_architecture(self) -> str | None:
+        """
+        Return host_architecture.
+
+        Tasks where host_architecture is not determined by
+        self.data.host_architecture should re-implement this method.
+        """
+        return getattr(self.data, "host_architecture", None)
+
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
         Check if the specified worker can run the task.
@@ -379,7 +388,8 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             return False
 
         # Some tasks might not have "host_architecture"
-        task_architecture = getattr(self.data, "host_architecture", None)
+        task_architecture = self.host_architecture()
+
         if (
             task_architecture is not None
             and task_architecture

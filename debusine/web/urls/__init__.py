@@ -9,6 +9,8 @@
 """Django pages URL's for Debusine."""
 from django.urls import include, path
 
+from debusine.web.views.task_status import TaskStatusView
+
 urlpatterns = [
     path("", include("debusine.web.urls.homepage", namespace="homepage")),
     path(
@@ -40,5 +42,10 @@ urlpatterns = [
             "debusine.web.urls.user",
             namespace="user",
         ),
+    ),
+    path(
+        "task-status/",
+        TaskStatusView.as_view(),
+        name="task-status",
     ),
 ]
