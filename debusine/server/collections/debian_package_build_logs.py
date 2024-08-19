@@ -19,7 +19,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Artifact, CollectionItem, User
+from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -108,7 +108,6 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         artifact_data = artifact.data
 
         work_request_id = variables["work_request_id"]
-        worker = variables.get("worker")
         vendor = variables["vendor"]
         codename = variables["codename"]
         architecture = variables["architecture"]
@@ -129,8 +128,9 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
             "srcpkg_name": srcpkg_name,
             "srcpkg_version": srcpkg_version,
         }
-        if worker is not None:
-            data["worker"] = worker
+        work_request = WorkRequest.objects.get(id=work_request_id)
+        if work_request.worker is not None:
+            data["worker"] = work_request.worker.name
 
         name_elements = [
             vendor,

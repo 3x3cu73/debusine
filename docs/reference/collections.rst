@@ -453,8 +453,8 @@ computed from the supplied variables.
 * Per-item data:
 
   * ``work_request_id``: ID of the work request for this build
-  * ``worker`` (optional): name of the worker that the work request is
-    assigned to
+  * ``worker`` (optional, inferred from work request when adding item): name
+    of the worker that the work request is assigned to
   * ``vendor``: name of the distribution vendor that this package was built
     for
   * ``codename``: codename of the distribution version that this package was

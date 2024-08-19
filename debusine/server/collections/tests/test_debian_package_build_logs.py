@@ -185,6 +185,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises an error for duplicate names."""
+        work_request = self.create_work_request()
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -194,7 +195,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             data={"source": "hello", "version": "1.0-1"},
         )
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
@@ -215,12 +216,13 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         This isn't very useful in practice, but it allows its interface to
         be more like `do_add_bare_data`.
         """
+        work_request = self.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
         )
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
@@ -232,15 +234,19 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             artifact, user=self.user, variables=data
         )
 
-        self.assertEqual(item.name, "debian_bookworm_amd64_hello-2_1.0-2_1")
+        self.assertEqual(
+            item.name, f"debian_bookworm_amd64_hello-2_1.0-2_{work_request.id}"
+        )
         self.assertEqual(item.data, data)
 
     def test_do_add_artifact_different_work_request_ids(self) -> None:
         """Adding artifacts with different work request IDs is OK."""
+        work_request_1 = self.create_work_request()
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
         )
+        work_request_2 = self.create_work_request()
         artifact_2, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -255,23 +261,27 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             self.manager.add_artifact(
                 artifact_1,
                 user=self.user,
-                variables={**data, "work_request_id": work_request_id},
+                variables={**data, "work_request_id": work_request.id},
             )
-            for artifact, work_request_id in ((artifact_1, 1), (artifact_2, 2))
+            for artifact, work_request in (
+                (artifact_1, work_request_1),
+                (artifact_2, work_request_2),
+            )
         ]
 
         self.assertEqual(
             [item.name for item in items],
             [
-                "debian_bookworm_amd64_hello_1.0-1_1",
-                "debian_bookworm_amd64_hello_1.0-1_2",
+                f"debian_bookworm_amd64_hello_1.0-1_{work_request_1.id}",
+                f"debian_bookworm_amd64_hello_1.0-1_{work_request_2.id}",
             ],
         )
 
     def test_do_add_artifact_replace_bare_data(self) -> None:
         """`do_add_artifact` can replace an existing bare data item."""
+        work_request = self.create_work_request()
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
@@ -291,18 +301,27 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         )
 
         item_old.refresh_from_db()
-        self.assertEqual(item_old.name, "debian_bookworm_amd64_hello_1.0-1_1")
+        self.assertEqual(
+            item_old.name,
+            f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+        )
         self.assertEqual(item_old.child_type, CollectionItem.Types.BARE)
         self.assertEqual(item_old.data, data)
         self.assertEqual(item_old.removed_by_user, self.user)
         self.assertIsNotNone(item_old.removed_at)
-        self.assertEqual(item_new.name, "debian_bookworm_amd64_hello_1.0-1_1")
+        self.assertEqual(
+            item_new.name,
+            f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+        )
         self.assertEqual(item_new.artifact, artifact_new)
         self.assertEqual(item_new.data, data)
         self.assertIsNone(item_new.removed_at)
 
     def test_do_add_artifact_replace_artifact(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
+        worker_1 = self.playground.create_worker()
+        worker_2 = self.playground.create_worker()
+        work_request = self.create_work_request(worker=worker_1)
         artifact_old, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -310,7 +329,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
@@ -318,36 +337,42 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         item_old = self.manager.add_artifact(
-            artifact_old,
-            user=self.user,
-            variables={**data, "worker": "worker-1"},
+            artifact_old, user=self.user, variables=data
         )
 
+        work_request.assign_worker(worker_2)
         item_new = self.manager.add_artifact(
             artifact_new,
             user=self.user,
-            variables={**data, "worker": "worker-2"},
+            variables=data,
             replace=True,
         )
 
         item_old.refresh_from_db()
-        self.assertEqual(item_old.name, "debian_bookworm_amd64_hello_1.0-1_1")
+        self.assertEqual(
+            item_old.name,
+            f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+        )
         self.assertEqual(item_old.artifact, artifact_old)
-        self.assertEqual(item_old.data, {**data, "worker": "worker-1"})
+        self.assertEqual(item_old.data, {**data, "worker": worker_1.name})
         self.assertEqual(item_old.removed_by_user, self.user)
         self.assertIsNotNone(item_old.removed_at)
-        self.assertEqual(item_new.name, "debian_bookworm_amd64_hello_1.0-1_1")
+        self.assertEqual(
+            item_new.name,
+            f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}",
+        )
         self.assertEqual(item_new.artifact, artifact_new)
-        self.assertEqual(item_new.data, {**data, "worker": "worker-2"})
+        self.assertEqual(item_new.data, {**data, "worker": worker_2.name})
         self.assertIsNone(item_new.removed_at)
 
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
+        work_request = self.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
@@ -362,17 +387,20 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             replace=True,
         )
 
-        self.assertEqual(item.name, "debian_bookworm_amd64_hello_1.0-1_1")
+        self.assertEqual(
+            item.name, f"debian_bookworm_amd64_hello_1.0-1_{work_request.id}"
+        )
         self.assertEqual(item.artifact, artifact)
         self.assertEqual(item.data, data)
 
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the item."""
+        work_request = self.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
         data = {
-            "work_request_id": 1,
+            "work_request_id": work_request.id,
             "vendor": "debian",
             "codename": "bookworm",
             "architecture": "amd64",
