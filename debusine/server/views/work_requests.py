@@ -13,6 +13,7 @@ import itertools
 import logging
 from typing import Any
 
+from django.db import transaction
 from django.http import Http404
 from django.http.response import HttpResponseBase
 
@@ -30,6 +31,7 @@ from debusine.db.models import (
     WorkRequest,
 )
 from debusine.db.models.work_requests import CannotRetry, CannotUnblock
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkRequestUnblockSerializer,
@@ -171,7 +173,20 @@ class WorkRequestView(
                 f"Registered task names: {valid_task_names}",
             )
 
-        w = work_request_deserialized.save(task_type=task_type)
+        with transaction.atomic():
+            # Return an error if compute_dynamic_data() raise an exception
+            # (otherwise it happens during the scheduler() and the user
+            # doesn't know why)
+            w = work_request_deserialized.save(task_type=task_type)
+
+            try:
+                w.get_task().compute_dynamic_data(TaskDatabase(w))
+            except Exception as exc:
+                transaction.set_rollback(True)
+                return ProblemResponse(
+                    "Cannot create work request: error computing dynamic data",
+                    detail=f"Task data: {w.task_data} Error: {exc}",
+                )
 
         w.refresh_from_db()
 

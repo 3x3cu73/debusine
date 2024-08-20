@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
-
 from base64 import b64encode
 from datetime import datetime
 from datetime import timezone as tz
@@ -26,12 +25,11 @@ from django.utils.http import urlencode
 from rest_framework import status
 
 from debusine.db.models import (
+    Artifact,
     DEFAULT_WORKSPACE_NAME,
-    FileStore,
     Token,
     WorkRequest,
     Worker,
-    Workspace,
 )
 from debusine.server.serializers import (
     WorkRequestSerializer,
@@ -180,18 +178,32 @@ class WorkRequestTestCase(TestCase):
             },
         )
 
+    def assert_response_work_request_id_exists(self, response):
+        """Assert that there is a WorkRequest with id == response["id"]."""
+        work_request_id = response.json()["id"]
+        self.assertTrue(WorkRequest.objects.filter(id=work_request_id).exists())
+
 
 class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
+    artifact: Artifact
+
     def setUp(self):
         """Set up common data."""
+        super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
             "worker-01", self.create_token_enabled()
         )
 
         # This token would be used by a debusine client using the API
         self.token = self.create_token_enabled(with_user=True)
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.artifact, _ = cls.playground.create_artifact()
 
     def create_test_work_request(self):
         """Create a work request for testing."""
@@ -301,18 +313,26 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def verify_post_success(self, *, workspace_name: str | None):
+    def verify_post_success(
+        self,
+        *,
+        workspace_name: str | None = None,
+        input_artifact_id: int | None = None,
+    ):
         """Client POST a WorkRequest and verifies it gets created."""
         work_request_serialized = {
             'task_name': 'sbuild',
-            'task_data': {'foo': 'bar'},
+            'task_data': {
+                'input': {
+                    'source_artifact': input_artifact_id or self.artifact.id
+                },
+                'host_architecture': 'amd64',
+                'backend': 'schroot',
+                'distribution': 'bookworm',
+            },
         }
 
         if workspace_name is not None:
-            Workspace.objects.create(
-                name=workspace_name, default_file_store=FileStore.default()
-            )
-
             work_request_serialized['workspace'] = workspace_name
 
         with (
@@ -339,22 +359,30 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.json()["workspace"], expected_workspace_name)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assert_response_work_request_id_exists(response)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self):
         """Client POST a WorkRequest with a specific workspace."""
-        self.verify_post_success(workspace_name="Testing")
+        workspace = self.playground.create_workspace()
+        workspace.name = "Testing"
+        workspace.save()
+
+        artifact, _ = self.playground.create_artifact(workspace=workspace)
+        self.verify_post_success(
+            workspace_name=workspace.name, input_artifact_id=artifact.id
+        )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default(self):
         """Client POST a WorkRequest without specifying a workspace."""
-        self.verify_post_success(workspace_name=None)
+        self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default_superuser(self):
         """Client POST a WorkRequest without specifying a workspace."""
         self.token = self.create_superuser_token()
-        self.verify_post_success(workspace_name=None)
+        self.verify_post_success()
 
     def test_post_task_name_invalid(self):
         """Client POST a WorkRequest its task_name is invalid."""
@@ -362,7 +390,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -376,7 +405,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -390,11 +420,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         work_request_serialized = {
             'task_name': 'servernoop',
-            'task_data': {'foo': 'bar'},
+            'task_data': {},
         }
         response = self.post_work_requests(work_request_serialized, token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assert_response_work_request_id_exists(response)
 
     def test_post_work_request_too_many_fields(self):
         """Post request with too many fields: returns HTTP 400 and error."""
@@ -405,7 +436,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Cannot deserialize work request")
+        with AssertWorkRequestCountUnchanged(self):
+            self.assertResponseProblem(
+                response, "Cannot deserialize work request"
+            )
+
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
     def test_post_work_request_invalid_channel(self):
@@ -419,7 +454,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ]
             },
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
@@ -431,7 +467,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_invalid": []},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(response, "Cannot deserialize work request")
         self.assertIn(
@@ -444,11 +481,36 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_failure": [{"channel": "my-changes"}]},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(response, "Cannot deserialize work request")
         self.assertIn(
             "Invalid event_reactions", str(response.json()["validation_errors"])
+        )
+
+    def test_post_work_request_compute_dynamic_data_raise_exception(self):
+        """
+        Post request with data which compute_dynamic_data_raise exception.
+
+        Returns HTTP 400 and error.
+        """
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "task_data": {
+                "build_components": ["any", "all"],
+                "host_architecture": "amd64",
+                "input": {"source_artifact": 536},
+                "environment": "NON-EXISTING/match:codename=trixie",
+            },
+        }
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error computing dynamic data",
+            detail_pattern="^Task data: .*Error: .*",
         )
 
     def test_post_work_request_disallowed_action(self):
@@ -465,7 +527,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ]
             },
         }
-        response = self.post_work_requests(work_request_serialized)
+        with AssertWorkRequestCountUnchanged(self):
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -1078,3 +1141,22 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         )
         assert isinstance(response, HttpResponse)
         self.check_response_for_work_request(response, retried_work_request)
+
+
+class AssertWorkRequestCountUnchanged:
+    """Context manager to ensure count of WorkRequests is unchanged."""
+
+    def __init__(self, testcase):
+        """Initialize with the test case instance."""
+        self.testcase = testcase
+
+    def __enter__(self):
+        """Store the initial count of WorkRequest objects."""
+        self.initial_count = WorkRequest.objects.all().count()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):  # noqa: U100
+        """Assert that the WorkRequest count is unchanged."""
+        self.testcase.assertEqual(
+            WorkRequest.objects.all().count(), self.initial_count
+        )
