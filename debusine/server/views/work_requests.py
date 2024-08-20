@@ -89,6 +89,7 @@ class WorkRequestView(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         """Create a new work request."""
         data = request.data.copy()
@@ -173,20 +174,19 @@ class WorkRequestView(
                 f"Registered task names: {valid_task_names}",
             )
 
-        with transaction.atomic():
-            # Return an error if compute_dynamic_data() raise an exception
-            # (otherwise it happens during the scheduler() and the user
-            # doesn't know why)
-            w = work_request_deserialized.save(task_type=task_type)
+        # Return an error if compute_dynamic_data() raise an exception
+        # (otherwise it happens during the scheduler() and the user
+        # doesn't know why)
+        w = work_request_deserialized.save(task_type=task_type)
 
-            try:
-                w.get_task().compute_dynamic_data(TaskDatabase(w))
-            except Exception as exc:
-                transaction.set_rollback(True)
-                return ProblemResponse(
-                    "Cannot create work request: error computing dynamic data",
-                    detail=f"Task data: {w.task_data} Error: {exc}",
-                )
+        try:
+            w.get_task().compute_dynamic_data(TaskDatabase(w))
+        except Exception as exc:
+            transaction.set_rollback(True)
+            return ProblemResponse(
+                "Cannot create work request: error computing dynamic data",
+                detail=f"Task data: {w.task_data} Error: {exc}",
+            )
 
         w.refresh_from_db()
 
