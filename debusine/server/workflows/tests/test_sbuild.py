@@ -472,46 +472,44 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 ),
             },
         )
-        self.assertEqual(
-            child.event_reactions_json,
-            {
-                "on_creation": [
-                    {
-                        "action": "update-collection-with-data",
-                        "collection": build_logs.id,
-                        "category": BareDataCategory.PACKAGE_BUILD_LOG,
-                        "name_template": None,
-                        "data": {
-                            "work_request_id": child.id,
-                            "vendor": "debian",
-                            "codename": "bookworm",
-                            "architecture": "amd64",
-                            "srcpkg_name": "hello",
-                            "srcpkg_version": "1.0",
-                        },
-                    }
-                ],
-                "on_unblock": [],
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "collection": build_logs.id,
-                        "name_template": None,
-                        "variables": {
-                            "work_request_id": child.id,
-                            "vendor": "debian",
-                            "codename": "bookworm",
-                            "architecture": "amd64",
-                            "srcpkg_name": "hello",
-                            "srcpkg_version": "1.0",
-                        },
-                        "artifact_filters": {
-                            "category": ArtifactCategory.PACKAGE_BUILD_LOG
-                        },
-                    }
-                ],
-                "on_failure": [],
-            },
+        self.assert_work_request_event_reactions(
+            child,
+            on_creation=[
+                {
+                    "action": "update-collection-with-data",
+                    "collection": build_logs.id,
+                    "category": BareDataCategory.PACKAGE_BUILD_LOG,
+                    "name_template": None,
+                    "data": {
+                        "work_request_id": child.id,
+                        "vendor": "debian",
+                        "codename": "bookworm",
+                        "architecture": "amd64",
+                        "srcpkg_name": "hello",
+                        "srcpkg_version": "1.0",
+                    },
+                }
+            ],
+            on_unblock=[],
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection": build_logs.id,
+                    "name_template": None,
+                    "variables": {
+                        "work_request_id": child.id,
+                        "vendor": "debian",
+                        "codename": "bookworm",
+                        "architecture": "amd64",
+                        "srcpkg_name": "hello",
+                        "srcpkg_version": "1.0",
+                    },
+                    "artifact_filters": {
+                        "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                    },
+                }
+            ],
+            on_failure=[],
         )
         self.assertQuerysetEqual(child.dependencies.all(), [])
         self.assertEqual(

@@ -141,14 +141,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "group": "bookworm",
             },
         )
-        self.assertEqual(
-            children[0].event_reactions_json,
-            {
-                "on_creation": [],
-                "on_unblock": [],
-                "on_failure": [],
-                "on_success": expected_bookworm_reactions,
-            },
+        self.assert_work_request_event_reactions(
+            children[0], on_success=expected_bookworm_reactions
         )
 
         expected_trixie_task_data = {
@@ -209,14 +203,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "group": "trixie [autopkgtest,sbuild]",
             },
         )
-        self.assertEqual(
-            children[1].event_reactions_json,
-            {
-                "on_creation": [],
-                "on_unblock": [],
-                "on_failure": [],
-                "on_success": expected_trixie_reactions,
-            },
+        self.assert_work_request_event_reactions(
+            children[1], on_success=expected_trixie_reactions
         )
 
         self.assertEqual(children[2].status, WorkRequest.Statuses.PENDING)
@@ -241,14 +229,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 "group": "trixie [autopkgtest,sbuild]",
             },
         )
-        self.assertEqual(
-            children[2].event_reactions_json,
-            {
-                "on_creation": [],
-                "on_unblock": [],
-                "on_failure": [],
-                "on_success": expected_trixie_reactions,
-            },
+        self.assert_work_request_event_reactions(
+            children[2], on_success=expected_trixie_reactions
         )
 
         # populate() is idempotent.
