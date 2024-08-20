@@ -30,6 +30,7 @@ from debusine.db.models.work_requests import (
     CannotUnblock,
     InternalTaskError,
 )
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError
@@ -384,6 +385,20 @@ class WorkRequestCreateView(
     def get_success_url(self):
         """Redirect to work_requests:detail for the created WorkRequest."""
         return reverse("work_requests:detail", kwargs={"pk": self.object.id})
+
+    def form_valid(self, form):
+        """Validate the work request."""
+        self.object = form.save(commit=False)
+
+        try:
+            self.object.get_task().compute_dynamic_data(
+                TaskDatabase(self.object)
+            )
+        except Exception as exc:
+            form.add_error("task_data", f"Invalid task data: {exc}")
+            return self.form_invalid(form)
+
+        return super().form_valid(form)
 
 
 class WorkRequestRetryView(ValidatePermissionsMixin, View):
