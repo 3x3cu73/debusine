@@ -124,11 +124,16 @@ class IntegrationGenericTests(unittest.TestCase):
 
         self.connect_worker()
 
-        self.assert_create_work_request(
-            task_data='foo: bar',
-            expected_status="completed",
-            expected_result="error",
+        create_work_request_output = Client.execute_command(
+            "create-work-request", self.TASK_NAME, stdin="foo: bar"
         )
+
+        # Work Request is registered
+        self.assertEqual(create_work_request_output["result"], "failure")
+
+        # Specific "title" and "detail" are tested in the unit tests
+        self.assertIn("title", create_work_request_output["error"])
+        self.assertIn("detail", create_work_request_output["error"])
 
     def test_create_work_request_valid(self):
         """Create a valid work request."""
