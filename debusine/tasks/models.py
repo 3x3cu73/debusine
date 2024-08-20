@@ -376,7 +376,7 @@ class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
     )
     collection: LookupSingle
     name_template: str | None = None
-    variables: dict[str, str] | None = None
+    variables: dict[str, Any] | None = None
     artifact_filters: dict[str, Any]
 
 
@@ -389,7 +389,7 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     collection: LookupSingle
     category: BareDataCategory
     name_template: str | None = None
-    data: dict[str, str] | None = None
+    data: dict[str, Any] | None = None
 
 
 EventReaction = Annotated[

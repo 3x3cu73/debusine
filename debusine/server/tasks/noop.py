@@ -11,9 +11,10 @@
 
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import ServerNoopData
+from debusine.tasks.models import BaseDynamicTaskData
 
 
-class ServerNoop(BaseServerTask[ServerNoopData]):
+class ServerNoop(BaseServerTask[ServerNoopData, BaseDynamicTaskData]):
     """Task that runs on server-side Celery workers and returns a boolean."""
 
     TASK_VERSION = 1

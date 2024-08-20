@@ -22,6 +22,7 @@ from debusine.server.workflows.models import (
 from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
+    BaseDynamicTaskData,
     BaseTaskData,
     EventReactions,
     MmDebstrapData,
@@ -59,7 +60,9 @@ class ExistingChild:
     action_variables: tuple[ActionVariables, ...]
 
 
-class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
+class UpdateEnvironmentsWorkflow(
+    Workflow[UpdateEnvironmentsWorkflowData, BaseDynamicTaskData]
+):
     """Build tarballs/images and add them to an environments collection."""
 
     TASK_NAME = "update_environments"

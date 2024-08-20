@@ -14,18 +14,30 @@ from typing import assert_never
 from debian.debian_support import DpkgArchTable
 
 from debusine.artifacts import SourcePackage
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     SbuildWorkflowData,
+    SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import BackendType, SbuildBuildComponent, SbuildData
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
+    BackendType,
+    SbuildBuildComponent,
+    SbuildData,
+)
+from debusine.tasks.server import TaskDatabaseInterface
 
 
-class SbuildWorkflow(Workflow[SbuildWorkflowData]):
+class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
     """Build a source package for all architectures of a target distribution."""
 
     TASK_NAME = "sbuild"
@@ -35,6 +47,24 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface
+    ) -> SbuildWorkflowDynamicData:
+        """Resolve lookups for this workflow."""
+        return SbuildWorkflowDynamicData(
+            input_source_artifact_id=task_database.lookup_single_artifact(
+                self.data.input.source_artifact
+            ),
+            build_logs_collection_id=(
+                None
+                if self.data.build_logs_collection is None
+                else task_database.lookup_single_collection(
+                    self.data.build_logs_collection,
+                    default_category=CollectionCategory.PACKAGE_BUILD_LOGS,
+                )
+            ),
+        )
 
     @cached_property
     def source_package(self) -> Artifact:
@@ -121,11 +151,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
     def _get_environment_lookup(self, architecture: str) -> str:
         """Build the environment lookup for building on architecture."""
         vendor, codename = self.data.target_distribution.split(":", 1)
+        host_architecture = self._get_host_architecture(architecture)
         envtype = self.environment_type
 
         lookup = (
             f"{vendor}/match:format={envtype}"
-            f":codename={codename}:architecture={architecture}"
+            f":codename={codename}:architecture={host_architecture}"
             f":backend={self.data.backend}"
         )
         if self.data.environment_variant:
@@ -187,7 +218,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
                 # Make sure we have environments for all architectures we need
                 for arch in self.architectures:
                     # Attempt to get the environment to validate its lookup
-                    self._get_environment(self._get_host_architecture(arch))
+                    self._get_environment(arch)
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
@@ -219,63 +250,85 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData]):
 
     def _populate_schroot(self, architectures: set[str]) -> None:
         """Create WorkRequests using the schroot backend."""
-        assert self.work_request is not None
-
         vendor, codename = self.data.target_distribution.split(":", 1)
-        backend = self.data.backend
-
         for architecture in sorted(architectures):
-            host_architecture = self._get_host_architecture(architecture)
-            task_data = SbuildData(
-                input=self.data.input,
-                host_architecture=host_architecture,
-                backend=backend,
-                distribution=codename,
-                build_components=[
-                    (
-                        SbuildBuildComponent.ALL
-                        if architecture == "all"
-                        else SbuildBuildComponent.ANY
-                    )
-                ],
-            )
-            self.work_request.create_child(
-                task_name="sbuild",
-                task_data=task_data.dict(),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Build {architecture}",
-                    step=f"build-{architecture}",
-                ),
-            )
+            self._populate_single(architecture, distribution=codename)
 
     def _populate_any(self, architectures: set[str]) -> None:
         """Create WorkRequests using non-schroot backends."""
-        assert self.work_request is not None
         for architecture in sorted(architectures):
-            host_architecture = self._get_host_architecture(architecture)
-            env = self._get_environment_lookup(host_architecture)
+            self._populate_single(
+                architecture,
+                environment=self._get_environment_lookup(architecture),
+            )
 
-            task_data = SbuildData(
-                input=self.data.input,
-                host_architecture=host_architecture,
-                environment=env,
-                backend=self.data.backend,
-                build_components=[
-                    (
-                        SbuildBuildComponent.ALL
-                        if architecture == "all"
-                        else SbuildBuildComponent.ANY
-                    )
-                ],
+    def _populate_single(
+        self,
+        architecture: str,
+        *,
+        environment: str | None = None,
+        distribution: str | None = None,
+    ):
+        """Create a single sbuild WorkRequest."""
+        assert self.work_request is not None
+        assert self.dynamic_data is not None
+        host_architecture = self._get_host_architecture(architecture)
+        task_data = SbuildData(
+            input=self.data.input,
+            host_architecture=host_architecture,
+            environment=environment,
+            backend=self.data.backend,
+            distribution=distribution,
+            build_components=[
+                (
+                    SbuildBuildComponent.ALL
+                    if architecture == "all"
+                    else SbuildBuildComponent.ANY
+                )
+            ],
+        )
+        wr = self.work_request.create_child(
+            task_name="sbuild",
+            task_data=task_data.dict(),
+            workflow_data=WorkRequestWorkflowData(
+                display_name=f"Build {architecture}",
+                step=f"build-{architecture}",
+            ),
+        )
+        if self.dynamic_data.build_logs_collection_id is not None:
+            vendor, codename = self.data.target_distribution.split(":", 1)
+            source_package_data = SourcePackage.create_data(
+                Artifact.objects.get(
+                    id=self.dynamic_data.input_source_artifact_id
+                ).data
             )
-            self.work_request.create_child(
-                task_name="sbuild",
-                task_data=task_data.dict(),
-                workflow_data=WorkRequestWorkflowData(
-                    display_name=f"Build {architecture}",
-                    step=f"build-{architecture}",
-                ),
+            variables = {
+                "work_request_id": wr.id,
+                "vendor": vendor,
+                "codename": codename,
+                "architecture": host_architecture,
+                "srcpkg_name": source_package_data.name,
+                "srcpkg_version": source_package_data.version,
+            }
+            event_reactions = wr.event_reactions
+            event_reactions.on_creation.append(
+                ActionUpdateCollectionWithData(
+                    collection=self.dynamic_data.build_logs_collection_id,
+                    category=BareDataCategory.PACKAGE_BUILD_LOG,
+                    data=variables,
+                )
             )
+            event_reactions.on_success.append(
+                ActionUpdateCollectionWithArtifacts(
+                    collection=self.dynamic_data.build_logs_collection_id,
+                    variables=variables,
+                    artifact_filters={
+                        "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                    },
+                )
+            )
+            wr.event_reactions = event_reactions
+            wr.save()
 
     def get_label(self) -> str:
         """Return the task label."""

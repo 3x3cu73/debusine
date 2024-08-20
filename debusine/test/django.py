@@ -389,6 +389,38 @@ class TestCase(
             created_by_user=created_by_user,
         )
 
+    def assert_work_request_event_reactions(
+        self,
+        work_request: WorkRequest,
+        on_creation: list[dict[str, Any]] | None = None,
+        on_unblock: list[dict[str, Any]] | None = None,
+        on_success: list[dict[str, Any]] | None = None,
+        on_failure: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """
+        Assert that a work request has the given event reactions.
+
+        The order of the items in each list of event reactions does not
+        matter.  Leaving parameters unset or None is equivalent to passing
+        the empty list, meaning that they are required to be empty.
+        """
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_creation", []),
+            on_creation or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_unblock", []),
+            on_unblock or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_success", []),
+            on_success or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_failure", []),
+            on_failure or [],
+        )
+
 
 class ChannelsHelpersMixin:
     """
