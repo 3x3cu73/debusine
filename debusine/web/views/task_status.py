@@ -19,9 +19,9 @@ class TaskStatusView(TemplateView):
     template_name = "web/task_status.html"
 
     def get_context_data(self, *args, **kwargs):
-        """Return context_data with build_queue."""
+        """Return context_data with task_queue."""
         context = super().get_context_data(**kwargs)
 
-        context["build_queue"] = WorkRequest.objects.get_architecture_status()
+        context["task_queue"] = WorkRequest.objects.get_architecture_status()
 
         return context
