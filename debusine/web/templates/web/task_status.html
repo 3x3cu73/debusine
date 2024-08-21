@@ -12,7 +12,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for arch, status in task_queue.items %}
+                {% for arch, status in task_queue.items|dictsort:0 %}
                     <tr>
                         <td>
                             <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
