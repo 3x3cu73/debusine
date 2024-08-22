@@ -27,6 +27,8 @@ from lxml import html
 
 from rest_framework import status
 
+import yaml
+
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
     Artifact,
@@ -35,6 +37,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
@@ -962,9 +965,11 @@ class WorkRequestCreateViewTests(TestCase):
         """Post to "work_requests:create" to create a work request."""
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
+        source_artifact, _ = self.playground.create_artifact()
         name = "sbuild"
+
         task_data_yaml = textwrap.dedent(
-            """
+            f"""
         build_components:
         - any
         - all
@@ -972,7 +977,7 @@ class WorkRequestCreateViewTests(TestCase):
         distribution: stable
         host_architecture: amd64
         input:
-          source_artifact: 5
+          source_artifact: {source_artifact.id}
         """  # noqa: E501
         )
 
@@ -1056,6 +1061,58 @@ class WorkRequestCreateViewTests(TestCase):
             "Select a valid choice. servernoop is not one",
             response.content.decode(),
         )
+
+    def test_create_work_request_invalid_task_data(self):
+        """Test form invalid due to some_method raising a ValidationError."""
+        self.client.force_login(self.user)
+        workspace = Workspace.objects.earliest("id")
+        name = "sbuild"
+        source_artifact, _ = self.playground.create_artifact()
+
+        task_data_yaml = textwrap.dedent(
+            """
+            build_components:
+            - any
+            - all
+            host_architecture: amd64
+            input:
+                source_artifact: 536
+            environment: does-not-exist/match:codename=trixie:variant=sbuild
+            """
+        )
+
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        response = self.client.post(
+            reverse("work_requests:create"),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data": task_data_yaml,
+            },
+        )
+
+        # The work request is not created
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        # The form displays the error on the task_data field
+        self.assertContains(response, "Invalid task data")
+
+        # Get the error message
+        try:
+            work_request = WorkRequest.objects.create(
+                task_name=name,
+                workspace=workspace,
+                task_data=yaml.safe_load(task_data_yaml),
+                created_by=self.user,
+            )
+            work_request.get_task().compute_dynamic_data(
+                TaskDatabase(work_request)
+            )
+        except Exception as exc:
+            error_message = f"Invalid task data: {exc}"
+
+        self.assertFormError(response, "form", "task_data", error_message)
 
 
 class WorkRequestRetryViewTests(TestCase):

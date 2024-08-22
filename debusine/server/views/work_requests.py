@@ -177,6 +177,9 @@ class WorkRequestView(
         # Return an error if compute_dynamic_data() raise an exception
         # (otherwise it happens during the scheduler() and the user
         # doesn't know why)
+        #
+        # If more checks are added here: they might need to be added as well
+        # in the view WorkRequestCreateView.form_valid()
         w = work_request_deserialized.save(task_type=task_type)
 
         try:
