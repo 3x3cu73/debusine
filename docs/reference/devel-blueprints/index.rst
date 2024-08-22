@@ -7,7 +7,7 @@ Development blueprints
 .. toctree::
 
     debootstrap-task
-    acl
+    permissions
     workflows
     workflow-coordination
     ui-views
