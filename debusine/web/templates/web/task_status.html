@@ -2,7 +2,7 @@
 {% block title %}Task status{% endblock %}
 {% block content %}
     <h1>Task queue</h1>
-    {% if build_queue %}
+    {% if task_queue %}
         <table class="table table-sm" id="build-queue">
             <thead>
                 <tr>
@@ -12,7 +12,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for arch, status in build_queue.items %}
+                {% for arch, status in task_queue.items|dictsort:0 %}
                     <tr>
                         <td>
                             <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>

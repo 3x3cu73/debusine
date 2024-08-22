@@ -682,7 +682,7 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertEqual(actual, {})
 
-    def test_build_queue_per_arch_no_pending_work_requests(self):
+    def test_get_architecture_status_no_pending_work_requests(self):
         """
         get_architecture_status: no pending work requests.
 
@@ -696,13 +696,13 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertEqual(WorkRequest.objects.get_architecture_status(), {})
 
-    def test_build_queue_list_archs_without_work_requests_connected_workers(
+    def test_get_architecture_status_without_work_requests_connected_workers(
         self,
     ):
         """
         Architectures without work requests neither connected worker.
 
-        Those architectures are listed but without any workers.
+        Those architectures are listed with workers=0 work_requests_pending=0
         """
         self.playground.create_worker(
             extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}

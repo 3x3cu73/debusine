@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for task status view."""
+from django.template.loader import get_template
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
@@ -83,3 +84,18 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         # Two rows for two architectures: amd64 and i386
         self.assertEqual(len(table.tbody.tr), 2)
+
+    def test_task_queue_sorted_in_template(self):
+        """task_queue is sorted by architecture in the template."""
+        # Create an unsorted task_queue dictionary
+        task_queue = {
+            "i386": {"workers": 3, "work_requests_pending": 5},
+            "amd64": {"workers": 2, "work_requests_pending": 3},
+        }
+        template = get_template("web/task_status.html")
+        rendered_html = template.render({"task_queue": task_queue})
+
+        i386_index = rendered_html.find("i386")
+        amd64_index = rendered_html.find("amd64")
+
+        self.assertLess(amd64_index, i386_index)
