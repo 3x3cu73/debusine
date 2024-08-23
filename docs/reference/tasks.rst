@@ -548,6 +548,8 @@ f. ``debusine:work-request-debug-logs``: debusine-specific worker logs
    * relates-to: ``source_artifact``
 
 
+.. _task-piuparts:
+
 Piuparts task
 -------------
 
@@ -808,10 +810,11 @@ The ``task_data`` for this task may contain the following keys:
 
   * ``template_artifact`` (:ref:`lookup-single`, required): a
     ``debian:binary-package`` artifact containing a `template package
-    <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`
+    <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`_
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    ``debian:binary-package`` artifacts used to find the packages referred
-    to by the template's ``files.json``
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifacts used to find the packages referred to by the
+    template's ``files.json``
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact

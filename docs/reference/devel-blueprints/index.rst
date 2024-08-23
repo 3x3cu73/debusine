@@ -17,3 +17,4 @@ Development blueprints
     task-statistics
     build-instructions
     scoped-urls
+    debian-pipeline

@@ -31,6 +31,9 @@ This workflow takes a source package and creates sbuild work requests (see
 
 * ``task_data``:
 
+  * ``prefix`` (optional): prefix this string to the item names provided in
+    the internal collection
+
   * ``input`` (required): see :ref:`package-build-task`
   * ``target_distribution`` (required string): ``vendor:codename`` to specify
     the environment to use for building. It will be used to determine
@@ -52,6 +55,9 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``retry_delays`` (optional list): a list of delays to apply to each
     successive retry; each item is an integer suffixed with ``m`` for
     minutes, ``h`` for hours, ``d`` for days, or ``w`` for weeks.
+  * ``signing_template_names`` (dictionary, optional): mapping from
+    architecture to list of names of binary packages that should be used as
+    templates by the :ref:`task-extract-for-signing`
 
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field of
@@ -60,6 +66,10 @@ the source package. The architecture ``all`` packages are built in an ``amd64`` 
 The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
 distribution/environment, and that suite provides one.
+
+The workflow adds event reactions that cause the ``debian:upload`` artifact
+in the output for each architecture to be provided as
+``{prefix}build-{architecture}`` in the workflow's internal collection.
 
 If ``build_logs_collection`` exists, then the workflow adds
 :ref:`action-update-collection-with-data` and
@@ -72,6 +82,12 @@ If ``retry_delays`` is set, then the workflow adds a corresponding
 work requests it creates.  This provides a simplistic way to retry
 dependency-wait failures.  Note that this currently retries any failure, not
 just dependency-waits; this may change in future.
+
+If ``signing_template_names`` exists, then the workflow adds event reactions
+that cause the corresponding ``debian:binary-package`` artifacts in the
+output for each architecture to be provided as
+``{prefix}signing-template-{architecture}-{binary_package_name}`` in the
+workflow's internal collection.
 
 
 .. _workflow-update-environments:
