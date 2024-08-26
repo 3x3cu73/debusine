@@ -367,7 +367,7 @@ class Sbuild(
     ) -> DoseDistCheck | None:
         """Isolate and parse dose3 output in BD-Uninstallable scenario."""
         output = ''
-        with open(build_log_path) as f:
+        with open(build_log_path, errors='replace') as f:
             # find start of dose-debcheck output
             while (line := f.readline()) != '':
                 if line == '(I)Dose_applications: Solving...\n':
