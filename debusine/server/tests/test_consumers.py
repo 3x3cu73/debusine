@@ -33,6 +33,9 @@ from debusine.db.models import (
 )
 from debusine.server import consumers
 from debusine.server.consumers import WorkerConsumer
+from debusine.server.middlewares.token_last_seen_at import (
+    TokenLastSeenAtMiddlewareChannels,
+)
 from debusine.server.routing import websocket_urlpatterns
 from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
@@ -99,7 +102,9 @@ class WorkerConsumerMixin:
             headers.append((b'token', token_key.encode('utf-8')))
 
         communicator = WebsocketCommunicator(
-            consumers.WorkerConsumer.as_asgi(),
+            TokenLastSeenAtMiddlewareChannels(
+                consumers.WorkerConsumer.as_asgi()
+            ),
             'api/ws/1.0/worker/connect/',
             headers=headers,
         )
@@ -556,7 +561,9 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         query_params_formatted = urlencode(query_params)
 
         communicator = WebsocketCommunicator(
-            consumers.OnWorkRequestCompletedConsumer.as_asgi(),
+            TokenLastSeenAtMiddlewareChannels(
+                consumers.OnWorkRequestCompletedConsumer.as_asgi()
+            ),
             "api/ws/1.0/work-request/on-completed/?" + query_params_formatted,
             headers=headers,
         )

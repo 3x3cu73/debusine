@@ -150,11 +150,6 @@ class Worker(models.Model):
     )
     registered_at = models.DateTimeField()
     connected_at = models.DateTimeField(blank=True, null=True)
-    last_seen_at = models.DateTimeField(
-        blank=True,
-        null=True,
-        help_text="Last interaction between the worker and the server",
-    )
     # This is the token used by the Worker to authenticate
     # Users have their own tokens - this is specific to a single worker.
     token = models.OneToOneField(

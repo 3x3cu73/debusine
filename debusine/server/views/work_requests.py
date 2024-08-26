@@ -27,7 +27,6 @@ from rest_framework.views import APIView
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     NotificationChannel,
-    Token,
     WorkRequest,
 )
 from debusine.db.models.work_requests import CannotRetry, CannotUnblock
@@ -99,11 +98,7 @@ class WorkRequestView(
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        token = Token.objects.get(
-            hash=Token._generate_hash(request.headers["token"])
-        )
-
-        data["created_by"] = token.user.id
+        data["created_by"] = request.token.user.id
         work_request_deserialized = WorkRequestSerializer(
             data=data,
             only_fields=[
@@ -149,7 +144,7 @@ class WorkRequestView(
         task_name = data['task_name']
 
         task_types = [TaskTypes.WORKER]
-        if token.user.is_superuser:
+        if request.token.user.is_superuser:
             task_types.append(TaskTypes.SERVER)
 
         for task_type in task_types:
@@ -235,7 +230,7 @@ class WorkRequestView(
         if priority_adjustment is None:
             pass
         else:
-            token = IsTokenUserAuthenticated().token(request)
+            token = request.token
             # permission_classes is declared such that we won't get this far
             # unless the request has an enabled token with an associated
             # user.
@@ -335,7 +330,7 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
         notes = serializer.validated_data.get("notes")
         action = serializer.validated_data.get("action")
 
-        token = IsTokenUserAuthenticated().token(self.request)
+        token = self.request.token
         # permission_classes is declared such that we won't get this far
         # unless the request has an enabled token with an associated user.
         assert token is not None

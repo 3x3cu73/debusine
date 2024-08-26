@@ -991,15 +991,9 @@ class IsWorkerAuthenticatedTests(TestCase):
         token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
-        self.request.META['HTTP_TOKEN'] = token.key
+        self.request.token = token
 
         self.assertTrue(
-            self.is_worker_authenticated.has_permission(self.request, None)
-        )
-
-    def test_request_without_token_no_permission(self):
-        """IsWorkerAuthenticated.has_permission() return False: no token."""
-        self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
@@ -1007,17 +1001,16 @@ class IsWorkerAuthenticatedTests(TestCase):
         """
         IsWorkerAuthenticated.has_permission() return False.
 
-        The token is invalid.
+        request.token is None.
         """
-        self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
+        self.request.token = None
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_token_no_associated_worker_no_permission(self):
         """IsWorkerAuthenticated.has_permission() return False: no worker."""
-        token = self.create_token_enabled()
-        self.request.META['HTTP_TOKEN'] = token.key
+        self.request.token = self.create_token_enabled()
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1036,21 +1029,15 @@ class IsTokenAuthenticatedTests(TestCase):
         token = self.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
-        self.request.META['HTTP_TOKEN'] = token.key
+        self.request.token = token
 
         self.assertTrue(
             self.is_token_authenticated.has_permission(self.request, None)
         )
 
-    def test_request_without_token_no_permission(self):
-        """IsTokenAuthenticated.has_permission() return False: no token."""
-        self.assertFalse(
-            self.is_token_authenticated.has_permission(self.request, None)
-        )
-
     def test_request_with_non_existing_token_no_permission(self):
         """IsTokenAuthenticated.has_permission() return False: invalid token."""
-        self.request.META['HTTP_TOKEN'] = 'a-token-that-does-not-exist'
+        self.request.token = None
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
@@ -1061,8 +1048,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
         The token is disabled.
         """
-        token = Token.objects.create()
-        self.request.META['HTTP_TOKEN'] = token.key
+        self.request.token = Token.objects.create()
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
@@ -1076,33 +1062,24 @@ class IsTokenUserAuthenticatedTests(TestCase):
         self.is_token_user_authenticated = IsTokenUserAuthenticated()
         self.request = HttpRequest()
 
-    def test_request_without_a_token(self):
-        """Request without Token header: no permission."""
-        self.assertFalse(
-            self.is_token_user_authenticated.has_permission(self.request, None)
-        )
-
     def test_request_disabled_token(self):
         """Request with a Token header that is disabled: permission denied."""
-        token = Token.objects.create()
-        self.assertFalse(token.enabled)
-
-        self.request.META["HTTP_TOKEN"] = token.key
+        self.request.token = Token.objects.create()
+        self.assertFalse(self.request.token.enabled)
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_non_existing_token(self):
-        """Request with a Token header that is not found: permission denied."""
-        self.request.META["HTTP_TOKEN"] = "something-does-not-exist"
+        """Request without a token."""
+        self.request.token = None
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_enabled_token_without_user(self):
         """Request with a Token that does not have a user: permission denied."""
-        token = self.create_token_enabled()
-        self.request.META["HTTP_TOKEN"] = token.key
+        self.request.token = self.create_token_enabled()
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
@@ -1116,7 +1093,7 @@ class IsTokenUserAuthenticatedTests(TestCase):
         token.user = user
         token.save()
 
-        self.request.META["HTTP_TOKEN"] = token.key
+        self.request.token = token
         self.assertTrue(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
