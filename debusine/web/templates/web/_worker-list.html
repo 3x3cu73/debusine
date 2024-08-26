@@ -21,7 +21,7 @@
                 <tr>
                     <td>{% include "_worker_name_type.html" with worker=worker only %}</td>
                     <td>
-                        {% with last_seen_at=worker.last_seen_at %}
+                        {% with last_seen_at=worker.token.last_seen_at %}
                             {% if last_seen_at %}
                                 {{ last_seen_at|timesince }} ago
                             {% else %}

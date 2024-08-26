@@ -36,12 +36,9 @@ logger = logging.getLogger(__name__)
 class RequestAdaptor:
     """Minimal class used when helper classes expect a Request."""
 
-    def __init__(self, token: str | None):
+    def __init__(self, scope: dict[str, Any]):
         """Initialize RequestAdaptor."""
-        self.headers = {}
-
-        if token is not None:
-            self.headers["token"] = token
+        self.token = scope["token"]
 
 
 class ConsumerMixin:
@@ -87,8 +84,8 @@ class ConsumerMixin:
         self, permission_class: type[BasePermission]
     ) -> bool:
         """Return bool checking if the request has permission to connect."""
-        token_header: str | None = self.get_header_value("token")
-        request_adaptor = RequestAdaptor(token_header)
+        scope = self.scope  # type: ignore[attr-defined]
+        request_adaptor = RequestAdaptor(scope)
 
         return await database_sync_to_async(permission_class().has_permission)(
             request_adaptor, None

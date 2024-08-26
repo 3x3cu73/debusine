@@ -45,15 +45,12 @@ class LookupSingleView(views.APIView):
 
         The request data must be a :ref:`lookup-single`.
         """
-        token_key = request.headers["token"]
-        worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
-
         lookup_deserialized = LookupSingleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
         lookup_user = request.user if request.user.is_authenticated else None
 
-        if work_request.worker != worker:
+        if work_request.worker != getattr(request.token, "worker", None):
             return ProblemResponse(
                 f"Work request {work_request.id} is not assigned to the "
                 f"authenticated worker",
