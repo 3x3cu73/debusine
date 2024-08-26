@@ -1456,6 +1456,31 @@ summary:
         )
         self.assertIsNone(self.task._extract_dose3_explanation(log_file))
 
+    def test_extract_dose3_invalid_utf8(self):
+        """Build logs aren't necessarily valid UTF-8."""
+        temp_directory = self.create_temporary_directory()
+        # ISO-8559-1 encoded message from LaTeX followed by valid dose3 output
+        (log_file := temp_directory / "log.build").write_bytes(
+            b"""
+There is no \xb2 in
+(I)Dose_applications: Solving...
+output-version: 1.2
+native-architecture: amd64
+report:
+ -
+  package: foo
+  version: 1.2-3
+  status: broken
+  reasons: []
+background-packages: 1
+foreground-packages: 2
+total-packages: 3
+broken-packages: 4
++------------------------------------------------------------------------------+
+"""
+        )
+        self.assertIsNotNone(self.task._extract_dose3_explanation(log_file))
+
     def test_upload_validation_errors(self):
         """upload_artifacts() does not try to upload deb files."""
         build_directory = self.create_temporary_directory()
