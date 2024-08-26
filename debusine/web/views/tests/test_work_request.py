@@ -225,6 +225,25 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ),
         )
 
+    def test_get_work_request_running(self):
+        """Check that elapsed execution time displays."""
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        self.work_request.result = WorkRequest.Results.NONE
+        self.work_request.started_at = timezone.now() - timedelta(minutes=10)
+        self.work_request.completed_at = None
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(
+            [item.content for item in sidebar if item.label == "Duration"],
+            ["10\xa0minutes"],
+        )
+
     def make_work_request_lintian(self, work_request: WorkRequest):
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"
