@@ -395,7 +395,11 @@ class Sbuild(
                 return None
 
     def _upload_package_build_log(
-        self, build_directory: Path, source: str, version: str
+        self,
+        build_directory: Path,
+        source: str,
+        version: str,
+        execution_success: bool,
     ) -> RemoteArtifact | None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -406,8 +410,10 @@ class Sbuild(
         if build_log_path is None:
             return None
 
-        # BD-Uninstallable: look for the dose3 output
-        explanation = self._extract_dose3_explanation(build_log_path)
+        explanation = None
+        if not execution_success:
+            # BD-Uninstallable: look for the dose3 output
+            explanation = self._extract_dose3_explanation(build_log_path)
 
         package_build_log = PackageBuildLog.create(
             source=source,
@@ -615,7 +621,7 @@ class Sbuild(
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
             remote_build_log = self._upload_package_build_log(
-                directory, dsc["source"], dsc["version"]
+                directory, dsc["source"], dsc["version"], execution_success
             )
 
             if remote_build_log is not None:

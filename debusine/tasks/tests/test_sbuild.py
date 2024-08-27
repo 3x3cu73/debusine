@@ -1199,6 +1199,42 @@ class SbuildTaskTests(
             ]
         )
 
+    def test_extract_dose3_on_failure(self):
+        """upload_artifacts() scans logs for dose3 explanations on failures."""
+        temp_directory = self.create_temporary_directory()
+        self.patch_sbuild_debusine()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        (log_file := temp_directory / "log.build").write_text("log file")
+
+        with mock.patch.object(
+            self.task,
+            "_extract_dose3_explanation",
+            autospec=True,
+            return_value=None,
+        ) as dose3_extract_mock:
+            self.task.upload_artifacts(temp_directory, execution_success=False)
+
+        dose3_extract_mock.assert_called_once_with(log_file)
+
+    def test_skip_dose3_extraction_on_success(self):
+        """upload_artifacts() doesn't scan logs on success."""
+        temp_directory = self.create_temporary_directory()
+        self.patch_sbuild_debusine()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        (temp_directory / "log.build").write_text("log file")
+
+        with mock.patch.object(
+            self.task,
+            "_extract_dose3_explanation",
+            autospec=True,
+            return_value=None,
+        ) as dose3_extract_mock:
+            self.task.upload_artifacts(temp_directory, execution_success=True)
+
+        dose3_extract_mock.assert_not_called()
+
     def test_extract_dose3_explanation(self):
         """Extract dose3 explanation from build log."""
         # missing
@@ -1706,7 +1742,10 @@ broken-packages: 4
         self.task.upload_artifacts(build_directory, execution_success=False)
 
         upload_package_build_log_mocked.assert_called_with(
-            build_directory, dsc_data["Source"], dsc_data["Version"]
+            build_directory,
+            dsc_data["Source"],
+            dsc_data["Version"],
+            execution_success=False,
         )
 
     def test_upload_artifacts_no_dsc_file(self):
