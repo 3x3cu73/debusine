@@ -286,6 +286,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                     else SbuildBuildComponent.ANY
                 )
             ],
+            binnmu=self.data.binnmu,
         )
         wr = self.work_request.create_child(
             task_name="sbuild",

@@ -23,6 +23,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
     LookupSingle,
+    SbuildBinNMU,
     SbuildInput,
 )
 
@@ -99,6 +100,7 @@ class SbuildWorkflowData(BaseWorkflowData):
         unique_items=True,
     )
     environment_variant: str | None = None
+    binnmu: SbuildBinNMU | None = None
     build_logs_collection: LookupSingle | None = None
 
 
