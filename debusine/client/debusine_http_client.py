@@ -19,6 +19,8 @@ except ImportError:
 import requests
 from requests.compat import json  # type: ignore  # noqa: I202
 
+from urllib3.util import Retry
+
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
 
@@ -264,6 +266,21 @@ class DebusineHttpClient:
     def _ensure_session(self):
         if self._session is None:
             self._session = requests.Session()
+            adapter = requests.adapters.HTTPAdapter(
+                max_retries=Retry(
+                    total=4,
+                    backoff_factor=0.1,
+                    status_forcelist=[
+                        requests.codes.server_error,  # 500
+                        requests.codes.service_unavailable,  # 503
+                        requests.codes.gateway_timeout,  # 504
+                        # backoff factor will result in a short wait
+                        requests.codes.too_many_requests,  # 429
+                    ],
+                    allowed_methods={"GET", "PATCH", "POST", "PUT"},
+                )
+            )
+            self._session.mount("https://", adapter)
 
     @staticmethod
     def _debusine_problem(response) -> dict[Any, Any] | None:

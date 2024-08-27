@@ -280,6 +280,59 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         ):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
+    @responses.activate(registry=responses.registries.OrderedRegistry)
+    def test_api_request_retry_errors(self) -> None:
+        """Some HTTP error responsese are retried."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+
+        for code in (
+            requests.codes.server_error,  # 500
+            requests.codes.service_unavailable,  # 503
+            requests.codes.gateway_timeout,  # 504
+            requests.codes.too_many_requests,  # 429
+        ):
+            for method in (
+                responses.GET,
+                responses.PATCH,
+                responses.POST,
+                responses.PUT,
+            ):
+                with self.subTest(method=method, code=code):
+                    responses.reset()
+                    self.responses_add_test_endpoint(method=method, status=code)
+                    self.responses_add_test_endpoint(
+                        method=method, status=requests.codes.ok
+                    )
+                    debusine_client._api_request(
+                        method, self.api_url, TestResponse
+                    )
+
+    @responses.activate(registry=responses.registries.OrderedRegistry)
+    def test_api_request_dont_retry_error(self) -> None:
+        """Many HTTP error responses are not retried, test a few."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+
+        for code in (
+            requests.codes.bad_request,  # 400
+            requests.codes.unauthorized,  # 401
+            requests.codes.forbidden,  # 403
+            # Enabled by default in Retry:
+            requests.codes.request_entity_too_large,  # 413
+        ):
+            with self.subTest(code=code):
+                responses.reset()
+                self.responses_add_test_endpoint(status=code)
+                self.responses_add_test_endpoint(status=requests.codes.ok)
+                with self.assertRaises(
+                    (
+                        exceptions.ClientForbiddenError,
+                        exceptions.UnexpectedResponseError,
+                    )
+                ):
+                    debusine_client._api_request(
+                        responses.GET, self.api_url, TestResponse
+                    )
+
     @responses.activate
     def test_api_request_returns_not_json_raise_exception(self) -> None:
         """Raise UnexpectedResponseError if body is not a valid JSON."""
