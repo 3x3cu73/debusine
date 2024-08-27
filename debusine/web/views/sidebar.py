@@ -357,6 +357,15 @@ def create_work_request_duration(work_request: WorkRequest) -> SidebarItem:
         "label": "Duration",
     }
 
+    if (
+        work_request.started_at
+        and work_request.status == WorkRequest.Statuses.RUNNING
+    ):
+        return SidebarElement(
+            value=timesince(work_request.started_at),
+            **kwargs,
+        )
+
     if not work_request.started_at or not work_request.completed_at:
         return SidebarElement(**kwargs)
 
