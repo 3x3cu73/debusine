@@ -42,14 +42,15 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_orchestrator(self):
         """Test instantiating a SbuildWorkflow."""
-        wr = WorkRequest(
-            task_data={
-                "input": {
-                    "source_artifact": 42,
-                },
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all", "amd64"],
+        task_data = {
+            "input": {
+                "source_artifact": 42,
             },
+            "target_distribution": "debian:bookworm",
+            "architectures": ["all", "amd64"],
+        }
+        wr = WorkRequest(
+            task_data=task_data,
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
@@ -57,6 +58,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
+        self.assertIsNone(w.data.binnmu)
+
+        task_data["binnmu"] = {
+            "changelog": "Rebuild for 64bit time_t",
+            "suffix": "+b1",
+        }
+        wr = WorkRequest(
+            task_data=task_data,
+            workspace=default_workspace(),
+        )
+        w = SbuildWorkflow(wr)
+        self.assertEqual(w.data.binnmu.suffix, "+b1")
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact/collection IDs."""

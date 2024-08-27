@@ -41,6 +41,12 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``build_logs_collection`` (:ref:`lookup-single` with default category
     ``debian:package-build-logs``, optional): collection where build logs
     should be retained; if unset, build logs are not added to any collection
+  * ``environment_variant`` (optional string): variant of the
+    environment we want to build on, e.g. ``buildd``; appended during
+    environment :ref:`lookup <lookup-syntax>` for
+    ``target_distribution`` above.
+  * ``binnmu`` (optional, default unset): build a binNMU, see
+    :ref:`package-build-task`.
 
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field of
