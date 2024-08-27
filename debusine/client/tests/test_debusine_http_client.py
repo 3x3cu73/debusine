@@ -11,9 +11,10 @@
 
 import json
 from collections import deque
+from importlib.metadata import version
 from itertools import count
 from typing import Any
-from unittest import TestCase, mock
+from unittest import TestCase, mock, skipIf
 
 import requests
 
@@ -23,6 +24,11 @@ from debusine.client import exceptions
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.models import StrictBaseModel
 from debusine.test import TestHelpersMixin
+
+try:  # pragma: no cover
+    from responses.registries import OrderedRegistry
+except ImportError:
+    OrderedRegistry = None  # type: ignore
 
 
 class TestResponse(StrictBaseModel):
@@ -51,7 +57,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         Used for testing the debusine API client low level methods.
         """
         json = None
-        if status == requests.codes.ok:
+        if status == requests.codes.ok:  # pragma: no cover
             json = {'id': 12}
         responses.add(
             method=method,
@@ -280,8 +286,12 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         ):
             debusine_client._api_request("GET", self.api_url, TestResponse)
 
-    @responses.activate(registry=responses.registries.OrderedRegistry)
-    def test_api_request_retry_errors(self) -> None:
+    @skipIf(
+        [int(part) for part in version("responses").split(".")] < [0, 21],
+        "Requires responses >= 0.21 that supports testing Retry",
+    )
+    @responses.activate(registry=OrderedRegistry)
+    def test_api_request_retry_errors(self) -> None:  # pragma: no cover
         """Some HTTP error responsese are retried."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
 
@@ -307,8 +317,12 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
                         method, self.api_url, TestResponse
                     )
 
-    @responses.activate(registry=responses.registries.OrderedRegistry)
-    def test_api_request_dont_retry_error(self) -> None:
+    @skipIf(
+        [int(part) for part in version("responses").split(".")] < [0, 21],
+        "Requires responses >= 0.21 that supports testing Retry",
+    )
+    @responses.activate(registry=OrderedRegistry)
+    def test_api_request_dont_retry_error(self) -> None:  # pragma: no cover
         """Many HTTP error responses are not retried, test a few."""
         debusine_client = DebusineHttpClient(self.api_url, self.token)
 
