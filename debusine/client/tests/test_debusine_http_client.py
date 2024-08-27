@@ -42,16 +42,21 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.api_url = "https://debusine.debian.org/api/1.0"
         self.token = "token-for-server"
 
-    def responses_add_test_endpoint(self, status: int) -> None:
+    def responses_add_test_endpoint(
+        self, status: int, method: str = responses.GET
+    ) -> None:
         """
-        Add a response (requests.get() will receive this response).
+        Add a test response.
 
         Used for testing the debusine API client low level methods.
         """
+        json = None
+        if status == requests.codes.ok:
+            json = {'id': 12}
         responses.add(
-            responses.GET,
-            self.api_url,
-            json={'id': 12},
+            method=method,
+            url=self.api_url,
+            json=json,
             status=status,
         )
 
@@ -195,11 +200,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_api_request_raise_token_disabled_error(self) -> None:
         """Raise TokenDisabledError: server returned HTTP 403."""
-        responses.add(
-            responses.GET,
-            self.api_url,
-            status=requests.codes.forbidden,
-        )
+        self.responses_add_test_endpoint(status=requests.codes.forbidden)
 
         token = "b3ecf243c43"
         debusine_client = DebusineHttpClient(self.api_url, token)
@@ -253,12 +254,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self,
     ) -> None:
         """Raise UnexpectedError: server returned HTTP 400 and no error msg."""
-        responses.add(
-            responses.GET,
-            self.api_url,
-            json={'foo': 'bar'},
-            status=requests.codes.bad_request,
-        )
+        self.responses_add_test_endpoint(status=requests.codes.bad_request)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
