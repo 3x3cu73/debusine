@@ -11,9 +11,10 @@
 
 import json
 from collections import deque
+from importlib.metadata import version
 from itertools import count
 from typing import Any
-from unittest import TestCase, mock
+from unittest import TestCase, mock, skipIf
 
 import requests
 
@@ -23,6 +24,11 @@ from debusine.client import exceptions
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.models import StrictBaseModel
 from debusine.test import TestHelpersMixin
+
+try:  # pragma: no cover
+    from responses.registries import OrderedRegistry
+except ImportError:
+    OrderedRegistry = None  # type: ignore
 
 
 class TestResponse(StrictBaseModel):
@@ -42,16 +48,21 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self.api_url = "https://debusine.debian.org/api/1.0"
         self.token = "token-for-server"
 
-    def responses_add_test_endpoint(self, status: int) -> None:
+    def responses_add_test_endpoint(
+        self, status: int, method: str = responses.GET
+    ) -> None:
         """
-        Add a response (requests.get() will receive this response).
+        Add a test response.
 
         Used for testing the debusine API client low level methods.
         """
+        json = None
+        if status == requests.codes.ok:  # pragma: no cover
+            json = {'id': 12}
         responses.add(
-            responses.GET,
-            self.api_url,
-            json={'id': 12},
+            method=method,
+            url=self.api_url,
+            json=json,
             status=status,
         )
 
@@ -195,11 +206,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
     @responses.activate
     def test_api_request_raise_token_disabled_error(self) -> None:
         """Raise TokenDisabledError: server returned HTTP 403."""
-        responses.add(
-            responses.GET,
-            self.api_url,
-            status=requests.codes.forbidden,
-        )
+        self.responses_add_test_endpoint(status=requests.codes.forbidden)
 
         token = "b3ecf243c43"
         debusine_client = DebusineHttpClient(self.api_url, token)
@@ -253,12 +260,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         self,
     ) -> None:
         """Raise UnexpectedError: server returned HTTP 400 and no error msg."""
-        responses.add(
-            responses.GET,
-            self.api_url,
-            json={'foo': 'bar'},
-            status=requests.codes.bad_request,
-        )
+        self.responses_add_test_endpoint(status=requests.codes.bad_request)
         debusine_client = DebusineHttpClient(self.api_url, self.token)
         with self.assertRaisesRegex(
             exceptions.UnexpectedResponseError,
@@ -283,6 +285,67 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             fr"\({self.api_url}\)$",
         ):
             debusine_client._api_request("GET", self.api_url, TestResponse)
+
+    @skipIf(
+        [int(part) for part in version("responses").split(".")] < [0, 21],
+        "Requires responses >= 0.21 that supports testing Retry",
+    )
+    @responses.activate(registry=OrderedRegistry)
+    def test_api_request_retry_errors(self) -> None:  # pragma: no cover
+        """Some HTTP error responsese are retried."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+
+        for code in (
+            requests.codes.server_error,  # 500
+            requests.codes.service_unavailable,  # 503
+            requests.codes.gateway_timeout,  # 504
+            requests.codes.too_many_requests,  # 429
+        ):
+            for method in (
+                responses.GET,
+                responses.PATCH,
+                responses.POST,
+                responses.PUT,
+            ):
+                with self.subTest(method=method, code=code):
+                    responses.reset()
+                    self.responses_add_test_endpoint(method=method, status=code)
+                    self.responses_add_test_endpoint(
+                        method=method, status=requests.codes.ok
+                    )
+                    debusine_client._api_request(
+                        method, self.api_url, TestResponse
+                    )
+
+    @skipIf(
+        [int(part) for part in version("responses").split(".")] < [0, 21],
+        "Requires responses >= 0.21 that supports testing Retry",
+    )
+    @responses.activate(registry=OrderedRegistry)
+    def test_api_request_dont_retry_error(self) -> None:  # pragma: no cover
+        """Many HTTP error responses are not retried, test a few."""
+        debusine_client = DebusineHttpClient(self.api_url, self.token)
+
+        for code in (
+            requests.codes.bad_request,  # 400
+            requests.codes.unauthorized,  # 401
+            requests.codes.forbidden,  # 403
+            # Enabled by default in Retry:
+            requests.codes.request_entity_too_large,  # 413
+        ):
+            with self.subTest(code=code):
+                responses.reset()
+                self.responses_add_test_endpoint(status=code)
+                self.responses_add_test_endpoint(status=requests.codes.ok)
+                with self.assertRaises(
+                    (
+                        exceptions.ClientForbiddenError,
+                        exceptions.UnexpectedResponseError,
+                    )
+                ):
+                    debusine_client._api_request(
+                        responses.GET, self.api_url, TestResponse
+                    )
 
     @responses.activate
     def test_api_request_returns_not_json_raise_exception(self) -> None:
