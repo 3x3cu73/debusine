@@ -178,7 +178,7 @@ class CollectionItemMatcher(BaseTaskDataModel):
     """A matcher for collection item name or per-item data fields."""
 
     kind: CollectionItemMatcherKind
-    value: str
+    value: Any
 
 
 class LookupDict(BaseTaskDataModel):

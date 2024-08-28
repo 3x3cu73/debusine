@@ -811,13 +811,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.create_collection(
             "collection", CollectionCategory.TEST
         )
+        item_specs: list[tuple[str, dict[str, Any]]] = [
+            ("foo", {"package": "foo"}),
+            ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
+            ("rebar", {"package": "rebar", "some_id": 123}),
+        ]
         items = [
             self.create_artifact_item(collection, name, data=data)
-            for name, data in (
-                ("foo", {"package": "foo"}),
-                ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
-                ("rebar", {"package": "rebar"}),
-            )
+            for name, data in item_specs
         ]
 
         self.assert_lookup_equal(
@@ -854,6 +855,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "data__version": "1.0",
             },
             (items[1],),
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": f"collection@{CollectionCategory.TEST}",
+                "data__some_id": 123,
+            },
+            (items[2],),
         )
 
     def test_alternatives(self) -> None:
