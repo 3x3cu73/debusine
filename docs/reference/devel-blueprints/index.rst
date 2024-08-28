@@ -9,4 +9,5 @@ Development blueprints
     debootstrap-task
     acl
     workflows
+    workflow-coordination
     ui-views

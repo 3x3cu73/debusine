@@ -32,6 +32,8 @@ The ``Workflow`` class runs on the server with full database access and is in ch
 
 ``WorkRequest`` elements in a Workflow can only depend among each other, and
 cannot have dependencies on ``WorkRequest`` elements outside the workflow.
+They may depend on work requests in other sub-workflows that are part of the
+same root workflow.
 
 All the child work requests start in the ``blocked`` status using the ``deps``
 unblock strategy. When the Workflow ``WorkRequest`` is ready to run, all the
@@ -51,6 +53,8 @@ objects can schedule execution of server-side tasks.
 Server-side tasks have database access: they can thus analyze their parent workflow, including all the completed work requests
 and the generated artifacts, they can also consume and generate runtime
 data that will be available for other steps in the workflow (through the internal collection associated with the workflow's root ``WorkRequest``).
+
+.. _workflow-callback:
 
 Workflow callback
 ~~~~~~~~~~~~~~~~~
