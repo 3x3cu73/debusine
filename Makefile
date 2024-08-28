@@ -1,5 +1,7 @@
-# PYTHONDEVMODE to enable PYTHONASYNCDEBUG=1 and other flags
-PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1 PYTHONTRACEMALLOC=1 PYTHONWARNINGS=always::ResourceWarning
+# PYTHONDEVMODE to enable PYTHONASYNCDEBUG=1 and other flags.
+# PYTHONTRACEMALLOC=1 is helpful when debugging ResourceWarnings, but is too
+# slow to leave enabled all the time.
+PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1 PYTHONWARNINGS=always::ResourceWarning
 
 ifeq ($(VERBOSE),1)
     VERBOSE_OPTION_DJANGO_TESTS:= -v 2
