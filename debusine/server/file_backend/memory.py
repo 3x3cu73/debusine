@@ -65,9 +65,14 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         file_in_store, created = FileInStore.objects.get_or_create(
             store=self.db_store, file=fileobj, data={}
         )
+        hash_hex = fileobj.hash_digest.hex()
+        contents = local_path.read_bytes()
         if created:
-            hash_hex = fileobj.hash_digest.hex()
-            self._store_file(hash_hex, local_path.read_bytes())
+            self._store_file(hash_hex, contents)
+        elif self.storage[hash_hex] != contents:
+            raise ValueError(
+                f"add_file contents mismatch when trying to add {hash_hex}"
+            )
 
         return fileobj
 

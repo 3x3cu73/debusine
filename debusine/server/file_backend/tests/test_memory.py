@@ -124,6 +124,31 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
             self.backend.add_file(file_path)
         store_file.assert_not_called()
 
+    def test_add_file_contents_mismatch(self) -> None:
+        """File exists in the backend with same hash but different contents."""
+        original_contents = b"This is a test"
+        new_contents = b"Hash collision"  # same length as original_contents
+        temp_file_path = self.create_temporary_file(contents=original_contents)
+        fileobj = File.from_local_path(temp_file_path)
+        self.backend.add_file(temp_file_path)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+        with open(temp_file_path, "wb") as f:
+            f.write(new_contents)
+
+        expected_message = (
+            f"add_file contents mismatch when trying to add "
+            f"{fileobj.hash_digest.hex()}"
+        )
+
+        with self.assertRaisesRegex(ValueError, expected_message):
+            self.backend.add_file(temp_file_path, fileobj=fileobj)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
     def test_get_stream(self) -> None:
         """MemoryFileBackend.get_stream return a stream with file contents."""
         contents = b"this is a test"
