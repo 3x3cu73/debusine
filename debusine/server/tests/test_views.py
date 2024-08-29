@@ -35,7 +35,7 @@ from django.views import View
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -514,7 +514,7 @@ class ArtifactTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.default_workspace_name = "test"
-        self.create_workspace(name=self.default_workspace_name)
+        self.workspace = self.create_workspace(name=self.default_workspace_name)
 
     @classmethod
     def create_token_user(cls) -> Token:
@@ -933,6 +933,81 @@ class ArtifactTests(TestCase):
         )
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_do_not_reuse_invisible_files(self):
+        """Files not in this workspace must be reuploaded."""
+        other_workspace = self.create_workspace(name="other")
+        other_artifact, other_files_contents = self.create_artifact(
+            paths=["foo"], workspace=other_workspace, create_files=True
+        )
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": ArtifactCategory.TEST,
+            "files": {
+                "foo": {
+                    "type": "file",
+                    "size": len(other_files_contents["foo"]),
+                    "checksums": {
+                        "sha256": hashlib.sha256(
+                            other_files_contents["foo"]
+                        ).hexdigest()
+                    },
+                }
+            },
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.create_token_user().key,
+            data=artifact_serialized,
+            hostname="example.com",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        response_json = response.json()
+        self.assertEqual(response_json["files_to_upload"], ["foo"])
+        file_in_artifact = FileInArtifact.objects.get(
+            artifact=response_json["id"], path="foo"
+        )
+        self.assertFalse(file_in_artifact.complete)
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_reuse_visible_files(self):
+        """Files in this workspace do not need to be reuploaded."""
+        artifact, files_contents = self.create_artifact(
+            paths=["foo"], workspace=self.workspace, create_files=True
+        )
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": ArtifactCategory.TEST,
+            "files": {
+                "foo": {
+                    "type": "file",
+                    "size": len(files_contents["foo"]),
+                    "checksums": {
+                        "sha256": hashlib.sha256(
+                            files_contents["foo"]
+                        ).hexdigest()
+                    },
+                }
+            },
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.create_token_user().key,
+            data=artifact_serialized,
+            hostname="example.com",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        response_json = response.json()
+        self.assertEqual(response_json["files_to_upload"], [])
+        file_in_artifact = FileInArtifact.objects.get(
+            artifact=response_json["id"], path="foo"
+        )
+        self.assertTrue(file_in_artifact.complete)
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_get_information(self):
