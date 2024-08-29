@@ -92,7 +92,7 @@ def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
         for chunk in r.iter_content(chunk_size=min(1024 * 1024, max_size)):
             sha256sum.update(chunk)
             contents.append(chunk)
-            size += len(contents)
+            size += len(chunk)
             if size >= max_size:
                 raise exceptions.ContentTooLargeError(
                     "Content size exceeds maximum "
