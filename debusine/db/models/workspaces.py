@@ -72,13 +72,22 @@ class Workspace(models.Model):
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
+        from debusine.db.models import FileInArtifact
+
         file_stores = [self.default_file_store, *self.other_file_stores.all()]
 
-        for file_store in file_stores:
-            if file_store.fileinstore_set.filter(file=fileobj).exists():
-                return True
+        if not any(
+            file_store.fileinstore_set.filter(file=fileobj).exists()
+            for file_store in file_stores
+        ):
+            return False
 
-        return False
+        if not FileInArtifact.objects.filter(
+            artifact__workspace=self, file=fileobj, complete=True
+        ).exists():
+            return False
+
+        return True
 
     def set_inheritance(self, chain: Sequence["Workspace"]) -> None:
         """Set the inheritance chain for this workspace."""
