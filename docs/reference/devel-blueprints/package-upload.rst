@@ -2,6 +2,8 @@
 Uploading packages
 ==================
 
+.. _task-type-wait:
+
 Task type changes
 =================
 

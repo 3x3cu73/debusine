@@ -711,6 +711,8 @@ data:
         category: "debian:lintian"
       collection: {derived_collection}
 
+.. _task-apt-mirror:
+
 APTMirror task
 --------------
 
