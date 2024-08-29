@@ -39,12 +39,12 @@ items in the internal collection (e.g.
 ``internal@collections/name:build-amd64``), and add corresponding
 dependencies on work requests that promise to provide those items.
 
-The ``WorkRequest`` class gains helper methods for use by workflow
-orchestrators to declare that a work request provides output (adding an
-event reaction and a promise) and to declare that a work request requires
-input (adding to its task data and adding any necessary dependencies).
-These help to make both the providing and requiring sides work in uniform
-ways.
+The ``Workflow`` (or ``WorkRequest``, if appropriate) class gains helper
+methods for use by workflow orchestrators to declare that a work request
+provides output (adding an event reaction and a promise) and to declare that
+a work request requires input (adding any necessary dependencies based on
+its task data).  These help to make both the providing and requiring sides
+work in uniform ways.
 
 Orchestration changes
 =====================
@@ -72,21 +72,42 @@ as the output of some existing work request.  The bare data item may contain
 additional properties of said artifact to help differentiate them.  These
 items are created by workflows when they populate their work request graphs.
 
-* Data:
-
-  * ``work_request_id`` (integer, required): the ID of the work request
-    that is expected to fulfil this promise
-  * ``workflow_id`` (integer, required): the ID of the workflow work request
-    that created this promise
-  * ``expected_category`` (string, required): the category of the artifact
-    that is expected to be provided
-  * ``expected_properties`` (dictionary, required): relevant properties of
-    the artifact that is expected to be provided; the contents of this are
-    determined by the parent workflow based on its protocol for
-    communicating with other workflows
-
 Workflows add promises to their internal collection using the same name as
 they use for the expected artifact.
 
+* Data:
+
+  * ``promise_work_request_id`` (integer, required): the ID of the work
+    request that is expected to fulfil this promise
+  * ``promise_workflow_id`` (integer, required): the ID of the workflow work
+    request that created this promise
+  * ``promise_category`` (string, required): the category of the artifact
+    that is expected to be provided
+  * ``promise_name`` (string, required): the name of this item in the
+    workflow's internal collection (duplicated here in order to allow
+    reconstructing lookups that will result in either this promise or this
+    promised artifact once it exists)
+
+Other data items should match the per-item data structure used when adding
+the promised artifact to the workflow's internal collection, which is
+determined by the parent workflow based on its protocol for communicating
+with other workflows.  This allows constructing lookups that match either a
+promise or the promised artifact.  Names starting with ``promise_`` are
+reserved.
+
 When a work request is retried, it must update the work request ID in any
 associated promises.
+
+debusine:workflow-internal collection changes
+=============================================
+
+The :ref:`debusine:workflow-internal collection
+<collection-workflow-internal>` may now have per-item data, whose structure
+is defined by workflows using the
+:ref:`action-update-collection-with-artifacts` or
+:ref:`action-update-collection-with-data` event reactions.  The
+``variables`` or ``data`` fields respectively are copied into per-item data.
+Names starting with ``promise_`` are reserved.
+
+This allows matching promises or promised artifacts using workflow-defined
+criteria.
