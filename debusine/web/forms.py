@@ -384,7 +384,10 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
                 # Add file to the artifact
                 FileInArtifact.objects.create(
-                    artifact=instance, path=file.name, file=file_obj
+                    artifact=instance,
+                    path=file.name,
+                    file=file_obj,
+                    complete=True,
                 )
                 instance.files.add(file_obj)
 

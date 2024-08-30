@@ -113,7 +113,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
         fileobj = self.create_file_in_backend(file_backend, contents)
         FileInArtifact.objects.create(
-            artifact=artifact, path=path, file=fileobj
+            artifact=artifact, path=path, file=fileobj, complete=True
         )
 
     def create_analysis(self) -> Path:

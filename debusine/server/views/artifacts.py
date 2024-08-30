@@ -35,8 +35,6 @@ from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
-    FileInStore,
-    FileStore,
     FileUpload,
     Token,
     User,
@@ -167,7 +165,7 @@ class ArtifactView(views.APIView):
             )
 
             file_in_artifact = FileInArtifact.objects.create(
-                artifact=artifact, file=fileobj, path=path
+                artifact=artifact, file=fileobj, path=path, complete=False
             )
 
             if (
@@ -185,6 +183,8 @@ class ArtifactView(views.APIView):
                     path=Path(temp_empty_file.name).name,
                 )
                 UploadFileView.create_file_in_storage(file_upload)
+                file_in_artifact.complete = True
+                file_in_artifact.save()
 
         artifact_response = ArtifactSerializerResponse.from_artifact(
             artifact, request
@@ -366,7 +366,8 @@ class UploadFileView(views.APIView):
                 file_in_artifact, content_range["size"]
             )
 
-        if self._file_already_uploaded(file_in_artifact.file):
+        if file_in_artifact.complete:
+            # File was already uploaded
             return Response(status=status.HTTP_201_CREATED)
 
         request.file_in_artifact = file_in_artifact
@@ -421,15 +422,10 @@ class UploadFileView(views.APIView):
         file_backend = workspace.default_file_store.get_backend_object()
 
         file_backend.add_file(file_path, fileobj=file_in_artifact.file)
+        file_in_artifact.complete = True
+        file_in_artifact.save()
 
         return Response(status=status.HTTP_201_CREATED)
-
-    @staticmethod
-    def _file_already_uploaded(file):
-        return FileInStore.objects.filter(
-            store=FileStore.default(),
-            file=file,
-        ).exists()
 
 
 def _get_file_in_artifact_or_raise_value_error(

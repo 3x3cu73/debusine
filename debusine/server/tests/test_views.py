@@ -712,12 +712,15 @@ class ArtifactTests(TestCase):
             local_path = file_backend.get_local_path(file_in_artifact.file)
             assert local_path is not None
             if size == 0:
-                # Empty files are created
+                # Empty files are created, and the FileInArtifact is complete
                 empty_file_stat = local_path.stat()
                 self.assertEqual(empty_file_stat.st_size, 0)
+                self.assertTrue(file_in_artifact.complete)
             else:
-                # Non-empty files are not created yet
+                # Non-empty files are not created yet, and the
+                # FileInArtifact is incomplete
                 self.assertFalse(local_path.exists())
+                self.assertFalse(file_in_artifact.complete)
 
         # Assert that ArtifactView.post() created an empty file for the
         # empty file. Other files would be created when the client makes
@@ -1330,7 +1333,7 @@ class UploadFileViewTests(TestCase):
         path_in_artifact = "src/README"
 
         file = self.create_file(data)
-        FileInArtifact.objects.create(
+        file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )
 
@@ -1340,6 +1343,8 @@ class UploadFileViewTests(TestCase):
             include_data=True,
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        file_in_artifact.refresh_from_db()
+        self.assertTrue(file_in_artifact.complete)
 
     def test_put_whole_file(self):
         """Server receive a file without Content-Range. Whole file."""
@@ -1354,6 +1359,8 @@ class UploadFileViewTests(TestCase):
 
         self.assertEqual(file.hash_digest.hex(), self.file_hash)
         self.assertEqual(file.size, self.file_size)
+        self.file_in_artifact.refresh_from_db()
+        self.assertTrue(self.file_in_artifact.complete)
 
     def test_put_wrong_whole_file(self):
         """Server receive a file without Content-Range. Unexpected hash."""
@@ -1380,17 +1387,23 @@ class UploadFileViewTests(TestCase):
         self.assertEqual(
             files_in_uploads_before, FileUpload.objects.all().count()
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_already_uploaded_file_return_created(self):
         """Server return 201 created for a file that is already uploaded."""
         # Upload the file once
         response = self.put_file()
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.file_in_artifact.refresh_from_db()
+        self.assertTrue(self.file_in_artifact.complete)
 
         # Upload the same file again (can happen if two clients are uploading
         # the same file)
         response = self.put_file()
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.file_in_artifact.refresh_from_db()
+        self.assertTrue(self.file_in_artifact.complete)
 
     def test_put_big_file(self):
         """
@@ -1405,7 +1418,7 @@ class UploadFileViewTests(TestCase):
         data = next(data_generator(file_size))
         path_in_artifact = self.path_in_artifact + ".2"
         file = self.create_file(data)
-        FileInArtifact.objects.create(
+        file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )
 
@@ -1420,6 +1433,8 @@ class UploadFileViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(file.hash_digest.hex(), self.hash_data(data))
         self.assertEqual(file.size, file_size)
+        file_in_artifact.refresh_from_db()
+        self.assertTrue(file_in_artifact.complete)
 
     def test_put_last_activity_updated(self):
         """Server updates FileUpload.last_activity_at on each received part."""
@@ -1464,6 +1479,7 @@ class UploadFileViewTests(TestCase):
 
         file_upload_path = self.file_in_artifact.fileupload.path
         self.assertFalse(Path(file_upload_path).is_absolute())
+        self.assertFalse(self.file_in_artifact.complete)
 
         # Upload second part of the file
         start_range = end_range + 1
@@ -1476,9 +1492,8 @@ class UploadFileViewTests(TestCase):
         # Assert that debusine created the file as expected in the database
         self.assertEqual(self.artifact.files.all().count(), 1)
 
-        file = FileInArtifact.objects.get(
-            artifact=self.artifact, path=self.path_in_artifact
-        ).file
+        self.file_in_artifact.refresh_from_db()
+        file = self.file_in_artifact.file
         self.assertEqual(file.hash_digest.hex(), self.file_hash)
         self.assertEqual(self.artifact.files.all().count(), 1)
         self.assertEqual(FileInStore.objects.count(), 1)
@@ -1487,6 +1502,7 @@ class UploadFileViewTests(TestCase):
             files_in_uploads_before,
             FileUpload.objects.all().count(),
         )
+        self.assertTrue(self.file_in_artifact.complete)
 
     def test_put_two_parts_file_completed_wrong_hash(self):
         """Server receive a file in two parts. Hash mismatch with expected."""
@@ -1527,6 +1543,8 @@ class UploadFileViewTests(TestCase):
             files_in_uploads_before,
             FileUpload.objects.all().count(),
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_content_range_star_size_partial_content(self):
         """
@@ -1548,6 +1566,8 @@ class UploadFileViewTests(TestCase):
 
         # Nothing has been uploaded yet
         self.assertEqual(response.headers["range"], "bytes=0-0")
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_gap_in_file_return_http_400(self):
         """
@@ -1569,6 +1589,8 @@ class UploadFileViewTests(TestCase):
             f"New upload starts at {start_range}. "
             f"Please continue from {upload_to_position}",
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_continue_uploaded_file_without_content_range(self):
         """
@@ -1582,6 +1604,8 @@ class UploadFileViewTests(TestCase):
         response = self.put_file()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.file_in_artifact.refresh_from_db()
+        self.assertTrue(self.file_in_artifact.complete)
 
     def create_file_uploaded(self, upload_size=None) -> FileUpload:
         """
@@ -1623,6 +1647,8 @@ class UploadFileViewTests(TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_206_PARTIAL_CONTENT)
         self.assertEqual(response.headers["range"], "bytes=0-0")
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_content_range_star_size_file_already_uploaded(self):
         """
@@ -1639,6 +1665,8 @@ class UploadFileViewTests(TestCase):
             include_data=False,
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_content_range_file_size_star(self):
         """
@@ -1652,6 +1680,8 @@ class UploadFileViewTests(TestCase):
             include_data=False,
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_content_range_invalid_file_size(self):
         """
@@ -1676,6 +1706,8 @@ class UploadFileViewTests(TestCase):
             "Invalid file size in Content-Range header. "
             f"Expected {self.file_size} received {content_range_length}",
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_put_artifact_does_not_exist(self):
         """Client PUT to artifact_id that does not exist. Return HTTP 404."""
@@ -1733,6 +1765,8 @@ class UploadFileViewTests(TestCase):
             f"header: end-start+1). Received: {data_length} bytes",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_end_less_than_start(self):
         """Client send an invalid range: start is greater than file size."""
@@ -1751,6 +1785,8 @@ class UploadFileViewTests(TestCase):
             f"file size ({file_length})",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_range_upload_data_after_end_of_the_file(self):
         """Client send data that would be written after the end of the file."""
@@ -1774,6 +1810,8 @@ class UploadFileViewTests(TestCase):
             f"File size: {self.file_size}",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_invalid_content_range_header_bytes(self):
         """Client send invalid Content-Range header. Server return HTTP 400."""
@@ -1788,6 +1826,8 @@ class UploadFileViewTests(TestCase):
         self.assertResponseProblem(
             response, f'Invalid Content-Range header: "{invalid_header}"'
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_invalid_content_range_header_file_size_partial(self):
         """Client send invalid content-range header. Server return HTTP 400."""
@@ -1802,6 +1842,8 @@ class UploadFileViewTests(TestCase):
         self.assertResponseProblem(
             response, f'Invalid Content-Range header: "{invalid_header}"'
         )
+        self.file_in_artifact.refresh_from_db()
+        self.assertFalse(self.file_in_artifact.complete)
 
     def test_create_file_in_storage(self):
         """Test create_file_in_storage() creates in correct FileStore."""

@@ -504,6 +504,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
             artifact.fileinartifact_set.order_by("id"), files_to_upload
         ):
             self.assertEqual(file_in_artifact.path, file_uploaded)
+            self.assertTrue(file_in_artifact.complete)
 
             with file_backend.get_stream(file_in_artifact.file) as file:
                 self.assertEqual(file.read(), files_to_upload[file_uploaded])

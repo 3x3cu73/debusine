@@ -393,7 +393,10 @@ class Playground(ArtifactPlayground):
                     )
 
                 FileInArtifact.objects.create(
-                    artifact=artifact, path=path, file=fileobj
+                    artifact=artifact,
+                    path=path,
+                    file=fileobj,
+                    complete=not skip_add_files_in_store,
                 )
 
         return artifact, files_contents
