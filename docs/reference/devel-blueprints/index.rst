@@ -11,3 +11,4 @@ Development blueprints
     workflows
     workflow-coordination
     ui-views
+    package-upload
