@@ -4,6 +4,104 @@
 Release history
 ===============
 
+0.5.0 (2024-09-03)
+------------------
+
+Server
+~~~~~~
+
+* Avoid N+1 queries when resolving :ref:`multiple lookups
+  <lookup-multiple>`.
+* Automatically drop privileges when running ``debusine-admin`` or
+  ``debusine-signing`` as root.
+* Mark retried work requests as blocked if necessary.
+* Add an API endpoint to review manual unblocks.
+* Unassign pending or running work requests when disabling a worker.
+* Fix ineffective ``debian:environments`` uniqueness constraint.
+* Adjust the :ref:`sbuild workflow <workflow-sbuild>` to allow storing build
+  logs in a new :ref:`debian:package-build-logs collection
+  <collection-package-build-logs>`.
+* Default to a five-second timeout when sending email, to avoid hangs if the
+  local mail transport agent is broken.
+* Don't buffer output to log files.
+* Validate new work requests when creating them.
+
+Web UI
+~~~~~~
+
+* Link to work request and build log in artifact list.
+* Add a framework of UI shortcuts and sidebar information, allowing a more
+  attractive and consistent presentation of resources such as artifacts and
+  work requests.
+* Redirect user to original URL after login.
+* If an artifact has only one file, download that file by default instead of
+  a tarball.
+* Show input artifacts in work request views.
+* Add a user-friendly view of files in artifacts.
+* Fix error when viewing an artifact with multiple related build logs.
+* Use `pygments <https://pygments.org/>`__ to render text content.
+* Redesign work request detail view.
+* Use work request labels in the UI.
+* Add UI to review work requests blocked on manual approval.
+* Add a view of registered workers and their running work requests.
+* Fix collection search paging.
+* Add a view of the task queue.
+
+Client
+~~~~~~
+
+* Only accept valid artifact categories in ``debusine create-artifact``.
+* Don't process downloads one byte at a time.
+* Retry some HTTP requests.
+
+Worker
+~~~~~~
+
+* Make ``arch-test`` a dependency rather than an optional feature.
+* Add :ref:`task-extract-for-signing`.
+* Add :ref:`task-assemble-signed-source`.
+* :ref:`task-sbuild`:
+
+  * Create a :ref:`debusine-signing-input artifact
+    <artifact-signing-input>`.
+  * Ignore ``dose-debcheck`` decoding errors.
+  * Support building binary-only NMUs.
+  * Skip ``dose-debcheck`` extraction on success.
+
+Signing
+~~~~~~~
+
+* Add support for static (not extracted under wrap) PKCS#11 keys.
+* Add OpenPGP key generation and signing support.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Document that workers need ``sbin`` directories in their ``PATH``.
+* Clarify data model details for the workflow hierarchy.
+* Improve documentation for ``debusine-admin manage_worker disable``.
+* Fix documentation of creating a collection in :ref:`set-up-apt-mirroring`.
+* Add design for coordinating sub-workflows.
+* Add design for package upload task and workflow.
+
+Quality
+~~~~~~~
+
+* Support building debusine itself with ``nocheck`` and ``nodoc`` build
+  profiles.
+* Add `pre-commit <https://pre-commit.com/>`__ configuration.
+* Fix various :py:exc:`ResourceWarning`\ s.
+* Convert Python packaging to `hatchling
+  <https://pypi.org/project/hatchling/>`__.
+* Add many more type annotations.
+* Use `dbconfig-pgsql
+  <https://www.debian.org/doc/manuals/dbconfig-common/>`__ for database
+  configuration, avoiding services restarting indefinitely after initial
+  installation.
+* Ensure that debusine starts after and stops before a PostgreSQL service
+  running on the same machine.
+* Make task-killing tests more reliable.
+
 0.4.1 (2024-06-28)
 ------------------
 
