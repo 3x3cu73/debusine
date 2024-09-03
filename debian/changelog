@@ -1,8 +1,13 @@
-debusine (0.4.2~1) UNRELEASED; urgency=medium
+debusine (0.5.0) unstable; urgency=medium
 
-  * Temporary version for dbconfig-common migration of Salsa-CI packages.
+  * New release.  Highlights:
+    - Improvements with the aim of making debusine usable as a build daemon.
+    - Progress towards making debusine usable by security teams.
+    - Provide a more attractive and consistent UI for artifacts and work
+      requests.
+    - Make task-killing tests more reliable (closes: #1077903).
 
- -- Jochen Sprickerhof <jspricke@debian.org>  Tue, 16 Jul 2024 17:47:25 +0200
+ -- Colin Watson <cjwatson@debian.org>  Tue, 03 Sep 2024 10:26:12 +0100
 
 debusine (0.4.1) unstable; urgency=medium
 
