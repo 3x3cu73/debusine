@@ -538,7 +538,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         # Add file_to_keep in the artifact that is not being deleted
         # (so the file is kept)
         FileInArtifact.objects.create(
-            artifact=artifact_to_keep, file=file_to_keep
+            artifact=artifact_to_keep, file=file_to_keep, complete=True
         )
 
         store_backend = FileInStore.objects.get(

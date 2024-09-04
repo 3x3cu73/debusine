@@ -36,6 +36,7 @@ from debusine.db.models.collections import (
     _CollectionItemTypes,
     _CollectionRetainsArtifacts,
 )
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.tasks.models import TaskTypes, WorkerType
 
 
@@ -961,6 +962,99 @@ class MigrationTests(TestCase):
         self.assertEqual(len(pre_data_migration_items), 4)
         for item in pre_data_migration_items:
             self.assertIsNone(item.parent_category)
+
+        executor.loader.build_graph()
+        # Just make sure that this doesn't raise an exception.
+        executor.migrate(migrate_from)
+
+    def test_fileinartifact_complete(self) -> None:
+        """Populating `FileInArtifact.complete` works."""
+        migrate_from = [("db", "0073_token_last_seen_at")]
+        migrate_to = [("db", "0076_fileinartifact_complete_final")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        old_db_workspace = old_apps.get_model("db", "Workspace")
+
+        # The default workspace already exists.
+        default_workspace = old_db_workspace.objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        # Create two other workspaces that share a file store.
+        file_store = old_apps.get_model("db", "FileStore").objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={},
+        )
+        workspace_1 = old_db_workspace.objects.create(
+            default_file_store=file_store, name="test-1"
+        )
+        workspace_2 = old_db_workspace.objects.create(
+            default_file_store=file_store, name="test-2"
+        )
+        # Create some artifacts and files in each workspace.
+        for workspace, path, create_in_store in (
+            (default_workspace, "test1", True),
+            (default_workspace, "test2", True),
+            (default_workspace, "test3", False),
+            (workspace_1, "test4", True),
+            (workspace_1, "test5", True),
+            (workspace_2, "test6", True),
+            (workspace_2, "test7", True),
+        ):
+            artifact = old_apps.get_model("db", "Artifact").objects.create(
+                category=ArtifactCategory.TEST, workspace=workspace, data={}
+            )
+            hash_digest = _calculate_hash_from_data(path.encode())
+            file = old_apps.get_model("db", "File").objects.create(
+                sha256=hash_digest, size=len(path.encode())
+            )
+            if create_in_store:
+                old_apps.get_model("db", "FileInStore").objects.create(
+                    store=workspace.default_file_store, file=file, data={}
+                )
+            old_apps.get_model("db", "FileInArtifact").objects.create(
+                artifact=artifact, path=path, file=file
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        new_fias = new_apps.get_model("db", "FileInArtifact").objects.all()
+        self.assertEqual(new_fias.count(), 7)
+        self.assertEqual(
+            [fia.complete for fia in new_fias],
+            [
+                # The first two exist in a file store only used by one
+                # workspace, and so are complete.
+                True,
+                True,
+                # The third was not uploaded to any store, and so is not
+                # complete.
+                False,
+                # The last four are in file stores that are shared between
+                # workspaces, and so cannot safely be considered complete.
+                False,
+                False,
+                False,
+                False,
+            ],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate([("db", "0074_fileinartifact_complete_initial")])
+        pre_data_migration_apps = executor.loader.project_state(migrate_to).apps
+
+        pre_data_migration_fias = pre_data_migration_apps.get_model(
+            "db", "FileInArtifact"
+        ).objects.all()
+        self.assertEqual(pre_data_migration_fias.count(), 7)
+        for fia in pre_data_migration_fias:
+            self.assertIsNone(fia.complete)
 
         executor.loader.build_graph()
         # Just make sure that this doesn't raise an exception.

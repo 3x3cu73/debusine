@@ -98,7 +98,7 @@ class ArtifactManager(models.Manager["Artifact"]):
             file = File.from_local_path(local_path)
             file_store.add_file(local_path, fileobj=file)
             FileInArtifact.objects.create(
-                artifact=artifact, path=artifact_path, file=file
+                artifact=artifact, path=artifact_path, file=file, complete=True
             )
 
         return artifact
@@ -283,6 +283,12 @@ class FileInArtifact(models.Model):
     artifact = models.ForeignKey(Artifact, on_delete=models.PROTECT)
     path = models.CharField(max_length=500)
     file = models.ForeignKey(File, on_delete=models.PROTECT)
+    # We do a best-effort data migration here, but note that in cases where
+    # a file store is shared between multiple workspaces, this field may be
+    # left as False for files that were uploaded before this field was
+    # added.  (debusine.debian.net only had a single workspace at the time
+    # of this migration, so that's not a problem there.)
+    complete = models.BooleanField(default=False)
 
     class Meta(TypedModelMeta):
         constraints = [

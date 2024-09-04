@@ -15,6 +15,7 @@ from django.test import TestCase
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Collection,
+    FileInArtifact,
     FileInStore,
     FileStore,
     Workspace,
@@ -138,6 +139,39 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
             file=fileobj, store=workspace.default_file_store
         )
 
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add file to an artifact in another workspace
+        other_workspace = self.create_workspace(name="other")
+        other_artifact, _ = self.create_artifact(workspace=other_workspace)
+        FileInArtifact.objects.create(
+            artifact=other_artifact, path="test", file=fileobj
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add different but complete file to an artifact in this workspace
+        artifact, _ = self.create_artifact(workspace=workspace)
+        FileInArtifact.objects.create(
+            artifact=artifact,
+            path="other",
+            file=self.create_file(b"other"),
+            complete=True,
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add incomplete file to an artifact in this workspace
+        file_in_artifact = FileInArtifact.objects.create(
+            artifact=artifact, path="test", file=fileobj, complete=False
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Mark the previous file as complete
+        file_in_artifact.complete = True
+        file_in_artifact.save()
+
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
     def test_is_file_in_workspace_other_file_stores(self) -> None:
@@ -159,6 +193,12 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
+
+        # Add file to an artifact in this workspace
+        artifact, _ = self.create_artifact(workspace=workspace)
+        FileInArtifact.objects.create(
+            artifact=artifact, path="test", file=fileobj, complete=True
+        )
 
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 

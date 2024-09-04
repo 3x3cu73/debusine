@@ -150,7 +150,7 @@ class PlaygroundTransactionalTestMixin(TestCase):
             contents=b"newfilecontents"
         )
         FileInArtifact.objects.create(
-            artifact=self.art1, path="newfile", file=fileobj
+            artifact=self.art1, path="newfile", file=fileobj, complete=True
         )
 
         # Remove a file

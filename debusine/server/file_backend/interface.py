@@ -89,6 +89,13 @@ class FileBackendInterface(Generic[FBC], ABC):
 
         The optional ``fileobj`` provides the File used to identify the content
         available in local_path.
+
+        The file may already exist in the store.  In that case the upload is
+        for the purpose of proving that the user has access to the file
+        contents and not merely its hash; this method must check whether the
+        file contents are the same as those already in the store, and
+        otherwise raise an exception rather than overwriting the existing
+        file.
         """
         raise NotImplementedError()
 
