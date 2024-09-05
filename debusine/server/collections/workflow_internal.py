@@ -14,11 +14,8 @@ from typing import Any
 from django.db import IntegrityError
 from django.utils import timezone
 
-from debusine.artifacts.models import (
-    BareDataCategory,
-    CollectionCategory,
-)
-from debusine.db.models import Artifact, CollectionItem, User
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -44,6 +41,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,
         replace: bool = False,
@@ -72,6 +70,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 category,
                 parent_collection=self.collection,
                 created_by_user=user,
+                created_by_workflow=workflow,
                 name=name,
                 data=data or {},
             )
@@ -79,18 +78,27 @@ class WorkflowInternalManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_bare_data(
-        self, name: str, *, user: User | None = None
+        self,
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove a bare data item from the collection."""
         CollectionItem.active_objects.filter(
             name=name, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
 
     def do_add_artifact(
         self,
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -132,6 +140,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 artifact,
                 parent_collection=self.collection,
                 created_by_user=user,
+                created_by_workflow=workflow,
                 name=name,
                 data=variables or {},
             )
@@ -139,9 +148,17 @@ class WorkflowInternalManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: User | None = None
+        self,
+        artifact: Artifact,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         CollectionItem.active_objects.filter(
             artifact=artifact, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )

@@ -26,6 +26,7 @@ from debusine.db.models import (
     CollectionItem,
     CollectionItemMatchConstraint,
     User,
+    WorkRequest,
 )
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -157,6 +158,7 @@ class DebianSuiteManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -225,6 +227,7 @@ class DebianSuiteManager(CollectionManagerInterface):
                 name=name,
                 data=data,
                 created_by_user=user,
+                created_by_workflow=workflow,
             )
             CollectionItemMatchConstraint.objects.bulk_create(
                 self.make_constraints(
@@ -236,14 +239,22 @@ class DebianSuiteManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: User | None = None
+        self,
+        artifact: Artifact,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         items = CollectionItem.active_objects.select_for_update().filter(
             artifact=artifact, parent_collection=self.collection
         )
         item_ids = {item.id for item in items.only("id")}
-        items.update(removed_by_user=user, removed_at=timezone.now())
+        items.update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
         if self.collection.data.get("may_reuse_versions", False):
             CollectionItemMatchConstraint.objects.filter(
                 collection_item_id__in=item_ids, constraint_name="pool-file"

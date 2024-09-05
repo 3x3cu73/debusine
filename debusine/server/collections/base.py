@@ -23,6 +23,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     User,
+    WorkRequest,
 )
 
 
@@ -104,6 +105,7 @@ class CollectionManagerInterface(ABC):
         category: BareDataCategory,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         data: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -115,7 +117,9 @@ class CollectionManagerInterface(ABC):
         and call
         `self.do_add_bare_data(user=user, variables=variables)`.
 
+        :param category: category of the bare data
         :param user: user adding the data to the collection
+        :param workflow: workflow adding the data to the collection
         :param data: per-item data; the specific collection may also use
           this to compute the item name
         :param name: set name of new collection item (implementations may
@@ -134,6 +138,7 @@ class CollectionManagerInterface(ABC):
         return self.do_add_bare_data(
             category,
             user=user,
+            workflow=workflow,
             data=data,
             name=name,
             replace=replace,
@@ -144,6 +149,7 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -157,6 +163,7 @@ class CollectionManagerInterface(ABC):
 
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
+        :param workflow: workflow adding the artifact to the collection
         :param variables: additional variables passed down to the specific
           collection's :py:meth:`do_add_artifact`, which may be used to
           compute per-item data
@@ -174,7 +181,12 @@ class CollectionManagerInterface(ABC):
             )
 
         return self.do_add_artifact(
-            artifact, user=user, variables=variables, name=name, replace=replace
+            artifact,
+            user=user,
+            workflow=workflow,
+            variables=variables,
+            name=name,
+            replace=replace,
         )
 
     def add_collection(
@@ -213,7 +225,13 @@ class CollectionManagerInterface(ABC):
             collection, user=user, variables=variables, name=name
         )
 
-    def remove_bare_data(self, name: str, *, user: User | None = None) -> None:
+    def remove_bare_data(
+        self,
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
+    ) -> None:
         """
         Remove the bare data item from the managed collection.
 
@@ -221,29 +239,32 @@ class CollectionManagerInterface(ABC):
         self.do_remove_bare_data(user=user).
 
         :param user: user removing the item from the collection
+        :param workflow: workflow removing the item from the collection
         """
         # Check that the item can be removed
         # raise ItemRemovalError() if needed
-        self.do_remove_bare_data(name, user=user)
+        self.do_remove_bare_data(name, user=user, workflow=workflow)
 
     def remove_artifact(
         self,
         artifact: Artifact,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """
         Remove the artifact from the managed collection.
 
         Verify that the artifact can be removed and call
-        self.do_remove_artifact(artifact, user=user).
+        self.do_remove_artifact(artifact, user=user, workflow=workflow).
 
         :param artifact: artifact being removed from the collection
         :param user: user removing the artifact from the collection
+        :param workflow: workflow removing the artifact from the collection
         """
         # Check that the artifact can be removed
         # raise ItemRemovalError() if needed
-        self.do_remove_artifact(artifact, user=user)
+        self.do_remove_artifact(artifact, user=user, workflow=workflow)
 
     def remove_collection(
         self,
@@ -294,6 +315,7 @@ class CollectionManagerInterface(ABC):
         category: BareDataCategory,  # noqa: U100
         *,
         user: User,  # noqa: U100
+        workflow: WorkRequest | None,  # noqa: U100
         data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
@@ -315,6 +337,7 @@ class CollectionManagerInterface(ABC):
         name: str,  # noqa: U100
         *,
         user: User | None = None,  # noqa: U100
+        workflow: WorkRequest | None = None,  # noqa: U100
     ) -> None:  # pragma: no cover
         """
         Remove a bare data item from the managed collection.
@@ -333,6 +356,7 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,  # noqa: U100
         *,
         user: User,  # noqa: U100
+        workflow: WorkRequest | None = None,  # noqa: U100
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
         replace: bool = False,  # noqa: U100
@@ -354,6 +378,7 @@ class CollectionManagerInterface(ABC):
         artifact: Artifact,  # noqa: U100
         *,
         user: User | None = None,  # noqa: U100
+        workflow: WorkRequest | None = None,  # noqa: U100
     ) -> None:  # pragma: no cover
         """
         Remove the artifact from the managed collection.

@@ -11,6 +11,7 @@
 
 import asyncio
 import unittest
+from datetime import timedelta
 from typing import (
     Any,
     ClassVar,
@@ -26,6 +27,7 @@ from channels.layers import get_channel_layer
 import django.test
 from django.db.models import Model
 from django.http.response import HttpResponseBase
+from django.utils import timezone
 
 import requests
 
@@ -319,6 +321,7 @@ class TestCase(
         mark_running: bool = False,
         assign_new_worker: bool = False,
         result: WorkRequest.Results | None = None,
+        expired: bool = False,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -327,14 +330,23 @@ class TestCase(
         :param mark_running: if True call mark_running() method
         :param assign_new_worker: if not None assign worker to the work request
         :param result: if not None call mark_completed(result)
+        :param expired: True to create it expired
+          (created_at: 1 year, expiration_delay: 1 day)
         :param kwargs: use them when creating the WorkRequest model
         """
-        return cls.playground.create_work_request(
-            mark_running=mark_running,
-            assign_new_worker=assign_new_worker,
-            result=result,
-            **kwargs,
-        )
+        extra_kwargs: dict[str, Any] = {
+            "mark_running": mark_running,
+            "assign_new_worker": assign_new_worker,
+            "result": result,
+        }
+
+        if expired:
+            extra_kwargs.update(
+                created_at=timezone.now() - timedelta(days=365),
+                expiration_delay=timedelta(days=1),
+            )
+
+        return cls.playground.create_work_request(**{**extra_kwargs, **kwargs})
 
     @classmethod
     def create_workspace(cls, **kwargs) -> Workspace:

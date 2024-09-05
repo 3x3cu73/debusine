@@ -28,6 +28,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
     def setUp(self) -> None:
         """Set up tests."""
         self.user = self.get_test_user()
+        self.workflow = self.playground.create_work_request(task_name="noop")
         self.workspace = default_workspace()
         self.collection = Collection.objects.create(
             name="debian",
@@ -43,7 +44,9 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "Adding to debian:package-build-logs requires data",
         ):
             self.manager.add_bare_data(
-                BareDataCategory.PACKAGE_BUILD_LOG, user=self.user
+                BareDataCategory.PACKAGE_BUILD_LOG,
+                user=self.user,
+                workflow=self.workflow,
             )
 
     def test_do_add_bare_data_raise_item_addition_error(self) -> None:
@@ -57,14 +60,20 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         self.manager.add_bare_data(
-            BareDataCategory.PACKAGE_BUILD_LOG, user=self.user, data=data
+            BareDataCategory.PACKAGE_BUILD_LOG,
+            user=self.user,
+            workflow=self.workflow,
+            data=data,
         )
 
         with self.assertRaisesRegex(
             ItemAdditionError, "db_collectionitem_unique_active_name"
         ):
             self.manager.add_bare_data(
-                BareDataCategory.PACKAGE_BUILD_LOG, user=self.user, data=data
+                BareDataCategory.PACKAGE_BUILD_LOG,
+                user=self.user,
+                workflow=self.workflow,
+                data=data,
             )
 
     def test_do_add_bare_data_different_work_request_ids(self) -> None:
@@ -81,6 +90,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             self.manager.add_bare_data(
                 BareDataCategory.PACKAGE_BUILD_LOG,
                 user=self.user,
+                workflow=self.workflow,
                 data={**data, "work_request_id": work_request_id},
             )
             for work_request_id in (1, 2)
@@ -105,12 +115,16 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         item_old = self.manager.add_bare_data(
-            BareDataCategory.PACKAGE_BUILD_LOG, user=self.user, data=data
+            BareDataCategory.PACKAGE_BUILD_LOG,
+            user=self.user,
+            workflow=self.workflow,
+            data=data,
         )
 
         item_new = self.manager.add_bare_data(
             BareDataCategory.PACKAGE_BUILD_LOG,
             user=self.user,
+            workflow=self.workflow,
             data=data,
             replace=True,
         )
@@ -120,6 +134,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item_old.child_type, CollectionItem.Types.BARE)
         self.assertEqual(item_old.data, data)
         self.assertEqual(item_old.removed_by_user, self.user)
+        self.assertEqual(item_old.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item_old.removed_at)
         self.assertEqual(item_new.name, "debian_bookworm_amd64_hello_1.0-1_1")
         self.assertEqual(item_new.child_type, CollectionItem.Types.BARE)
@@ -140,6 +155,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         item = self.manager.add_bare_data(
             BareDataCategory.PACKAGE_BUILD_LOG,
             user=self.user,
+            workflow=self.workflow,
             data=data,
             replace=True,
         )
@@ -161,14 +177,18 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         item = self.manager.add_bare_data(
             BareDataCategory.PACKAGE_BUILD_LOG,
             user=self.user,
+            workflow=self.workflow,
             data=data,
             replace=True,
         )
 
-        self.manager.remove_bare_data(item.name, user=self.user)
+        self.manager.remove_bare_data(
+            item.name, user=self.user, workflow=self.workflow
+        )
 
         item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.user)
+        self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)
 
     def test_do_add_artifact_no_variables(self) -> None:
@@ -181,7 +201,9 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ItemAdditionError,
             "Adding to debian:package-build-logs requires variables",
         ):
-            self.manager.add_artifact(artifact, user=self.user)
+            self.manager.add_artifact(
+                artifact, user=self.user, workflow=self.workflow
+            )
 
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises an error for duplicate names."""
@@ -200,13 +222,18 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "codename": "bookworm",
             "architecture": "amd64",
         }
-        self.manager.add_artifact(artifact_1, user=self.user, variables=data)
+        self.manager.add_artifact(
+            artifact_1, user=self.user, workflow=self.workflow, variables=data
+        )
 
         with self.assertRaisesRegex(
             ItemAdditionError, "db_collectionitem_unique_active_name"
         ):
             self.manager.add_artifact(
-                artifact_2, user=self.user, variables=data
+                artifact_2,
+                user=self.user,
+                workflow=self.workflow,
+                variables=data,
             )
 
     def test_do_add_artifact_override_srcpkg_name_version(self) -> None:
@@ -231,7 +258,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         }
 
         item = self.manager.add_artifact(
-            artifact, user=self.user, variables=data
+            artifact, user=self.user, workflow=self.workflow, variables=data
         )
 
         self.assertEqual(
@@ -261,6 +288,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             self.manager.add_artifact(
                 artifact_1,
                 user=self.user,
+                workflow=self.workflow,
                 variables={**data, "work_request_id": work_request.id},
             )
             for artifact, work_request in (
@@ -289,7 +317,10 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         item_old = self.manager.add_bare_data(
-            BareDataCategory.PACKAGE_BUILD_LOG, user=self.user, data=data
+            BareDataCategory.PACKAGE_BUILD_LOG,
+            user=self.user,
+            workflow=self.workflow,
+            data=data,
         )
         artifact_new, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
@@ -297,7 +328,11 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         )
 
         item_new = self.manager.add_artifact(
-            artifact_new, user=self.user, variables=data, replace=True
+            artifact_new,
+            user=self.user,
+            workflow=self.workflow,
+            variables=data,
+            replace=True,
         )
 
         item_old.refresh_from_db()
@@ -308,6 +343,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item_old.child_type, CollectionItem.Types.BARE)
         self.assertEqual(item_old.data, data)
         self.assertEqual(item_old.removed_by_user, self.user)
+        self.assertEqual(item_old.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item_old.removed_at)
         self.assertEqual(
             item_new.name,
@@ -337,13 +373,14 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         item_old = self.manager.add_artifact(
-            artifact_old, user=self.user, variables=data
+            artifact_old, user=self.user, workflow=self.workflow, variables=data
         )
 
         work_request.assign_worker(worker_2)
         item_new = self.manager.add_artifact(
             artifact_new,
             user=self.user,
+            workflow=self.workflow,
             variables=data,
             replace=True,
         )
@@ -356,6 +393,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item_old.artifact, artifact_old)
         self.assertEqual(item_old.data, {**data, "worker": worker_1.name})
         self.assertEqual(item_old.removed_by_user, self.user)
+        self.assertEqual(item_old.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item_old.removed_at)
         self.assertEqual(
             item_new.name,
@@ -383,6 +421,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         item = self.manager.add_artifact(
             artifact,
             user=self.user,
+            workflow=self.workflow,
             variables=data,
             replace=True,
         )
@@ -408,11 +447,18 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             "srcpkg_version": "1.0-1",
         }
         item = self.manager.add_artifact(
-            artifact, user=self.user, variables=data, replace=True
+            artifact,
+            user=self.user,
+            workflow=self.workflow,
+            variables=data,
+            replace=True,
         )
 
-        self.manager.remove_artifact(artifact, user=self.user)
+        self.manager.remove_artifact(
+            artifact, user=self.user, workflow=self.workflow
+        )
 
         item.refresh_from_db()
         self.assertEqual(item.removed_by_user, self.user)
+        self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)
