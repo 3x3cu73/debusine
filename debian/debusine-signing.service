@@ -1,6 +1,7 @@
 [Unit]
 Description=Debusine Signing Worker
-After=network.target
+After=debusine-signing-migrate.service
+Requires=debusine-signing-migrate.service
 ConditionPathExists=/etc/debusine/signing/config.ini
 
 [Install]

@@ -221,7 +221,10 @@ class Cli:
             "create-artifact", help="Create an artifact"
         )
         create_artifact.add_argument(
-            "category", type=str, help="Category of artifact"
+            "category",
+            type=str,
+            help="Category of artifact",
+            choices=list(map(str, LocalArtifact.artifact_categories())),
         )
         create_artifact.add_argument(
             "--workspace", type=str, help="Workspace for this artifact"
@@ -738,10 +741,7 @@ class Cli:
     ):
         data = self._parse_yaml_data(data_yaml)
 
-        try:
-            artifact_cls = LocalArtifact.class_from_category(artifact_type)
-        except ValueError:
-            self._fail(f"Error: invalid artifact category: {artifact_type}")
+        artifact_cls = LocalArtifact.class_from_category(artifact_type)
         local_artifact = artifact_cls(data=data)
 
         if upload_base_directory is not None:

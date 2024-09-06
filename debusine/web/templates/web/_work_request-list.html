@@ -1,6 +1,6 @@
 {% if workspace %}<p>Workspace: {{ workspace }}</p>{% endif %}
 {% if work_request_list %}
-    <table class="table table-sm">
+    <table class="table table-sm" id="work_request-list">
         <thead>
             <tr>
                 <th>
@@ -8,7 +8,7 @@
                     {% include "web/_order.html" with name="id" order=order asc=asc only %}
                 </th>
                 <th>
-                    Created at
+                    Created
                     {% include "web/_order.html" with name="created_at" order=order asc=asc only %}
                 </th>
                 <th>
@@ -16,7 +16,7 @@
                     {% include "web/_order.html" with name="task_type" order=order asc=asc only %}
                 </th>
                 <th>
-                    Task name
+                    Task
                     {% include "web/_order.html" with name="task_name" order=order asc=asc only %}
                 </th>
                 <th>
@@ -35,9 +35,9 @@
                     <td>
                         <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
                     </td>
-                    <td>{{ work_request.created_at }}</td>
+                    <td title="{{ work_request.created_at }}">{{ work_request.created_at|timesince }}</td>
                     <td>{{ work_request.task_type }}</td>
-                    <td>{{ work_request.task_name }}</td>
+                    <td title="{{ work_request.task_name }}">{{ work_request.get_label }}</td>
                     <td>{% include "web/_work_request-status.html" with status=work_request.status only %}</td>
                     <td>{% include "web/_work_request-result.html" with result=work_request.result only %}</td>
                 </tr>

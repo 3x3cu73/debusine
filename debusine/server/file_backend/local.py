@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
     """Local file backend (in settings.DEBUSINE_STORE_DIRECTORY)."""
 
-    def __init__(self, file_store: FileStore):
+    def __init__(self, file_store: FileStore) -> None:
         """Initialize LocalFileBackend."""
         super().__init__()
         self.db_store = file_store
@@ -64,7 +64,7 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         return file_path
 
     @classmethod
-    def _sync_file(cls, path: Path):
+    def _sync_file(cls, path: Path) -> None:
         """Flush file_path and its directory to disk."""
         # same approach (open mode) as sync from coreutils
 
@@ -85,7 +85,9 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
             cls._sync_file(path.parent)
 
     @staticmethod
-    def _create_subdirectories(base_directory: Path, subdirectory: Path):
+    def _create_subdirectories(
+        base_directory: Path, subdirectory: Path
+    ) -> None:
         """
         Create the subdirectory in base_directory.
 
@@ -143,7 +145,7 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         """Return None: no remote URL for a file in LocalFileBackend."""
         return None
 
-    def _remove_file(self, fileobj: File):
+    def _remove_file(self, fileobj: File) -> None:
         """Remove the file pointed by fileobj from the backend."""
         file_path = self.get_local_path(fileobj)
         file_path.unlink(missing_ok=True)

@@ -314,6 +314,48 @@ would exist:
   "architecture": "s390x"}`` as per-item data, derived from
   ``hello_1.0.dsc``, ``hello-doc_1.0_all.deb``, and ``hello_1.0_s390x.deb``
 
+.. _collection-suite-signing-keys:
+
+Category ``debian:suite-signing-keys``
+======================================
+
+This collection configures the signing keys that are suitable for signing a
+:ref:`suite <collection-suite>` or for signing particular packages in it.
+
+* Variables when adding items:
+
+  * ``source_package_name``: the source package name that this key is
+    restricted to
+
+* Data: none
+
+* Valid items:
+
+  * ``debusine:signing-key`` artifacts
+
+* Per-item data:
+
+  * ``purpose``: the purpose of this key (copied from underlying artifact
+    for ease of lookup)
+  * ``source_package_name``: the source package name that this key is
+    restricted to, if any (note that a single key may be added multiple
+    times for different packages)
+
+* Lookup names:
+
+  * ``key:PURPOSE``: the key with the given ``purpose`` and no
+    ``source_package_name``, if any
+  * ``key:PURPOSE_SOURCE``: the key with the given ``purpose`` and either no
+    ``source_package_name`` or one that equals ``SOURCE``, if any (for
+    example, ``key:uefi_grub2`` would return a key suitable for making UEFI
+    signatures of files produced by the ``grub2`` source package in this
+    suite)
+
+* Constraints:
+
+  * there may be at most one key with a given purpose and source package
+    name (or lack of one) active in the collection at a given time
+
 .. _collection-workflow-internal:
 
 Category ``debusine:workflow-internal``
@@ -325,7 +367,8 @@ data, while artifact items can help to share artifacts between all the tasks
 (and help retain them for long-running workflows).
 
 Items are normally added to this collection using the
-:ref:`action-update-collection-with-artifacts` action.
+:ref:`action-update-collection-with-artifacts` or
+:ref:`action-update-collection-with-data` action.
 
 * Variables when adding items: none; pass an item name instead
 
@@ -362,3 +405,68 @@ Items are normally added to this collection using the
 .. todo::
 
    The whole expiration point needs some redesign, tracked in issue #346
+
+.. _collection-package-build-logs:
+
+Category ``debian:package-build-logs``
+======================================
+
+This collection is used to ensure that build logs are retained even when
+other corresponding artifacts from the same work request have been expired.
+Build logs are typically small and compress well compared to other
+artifacts, and if the artifact ended up being distributed to users (for
+example, a binary package in a distribution) then its build logs are often
+useful when figuring out what happened in the past.  Furthermore, if a task
+that previously succeeded now fails, then comparing build logs often quickly
+helps to narrow down the problem.
+
+When a work request that is expected to produce a build log is created, it
+should use an :ref:`action-update-collection-with-data` event reaction to
+add a bare item to this collection, in order that scheduled but incomplete
+builds can be made visible in views that allow browsing this collection.  It
+should use a corresponding :ref:`action-update-collection-with-artifacts`
+event reaction to replace that item with an artifact item when the build log
+is created.  Workflows such as the :ref:`sbuild workflow <workflow-sbuild>`
+are expected to handle the details of this.
+
+Views of this collection that need to filter by things like the result of
+the work request should join with the ``WorkRequest`` table, using the
+``work_request_id`` entry in the per-item data.  (This avoids the extra
+complexity of keeping this collection up to date with the lifecycle of work
+requests.)
+
+The collection manager sets item names to
+``{vendor}_{codename}_{architecture}_{srcpkg_name}_{srcpkg_version}_{work_request_id}``,
+computed from the supplied variables.
+
+* Variables when adding items: see "Per-item data" below
+
+* Data: none
+
+* Valid items:
+
+  * ``debian:package-build-log`` bare items, indicating builds that have not
+    yet completed
+  * ``debian:package-build-log`` artifacts; when added, these replace bare
+    items with the same category and item name
+
+* Per-item data:
+
+  * ``work_request_id``: ID of the work request for this build
+  * ``worker`` (optional, inferred from work request when adding item): name
+    of the worker that the work request is assigned to
+  * ``vendor``: name of the distribution vendor that this package was built
+    for
+  * ``codename``: codename of the distribution version that this package was
+    built for
+  * ``architecture``: name of the architecture that this package was built
+    for
+  * ``srcpkg_name``: name of the source package
+  * ``srcpkg_version``: version of the source package
+
+* Lookup names: none (since this collection is for retention and browsing,
+  we expect that it will normally be queried using the
+  :ref:`lookup-multiple` syntax instead, which doesn't require lookup names,
+  or by a UI in front of that)
+
+* Constraints: none

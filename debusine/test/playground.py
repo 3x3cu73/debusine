@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Self
+from typing import Any, Self
 
 from debusine.db import playground
 from debusine.db.models import File, FileStore
@@ -34,7 +34,7 @@ class Playground(playground.Playground, contextlib.ExitStack):
     protocol to preserve non-database assets across test methods
     """
 
-    def __init__(self, memory_file_store: bool = True, **kwargs):
+    def __init__(self, memory_file_store: bool = True, **kwargs: Any) -> None:
         """Set default values."""
         super().__init__(**kwargs)
         self.file_store = self.get_default_file_store()

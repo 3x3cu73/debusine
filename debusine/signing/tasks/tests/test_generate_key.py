@@ -23,7 +23,8 @@ from nacl.public import PrivateKey, SealedBox
 from debusine.artifacts import SigningKeyArtifact, WorkRequestDebugLogs
 from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
 from debusine.client.debusine import Debusine
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
+from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.tasks.generate_key import GenerateKey
 from debusine.test import TestCase
 
@@ -67,11 +68,11 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
         )
         self.assertEqual(key.private_key["storage"], "nacl")
         self.assertEqual(
-            base64.b64decode(key.private_key["data"]["public_key"].encode()),
+            base64.b64decode(key.private_key["public_key"].encode()),
             bytes(service_private_key.public_key),
         )
         SealedBox(service_private_key).decrypt(
-            base64.b64decode(key.private_key["data"]["encrypted"].encode())
+            base64.b64decode(key.private_key["encrypted"].encode())
         )
 
         # The task uploaded an artifact with the expected properties.
@@ -101,7 +102,73 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             ]
         )
 
-    def test_uefi_generate_failure(self) -> None:
+    def test_openpgp(self) -> None:
+        """Integration test: generate and store a real OpenPGP key."""
+        service_private_key = PrivateKey.generate()
+        task = GenerateKey(
+            task_data={"purpose": "openpgp", "description": "An OpenPGP key"},
+            dynamic_task_data={},
+        )
+        debusine_mock = self.mock_debusine(task)
+        task.work_request_id = 1
+        task.workspace_name = "System"
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+
+        with override_settings(
+            DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
+        ):
+            self.assertTrue(task.execute())
+
+        # The private key was encrypted using the configured service-wide
+        # private key, and the public key has the correct UID.
+        key = Key.objects.get(purpose=Key.Purpose.OPENPGP)
+        with (
+            TemporaryDirectory(prefix="debusine-tests-") as tmp,
+            gpg_ephemeral_context(Path(tmp)) as ctx,
+        ):
+            result = ctx.key_import(bytes(key.public_key))
+            assert getattr(result, "imported", 0) == 1
+            gpg_key = ctx.get_key(result.imports[0].fpr)
+            self.assertEqual(gpg_key.uids[0].name, "An OpenPGP key")
+        self.assertEqual(key.private_key["storage"], "nacl")
+        self.assertEqual(
+            base64.b64decode(key.private_key["public_key"].encode()),
+            bytes(service_private_key.public_key),
+        )
+        SealedBox(service_private_key).decrypt(
+            base64.b64decode(key.private_key["encrypted"].encode())
+        )
+
+        # The task uploaded an artifact with the expected properties.
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                mock.call(
+                    SigningKeyArtifact.create(
+                        KeyPurpose.OPENPGP, key.fingerprint, key.public_key
+                    ),
+                    workspace="System",
+                    work_request=1,
+                ),
+                mock.call(
+                    WorkRequestDebugLogs(
+                        category=WorkRequestDebugLogs._category,
+                        data=EmptyArtifactData(),
+                        files={
+                            "cmd-output.log": (
+                                Path(debug_log_files_directory.name)
+                                / "cmd-output.log"
+                            )
+                        },
+                    ),
+                    workspace="System",
+                    work_request=1,
+                ),
+            ]
+        )
+
+    def test_generate_failure(self) -> None:
         """If key generation fails, the task does not upload a signing key."""
         task = GenerateKey(
             task_data={"purpose": "uefi", "description": "A UEFI key"},
@@ -141,3 +208,11 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             workspace="System",
             work_request=1,
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = GenerateKey(
+            task_data={"purpose": "uefi", "description": "A UEFI key"},
+            dynamic_task_data={},
+        )
+        self.assertEqual(task.get_label(), "generate uefi key")

@@ -2,6 +2,7 @@
 
 set -e
 
+# shellcheck disable=SC2034
 case "$1" in
 	configure)
 	user="debusine-server"
@@ -32,6 +33,33 @@ case "$1" in
 		chown "$user:$group" "$secret_key_file"
 	fi
 
+	# shellcheck source=/dev/null
+	. /usr/share/debconf/confmodule
+	# shellcheck source=/dev/null
+	. /usr/share/dbconfig-common/dpkg/postinst.pgsql
+
+	if [ -e /etc/debusine/server/db_postgresql.py ]; then
+		chown "$user:$group" /etc/debusine/server/db_postgresql.py
+		chmod 600 /etc/debusine/server/db_postgresql.py
+	fi
+
+	dbc_first_version="0.4.2~1"
+	dbc_generate_include="template:/etc/debusine/server/db_postgresql.py"
+	dbc_generate_include_args="-U -o template_infile=/etc/debusine/server/db_postgresql.py.template"
+	dbc_generate_include_owner="$user:$group"
+	dbc_generate_include_perms=600
+	dbc_go debusine-server "$@"
+
+	# workaround dbconfig replacing the empty string with localhost (#429841)
+	if ! dbc_no_thanks ; then
+		db_get debusine-server/remote/host && host="$RET"
+		db_get debusine-server/pgsql/method
+		if [ "$RET" = "Unix socket" ] ; then
+			host=""
+		fi
+		sed -i "s/_DBC_HOST_/$host/" /etc/debusine/server/db_postgresql.py
+	fi
+
 	# Collect the static files
 	# --clear has two advantages:
 	# - Ensure that if in Debusine a static file was deleted (or renamed)
@@ -41,12 +69,21 @@ case "$1" in
 	#   all files are copied across
 	runuser -u "$user" -- debusine-admin collectstatic -v 0 --no-input --clear
 
-	# Apply the migrations only on package upgrade.
-	# If the package is being installed for first time: the documentation explains
-	# how to setup the database connection and run the migrations
-	if [ -n "$2" ]; then
-		runuser -u "$user" -- debusine-admin migrate --no-color --no-input -v 0 2> /dev/null || echo "Error applying migrations. Check the documentation"
+	# Handle webserver configuration/restart
+	db_get debusine-server/configure-webserver
+
+	if [ "$RET" = "nginx" ] && [ -d /etc/nginx/sites-enabled ]; then
+		ln -s /usr/share/doc/debusine-server/examples/nginx-vhost.conf /etc/nginx/sites-enabled/debusine-server || true
+
+		db_input high debusine-server/nginx-choice || true
+
+		db_get debusine-server/restart-webserver
+		if [ "$RET" = "true" ]; then
+			invoke-rc.d nginx reload
+		fi
 	fi
+
+	db_stop
     ;;
 esac
 

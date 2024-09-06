@@ -1,8 +1,4 @@
 {% extends "web/_base.html" %}
-{% block navbar_left %}
-    {{ block.super }}
-    {% include "web/_workspace-menu.html" with workspace=workspace only %}
-{% endblock %}
 {% block title %}List of {{ workspace.name }} collections{% endblock %}
 {% block content %}
     <h1>{{ workspace.name }} collections</h1>

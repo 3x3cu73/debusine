@@ -17,6 +17,12 @@ from debusine.tasks.models import (
 )
 
 
+class SigningNoopData(BaseTaskData):
+    """In-memory task data for the SigningNoop task."""
+
+    result: bool = False
+
+
 class GenerateKeyData(BaseTaskData):
     """In-memory task data for the GenerateKey task."""
 

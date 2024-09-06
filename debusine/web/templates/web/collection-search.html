@@ -1,4 +1,5 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
+{% load debusine %}
 {% block navbar_left %}
     {{ block.super }}
     {% include "web/_collection-menu.html" with collection=collection only %}
@@ -10,7 +11,7 @@
         {{ form.as_p }}
         <button type="submit" class="btn btn-primary">Search</button>
     </form>
-    {% if item_list %}
+    {% if items %}
         <table class="table table-sm">
             <thead>
                 <tr>
@@ -30,17 +31,28 @@
                 </tr>
             </thead>
             <tbody>
-                {% for item in item_list %}
+                {% for item in items %}
                     <tr>
                         <td>{{ item.category }}</td>
                         <td>
-                            <a href="{% url 'artifacts:detail' artifact_id=item.artifact.id %}">{{ item.name }}</a>
+                            {% if item.artifact %}
+                                <a href="{{ item.artifact.get_absolute_url }}">{{ item.name }}</a>
+                            {% elif item.collection %}
+                                <a href="{{ item.collection.get_absolute_url }}">{{ item.name }}</a>
+                            {% else %}
+                                <a href="{{ item.get_absolute_url }}">{{ item.name }}</a>
+                            {% endif %}
                         </td>
                         <td>{{ item.created_at|date:"Y-m-d H:i" }}</td>
                         <td>
-                            <a href="{{ item.get_absolute_url }}">
-                                <i class="bi bi-arrow-right-square"></i>
-                            </a>
+                            <div class="btn-group btn-group-sm"
+                                 role="group"
+                                 aria-label="Item shortcuts">
+                                {% ui_shortcuts item as shortcuts %}
+                                {% for shortcut in shortcuts %}
+                                    {% widget shortcut %}
+                                {% endfor %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}

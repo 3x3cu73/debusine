@@ -18,10 +18,10 @@ from django.core.management import CommandError
 from django.test import TestCase
 
 from debusine.db.models import Token, Worker
+from debusine.django.management.tests import call_command
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
-from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
 
@@ -195,9 +195,12 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             with open(file_path, 'w') as file:
                 file.write('"')
 
-        with patch.object(
-            worker_editor, '_open_editor', new=_set_invalid_file_contents
-        ), patch.object(worker_editor, '_input', return_value='n'):
+        with (
+            patch.object(
+                worker_editor, '_open_editor', new=_set_invalid_file_contents
+            ),
+            patch.object(worker_editor, '_input', return_value='n'),
+        ):
             worker_editor.edit()
 
         self.worker.refresh_from_db()
@@ -243,9 +246,10 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         def _assert_not_called():
             self.fail("should not have been called")  # pragma: no cover
 
-        with patch.object(
-            worker_editor, '_open_editor', new=_set_empty_yaml
-        ), patch.object(worker_editor, '_input', new=_assert_not_called):
+        with (
+            patch.object(worker_editor, '_open_editor', new=_set_empty_yaml),
+            patch.object(worker_editor, '_input', new=_assert_not_called),
+        ):
             worker_editor.edit()
 
         self.worker.refresh_from_db()
@@ -294,9 +298,10 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
 
             setattr(_verify_and_edit, '_execution_count', execution_count)
 
-        with patch.object(
-            worker_editor, '_open_editor', new=_verify_and_edit
-        ), patch.object(worker_editor, '_input', return_value='y'):
+        with (
+            patch.object(worker_editor, '_open_editor', new=_verify_and_edit),
+            patch.object(worker_editor, '_input', return_value='y'),
+        ):
             worker_editor.edit()
 
         self.worker.refresh_from_db()

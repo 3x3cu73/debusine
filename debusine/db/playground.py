@@ -18,7 +18,12 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+    DebianPackageBuildLog,
+)
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import (
@@ -38,11 +43,11 @@ from debusine.db.models import (
     Worker,
     WorkflowTemplate,
     Workspace,
-    default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
@@ -156,7 +161,7 @@ class Playground(ArtifactPlayground):
         return Collection.objects.create(
             name=name,
             category=category,
-            workspace=workspace or default_workspace(),
+            workspace=workspace or self.get_default_workspace(),
             data=data or {},
         )
 
@@ -172,7 +177,7 @@ class Playground(ArtifactPlayground):
         """Create a workflow template."""
         return WorkflowTemplate.objects.create(
             name=name,
-            workspace=workspace or default_workspace(),
+            workspace=workspace or self.get_default_workspace(),
             task_name=task_name,
             task_data=task_data or {},
             **kwargs,
@@ -233,20 +238,29 @@ class Playground(ArtifactPlayground):
 
         return work_request
 
-    def create_worker(self, worker_type: WorkerType = WorkerType.EXTERNAL):
+    def create_worker(
+        self,
+        worker_type: WorkerType = WorkerType.EXTERNAL,
+        extra_dynamic_metadata: dict[str, Any] | None = None,
+    ):
         """Return a new Worker."""
         token = self.create_token_enabled()
 
-        worker = Worker.objects.create_with_fqdn("computer.lan", token)
-
-        worker.set_dynamic_metadata(
-            {
-                "system:cpu_cores": 4,
-                "system:worker_type": worker_type,
-                "sbuild:version": 1,
-                "sbuild:chroots": "bullseye-amd64",
-            }
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", token, worker_type=worker_type
         )
+
+        dynamic_metadata = {
+            "system:cpu_cores": 4,
+            "system:worker_type": worker_type,
+            "sbuild:version": 1,
+            "sbuild:chroots": "bullseye-amd64",
+        }
+
+        if extra_dynamic_metadata:
+            dynamic_metadata.update(extra_dynamic_metadata)
+
+        worker.set_dynamic_metadata(dynamic_metadata)
 
         return worker
 
@@ -257,7 +271,9 @@ class Playground(ArtifactPlayground):
         :param contents: used to compute hash digest and size
         """
         hashed = _calculate_hash_from_data(contents)
-        file, _ = File.get_or_create(hash_digest=hashed, size=len(contents))
+        file, _ = File.objects.get_or_create(
+            hash_digest=hashed, size=len(contents)
+        )
         return file
 
     def create_file_in_backend(
@@ -278,6 +294,25 @@ class Playground(ArtifactPlayground):
             fd.flush()
 
             return backend.add_file(Path(fd.name))
+
+    def create_bare_data_item(
+        self,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: BareDataCategory = BareDataCategory.TEST,
+        data: dict[str, Any] | None = None,
+        created_by_user: User | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding bare data."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.BARE,
+            category=category,
+            data=data or {},
+            created_by_user=created_by_user or self.get_default_user(),
+        )
 
     def create_artifact(
         self,
@@ -351,10 +386,7 @@ class Playground(ArtifactPlayground):
 
             for path, contents in files_contents.items():
                 if skip_add_files_in_store:
-                    fileobj, _ = File.get_or_create(
-                        hash_digest=_calculate_hash_from_data(contents),
-                        size=len(contents),
-                    )
+                    fileobj = self.create_file(contents)
                 else:
                     fileobj = self.create_file_in_backend(
                         file_backend, contents
@@ -426,6 +458,42 @@ class Playground(ArtifactPlayground):
             )
             return source
 
+    def create_build_log_artifact(
+        self,
+        *,
+        source: str = "hello",
+        version: str = "1.0-1",
+        build_arch: str = "amd64",
+        workspace: Workspace | None = None,
+        work_request: WorkRequest | None = None,
+        created_by: User | None = None,
+        contents: bytes | None = None,
+    ) -> Artifact:
+        """Create an artifact for a build log."""
+        filename = f"{source}_{version}_{build_arch}.buildlog"
+        if contents is None:
+            contents = "\n".join(
+                f"Line {lineno} of {filename}" for lineno in range(1, 11)
+            ).encode()
+        if created_by is None:
+            if work_request is not None:
+                created_by = work_request.created_by
+            else:
+                created_by = self.get_default_user()
+        data = DebianPackageBuildLog(
+            source=source, version=version, filename=filename
+        )
+        artifact, _ = self.create_artifact(
+            paths={filename: contents},
+            category=ArtifactCategory.PACKAGE_BUILD_LOG,
+            workspace=workspace or self.get_default_workspace(),
+            data=data.dict(),
+            work_request=work_request,
+            created_by=created_by,
+            create_files=True,
+        )
+        return artifact
+
     def create_debian_environments_collection(
         self, name: str = "debian", *, workspace: Workspace | None = None
     ) -> Collection:
@@ -451,6 +519,12 @@ class Playground(ArtifactPlayground):
         user: User | None = None,
         variables: dict[str, Any] | None = None,
         workspace: Workspace | None = None,
+        vendor: str = "Debian",
+        mirror: str = "https://deb.debian.org",
+        pkglist: list[str] | None = None,
+        with_init: bool = True,
+        with_dev: bool = True,
+        create_files: bool = False,
     ) -> CollectionItem:
         """Create a debian build environment."""
         if workspace is None:
@@ -487,14 +561,21 @@ class Playground(ArtifactPlayground):
         if environment is None:
             # Lookup failed: create it
             data = {
+                "filename": "test",
+                "vendor": vendor,
+                "mirror": mirror,
+                "pkglist": pkglist or [],
                 "codename": codename,
                 "architecture": architecture,
                 "variant": variant,
+                "with_init": with_init,
+                "with_dev": with_dev,
             }
             environment, _ = self.create_artifact(
                 category=category,
-                data={**data, "with_dev": True},
+                data=data,
                 workspace=workspace,
+                create_files=create_files,
             )
         if variables is None:
             variables = {"backend": "unshare", "variant": variant}
@@ -551,6 +632,15 @@ class Playground(ArtifactPlayground):
                 workspace=workspace or self.get_default_workspace(),
             )
 
+    def compute_dynamic_data(self, work_request: WorkRequest) -> None:
+        """Compute dynamic data for the work request, and save it."""
+        task = work_request.get_task()
+        if data := task.compute_dynamic_data(TaskDatabase(work_request)):
+            work_request.dynamic_task_data = data.dict()
+        else:
+            work_request.dynamic_task_data = None
+        work_request.save()
+
     def simulate_package_build(
         self,
         source: Artifact,
@@ -581,6 +671,9 @@ class Playground(ArtifactPlayground):
             workspace=workspace,
         )
 
+        # Resolve dynamic data
+        self.compute_dynamic_data(work_request)
+
         # Assign a worker
         if worker is None:
             worker = self.create_worker()
@@ -591,17 +684,12 @@ class Playground(ArtifactPlayground):
             workdir = Path(tempdir)
 
             # Add a build log
-            buildlog_file = workdir / f"{name}_{version}_{build_arch}.build"
-            buildlog_file.write_text(buildlog_file.name)
-            buildlog = self.create_package_build_log(buildlog_file)
-            buildlog_artifact, _ = self.create_artifact(
-                paths={buildlog_file.name: buildlog_file.read_bytes()},
-                category=buildlog.category,
+            buildlog_artifact = self.create_build_log_artifact(
+                source=name,
+                version=version,
+                build_arch=build_arch,
                 workspace=workspace,
-                data=model_to_json_serializable_dict(buildlog.data),
                 work_request=work_request,
-                created_by=work_request.created_by,
-                create_files=True,
             )
             self.create_artifact_relation(
                 buildlog_artifact, source, ArtifactRelation.Relations.RELATES_TO

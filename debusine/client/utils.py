@@ -64,7 +64,7 @@ def download_file(
         if "Content-Length" in r.headers:
             log.info("Size: %.2f MiB", int(r.headers["Content-Length"]) / 2**20)
         with destination.open("xb") as f:
-            for chunk in r.iter_content():
+            for chunk in r.iter_content(chunk_size=1024 * 1024):
                 f.write(chunk)
                 for hasher in hashers.values():
                     hasher.update(chunk)
@@ -86,12 +86,14 @@ def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
     """
     sha256sum = hashlib.sha256()
     contents: list[bytes] = []
+    size = 0
     with requests.get(url, stream=True) as r:
         r.raise_for_status()
-        for chunk in r.iter_content():
+        for chunk in r.iter_content(chunk_size=min(1024 * 1024, max_size)):
             sha256sum.update(chunk)
             contents.append(chunk)
-            if len(contents) >= max_size:
+            size += len(chunk)
+            if size >= max_size:
                 raise exceptions.ContentTooLargeError(
                     "Content size exceeds maximum "
                     f"allowed size of {max_size} bytes."

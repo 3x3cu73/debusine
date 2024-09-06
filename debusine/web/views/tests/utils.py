@@ -11,26 +11,64 @@
 
 import io
 import re
-from typing import TYPE_CHECKING, cast
+import unittest
+from datetime import datetime
+from typing import Any, TYPE_CHECKING, TypeVar, cast
 
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.http import HttpRequest
+from django.test import RequestFactory
+from django.urls import reverse
+from django.utils.formats import date_format as django_date_format
+from django.views.generic.base import View
 
 import lxml.etree
 import lxml.objectify
 
+from debusine.db.models import WorkRequest
 from debusine.web.utils import ui_prototype
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
+ViewClass = TypeVar("ViewClass", bound=View)
 
-class ViewTestMixin:
+
+class ViewTestMixin(unittest.TestCase):
     """TestCase functions used to test Debusine views."""
 
     # LXML does not seem to know about HTML5 structural tags
     re_lxml_false_positive_tags = re.compile(
         r"Tag (?:nav|footer|header|article) invalid"
     )
+
+    def make_request(self, url: str) -> HttpRequest:
+        """Create a request that can be manipulated before invoking a view."""
+        factory = RequestFactory()
+        request = factory.get(url)
+        request.user = AnonymousUser()
+        return request
+
+    def instantiate_view_class(
+        self,
+        view_class: type[ViewClass],
+        request_or_url: HttpRequest | str,
+        **kwargs: Any,
+    ) -> ViewClass:
+        """
+        Instantiate a View subclass with the given request.
+
+        For convenience, if request is a string it will be passed to
+        make_request.
+        """
+        request: HttpRequest
+        if isinstance(request_or_url, str):
+            request = self.make_request(request_or_url)
+        else:
+            request = request_or_url
+        view = view_class()
+        view.setup(request, **kwargs)
+        return view
 
     def _filter_parser_error_log(
         self, error_log: lxml.etree._ListErrorLog
@@ -68,20 +106,78 @@ class ViewTestMixin:
         with io.BytesIO(response.content) as fd:
             root = lxml.etree.parse(fd, parser)
         errors = self._filter_parser_error_log(parser.error_log)
-        cast(TestCase, self).assertEqual(errors, [])
+        self.assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
 
-    def assertNodeTextEqual(
-        self, node: lxml.objectify.ObjectifiedElement, text: str
+    @staticmethod
+    def _normalize_node(node: lxml.objectify.ObjectifiedElement) -> str:
+        """Normalize the HTML to ignore spaces and new lines."""
+
+        def remove_new_lines_blanks(s: str) -> str:
+            # Multiple spaces to single space
+            s = re.sub(r"\s+", " ", s)
+
+            # New lines and trailing spaces are removed
+            return s.replace("\n", "").strip()
+
+        root = lxml.etree.fromstring(lxml.etree.tostring(node))
+        for element in root.iter():
+            if element.text:
+                element.text = remove_new_lines_blanks(element.text)
+            if element.tail:
+                element.tail = remove_new_lines_blanks(element.tail)
+        return lxml.etree.tostring(root, method="html", encoding="unicode")
+
+    def assertHTMLContentsEquivalent(
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        expected: str,
+    ) -> None:
+        """Ensure that node's HTML is equivalent to expected_html."""
+        expected_element = lxml.objectify.fromstring(expected)
+
+        normalized_html_node = self._normalize_node(node)
+        normalized_html_expected = self._normalize_node(expected_element)
+
+        self.assertEqual(normalized_html_node, normalized_html_expected)
+
+    def assertTextContentEqual(
+        self,
+        node: lxml.objectify.ObjectifiedElement,
+        text: str,
     ) -> None:
         """
         Ensure that node.text matches the given text.
 
-        Multiple spaces in node.text are compacted like it would happen in a
-        browser
+        Both expected and actual text are normalised so that consecutive
+        whitespace and newlines become a single space, to simplify dealing with
+        the way HTML collapses whitespace.
         """
-        sample = re.sub(r"\s+", " ", node.text or "").strip()
-        cast(TestCase, self).assertEqual(sample, text)
+        # itertext will iterate on whitespace-only blocks, so it needs to
+        # passes: one to reconstruct the test, and one to normalise whitespace
+        sample = "".join(node.itertext())
+        sample = " ".join(sample.strip().split())
+        text = " ".join(text.strip().split())
+        self.assertEqual(sample, text)
+
+    def assertWorkRequestRow(
+        self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest
+    ) -> None:
+        """Ensure the row shows the given work request."""
+        work_request_url = reverse(
+            "work-requests:detail", kwargs={"pk": work_request.id}
+        )
+
+        self.assertTextContentEqual(tr.td[0], str(work_request.id))
+        self.assertEqual(tr.td[0].a.get("href"), work_request_url)
+        self.assertEqual(
+            tr.td[1].get("title"),
+            django_date_format(work_request.created_at, "DATETIME_FORMAT"),
+        )
+        self.assertTextContentEqual(tr.td[2], work_request.task_type)
+        self.assertTextContentEqual(tr.td[3], work_request.get_label())
+        self.assertTextContentEqual(tr.td[4], work_request.status.capitalize())
+        self.assertTextContentEqual(tr.td[5], work_request.result.capitalize())
 
     def workspace_list_table_rows(
         self, tree: lxml.etree._Element
@@ -89,7 +185,7 @@ class ViewTestMixin:
         """Find the workspace list table in the page and return it."""
         table = tree.xpath("//table[@id='workspace-list-table']")
         if not table:
-            cast(TestCase, self).fail("page has no workspace list table")
+            self.fail("page has no workspace list table")
         return table[0].tbody.tr
 
     @ui_prototype
@@ -99,5 +195,18 @@ class ViewTestMixin:
         """Find the collection list table in the page and return it."""
         table = tree.xpath("//table[@id='collection-list-table']")
         if not table:
-            cast(TestCase, self).fail("page has no collection list table")
+            self.fail("page has no collection list table")
         return table[0].tbody.tr
+
+
+def html_check_icon(value: bool) -> str:
+    """Return HTML for check icon."""
+    if value:
+        return '<i style="color:green;" class="bi bi-check2"></i>'
+    else:
+        return '<i style="color:red;" class="bi bi-x"></i>'
+
+
+def date_format(dt: datetime) -> str:
+    """Return dt datetime formatted with the Django template format."""
+    return django_date_format(dt, "DATETIME_FORMAT")

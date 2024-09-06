@@ -91,7 +91,7 @@ import os.path
 import socket
 from datetime import timedelta
 from os.path import dirname
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 import django
 from django.core.exceptions import ImproperlyConfigured
@@ -183,6 +183,7 @@ MIDDLEWARE: list[str] = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
+    'debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware',  # noqa: E501
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -191,6 +192,8 @@ MIDDLEWARE: list[str] = [
 AUTHENTICATION_BACKENDS = [
     'debusine.server.signon.auth.SignonAuthBackend',
 ]
+
+LOGIN_REDIRECT_URL = "homepage:homepage"
 
 # AUTHENTICATION_BACKENDS = [
 #    'django_email_accounts.auth.UserEmailBackend',
@@ -389,6 +392,8 @@ CELERY_TASK_ROUTES = {
 }
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
+EMAIL_TIMEOUT = 5
+
 # === Debusine specific settings ===
 
 # The fully qualified domain name for the Debusine deployment
@@ -448,7 +453,7 @@ _COMPUTE_DEFAULT_SETTINGS = (
 )
 
 
-def compute_default_settings(target):
+def compute_default_settings(target: dict[str, Any]) -> None:
     """
     Dynamically generate some default settings.
 
@@ -486,7 +491,7 @@ def compute_default_settings(target):
             )
 
 
-def test_data_override(config):
+def test_data_override(config: dict[str, Any]) -> None:
     """
     Setup temp data directories for testing.
 

@@ -9,18 +9,39 @@
 
 """Unit tests for functions in debusine.utils."""
 
+import warnings
 from pathlib import Path
 
+import django.test
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
 
 from nacl.public import PrivateKey
 
-from debusine.signing.utils import read_private_key
-from debusine.test import TestHelpersMixin
+from debusine.signing.utils import SensitiveTemporaryDirectory, read_private_key
+from debusine.test import TestCase
 
 
-class ReadPrivateKeyTests(TestHelpersMixin, TestCase):
+class SensitiveTemporaryDirectoryTests(TestCase):
+    """Unit tests for `SensitiveTemporaryDirectory`."""
+
+    def test_cleanup_warnings_are_scary(self) -> None:
+        """Warnings about lack of cleanup have a suitably alarming message."""
+        temp_dir = SensitiveTemporaryDirectory()
+
+        with warnings.catch_warnings(record=True) as warnings_log:
+            warnings.simplefilter("always")
+            del temp_dir
+
+        self.assertEqual(len(warnings_log), 1)
+        self.assertEqual(warnings_log[0].category, ResourceWarning)
+        self.assertRegex(
+            str(warnings_log[0].message),
+            r"^Implicitly cleaning up <SensitiveTemporaryDirectory '.*'> "
+            r"\(SENSITIVE\)",
+        )
+
+
+class ReadPrivateKeyTests(TestCase, django.test.TestCase):
     """Tests for `read_private_key`."""
 
     def create_private_key_file(

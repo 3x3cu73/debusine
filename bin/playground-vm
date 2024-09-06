@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 
 """
-Manage temporary VMs to discuss UI prototypes
+Manage temporary VMs to discuss UI prototypes.
 
 Setup:
 
@@ -32,7 +32,6 @@ import contextlib
 import json
 import logging
 import os
-import requests
 import subprocess
 import sys
 import tempfile
@@ -40,12 +39,14 @@ from collections import defaultdict
 from configparser import ConfigParser
 from functools import cached_property
 from pathlib import Path
-from typing import Any, NamedTuple, Optional, Self
-
-import hcloud
+from typing import Any, NamedTuple, Self
 
 import gitlab
 import gitlab.v4.objects
+
+import hcloud
+
+import requests
 
 import rich
 from rich import box
@@ -59,7 +60,7 @@ OS_IMAGE = "debian-12"
 
 
 class Fail(Exception):
-    pass
+    """There was an error in playground VM management."""
 
 
 DEPLOY_PLAYBOOK = r"""
@@ -86,10 +87,10 @@ DEPLOY_PLAYBOOK = r"""
        state: present
        update_cache: true
        cache_valid_time: 3600
-   - name: "Fetch debusine branch {{source_branch}}"
+   - name: "Fetch debusine branch {{source_repository_path}}:{{source_branch}}"
      ansible.builtin.git:
        dest: "/srv/sources/debusine"
-       repo: "https://salsa.debian.org/freexian-team/debusine.git"
+       repo: "https://salsa.debian.org/{{source_repository_path}}.git"
        version: "{{source_branch}}"
        force: true
      register: fetch_sources
@@ -164,12 +165,11 @@ DEPLOY_PLAYBOOK = r"""
       - { name: ssl_certificate, value: "/etc/letsencrypt/live/playground/fullchain.pem" }
       - { name: ssl_certificate_key, value: "/etc/letsencrypt/live/playground/privkey.pem" }
      notify: Restart nginx
-"""
+"""  # noqa: E501
 
 
 def load_config() -> ConfigParser:
     """Load configuration from freexian.ini."""
-
     config_home = Path(
         os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
     )
@@ -204,11 +204,11 @@ class ServerName(NamedTuple):
             case 0:
                 raise ValueError(f"Server name {text!r} contains no dashes")
             case 1:
-                type, mr = text.split("-", 1)
-                return cls(type=type, mr=int(mr))
+                server_type, mr = text.split("-", 1)
+                return cls(type=server_type, mr=int(mr))
             case _:
-                type, mr, variant = text.split("-", 2)
-                return cls(type=type, mr=int(mr), variant=variant)
+                server_type, mr, variant = text.split("-", 2)
+                return cls(type=server_type, mr=int(mr), variant=variant)
 
 
 class Playground(contextlib.ExitStack):
@@ -220,6 +220,7 @@ class Playground(contextlib.ExitStack):
     """
 
     def __init__(self, args: argparse.Namespace) -> None:
+        """Construct a Playground object."""
         super().__init__()
         self.args = args
         self.config = load_config()
@@ -256,6 +257,13 @@ class Playground(contextlib.ExitStack):
         return self.debusine.mergerequests.get(self.args.mr)
 
     @cached_property
+    def mr_source_repository_path(self) -> str:
+        """Get the merge request's source repository path."""
+        return self.gitlab.projects.get(
+            self.mr.source_project_id
+        ).path_with_namespace
+
+    @cached_property
     def server(self) -> hcloud.servers.client.BoundServer:
         """Return the user-selected hcloud server object."""
         server = self.hetzner.servers.get_by_name(str(self.server_name))
@@ -275,6 +283,10 @@ class Playground(contextlib.ExitStack):
         """Get the IPv4 address to connect to the server."""
         return server.public_net.ipv4.ip
 
+    def get_address_ssh(self, server: hcloud.servers.client.BoundServer) -> str:
+        """Get the address to use to connect via ssh."""
+        return self.get_address_ipv6(server)
+
     @cached_property
     def address_ipv6(self) -> str:
         """Return the IPv6 address to connect to the server."""
@@ -284,6 +296,11 @@ class Playground(contextlib.ExitStack):
     def address_ipv4(self) -> str:
         """Return the IPv4 address to connect to the server."""
         return self.get_address_ipv4(self.server)
+
+    @cached_property
+    def address_ssh(self) -> str:
+        """Return the address to connect to the server via ssh."""
+        return self.get_address_ssh(self.server)
 
     def create_server_dns_record(
         self, server: hcloud.servers.client.BoundServer | None = None
@@ -336,6 +353,7 @@ class Playground(contextlib.ExitStack):
 
         addresses = [
             self.get_address_ipv6(server),
+            self.get_address_ipv4(server),
             server.name + "." + self.dns.domain,
         ]
 
@@ -368,6 +386,7 @@ class DNS(contextlib.ExitStack):
     def __init__(
         self, args: argparse.Namespace, domain: str = "debusine.dev"
     ) -> None:
+        """Construct a DNS object."""
         super().__init__()
         self.args = args
         self.domain = domain
@@ -469,6 +488,7 @@ class AnsibleEnvironment(contextlib.ExitStack):
     path_playbook: Path
 
     def __init__(self, playground: Playground) -> None:
+        """Construct an AnsibleEnvironment object."""
         super().__init__()
         self.playground = playground
         self.playbook = yaml.safe_load(DEPLOY_PLAYBOOK)
@@ -477,6 +497,9 @@ class AnsibleEnvironment(contextlib.ExitStack):
                 "hostname": self.playground.server.name
                 + "."
                 + self.playground.dns.domain,
+                "source_repository_path": (
+                    self.playground.mr_source_repository_path
+                ),
                 "source_branch": self.playground.mr.source_branch,
             }
         )
@@ -490,7 +513,8 @@ class AnsibleEnvironment(contextlib.ExitStack):
         return self
 
     def run_playbook(self) -> None:
-        address = self.playground.address_ipv6
+        """Run the Ansible playbook for this environment."""
+        address = self.playground.address_ssh
         with self.path_inventory.open("w") as fd:
             print(
                 f"{self.playground.server_name}"
@@ -502,6 +526,8 @@ class AnsibleEnvironment(contextlib.ExitStack):
         with self.path_playbook.open("w") as fd:
             yaml.safe_dump(self.playbook, stream=fd)
 
+        env = dict(os.environ)
+        env["ANSIBLE_NOCOWS"] = "1"
         subprocess.run(
             [
                 "ansible-playbook",
@@ -511,15 +537,14 @@ class AnsibleEnvironment(contextlib.ExitStack):
             ],
             check=True,
             cwd=self.workdir,
+            env=env,
         )
 
 
 class Command(contextlib.ExitStack, abc.ABC):
-    """
-    Base class for actions run from command line
-    """
+    """Base class for actions run from command line."""
 
-    NAME: Optional[str] = None
+    NAME: str | None = None
 
     def __init__(self, args: argparse.Namespace):
         """Initialize this subcommand."""
@@ -550,7 +575,7 @@ class Command(contextlib.ExitStack, abc.ABC):
         return parser
 
     def setup_logging(self) -> None:
-        """Setup logging."""
+        """Set up logging."""
         log_format = "%(levelname)s %(message)s"
         level = logging.INFO
         if self.args.debug:
@@ -570,6 +595,7 @@ class ServerCommand(Command):
 
     @classmethod
     def add_subparser(cls, subparsers):
+        """Add generic options for server commands."""
         parser = super().add_subparser(subparsers)
         parser.add_argument("mr", help="merge request number")
         parser.add_argument(
@@ -582,6 +608,7 @@ class List(Command):
     """List existing playground servers."""
 
     def run(self) -> None:
+        """Run `list` command."""
         # Load information on opened merge requests
         mrs = {}
         for mr in self.playground.debusine.mergerequests.list(state="opened"):
@@ -593,9 +620,11 @@ class List(Command):
             try:
                 server_name = ServerName.parse(server.name)
             except ValueError as e:
-                log.warning("Invalid server name %r: %s", server.name, e)
+                log.warning(  # noqa: G200
+                    "Invalid server name %r: %s", server.name, e
+                )
             if server_name.type != "playground":
-                log.warn(
+                log.warning(
                     "Server %r has unsupported type prefix %r",
                     server.name,
                     server_name.type,
@@ -615,13 +644,14 @@ class List(Command):
                 server_names = "none"
             else:
                 server_names = ", ".join(
-                    f"[link=https://{server.name}.{self.playground.dns.domain}]{name}[/link]"
+                    f"[link=https://{server.name}.{self.playground.dns.domain}]"
+                    f"{name}[/link]"
                     for name, server in sorted(variants.items())
                 )
             mr_table.add_row(
                 f"[link={mr.web_url}]!{mr.iid}[/link]",
                 f"[link={mr.author['web_url']}]{mr.author['name']}[/link]",
-                mr.source_branch,
+                f"{mr.source_branch}",
                 mr.title,
                 server_names,
             )
@@ -649,6 +679,7 @@ class Create(ServerCommand):
 
     @classmethod
     def add_subparser(cls, subparsers):
+        """Add options for `create` command."""
         parser = super().add_subparser(subparsers)
         parser.add_argument("--type", default="cx11", help="server type")
         parser.add_argument(
@@ -657,7 +688,8 @@ class Create(ServerCommand):
         return parser
 
     def run(self) -> None:
-        if not self.args.force and (mr := self.playground.mr).state != "opened":
+        """Run `create` command."""
+        if not self.args.force and self.playground.mr.state != "opened":
             raise Fail(f"!{self.args.mr} is not an open merge request")
 
         hclient = self.playground.hetzner
@@ -673,7 +705,8 @@ class Create(ServerCommand):
             ssh_keys.append(key)
         if not ssh_keys:
             raise Fail(
-                f"No ssh keys configured for this user in the Debusine Playground hetzner project"
+                "No ssh keys configured for this user in the Debusine "
+                "Playground hetzner project"
             )
 
         server_type = hclient.server_types.get_by_name(self.args.type)
@@ -691,7 +724,7 @@ class Create(ServerCommand):
             ssh_keys=ssh_keys,
             # TODO: skip IPv4?
             # TODO: ssh host keys?
-            # see https://cloudinit.readthedocs.io/en/latest/reference/modules.html#host-keys "Host keys"
+            # see https://cloudinit.readthedocs.io/en/latest/reference/modules.html#host-keys "Host keys"  # noqa: E501
             # and user_data: str is a cloud-init user data
         )
         server = response.server
@@ -703,6 +736,7 @@ class Delete(ServerCommand):
     """Delete a playground server."""
 
     def run(self) -> None:
+        """Run `delete` command."""
         self.playground.delete_server()
 
 
@@ -710,7 +744,8 @@ class Login(ServerCommand):
     """Log into a server."""
 
     def run(self):
-        address = self.playground.address_ipv6
+        """Run `login` command."""
+        address = self.playground.address_ssh
         # TODO: run ssh-keygen to edit host keys to auth?
         os.execlp("ssh", "ssh", f"root@{address}")
 
@@ -719,6 +754,7 @@ class Provision(ServerCommand):
     """Provision a newly created server."""
 
     def run(self):
+        """Run `provision` command."""
         with AnsibleEnvironment(self.playground) as env:
             env.run_playbook()
 
@@ -727,6 +763,7 @@ class Status(ServerCommand):
     """Status of a running server."""
 
     def run(self):
+        """Run `status` command."""
         self.playground.print_server_status()
 
 
@@ -735,6 +772,7 @@ class Cleanup(Command):
 
     @classmethod
     def add_subparser(cls, subparsers):
+        """Add options for `cleanup` command."""
         parser = super().add_subparser(subparsers)
         parser.add_argument(
             "--dry-run",
@@ -745,25 +783,26 @@ class Cleanup(Command):
         return parser
 
     def run(self) -> None:
+        """Run `cleanup` command."""
         # Load list of opened merge requests
         mrs: set[int] = set()
         for mr in self.playground.debusine.mergerequests.list(state="opened"):
             mrs.add(mr.iid)
 
         # Load list of existing servers
-        servers: dict[
-            str, list[hcloud.servers.client.BoundServer]
-        ] = defaultdict(list)
+        servers: dict[str, list[hcloud.servers.client.BoundServer]] = (
+            defaultdict(list)
+        )
         for server in self.playground.hetzner.servers.get_all():
-            server_type, mr, variant = server.name.split("-", 3)
-            if server_type != "playground":
-                log.warn(
+            server_name = ServerName.parse(server.name)
+            if server_name.type != "playground":
+                log.warning(
                     "Server %r has unsupported type prefix %r",
                     server.name,
-                    server_type,
+                    server_name.type,
                 )
                 continue
-            servers[int(mr)].append(server)
+            servers[server_name.mr].append(server)
 
         for iid in servers.keys() - mrs:
             for server in servers[iid]:
@@ -778,7 +817,7 @@ class DNSList(Command):
     NAME = "dns-list"
 
     def run(self):
-        records: dict[str, dict[str, Any]] = defaultdict(dict)
+        """Run `dns-list` command."""
         for rec in self.playground.dns.records():
             print(json.dumps(rec, indent=1))
 
@@ -790,13 +829,15 @@ class DNSCheck(Command):
 
     @classmethod
     def add_subparser(cls, subparsers):
+        """Add options for `dns-check` command."""
         parser = super().add_subparser(subparsers)
         parser.add_argument(
             "--fix", "-f", action="store_true", help="perform changes to DNS"
         )
         return parser
 
-    def run(self):
+    def run(self):  # noqa: C901
+        """Run `dns-check` command."""
         records: dict[str, dict[str, Any]] = defaultdict(dict)
         for rec in self.playground.dns.records():
             if rec["type"] not in ("A", "AAAA"):
@@ -819,9 +860,9 @@ class DNSCheck(Command):
         # Servers with incomplete records
         recreate: set[str] = set()
         for name in servers.keys() & records.keys():
-            for type in {"AAAA", "A"} - records[name].keys():
+            for rec_type in {"AAAA", "A"} - records[name].keys():
                 recreate.add(name)
-                log.info("Missing DNS record %s %s", name, type)
+                log.info("Missing DNS record %s %s", name, rec_type)
         if self.args.fix:
             for name in recreate:
                 server = servers[name]
@@ -831,12 +872,15 @@ class DNSCheck(Command):
 
         # Records without servers
         for name in records.keys() - servers.keys():
-            for type, rec in records[name].items():
+            for rec_type, rec in records[name].items():
                 if self.args.fix:
                     self.playground.delete_server_dns_record(rec)
                 else:
                     log.info(
-                        "Leftover DNS record %s %s %s", name, type, rec["value"]
+                        "Leftover DNS record %s %s %s",
+                        name,
+                        rec_type,
+                        rec["value"],
                     )
 
         # Servers with records
@@ -846,10 +890,11 @@ class DNSCheck(Command):
         dns_table.add_column("TTL")
         dns_table.add_column("Value")
         for name in records.keys() & servers.keys():
-            for type, rec in records[name].items():
+            for rec_type, rec in records[name].items():
                 dns_table.add_row(
-                    f"[link=https://{name}.{self.playground.dns.domain}]{name}[/link]",
-                    type,
+                    f"[link=https://{name}.{self.playground.dns.domain}]{name}"
+                    f"[/link]",
+                    rec_type,
                     str(rec["ttl"]),
                     rec["value"],
                 )
@@ -857,6 +902,7 @@ class DNSCheck(Command):
 
 
 def main():
+    """Run the playground-vm program."""
     parser = argparse.ArgumentParser(
         description="Manage ephemeral Hetzner machines"
     )

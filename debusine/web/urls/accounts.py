@@ -7,26 +7,33 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine Homepage URL Configuration."""
+"""debusine login and accounts URLs Configuration."""
+from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from debusine.server.signon.views import (
     BindIdentityView,
     OIDCAuthenticationCallbackView,
 )
-from debusine.web.views import LoginView, LogoutView
+from debusine.web.views import LogoutView
 
 app_name = "accounts"
 
 urlpatterns = [
     path(
         "login/",
-        LoginView.as_view(template_name="account/login.html"),
+        auth_views.LoginView.as_view(
+            template_name="account/login.html",
+            extra_context={"is_login_view": True},
+        ),
         name="login",
     ),
     path(
         "logout/",
-        LogoutView.as_view(template_name="account/logged_out.html"),
+        LogoutView.as_view(
+            template_name="account/logged_out.html",
+            extra_context={"is_logout_view": True},
+        ),
         name="logout",
     ),
     path(

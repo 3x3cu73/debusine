@@ -23,7 +23,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
 
     playground_needed = False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize file backend to be tested."""
         super().setUp()
         self.store = FileStore.objects.create(
@@ -33,24 +33,28 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
         )
         self.backend = MemoryFileBackend(self.store)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Remove test memory storage."""
         MemoryFileBackend.storages.pop("test_memory", None)
         super().tearDown()
 
-    def test_get_local_path(self):
+    def test_get_local_path(self) -> None:
         """MemoryFileBackend.get_local_path returns None."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
-        self.assertIsNone(self.backend.get_local_path(file))
+        local_path = self.backend.get_local_path(
+            file
+        )  # type: ignore[func-returns-value]
+        self.assertIsNone(local_path)
 
-    def test_get_url(self):
+    def test_get_url(self) -> None:
         """MemoryFileBackend.get_url return None."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
-        self.assertIsNone(self.backend.get_url(file))
+        url = self.backend.get_url(file)  # type: ignore[func-returns-value]
+        self.assertIsNone(url)
 
-    def test_add_file_from_local_path_reuse_fileobj(self):
+    def test_add_file_from_local_path_reuse_fileobj(self) -> None:
         """MemoryFileBackend.add_file reuse the fileobj."""
         temp_file_path = self.create_temporary_file(contents=b"This is a test")
 
@@ -67,7 +71,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_add_file_from_local_path_fileobj_size_do_not_match(self):
+    def test_add_file_from_local_path_fileobj_size_do_not_match(self) -> None:
         """
         MemoryFileBackend.add_file with fileobj not reused: size mismatch.
 
@@ -100,7 +104,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
         # since no file was added anyway)
         self.assertEqual(FileInStore.objects.count(), 0)
 
-    def test_add_file_for_an_added_file(self):
+    def test_add_file_for_an_added_file(self) -> None:
         """add_file add a file that is already in the backend."""
         hexsum = (
             "c7be1ed902fb8dd4d48997c6452f5d7e509fbcdbe2808b16bcf4edce4c07d14e"
@@ -120,7 +124,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
             self.backend.add_file(file_path)
         store_file.assert_not_called()
 
-    def test_get_stream(self):
+    def test_get_stream(self) -> None:
         """MemoryFileBackend.get_stream return a stream with file contents."""
         contents = b"this is a test"
         temp_file_path = self.create_temporary_file(contents=contents)
@@ -129,7 +133,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
         with self.backend.get_stream(file) as f:
             self.assertEqual(f.read(), contents)
 
-    def test_remove_file(self):
+    def test_remove_file(self) -> None:
         """MemoryFileBackend._remove_file delete the file from the backend."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
@@ -142,7 +146,7 @@ class MemoryFileBackendTests(TestHelpersMixin, TestCase):
             with self.backend.get_stream(file) as fd:
                 pass  # pragma: no cover
 
-    def test_remove_file_twice(self):
+    def test_remove_file_twice(self) -> None:
         """
         MemoryFileBackend.remove_file try to delete a file that did not exist.
 

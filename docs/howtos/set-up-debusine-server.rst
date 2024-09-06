@@ -21,6 +21,7 @@ on Debian 12 'bookworm'.
 
 .. code-block:: console
 
+   $ sudo apt install postgresql redis # if you need to install Postgresql/redis
    $ sudo apt install debusine-server
 
 If needed configure APT with the appropriate :ref:`package repository
@@ -35,17 +36,6 @@ Follow the steps below to finalize the set-up:
   #. By default, the package is configured to use a PostgreSQL database
      using the default local Unix socket and the authentication is done at
      the user level. The package creates a "debusine-server" Unix account.
-     Create a "debusine" database that can be managed by the
-     "debusine-server" user. This can be done with:
-
-     .. code-block:: console
-
-       $ sudo apt install postgresql redis # if you need to install Postgresql/redis
-       $ sudo -u postgres createuser debusine-server
-       $ sudo -u postgres createdb --owner debusine-server debusine
-
-     The database configuration can be edited in
-     ``/etc/debusine/server/db_postgresql.py`` .
 
   #. Debusine server has many configuration options. Review
      the documentation in ``/etc/debusine/server/*``. If you need
@@ -62,12 +52,6 @@ Follow the steps below to finalize the set-up:
      Note that you can choose which type of settings are running. By default,
      ``selected.py`` is a symbolic link to ``production.py``, but this can be
      changed to ``development.py``.
-
-  #. Initialize the database:
-
-     .. code-block:: console
-
-       $ sudo -u debusine-server debusine-admin migrate
 
   #. Commands can be issued to the server, for example:
 

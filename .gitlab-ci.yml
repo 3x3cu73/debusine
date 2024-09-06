@@ -13,6 +13,7 @@ stages:
   - deploy  # Added to deploy the pages
 
 variables:
+  DROP_PRIVS: 'setpriv --reuid=debusine-test --regid=debusine-test --init-groups --reset-env --'
   RELEASE: 'bookworm'
   SALSA_CI_DISABLE_BUILD_PACKAGE_ANY: 1
   SALSA_CI_DISABLE_BUILD_PACKAGE_I386: 1
@@ -25,8 +26,9 @@ image: 'debian:bookworm'
 
 .prepare-test: &prepare-test
   - export LANG=C.UTF-8
-  - useradd debusine-test
-  - su - debusine-test -c "NON_INTERACTIVE=1 bin/quick-setup.sh create_directories"
+  - useradd -m debusine-test
+  - "chown -R debusine-test: ."
+  - $DROP_PRIVS env NON_INTERACTIVE=1 bin/quick-setup.sh create_directories
   - apt-get update
 
 .before-test: &before-test
@@ -39,10 +41,10 @@ documentation-linting:
   script:
     - *before-test
     # Generate documentation
-    - make -C docs html O="-w _build/warnings.txt"
+    - $DROP_PRIVS make -C docs html O="-w _build/warnings.txt"
     - rm -rf docs/_build/doctrees  # Save space in generated artifact
     - "! test -s docs/_build/warnings.txt || (echo 'ERROR: Sphinx generated warnings:' >&2; cat docs/_build/warnings.txt >&2; exit 1)"
-    - make -C docs linkcheck
+    - $DROP_PRIVS make -C docs linkcheck
   artifacts:
     expose_as: "generated documentation"
     paths:
@@ -57,8 +59,10 @@ code-linting:
   dependencies: []
   script:
     - *before-test
-    - apt-get install -y git libpq-dev
-    - make check
+    - apt-get install -y git libpq-dev pre-commit
+    # https://github.com/pypa/setuptools/issues/4519
+    - echo 'setuptools<72' >constraints.txt
+    - $DROP_PRIVS env PIP_CONSTRAINT="$(pwd)/constraints.txt" pre-commit run -a
   except:
     - schedules
 
@@ -107,7 +111,7 @@ unit-tests-trixie:
     - apt-get -y install python3-django
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage VERBOSE=1"
+    - $DROP_PRIVS make coverage VERBOSE=1
     - *unit-tests-shared-cleanup
   allow_failure: true
 
@@ -116,23 +120,26 @@ unit-tests:
   <<: *unit-tests-coverage
   script:
     - *before-test
+    - apt-get -y install python3-hatchling
     - *unit-tests-shared-prepare
-    - su - debusine-test -c "make coverage VERBOSE=1"
+    - $DROP_PRIVS make coverage VERBOSE=1
     - *unit-tests-shared-cleanup
     - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
-    - "(python3 -c 'from setuptools import setup; setup()' check --strict) || (echo 'ERROR: setup.cfg has errors' >&2 ; exit 1)"
+    - hatchling metadata >/dev/null
 
 unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool
-    - python3 -m venv venv
-    - . venv/bin/activate
-    - sed -i 's/psycopg2/&-binary/' setup.cfg
-    - pip install -e .[server,signing,tests] coverage
+    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev
+    - $DROP_PRIVS python3 -m venv venv
+    - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
+    - $DROP_PRIVS venv/bin/pip install -e .[server,signing,tests] coverage
+    # We have to symlink the gpg module in from the system rather than
+    # installing it from PyPI.
+    - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/gpg venv/lib/python*/site-packages/
     - *unit-tests-shared-prepare
-    - su - debusine-test -c ". venv/bin/activate; make coverage VERBOSE=1"
+    - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1"
     - *unit-tests-shared-cleanup
 
 autopkgtest:

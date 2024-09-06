@@ -21,11 +21,14 @@ from debusine.server.celery import (
 )
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import BaseTaskData, TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase, TransactionTestCase
 
 
-class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
+class TestTaskNotManagingTransactions(
+    TestTaskMixin, BaseServerTask[BaseTaskData, BaseDynamicTaskData]
+):
     """A sample server task that does not manage its own transactions."""
 
     TASK_VERSION = 1
@@ -34,7 +37,9 @@ class TestTaskNotManagingTransactions(BaseServerTask[BaseTaskData]):
         return connections["default"].in_atomic_block
 
 
-class TestTaskManagingTransactions(BaseServerTask[BaseTaskData]):
+class TestTaskManagingTransactions(
+    TestTaskMixin, BaseServerTask[BaseTaskData, BaseDynamicTaskData]
+):
     """A sample server task that manages its own transactions."""
 
     TASK_VERSION = 1
@@ -74,11 +79,14 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER, task_name="nonexistent"
         )
-        with self.assertLogsContains(
-            "Task: nonexistent does not exist",
-            logger="debusine.server.celery",
-            level=logging.ERROR,
-        ), transaction.atomic():
+        with (
+            self.assertLogsContains(
+                "Task: nonexistent does not exist",
+                logger="debusine.server.celery",
+                level=logging.ERROR,
+            ),
+            transaction.atomic(),
+        ):
             result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, ValueError)
@@ -95,11 +103,14 @@ class RunServerTaskTests(TestCase):
             task_name="servernoop",
             task_data={"nonexistent": True},
         )
-        with self.assertLogsContains(
-            "Task: servernoop failed to configure",
-            logger="debusine.server.celery",
-            level=logging.ERROR,
-        ), transaction.atomic():
+        with (
+            self.assertLogsContains(
+                "Task: servernoop failed to configure",
+                logger="debusine.server.celery",
+                level=logging.ERROR,
+            ),
+            transaction.atomic(),
+        ):
             result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, TaskConfigError)
@@ -114,11 +125,14 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_name="noop", task_data={"result": True}
         )
-        with self.assertLogsContains(
-            "Task: noop cannot run on a Celery worker",
-            logger="debusine.server.celery",
-            level=logging.ERROR,
-        ), transaction.atomic():
+        with (
+            self.assertLogsContains(
+                "Task: noop cannot run on a Celery worker",
+                logger="debusine.server.celery",
+                level=logging.ERROR,
+            ),
+            transaction.atomic(),
+        ):
             result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, CeleryWorkerRequiresServerTask)
@@ -135,11 +149,14 @@ class RunServerTaskTests(TestCase):
             task_name="servernoop",
             task_data={"exception": True},
         )
-        with self.assertLogsContains(
-            "Task: servernoop failed to execute",
-            logger="debusine.server.celery",
-            level=logging.ERROR,
-        ), transaction.atomic():
+        with (
+            self.assertLogsContains(
+                "Task: servernoop failed to execute",
+                logger="debusine.server.celery",
+                level=logging.ERROR,
+            ),
+            transaction.atomic(),
+        ):
             result = run_server_task.apply(args=(work_request.id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, RuntimeError)
@@ -155,14 +172,18 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
-        with self.assertLogsContains(
-            "Task: servernoop has been aborted",
-            logger="debusine.server.celery",
-            level=logging.INFO,
-        ), mock.patch(
-            "debusine.server.tasks.noop.ServerNoop.execute",
-            lambda task: task.abort(),
-        ), transaction.atomic():
+        with (
+            self.assertLogsContains(
+                "Task: servernoop has been aborted",
+                logger="debusine.server.celery",
+                level=logging.INFO,
+            ),
+            mock.patch(
+                "debusine.server.tasks.noop.ServerNoop.execute",
+                lambda task: task.abort(),
+            ),
+            transaction.atomic(),
+        ):
             result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertFalse(result.result)

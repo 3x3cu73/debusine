@@ -17,7 +17,7 @@ from django.test import TestCase
 import yaml
 
 from debusine.db.models import FileStore
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 from debusine.test import TestHelpersMixin
 
 

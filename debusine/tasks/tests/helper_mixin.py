@@ -29,6 +29,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    StrMaxLength255,
 )
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
@@ -84,6 +85,14 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         if not lookup.__root__:
             return []
         return self.multiple_lookups[(lookup, default_category)]
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> int:
+        """Pretend to look up a single collection."""
+        return self.single_lookups[(lookup, default_category)]
 
 
 class TaskHelperMixin(Generic[TaskClass]):
@@ -260,7 +269,11 @@ class ExternalTaskHelperMixin(
                 {
                     "system.tar.xz": FileResponse(
                         size=4001,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -299,7 +312,11 @@ class ExternalTaskHelperMixin(
                 {
                     "image.qcow2": FileResponse(
                         size=4001,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -333,7 +350,11 @@ class ExternalTaskHelperMixin(
                 {
                     "foo_1.0-1.dsc": FileResponse(
                         size=10,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -368,7 +389,11 @@ class ExternalTaskHelperMixin(
                 {
                     "foo_1.0-1_all.deb": FileResponse(
                         size=10,
-                        checksums={"sha256": "abc123"},
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255, "abc123"
+                            )
+                        },
                         type="file",
                         url=pydantic.parse_obj_as(
                             pydantic.AnyUrl,
@@ -379,3 +404,11 @@ class ExternalTaskHelperMixin(
             ),
             files_to_upload=[],
         )
+
+
+class TestTaskMixin:
+    """Common implementation of abstract task methods."""
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "test"

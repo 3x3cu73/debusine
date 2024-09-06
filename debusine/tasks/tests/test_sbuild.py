@@ -20,6 +20,7 @@ from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
+    SigningInputArtifact,
     Upload,
 )
 from debusine.artifacts.models import CollectionCategory, DoseDistCheck
@@ -365,10 +366,13 @@ class SbuildTaskTests(
         debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
-        with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=True
-        ) as fetch_artifact_mocked, self.assertRaisesRegex(
-            AssertionError, r"No \.dsc file found in source package\."
+        with (
+            mock.patch.object(
+                self.task, "fetch_artifact", autospec=True, return_value=True
+            ) as fetch_artifact_mocked,
+            self.assertRaisesRegex(
+                AssertionError, r"No \.dsc file found in source package\."
+            ),
         ):
             self.task.fetch_input(directory)
 
@@ -1134,7 +1138,7 @@ class SbuildTaskTests(
 
         self.task.upload_artifacts(temp_directory, execution_success=True)
 
-        self.assertEqual(debusine_mock.upload_artifact.call_count, 2)
+        self.assertEqual(debusine_mock.upload_artifact.call_count, 3)
 
         debusine_mock.upload_artifact.assert_has_calls(
             [
@@ -1151,6 +1155,11 @@ class SbuildTaskTests(
                     Upload.create(
                         changes_file=changes_file, exclude_files=set()
                     ),
+                    workspace=self.task.workspace_name,
+                    work_request=None,
+                ),
+                call(
+                    SigningInputArtifact.create([changes_file], temp_directory),
                     workspace=self.task.workspace_name,
                     work_request=None,
                 ),
@@ -1190,6 +1199,83 @@ class SbuildTaskTests(
             ]
         )
 
+    def test_extract_dose3_on_failure(self):
+        """upload_artifacts() scans logs for dose3 explanations on failures."""
+        temp_directory = self.create_temporary_directory()
+        debusine_mock = self.patch_sbuild_debusine()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        dsc = self.write_dsc_example_file(self.task._dsc_file)
+        (log_file := temp_directory / "log.build").write_text(
+            """
+(I)Dose_applications: Solving...
+output-version: 1.2
+native-architecture: amd64
+report:
+ -
+  package: foo
+  version: 1.2-3
+  status: broken
+  reasons: []
+background-packages: 1
+foreground-packages: 2
+total-packages: 3
+broken-packages: 4
++------------------------------------------------------------------------------+
+"""
+        )
+
+        self.task.upload_artifacts(temp_directory, execution_success=False)
+
+        debusine_mock.upload_artifact.assert_has_calls(
+            [
+                call(
+                    PackageBuildLog.create(
+                        file=log_file,
+                        source=dsc["Source"],
+                        version=dsc["Version"],
+                        bd_uninstallable=DoseDistCheck.parse_obj(
+                            {
+                                "output-version": "1.2",
+                                "native-architecture": "amd64",
+                                "report": [
+                                    {
+                                        "package": "foo",
+                                        "version": "1.2-3",
+                                        "status": "broken",
+                                        "reasons": [],
+                                    }
+                                ],
+                                "background-packages": 1,
+                                "foreground-packages": 2,
+                                "total-packages": 3,
+                                "broken-packages": 4,
+                            }
+                        ),
+                    ),
+                    workspace=self.task.workspace_name,
+                    work_request=self.task.work_request_id,
+                )
+            ]
+        )
+
+    def test_skip_dose3_extraction_on_success(self):
+        """upload_artifacts() doesn't scan logs on success."""
+        temp_directory = self.create_temporary_directory()
+        self.patch_sbuild_debusine()
+        self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
+        self.write_dsc_example_file(self.task._dsc_file)
+        (temp_directory / "log.build").write_text("log file")
+
+        with mock.patch.object(
+            self.task,
+            "_extract_dose3_explanation",
+            autospec=True,
+            return_value=None,
+        ) as dose3_extract_mock:
+            self.task.upload_artifacts(temp_directory, execution_success=True)
+
+        dose3_extract_mock.assert_not_called()
+
     def test_extract_dose3_explanation(self):
         """Extract dose3 explanation from build log."""
         # missing
@@ -1219,7 +1305,7 @@ report:
       version: 0.invalid.0
       architecture: amd64
       unsat-dependency: debhelper-compat:amd64 (= 14) | debhelper-compat:amd64 (= 14)
- 
+
 background-packages: 66137
 foreground-packages: 1
 total-packages: 66138
@@ -1312,7 +1398,7 @@ report:
          version: 0.invalid.0
          architecture: amd64
          depends: sysvinit-core:amd64
- 
+
 background-packages: 66080
 foreground-packages: 1
 total-packages: 66081
@@ -1447,6 +1533,31 @@ summary:
         )
         self.assertIsNone(self.task._extract_dose3_explanation(log_file))
 
+    def test_extract_dose3_invalid_utf8(self):
+        """Build logs aren't necessarily valid UTF-8."""
+        temp_directory = self.create_temporary_directory()
+        # ISO-8559-1 encoded message from LaTeX followed by valid dose3 output
+        (log_file := temp_directory / "log.build").write_bytes(
+            b"""
+There is no \xb2 in
+(I)Dose_applications: Solving...
+output-version: 1.2
+native-architecture: amd64
+report:
+ -
+  package: foo
+  version: 1.2-3
+  status: broken
+  reasons: []
+background-packages: 1
+foreground-packages: 2
+total-packages: 3
+broken-packages: 4
++------------------------------------------------------------------------------+
+"""
+        )
+        self.assertIsNotNone(self.task._extract_dose3_explanation(log_file))
+
     def test_upload_validation_errors(self):
         """upload_artifacts() does not try to upload deb files."""
         build_directory = self.create_temporary_directory()
@@ -1489,6 +1600,11 @@ summary:
             ),
             call(
                 Upload.create(changes_file=changes_file, exclude_files=set()),
+                workspace=self.task.workspace_name,
+                work_request=None,
+            ),
+            call(
+                SigningInputArtifact.create([changes_file], build_directory),
                 workspace=self.task.workspace_name,
                 work_request=None,
             ),
@@ -1667,7 +1783,10 @@ summary:
         self.task.upload_artifacts(build_directory, execution_success=False)
 
         upload_package_build_log_mocked.assert_called_with(
-            build_directory, dsc_data["Source"], dsc_data["Version"]
+            build_directory,
+            dsc_data["Source"],
+            dsc_data["Version"],
+            execution_success=False,
         )
 
     def test_upload_artifacts_no_dsc_file(self):
@@ -1798,6 +1917,11 @@ summary:
                 workspace=workspace_name,
                 work_request=self.task.work_request_id,
             ),
+            call(
+                SigningInputArtifact.create([changes_file], temp_directory),
+                workspace=workspace_name,
+                work_request=self.task.work_request_id,
+            ),
         ]
         self.assertEqual(
             debusine_mock.upload_artifact.call_count,
@@ -1827,11 +1951,13 @@ summary:
             "build_log": RemoteArtifact(id=1, workspace=workspace),
             "binary_upload": RemoteArtifact(id=2, workspace=workspace),
             "binary_package": RemoteArtifact(id=3, workspace=workspace),
+            "signing_input": RemoteArtifact(id=4, workspace=workspace),
         }
         self.task._create_remote_binary_packages_relations(
             artifacts["build_log"],
             artifacts["binary_upload"],
             [artifacts["binary_package"]],
+            artifacts["signing_input"],
         )
 
         return artifacts
@@ -1858,6 +1984,11 @@ summary:
             call(
                 artifacts["binary_upload"].id,
                 artifacts["binary_package"].id,
+                "relates-to",
+            ),
+            call(
+                artifacts["signing_input"].id,
+                artifacts["binary_upload"].id,
                 "relates-to",
             ),
         ]
@@ -2116,3 +2247,30 @@ summary:
                 ),
             ],
         )
+
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=2,
+            input_extra_binary_artifacts_ids=[],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1])
+
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=None,
+            input_extra_binary_artifacts_ids=[],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1])
+
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1,
+            environment_id=2,
+            input_extra_binary_artifacts_ids=[3, 4],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "build a package")

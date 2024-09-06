@@ -36,8 +36,6 @@ class Piuparts(
 
     TASK_VERSION = 1
 
-    _piuparts_tmpdir = "/var/cache/piuparts/tmp"
-
     def __init__(
         self,
         task_data: dict[str, Any],
@@ -51,10 +49,6 @@ class Piuparts(
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
         self._base_tar: Path | None = None
-
-        # --distribution... option for piuparts cmdline.
-        # Set by self.configure_for_execution()
-        self._distribution_codename: str | None = None
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -123,8 +117,6 @@ class Piuparts(
             raise AssertionError("self.executor_instance cannot be None")
 
         # Prepare executor_instance to run piuparts
-        self.executor_instance.mkdir(Path(self._piuparts_tmpdir), parents=True)
-
         self.executor_instance.run(
             ["apt-get", "update"], run_as_root=True, check=True
         )
@@ -155,8 +147,6 @@ class Piuparts(
         base_tgz_response = self.fetch_artifact(
             self.dynamic_data.base_tgz_id, base_tar_dir
         )
-
-        self._distribution_codename = base_tgz_response.data["codename"]
 
         self._base_tar = base_tar_dir / base_tgz_response.data["filename"]
         assert self._base_tar  # For mypy, otherwise fails below with:
@@ -195,9 +185,10 @@ class Piuparts(
         if resolvconf_symlink:
             cmd.append("--path-exclude=/etc/resolv.conf")
 
-        with self._base_tar.open("rb") as input_image, processed_tar.open(
-            "wb"
-        ) as output_image:
+        with (
+            self._base_tar.open("rb") as input_image,
+            processed_tar.open("wb") as output_image,
+        ):
             self.executor_instance.run(
                 cmd, stdin=input_image, stdout=output_image
             )
@@ -221,17 +212,27 @@ class Piuparts(
         cmdline = []
 
         cmdline.append("/usr/sbin/piuparts")
-        # Always set distribution, otherwise it defaults to 'sid'
-        cmdline.append(f"--distribution={self._distribution_codename}")
+
+        # Use --keep-sources-list (not --distribution=dist-variant /
+        # --mirror / --extra-repo): we feed pre-generated tarballs and
+        # we don't want piuparts to overwrite the APT configuration.
+        # Also don't set --distribution/-d: we don't want to
+        # work-around dated distros.conf aliasing (stable/testing/...)
+        # and variants (-backports,-updates,/updates,-security/...).
+        # Only use -d in the future if we need to enable --scriptsdir
+        # and need to set $PIUPARTS_DISTRIBUTION.
+        cmdline.append("--keep-sources-list")
+
         # Common options used in Debian piuparts services/CI
         cmdline.append("--allow-database")
         cmdline.append("--warn-on-leftovers-after-purge")
-        # Maintenance scripts requirement
-        cmdline.append(f"--tmpdir={self._piuparts_tmpdir}")
 
+        # Use pre-generated tarballs (don't debootstrap on the fly)
         cmdline.append(f"--basetgz={self._base_tar}")
 
+        # Test the binary .deb files
         cmdline.extend(map(str, self._deb_files))
+
         return cmdline
 
     @staticmethod
@@ -245,3 +246,9 @@ class Piuparts(
         # FetchBuildUploadMixin method
         """cmd-output.log is enough for now, upload nothing."""
         return True
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        # TODO: copy the source package information in dynamic task data and
+        # use them here if available
+        return "piuparts"

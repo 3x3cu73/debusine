@@ -38,6 +38,15 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``backend`` (optional string): see :ref:`package-build-task`
   * ``architectures`` (required list of strings): list of architectures to
     build. It can include ``all`` to build a binary for ``Architecture: all``
+  * ``build_logs_collection`` (:ref:`lookup-single` with default category
+    ``debian:package-build-logs``, optional): collection where build logs
+    should be retained; if unset, build logs are not added to any collection
+  * ``environment_variant`` (optional string): variant of the
+    environment we want to build on, e.g. ``buildd``; appended during
+    environment :ref:`lookup <lookup-syntax>` for
+    ``target_distribution`` above.
+  * ``binnmu`` (optional, default unset): build a binNMU, see
+    :ref:`package-build-task`.
 
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field of
@@ -46,6 +55,12 @@ the source package. The architecture ``all`` packages are built in an ``amd64`` 
 The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
 distribution/environment, and that suite provides one.
+
+If ``build_logs_collection`` exists, then the workflow adds
+:ref:`action-update-collection-with-data` and
+:ref:`action-update-collection-with-artifacts` event reactions to each
+sbuild work request to record their build logs there.  See
+:ref:`collection-package-build-logs`.
 
 
 .. _workflow-update-environments:

@@ -26,6 +26,7 @@ from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
     FilesResponseType,
+    StrMaxLength255,
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupMultiple, PiupartsDynamicData
@@ -150,7 +151,9 @@ class PiupartsTaskTests(
 
             file_model = FileResponse(
                 size=100,
-                checksums={"sha256": "not-used"},
+                checksums={
+                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
+                },
                 type="file",
                 url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
             )
@@ -210,9 +213,6 @@ class PiupartsTaskTests(
                 self.task.configure_for_execution(download_directory)
             )
 
-        self.task.executor_instance.mkdir.assert_called_once_with(
-            Path(self.task._piuparts_tmpdir), parents=True
-        )
         run_called_with = [
             call(["apt-get", "update"], run_as_root=True, check=True),
             call(
@@ -262,7 +262,6 @@ class PiupartsTaskTests(
             self.task.data.base_tgz, destination_dir
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
-        self.assertEqual(self.task._distribution_codename, codename)
 
     def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self):
         r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
@@ -379,10 +378,7 @@ class PiupartsTaskTests(
         (file3 := download_directory / "makedev_2.3.1-97_all.deb").write_text(
             ""
         )
-        distribution_codename = "trixie"
-        self.patch_fetch_artifact_for_basetgz(
-            with_dev=True, codename=distribution_codename
-        )
+        self.patch_fetch_artifact_for_basetgz(with_dev=True, codename="trixie")
 
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
@@ -391,10 +387,9 @@ class PiupartsTaskTests(
             self.task._cmdline(),
             [
                 "/usr/sbin/piuparts",
-                f"--distribution={distribution_codename}",
+                "--keep-sources-list",
                 "--allow-database",
                 "--warn-on-leftovers-after-purge",
-                "--tmpdir=/var/cache/piuparts/tmp",
                 f"--basetgz={self.task._base_tar}",
                 str(file1),
                 str(file2),
@@ -407,3 +402,7 @@ class PiupartsTaskTests(
                 download_directory, execution_success=True
             )
         )
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(self.task.get_label(), "piuparts")

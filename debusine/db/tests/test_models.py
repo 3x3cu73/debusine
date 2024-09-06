@@ -9,8 +9,6 @@
 
 """Unit tests for the models."""
 
-import binascii
-import hashlib
 from datetime import timedelta
 from pathlib import Path
 from typing import ClassVar
@@ -21,6 +19,7 @@ import django.db.utils
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
@@ -55,13 +54,13 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common test data."""
         cls.user = get_user_model().objects.create_user(
             username="john", email="john@example.com"
         )
 
-    def test_save(self):
+    def test_save(self) -> None:
         """The model creates a Token.key on save or keeps it if it existed."""
         token = Token.objects.create(user=self.user)
 
@@ -72,28 +71,28 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
         token.save()
         self.assertEqual(token.key, key)
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test Token.__str__."""
         token = Token.objects.create(user=self.user)
         self.assertEqual(token.__str__(), token.hash)
 
-    def test_user_field(self):
+    def test_user_field(self) -> None:
         """Test User field is None by default."""
         token = Token.objects.create()
         self.assertIsNone(token.user)
 
-    def test_get_token_or_none_found(self):
+    def test_get_token_or_none_found(self) -> None:
         """get_token_or_none looks up a token and returns it."""
         token_hash = Token._generate_hash('some_key')
         token = Token.objects.create(hash=token_hash)
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
-    def test_get_token_or_none_not_found(self):
+    def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
 
-    def test_enable(self):
+    def test_enable(self) -> None:
         """enable() enables the token."""
         token = Token.objects.create()
 
@@ -105,7 +104,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
         self.assertTrue(token.enabled)
 
-    async def test_disable(self):
+    async def test_disable(self) -> None:
         """disable() disables the token."""
         token = await sync_to_async(Token.objects.create)(enabled=True)
         await sync_to_async(Worker.objects.create)(
@@ -131,7 +130,7 @@ class TokenManagerTests(TestCase):
     token_bev: ClassVar[Token]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Test data used by all the tests."""
         cls.user_john = get_user_model().objects.create_user(
             username="John", email="john@example.com"
@@ -142,7 +141,7 @@ class TokenManagerTests(TestCase):
         cls.token_john = Token.objects.create(user=cls.user_john)
         cls.token_bev = Token.objects.create(user=cls.user_bev)
 
-    def test_get_tokens_all(self):
+    def test_get_tokens_all(self) -> None:
         """get_tokens returns all the tokens if no filter is applied."""
         self.assertQuerysetEqual(
             Token.objects.get_tokens(),
@@ -150,7 +149,7 @@ class TokenManagerTests(TestCase):
             ordered=False,
         )
 
-    def test_get_tokens_by_owner(self):
+    def test_get_tokens_by_owner(self) -> None:
         """get_tokens returns the correct tokens when filtering by owner."""
         self.assertQuerysetEqual(
             Token.objects.get_tokens(username='John'), [self.token_john]
@@ -162,7 +161,7 @@ class TokenManagerTests(TestCase):
             Token.objects.get_tokens(username='Someone'), []
         )
 
-    def test_get_tokens_by_key(self):
+    def test_get_tokens_by_key(self) -> None:
         """get_tokens returns the correct tokens when filtering by key."""
         self.assertQuerysetEqual(
             Token.objects.get_tokens(key=self.token_john.key),
@@ -172,7 +171,7 @@ class TokenManagerTests(TestCase):
             Token.objects.get_tokens(key='non-existing-key'), []
         )
 
-    def test_get_tokens_by_key_owner_empty(self):
+    def test_get_tokens_by_key_owner_empty(self) -> None:
         """
         get_tokens returns nothing if using a key and username without matches.
 
@@ -190,52 +189,80 @@ class TokenManagerTests(TestCase):
 class FileManagerTests(TestCase):
     """Unit tests for the ``FileManager`` class."""
 
-    def test_create(self):
-        """FileManager.create() supports the generic hash_digest field."""
-        file_hash = (
-            "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
-        )
-        file = File.objects.create(
-            hash_digest=binascii.unhexlify(file_hash), size=5
-        )
-
-        self.assertEqual(file.hash_digest.hex(), file_hash)
-
-
-class FileTests(TestCase):
-    """Tests for the File class."""
-
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up File to be used in the tests."""
         self.file_contents = b"test"
         self.file_hash = _calculate_hash_from_data(self.file_contents)
 
         self.file = self.create_file(self.file_contents)
 
-    def test_sha256(self):
+    def test_get_or_create_not_created(self) -> None:
+        """
+        File.objects.get_or_create returns created=False.
+
+        File.objects.get_or_create() tried to create a file with the same
+        file_hash and size as one already existing.
+        """
+        fileobj, created = File.objects.get_or_create(
+            hash_digest=self.file_hash, size=len(self.file_contents)
+        )
+
+        self.assertEqual(self.file, fileobj)
+        self.assertFalse(created)
+
+    def test_get_or_create_created(self) -> None:
+        """
+        File.objects.get_or_create returns created=True.
+
+        File.objects.get_or_create() created a new File (file_hash and size
+        did not exist).
+        """
+        file_contents = self.file_contents + b"-new-contents"
+        hash_digest = _calculate_hash_from_data(file_contents)
+        size = len(file_contents)
+
+        fileobj, created = File.objects.get_or_create(
+            hash_digest=hash_digest, size=size
+        )
+
+        self.assertIsInstance(fileobj, File)
+        self.assertEqual(fileobj.hash_digest, hash_digest)
+        self.assertEqual(fileobj.size, size)
+        self.assertTrue(created)
+
+
+class FileTests(TestCase):
+    """Tests for the File class."""
+
+    def setUp(self) -> None:
+        """Set up File to be used in the tests."""
+        self.file_contents = b"test"
+        self.file_hash = _calculate_hash_from_data(self.file_contents)
+
+        self.file = self.create_file(self.file_contents)
+
+    def test_sha256(self) -> None:
         """File.sha256 have the expected hash."""
         self.assertEqual(self.file.sha256, self.file_hash)
         self.assertEqual(self.file.sha256.hex(), self.file_hash.hex())
 
-    def test_hash_digest_getter(self):
+    def test_hash_digest_getter(self) -> None:
         """File.hash_digest return the expected hash digest."""
         self.assertIsInstance(self.file.hash_digest, bytes)
         self.assertEqual(self.file.hash_digest, self.file_hash)
         self.assertEqual(self.file.hash_digest.hex(), self.file_hash.hex())
 
-    def test_hash_digest_setter(self):
+    def test_hash_digest_setter(self) -> None:
         """File.hash_digest setter sets the hash digest."""
-        the_hash = (
-            '960fd32831fc6d6dbf5c4d141bff1a75d37bec521e52cb89e69780612a4ca04a'
-        )
-        self.file.hash_digest = binascii.unhexlify(the_hash)
+        the_hash = _calculate_hash_from_data(b"some data")
+        self.file.hash_digest = the_hash
 
         self.file.save()
         self.file.refresh_from_db()
 
-        self.assertEqual(self.file.hash_digest.hex(), the_hash)
+        self.assertEqual(self.file.hash_digest, the_hash)
 
-    def test_calculate_hash(self):
+    def test_calculate_hash(self) -> None:
         """calculate_hash returns the expected hash digest."""
         file_contents = b"testing"
         local_file = self.create_temporary_file(contents=file_contents)
@@ -248,7 +275,7 @@ class FileTests(TestCase):
             expected_hash,
         )
 
-    def test_str(self):
+    def test_str(self) -> None:
         """__str__() return sha256 and size."""
         self.assertEqual(
             str(self.file),
@@ -257,7 +284,7 @@ class FileTests(TestCase):
             f"size: {len(self.file_contents)}",
         )
 
-    def test_unique_constraint_hash_size(self):
+    def test_unique_constraint_hash_size(self) -> None:
         """File with same hash_digest and size cannot be created."""
         with self.assertRaisesRegex(
             django.db.utils.IntegrityError, "db_file_unique_sha256_size"
@@ -269,60 +296,27 @@ class FileTests(TestCase):
                 }
             )
 
-    def test_hash_can_be_duplicated(self):
+    def test_hash_can_be_duplicated(self) -> None:
         """File with the same hash_digest and different size can be created."""
-        file_existing = File.objects.all().first()
-        file_new = File.objects.create(
+        file_existing = File.objects.earliest("id")
+        file_new, _ = File.objects.get_or_create(
             hash_digest=file_existing.hash_digest, size=file_existing.size + 10
         )
         self.assertIsNotNone(file_new.id)
+        self.assertNotEqual(file_new.id, file_existing.id)
 
-    def test_constraint_hash_digest_not_empty(self):
+    def test_constraint_hash_digest_not_empty(self) -> None:
         """File.hash_digest cannot be empty."""
         with self.assertRaisesRegex(
             django.db.utils.IntegrityError, "db_file_sha256_not_empty"
         ):
-            File.objects.create(hash_digest=b"", size=5)
-
-    def test_get_or_create_not_created(self):
-        """
-        File.get_or_create returns created=False.
-
-        File.get_or_create() tried to create a file with the same file_hash
-        and size as one already existing.
-        """
-        fileobj, created = File.get_or_create(
-            hash_digest=self.file_hash, size=len(self.file_contents)
-        )
-
-        self.assertEqual(self.file, fileobj)
-        self.assertFalse(created)
-
-    def test_get_or_create_created(self):
-        """
-        File.get_or_create returns created=True.
-
-        File.get_or_create() created a new File (file_hash and size did not
-        exist).
-        """
-        file_contents = self.file_contents + b"-new-contents"
-        hash_digest = _calculate_hash_from_data(file_contents)
-        size = len(file_contents)
-
-        fileobj, created = File.get_or_create(
-            hash_digest=hash_digest, size=size
-        )
-
-        self.assertIsInstance(fileobj, File)
-        self.assertEqual(fileobj.hash_digest, hash_digest)
-        self.assertEqual(fileobj.size, size)
-        self.assertTrue(created)
+            File.objects.get_or_create(hash_digest=b"", size=5)
 
 
 class FileStoreTests(TestCase):
     """Tests for the FileStore class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up FileStore to be used in the tests."""
         self.backend = FileStore.BackendChoices.LOCAL
         self.file_store_name = "nas-01"
@@ -332,7 +326,7 @@ class FileStoreTests(TestCase):
             backend=self.backend,
         )
 
-    def test_default_values(self):
+    def test_default_values(self) -> None:
         """Test default values."""
         file_store = FileStore.objects.create(
             name="nas-02", backend=FileStore.BackendChoices.LOCAL
@@ -341,11 +335,11 @@ class FileStoreTests(TestCase):
         file_store.clean_fields()
         file_store.save()
 
-    def test_backend_choice(self):
+    def test_backend_choice(self) -> None:
         """Assert FileStore.BackendChoices is correctly accessed."""
         self.assertEqual(self.file_store.backend, self.backend)
 
-    def test_configuration_validation_error(self):
+    def test_configuration_validation_error(self) -> None:
         """`ValidationError` is raised if configuration is invalid."""
         file_store = FileStore.objects.create(
             name="test",
@@ -370,7 +364,7 @@ class FileStoreTests(TestCase):
             r"extra fields not permitted",
         )
 
-    def test_files_through(self):
+    def test_files_through(self) -> None:
         """FileStore.files() return the expected file."""
         # Create a new file
         file = self.create_file()
@@ -409,11 +403,11 @@ class FileStoreTests(TestCase):
             fs_external.get_backend_object(), ExternalDebianSuiteFileBackend
         )
 
-    def test_default(self):
+    def test_default(self) -> None:
         """default() returns FileStore with name=="Default"."""
         self.assertEqual(FileStore.default().name, "Default")
 
-    def test_str(self):
+    def test_str(self) -> None:
         """__str__() return the correct information."""
         self.assertEqual(
             self.file_store.__str__(),
@@ -426,7 +420,7 @@ class FileStoreTests(TestCase):
 class FileInStoreTests(TestCase):
     """Tests for the FileInStore class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up FileInStore to be used in the tests."""
         self.file_store_name = "nas-01"
         self.file_store = FileStore.objects.create(
@@ -437,18 +431,13 @@ class FileInStoreTests(TestCase):
 
         file_contents = b"test"
 
-        self.file_hash = hashlib.new(File.current_hash_algorithm).digest()
-        self.file_length = len(file_contents)
-
-        self.file = File.objects.create(
-            hash_digest=self.file_hash, size=self.file_length
-        )
+        self.file = self.create_file(file_contents)
         self.file_in_store = FileInStore(
             store=self.file_store,
             file=self.file,
         )
 
-    def test_default_values(self):
+    def test_default_values(self) -> None:
         """Test default values."""
         # Delete all FileInStore to create a new one, in this test,
         # reusing self.file_store and self.file
@@ -459,7 +448,7 @@ class FileInStoreTests(TestCase):
         file_in_store.clean_fields()
         file_in_store.save()
 
-    def test_str(self):
+    def test_str(self) -> None:
         """__str__() return the correct string."""
         self.assertEqual(
             self.file_in_store.__str__(),
@@ -472,11 +461,11 @@ class FileInStoreTests(TestCase):
 class ArtifactManagerTests(TestCase):
     """Tests for the ArtifactManager class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.workspace = Workspace.objects.create_with_name(name="test")
 
-    def test_create_from_local_artifact(self):
+    def test_create_from_local_artifact(self) -> None:
         """create_from_local_artifact() creates a matching Artifact."""
         temp_dir = self.create_temporary_directory()
         paths = [temp_dir / "1.log", temp_dir / "2.log"]
@@ -502,7 +491,7 @@ class ArtifactManagerTests(TestCase):
             with file_store.get_stream(file_in_artifact.file) as file:
                 self.assertEqual(file.read(), path.read_bytes())
 
-    def test_not_expired_return_not_expired_artifacts(self):
+    def test_not_expired_return_not_expired_artifacts(self) -> None:
         """not_expired() return only the not expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.workspace, expiration_delay=timedelta(days=1)
@@ -522,7 +511,7 @@ class ArtifactManagerTests(TestCase):
             ordered=False,
         )
 
-    def test_expired_return_expired_artifacts(self):
+    def test_expired_return_expired_artifacts(self) -> None:
         """expired() return only the expired artifacts."""
         artifact_1 = Artifact.objects.create(
             workspace=self.workspace, expiration_delay=timedelta(days=1)
@@ -545,7 +534,7 @@ class ArtifactManagerTests(TestCase):
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
 
-    def test_default_values_of_fields(self):
+    def test_default_values_of_fields(self) -> None:
         """Define the fields of the models and test their default values."""
         artifact = Artifact()
 
@@ -576,7 +565,7 @@ class ArtifactTests(TestCase):
         # By default, the created_by is None
         self.assertIsNone(artifact.created_by)
 
-    def test_expired(self):
+    def test_expired(self) -> None:
         """Test Artifact.expired() method."""
         artifact = Artifact()
 
@@ -591,7 +580,7 @@ class ArtifactTests(TestCase):
         artifact.expiration_delay = timedelta(days=1)
         self.assertFalse(artifact.expired(timezone.now()))
 
-    def test_default_expiration(self):
+    def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
         default_ws = default_workspace()
         self.assertEqual(default_ws.default_expiration_delay, timedelta(0))
@@ -603,11 +592,12 @@ class ArtifactTests(TestCase):
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
         delta = expiring_ws.default_expiration_delay
+        assert artifact.expire_at is not None
         self.assertEqual(
             (artifact.expire_at - test_creation_time).days, delta.days
         )
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test for Artifact.__str__."""
         artifact = Artifact.objects.create(
             workspace=Workspace.objects.create_with_name(name="test")
@@ -619,7 +609,17 @@ class ArtifactTests(TestCase):
             f"Workspace: {artifact.workspace.id}",
         )
 
-    def test_data_validation_error(self):
+    def test_get_absolute_url(self) -> None:
+        """Test for Artifact.get_absolute_url."""
+        artifact = Artifact.objects.create(
+            workspace=Workspace.objects.create_with_name(name="test")
+        )
+        self.assertEqual(
+            artifact.get_absolute_url(),
+            reverse("artifacts:detail", kwargs={"artifact_id": artifact.pk}),
+        )
+
+    def test_data_validation_error(self) -> None:
         """Assert that ValidationError is raised if data is not valid."""
         default_ws = default_workspace()
 
@@ -655,7 +655,7 @@ class ArtifactTests(TestCase):
             r" 3 validation errors for DebianPackageBuildLog\n",
         )
 
-    def test_get_label_from_data(self):
+    def test_get_label_from_data(self) -> None:
         """Test getting artifact label from its data."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
@@ -669,8 +669,8 @@ class ArtifactTests(TestCase):
         )
         self.assertEqual(artifact.get_label(), "test_1.0-1")
 
-    def test_get_label_from_category(self):
-        """Test getting artifact label from its data."""
+    def test_get_label_from_category(self) -> None:
+        """Test defaults for artifact label."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             workspace=self.playground.get_default_workspace(),
@@ -680,8 +680,8 @@ class ArtifactTests(TestCase):
             artifact.get_label(), "debusine:work-request-debug-logs"
         )
 
-    def test_get_label_from_data_reuse_model(self):
-        """Test getting artifact label from its data."""
+    def test_get_label_from_data_reuse_model(self) -> None:
+        """Test getting artifact label reusing the model instance."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
             workspace=self.playground.get_default_workspace(),
@@ -720,7 +720,7 @@ class FileInArtifactTests(TestCase):
             artifact=artifact, file=fileobj, path=path
         )
 
-    def test_artifact_path_unique_constraint(self):
+    def test_artifact_path_unique_constraint(self) -> None:
         """Test two FileInArtifact cannot have the same artifact and path."""
         artifact, _ = self.create_artifact()
 
@@ -735,7 +735,7 @@ class FileInArtifactTests(TestCase):
         ):
             self.create_file_in_artifact(file2, artifact, "/usr/bin/test")
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test FileInArtifact.__str__."""
         file_in_artifact = self.create_file_in_artifact()
 
@@ -751,7 +751,7 @@ class FileInArtifactTests(TestCase):
 class FileUploadTests(TestCase):
     """Tests for FileUpload class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up basic objects for the tests."""
         self.file_upload = self.create_file_upload()
         self.artifact = self.file_upload.file_in_artifact.artifact
@@ -759,7 +759,7 @@ class FileUploadTests(TestCase):
         self.file_path = self.file_upload.file_in_artifact.path
         self.file_size = self.file_upload.file_in_artifact.file.size
 
-    def test_current_size_raise_no_file_in_artifact(self):
+    def test_current_size_raise_no_file_in_artifact(self) -> None:
         """Test current_size() raise ValueError (FileInArtifact not found)."""
         wrong_path = "no-exist"
         with self.assertRaisesRegex(
@@ -769,7 +769,9 @@ class FileUploadTests(TestCase):
         ):
             FileUpload.current_size(self.artifact, wrong_path)
 
-    def test_current_size_raise_no_fileupload_for_file_in_artifact(self):
+    def test_current_size_raise_no_fileupload_for_file_in_artifact(
+        self,
+    ) -> None:
         """Test current_size() raise ValueError (FileUpload not found)."""
         artifact = Artifact.objects.create(
             category="test", workspace=self.workspace
@@ -784,7 +786,7 @@ class FileUploadTests(TestCase):
         ):
             FileUpload.current_size(artifact, "something")
 
-    def test_current_size_return_last_position_received(self):
+    def test_current_size_return_last_position_received(self) -> None:
         """Test current_size() method return size of the file."""
         write_to_position = 30
         self.file_upload.absolute_file_path().write_bytes(
@@ -797,14 +799,10 @@ class FileUploadTests(TestCase):
             write_to_position,
         )
 
-    def test_no_two_fileobj_to_same_path(self):
+    def test_no_two_fileobj_to_same_path(self) -> None:
         """Test cannot create two FileUpload with same path."""
         data = next(data_generator(self.file_size))
-
-        file, _ = File.get_or_create(
-            hash_digest=_calculate_hash_from_data(data), size=len(data)
-        )
-
+        file = self.create_file(data)
         new_file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path="README-2", file=file
         )
@@ -817,7 +815,7 @@ class FileUploadTests(TestCase):
                 path=self.file_upload.path,
             )
 
-    def test_delete(self):
+    def test_delete(self) -> None:
         """Test FileUpload delete() try to unlink file."""
         file_path = self.file_upload.absolute_file_path()
         Path(file_path).write_bytes(next(data_generator(self.file_size)))
@@ -831,7 +829,7 @@ class FileUploadTests(TestCase):
 
         self.assertEqual(len(callbacks), 1)
 
-    def test_delete_file_does_not_exist(self):
+    def test_delete_file_does_not_exist(self) -> None:
         """Test FileUpload delete() try to unlink file but did not exist."""
         file_path = self.file_upload.absolute_file_path()
 
@@ -842,14 +840,14 @@ class FileUploadTests(TestCase):
 
         self.assertEqual(len(callbacks), 1)
 
-    def test_absolute_file_path(self):
+    def test_absolute_file_path(self) -> None:
         """Test absolute_file_path() is in DEBUSINE_UPLOAD_DIRECTORY."""
         self.assertEqual(
             self.file_upload.absolute_file_path(),
             Path(settings.DEBUSINE_UPLOAD_DIRECTORY) / self.file_upload.path,
         )
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Test __str__."""
         self.assertEqual(self.file_upload.__str__(), f"{self.file_upload.id}")
 
@@ -857,7 +855,7 @@ class FileUploadTests(TestCase):
 class ArtifactRelationTests(FileInArtifactTests, TestCase):
     """Implement ArtifactRelation tests."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test object."""
         self.artifact_1, _ = self.create_artifact()
         self.artifact_2 = Artifact.objects.create(
@@ -865,7 +863,7 @@ class ArtifactRelationTests(FileInArtifactTests, TestCase):
             category=self.artifact_1.category,
         )
 
-    def test_type_not_valid_raise_validation_error(self):
+    def test_type_not_valid_raise_validation_error(self) -> None:
         """Assert that ValidationError is raised if type is not valid."""
         artifact_relation = ArtifactRelation.objects.create(
             artifact=self.artifact_1,
@@ -875,7 +873,7 @@ class ArtifactRelationTests(FileInArtifactTests, TestCase):
         with self.assertRaises(ValidationError):
             artifact_relation.full_clean()
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Assert __str__ return expected value."""
         artifact_relation = ArtifactRelation.objects.create(
             artifact=self.artifact_1,
@@ -892,14 +890,14 @@ class ArtifactRelationTests(FileInArtifactTests, TestCase):
 class NotificationChannelTests(TestCase):
     """Tests for NotificationChannel class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.email_data = {
             "from": "sender@debusine.example.org",
             "to": ["recipient@example.com"],
         }
 
-    def test_create_email(self):
+    def test_create_email(self) -> None:
         """Create email NotificationChannel."""
         name = "deblts-email"
         method = NotificationChannel.Methods.EMAIL
@@ -914,7 +912,7 @@ class NotificationChannelTests(TestCase):
         self.assertEqual(notification_channel.method, method)
         self.assertEqual(notification_channel.data, self.email_data)
 
-    def test_create_email_invalid_data(self):
+    def test_create_email_invalid_data(self) -> None:
         """Create email NotificationChannel: invalid data, failure."""
         with self.assertRaises(ValidationError):
             NotificationChannel.objects.create(
@@ -923,7 +921,7 @@ class NotificationChannelTests(TestCase):
                 data={"something": "something"},
             )
 
-    def test_name_unique(self):
+    def test_name_unique(self) -> None:
         """Field name is unique."""
         name = "deblts-email"
         NotificationChannel.objects.create(
@@ -939,7 +937,7 @@ class NotificationChannelTests(TestCase):
                 data=self.email_data,
             )
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Assert __str__ return the expected string."""
         name = "deblts-email"
         notification_channel = NotificationChannel.objects.create(
@@ -954,7 +952,7 @@ class NotificationChannelTests(TestCase):
 class IdentityTests(TestCase):
     """Test for Identity class."""
 
-    def test_str(self):
+    def test_str(self) -> None:
         """Stringification should show the unique key."""
         ident = Identity(issuer="salsa", subject="test@debian.org")
         self.assertEqual(str(ident), "salsa:test@debian.org")

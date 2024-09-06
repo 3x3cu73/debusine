@@ -10,14 +10,17 @@
 """Unit tests for the base Task classes."""
 import abc
 import datetime
+import itertools
 import math
 import os
 import shlex
 import signal
 import subprocess
+import sys
 import textwrap
 import time
 import traceback
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from unittest import TestCase, mock
@@ -51,12 +54,17 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    TestTaskMixin,
+)
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import preserve_task_registry
 
 
-class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
+class TestBaseTask(
+    TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
@@ -67,9 +75,10 @@ class TestBaseTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
 
 class TestBaseTaskWithExecutor(
+    TestTaskMixin,
     BaseTaskWithExecutor[
         BaseTaskDataWithExecutor, BaseDynamicTaskDataWithExecutor
-    ]
+    ],
 ):
     """Sample class to test BaseTaskWithExecutor class."""
 
@@ -90,7 +99,9 @@ class TestBaseTask2Data(BaseTaskData):
     host_architecture: str | None = None
 
 
-class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
+class TestBaseTask2(
+    TestTaskMixin, BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
+):
     """Test BaseExternalTask class with data validation."""
 
     __test__ = False
@@ -102,7 +113,9 @@ class TestBaseTask2(BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]):
         raise NotImplementedError()
 
 
-class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
+class TestBaseTaskDataWithExecutorAndArchitecture(
+    TestTaskMixin, BaseTaskDataWithExecutor
+):
     """BaseTaskDataWithExecutor with a host architecture."""
 
     __test__ = False
@@ -111,10 +124,11 @@ class TestBaseTaskDataWithExecutorAndArchitecture(BaseTaskDataWithExecutor):
 
 
 class TestBaseTaskWithExecutorAndArchitecture(
+    TestTaskMixin,
     BaseTaskWithExecutor[
         TestBaseTaskDataWithExecutorAndArchitecture,
         BaseDynamicTaskDataWithExecutor,
-    ]
+    ],
 ):
     """Test BaseTaskWithExecutor with a host architecture."""
 
@@ -312,7 +326,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class Somesubclassname(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -320,7 +335,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class SomeSubclassName(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -334,7 +350,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class Somesubclassname(
-                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
                 ):
                     TASK_TYPE = TaskTypes.SERVER
 
@@ -345,7 +361,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class SomeSubclassName(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -357,7 +374,8 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             with self.assertRaisesRegex(AssertionError, msg):
 
                 class SomeSubclassName1(
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin,
+                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
                 ):
                     def run(
                         self, execute_directory: Path  # noqa: U100
@@ -365,7 +383,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                         raise NotImplementedError()
 
                 class Somesubclassname1(
-                    BaseTask[BaseTaskData, BaseDynamicTaskData]
+                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
                 ):
                     TASK_TYPE = TaskTypes.SERVER
 
@@ -414,8 +432,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         mocker.side_effect = ValueError(msg)
         self.addCleanup(patcher.stop)
 
-        with self.assertRaisesRegex(ValueError, msg), self.assertLogs(
-            self.task.logger
+        with (
+            self.assertRaisesRegex(ValueError, msg),
+            self.assertLogs(self.task.logger),
         ):
             self.task.execute_logging_exceptions()
 
@@ -574,7 +593,9 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
 
-class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
+class TestBaseExternalTask(
+    TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
+):
     """Sample class to test BaseExternalTask class."""
 
     __test__ = False
@@ -585,7 +606,7 @@ class TestBaseExternalTask(BaseExternalTask[BaseTaskData, BaseDynamicTaskData]):
 
 
 class TestBaseExternalTask2(
-    BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
+    TestTaskMixin, BaseExternalTask[TestBaseTask2Data, BaseDynamicTaskData]
 ):
     """Test BaseExternalTask class with data validation."""
 
@@ -722,10 +743,14 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task,
+                "configure_for_execution",
+                autospec=True,
+                side_effect=exc,
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -745,12 +770,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True, side_effect=exc),
         ):
             self.assertFalse(self.task._execute())
 
@@ -769,17 +794,18 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task,
-            "check_directory_for_consistency_errors",
-            autospec=True,
-            side_effect=exc,
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "check_directory_for_consistency_errors",
+                autospec=True,
+                side_effect=exc,
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -797,17 +823,18 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         """_execute(): if the output directory has consistency errors."""
         msg = "Consistency error"
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task,
-            "check_directory_for_consistency_errors",
-            autospec=True,
-            return_value=[msg],
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task,
+                "check_directory_for_consistency_errors",
+                autospec=True,
+                return_value=[msg],
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -823,14 +850,15 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(
+                self.task, "upload_artifacts", autospec=True, side_effect=exc
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -850,16 +878,16 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         exc = Exception(msg)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
-        ), mock.patch.object(
-            self.task, "cleanup", autospec=True, side_effect=exc
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
+            mock.patch.object(
+                self.task, "cleanup", autospec=True, side_effect=exc
+            ),
         ):
             self.assertFalse(self.task._execute())
 
@@ -972,7 +1000,7 @@ class TestsTaskConfigError(TestCase):
 
 
 class RunCommandTaskForTesting(
-    RunCommandTask[BaseTaskData, BaseDynamicTaskData]
+    TestTaskMixin, RunCommandTask[BaseTaskData, BaseDynamicTaskData]
 ):
     """Used in TaskTests."""
 
@@ -981,16 +1009,19 @@ class RunCommandTaskForTesting(
     def __init__(
         self,
         abort_after_aborted_calls: int | float = math.inf,
-        wait_popen_sigkill=False,
-        pids_directory=None,
-        wait_for_sigusr1=True,
-        send_signal_to_cmd=None,
-    ):
+        wait_popen_timeouts: Iterator[int | float] | None = None,
+        wait_popen_sigkill: bool = False,
+        pids_directory: Path | None = None,
+        wait_for_sigusr1: bool = True,
+        send_signal_to_cmd: signal.Signals | None = None,
+    ) -> None:
         """
         Initialize object used in the tests.
 
         :param abort_after_aborted_calls: abort() method will return False
           until this number. Then will return True on each subsequent call
+        :param wait_popen_timeouts: a sequence of timeouts to use for
+          successive calls to _wait_popen
         :param wait_popen_sigkill: if True the first call to _wait_popen()
           will do super()._wait_popen() AND also kill the process group.
         :param pids_directory: the directory where the PID.log files are
@@ -1004,6 +1035,9 @@ class RunCommandTaskForTesting(
         super().__init__({})
 
         self._abort_after_aborted_calls = abort_after_aborted_calls
+        self._wait_popen_timeouts = wait_popen_timeouts or itertools.repeat(
+            0.001
+        )
         self._wait_popen_sigkill = wait_popen_sigkill
         self._pids_directory = pids_directory
         self._wait_for_sigusr1 = wait_for_sigusr1
@@ -1075,7 +1109,7 @@ class RunCommandTaskForTesting(
             self._do_wait_for_sigusr1()
 
         try:
-            result = super()._wait_popen(popen, 0.001)
+            result = super()._wait_popen(popen, next(self._wait_popen_timeouts))
         except subprocess.TimeoutExpired as exc:
             result = exc
 
@@ -1135,9 +1169,10 @@ class RunCommandTaskTests(
 
     def test_run_cmd_run_as_root_raise_value_error(self):
         """run_cmd() raise ValueError: run_as_root requires executor."""
-        with self.create_temporary_file().open(
-            "wb"
-        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+        with (
+            self.create_temporary_file().open("wb") as cmd_log,
+            self.create_temporary_file().open("wb") as out_file,
+        ):
             msg = r"^run_as_root requires an executor$"
             self.assertRaisesRegex(
                 ValueError,
@@ -1332,6 +1367,7 @@ class RunCommandTaskTests(
         """Execute script. SIGKILL is called but processes were already dead."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=2,
+            wait_popen_timeouts=iter([0, 1, 1]),
             wait_popen_sigkill=True,
             pids_directory=self.temp_directory,
         )
@@ -1513,9 +1549,10 @@ class RunCommandTaskTests(
             expected_returncode
         )
 
-        with self.create_temporary_file().open(
-            "wb"
-        ) as cmd_log, self.create_temporary_file().open("wb") as out_file:
+        with (
+            self.create_temporary_file().open("wb") as cmd_log,
+            self.create_temporary_file().open("wb") as out_file,
+        ):
             actual_returncode = self.task._run_cmd(
                 cmd,
                 temp_directory,
@@ -1543,10 +1580,17 @@ class RunCommandTaskTests(
         """
         max_bytes = 70_000
         command = [
-            "bash",
+            sys.executable,
+            "-u",
             "-c",
-            f"for ((i=0;i<{max_bytes};i++))\n"
-            "do echo -n 'o' && echo -n 'e' >&2; done",
+            textwrap.dedent(
+                f"""\
+                import sys
+                for i in range({max_bytes}):
+                    sys.stdout.write('o')
+                    sys.stderr.write('e')
+                """
+            ),
         ]
 
         self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
@@ -1585,7 +1629,9 @@ class RunCommandTaskTests(
             "-c",
             f"echo -e '{stdout_output}'; echo -e '{stderr_output}' >&2",
         ]
-        self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
+        self.task = RunCommandTaskForTesting(
+            wait_popen_timeouts=itertools.repeat(5), wait_for_sigusr1=False
+        )
 
         stdout_filename = "stdout.txt"
 
@@ -1779,14 +1825,17 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         """_execute(): self.executor is not None: call directory_push()."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True, return_value=True
-        ) as fetch_input_mocked, mock.patch.object(
-            self.task, "configure_for_execution", autospec=True
-        ), mock.patch.object(
-            self.task, "run", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
+        with (
+            mock.patch.object(
+                self.task, "fetch_input", autospec=True, return_value=True
+            ) as fetch_input_mocked,
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(
+                self.task, "run", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
         ):
             self.task._execute()
 
@@ -1804,15 +1853,25 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.task.executor_instance.run.return_value.returncode = 0
         self.task.executor_instance.is_started.return_value = True
 
-        with mock.patch.object(
-            self.task, "fetch_input", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "configure_for_execution"
-        ), mock.patch.object(
-            self.task, "run", autospec=True, return_value=True
-        ), mock.patch.object(
-            self.task, "upload_artifacts", autospec=True
+        with (
+            mock.patch.object(
+                self.task, "fetch_input", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "configure_for_execution"),
+            mock.patch.object(
+                self.task, "run", autospec=True, return_value=True
+            ),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
         ):
             self.task._execute()
 
         self.task.executor_instance.stop.assert_called_once()
+
+
+class TestTestTaskMixin(TestCase):
+    """Test TestTaskMixin."""
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = TestTaskMixin()
+        self.assertEqual(task.get_label(), "test")

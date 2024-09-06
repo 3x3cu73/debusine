@@ -16,8 +16,8 @@ from unittest import mock
 from django.conf import settings
 from django.test import TestCase
 
+from debusine.django.management.tests import call_command
 from debusine.server.management.commands.test import setup_temp_data_directories
-from debusine.server.management.commands.tests import call_command
 from debusine.test import TestHelpersMixin
 
 

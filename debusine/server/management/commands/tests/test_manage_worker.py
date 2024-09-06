@@ -8,14 +8,15 @@
 # contained in the LICENSE file.
 
 """Tests for the management command manage_worker."""
+import datetime
 
 from django.core.management import CommandError
-from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import Token, Worker
-from debusine.server.management.commands.tests import call_command
+from debusine.db.models import Token, WorkRequest, Worker
+from debusine.django.management.tests import call_command
 from debusine.tasks.models import WorkerType
+from debusine.test.django import TestCase
 
 
 class ManageWorkerCommandTests(TestCase):
@@ -41,6 +42,23 @@ class ManageWorkerCommandTests(TestCase):
         """manage_worker disable <worker> disables the worker."""
         self.worker.token.enable()
         self.worker.token.refresh_from_db()
+
+        work_request_running = self.playground.create_work_request(
+            worker=self.worker,
+            status=WorkRequest.Statuses.RUNNING,
+            started_at=timezone.now(),
+        )
+        work_request_pending = self.playground.create_work_request(
+            worker=self.worker,
+            status=WorkRequest.Statuses.PENDING,
+            started_at=timezone.now(),
+        )
+        work_request_finished = self.playground.create_work_request(
+            worker=self.worker,
+            status=WorkRequest.Statuses.COMPLETED,
+            started_at=timezone.now(),
+        )
+
         self.assertTrue(self.worker.token.enabled)
 
         call_command('manage_worker', 'disable', self.worker.name)
@@ -48,6 +66,26 @@ class ManageWorkerCommandTests(TestCase):
         # Worker is disabled
         self.worker.token.refresh_from_db()
         self.assertFalse(self.worker.token.enabled)
+
+        # work requests in running or pending status are not assigned
+        # to the worker anymore
+        for work_request in work_request_running, work_request_pending:
+            work_request_running.refresh_from_db()
+            self.assertIsNone(work_request_running.worker)
+            self.assertEqual(
+                work_request_running.status, WorkRequest.Statuses.PENDING
+            )
+            self.assertIsNone(work_request_running.started_at)
+
+        # work request that was completed: fields did not change
+        work_request_finished.refresh_from_db()
+        self.assertEqual(
+            work_request_finished.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(work_request_finished.worker, self.worker)
+        self.assertIsInstance(
+            work_request_finished.started_at, datetime.datetime
+        )
 
     def test_enable_worker_not_found(self):
         """Worker not found raise CommandError."""

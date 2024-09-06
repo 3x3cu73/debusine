@@ -13,8 +13,10 @@ import json
 import logging
 import os
 from configparser import ConfigParser
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.http.response import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 
@@ -48,13 +50,13 @@ class TestChannelsHelpersMixinTests(
     # Default channel name to be used during the tests.
     channel_name = "generic-channel-for-testing"
 
-    async def test_create_channel(self):
+    async def test_create_channel(self) -> None:
         """Create channel return a dictionary with layer and name keys."""
         channel = await self.create_channel("channel-test")
 
         self.assertEqual(channel.keys(), {"layer", "name"})
 
-    async def test_assert_channel_received_raises_exception(self):
+    async def test_assert_channel_received_raises_exception(self) -> None:
         """assert_channel_received raise exception: nothing was received."""
         channel = await self.create_channel(self.channel_name)
         with self.assertRaisesRegex(
@@ -65,7 +67,7 @@ class TestChannelsHelpersMixinTests(
                 channel, {"type": "work_request"}
             )
 
-    async def test_assert_channel_received_raise_wrong_data(self):
+    async def test_assert_channel_received_raise_wrong_data(self) -> None:
         """assert_channel_received raise exception: unexpected data received."""
         channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
@@ -76,7 +78,7 @@ class TestChannelsHelpersMixinTests(
         with self.assertRaises(AssertionError):
             await self.assert_channel_received(channel, message)
 
-    async def test_assert_channel_received_do_not_raise(self):
+    async def test_assert_channel_received_do_not_raise(self) -> None:
         """assert_channel_received does not raise an exception."""
         channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
@@ -84,12 +86,12 @@ class TestChannelsHelpersMixinTests(
 
         await self.assert_channel_received(channel, message)
 
-    async def test_assert_channel_nothing_received_do_not_raise(self):
+    async def test_assert_channel_nothing_received_do_not_raise(self) -> None:
         """assert_channel_nothing_received does not raise an exception."""
         channel = await self.create_channel(self.channel_name)
         await self.assert_channel_nothing_received(channel)
 
-    async def test_assert_channel_nothing_receive_raise(self):
+    async def test_assert_channel_nothing_receive_raise(self) -> None:
         """assert_channel_nothing_received raise exception: data is received."""
         channel = await self.create_channel(self.channel_name)
         message = {"type": "work_request.assigned"}
@@ -108,7 +110,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     playground_memory_file_store = False
 
-    def test_create_temp_config_directory(self):
+    def test_create_temp_config_directory(self) -> None:
         """create_temp_config_directory write the configuration."""
         config = {
             'General': {'default-server': 'debian'},
@@ -127,42 +129,42 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_config, expected_config)
 
-    def test_assert_dict_contains_subset_raises_exception(self):
+    def test_assert_dict_contains_subset_raises_exception(self) -> None:
         """Raise an exception (subset not in dictionary)."""
         expected_message = "{'b': 1} does not contain the subset {'a': 1}"
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsAll({'b': 1}, {'a': 1})
 
-    def test_assert_dict_use_error_msg(self):
+    def test_assert_dict_use_error_msg(self) -> None:
         """Raise exception using a specific error message."""
         expected_message = 'Missing values'
 
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assertDictContainsAll({}, {'a': 1}, expected_message)
 
-    def test_assert_dict_contains_subset_does_not_raise_exception(self):
+    def test_assert_dict_contains_subset_does_not_raise_exception(self) -> None:
         """Do not raise any exception (subset in dictionary)."""
         self.assertDictContainsAll({'a': 1, 'b': 2}, {'a': 1})
 
-    def test_assert_dict_contains_subset_arg1_not_a_dictionary(self):
+    def test_assert_dict_contains_subset_arg1_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 1."""
         expected_message = (
             "'a' is not an instance of <class 'dict'> : "
             "First argument is not a dictionary"
         )
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsAll('a', {})
+            self.assertDictContainsAll('a', {})  # type: ignore[arg-type]
 
-    def test_assert_dict_contains_subset_arg2_not_a_dictionary(self):
+    def test_assert_dict_contains_subset_arg2_not_a_dictionary(self) -> None:
         """Raise exception because of wrong type argument 2."""
         expected_message = (
             "'b' is not an instance of <class 'dict'> : "
             "Second argument is not a dictionary"
         )
         with self.assertRaisesRegex(self.failureException, expected_message):
-            self.assertDictContainsAll({}, 'b')
+            self.assertDictContainsAll({}, 'b')  # type: ignore[arg-type]
 
-    def test_assert_raises_system_exit_no_system_exit(self):
+    def test_assert_raises_system_exit_no_system_exit(self) -> None:
         """Raise self.failureException because missing SystemExit."""
         expected_message = (
             r'SystemExit not raised : Did not raise '
@@ -172,7 +174,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             with self.assertRaisesSystemExit(3):
                 pass
 
-    def test_assert_raises_system_exit_unexpected_exit_code(self):
+    def test_assert_raises_system_exit_unexpected_exit_code(self) -> None:
         """Raise self.failureException because wrong exit_code in SystemExit."""
         expected_message = (
             r'\^3\$" does not match "7" : Did not raise '
@@ -182,13 +184,13 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             with self.assertRaisesSystemExit(3):
                 raise SystemExit(7)
 
-    def test_assert_raises_system_exit_success(self):
+    def test_assert_raises_system_exit_success(self) -> None:
         """Do not raise self.failureException: expected SystemExit is raised."""
         with self.assertRaisesSystemExit(3):
             raise SystemExit(3)
 
     @responses.activate
-    def test_assert_token_key_included_in_all_requests(self):
+    def test_assert_token_key_included_in_all_requests(self) -> None:
         """Do not raise any exception (all requests had the token key)."""
         responses.add(
             responses.GET,
@@ -209,7 +211,9 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assert_token_key_included_in_all_requests(token_key)
 
     @responses.activate
-    def test_assert_token_key_included_in_all_requests_raise_missing(self):
+    def test_assert_token_key_included_in_all_requests_raise_missing(
+        self,
+    ) -> None:
         """Raise exception because token not included in the request."""
         responses.add(
             responses.GET,
@@ -227,7 +231,9 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             self.assert_token_key_included_in_all_requests('some-token')
 
     @responses.activate
-    def test_assert_token_key_included_in_all_requests_raise_mismatch(self):
+    def test_assert_token_key_included_in_all_requests_raise_mismatch(
+        self,
+    ) -> None:
         """Raise exception because token mismatch included in the request."""
         responses.add(
             responses.GET,
@@ -250,7 +256,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assert_token_key_included_in_all_requests(token)
 
-    def test_create_artifact_relation_default_type(self):
+    def test_create_artifact_relation_default_type(self) -> None:
         """create_artifact_relation() create artifact with type=RELATED_TO."""
         artifact, _ = self.create_artifact()
         target, _ = self.create_artifact()
@@ -266,7 +272,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             ArtifactRelation.Relations.RELATES_TO,
         )
 
-    def test_create_artifact_relation_specific_type(self):
+    def test_create_artifact_relation_specific_type(self) -> None:
         """create_artifact_relation() create artifact with given type."""
         artifact, _ = self.create_artifact()
         target, _ = self.create_artifact()
@@ -281,12 +287,12 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertEqual(created_artifact_relation.target, target)
         self.assertEqual(created_artifact_relation.type, relation_type)
 
-    def test_create_enabled_token(self):
+    def test_create_enabled_token(self) -> None:
         """create_token_enabled() returns a token that is enabled."""
         token = self.create_token_enabled()
         self.assertTrue(token.enabled)
 
-    def test_create_file_in_backend(self):
+    def test_create_file_in_backend(self) -> None:
         """create_file_in_backend() returns a File and write contents to it."""
         file_backend = FileStore.default().get_backend_object()
         contents = b"some-test-data"
@@ -297,26 +303,26 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         )
 
         self.assertIsInstance(fileobj.id, int)
-        self.assertEqual(
-            file_backend.get_local_path(fileobj).read_bytes(), contents
-        )
+        local_path = file_backend.get_local_path(fileobj)
+        assert local_path is not None
+        self.assertEqual(local_path.read_bytes(), contents)
 
-    def test_create_artifact_default_expire_date(self):
+    def test_create_artifact_default_expire_date(self) -> None:
         """create_artifact() set expire_at to None by default."""
         artifact, _ = self.create_artifact()
         artifact.refresh_from_db()
         self.assertIsNone(artifact.expire_at)
 
-    def test_create_artifact_expire_date(self):
+    def test_create_artifact_expire_date(self) -> None:
         """create_artifact() set expire_at use correct expire_at.."""
         now = timezone.now()
         artifact, _ = self.create_artifact(expiration_delay=1)
-        artifact.created_at = now - timezone.timedelta(days=1)
+        artifact.created_at = now - timedelta(days=1)
         artifact.save()
         artifact.refresh_from_db()
         self.assertEqual(artifact.expire_at, now)
 
-    def test_create_artifact_create_files(self):
+    def test_create_artifact_create_files(self) -> None:
         """create_artifact() returns an Artifact and create files."""
         paths = ["src/a", "b"]
         files_size = 12
@@ -335,17 +341,18 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         for file_in_artifact in files_in_artifact:
             local_path = file_backend.get_local_path(file_in_artifact.file)
+            assert local_path is not None
             self.assertEqual(
                 local_path.read_bytes(), files_contents[file_in_artifact.path]
             )
 
-    def test_create_artifact_do_not_create_files(self):
+    def test_create_artifact_do_not_create_files(self) -> None:
         """create_artifact() returns an Artifact and does not create files."""
         artifact, _ = self.create_artifact(["README"], create_files=False)
 
         self.assertEqual(artifact.fileinartifact_set.all().count(), 0)
 
-    def test_create_artifact_raise_value_error(self):
+    def test_create_artifact_raise_value_error(self) -> None:
         """create_artifact() raise ValueError: incompatible options."""
         with self.assertRaisesRegex(
             ValueError,
@@ -355,14 +362,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                 create_files=False, skip_add_files_in_store=True
             )
 
-    def test_assertLogsContains_log_found(self):
+    def test_assertLogsContains_log_found(self) -> None:
         """assertLogsContains() does not raise self.failureException."""
         with self.assertLogsContains('required-log') as logs:
             logging.warning('required-log')
 
         self.assertEqual(logs.output, ["WARNING:root:required-log"])
 
-    def test_assertLogsContains_log_expected_count_wrong(self):
+    def test_assertLogsContains_log_expected_count_wrong(self) -> None:
         """assertLogsContains() raise self.failureException (wrong count)."""
         expected_message = (
             '^Expected: "required-log"\n'
@@ -374,7 +381,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             with self.assertLogsContains('required-log', expected_count=2):
                 logging.warning('required-log')
 
-    def test_assertLogsContains_log_expected_not_found(self):
+    def test_assertLogsContains_log_expected_not_found(self) -> None:
         """assertLogsContains() raise self.failureException (wrong count)."""
         expected_message = (
             '^Expected: "required-log"\n'
@@ -386,7 +393,9 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             with self.assertLogsContains('required-log'):
                 logging.warning('some-log')
 
-    def test_assertLogsContains_log_expected_not_found_wrong_level(self):
+    def test_assertLogsContains_log_expected_not_found_wrong_level(
+        self,
+    ) -> None:
         """assertLogsContains() raise self.failureException (wrong level)."""
         expected_message = (
             'no logs of level WARNING or higher triggered on root'
@@ -396,7 +405,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             with self.assertLogsContains('required-log', level=logging.WARNING):
                 logging.debug('some-log')
 
-    def test_assertLogsContains_log_not_found_in_raise_exception(self):
+    def test_assertLogsContains_log_not_found_in_raise_exception(self) -> None:
         """
         assertLogsContains() raise self.failureException.
 
@@ -409,13 +418,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         )
 
         with self.assertRaisesRegex(self.failureException, expected_message):
-            with self.assertRaisesRegex(
-                SystemExit, '3'
-            ), self.assertLogsContains('The wanted message'):
+            with (
+                self.assertRaisesRegex(SystemExit, '3'),
+                self.assertLogsContains('The wanted message'),
+            ):
                 logging.warning('Unrelated message')
                 raise SystemExit(3)
 
-    def test_assertResponseProblem_valid(self):
+    def test_assertResponseProblem_valid(self) -> None:
         """assertResponseProblem() does not raise any exception."""
         title = "Invalid task name"
         response = ProblemResponse(title)
@@ -424,71 +434,77 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         self.assertResponseProblem(response, title)
 
-    def test_assertResponseProblem_assertions(self):
+    def test_assertResponseProblem_assertions(self) -> None:
         """Exercise all the checks done by assertResponseProblem()."""
-        params = [
-            {
-                "response": ProblemResponse({}, status_code=status.HTTP_200_OK),
-                "assert_params": ["title", "detail"],
-                "expected_regex": "response status 200 != 400",
-            },
-            {
-                "response": Response({}, status=status.HTTP_400_BAD_REQUEST),
-                "assert_params": ["title"],
-                "expected_regex": r"application/problem\+json",
-            },
-            {
-                "response": Response(
+        for response, title, detail_pattern, expected_regex in (
+            (
+                ProblemResponse({}, status_code=status.HTTP_200_OK),
+                "title",
+                "detail",
+                "response status 200 != 400",
+            ),
+            (
+                Response({}, status=status.HTTP_400_BAD_REQUEST),
+                "title",
+                None,
+                r"application/problem\+json",
+            ),
+            (
+                Response(
                     {},
                     status=status.HTTP_400_BAD_REQUEST,
                     content_type="something_invalid",
                 ),
-                "assert_params": ["title"],
-                "expected_regex": r"something_invalid",
-            },
-            {
-                "response": ProblemResponse("actual-title"),
-                "assert_params": ["expected-title"],
-                "expected_regex": 'title "actual-title" != "expected-title"',
-            },
-            {
-                "response": ProblemResponse("actual-title"),
-                "assert_params": ["actual-title", "expected-detail"],
-                "expected_regex": '"detail" not found in ',
-            },
-            {
-                "response": ProblemResponse("actual-title", "actual-detail"),
-                "assert_params": ["actual-title", "expected-detail"],
-                "expected_regex": '"expected-detail" did not match '
-                '"actual-detail"',
-            },
-            {
-                "response": ProblemResponse("actual-title"),
-                "assert_params": ["actual-title", "expected-detail"],
-                "expected_regex": '"detail" not found in response',
-            },
-        ]
-
-        for param in params:
-            with self.subTest():
+                "title",
+                None,
+                r"something_invalid",
+            ),
+            (
+                ProblemResponse("actual-title"),
+                "expected-title",
+                None,
+                'title "actual-title" != "expected-title"',
+            ),
+            (
+                ProblemResponse("actual-title"),
+                "actual-title",
+                "expected-detail",
+                '"detail" not found in ',
+            ),
+            (
+                ProblemResponse("actual-title", "actual-detail"),
+                "actual-title",
+                "expected-detail",
+                '"expected-detail" did not match "actual-detail"',
+            ),
+            (
+                ProblemResponse("actual-title"),
+                "actual-title",
+                "expected-detail",
+                '"detail" not found in response',
+            ),
+        ):
+            with self.subTest(
+                response=response, title=title, detail_pattern=detail_pattern
+            ):
                 with self.assertRaisesRegex(
-                    self.failureException, param["expected_regex"]
+                    self.failureException, expected_regex
                 ):
-                    response = param["response"]
+                    response = response
                     self._process_json_response(response)
 
                     self.assertResponseProblem(
-                        response, *param["assert_params"]
+                        response, title, detail_pattern=detail_pattern
                     )
 
-    def test_create_work_request(self):
+    def test_create_work_request(self) -> None:
         """Test create_work_request return a saved work request."""
         work_request = self.create_work_request()
         work_request.refresh_from_db()
         self.assertIsInstance(work_request, WorkRequest)
         self.assertEqual(work_request.workspace, default_workspace())
 
-    def test_create_work_request_use_created_by_user(self):
+    def test_create_work_request_use_created_by_user(self) -> None:
         """Test create_work_request use created_by Token."""
         user = get_user_model().objects.create_user(
             username="testuser", password="testpassword"
@@ -497,7 +513,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         work_request.refresh_from_db()
         self.assertEqual(work_request.created_by, user)
 
-    def test_create_token_enabled(self):
+    def test_create_token_enabled(self) -> None:
         """Test create token enabled."""
         comment = "A test"
         token = self.create_token_enabled(comment=comment)
@@ -507,20 +523,20 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertIsNone(token.user)
         self.assertIsInstance(token, Token)
 
-    def test_create_token_enabled_disabled(self):
+    def test_create_token_enabled_disabled(self) -> None:
         """Test create token enabled raise ValueError."""
         with self.assertRaisesRegex(
             ValueError, '"enabled" cannot be set in create_token_enabled'
         ):
             self.create_token_enabled(enabled=False)
 
-    def test_create_token_with_user(self):
+    def test_create_token_with_user(self) -> None:
         """Test create token with a new user associated."""
         token = self.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertIsInstance(token.user, User)
 
-    def test_create_token_existing_user(self):
+    def test_create_token_existing_user(self) -> None:
         """Test create_token_enabled with_user use the existing user."""
         user = self.get_test_user()
         user_count = get_user_model().objects.count()
@@ -532,7 +548,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertEqual(get_user_model().objects.count(), user_count)
 
     @staticmethod
-    def _process_json_response(response):
+    def _process_json_response(response: HttpResponse) -> None:
         """
         Simulate part of what Django does when returning responses.
 
@@ -540,7 +556,9 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         If response.content_type exist assign it to
         response.headers["Content-Type"].
         """
-        response.json = lambda: json.loads(response.content)
+        response.json = (  # type: ignore[attr-defined]
+            lambda: json.loads(response.content)
+        )
 
         if content_type := getattr(response, "content_type", False):
             response.headers["Content-Type"] = content_type

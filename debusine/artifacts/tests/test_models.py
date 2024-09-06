@@ -14,11 +14,16 @@ from unittest import TestCase
 
 import debusine.artifacts.models as data_models
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 
 class EnumTests(TestCase):
     """Tests for model enums."""
 
-    def test_enums_str(self):
+    def test_enums_str(self) -> None:
         """Test enum stringification."""
         for enum_cls in (
             data_models.DebianAutopkgtestResultStatus,
@@ -33,15 +38,17 @@ class EnumTests(TestCase):
 class EmptyArtifactDataTest(TestCase):
     """Test the EmptyArtifactData model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns None."""
-        self.assertIsNone(data_models.EmptyArtifactData().get_label())
+        data = data_models.EmptyArtifactData()
+        label = data.get_label()  # type: ignore[func-returns-value]
+        self.assertIsNone(label)
 
 
 class DebianPackageBuildLogTest(TestCase):
     """Test the DebianPackageBuildLog model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns source."""
         data = data_models.DebianPackageBuildLog(
             source="test", version="1.0-1", filename="test_1.0-1_amd64.buildlog"
@@ -52,15 +59,13 @@ class DebianPackageBuildLogTest(TestCase):
 class DebianSourcePackageTests(TestCase):
     """Test the DebianSourcePackage model."""
 
-    def test_construct(self):
+    def test_construct(self) -> None:
         """Test model constructor."""
         data = data_models.DebianSourcePackage(
-            **{
-                "name": "test-name",
-                "version": "test-version",
-                "type": "dpkg",
-                "dsc_fields": {"key": "val"},
-            }
+            name="test-name",
+            version="test-version",
+            type="dpkg",
+            dsc_fields={"key": "val"},
         )
 
         self.assertEqual(data.name, "test-name")
@@ -69,17 +74,13 @@ class DebianSourcePackageTests(TestCase):
         self.assertEqual(data.dsc_fields, {"key": "val"})
         self.assertEqual(data.get_label(), "test-name_test-version")
 
-    def test_dsc_fields_missing(self):
+    def test_dsc_fields_missing(self) -> None:
         """Test checking that dsc_fields is present."""
         error_msg = r"dsc_fields\s+field required \(type=value_error\.missing\)"
 
         with self.assertRaisesRegex(Exception, error_msg):
-            data_models.DebianSourcePackage(
-                **{
-                    "name": "test-name",
-                    "version": "test-version",
-                    "type": "dpkg",
-                }
+            data_models.DebianSourcePackage(  # type: ignore[call-arg]
+                name="test-name", version="test-version", type="dpkg"
             )
 
 
@@ -89,7 +90,9 @@ class DebianUploadTests(TestCase):
     def test_label(self) -> None:
         """Test get_label scenarios."""
 
-        def make_upload(files: list[str], **kwargs: Any):
+        def make_upload(
+            files: list[str], **kwargs: Any
+        ) -> data_models.DebianUpload:
             kwargs["Files"] = [{"name": name} for name in files]
             return data_models.DebianUpload(
                 type="dpkg",
@@ -118,7 +121,7 @@ class DebianUploadTests(TestCase):
         upload.changes_fields["Files"] = []
         self.assertIsNone(upload.get_label())
 
-    def test_metadata_contains_architecture(self):
+    def test_metadata_contains_architecture(self) -> None:
         """changes_fields must contain Architecture."""
         data = {
             "Files": [{"name": "foo.dsc"}],
@@ -126,9 +129,9 @@ class DebianUploadTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, r"changes_fields must contain Architecture"
         ):
-            data_models.DebianUpload(changes_fields=data)
+            data_models.DebianUpload(type="dpkg", changes_fields=data)
 
-    def test_metadata_contains_files(self):
+    def test_metadata_contains_files(self) -> None:
         """changes_fields must contain Architecture."""
         data = {
             "Architecture": "amd64",
@@ -136,9 +139,11 @@ class DebianUploadTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, r"changes_fields must contain Files"
         ):
-            data_models.DebianUpload(changes_fields=data)
+            data_models.DebianUpload(type="dpkg", changes_fields=data)
 
-    def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(self):
+    def test_metadata_contains_debs_if_binary_requires_debs_for_binaries(
+        self,
+    ) -> None:
         """metadata_contains_debs_if_binary requires at least one .deb."""
         data = {
             "Architecture": "amd64",
@@ -151,7 +156,9 @@ class DebianUploadTests(TestCase):
         ):
             data_models.DebianUpload.metadata_contains_debs_if_binary(data)
 
-    def test_metadata_contains_debs_if_binary_ignores_source_uploads(self):
+    def test_metadata_contains_debs_if_binary_ignores_source_uploads(
+        self,
+    ) -> None:
         """metadata_contains_debs_if_binary ignores source uploads."""
         data = {
             "Architecture": "source",
@@ -164,7 +171,7 @@ class DebianUploadTests(TestCase):
 
     def test_metadata_contains_debs_if_binary_finds_debs_in_source_uploads(
         self,
-    ):
+    ) -> None:
         """metadata_contains_debs_if_binary finds debs in source uploads."""
         data = {
             "Architecture": "source",
@@ -177,7 +184,7 @@ class DebianUploadTests(TestCase):
         ):
             data_models.DebianUpload.metadata_contains_debs_if_binary(data)
 
-    def test_metadata_contains_debs_if_binary_accepts_debs(self):
+    def test_metadata_contains_debs_if_binary_accepts_debs(self) -> None:
         """metadata_contains_debs_if_binary will accept one .deb."""
         data = {
             "Architecture": "amd64",
@@ -188,7 +195,9 @@ class DebianUploadTests(TestCase):
             data_models.DebianUpload.metadata_contains_debs_if_binary(data),
         )
 
-    def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(self):
+    def test_metadata_contains_debs_if_binary_accepts_debs_in_mixed(
+        self,
+    ) -> None:
         """metadata_contains_debs_if_binary will accept deb in mixed upload."""
         data = {
             "Architecture": "amd64 source",
@@ -199,7 +208,9 @@ class DebianUploadTests(TestCase):
             data_models.DebianUpload.metadata_contains_debs_if_binary(data),
         )
 
-    def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(self):
+    def test_metadata_contains_dsc_if_source_requires_1_dsc_for_source(
+        self,
+    ) -> None:
         """metadata_contains_dsc_if_source requires 1 .dsc."""
         data = {
             "Architecture": "source",
@@ -212,7 +223,9 @@ class DebianUploadTests(TestCase):
         ):
             data_models.DebianUpload.metadata_contains_dsc_if_source(data)
 
-    def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(self):
+    def test_metadata_contains_dsc_if_source_rejects_2_dsc_for_source(
+        self,
+    ) -> None:
         """metadata_contains_dsc_if_source rejects 2 .dscs."""
         data = {
             "Architecture": "source",
@@ -225,7 +238,9 @@ class DebianUploadTests(TestCase):
         ):
             data_models.DebianUpload.metadata_contains_dsc_if_source(data)
 
-    def test_metadata_contains_dsc_if_source_ignores_binary_uploads(self):
+    def test_metadata_contains_dsc_if_source_ignores_binary_uploads(
+        self,
+    ) -> None:
         """metadata_contains_dsc_if_source ignores binary uploads."""
         data = {
             "Architecture": "amd64",
@@ -237,7 +252,7 @@ class DebianUploadTests(TestCase):
 
     def test_metadata_contains_dsc_if_source_finds_dsc_in_bin_uploads(
         self,
-    ):
+    ) -> None:
         """metadata_contains_dsc_if_source finds dsc in binary uploads."""
         data = {
             "Architecture": "amd64",
@@ -250,7 +265,7 @@ class DebianUploadTests(TestCase):
         ):
             data_models.DebianUpload.metadata_contains_dsc_if_source(data)
 
-    def test_metadata_contains_dsc_if_source_accepts_1_dsc(self):
+    def test_metadata_contains_dsc_if_source_accepts_1_dsc(self) -> None:
         """metadata_contains_dsc_if_source will accept one .dsc."""
         data = {
             "Architecture": "source",
@@ -260,7 +275,7 @@ class DebianUploadTests(TestCase):
             data, data_models.DebianUpload.metadata_contains_dsc_if_source(data)
         )
 
-    def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self):
+    def test_metadata_contains_dsc_if_source_accepts_dsc_in_mixed(self) -> None:
         """metadata_contains_dsc_if_source accepts source in mixed upload."""
         data = {
             "Architecture": "amd64 source",
@@ -274,7 +289,7 @@ class DebianUploadTests(TestCase):
 class DebianBinaryPackageTest(TestCase):
     """Test the DebianBinaryPackage model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns srcpkg_name."""
         data = data_models.DebianBinaryPackage(
             srcpkg_name="test",
@@ -296,7 +311,7 @@ class DebianBinaryPackageTest(TestCase):
 class DebianBinaryPackagesTest(TestCase):
     """Test the DebianBinaryPackages model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns srcpkg_name."""
         data = data_models.DebianBinaryPackages(
             srcpkg_name="test",
@@ -311,13 +326,15 @@ class DebianBinaryPackagesTest(TestCase):
 class DebianSystemTarballTest(TestCase):
     """Test the DebianSystemTarball model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns filename."""
         data = data_models.DebianSystemTarball(
             filename="bookworm.tar.gz",
             vendor="debian",
             codename="bookworm",
-            mirror="https://deb.debian.org",
+            mirror=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://deb.debian.org"
+            ),
             variant=None,
             pkglist={},
             architecture="amd64",
@@ -330,13 +347,15 @@ class DebianSystemTarballTest(TestCase):
 class DebianSystemImageTest(TestCase):
     """Test the DebianSystemImage model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns filename."""
         data = data_models.DebianSystemImage(
             filename="bookworm.qcow2",
             vendor="debian",
             codename="bookworm",
-            mirror="https://deb.debian.org",
+            mirror=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://deb.debian.org"
+            ),
             variant=None,
             pkglist={},
             architecture="amd64",
@@ -353,10 +372,10 @@ class DebianSystemImageTest(TestCase):
 class DebianLintianTest(TestCase):
     """Test the DebianLintian model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns shortest package name."""
 
-        def make_lintian(**kwargs: str):
+        def make_lintian(**kwargs: str) -> data_models.DebianLintian:
             return data_models.DebianLintian(
                 summary=data_models.DebianLintianSummary(
                     tags_count_by_severity={},
@@ -382,7 +401,7 @@ class DebianLintianTest(TestCase):
 class DebianAutopkgtestTest(TestCase):
     """Test the DebianAutopkgtest model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns source_package.name."""
         data = data_models.DebianAutopkgtest(
             results={},
@@ -390,7 +409,9 @@ class DebianAutopkgtestTest(TestCase):
             source_package=data_models.DebianAutopkgtestSource(
                 name="hello",
                 version="1.0-1",
-                url="https://deb.debian.org/pool/h/hello",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://deb.debian.org/pool/h/hello"
+                ),
             ),
             architecture="amd64",
             distribution="bookworm",
@@ -401,7 +422,7 @@ class DebianAutopkgtestTest(TestCase):
 class DebusineSigningKeyTest(TestCase):
     """Test the DebusineSigningKey model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns fingerprint."""
         data = data_models.DebusineSigningKey(
             purpose=data_models.KeyPurpose.UEFI,
@@ -414,10 +435,11 @@ class DebusineSigningKeyTest(TestCase):
 class DebusineSigningInputTest(TestCase):
     """Test the DebusineSigningInput model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns None."""
         data = data_models.DebusineSigningInput(trusted_certs=[])
-        self.assertIsNone(data.get_label())
+        label = data.get_label()  # type: ignore[func-returns-value]
+        self.assertIsNone(label)
 
 
 class SigningResultTests(TestCase):
@@ -453,11 +475,12 @@ class SigningResultTests(TestCase):
 class DebusineSigningOutputTest(TestCase):
     """Test the DebusineSigningOutput model."""
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """get_label returns None."""
         data = data_models.DebusineSigningOutput(
             purpose=data_models.KeyPurpose.UEFI,
             fingerprint="123456ABCD",
             results=[],
         )
-        self.assertIsNone(data.get_label())
+        label = data.get_label()  # type: ignore[func-returns-value]
+        self.assertIsNone(label)

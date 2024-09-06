@@ -13,42 +13,12 @@ from django import template
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact
+from debusine.db.models.artifacts import (
+    ARTIFACT_CATEGORY_ICON_NAMES,
+    ARTIFACT_CATEGORY_SHORT_NAMES,
+)
 
 register = template.Library()
-
-ARTIFACT_CATEGORY_ICON_NAMES = {
-    ArtifactCategory.AUTOPKGTEST: "file-earmark-medical",
-    ArtifactCategory.BINARY_PACKAGE: "file-earmark-binary",
-    ArtifactCategory.BINARY_PACKAGES: "file-earmark-binary",
-    ArtifactCategory.BLHC: "file-earmark-medical",
-    ArtifactCategory.LINTIAN: "file-earmark-medical",
-    ArtifactCategory.PACKAGE_BUILD_LOG: "journal-text",
-    ArtifactCategory.SIGNING_INPUT: "unlock",
-    ArtifactCategory.SIGNING_KEY: "filetype-key",
-    ArtifactCategory.SIGNING_OUTPUT: "lock",
-    ArtifactCategory.SOURCE_PACKAGE: "file-earmark-text",
-    ArtifactCategory.SYSTEM_IMAGE: "boxes",
-    ArtifactCategory.SYSTEM_TARBALL: "boxes",
-    ArtifactCategory.UPLOAD: "file-arrow-up",
-    ArtifactCategory.WORK_REQUEST_DEBUG_LOGS: "journal-x",
-}
-
-ARTIFACT_CATEGORY_SHORT_NAMES = {
-    ArtifactCategory.AUTOPKGTEST: "autopkgtest",
-    ArtifactCategory.BINARY_PACKAGE: "binary package",
-    ArtifactCategory.BINARY_PACKAGES: "binary packages",
-    ArtifactCategory.BLHC: "blhc report",
-    ArtifactCategory.LINTIAN: "lintian report",
-    ArtifactCategory.PACKAGE_BUILD_LOG: "build log",
-    ArtifactCategory.SIGNING_INPUT: "signing input",
-    ArtifactCategory.SIGNING_KEY: "signing key",
-    ArtifactCategory.SIGNING_OUTPUT: "signing output",
-    ArtifactCategory.SOURCE_PACKAGE: "source package",
-    ArtifactCategory.SYSTEM_IMAGE: "system image",
-    ArtifactCategory.SYSTEM_TARBALL: "system tar",
-    ArtifactCategory.UPLOAD: "package upload",
-    ArtifactCategory.WORK_REQUEST_DEBUG_LOGS: "debug log",
-}
 
 
 @register.filter

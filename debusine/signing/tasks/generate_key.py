@@ -12,7 +12,7 @@
 from pathlib import Path
 
 from debusine.artifacts import SigningKeyArtifact
-from debusine.signing.models import Key
+from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks.models import BaseDynamicTaskData
@@ -58,3 +58,7 @@ class GenerateKey(BaseSigningTask[GenerateKeyData, BaseDynamicTaskData]):
         )
 
         return True
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return f"generate {self.data.purpose} key"

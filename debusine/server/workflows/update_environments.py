@@ -22,6 +22,7 @@ from debusine.server.workflows.models import (
 from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
+    BaseDynamicTaskData,
     BaseTaskData,
     EventReactions,
     MmDebstrapData,
@@ -59,7 +60,9 @@ class ExistingChild:
     action_variables: tuple[ActionVariables, ...]
 
 
-class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
+class UpdateEnvironmentsWorkflow(
+    Workflow[UpdateEnvironmentsWorkflowData, BaseDynamicTaskData]
+):
     """Build tarballs/images and add them to an environments collection."""
 
     TASK_NAME = "update_environments"
@@ -270,3 +273,13 @@ class UpdateEnvironmentsWorkflow(Workflow[UpdateEnvironmentsWorkflowData]):
                             action_variables=action_variables,
                             architecture=architecture,
                         )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        if len(self.data.targets) == 1:
+            return f"update 1 {self.data.vendor} environment"
+        else:
+            return (
+                f"update {len(self.data.targets)}"
+                f" {self.data.vendor} environments"
+            )

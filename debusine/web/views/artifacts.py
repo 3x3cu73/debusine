@@ -1,4 +1,4 @@
-# Copyright 2022--2024 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,19 +9,21 @@
 
 """debusine artifact views."""
 
-import io
-import mmap
+import abc
 import os.path
-from collections.abc import Iterable
+from enum import StrEnum
 from functools import cached_property
-from pathlib import Path, PurePath
-from typing import Any
+from typing import Any, assert_never
 
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
-from django.http import FileResponse, Http404, StreamingHttpResponse
-from django.http.response import HttpResponseBase
-from django.shortcuts import redirect
+from django.http import (
+    Http404,
+    HttpRequest,
+    StreamingHttpResponse,
+)
+from django.http.response import HttpResponse, HttpResponseBase
+from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.http import http_date
@@ -29,98 +31,258 @@ from django.views.generic import View
 
 from rest_framework import status
 
-import yaml
-
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
-    File,
     FileInArtifact,
+    Workspace,
 )
 from debusine.server.tar import TarArtifact
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
     IsTokenAuthenticated,
     IsUserAuthenticated,
-    ProblemResponse,
     ValidatePermissionsMixin,
 )
-from debusine.utils import parse_range_header
 from debusine.web.forms import ArtifactForm
+from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
     CreateViewBase,
     DetailViewBase,
-    ListViewBase,
 )
-from debusine.web.views.mixins import PaginationMixin
+from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.files import (
+    FileDownloadMixin,
+    FileUI,
+    FileWidget,
+    PathMixin,
+)
+from debusine.web.views.http_errors import HttpError400, catch_http_errors
+from debusine.web.views.sidebar import SidebarItem
+from debusine.web.views.utils import format_yaml
+
+
+class ArtifactView(RightbarUIView, abc.ABC):
+    """Base view for UIs showing an artifact or part of it."""
+
+    @abc.abstractmethod
+    def get_artifact(self) -> Artifact:
+        """Return the current artifact."""
+
+    def get_workspace(self) -> Workspace | None:
+        """Return the current workspace (if any)."""
+        return self.artifact.workspace
+
+    @cached_property
+    def artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.get_artifact()
+
+    def get_sidebar_items(self) -> list[SidebarItem]:
+        """Return a list of sidebar items."""
+        items = super().get_sidebar_items()
+        artifact = self.artifact
+        items.append(sidebar.create_artifact_category(artifact))
+        items.append(sidebar.create_workspace(artifact.workspace))
+        items.append(
+            sidebar.create_work_request(
+                artifact.created_by_work_request, link=True
+            )
+        )
+        items.append(sidebar.create_user(artifact.created_by, context=artifact))
+        items.append(sidebar.create_created_at(artifact.created_at))
+        items.append(sidebar.create_expire_at(artifact.expire_at))
+        return items
 
 
 class ArtifactDetailView(
-    ValidatePermissionsMixin, PaginationMixin, ListViewBase[FileInArtifact]
+    ArtifactView,
+    ValidatePermissionsMixin,
+    DetailViewBase[Artifact],
 ):
-    """Display an artifact and its files."""
+    """Display an artifact and its file(s)."""
 
-    model = FileInArtifact
-    template_name = "web/fileinartifact-list.html"
-    ordering = "path"
-    paginate_by = 50
+    model = Artifact
+    pk_url_kwarg = "artifact_id"
+    template_name = "web/artifact-detail.html"
+    context_object_name = "artifact"
     permission_denied_message = (
         "Non-public artifact: you might need to login "
         "or make a request with a valid Token header"
     )
+    permission_classes = [
+        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
+    ]
+
+    def get_artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.object
+
+    def get_queryset(self) -> QuerySet[Artifact]:
+        """Add the select_related we need to the queryset."""
+        return super().get_queryset().select_related("workspace")
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return f"Artifact {self.object.get_label()}"
+
+    def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
+        """Return a list of UI shortcuts for this view."""
+        shortcuts = super().get_main_ui_shortcuts()
+
+        # TODO: I am not sure yet how to architecture category-dependenty
+        # behaviour, and I'll postpone doing it until we have more cases that
+        # should make it more obvious which way to refactor the code to avoid
+        # a scattering of UI-related category matches
+        if (work_request := self.object.created_by_work_request) and (
+            self.object.category != ArtifactCategory.PACKAGE_BUILD_LOG
+        ):
+            try:
+                build_log = Artifact.objects.filter(
+                    created_by_work_request=work_request,
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                ).latest("created_at")
+                shortcuts.append(ui_shortcuts.create_artifact_view(build_log))
+            except Artifact.DoesNotExist:
+                pass
+        shortcuts.append(ui_shortcuts.create_artifact_download(self.object))
+
+        return shortcuts
+
+    @cached_property
+    def file_list(self) -> list[FileInArtifact]:
+        """Return the files in the artifact."""
+        file_list: list[FileInArtifact] = []
+        queryset = (
+            FileInArtifact.objects.filter(artifact=self.object)
+            .select_related("file")
+            .order_by(Lower("path"))
+        )
+        for file_in_artifact in queryset:
+            file_list.append(file_in_artifact)
+            setattr(
+                file_in_artifact,
+                "basename",
+                os.path.basename(file_in_artifact.path),
+            )
+        return file_list
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Return context for this view."""
+        context = super().get_context_data(**kwargs)
+        for file_in_artifact in self.file_list:
+            self.add_object_ui_shortcuts(
+                file_in_artifact,
+                ui_shortcuts.create_file_view(file_in_artifact),
+                ui_shortcuts.create_file_view_raw(file_in_artifact),
+                ui_shortcuts.create_file_download(file_in_artifact),
+            )
+
+        context["artifact_label"] = self.object.get_label()
+        context["file_list"] = self.file_list
+        context["artifact_data"] = format_yaml(self.object.data)
+
+        if len(self.file_list) == 1:
+            context["file"] = FileWidget.create(self.file_list[0])
+
+        return context
+
+
+class ArtifactDetailFileView(
+    ValidatePermissionsMixin,
+    ArtifactView,
+    DetailViewBase[FileInArtifact],
+):
+    """Display a file from an artifact."""
+
+    model = FileInArtifact
+    template_name = "web/fileinartifact-detail.html"
+    permission_denied_message = (
+        "Non-public artifact: you might need to login "
+        "or make a request with a valid Token header"
+    )
+    pk_url_kwarg = "file_in_artifact_id"
 
     permission_classes = [
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
 
-    @cached_property
-    def artifact(self) -> Artifact:
-        """Return the artifact for this view."""
-        artifact_id = self.kwargs["artifact_id"]
-        try:
-            return Artifact.objects.get(pk=artifact_id)
-        except Artifact.DoesNotExist:
-            raise Http404(f"Artifact {artifact_id} does not exist")
-
     def get_queryset(self) -> QuerySet[FileInArtifact]:
-        """Return the QuerySet for the current view."""
+        """Get the queryset."""
         return (
-            self.model.objects.filter(artifact=self.artifact)
-            .select_related("file")
-            .order_by(Lower("path"))
-        )
-
-    @staticmethod
-    def _get_file_list_context(
-        fileinartifact: FileInArtifact,
-    ) -> dict[str, Any]:
-        """Get context data for a :class:`FileInArtifact`."""
-        return {
-            "path": fileinartifact.path,
-            "name": PurePath(fileinartifact.path).name,
-            "size": fileinartifact.file.size,
-            "hash": fileinartifact.file.hash_digest.hex(),
-        }
-
-    def get_context_data(self, *args, **kwargs):
-        """Return context for this view."""
-        context = super().get_context_data(*args, **kwargs)
-        context["file_list"] = [
-            self._get_file_list_context(obj) for obj in self.object_list
-        ]
-        context["artifact"] = self.artifact
-        context["hash_algorithm"] = File.current_hash_algorithm
-        context["data_yaml"] = yaml.safe_dump(self.artifact.data)
-        context["download_artifact_tar_gz_url"] = (
-            reverse(
-                "artifacts:download",
-                kwargs={"artifact_id": self.artifact.id},
+            super()
+            .get_queryset()
+            .filter(
+                artifact_id=self.kwargs["artifact_id"], path=self.kwargs["path"]
             )
-            + "?archive=tar.gz"
+            .select_related("artifact")
         )
+
+    def get_artifact(self) -> Artifact:
+        """Artifact for this view."""
+        return self.object.artifact
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return self.object.path
+
+    def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
+        """Return a list of UI shortcuts for this view."""
+        shortcuts = super().get_main_ui_shortcuts()
+        shortcuts.append(ui_shortcuts.create_file_view_raw(self.object))
+        shortcuts.append(ui_shortcuts.create_file_download(self.object))
+        shortcuts.append(
+            ui_shortcuts.create_artifact_view(self.object.artifact)
+        )
+        return shortcuts
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add the file to display."""
+        context = super().get_context_data(**kwargs)
+        context["file"] = FileWidget.create(self.object)
         return context
 
 
-class DownloadPathView(ValidatePermissionsMixin, View):
+class ArtifactDetailFileViewRaw(
+    ValidatePermissionsMixin,
+    PathMixin,
+    FileDownloadMixin,
+    View,
+):
+    """Download a file from an artifact, displayed inline."""
+
+    permission_denied_message = (
+        "Non-public artifact: you might need to login "
+        "or make a request with a valid Token header"
+    )
+    permission_classes = [
+        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
+    ]
+
+    def get(
+        self, request: HttpRequest, **kwargs: Any  # noqa: U100
+    ) -> HttpResponseBase:
+        """Download file with disposition inline."""
+        file_in_artifact = get_object_or_404(
+            FileInArtifact,
+            artifact_id=self.kwargs["artifact_id"],
+            id=self.kwargs["file_in_artifact_id"],
+            path=self.path.rstrip("/"),
+        )
+        ui_info = FileUI.from_file_in_artifact(file_in_artifact)
+        return self.stream_file(file_in_artifact, ui_info, download=False)
+
+
+class DownloadFormat(StrEnum):
+    """Available download formats."""
+
+    AUTO = "auto"
+    TAR_GZ = "tar.gz"
+
+
+class DownloadPathView(
+    ValidatePermissionsMixin, PathMixin, FileDownloadMixin, View
+):
     """View to download an artifact (in .tar.gz or list its files)."""
 
     permission_denied_message = (
@@ -131,21 +293,6 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
     ]
 
-    @staticmethod
-    def normalise_path(path: str) -> str:
-        """
-        Normalise a path used as a subdirectory prefix.
-
-        It will also constrain paths not to point above themselves by extra ../
-        components
-        """
-        path = os.path.normpath(path).strip("/")
-        while path.startswith("../"):
-            path = path[3:]
-        if path in ("", ".", ".."):
-            return "/"
-        return f"/{path}/"
-
     @cached_property
     def artifact(self) -> Artifact:
         """Return the artifact for this view."""
@@ -156,45 +303,41 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             raise Http404(f"Artifact {artifact_id} does not exist")
 
     @cached_property
-    def subdirectory(self) -> str:
-        """Return the current subdirectory as requested by the user."""
-        path = self.kwargs.get("path")
-        if not path:
-            return "/"
-        return self.normalise_path(path)
-
-    def get(self, request, **kwargs):
-        """Download files from the artifact in .tar.gz."""
-        archive = request.GET.get("archive", None)
-        path = self.kwargs.get("path")
-
-        if archive is not None and archive != "tar.gz":
-            context = {
-                "error": f'Invalid archive parameter: "{archive}". '
-                f'Supported: "tar.gz"'
-            }
-            return TemplateResponse(
-                request, "400.html", context, status=status.HTTP_400_BAD_REQUEST
+    def download_format(self) -> DownloadFormat:
+        """Return the download format."""
+        if (archive := self.request.GET.get("archive", None)) is None:
+            return DownloadFormat.AUTO
+        try:
+            return DownloadFormat(archive)
+        except ValueError:
+            values = ", ".join(e.value for e in DownloadFormat)
+            raise HttpError400(
+                f"Invalid archive parameter: {archive!r}. Supported: {values}"
             )
 
-        if path is None:
-            # List files or download .tar.gz of the whole artifact
-            return self._get_directory(archive)
+    @catch_http_errors
+    def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
+        """Download files from the artifact in .tar.gz."""
+        if not self.path:
+            # Download the whole artifact
+            return self._get_artifact()
 
         try:
             # Try to return a file
-            file_in_artifact = self.artifact.fileinartifact_set.get(path=path)
-            return self._get_file(request.headers, file_in_artifact)
+            file_in_artifact = self.artifact.fileinartifact_set.get(
+                path=self.path.rstrip("/")
+            )
+            return self._get_file(file_in_artifact)
         except FileInArtifact.DoesNotExist:
             # No file exist
             pass
 
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = self.artifact.fileinartifact_set.filter(
-            path__startswith=self.subdirectory[1:]
+            path__startswith=self.path
         ).exists()
         if directory_exists:
-            return self._get_directory(archive)
+            return self._get_directory()
 
         # Neither a file nor directory existed, HTTP 404
         context = {
@@ -205,23 +348,30 @@ class DownloadPathView(ValidatePermissionsMixin, View):
             request, "404.html", context, status=status.HTTP_404_NOT_FOUND
         )
 
-    def _get_directory(self, archive: str | None):
-        match archive:
-            case "tar.gz":
+    def _get_artifact(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.AUTO:
+                if self.artifact.fileinartifact_set.count() == 1:
+                    file_in_artifact = self.artifact.fileinartifact_set.first()
+                    assert file_in_artifact is not None
+                    return self._get_file(file_in_artifact)
+                else:
+                    return self._get_directory_tar_gz()
+            case DownloadFormat.TAR_GZ:
+                return self._get_directory_tar_gz()
+            case _ as unreachable:
+                assert_never(unreachable)
+
+    def _get_directory(self) -> HttpResponseBase:
+        match self.download_format:
+            case DownloadFormat.TAR_GZ:
                 return self._get_directory_tar_gz()
             case _:
-                context = {
-                    "error": "archive argument needed"
-                    " when downloading directories"
-                }
-                return TemplateResponse(
-                    self.request,
-                    "400.html",
-                    context,
-                    status=status.HTTP_400_BAD_REQUEST,
+                raise HttpError400(
+                    "archive argument needed when downloading directories"
                 )
 
-    def _get_directory_tar_gz(self):
+    def _get_directory_tar_gz(self) -> HttpResponseBase:
         # Currently due to https://code.djangoproject.com/ticket/33735
         # the .tar.gz file is kept in memory by Django (asgi) and the
         # first byte to be sent to the client happens when the .tar.gz has
@@ -232,15 +382,15 @@ class DownloadPathView(ValidatePermissionsMixin, View):
         response = StreamingHttpResponse(
             TarArtifact(
                 self.artifact,
-                None if self.subdirectory == "/" else self.subdirectory[1:],
+                None if self.path == "" else self.path,
             ),
             status=status.HTTP_200_OK,
         )
         response["Content-Type"] = "application/octet-stream"
 
         directory_name = ""
-        if self.subdirectory != "/":
-            directory_name = self.subdirectory[1:].removesuffix("/")
+        if self.path != "":
+            directory_name = self.path.removesuffix("/")
             directory_name = directory_name.replace("/", "_")
             directory_name = f"-{directory_name}"
 
@@ -253,108 +403,10 @@ class DownloadPathView(ValidatePermissionsMixin, View):
 
         return response
 
-    def _get_file(self, headers, file_in_artifact: FileInArtifact):
-        """Download path_file from artifact_id."""
-        try:
-            content_range = parse_range_header(headers)
-        except ValueError as exc:
-            # It returns ProblemResponse because ranges are not used
-            # by end users directly
-            return ProblemResponse(str(exc))
-
-        workspace = file_in_artifact.artifact.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
-
-        # Ignore func-returns-value for now: LocalFileBackend.get_url always
-        # returns None, but the backend might be something else in future.
-        url = file_backend.get_url(
-            file_in_artifact.file
-        )  # type: ignore[func-returns-value]
-        if url is not None:
-            # The client can download the file from the backend
-            return redirect(url)
-
-        with file_backend.get_stream(file_in_artifact.file) as file:
-            file_size = file_in_artifact.file.size
-            status_code: int
-            if content_range is None:
-                # Whole file
-                status_code = status.HTTP_200_OK
-                start = 0
-                end = file_size - 1
-            else:
-                # Part of a file
-                status_code = status.HTTP_206_PARTIAL_CONTENT
-                start = content_range["start"]
-                end = content_range["end"]
-
-                # It returns ProblemResponse because ranges are not used
-                # by end users directly
-                if start > file_size:
-                    return ProblemResponse(
-                        f"Invalid Content-Range start: {start}. "
-                        f"File size: {file_size}"
-                    )
-
-                elif end >= file_size:
-                    return ProblemResponse(
-                        f"Invalid Content-Range end: {end}. "
-                        f"File size: {file_size}"
-                    )
-
-            # Use mmap:
-            # - No support for content-range or file chunk in Django
-            #   as of 2023, so create filelike object of the right chunk
-            # - Prevents FileResponse.file_to_stream.name from taking
-            #   precedence over .filename and break mimestype
-            file_partitioned: Iterable[object]
-            if file_size == 0:
-                # cannot mmap an empty file
-                file_partitioned = io.BytesIO(b"")
-            else:
-                file_partitioned = mmap.mmap(
-                    file.fileno(), end + 1, prot=mmap.PROT_READ
-                )
-                file_partitioned.seek(start)
-
-            filename = Path(file_in_artifact.path)
-
-            response = FileResponse(
-                file_partitioned,
-                filename=filename.name,
-                status=status_code,
-            )
-
-            response["Accept-Ranges"] = "bytes"
-            response["Content-Length"] = end - start + 1
-            if file_size > 0:
-                response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
-
-            self._set_content_type(filename, response)
-
-            return response
-
-    @staticmethod
-    def _set_content_type(filename: Path, response: HttpResponseBase):
-        """
-        If filename could be viewed in the browser: change content-type.
-
-        Set Content-Type = text/plain for .log, .build or .changes files.
-        By default, (Django implementation use Python's mimetypes.guess_type)
-        these files' Content-Type is application/octet-stream, but it is
-        preferred to view them in the browser (so text/plain).
-        """
-        if filename.suffix in (
-            ".txt",
-            ".log",
-            ".build",
-            ".buildinfo",
-            ".changes",
-            ".sources",
-        ):
-            response["Content-Type"] = "text/plain; charset=utf-8"
-        elif filename.suffix == '.md':
-            response["Content-Type"] = "text/markdown; charset=utf-8"
+    def _get_file(self, file_in_artifact: FileInArtifact) -> HttpResponseBase:
+        """Return a response that streams the_given file."""
+        ui_info = FileUI.from_file_in_artifact(file_in_artifact)
+        return self.stream_file(file_in_artifact, ui_info, download=True)
 
 
 class CreateArtifactView(
@@ -383,36 +435,16 @@ class CreateArtifactView(
             kwargs={"artifact_id": self.object.id},
         )
 
+    def form_valid(self, form: ArtifactForm) -> HttpResponse:
+        """Save the associated model, then clean up."""
+        try:
+            return super().form_valid(form)
+        finally:
+            form.cleanup()
 
-class BuildLogView(ValidatePermissionsMixin, DetailViewBase[Artifact]):
-    """Nice display of a build log."""
-
-    model = Artifact
-    pk_url_kwarg = "artifact_id"
-    context_object_name = "buildlog"
-    template_name = "web/build-log-detail.html"
-    permission_denied_message = (
-        "Non-public artifact: you might need to login "
-        "or make a request with a valid Token header"
-    )
-
-    permission_classes = [
-        IsUserAuthenticated | IsTokenAuthenticated | ArtifactInPublicWorkspace
-    ]
-
-    def get_context_data(self, **kwargs):
-        """Add the build log contents."""
-        context = super().get_context_data(**kwargs)
-        file_in_artifact = FileInArtifact.objects.filter(
-            artifact=self.object
-        ).first()
-        context["path"] = file_in_artifact.path
-        context["file_in_artifact"] = file_in_artifact
-        workspace = self.object.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
-        with file_backend.get_stream(file_in_artifact.file) as lines:
-            context["lines"] = list(
-                (lineno, line.decode())
-                for lineno, line in enumerate(lines, start=1)
-            )
-        return context
+    def form_invalid(self, form: ArtifactForm) -> HttpResponse:
+        """Render the invalid form, then clean up."""
+        try:
+            return super().form_invalid(form)
+        finally:
+            form.cleanup()

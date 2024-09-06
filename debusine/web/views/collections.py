@@ -14,25 +14,26 @@ from typing import Any
 
 from django.db.models import Count, Q
 from django.http import Http404
-
-import yaml
+from django.views.generic.base import View
 
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.web.forms import CollectionSearchForm
 from debusine.web.utils import ui_prototype
+from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
+    BaseUIView,
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
 )
-from debusine.web.views.mixins import PaginationMixin
+from debusine.web.views.base_rightbar import RightbarUIView
+from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkspaceViewMixin:
+class WorkspaceViewMixin(BaseUIView, View):
     """Common functions for workspace-specific views."""
 
-    @cached_property
-    def workspace(self):
+    def get_workspace(self) -> Workspace:
         """Workspace for this request."""
         if self.request.user.is_authenticated:
             workspaces = Workspace.objects.all()
@@ -42,12 +43,6 @@ class WorkspaceViewMixin:
             return workspaces.get(name=self.kwargs["wname"])
         except Workspace.DoesNotExist:
             raise Http404(f"Workspace {self.kwargs['wname']} not found")
-
-    def get_context_data(self, *args, **kwargs):
-        """Return context_data with workspace."""
-        context = super().get_context_data(**kwargs)
-        context["workspace"] = self.workspace
-        return context
 
 
 class CollectionListView(WorkspaceViewMixin, ListViewBase[Collection]):
@@ -91,7 +86,7 @@ class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
         return context
 
 
-class CollectionViewMixin(WorkspaceViewMixin):
+class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
     """Common functions for collection-specific views."""
 
     @cached_property
@@ -108,6 +103,14 @@ class CollectionViewMixin(WorkspaceViewMixin):
                 f"{self.kwargs['cname']}@{self.kwargs['ccat']}"
                 " collection not found"
             )
+
+    def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
+        """Return a list of sidebar items."""
+        items = super().get_sidebar_items()
+        items.append(sidebar.create_collection(self.collection))
+        assert self.workspace is not None
+        items.append(sidebar.create_workspace(self.workspace))
+        return items
 
     def get_context_data(self, *args, **kwargs):
         """Return context_data with collection."""
@@ -132,7 +135,7 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
-            context["data_yaml"] = yaml.safe_dump(self.object.data)
+            context["data"] = format_yaml(self.object.data)
 
         context["collections"] = CollectionItem.active_objects.filter(
             parent_collection=self.object, collection__isnull=False
@@ -181,6 +184,12 @@ class CollectionSearchView(
         queryset = (
             super().get_queryset().filter(parent_collection=self.collection)
         )
+        queryset = queryset.select_related(
+            "parent_collection",
+            "parent_collection__workspace",
+            "collection",
+            "artifact",
+        )
         # FIXME: this builds the form twice: if it becomes a problem we can
         # override get_form to cache its result
         form = self.get_form()
@@ -221,6 +230,20 @@ class CollectionSearchView(
         context["collection"] = self.collection
         context["order"] = self.get_ordering().removeprefix("-")
         context["asc"] = self.request.GET.get("asc", "0")
+        items = list(context["object_list"])
+        context["items"] = items
+        for item in items:
+            self.add_object_ui_shortcuts(
+                item, ui_shortcuts.create_collection_item(item)
+            )
+            if item.artifact is not None:
+                self.add_object_ui_shortcuts(
+                    item,
+                    ui_shortcuts.create_artifact_view(item.artifact),
+                    ui_shortcuts.create_artifact_download(item.artifact),
+                )
+            else:
+                pass
         return context
 
 
@@ -234,6 +257,23 @@ class CollectionItemDetailView(
     template_name = "web/collection-item-detail.html"
     context_object_name = "item"
 
+    def get_title(self) -> str:
+        """Return page title."""
+        return self.object.name
+
+    def get_sidebar_items(self) -> list[sidebar.SidebarItem]:
+        """Return a list of sidebar items."""
+        items = super().get_sidebar_items()
+        # TODO: create collection-specific or artifact-specific UI shortcuts as
+        # needed
+        items.append(
+            sidebar.create_user(
+                self.object.created_by_user, context=self.object
+            )
+        )
+        items.append(sidebar.create_created_at(self.object.created_at))
+        return items
+
     def get_object(self, queryset=None) -> CollectionItem:
         """Return the collection object to show."""
         if queryset is None:
@@ -245,7 +285,7 @@ class CollectionItemDetailView(
         except CollectionItem.DoesNotExist:
             raise Http404(
                 f"{self.kwargs['iid']} ({self.kwargs['iname']})"
-                " item not found in"
+                " item not found in "
                 f"{self.kwargs['cname']}@{self.kwargs['ccat']}"
             )
 
@@ -254,5 +294,5 @@ class CollectionItemDetailView(
         """Return context_data."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
-            context["data_yaml"] = yaml.safe_dump(self.object.data)
+            context["data"] = format_yaml(self.object.data)
         return context

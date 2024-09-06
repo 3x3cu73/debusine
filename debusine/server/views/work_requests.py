@@ -13,12 +13,12 @@ import itertools
 import logging
 from typing import Any
 
-try:
-    import pydantic.v1 as pydantic
-except ImportError:
-    import pydantic as pydantic  # type: ignore
+from django.db import transaction
+from django.http import Http404
+from django.http.response import HttpResponseBase
 
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.pagination import CursorPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -27,18 +27,21 @@ from rest_framework.views import APIView
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     NotificationChannel,
-    Token,
     WorkRequest,
 )
-from debusine.db.models.work_requests import CannotRetry
+from debusine.db.models.work_requests import CannotRetry, CannotUnblock
+from debusine.server.scheduler import TaskDatabase
 from debusine.server.serializers import (
     WorkRequestSerializer,
+    WorkRequestUnblockSerializer,
     WorkRequestUpdateSerializer,
 )
 from debusine.server.views.base import (
+    GenericAPIViewBase,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
+    IsTokenUserAuthenticatedDjangoModelPermissions,
     ListAPIViewBase,
     ProblemResponse,
     UpdateAPIViewBase,
@@ -85,6 +88,7 @@ class WorkRequestView(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         """Create a new work request."""
         data = request.data.copy()
@@ -94,24 +98,7 @@ class WorkRequestView(
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        # only accept send-notification actions
-        try:
-            data["event_reactions"] = {
-                event: [
-                    action
-                    for action in reactions
-                    if action["action"] == ActionTypes.SEND_NOTIFICATION
-                ]
-                for event, reactions in data.get("event_reactions", {}).items()
-            }
-        except (TypeError, KeyError, ValueError, AttributeError):
-            return ProblemResponse("Invalid event_reactions")
-
-        token = Token.objects.get(
-            hash=Token._generate_hash(request.headers["token"])
-        )
-
-        data["created_by"] = token.user.id
+        data["created_by"] = request.token.user.id
         work_request_deserialized = WorkRequestSerializer(
             data=data,
             only_fields=[
@@ -135,6 +122,20 @@ class WorkRequestView(
                 "Cannot deserialize work request", validation_errors=errors
             )
 
+        # only accept send-notification actions
+        for event, reactions in work_request_deserialized.validated_data.get(
+            "event_reactions_json", {}
+        ).items():
+            for action in reactions:
+                if action["action"] != ActionTypes.SEND_NOTIFICATION:
+                    return ProblemResponse(
+                        "Invalid event_reactions",
+                        detail=(
+                            f"Action type {action['action']!r} is not allowed "
+                            f"here"
+                        ),
+                    )
+
         if len(non_existing_channels := self._non_existing_channels(data)) > 0:
             return ProblemResponse(
                 f"Non-existing channels: {sorted(non_existing_channels)}"
@@ -143,7 +144,7 @@ class WorkRequestView(
         task_name = data['task_name']
 
         task_types = [TaskTypes.WORKER]
-        if token.user.is_superuser:
+        if request.token.user.is_superuser:
             task_types.append(TaskTypes.SERVER)
 
         for task_type in task_types:
@@ -168,15 +169,24 @@ class WorkRequestView(
                 f"Registered task names: {valid_task_names}",
             )
 
+        # Return an error if compute_dynamic_data() raise an exception
+        # (otherwise it happens during the scheduler() and the user
+        # doesn't know why)
+        #
+        # If more checks are added here: they might need to be added as well
+        # in the view WorkRequestCreateView.form_valid()
         w = work_request_deserialized.save(task_type=task_type)
 
-        w.refresh_from_db()
-
-        # Force EventReactions parsing
         try:
-            w.event_reactions
-        except (TypeError, pydantic.ValidationError):
-            return ProblemResponse("Invalid event_reactions")
+            w.get_task().compute_dynamic_data(TaskDatabase(w))
+        except Exception as exc:
+            transaction.set_rollback(True)
+            return ProblemResponse(
+                "Cannot create work request: error computing dynamic data",
+                detail=f"Task data: {w.task_data} Error: {exc}",
+            )
+
+        w.refresh_from_db()
 
         return Response(
             WorkRequestSerializer(w).data, status=status.HTTP_200_OK
@@ -220,7 +230,7 @@ class WorkRequestView(
         if priority_adjustment is None:
             pass
         else:
-            token = IsTokenUserAuthenticated().token(request)
+            token = request.token
             # permission_classes is declared such that we won't get this far
             # unless the request has an enabled token with an associated
             # user.
@@ -274,4 +284,65 @@ class WorkRequestRetryView(APIView):
         return Response(
             WorkRequestSerializer(new_work_request).data,
             status=status.HTTP_200_OK,
+        )
+
+
+class WorkRequestUnblockViewPermissions(
+    IsTokenUserAuthenticatedDjangoModelPermissions
+):
+    """Custom permissions for :py:class:`WorkRequestUnblockView`."""
+
+    perms_map = {
+        **IsTokenUserAuthenticatedDjangoModelPermissions.perms_map,
+        # By default DjangoModelPermissions assumes that POST is used to
+        # create new objects, but in this case we're using it to change an
+        # existing object.
+        "POST": ["%(app_label)s.change_%(model_name)s"],
+    }
+
+
+class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
+    """View used to unblock a work request awaiting manual approval."""
+
+    # TODO: We should replace this with some finer-grained ACL once we have
+    # that sort of thing.  It would be useful to grant the ability to edit
+    # manual unblocks without being able to freely edit work requests, or
+    # the ability to edit manual unblocks only in certain contexts.
+    permission_classes = [WorkRequestUnblockViewPermissions]
+    serializer_class = WorkRequestUnblockSerializer
+    queryset = WorkRequest.objects
+    lookup_url_kwarg = "work_request_id"
+
+    def get_object(self) -> WorkRequest:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
+
+    def post(
+        self, request: Request, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Edit a manual unblock."""
+        work_request = self.get_object()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        notes = serializer.validated_data.get("notes")
+        action = serializer.validated_data.get("action")
+
+        token = self.request.token
+        # permission_classes is declared such that we won't get this far
+        # unless the request has an enabled token with an associated user.
+        assert token is not None
+        assert token.user is not None
+
+        try:
+            work_request.review_manual_unblock(
+                user=token.user, notes=notes, action=action
+            )
+        except CannotUnblock as e:
+            return ProblemResponse(str(e))
+
+        return Response(
+            WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )

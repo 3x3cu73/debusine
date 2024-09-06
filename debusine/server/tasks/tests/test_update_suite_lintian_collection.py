@@ -267,21 +267,17 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
-        self.assertEqual(
-            child_work_request.event_reactions_json,
-            {
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
-                            "category": ArtifactCategory.LINTIAN
-                        },
-                        "collection": (
-                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                        ),
-                    }
-                ]
-            },
+        self.assert_work_request_event_reactions(
+            child_work_request,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
+                    "collection": (
+                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                    ),
+                }
+            ],
         )
 
     def test_make_child_work_request_with_binaries(self) -> None:
@@ -322,21 +318,17 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
-        self.assertEqual(
-            child_work_request.event_reactions_json,
-            {
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
-                            "category": ArtifactCategory.LINTIAN
-                        },
-                        "collection": (
-                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                        ),
-                    }
-                ]
-            },
+        self.assert_work_request_event_reactions(
+            child_work_request,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
+                    "collection": (
+                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                    ),
+                }
+            ],
         )
 
     def test_make_child_work_request_with_only_binaries(self) -> None:
@@ -371,21 +363,17 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.assertEqual(child_work_request.workspace, self.workspace)
         self.assertEqual(child_work_request.created_by, work_request.created_by)
         self.assertEqual(child_work_request.parent, work_request)
-        self.assertEqual(
-            child_work_request.event_reactions_json,
-            {
-                "on_success": [
-                    {
-                        "action": "update-collection-with-artifacts",
-                        "artifact_filters": {
-                            "category": ArtifactCategory.LINTIAN
-                        },
-                        "collection": (
-                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                        ),
-                    }
-                ]
-            },
+        self.assert_work_request_event_reactions(
+            child_work_request,
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "artifact_filters": {"category": ArtifactCategory.LINTIAN},
+                    "collection": (
+                        f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                    ),
+                }
+            ],
         )
 
     def test_make_child_work_request_with_no_packages(self) -> None:
@@ -571,21 +559,19 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 child_work_request.created_by, work_request.created_by
             )
             self.assertEqual(child_work_request.parent, work_request)
-            self.assertEqual(
-                child_work_request.event_reactions_json,
-                {
-                    "on_success": [
-                        {
-                            "action": "update-collection-with-artifacts",
-                            "artifact_filters": {
-                                "category": ArtifactCategory.LINTIAN
-                            },
-                            "collection": (
-                                f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
-                            ),
-                        }
-                    ]
-                },
+            self.assert_work_request_event_reactions(
+                child_work_request,
+                on_success=[
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "artifact_filters": {
+                            "category": ArtifactCategory.LINTIAN
+                        },
+                        "collection": (
+                            f"bookworm@{CollectionCategory.SUITE_LINTIAN}"
+                        ),
+                    }
+                ],
             )
         # The task removed items that were planned to be removed.
         self.assertQuerysetEqual(
@@ -635,3 +621,10 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             r"one of \['debian:suite-lintian'\]",
         ):
             self.task.execute()
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        self.assertEqual(
+            self.task.get_label(),
+            "sync derived lintian collection",
+        )

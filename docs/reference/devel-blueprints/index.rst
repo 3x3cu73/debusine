@@ -9,7 +9,6 @@ Development blueprints
     debootstrap-task
     acl
     workflows
-    signing-service
-    signing-artifacts
-    signing-collections
-    signing-tasks
+    workflow-coordination
+    ui-views
+    package-upload

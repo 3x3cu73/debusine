@@ -25,16 +25,22 @@ from channels.layers import get_channel_layer
 
 import django.test
 from django.db.models import Model
+from django.http.response import HttpResponseBase
 
 import requests
 
-# Relative import needed to break an import loop
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
+    CollectionItem,
     File,
+    FileUpload,
     Token,
     User,
     WorkRequest,
@@ -44,10 +50,11 @@ from debusine.db.models import (
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
+# Relative import needed to break an import loop
 from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
-    from debusine.server.views import ProblemResponse
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 @runtime_checkable
@@ -90,22 +97,20 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     tests that do depend on Django code.
     """
 
-    def assertResponse400(self, response, contents: str):
+    def assertResponse400(
+        self, response: "_MonkeyPatchedWSGIResponse", error: str
+    ) -> None:
         """Assert that response is Http400 and contents is in response."""
-        self.assertContains(
-            response,
-            contents,
-            status_code=400,
-            html=True,
-        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.context["error"], error)
 
     def assertResponseProblem(
         self,
-        response: "ProblemResponse",
+        response: HttpResponseBase,
         title: str,
         detail_pattern: str | None = None,
         status_code: int = requests.codes.bad_request,
-    ):
+    ) -> None:
         """
         Assert that response is a valid application/problem+json.
 
@@ -193,7 +198,7 @@ class TestCase(
             cls.playground = cls.enterClassContext(cls.create_playground())
 
     @classmethod
-    def get_test_user(cls):
+    def get_test_user(cls) -> User:
         """Return a test user."""
         return cls.playground.get_default_user()
 
@@ -290,7 +295,7 @@ class TestCase(
         )
 
     @classmethod
-    def create_file_upload(cls):
+    def create_file_upload(cls) -> FileUpload:
         """
         Create a new FileUpload object.
 
@@ -300,7 +305,7 @@ class TestCase(
         return cls.playground.create_file_upload()
 
     @classmethod
-    def create_file(cls, contents: bytes = b"test"):
+    def create_file(cls, contents: bytes = b"test") -> File:
         """
         Create a File model and return the saved fileobj.
 
@@ -365,6 +370,57 @@ class TestCase(
             name, task_name, workspace=workspace, task_data=task_data
         )
 
+    @classmethod
+    def create_bare_data_item(
+        cls,
+        parent_collection: Collection,
+        name: str,
+        *,
+        category: BareDataCategory = BareDataCategory.TEST,
+        data: dict[str, Any] | None = None,
+        created_by_user: User | None = None,
+    ) -> CollectionItem:
+        """Create a collection item holding bare data."""
+        return cls.playground.create_bare_data_item(
+            parent_collection,
+            name,
+            category=category,
+            data=data,
+            created_by_user=created_by_user,
+        )
+
+    def assert_work_request_event_reactions(
+        self,
+        work_request: WorkRequest,
+        on_creation: list[dict[str, Any]] | None = None,
+        on_unblock: list[dict[str, Any]] | None = None,
+        on_success: list[dict[str, Any]] | None = None,
+        on_failure: list[dict[str, Any]] | None = None,
+    ) -> None:
+        """
+        Assert that a work request has the given event reactions.
+
+        The order of the items in each list of event reactions does not
+        matter.  Leaving parameters unset or None is equivalent to passing
+        the empty list, meaning that they are required to be empty.
+        """
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_creation", []),
+            on_creation or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_unblock", []),
+            on_unblock or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_success", []),
+            on_success or [],
+        )
+        self.assertCountEqual(
+            work_request.event_reactions_json.get("on_failure", []),
+            on_failure or [],
+        )
+
 
 class ChannelsHelpersMixin:
     """
@@ -389,7 +445,9 @@ class ChannelsHelpersMixin:
 
         return {"layer": channel_layer, "name": channel_name}
 
-    async def assert_channel_nothing_received(self, channel: dict[str, Any]):
+    async def assert_channel_nothing_received(
+        self, channel: dict[str, Any]
+    ) -> None:
         """Assert that nothing is received in channel."""
         try:
             received = await asyncio.wait_for(
@@ -402,7 +460,9 @@ class ChannelsHelpersMixin:
                 "Expected nothing. Received: '%s'" % safe_repr(received)
             )
 
-    async def assert_channel_received(self, channel: dict[str, Any], data):
+    async def assert_channel_received(
+        self, channel: dict[str, Any], data
+    ) -> None:
         """Assert that data is received in channel_layer, channel_name."""
         try:
             received = await asyncio.wait_for(

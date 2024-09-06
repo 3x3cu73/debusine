@@ -303,6 +303,7 @@ def _lookup_dict(
         objects = objects.annotate(
             **{annotation: Cast(KeyTextTransform(key, "data"), TextField())}
         ).filter(**{f"{annotation}__{matcher.kind}": matcher.value})
+    objects = objects.select_related("artifact", "collection")
 
     # Execute the query.
     return [

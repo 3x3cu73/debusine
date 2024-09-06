@@ -9,13 +9,26 @@
 
 """Data models for db work requests."""
 
+import json
 import logging
+from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Optional, Self, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    Literal,
+    Optional,
+    Self,
+    TYPE_CHECKING,
+    TypeAlias,
+    assert_never,
+)
 
+from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
 from django.db.models import (
+    Count,
     F,
     JSONField,
     Q,
@@ -31,6 +44,7 @@ from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
     EventReaction,
     EventReactions,
     NotificationDataEmail,
@@ -42,7 +56,10 @@ if TYPE_CHECKING:
 
     from debusine.db.models.auth import User
     from debusine.db.models.workers import Worker
-    from debusine.server.workflows.models import WorkRequestWorkflowData
+    from debusine.server.workflows.models import (
+        WorkRequestManualUnblockAction,
+        WorkRequestWorkflowData,
+    )
 else:
     TypedModelMeta = object
 
@@ -51,6 +68,14 @@ logger = logging.getLogger(__name__)
 
 class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
+
+
+class CannotUnblock(Exception):
+    """Exception raised if a work request cannot be unblocked."""
+
+
+class InternalTaskError(Exception):
+    """Exception raised when trying to instantiate an internal task."""
 
 
 class WorkflowTemplate(models.Model):
@@ -115,6 +140,14 @@ class _WorkRequestStatuses(models.TextChoices):
     COMPLETED = "completed", "Completed"
     ABORTED = "aborted", "Aborted"
     BLOCKED = "blocked", "Blocked"
+
+
+@dataclass
+class WorkersPendingWorkRequests:
+    """Number of workers and pending work requests."""
+
+    workers: int = 0
+    work_requests_pending: int = 0
 
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
@@ -193,7 +226,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 category=CollectionCategory.WORKFLOW_INTERNAL,
                 workspace=work_request.workspace,
                 retains_artifacts=Collection.RetainsArtifacts.WORKFLOW,
-                workflow=work_request,
             )
             work_request.save()
 
@@ -331,6 +363,114 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             )
         )
 
+    @classmethod
+    def get_architecture_status(cls) -> dict[str, WorkersPendingWorkRequests]:
+        """
+        Count number of work requests and workers per architecture.
+
+        :return: dictionary with the architectures and number of work requests
+          and workers
+        """
+        result = {}
+
+        workers_per_arch = cls._count_workers_per_architecture()
+
+        # Add architectures with pending work requests
+        for (
+            arch,
+            pending_work_requests,
+        ) in cls._count_pending_work_requests_per_architecture().items():
+            result[arch] = WorkersPendingWorkRequests(
+                workers=workers_per_arch.get(arch, 0),
+                work_requests_pending=pending_work_requests,
+            )
+
+        # Add architectures with online workers, and no pending
+        # work requests (those with pending work requests were already added)
+        listed_archs = result.keys()
+        available_archs = workers_per_arch.keys()
+
+        for arch in available_archs - listed_archs:
+            result[arch] = WorkersPendingWorkRequests(
+                workers=workers_per_arch[arch], work_requests_pending=0
+            )
+
+        return result
+
+    @staticmethod
+    def _count_pending_work_requests_per_architecture() -> dict[str, int]:
+        """Return summary of pending work requests per architecture."""
+        pending_work_requests = (
+            WorkRequest.objects.pending()
+            .filter(task_data__host_architecture__isnull=False)
+            .values("task_data__host_architecture")
+            .annotate(count=Count("id"))
+            .order_by()
+        )
+
+        result: defaultdict[str, int] = defaultdict(int)
+
+        # Add architectures with pending work requests if their
+        # "task_data" contains "host_architecture"
+
+        # TODO: count work requests per architecture using WorkRequest tags
+        # (when tags are implemented in Debusine) instead of using
+        # task_data__host_architecture or instantiating Tasks and calling
+        # host_architecture() method
+
+        for pending_host_architecture in pending_work_requests:
+            result[
+                pending_host_architecture["task_data__host_architecture"]
+            ] = pending_host_architecture["count"]
+
+        # Add architectures with pending work requests if their
+        # "task_data" does not contain "host_architecture".
+        pending_work_requests_no_host_architecture = (
+            WorkRequest.objects.pending()
+            .filter(task_data__host_architecture__isnull=True)
+            .order_by()
+        )
+
+        for (
+            pending_no_host_architecture
+        ) in pending_work_requests_no_host_architecture:
+            try:
+                task = pending_no_host_architecture.get_task()
+            except TaskConfigError:
+                # When the scheduler picks this work request: will mark it
+                # as aborted
+                continue
+
+            host_architecture = task.host_architecture()
+
+            if host_architecture is None:
+                continue
+
+            result[host_architecture] += 1
+
+        return dict(result)
+
+    @staticmethod
+    def _count_workers_per_architecture() -> dict[str, int]:
+        """
+        Return number of connected workers per architecture.
+
+        The same worker might be able to execute tasks for multiple
+        architectures.
+        """
+        from debusine.db.models.workers import Worker
+
+        result: defaultdict[str, int] = defaultdict(int)
+
+        for worker in Worker.objects.filter(token__enabled=True):
+            for arch in worker.metadata().get("system:architectures", []):
+                if worker.connected():
+                    result[arch] += 1
+                else:
+                    result.setdefault(arch, 0)
+
+        return dict(result)
+
 
 class WorkRequest(models.Model):
     """
@@ -449,9 +589,7 @@ class WorkRequest(models.Model):
         default=UnblockStrategy.DEPS,
         editable=False,
     )
-    dependencies = models.ManyToManyField(
-        "self", symmetrical=False, related_name="reverse_dependencies"
-    )
+    # workflow hierarchy tree (optional, null if stand-alone)
     parent = models.ForeignKey(
         "self",
         # WorkRequests are only deleted through expiration, use CASCADE
@@ -460,14 +598,22 @@ class WorkRequest(models.Model):
         null=True,
         related_name="children",
     )
+    # order of execution within a workflow hierarchy (optional)
+    dependencies = models.ManyToManyField(
+        "self", symmetrical=False, related_name="reverse_dependencies"
+    )
     workflow_data_json = JSONField(
         default=dict, blank=True, db_column="workflow_data"
     )
     event_reactions_json = JSONField(
         default=dict, blank=True, db_column="event_reactions"
     )
-    internal_collection = models.ForeignKey(
-        "Collection", null=True, blank=True, on_delete=models.PROTECT
+    internal_collection = models.OneToOneField(
+        "Collection",
+        related_name="workflow",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
     )
     expiration_delay = models.DurationField(blank=True, null=True)
     supersedes = models.OneToOneField(
@@ -511,6 +657,12 @@ class WorkRequest(models.Model):
         """Return the id of the WorkRequest."""
         return str(self.id)
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Save the current instance."""
+        if self._state.adding:
+            self.process_event_reactions("on_creation")
+        super().save(*args, **kwargs)
+
     @property
     def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
         """Access workflow_data_json as a python structure."""
@@ -528,9 +680,13 @@ class WorkRequest(models.Model):
         if value is None:
             self.workflow_data_json = {}
         else:
-            self.workflow_data_json = value.dict(
-                exclude_unset=True,
-            )
+            # TODO: WorkRequestWorkflowData may contain
+            # non-JSON-serializable values (timestamps in the manual unblock
+            # log), and pydantic 1's BaseModel.dict doesn't have a good way
+            # to deal with those, so we have to round-trip via JSON.  Once
+            # we can assume pydantic 2, we should use something like
+            # BaseModel.model_dump(mode="json") here.
+            self.workflow_data_json = json.loads(value.json(exclude_unset=True))
 
     @property
     def event_reactions(self) -> EventReactions:
@@ -549,6 +705,7 @@ class WorkRequest(models.Model):
         task_type: TaskTypes = TaskTypes.WORKER,
         task_data: dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
+        event_reactions: EventReactions | None = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
@@ -564,17 +721,17 @@ class WorkRequest(models.Model):
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
+            event_reactions_json=(
+                event_reactions.dict() if event_reactions else {}
+            ),
         )
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
         from debusine.server.scheduler import TaskDatabase
 
-        task_cls = BaseTask.class_from_name(
-            TaskTypes(self.task_type), self.task_name
-        )
         try:
-            task = task_cls(task_data=self.task_data)
+            task = self.get_task()
         except TaskConfigError:
             return False
         try:
@@ -614,7 +771,7 @@ class WorkRequest(models.Model):
         if not self.is_aborted_failed():
             raise CannotRetry("Only aborted or failed tasks can be retried")
 
-        if self.task_type == TaskTypes.WORKFLOW:
+        if self.task_type in {TaskTypes.INTERNAL, TaskTypes.WORKFLOW}:
             return
 
         if not self.can_satisfy_dynamic_data():
@@ -663,7 +820,7 @@ class WorkRequest(models.Model):
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
-            status=WorkRequest.Statuses.PENDING,
+            status=WorkRequest.Statuses.BLOCKED,
             task_type=self.task_type,
             task_name=self.task_name,
             task_data=self.task_data,
@@ -695,6 +852,9 @@ class WorkRequest(models.Model):
             workflow.result = WorkRequest.Results.NONE
             workflow.completed_at = None
             workflow.save()
+
+        if work_request.can_be_automatically_unblocked():
+            work_request.mark_pending()
 
         return work_request
 
@@ -781,6 +941,34 @@ class WorkRequest(models.Model):
                     f"task type {self.task_type} not yet supported"
                 )
 
+    def get_task(self) -> BaseTask[Any, Any]:
+        """
+        Instantiate the Task for this work request.
+
+        :raise InternalTaskError: if the work request is for an internal task
+        """
+        match self.task_type:
+            case TaskTypes.WORKER | TaskTypes.SERVER | TaskTypes.SIGNING:
+                task_cls = BaseTask.class_from_name(
+                    self.task_type, self.task_name
+                )
+                return task_cls(
+                    task_data=self.task_data,
+                    dynamic_task_data=self.dynamic_task_data,
+                )
+            case TaskTypes.WORKFLOW:
+                # Import here to prevent circular imports
+                from debusine.server.workflows import Workflow
+
+                workflow_cls = Workflow.from_name(self.task_name)
+                return workflow_cls(self)
+            case TaskTypes.INTERNAL:
+                raise InternalTaskError("Internal tasks cannot be instantiated")
+            case _ as unreachable:
+                raise NotImplementedError(
+                    f"task type {unreachable} not yet supported"
+                )
+
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""
         if (
@@ -841,6 +1029,8 @@ class WorkRequest(models.Model):
                 self.status,
             )
             return False
+        if result == self.Results.NONE:
+            raise AssertionError("result cannot be NONE")
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
@@ -848,45 +1038,59 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
-        self.process_event_reactions()
+        match self.result:
+            case self.Results.SUCCESS:
+                self.process_event_reactions("on_success")
+            case self.Results.FAILURE | self.Results.ERROR:
+                self.process_event_reactions("on_failure")
+            case _ as unreachable:
+                assert_never(unreachable)
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         return True
 
-    def process_event_reactions(self):
-        """Process list of actions to perform on completion."""
-        actions = self.get_triggered_actions()
-        notifications.notify_work_request_completed(
-            self, actions[ActionTypes.SEND_NOTIFICATION]
-        )
+    def process_event_reactions(
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> None:
+        """Process list of actions to perform."""
+        actions = self.get_triggered_actions(event_name)
+        if event_name in {"on_success", "on_failure"}:
+            notifications.notify_work_request_completed(
+                self, actions[ActionTypes.SEND_NOTIFICATION]
+            )
         self.process_update_collection_with_artifacts(
             actions[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS]
         )
+        self.process_update_collection_with_data(
+            actions[ActionTypes.UPDATE_COLLECTION_WITH_DATA]
+        )
 
-    def get_triggered_actions(self) -> dict[str, list[EventReaction]]:
-        """Filter events to trigger, grouped by type."""
+    def get_triggered_actions(
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> dict[str, list[EventReaction]]:
+        """
+        Filter events to trigger, grouped by type.
+
+        :param event_name: the name of the event being triggered.
+        """
         actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
-        if self.result in (WorkRequest.Results.SUCCESS,):
-            for action in self.event_reactions.on_success:
-                action_type = action.action
-                actions[action_type].append(action)
-        elif self.result in (
-            WorkRequest.Results.FAILURE,
-            WorkRequest.Results.ERROR,
-        ):
-            for action in self.event_reactions.on_failure:
-                action_type = action.action
-                actions[action_type].append(action)
-        else:  # Results.NONE
-            pass
+        for action in getattr(self.event_reactions, event_name):
+            action_type = action.action
+            actions[action_type].append(action)
         return actions
 
     def process_update_collection_with_artifacts(
         self, actions: list[EventReaction]
     ) -> None:
-        """Update collection following event_reactions."""
+        """Update collection with artifacts following event_reactions."""
         # local import to avoid circular dependency
         from debusine.db.models.collections import CollectionItem
         from debusine.server.collections import (
@@ -963,9 +1167,63 @@ class WorkRequest(models.Model):
                         self.pk,
                     )
 
+    def process_update_collection_with_data(
+        self, actions: list[EventReaction]
+    ) -> None:
+        """Update collection with bare data following event_reactions."""
+        # local import to avoid circular dependency
+        from debusine.db.models.collections import CollectionItem
+        from debusine.server.collections import (
+            CollectionManagerInterface,
+            ItemAdditionError,
+            ItemRemovalError,
+        )
+        from debusine.server.collections.lookup import lookup_single
+
+        for update in actions:
+            assert isinstance(update, ActionUpdateCollectionWithData)
+            try:
+                collection = lookup_single(
+                    update.collection,
+                    self.workspace,
+                    user=self.created_by,
+                    workflow_root=self.get_workflow_root(),
+                    expect_type=CollectionItem.Types.COLLECTION,
+                ).collection
+            except LookupError as e:
+                logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
+                continue
+
+            manager = CollectionManagerInterface.get_manager_for(collection)
+            data = update.data or {}
+
+            if update.name_template is not None:
+                item_name = CollectionItem.expand_name(
+                    update.name_template, data
+                )
+            else:
+                item_name = None
+
+            try:
+                manager.add_bare_data(
+                    update.category,
+                    user=self.created_by,
+                    data=data,
+                    name=item_name,
+                    replace=True,
+                )
+            except (ItemAdditionError, ItemRemovalError):
+                logger.exception(
+                    "Cannot replace or add bare data of category %s to"
+                    " collection %s from WorkRequest %s",
+                    update.category,
+                    collection,
+                    self.pk,
+                )
+
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
-        if self.status not in (self.Statuses.BLOCKED):
+        if self.status != self.Statuses.BLOCKED:
             logger.debug(
                 "Cannot mark WorkRequest %s as pending: current status is %s",
                 self.pk,
@@ -975,11 +1233,12 @@ class WorkRequest(models.Model):
         self.status = self.Statuses.PENDING
         self.save()
         logger.debug("Marked WorkRequest %s as pending", self.pk)
+        self.process_event_reactions("on_unblock")
         return True
 
     def add_dependency(self, dependency: "WorkRequest") -> None:
         """Make this work request depend on another one."""
-        if self.parent is not None:
+        if self.is_part_of_workflow:
             # Work requests in a workflow may only depend on other work
             # requests in the same workflow.
             my_root = self.get_workflow_root()
@@ -1035,13 +1294,24 @@ class WorkRequest(models.Model):
         return True
 
     def can_be_unblocked(self) -> bool:
-        """Return True if and only if this work request can be unblocked."""
+        """Return True iff this work request can be unblocked at all."""
+        # The work request must currently be blocked.
+        if self.status != WorkRequest.Statuses.BLOCKED:
+            return False
+
         # If this work request is in a workflow, then that workflow must
         # be running.
         if (
             self.parent is not None
             and self.parent.status != WorkRequest.Statuses.RUNNING
         ):
+            return False
+
+        return True
+
+    def can_be_automatically_unblocked(self) -> bool:
+        """Return True iff this work request can be automatically unblocked."""
+        if not self.can_be_unblocked():
             return False
 
         if self.unblock_strategy == WorkRequest.UnblockStrategy.DEPS:
@@ -1051,7 +1321,7 @@ class WorkRequest(models.Model):
                 ~Q(status=WorkRequest.Statuses.COMPLETED)
             ).exists()
         else:
-            # We don't know how to unblock this work request.
+            # We don't know how to unblock this work request automatically.
             return False
 
     def unblock_reverse_dependencies(self):
@@ -1066,7 +1336,7 @@ class WorkRequest(models.Model):
             # request and unblock them if no other work request is
             # blocking them
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
-                if rdep.can_be_unblocked():
+                if rdep.can_be_automatically_unblocked():
                     rdep.mark_pending()
         else:  # failure and !allow_failure
             for rdep in self.reverse_dependencies.filter(status=s.BLOCKED):
@@ -1075,8 +1345,65 @@ class WorkRequest(models.Model):
     def unblock_workflow_children(self) -> None:
         """Unblock children of a workflow that has just started running."""
         for child in self.children.filter(status=WorkRequest.Statuses.BLOCKED):
-            if child.can_be_unblocked():
+            if child.can_be_automatically_unblocked():
                 child.mark_pending()
+
+    def review_manual_unblock(
+        self,
+        *,
+        user: "User",
+        notes: str,
+        action: "WorkRequestManualUnblockAction | None",
+    ) -> None:
+        """Review a work request awaiting manual unblocking."""
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import (
+            WorkRequestManualUnblockAction,
+            WorkRequestManualUnblockData,
+            WorkRequestManualUnblockLog,
+        )
+
+        if self.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
+            raise CannotUnblock(
+                f"Work request {self.id} cannot be manually unblocked"
+            )
+        if (
+            not self.is_part_of_workflow
+            or (workflow_data := self.workflow_data) is None
+        ):
+            raise CannotUnblock(
+                f"Work request {self.id} is not part of a workflow"
+            )
+        if not self.can_be_unblocked():
+            raise CannotUnblock(f"Work request {self.id} cannot be unblocked")
+
+        if workflow_data.manual_unblock is None:
+            workflow_data.manual_unblock = WorkRequestManualUnblockData()
+        manual_unblock_log = list(workflow_data.manual_unblock.log)
+        manual_unblock_log.append(
+            WorkRequestManualUnblockLog(
+                user_id=user.id,
+                timestamp=timezone.now(),
+                notes=notes,
+                action=action,
+            )
+        )
+        workflow_data.manual_unblock.log = manual_unblock_log
+        self.workflow_data = workflow_data
+        self.save()
+
+        match action:
+            case WorkRequestManualUnblockAction.ACCEPT:
+                # Always succeeds, since we already checked that the current
+                # status is BLOCKED (via `work_request.can_be_unblocked()`).
+                if not self.mark_pending():
+                    raise AssertionError(
+                        "Work request could not be marked pending"
+                    )
+            case WorkRequestManualUnblockAction.REJECT:
+                # The current implementation always aborts the work request.
+                if not self.mark_aborted():
+                    raise AssertionError("Work request could not be aborted")
 
     def mark_aborted(self) -> bool:
         """
@@ -1096,11 +1423,34 @@ class WorkRequest(models.Model):
         )
         return True
 
-    def assign_worker(self, worker: Optional["Worker"]) -> None:
+    def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)
+
+    def de_assign_worker(self) -> bool:
+        """
+        De-assign a worker from this work request.
+
+        Only allowed if the status is RUNNING or PENDING.
+        """
+        if self.status not in {
+            WorkRequest.Statuses.RUNNING,
+            WorkRequest.Statuses.PENDING,
+        }:
+            logger.debug(
+                "WorkRequest %d cannot be de-assigned: current status: %s",
+                self.pk,
+                self.status,
+            )
+            return False
+
+        self.worker = None
+        self.started_at = None
+        self.status = WorkRequest.Statuses.PENDING
+        self.save()
+        return True
 
     @property
     def duration(self) -> float | None:
@@ -1116,13 +1466,18 @@ class WorkRequest(models.Model):
         return self.priority_base + self.priority_adjustment
 
     @property
+    def is_workflow(self) -> bool:
+        """Return whether this work request is a workflow."""
+        return self.task_type == TaskTypes.WORKFLOW
+
+    @property
     def is_part_of_workflow(self) -> bool:
         """Return whether this work request is part of a workflow."""
-        return self.task_type == TaskTypes.WORKFLOW or self.parent is not None
+        return self.parent is not None
 
     def get_workflow_root(self) -> Optional["WorkRequest"]:
         """Return the root of this work request's workflow, if any."""
-        if not self.is_part_of_workflow:
+        if not self.is_workflow and not self.is_part_of_workflow:
             return None
         parent = self
         while parent.parent is not None:
@@ -1153,6 +1508,34 @@ class WorkRequest(models.Model):
         if self.expiration_delay is None:  # inherit
             expiration_delay = self.workspace.default_expiration_delay
         return expiration_delay
+
+    @property
+    def expire_at(self) -> datetime | None:
+        """Return computed expiration date."""
+        delay = self.effective_expiration_delay()
+        if delay == timedelta(0):
+            return None
+        return self.created_at + delay
+
+    def get_label(self, task: BaseTask[Any, Any] | None = None) -> str:
+        """
+        Return a label for this work request.
+
+        Optionally reuse an already instantiated task.
+        """
+        try:
+            if task is None:
+                task = self.get_task()
+        except TaskConfigError:
+            if settings.DEBUG:
+                raise
+            logger.warning("task %s has invalid data", self, exc_info=True)
+            return self.workflow_display_name
+        except InternalTaskError:
+            # Internal tasks can't be instantiated, but it's still useful to
+            # be able to render some kind of label for them.
+            return self.workflow_display_name
+        return task.get_label()
 
 
 class NotificationChannel(models.Model):

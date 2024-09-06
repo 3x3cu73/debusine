@@ -10,6 +10,7 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
+from typing import Any
 from uuid import uuid4
 
 from celery import shared_task
@@ -26,7 +27,7 @@ from debusine.db.models import CollectionItem, WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
-from debusine.tasks import BaseTask, TaskConfigError
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupMultiple, LookupSingle, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -73,6 +74,21 @@ class TaskDatabase(TaskDatabaseInterface):
             )
         ]
 
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single collection using :ref:`lookup-single`."""
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection.id
+
 
 def _possible_to_schedule_for_worker(worker):
     if worker.is_busy():
@@ -107,9 +123,7 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     """
     try:
-        task = BaseTask.class_from_name(
-            TaskTypes(work_request.task_type), work_request.task_name
-        )(work_request.task_data)
+        task = work_request.get_task()
     except TaskConfigError as exc:
         logger.warning(  # noqa: G200
             "WorkRequest %s failed to configure, aborting it. "
@@ -220,6 +234,35 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
+def ensure_workflow_dynamic_data(
+    workflow: WorkRequest, orchestrator: Workflow[Any, Any]
+) -> bool:
+    """Ensure that a workflow's dynamic task data has been computed."""
+    if workflow.dynamic_task_data is None:
+        try:
+            dynamic_task_data = orchestrator.compute_dynamic_data(
+                TaskDatabase(workflow)
+            )
+        except Exception as exc:
+            logger.warning(  # noqa: G200
+                "Workflow orchestrator failed to pre-process task data for "
+                "WorkRequest %s. Task data: %s Error: %s",
+                workflow.id,
+                workflow.task_data,
+                exc,
+            )
+            return False
+
+        if dynamic_task_data is not None:
+            workflow.dynamic_task_data = dynamic_task_data.dict()
+            workflow.save()
+            orchestrator.dynamic_data = orchestrator.dynamic_task_data_type(
+                **workflow.dynamic_task_data
+            )
+
+    return True
+
+
 def populate_workflow(workflow: WorkRequest) -> bool:
     """Populate a workflow with initial work requests."""
     try:
@@ -231,6 +274,9 @@ def populate_workflow(workflow: WorkRequest) -> bool:
             workflow.id,
             exc,
         )
+        return False
+
+    if not ensure_workflow_dynamic_data(workflow, orchestrator):
         return False
 
     try:
@@ -269,6 +315,9 @@ def run_workflow_callback(work_request: WorkRequest) -> bool:
             work_request.id,
             exc,
         )
+        return False
+
+    if not ensure_workflow_dynamic_data(workflow, orchestrator):
         return False
 
     try:

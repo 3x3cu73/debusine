@@ -121,6 +121,10 @@ class SimpleSystemImageBuild(SystemImageBuild):
 
         return metadata
 
+    def host_architecture(self) -> str:
+        """Return architecture."""
+        return self.data.bootstrap_options.architecture
+
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """Check if the specified worker can run the task."""
         if not super().can_run_on(worker_metadata):
@@ -130,8 +134,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
         if not worker_metadata.get(available_key, False):
             return False
 
-        request_arch = self.data.bootstrap_options.architecture
-        return request_arch in worker_metadata.get("system:architectures", [])
+        return self.host_architecture() in worker_metadata.get(
+            "system:architectures", []
+        )
 
     def _cmdline(self) -> list[str]:
         """

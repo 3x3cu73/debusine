@@ -22,7 +22,7 @@ from debusine.worker import system_information
 class TestSystemInformation(TestHelpersMixin, TestCase):
     """Test for system_information.py functions."""
 
-    def test_total_physical_memory(self):
+    def test_total_physical_memory(self) -> None:
         """Test total_physical_memory function."""
         total_physical_memory = system_information.total_physical_memory()
 
@@ -34,7 +34,7 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         # Check that it matches the underlying implementation
         self.assertEqual(total_physical_memory, psutil.virtual_memory().total)
 
-    def test_total_cpu_count(self):
+    def test_total_cpu_count(self) -> None:
         """Test cpu_count function."""
         cpu_count = system_information.cpu_count()
 
@@ -46,12 +46,12 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         # Check that it matches the underlying implementation
         self.assertEqual(cpu_count, psutil.cpu_count())
 
-    def test_host_architecture(self):
+    def test_host_architecture(self) -> None:
         """Test host_architecture() function."""
         architecture = system_information.host_architecture()
 
         # Assert that architecture "looks good": type, length, no end of line
-        self.assertIsInstance(architecture, str)
+        assert isinstance(architecture, str)
         self.assertGreaterEqual(len(architecture), 1)
         self.assertEqual(architecture, architecture.strip())
 
@@ -69,7 +69,7 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def test_host_architecture_dpkg_not_available(self):
+    def test_host_architecture_dpkg_not_available(self) -> None:
         """
         Test host_architecture function: return None.
 
@@ -84,25 +84,20 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         )
         self.assertIsNone(system_information.host_architecture())
 
-    def test_kernel_supported_architectures_arch_test_not_available(self):
+    def test_kernel_supported_architectures_arch_test_fails(self) -> None:
         """
         Test kernel_supported_architectures return None.
 
-        arch-test is not available or returns an error.
+        arch-test returns an error.
         """
         mocked = self.patch_subprocess_check_output()
 
-        # arch-test is not found (e.g. not installed)
-        mocked.side_effect = FileNotFoundError()
-        self.assertIsNone(system_information.kernel_supported_architectures())
-
-        # arch-test return an error
         mocked.side_effect = subprocess.CalledProcessError(
             1, ["arch-test", "-n"]
         )
         self.assertIsNone(system_information.kernel_supported_architectures())
 
-    def test_kernel_supported_architectures(self):
+    def test_kernel_supported_architectures(self) -> None:
         """Test kernel_supported_architectures returns a list of archs."""
         mocked = self.patch_subprocess_check_output()
 
@@ -113,20 +108,26 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
             system_information.kernel_supported_architectures(), architectures
         )
 
-    def test_system_metadata_without_host_kernel_supported_architectures(self):
+    def test_system_metadata_without_host_kernel_supported_architectures(
+        self,
+    ) -> None:
         """
         system_metadata() does not include architectures related keys.
 
         Functions host_architecture and kernel_supported_architectures returned
         None.
         """
-        with mock.patch(
-            "debusine.worker.system_information.host_architecture",
-            return_value=None,
-        ) as architecture_mocked, mock.patch(
-            "debusine.worker.system_information.kernel_supported_architectures",
-            return_value=None,
-        ) as kernel_supported_architectures_mocked:
+        with (
+            mock.patch(
+                "debusine.worker.system_information.host_architecture",
+                return_value=None,
+            ) as architecture_mocked,
+            mock.patch(
+                "debusine.worker.system_information"
+                ".kernel_supported_architectures",
+                return_value=None,
+            ) as kernel_supported_architectures_mocked,
+        ):
             metadata = system_information.system_metadata(WorkerType.EXTERNAL)
 
         architecture_mocked.assert_called()
@@ -135,7 +136,9 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         self.assertNotIn("system:host_architecture", metadata)
         self.assertNotIn("system:architectures", metadata)
 
-    def test_system_metadata_architectures_same_as_host_architecture(self):
+    def test_system_metadata_architectures_same_as_host_architecture(
+        self,
+    ) -> None:
         """
         system_metadata() returns valid metadata for an external worker.
 
@@ -161,7 +164,9 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
                 },
             )
 
-    def test_system_metadata_architectures_different_to_host_architecture(self):
+    def test_system_metadata_architectures_different_to_host_architecture(
+        self,
+    ) -> None:
         """system_metadata() populates architectures."""
         host_architecture = system_information.host_architecture()
         kernel_supported_architectures = ["x1", "x2"]
@@ -177,7 +182,7 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
                 },
             )
 
-    def test_system_metadata_celery(self):
+    def test_system_metadata_celery(self) -> None:
         """system_metadata() returns valid metadata for a Celery worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()
@@ -198,7 +203,7 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_system_metadata_signing(self):
+    def test_system_metadata_signing(self) -> None:
         """system_metadata() returns valid metadata for a signing worker."""
         total_physical_memory = system_information.total_physical_memory()
         cpu_count = system_information.cpu_count()

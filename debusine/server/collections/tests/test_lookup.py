@@ -12,7 +12,6 @@
 from collections.abc import Iterable, Sequence
 from typing import Any, ClassVar, assert_never
 
-from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -45,27 +44,7 @@ class LookupMixin(TestHelpersMixin):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
-
-    def create_bare_item(
-        self,
-        parent_collection: Collection,
-        name: str,
-        *,
-        category: str = "test",
-        data: dict[str, Any] | None = None,
-    ) -> CollectionItem:
-        """Create a collection item holding bare data."""
-        return CollectionItem.objects.create(
-            parent_collection=parent_collection,
-            name=name,
-            child_type=CollectionItem.Types.BARE,
-            category=category,
-            data=data or {},
-            created_by_user=self.user,
-        )
+        cls.user = cls.get_test_user()
 
     def create_artifact_item(
         self,
@@ -175,7 +154,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         """Assert that a lookup's result is as expected."""
         if user is True:
             user = self.user
@@ -196,7 +175,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         user: User | bool | None = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
-    ):
+    ) -> None:
         """Assert that a lookup fails."""
         if user is True:
             user = self.user
@@ -551,7 +530,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         collection = self.create_collection(
             "collection", CollectionCategory.WORKFLOW_INTERNAL
         )
-        bare_item = self.create_bare_item(collection, "bare")
+        bare_item = self.create_bare_data_item(collection, "bare")
         artifact_item = self.create_artifact_item(collection, "artifact")
         collection_item = self.create_collection_item(
             collection, "sub-collection"
@@ -641,11 +620,11 @@ class LookupMultipleTests(LookupMixin, TestCase):
         other_collection = self.create_collection(
             "other-collection", CollectionCategory.TEST
         )
-        bare1 = self.create_bare_item(collection, "bare1")
-        bare2 = self.create_bare_item(collection, "bare2")
+        bare1 = self.create_bare_data_item(collection, "bare1")
+        bare2 = self.create_bare_data_item(collection, "bare2")
         self.create_artifact_item(collection, "artifact")
         self.create_collection_item(collection, "sub-collection")
-        self.create_bare_item(other_collection, "bare3")
+        self.create_bare_data_item(other_collection, "bare3")
 
         self.assert_lookup_equal(
             {
@@ -661,7 +640,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         trixie = self.create_collection("trixie", CollectionCategory.SUITE)
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
-        self.create_bare_item(bookworm, "bare")
+        self.create_bare_data_item(bookworm, "bare")
         self.create_collection_item(bookworm, "collection")
         items = []
         for suite, source_package_artifact in (
@@ -694,7 +673,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         other_collection = self.create_collection(
             "other-collection", CollectionCategory.TEST
         )
-        self.create_bare_item(collection, "bare1")
+        self.create_bare_data_item(collection, "bare1")
         self.create_artifact_item(collection, "artifact")
         collection1 = self.create_collection_item(collection, "collection1")
         collection2 = self.create_collection_item(collection, "collection2")
@@ -832,13 +811,14 @@ class LookupMultipleTests(LookupMixin, TestCase):
         collection = self.create_collection(
             "collection", CollectionCategory.TEST
         )
+        item_specs: list[tuple[str, dict[str, Any]]] = [
+            ("foo", {"package": "foo"}),
+            ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
+            ("rebar", {"package": "rebar", "some_id": 123}),
+        ]
         items = [
             self.create_artifact_item(collection, name, data=data)
-            for name, data in (
-                ("foo", {"package": "foo"}),
-                ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
-                ("rebar", {"package": "rebar"}),
-            )
+            for name, data in item_specs
         ]
 
         self.assert_lookup_equal(
@@ -875,6 +855,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "data__version": "1.0",
             },
             (items[1],),
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": f"collection@{CollectionCategory.TEST}",
+                "data__some_id": 123,
+            },
+            (items[2],),
         )
 
     def test_alternatives(self) -> None:
@@ -972,3 +959,34 @@ class LookupMultipleTests(LookupMixin, TestCase):
             ],
             items[1:],
         )
+
+    def test_query_count(self) -> None:
+        """`lookup_multiple` makes a constant number of DB queries."""
+        collection = self.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        artifact_items = [
+            self.create_artifact_item(collection, f"artifact{i}")
+            for i in range(10)
+        ]
+        collection_items = [
+            self.create_collection_item(collection, f"collection{i}")
+            for i in range(10)
+        ]
+
+        # Each of these makes three queries: one for the workspace (in
+        # assert_lookup_equal), one for the containing collection, and one
+        # for the set of collection items.
+        with self.assertNumQueries(3):
+            self.assert_lookup_equal(
+                {"collection": f"collection@{CollectionCategory.TEST}"},
+                artifact_items,
+            )
+        with self.assertNumQueries(3):
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "child_type": "collection",
+                },
+                collection_items,
+            )

@@ -10,14 +10,13 @@
 # contained in the LICENSE file.
 
 """
-Example script to populate a debusine instance with example data
+Example script to populate a debusine instance with example data.
 
 This is useful to get a full example local database to use for UI development
 """
 
 
 import contextlib
-import datetime
 import logging
 import os
 import shlex
@@ -28,31 +27,27 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 import django
+
+import yaml
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
-from django.core.management import execute_from_command_line
-from django.db import transaction  # noqa: E402
+from django.db import transaction  # noqa: E402, I100, I202
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import (
+from debusine.artifacts.models import (  # noqa: E402
+    ArtifactCategory,
+    CollectionCategory,
+)
+from debusine.db.models import (  # noqa: E402
     Artifact,
-    ArtifactRelation,
     Collection,
     CollectionItem,
-    File,
-    FileInArtifact,
     User,
     WorkRequest,
     Workspace,
-)  # noqa: E402
-from debusine.server.file_backend.interface import (
-    FileBackendInterface,
-)  # noqa: E402
-from debusine.db.playground import Playground
+)
+from debusine.db.playground import Playground  # noqa: E402
 
 
 def debusine(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
@@ -103,7 +98,7 @@ class Populate(Playground):
         """Initialize playground generator."""
         super().__init__(
             default_user_password="playground",
-            default_workspace_name="playground",
+            default_workspace_name="Playground",
         )
         self.workspace.public = True
         self.workspace.save()
@@ -120,6 +115,7 @@ class Populate(Playground):
 
     @cached_property
     def suite_collection(self) -> Collection:
+        """Return a debian:suite collection."""
         return self.create_collection(
             workspace=self.workspace,
             name="play_bookworm",
@@ -138,6 +134,7 @@ class Populate(Playground):
 
     @cached_property
     def archive_collection(self) -> Collection:
+        """Return a debian:archive collection."""
         return self.create_collection(
             name="play_debian",
             category="debian:archive",
@@ -173,11 +170,15 @@ class Populate(Playground):
 
     def populate_suite(self):
         """Populate the debian:suite collection with artifacts."""
-        hello = self.create_source_artifact(name="hello", version="1.0-1")
+        hello = self.create_source_artifact(
+            name="hello", version="1.0-1", create_files=True
+        )
         wr = self.simulate_package_build(hello, architecture="amd64")
         self.add_results_to_suite(wr)
 
-        dpkg = self.create_source_artifact(name="dpkg", version="1.21.22")
+        dpkg = self.create_source_artifact(
+            name="dpkg", version="1.21.22", create_files=True
+        )
         wr = self.simulate_package_build(dpkg, architecture="amd64")
         self.add_results_to_suite(wr)
         wr = self.simulate_package_build(dpkg, architecture="armhf")
@@ -190,7 +191,6 @@ class Populate(Playground):
 
     def populate_work_requests(self) -> None:
         """Simulate some work requests."""
-
         kwargs = {
             "workspace": self.workspace,
             "task_name": "noop",
@@ -217,8 +217,61 @@ class Populate(Playground):
             status=WorkRequest.Statuses.ABORTED, **kwargs
         )
 
+    def populate_workflow(self) -> None:
+        """Simulate a workflow."""
+        sbuild_template = self.create_workflow_template(
+            name="Build package", task_name="sbuild", task_data={}
+        )
+
+        udev = self.create_source_artifact(
+            name="udev", version="252.26-1~deb12u2", create_files=True
+        )
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=sbuild_template,
+            data={
+                "input": {
+                    "source_artifact": udev.pk,
+                },
+                "backend": "schroot",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+            },
+            created_by=self.get_default_user(),
+        )
+        workflow.mark_running()
+        workflow.save()
+
+        # A successful build
+        self.simulate_package_build(
+            udev, workflow=workflow, architecture="amd64"
+        )
+
+        # A failed build
+        environment_item = self.create_debian_environment(architecture="s390x")
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+        wr_s390x = self.create_sbuild_work_request(
+            source=udev,
+            architecture="s390x",
+            environment=environment,
+            workflow=workflow,
+        )
+        wr_s390x.mark_pending()
+        wr_s390x.mark_running()
+        wr_s390x.mark_completed(WorkRequest.Results.FAILURE)
+        wr_s390x.save()
+
+        # Retrying succeeded
+        new_wr_s390x = wr_s390x.retry()
+        new_wr_s390x.mark_pending()
+        new_wr_s390x.mark_running()
+        new_wr_s390x.mark_completed(WorkRequest.Results.SUCCESS)
+        new_wr_s390x.save()
+
 
 def main():
+    """Run the populate program."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     # Remove possible data from an old playground
@@ -238,6 +291,7 @@ def main():
         playground.populate_suite()
         playground.populate_users()
         playground.populate_work_requests()
+        playground.populate_workflow()
 
 
 if __name__ == '__main__':

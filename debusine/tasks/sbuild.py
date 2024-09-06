@@ -33,6 +33,7 @@ from debusine.artifacts import (
     BinaryPackage,
     BinaryPackages,
     PackageBuildLog,
+    SigningInputArtifact,
     Upload,
 )
 from debusine.artifacts.models import (
@@ -98,6 +99,22 @@ class Sbuild(
                 )
             ),
         )
+
+    def get_source_artifacts_ids(self) -> list[int]:
+        """
+        Return the list of source artifact IDs used by this task.
+
+        This refers to the artifacts actually used by the task. If
+        dynamic_data is empty, this returns the empty list.
+        """
+        if not self.dynamic_data:
+            return []
+        result: list[int] = []
+        if val := self.dynamic_data.environment_id:
+            result.append(val)
+        result.append(self.dynamic_data.input_source_artifact_id)
+        result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
+        return result
 
     @property
     def chroot_name(self) -> str:
@@ -350,36 +367,39 @@ class Sbuild(
     ) -> DoseDistCheck | None:
         """Isolate and parse dose3 output in BD-Uninstallable scenario."""
         output = ''
-        f = open(build_log_path)
+        with open(build_log_path, errors='replace') as f:
+            # find start of dose-debcheck output
+            while (line := f.readline()) != '':
+                if line == '(I)Dose_applications: Solving...\n':
+                    break
 
-        # find start of dose-debcheck output
-        while (line := f.readline()) != '':
-            if line == '(I)Dose_applications: Solving...\n':
-                break
-
-        # exit if no/invalid output
-        if not (line := f.readline()).startswith('output-version'):
-            return None
-        output += line
-
-        # grab until next section
-        while (line := f.readline()) != '':
-            if line.startswith('+----'):
-                break
+            # exit if no/invalid output
+            if not (line := f.readline()).startswith('output-version'):
+                return None
             output += line
 
-        # convert & validate to Pydantic structure
-        # Use yaml.CBaseLoad to work-around malformed yaml
-        # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=834059#22
-        # https://gitlab.com/irill/dose3/-/issues/18
-        parsed_dict = yaml.load(output, yaml.CBaseLoader)
-        try:
-            return DoseDistCheck.parse_obj(parsed_dict)
-        except ValidationError:
-            return None
+            # grab until next section
+            while (line := f.readline()) != '':
+                if line.startswith('+----'):
+                    break
+                output += line
+
+            # convert & validate to Pydantic structure
+            # Use yaml.CBaseLoad to work-around malformed yaml
+            # https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=834059#22
+            # https://gitlab.com/irill/dose3/-/issues/18
+            parsed_dict = yaml.load(output, yaml.CBaseLoader)
+            try:
+                return DoseDistCheck.parse_obj(parsed_dict)
+            except ValidationError:
+                return None
 
     def _upload_package_build_log(
-        self, build_directory: Path, source: str, version: str
+        self,
+        build_directory: Path,
+        source: str,
+        version: str,
+        execution_success: bool,
     ) -> RemoteArtifact | None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -390,8 +410,10 @@ class Sbuild(
         if build_log_path is None:
             return None
 
-        # BD-Uninstallable: look for the dose3 output
-        explanation = self._extract_dose3_explanation(build_log_path)
+        explanation = None
+        if not execution_success:
+            # BD-Uninstallable: look for the dose3 output
+            explanation = self._extract_dose3_explanation(build_log_path)
 
         package_build_log = PackageBuildLog.create(
             source=source,
@@ -423,6 +445,27 @@ class Sbuild(
         )
         return self.debusine.upload_artifact(
             artifact_binary_upload,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
+
+    def _upload_signing_input(
+        self, build_directory: Path
+    ) -> RemoteArtifact | None:
+        if not self.debusine:
+            raise AssertionError("self.debusine not set")
+
+        changes_path = debusine.utils.find_file_suffixes(
+            build_directory, [".changes"]
+        )
+        if changes_path is None:
+            return None
+
+        artifact_signing_input = SigningInputArtifact.create(
+            [changes_path], build_directory
+        )
+        return self.debusine.upload_artifact(
+            artifact_signing_input,
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )
@@ -503,6 +546,7 @@ class Sbuild(
         remote_build_log: RemoteArtifact | None,
         remote_binary_upload: RemoteArtifact | None,
         remote_binary_packages: list[RemoteArtifact],
+        remote_signing_input: RemoteArtifact | None,
     ):
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -531,6 +575,14 @@ class Sbuild(
                     remote_binary_package.id,
                     "relates-to",
                 )
+
+        if (
+            remote_binary_upload is not None
+            and remote_signing_input is not None
+        ):
+            self.debusine.relation_create(
+                remote_signing_input.id, remote_binary_upload.id, "relates-to"
+            )
 
     def configure_for_execution(
         self, download_directory: Path  # noqa: U100
@@ -569,7 +621,7 @@ class Sbuild(
         if dsc is not None:
             # Upload the .build file (PackageBuildLog)
             remote_build_log = self._upload_package_build_log(
-                directory, dsc["source"], dsc["version"]
+                directory, dsc["source"], dsc["version"], execution_success
             )
 
             if remote_build_log is not None:
@@ -589,9 +641,19 @@ class Sbuild(
                 # Upload the .changes and the rest of the files
                 remote_binary_changes = self._upload_binary_upload(directory)
 
+                # Upload the .changes on its own as signing input
+                remote_signing_input = self._upload_signing_input(directory)
+
                 # Create the relations
                 self._create_remote_binary_packages_relations(
                     remote_build_log,
                     remote_binary_changes,
                     remote_binary_packages,
+                    remote_signing_input,
                 )
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        # TODO: copy the source package information in dynamic task data and
+        # use them here if available
+        return "build a package"

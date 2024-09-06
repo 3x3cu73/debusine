@@ -15,12 +15,15 @@ from types import GeneratorType
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
+from django.contrib.messages.storage.base import Message
 from django.core.exceptions import ValidationError
-from django.template.loader import get_template
-from django.test import TestCase
+from django.core.validators import ProhibitNullCharactersValidator
 from django.urls import reverse
 from django.utils import timezone
+
+from lxml import html
 
 from rest_framework import status
 
@@ -34,14 +37,20 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.server.scheduler import TaskDatabase
+from debusine.server.workflows.models import (
+    WorkRequestManualUnblockAction,
+    WorkRequestManualUnblockData,
+    WorkRequestManualUnblockLog,
+)
 from debusine.tasks import Lintian
-from debusine.test import TestHelpersMixin
+from debusine.tasks.tests.test_simplesystemimagebuild import (
+    SimpleSystemImageBuildTests,
+)
+from debusine.test.django import TestCase
+from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
 from debusine.web.views.tests.test_views import (
-    _date_format,
-    _html_work_request_result,
-    _html_work_request_row,
-    _html_work_request_status,
     _sort_table_handle,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -51,35 +60,39 @@ from debusine.web.views.work_request import (
 )
 
 
-class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
     workspace: ClassVar[Workspace]
+    source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
 
     @classmethod
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = Workspace.objects.first()
+        cls.workspace = cls.playground.get_default_workspace()
         started_at = timezone.now()
         duration = 73
-        task_data = {
-            "build_components": ["any", "all"],
-            "distribution": "stable",
-        }
         completed_at = started_at + timedelta(seconds=duration)
 
-        cls.work_request = cls.create_work_request(
-            mark_running=True,
-            workspace=cls.workspace,
-            started_at=timezone.now(),
-            completed_at=completed_at,
-            task_data=task_data,
-            assign_new_worker=True,
-            task_name="sbuild",
-            result=WorkRequest.Results.SUCCESS,
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        environment = environment_item.artifact
+
+        cls.source = cls.playground.create_source_artifact()
+        cls.work_request = cls.playground.create_sbuild_work_request(
+            source=cls.source,
+            architecture="all",
+            environment=environment,
         )
+        cls.playground.compute_dynamic_data(cls.work_request)
+        cls.work_request.mark_running()
+        cls.work_request.assign_worker(cls.playground.create_worker())
+        cls.work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        cls.work_request.started_at = started_at
+        cls.work_request.completed_at = completed_at
+        cls.work_request.save()
 
     def test_get_work_request(self):
         """View detail return work request information."""
@@ -94,118 +107,46 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
 
-        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
-
-        # Check some fields
-        self.assertNodeTextEqual(info_list.li[0], f"Id: {self.work_request.id}")
-        self.assertContains(
-            response,
-            f"<li>Status: "
-            f"{_html_work_request_status(self.work_request.status)}",
-            html=True,
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(sidebar[0].value, "build a package")
+        self.assertEqual(
+            sidebar[0].detail,
+            f'{self.work_request.task_type} {self.work_request.task_name} task',
         )
-        self.assertContains(
-            response,
-            "<li>Result: "
-            f"{_html_work_request_result(self.work_request.result)}</li>",
-            html=True,
+        self.assertEqual(sidebar[1].content, "-")
+        self.assertEqual(
+            sidebar[2].content,
+            '<span class="badge text-bg-primary">Completed</span>'
+            ' <span class="badge text-bg-success">Success</span>',
         )
-        self.assertNodeTextEqual(
-            info_list.li[3], f"Worker: {self.work_request.worker.name}"
-        )
-        self.assertNodeTextEqual(
-            info_list.li[4],
-            f"Workspace: {self.work_request.workspace.name}",
-        )
-        self.assertNodeTextEqual(info_list.li[5], "Task type: Worker")
-        self.assertNodeTextEqual(
-            info_list.li[6], f"Task name: {self.work_request.task_name}"
-        )
+        self.assertEqual(sidebar[3].content, self.work_request.workspace.name)
+        self.assertEqual(sidebar[4].content, str(self.work_request.created_by))
+        self.assertEqual(sidebar[6].content, self.work_request.worker.name)
+        self.assertEqual(sidebar[7].content, "0\xa0minutes")
+        self.assertEqual(sidebar[8].content, "1\xa0minute")
+        self.assertEqual(sidebar[9].content, "never")
 
         # Check artifact list
-        output_artifacts = tree.xpath("//div[@id='output-artifacts']")[0]
-        self.assertEqual(len(output_artifacts.div), 1)
-        card = output_artifacts.div[0]
-        card_header = card.div
-        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
-        artifact_li = card.ul.li[0]
+        tbody = tree.xpath("//table[@id='artifacts']")[0].tbody[1]
+        self.assertEqual(len(tbody.tr), 2)
+        tr = tbody.tr[1]
+        self.assertTextContentEqual(tr.td[0], "Artifact")
         self.assertEqual(
-            artifact_li.a.get("href"),
+            tr.td[1].a.get("href"),
             reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
         )
-        self.assertEqual("".join(card_header.itertext()).strip(), "Artifact")
-        card_actions = card.ul.li[0].div.div[0]
-        self.assertEqual(len(card_actions.a), 2)
-        self.assertEqual(
-            card_actions.a[0].get("href"),
-            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
-        )
-        self.assertEqual(card_actions.a[0].span.get("class"), "bi bi-search")
-        self.assertEqual(
-            card_actions.a[1].get("href"),
-            reverse("artifacts:download", kwargs={"artifact_id": artifact.id})
-            + "?archive=tar.gz",
-        )
-        self.assertEqual(
-            card_actions.a[1].span.get("class"), "bi bi-file-earmark-arrow-down"
-        )
-
-        self.assertEqual(
-            response.context["artifacts"].query.order_by, ("category", "id")
-        )
-
-        self.assertContains(
-            response,
-            f"Created by: {self.work_request.created_by.username}",
-            html=True,
-        )
-
-        # Contains started_at, completed_at and duration
-        created_at_fmt = _date_format(self.work_request.created_at)
-        started_at_fmt = _date_format(self.work_request.started_at)
-        self.assertContains(
-            response, f"Created at: {created_at_fmt}", html=True
-        )
-        self.assertContains(
-            response, f"Started at: {started_at_fmt}", html=True
-        )
-        self.assertContains(
-            response,
-            f"Duration: {round(self.work_request.duration)} seconds",
-            html=True,
-        )
-
-        task_data_fmt = yaml.safe_dump(self.work_request.task_data)
-        self.assertContains(
-            response,
-            f"<li>Task data:<pre><code>{task_data_fmt}</code></pre></li>",
-            html=True,
-        )
+        self.assertTextContentEqual(tr.td[1].a, "debusine:test")
 
         # Not in a workflow
         self.assertNotContains(
-            response, "<h1>Workflow information</h1>", html=True
+            response, "<h2>Workflow information</h2>", html=True
         )
-
-    def test_get_work_request_artifacts_aborted(self):
-        """An aborted request with no artifacts does not mean they expired."""
-        self.work_request.status = WorkRequest.Statuses.ABORTED
-        self.work_request.save()
-
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        info_list = tree.xpath("//ul[@id='work-request-information']")[0]
-        # The "Built artifacts: expired" entry is not shown
-        self.assertRegex(info_list.li[7].text.strip(), r"^Created by:")
 
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
+        self.work_request.dynamic_task_data = {}
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
@@ -213,13 +154,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_no_retry_if_successful(self):
         """No retry link if the work request is successful."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
+        self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
         self.client.force_login(self.get_test_user())
@@ -227,13 +168,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        self.assertEqual(tree.xpath("//form[@id='form-retry']"), [])
+        self.assertEqual(response.context["main_ui_shortcuts"], [])
 
     def test_get_work_request_can_retry(self):
         """Show the retry link if a work request can be retried."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
+        self.work_request.dynamic_task_data = {}
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
@@ -242,13 +183,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        form = tree.xpath("//form[@id='form-retry']")[0]
-        self.assertEqual(form.button.get("title").strip(), "Retry")
-        self.assertEqual(form.get("method"), "post")
         self.assertEqual(
-            form.get("action"),
-            reverse("work-requests:retry", kwargs={"pk": self.work_request.id}),
+            response.context["main_ui_shortcuts"],
+            [
+                ui_shortcuts.create_work_request_retry(self.work_request),
+            ],
         )
 
     def test_get_work_request_superseded(self):
@@ -257,19 +196,18 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.work_request.result = WorkRequest.Results.NONE
         self.work_request.save()
 
-        wr_new = self.create_work_request()
-        wr_new.supersedes = self.work_request
-        wr_new.save()
+        wr_new = self.work_request.retry()
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        li = tree.xpath("//li[@id='link-superseded']")[0]
-        self.assertEqual(li.text.strip(), "Superseded by:")
+
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(sidebar[1].value, str(wr_new))
+        self.assertEqual(sidebar[1].label, "Superseded by")
         self.assertEqual(
-            li.a.get("href"),
+            sidebar[1].url,
             reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
         )
 
@@ -277,14 +215,33 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("work-requests:detail", kwargs={"pk": wr_new.id})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        tree = self.assertHTMLValid(response)
-        li = tree.xpath("//li[@id='link-supersedes']")[0]
-        self.assertEqual(li.text.strip(), "Supersedes:")
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(sidebar[1].value, str(self.work_request))
+        self.assertEqual(sidebar[1].label, "Supersedes")
         self.assertEqual(
-            li.a.get("href"),
+            sidebar[1].url,
             reverse(
                 "work-requests:detail", kwargs={"pk": self.work_request.pk}
             ),
+        )
+
+    def test_get_work_request_running(self):
+        """Check that elapsed execution time displays."""
+        self.work_request.status = WorkRequest.Statuses.RUNNING
+        self.work_request.result = WorkRequest.Results.NONE
+        self.work_request.started_at = timezone.now() - timedelta(minutes=10)
+        self.work_request.completed_at = None
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        sidebar = response.context["sidebar_items"]
+        self.assertEqual(
+            [item.content for item in sidebar if item.label == "Duration"],
+            ["10\xa0minutes"],
         )
 
     def make_work_request_lintian(self, work_request: WorkRequest):
@@ -297,15 +254,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 "binary_artifacts": [],
             }
         }
+        work_request.dynamic_task_data = None
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
-
-    def test_template_work_request_detail(self):
-        """Test that the template does not output "task_name view"."""
-        rendered = get_template("web/work_request-detail.html").render(
-            {"work_request": self.work_request}
-        )
-        self.assertNotIn(f"{self.work_request.task_name} view", rendered)
 
     def test_use_specific_plugin(self):
         """Test usage of a plugin instead of generic view."""
@@ -383,6 +334,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         """If task data is invalid, do not use plugin."""
         self.make_work_request_lintian(self.work_request)
         self.work_request.task_data["input"]["binary_artifacts_ids"] = 1
+        self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
         with self.assertRaises(ValidationError) as cm:
@@ -416,7 +368,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertContains(
             response,
-            f"Validation error: <pre><code>{validation_error}</code></pre>",
+            "<h2>Validation error</h2>"
+            f"<pre><code>{validation_error}</code></pre>",
             html=True,
         )
 
@@ -430,6 +383,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             ],
             "customization_script": "multi-line\nstring\n",
         }
+        self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
         response = self.client.get(
@@ -437,22 +391,21 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(
-            response,
-            textwrap.dedent(
-                """\
-                <li>Task data:<pre><code>bootstrap_options:\n
-                  architecture: amd64
-                bootstrap_repositories:
-                - mirror: https://deb.debian.org/debian
-                  suite: bookworm
-                customization_script: |
-                  multi-line
-                  string
-                </code></pre></li>
-                """
-            ),
-            html=True,
+        tree = self.assertHTMLValid(response)
+        card = tree.xpath("//div[@id='metadata']")[0]
+
+        self.assertTextContentEqual(
+            card.div[1],
+            """\
+            bootstrap_options:
+              architecture: amd64
+            bootstrap_repositories:
+            - mirror: https://deb.debian.org/debian
+              suite: bookworm
+            customization_script: |
+              multi-line
+              string
+            """,
         )
 
     def test_workflow_root(self):
@@ -510,7 +463,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             response,
             textwrap.dedent(
                 f"""
-                <h1>Workflow information</h1>
+                <h2>Workflow information</h2>
                 <ul>
                     <li>
                         <details>
@@ -597,7 +550,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             response,
             textwrap.dedent(
                 f"""
-                <h1>Workflow information</h1>
+                <h2>Workflow information</h2>
                 <ul>
                     <li>Root: {root_link}</li>
                     <li>Parent: {root_link}</li>
@@ -616,8 +569,69 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestHelpersMixin, TestCase):
             html=True,
         )
 
+    def test_workflow_manual_unblock_log(self) -> None:
+        """A work request's manual unblock log is rendered if present."""
+        user = self.get_test_user()
+        self.add_user_permission(user, WorkRequest, "change_workrequest")
+        template = self.create_workflow_template("test", "noop")
+        root = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=self.get_test_user(),
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        work_request = WorkRequest.objects.create_synchronization_point(
+            parent=root, step="test", status=WorkRequest.Statuses.BLOCKED
+        )
+        work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        workflow_data = work_request.workflow_data
+        workflow_data.manual_unblock = WorkRequestManualUnblockData(
+            log=[
+                WorkRequestManualUnblockLog(
+                    user_id=self.get_test_user().id,
+                    timestamp=timezone.now(),
+                    notes="LGTM",
+                    action=WorkRequestManualUnblockAction.ACCEPT,
+                )
+            ]
+        )
+        work_request.workflow_data = workflow_data
+        work_request.save()
 
-class WorkRequestListViewTests(TestHelpersMixin, TestCase):
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
+        self.assertEqual(len(tbody.tr), 1)
+        self.assertEqual(tbody.tr.td[1], self.get_test_user().username)
+        self.assertHTMLEqual(
+            html.tostring(tbody.tr.td[2], encoding="unicode"),
+            '<td>'
+            '<span class="bi bi-check2 text-success" title="Accept"></span>'
+            '</td>',
+        )
+        self.assertTextContentEqual(tbody.tr.td[3], "LGTM")
+
+        form = tree.xpath("//form[@id='manual-unblock-form']")[0]
+        self.assertEqual(
+            form.get("action"),
+            reverse("work_requests:unblock", kwargs={"pk": work_request.id}),
+        )
+        submit_buttons = [
+            tag for tag in form.input if tag.get("type") == "submit"
+        ]
+        self.assertEqual(
+            ["Accept", "Reject", "Record notes only"],
+            [tag.get("value") for tag in submit_buttons],
+        )
+
+
+class WorkRequestListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestListView class."""
 
     only_public_work_requests_message = (
@@ -642,10 +656,12 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     def test_get_work_requests_all_authenticated_request(self):
         """Two work requests: all information appear in the response."""
         public_work_request = self.create_work_request(
-            result=WorkRequest.Results.SUCCESS, workspace=self.public_workspace
+            task_name="noop",
+            result=WorkRequest.Results.SUCCESS,
+            workspace=self.public_workspace,
         )
         private_work_request = self.create_work_request(
-            workspace=self.private_workspace
+            task_name="noop", workspace=self.private_workspace
         )
 
         user = get_user_model().objects.create_user(
@@ -655,6 +671,7 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
 
         response = self.client.get(reverse("work-requests:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
 
         # For all the workspaces does not display "Workspace: "
         self.assertNotContains(response, "Workspace: ")
@@ -664,14 +681,10 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
             WorkRequest.objects.all().order_by("-created_at"),
         )
 
-        self.assertContains(
-            response, _html_work_request_row(public_work_request), html=True
-        )
-        self.assertContains(
-            response,
-            _html_work_request_row(private_work_request),
-            html=True,
-        )
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        self.assertWorkRequestRow(table.tbody.tr[0], private_work_request)
+        self.assertWorkRequestRow(table.tbody.tr[1], public_work_request)
+        self.assertEqual(len(table.tbody.tr), 2)
 
         self.assertNotContains(response, self.only_public_work_requests_message)
 
@@ -681,43 +694,40 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
     def test_get_work_requests_public_not_authenticated(self):
         """One work request: public one only."""
         public_work_request = self.create_work_request(
-            result=WorkRequest.Results.SUCCESS, workspace=self.public_workspace
+            task_name="noop",
+            result=WorkRequest.Results.SUCCESS,
+            workspace=self.public_workspace,
         )
-        private_work_request = self.create_work_request(
-            workspace=self.private_workspace
+        self.create_work_request(
+            task_name="noop", workspace=self.private_workspace
         )
 
         response = self.client.get(reverse("work-requests:list"))
+        tree = self.assertHTMLValid(response)
 
-        self.assertContains(
-            response, _html_work_request_row(public_work_request), html=True
-        )
-        self.assertNotContains(
-            response,
-            _html_work_request_row(private_work_request),
-            html=True,
-        )
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        self.assertWorkRequestRow(table.tbody.tr[0], public_work_request)
+        self.assertEqual(len(table.tbody.tr), 1)
 
         self.assertContains(response, self.only_public_work_requests_message)
 
-    def test_get_work_requests_filter_by_workspace(self):
-        """Work request is created and filtered: not the requested workspace."""
-        self.create_work_request()
+    def test_get_work_requests_filter_by_bad_workspace(self):
+        """Work request is created and filtered with an invalid name."""
+        self.create_work_request(task_name="noop")
 
-        workspace_name = "Test"
         response = self.client.get(
-            reverse("work-requests:list") + f"?workspace={workspace_name}"
+            reverse("work-requests:list") + "?workspace=does-not-exist"
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_work_requests_filter_by_good_workspace(self):
+        """Work request is created and filtered with a valid name."""
+        self.create_work_request(task_name="noop")
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?workspace=Public"
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        self.assertQuerysetEqual(
-            response.context_data["object_list"],
-            WorkRequest.objects.filter(workspace__name=workspace_name),
-        )
-
-        self.assertContains(
-            response, f"<p>Workspace: {workspace_name}</p>", html=True
-        )
 
     def test_get_work_requests_exclude_internal(self):
         """The list excludes INTERNAL work requests."""
@@ -730,24 +740,25 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         root = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
-        synchronization_point = (
-            WorkRequest.objects.create_synchronization_point(
-                parent=root, step="test"
-            )
+        WorkRequest.objects.create_synchronization_point(
+            parent=root, step="test"
         )
 
         response = self.client.get(reverse("work-requests:list"))
-
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        tree = self.assertHTMLValid(response)
         self.assertQuerysetEqual(response.context_data["object_list"], [root])
-        self.assertContains(response, _html_work_request_row(root), html=True)
-        self.assertNotContains(
-            response, _html_work_request_row(synchronization_point), html=True
-        )
+
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        self.assertWorkRequestRow(table.tbody.tr[0], root)
+        self.assertEqual(len(table.tbody.tr), 1)
 
     def test_pagination(self):
         """Pagination is set up and rendered by the template."""
-        self.create_work_request(workspace=self.public_workspace)
+        self.create_work_request(
+            task_name="noop", workspace=self.public_workspace
+        )
 
         self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
         response = self.client.get(reverse("work-requests:list"))
@@ -784,6 +795,160 @@ class WorkRequestListViewTests(TestHelpersMixin, TestCase):
         self.assertEqual(response.context["order"], "id")
         self.assertEqual(response.context["asc"], "0")
 
+    def test_filter_by_status(self):
+        """Test get_queryset() with status=XX returns expected WorkRequests."""
+        work_requests = {
+            "pending": self.playground.create_work_request(
+                status=WorkRequest.Statuses.PENDING,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "running": self.playground.create_work_request(
+                status=WorkRequest.Statuses.RUNNING,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "completed": self.playground.create_work_request(
+                status=WorkRequest.Statuses.COMPLETED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "aborted": self.playground.create_work_request(
+                status=WorkRequest.Statuses.ABORTED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+            "blocked": self.playground.create_work_request(
+                status=WorkRequest.Statuses.BLOCKED,
+                task_name="noop",
+                workspace=self.public_workspace,
+            ),
+        }
+
+        for work_request_status, work_request in work_requests.items():
+            with self.subTest(work_request_status):
+                response = self.client.get(
+                    reverse("work-requests:list")
+                    + f"?status={work_request_status}"
+                )
+                self.assertQuerysetEqual(
+                    response.context_data["work_request_list"], [work_request]
+                )
+
+    def test_filter_by_architecture_invalid_status(self):
+        """
+        Test get_queryset() with invalid status returns all work requests.
+
+        It also adds a Message to the page.
+        """
+        work_request = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=invalid"
+        )
+
+        self.assertEqual(
+            list(response.context["messages"]),
+            [
+                Message(
+                    messages_constants.WARNING,
+                    'Invalid "status" parameter, ignoring it',
+                    extra_tags="",
+                )
+            ],
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"], [work_request]
+        )
+
+    def test_get_queryset_filter_by_architecture_wrong_status(self):
+        """Test get_queryset() filters by architecture only for pending."""
+        work_request = self.playground.create_work_request(
+            status=WorkRequest.Statuses.RUNNING,
+            task_name="noop",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=running&arch=amd64"
+        )
+
+        self.assertEqual(
+            list(response.context["messages"]),
+            [
+                Message(
+                    messages_constants.WARNING,
+                    'Filter by architecture is only supported when '
+                    'also filtering by "status=pending", ignoring architecture'
+                    'filtering',
+                    extra_tags="",
+                )
+            ],
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"], [work_request]
+        )
+
+    def test_filter_by_architecture(self):
+        """Test filtering by architecture."""
+        # Create two amd64 work requests
+        work_request_amd64_1 = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+            task_data={"host_architecture": "amd64"},
+        )
+        work_request_amd64_2 = self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="simplesystemimagebuild",
+            workspace=self.public_workspace,
+            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+        )
+        # Assert architecture is as expected
+        self.assertEqual(
+            work_request_amd64_2.get_task().host_architecture(), "amd64"
+        )
+
+        # Create two i386 work requests
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="noop",
+            workspace=self.public_workspace,
+            task_data={"host_architecture": "i386"},
+        )
+
+        task_data_i386 = SimpleSystemImageBuildTests.SAMPLE_TASK_DATA.copy()
+        task_data_i386["bootstrap_options"]["architecture"] = "i386"
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="simplesystemimagebuild",
+            workspace=self.public_workspace,
+            task_data=task_data_i386,
+        )
+
+        # Create a work request for which "WorkRequest.get_task()" raise
+        # TaskConfigError.
+        self.playground.create_work_request(
+            status=WorkRequest.Statuses.PENDING,
+            task_name="sbuild",
+            workspace=self.public_workspace,
+        )
+
+        response = self.client.get(
+            reverse("work-requests:list") + "?status=pending&arch=amd64"
+        )
+
+        self.assertQuerysetEqual(
+            response.context_data["work_request_list"],
+            [work_request_amd64_2, work_request_amd64_1],
+        )
+
 
 class WorkRequestCreateViewTests(TestCase):
     """Tests for WorkRequestCreateView."""
@@ -818,10 +983,12 @@ class WorkRequestCreateViewTests(TestCase):
     def test_create_work_request(self):
         """Post to "work_requests:create" to create a work request."""
         self.client.force_login(self.user)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
+        source_artifact, _ = self.playground.create_artifact()
         name = "sbuild"
+
         task_data_yaml = textwrap.dedent(
-            """
+            f"""
         build_components:
         - any
         - all
@@ -829,7 +996,7 @@ class WorkRequestCreateViewTests(TestCase):
         distribution: stable
         host_architecture: amd64
         input:
-          source_artifact: 5
+          source_artifact: {source_artifact.id}
         """  # noqa: E501
         )
 
@@ -845,7 +1012,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         # The work request got created
-        work_request = WorkRequest.objects.first()
+        work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
 
         # and has the user assigned
@@ -860,7 +1027,7 @@ class WorkRequestCreateViewTests(TestCase):
     def test_create_work_request_user_rights(self):
         """Test "work_requests:create" depending on user rights."""
         self.client.force_login(self.superuser)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
@@ -879,7 +1046,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         # The work request got created
-        work_request = WorkRequest.objects.first()
+        work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
 
         # and has the user assigned
@@ -892,7 +1059,7 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
         self.client.force_login(self.user)
-        workspace = Workspace.objects.first()
+        workspace = Workspace.objects.earliest("id")
         name = "servernoop"
         task_data_yaml = textwrap.dedent(
             """
@@ -914,8 +1081,60 @@ class WorkRequestCreateViewTests(TestCase):
             response.content.decode(),
         )
 
+    def test_create_work_request_invalid_task_data(self):
+        """Test form invalid due to some_method raising a ValidationError."""
+        self.client.force_login(self.user)
+        workspace = Workspace.objects.earliest("id")
+        name = "sbuild"
+        source_artifact, _ = self.playground.create_artifact()
 
-class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
+        task_data_yaml = textwrap.dedent(
+            """
+            build_components:
+            - any
+            - all
+            host_architecture: amd64
+            input:
+                source_artifact: 536
+            environment: does-not-exist/match:codename=trixie:variant=sbuild
+            """
+        )
+
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        response = self.client.post(
+            reverse("work_requests:create"),
+            {
+                "workspace": workspace.id,
+                "task_name": name,
+                "task_data": task_data_yaml,
+            },
+        )
+
+        # The work request is not created
+        self.assertEqual(WorkRequest.objects.count(), 0)
+
+        # The form displays the error on the task_data field
+        self.assertContains(response, "Invalid task data")
+
+        # Get the error message
+        try:
+            work_request = WorkRequest.objects.create(
+                task_name=name,
+                workspace=workspace,
+                task_data=yaml.safe_load(task_data_yaml),
+                created_by=self.user,
+            )
+            work_request.get_task().compute_dynamic_data(
+                TaskDatabase(work_request)
+            )
+        except Exception as exc:
+            error_message = f"Invalid task data: {exc}"
+
+        self.assertFormError(response, "form", "task_data", error_message)
+
+
+class WorkRequestRetryViewTests(TestCase):
     """Tests for WorkRequestRetryView."""
 
     user: ClassVar[User]
@@ -927,7 +1146,7 @@ class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.user = cls.get_test_user()
-        cls.workspace = Workspace.objects.first()
+        cls.workspace = Workspace.objects.earliest("id")
         cls.work_request = cls.create_work_request(
             workspace=cls.workspace,
             task_name="noop",
@@ -1017,3 +1236,236 @@ class WorkRequestRetryViewTests(TestHelpersMixin, TestCase):
                 kwargs={"pk": new_wr.pk},
             ),
         )
+
+
+class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
+    """Tests for WorkRequestUnblockView."""
+
+    user: ClassVar[User]
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize class data."""
+        super().setUpTestData()
+        cls.user = cls.get_test_user()
+        template = cls.create_workflow_template("test", "noop")
+        cls.workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=cls.user,
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        cls.work_request = WorkRequest.objects.create_synchronization_point(
+            parent=cls.workflow,
+            step="test",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        cls.work_request.save()
+
+    def test_not_logged_in(self) -> None:
+        """A non-authenticated request cannot review a blocked work request."""
+        for method in ("get", "post"):
+            with self.subTest(method):
+                response = getattr(self.client, method)(
+                    reverse(
+                        "work_requests:unblock",
+                        kwargs={"pk": self.work_request.pk},
+                    )
+                )
+
+                self.assertContains(
+                    response,
+                    "You need to be authenticated to review a blocked Work "
+                    "Request",
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    html=True,
+                )
+
+    def test_without_permission(self) -> None:
+        """A special permission is required."""
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            )
+        )
+
+        self.assertContains(
+            response,
+            "You need to be authenticated to review a blocked Work Request",
+            status_code=status.HTTP_403_FORBIDDEN,
+            html=True,
+        )
+
+    def test_does_not_exist(self) -> None:
+        """Try unblocking a nonexistent work request."""
+        pk = self.work_request.pk
+        self.work_request.delete()
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse("work_requests:unblock", kwargs={"pk": pk}),
+            {"action": "Accept"},
+        )
+
+        self.assertContains(
+            response,
+            f"Work request {pk} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
+    def test_invalid_form(self) -> None:
+        """The view returns 400 if the form is invalid."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "\0"},
+        )
+
+        self.assertContains(
+            response,
+            str(ProhibitNullCharactersValidator.message),
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def test_invalid_action(self) -> None:
+        """The view returns 400 if the action parameter is invalid."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Nonsense"},
+        )
+
+        self.assertContains(
+            response,
+            "Invalid action parameter: 'Nonsense'",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_cannot_unblock(self) -> None:
+        """The view returns 400 if the work request cannot be unblocked."""
+        self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
+        self.work_request.save()
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Accept"},
+        )
+
+        self.assertContains(
+            response,
+            f"Cannot unblock: Work request {self.work_request.pk} cannot be "
+            f"manually unblocked",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            html=True,
+        )
+
+    def test_accept(self) -> None:
+        """Accept a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"action": "Accept"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertIsNone(manual_unblock.log[0].notes)
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+
+    def test_reject(self) -> None:
+        """Reject a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "Go away", "action": "Reject"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+
+    def test_record_notes_only(self) -> None:
+        """Record notes on a blocked work request."""
+        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse(
+                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
+            ),
+            {"notes": "Not sure", "action": "Record notes only"},
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "work_requests:detail", kwargs={"pk": self.work_request.pk}
+            ),
+        )
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.BLOCKED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Not sure")
+        self.assertIsNone(manual_unblock.log[0].action)

@@ -12,7 +12,7 @@
 from django.test import TestCase
 
 from debusine.db.models import Token, Worker
-from debusine.server.management.commands.tests import call_command
+from debusine.django.management.tests import call_command
 
 
 class ListWorkersCommandTests(TestCase):

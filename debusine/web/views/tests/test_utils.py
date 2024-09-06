@@ -8,9 +8,11 @@
 # contained in the LICENSE file.
 
 """Tests for the view tests utilities."""
-
 from django.test import TestCase
 from django.urls import reverse
+
+import lxml
+import lxml.objectify
 
 from rest_framework import status
 
@@ -57,3 +59,21 @@ class TestUtils(ViewTestMixin, TestCase):
             AssertionError, r"page has no collection list table"
         ):
             self.collection_list_table_rows(tree)
+
+    def test_assert_html_contents_equivalent(self):
+        """Test that assertHTMLContentsEquivalent works as expected."""
+        node = lxml.objectify.fromstring(
+            '<span> some  na\n\n (<abbr title="Ext">E</abbr>)\n\n</span>\n     '
+        )
+
+        self.assertHTMLContentsEquivalent(
+            node, '<span>some    na (<abbr title="Ext">E</abbr>)</span>'
+        )
+
+        with self.assertRaises(AssertionError):
+            self.assertHTMLContentsEquivalent(node, "<span>Sample</span>")
+
+        with self.assertRaises(AssertionError):
+            self.assertHTMLContentsEquivalent(
+                node, '<span>so me    na (<abbr title="Ext">E</abbr>)</span>'
+            )

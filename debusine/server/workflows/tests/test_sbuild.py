@@ -12,12 +12,18 @@ from typing import Any
 
 from django.test import TestCase
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
+from debusine.server.workflows.models import SbuildWorkflowDynamicData
 from debusine.tasks.models import BackendType, TaskTypes
+from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
@@ -36,14 +42,15 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_orchestrator(self):
         """Test instantiating a SbuildWorkflow."""
-        wr = WorkRequest(
-            task_data={
-                "input": {
-                    "source_artifact": 42,
-                },
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all", "amd64"],
+        task_data = {
+            "input": {
+                "source_artifact": 42,
             },
+            "target_distribution": "debian:bookworm",
+            "architectures": ["all", "amd64"],
+        }
+        wr = WorkRequest(
+            task_data=task_data,
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
@@ -51,6 +58,71 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
+        self.assertIsNone(w.data.binnmu)
+
+        task_data["binnmu"] = {
+            "changelog": "Rebuild for 64bit time_t",
+            "suffix": "+b1",
+        }
+        wr = WorkRequest(
+            task_data=task_data,
+            workspace=default_workspace(),
+        )
+        w = SbuildWorkflow(wr)
+        self.assertEqual(w.data.binnmu.suffix, "+b1")
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data receives relevant artifact/collection IDs."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.source_artifact
+                (42, None): 42,
+                # build_logs_collection
+                ("debian", CollectionCategory.PACKAGE_BUILD_LOGS): 1,
+            }
+        )
+        wr = WorkRequest(
+            task_data={
+                "input": {"source_artifact": 42},
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all"],
+                "build_logs_collection": "debian",
+            },
+            workspace=default_workspace(),
+        )
+        o = SbuildWorkflow(wr)
+
+        self.assertEqual(
+            o.compute_dynamic_data(task_db),
+            SbuildWorkflowDynamicData(
+                input_source_artifact_id=42, build_logs_collection_id=1
+            ),
+        )
+
+    def test_compute_dynamic_data_no_build_logs_collection(self) -> None:
+        """`compute_dynamic_data` tolerates an unset build_logs_collection."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.source_artifact
+                (42, None): 42,
+            }
+        )
+        wr = WorkRequest(
+            task_data={
+                "input": {"source_artifact": 42},
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all"],
+            },
+            workspace=default_workspace(),
+        )
+        o = SbuildWorkflow(wr)
+
+        self.assertEqual(
+            o.compute_dynamic_data(task_db),
+            SbuildWorkflowDynamicData(
+                input_source_artifact_id=42, build_logs_collection_id=None
+            ),
+        )
 
     def test_validate_input(self):
         """Test that validate_input passes a valid case."""
@@ -224,6 +296,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
+            self.assertEqual(child.event_reactions_json, {})
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -335,6 +408,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
+            self.assertEqual(child.event_reactions_json, {})
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -349,6 +423,112 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         orchestrator.populate()
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
+
+    def test_create_work_request_retain_build_logs(self) -> None:
+        """Test retaining build logs in a collection."""
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+        environments.manager.add_artifact(
+            tarball, user=self.get_test_user(), variables={"backend": "unshare"}
+        )
+        build_logs = self.playground.create_collection(
+            name="debian", category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+
+        # Create a source package
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+        )
+
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {"source_artifact": source.pk},
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "build_logs_collection": "debian",
+            },
+            created_by=self.get_test_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(schedule(), [wr])
+
+        child = WorkRequest.objects.get(parent=wr)
+        self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(child.task_type, TaskTypes.WORKER)
+        self.assertEqual(child.task_name, "sbuild")
+        self.assertEqual(
+            child.task_data,
+            {
+                "input": {
+                    "extra_binary_artifacts": [],
+                    "source_artifact": source.pk,
+                },
+                "host_architecture": "amd64",
+                "distribution": None,
+                "build_components": ["any"],
+                "binnmu": None,
+                "backend": "unshare",
+                "environment": (
+                    "debian/match:format=tarball:codename=bookworm"
+                    ":architecture=amd64:backend=unshare"
+                ),
+            },
+        )
+        self.assert_work_request_event_reactions(
+            child,
+            on_creation=[
+                {
+                    "action": "update-collection-with-data",
+                    "collection": build_logs.id,
+                    "category": BareDataCategory.PACKAGE_BUILD_LOG,
+                    "name_template": None,
+                    "data": {
+                        "work_request_id": child.id,
+                        "vendor": "debian",
+                        "codename": "bookworm",
+                        "architecture": "amd64",
+                        "srcpkg_name": "hello",
+                        "srcpkg_version": "1.0",
+                    },
+                }
+            ],
+            on_unblock=[],
+            on_success=[
+                {
+                    "action": "update-collection-with-artifacts",
+                    "collection": build_logs.id,
+                    "name_template": None,
+                    "variables": {
+                        "work_request_id": child.id,
+                        "vendor": "debian",
+                        "codename": "bookworm",
+                        "architecture": "amd64",
+                        "srcpkg_name": "hello",
+                        "srcpkg_version": "1.0",
+                    },
+                    "artifact_filters": {
+                        "category": ArtifactCategory.PACKAGE_BUILD_LOG
+                    },
+                }
+            ],
+            on_failure=[],
+        )
+        self.assertQuerysetEqual(child.dependencies.all(), [])
+        self.assertEqual(
+            child.workflow_data_json,
+            {"display_name": "Build amd64", "step": "build-amd64"},
+        )
 
     def test_source_package_error_handling(self):
         """Test source_package error handling."""
@@ -439,3 +619,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "target_distribution must be in vendor:codename format",
         ):
             orchestrator.validate_input()
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        wr = WorkRequest(
+            task_data={
+                "input": {
+                    "source_artifact": 42,
+                },
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64"],
+            },
+            workspace=default_workspace(),
+        )
+        w = SbuildWorkflow(wr)
+        self.assertEqual(w.get_label(), "build a package")

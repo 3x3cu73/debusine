@@ -16,7 +16,7 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.models import CheckConstraint, Q
 from django.test import TestCase
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models import Collection, CollectionItem, User
 from debusine.test import TestHelpersMixin
@@ -26,7 +26,7 @@ from debusine.utils import NotSupportedError
 class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
     """Tests for JsonDataUniqueConstraint class."""
 
-    def test_eq_true(self):
+    def test_eq_true(self) -> None:
         """Test equality for equal JsonDataUniqueConstraint."""
         self.assertEqual(
             JsonDataUniqueConstraint(
@@ -43,7 +43,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
             ),
         )
 
-    def test_eq_false(self):
+    def test_eq_false(self) -> None:
         """Test equality for not-equal JsonDataUniqueConstraint."""
         self.assertNotEqual(
             JsonDataUniqueConstraint(
@@ -132,7 +132,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         self.assertEqual(args, ())
         self.assertEqual(kwargs, expected_kwargs)
 
-    def test_deconstruction(self):
+    def test_deconstruction(self) -> None:
         """Test deconstruction."""
         fields = ["foo", "bar"]
         name = "unique_fields"
@@ -150,7 +150,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assert_constraint_deconstruction(constraint, expected_kwargs)
 
-    def test_deconstruction_no_condition_no_nulls_distinct(self):
+    def test_deconstruction_no_condition_no_nulls_distinct(self) -> None:
         """Test deconstruction without condition and without nulls distinct."""
         fields = ["foo", "bar"]
         name = "unique_fields"
@@ -165,7 +165,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assert_constraint_deconstruction(constraint, expected_kwargs)
 
-    def test_database_constraint(self):
+    def test_database_constraint(self) -> None:
         """
         Test cannot create two objects with duplicated data.
 
@@ -184,7 +184,12 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
             username="John", email="john@example.com"
         )
 
-        collection = Collection.objects.create(
+        collection_test = Collection.objects.create(
+            name="test",
+            category=CollectionCategory.TEST,
+            workspace=self.workspace,
+        )
+        collection_environments = Collection.objects.create(
             name="debian",
             category=CollectionCategory.ENVIRONMENTS,
             workspace=self.workspace,
@@ -193,33 +198,51 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         item_kwargs = {
             "child_type": CollectionItem.Types.ARTIFACT,
             "artifact": self.artifact,
-            "parent_collection": collection,
             "created_by_user": self.user,
-            "data": {"codename": "bookworm", "architecture": "amd64"},
         }
 
         # Allowed by the condition: category does not have any unique constraint
         CollectionItem.objects.create(
-            **item_kwargs, name="name1", category="testing"
+            **item_kwargs,
+            name="name1",
+            category=ArtifactCategory.TEST,
+            parent_collection=collection_test,
         )
         CollectionItem.objects.create(
-            **item_kwargs, name="name2", category="testing"
+            **item_kwargs,
+            name="name2",
+            category=ArtifactCategory.TEST,
+            parent_collection=collection_test,
+        )
+
+        CollectionItem.objects.create(
+            **item_kwargs,
+            name="name3",
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            parent_collection=collection_environments,
+            data={"codename": "bookworm", "architecture": "amd64"},
+        )
+
+        # Having both a tarball and an image with the same properties is
+        # allowed
+        CollectionItem.objects.create(
+            **item_kwargs,
+            name="name5",
+            category=ArtifactCategory.SYSTEM_IMAGE,
+            parent_collection=collection_environments,
+            data={"codename": "bookworm", "architecture": "amd64"},
         )
 
         # Not allowed: the category debian:environments does not allow
         # duplicated codename and architecture in the same collection
-        CollectionItem.objects.create(
-            **item_kwargs,
-            name="name3",
-            category=CollectionCategory.ENVIRONMENTS,
-        )
-
         msg_contents = "db_collectionitem_unique_debian_environments"
         with self.assertRaisesRegex(IntegrityError, msg_contents):
             CollectionItem.objects.create(
                 **item_kwargs,
                 name="name4",
-                category=CollectionCategory.ENVIRONMENTS,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                parent_collection=collection_environments,
+                data={"codename": "bookworm", "architecture": "amd64"},
             )
 
     @staticmethod
@@ -240,7 +263,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         return str(sql)
 
-    def test_create_sql(self):
+    def test_create_sql(self) -> None:
         """
         Test create_sql method.
 
@@ -262,7 +285,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_nulls_distinct_false(self):
+    def test_create_sql_nulls_distinct_false(self) -> None:
         """Test create_sql add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -278,7 +301,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_nulls_distinct_true(self):
+    def test_create_sql_nulls_distinct_true(self) -> None:
         """Test create_sql does not add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -295,7 +318,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_distinct_none(self):
+    def test_create_sql_distinct_none(self) -> None:
         """Test create_sql does not add COALESCE."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
@@ -312,7 +335,9 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual_sql, expected_sql)
 
-    def test_create_sql_raise_not_supported_distinct_false_null_field(self):
+    def test_create_sql_raise_not_supported_distinct_false_null_field(
+        self,
+    ) -> None:
         """Test create_sql raise NotImplementedError."""
         self.assertTrue(CollectionItem.removed_at.field.null)
 
@@ -330,7 +355,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(NotSupportedError, msg):
             self.run_create_sql(constraint, table_name="table")
 
-    def test_remove_sql(self):
+    def test_remove_sql(self) -> None:
         """Test remove_sql drop the constraint index."""
         name = "index_name"
         constraint = JsonDataUniqueConstraint(

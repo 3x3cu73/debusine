@@ -21,14 +21,14 @@ from debusine.utils import NotSupportedError
 class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
     """Fake file backend to test methods in FileBackendInterface."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize object."""
         super().__init__()
 
         self.db_store = FileStore.objects.create(
             name="Fake", backend="Fake", configuration={}
         )
-        self.remove_file_calls = []
+        self.remove_file_calls: list[File] = []
 
     def add_file(self, local_path, fileobj: File | None = None) -> File:
         """Add file in the store."""
@@ -39,15 +39,15 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
 
         return fileobj
 
-    def get_local_path(self, fileobj):  # noqa: U100
+    def get_local_path(self, fileobj: File) -> None:  # noqa: U100
         """Return local path of fileobj."""
         return None
 
-    def get_url(self, fileobj):  # noqa: U100
+    def get_url(self, fileobj: File) -> None:  # noqa: U100
         """Return URL of fileobj."""
         return None
 
-    def _remove_file(self, fileobj: File):
+    def _remove_file(self, fileobj: File) -> None:
         # Ensure that the file is NOT in the DB before remove_file is called
         # The FileBackendInterface.remove_file should have removed it from the
         # DB before deleting the file from disk
@@ -65,11 +65,11 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
 class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
     """Tests for code of FileBackendInterface."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize file backend to be tested."""
         self.file_backend = FakeFileBackend()
 
-    def test_remove_file_not_in_file_backend(self):
+    def test_remove_file_not_in_file_backend(self) -> None:
         """
         remove_file() call _remove_file.
 
@@ -78,13 +78,13 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
         orphaned files in disk (not referenced by the DB) but must not have
         files in DB that don't exist in disk.
         """
-        fileobj = File.objects.create(hash_digest=b"test", size=15)
+        fileobj = self.create_file()
 
         self.file_backend.remove_file(fileobj)
 
         self.assertEqual(self.file_backend.remove_file_calls, [fileobj])
 
-    def test_remove_file_in_file_backend(self):
+    def test_remove_file_in_file_backend(self) -> None:
         """remove_file() call _remove_file, delete file from FileInStore()."""
         fileobj = self.create_file_in_backend(self.file_backend)
 
@@ -102,7 +102,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_get_stream_non_local(self):
+    def test_get_stream_non_local(self) -> None:
         """get_stream() without local URL: RuntimeError."""
         file = File()
 

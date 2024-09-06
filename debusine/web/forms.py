@@ -289,6 +289,16 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         fields = ["workspace", "task_name", "task_data"]
 
 
+class WorkRequestUnblockForm(BootstrapMixin, Form):
+    """Form for reviewing a work request awaiting manual approval."""
+
+    # Django defaults to 10 rows, which is a bit much.  Just make it clear
+    # that we accept multi-line input.
+    notes = CharField(
+        required=False, empty_value=None, widget=Textarea(attrs={"rows": 3})
+    )
+
+
 class MultipleFileInput(ClearableFileInput):
     """ClearableFileInput allowing to select multiple files."""
 
@@ -428,6 +438,12 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
                 self.add_error(field_name, error["msg"])
 
         return cleaned_data
+
+    def cleanup(self):
+        """Clean up resources."""
+        if self._temporary_directory is not None:  # pragma: no cover
+            self._temporary_directory.cleanup()
+            self._temporary_directory = None
 
     class Meta:
         model = Artifact

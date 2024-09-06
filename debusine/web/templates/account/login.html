@@ -50,5 +50,6 @@
     <p>
         <input class="btn btn-primary btn-sm" type="submit" value="Login">
     </p>
+    {% if next != logout_path %}<input type="hidden" name="next" value="{{ next }}" />{% endif %}
 </form>
 {% endblock %}

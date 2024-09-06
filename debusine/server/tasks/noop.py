@@ -11,9 +11,10 @@
 
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import ServerNoopData
+from debusine.tasks.models import BaseDynamicTaskData
 
 
-class ServerNoop(BaseServerTask[ServerNoopData]):
+class ServerNoop(BaseServerTask[ServerNoopData, BaseDynamicTaskData]):
     """Task that runs on server-side Celery workers and returns a boolean."""
 
     TASK_VERSION = 1
@@ -23,3 +24,7 @@ class ServerNoop(BaseServerTask[ServerNoopData]):
         if self.data.exception:
             raise RuntimeError("Client requested an exception")
         return self.data.result
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "noop"

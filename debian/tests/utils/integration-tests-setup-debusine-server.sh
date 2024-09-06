@@ -21,9 +21,6 @@ fi
 sudo -u postgres createuser debusine-server || true
 sudo -u postgres createdb --owner debusine-server debusine || true
 
-# Execute migration
-sudo -u debusine-server debusine-admin migrate
-
 # Set up nginx
 sed "s/server_name .*;/server_name $(hostname -f);/" \
 	/usr/share/doc/debusine-server/examples/nginx-vhost.conf \

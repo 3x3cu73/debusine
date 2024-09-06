@@ -8,8 +8,6 @@
 # contained in the LICENSE file.
 
 """Views for the server application: base infrastructure."""
-
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
@@ -25,6 +23,7 @@ from rest_framework.exceptions import (
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
+    GenericAPIView,
     ListAPIView,
     RetrieveAPIView,
     UpdateAPIView,
@@ -39,6 +38,7 @@ from debusine.db.models import (
 if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
     DestroyAPIViewBase = DestroyAPIView
+    GenericAPIViewBase = GenericAPIView
     ListAPIViewBase = ListAPIView
     RetrieveAPIViewBase = RetrieveAPIView
     UpdateAPIViewBase = UpdateAPIView
@@ -52,6 +52,10 @@ else:
     class _DestroyAPIViewBase:
         def __class_getitem__(*args):
             return DestroyAPIView
+
+    class _GenericAPIViewBase:
+        def __class_getitem__(*args):
+            return GenericAPIView
 
     class _ListAPIViewBase:
         def __class_getitem__(*args):
@@ -67,6 +71,7 @@ else:
 
     CreateAPIViewBase = _CreateAPIViewBase
     DestroyAPIViewBase = _DestroyAPIViewBase
+    GenericAPIViewBase = _GenericAPIViewBase
     ListAPIViewBase = _ListAPIViewBase
     RetrieveAPIViewBase = _RetrieveAPIViewBase
     UpdateAPIViewBase = _UpdateAPIViewBase
@@ -110,27 +115,13 @@ class ProblemResponse(JsonResponse):
 class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
-    @lru_cache(1)
-    def token(self, request) -> Token | None:
-        """Return the token or None (if no token header or not found in DB)."""
-        token_key = request.headers.get('token')
-
-        if token_key is None:
-            return None
-
-        token = Token.objects.get_token_or_none(token_key=token_key)
-
-        return token
-
     @staticmethod
     def _enabled_token(token: Token | None) -> bool:
         return token is not None and token.enabled
 
     def has_permission(self, request, view):  # noqa: U100
         """Return True if the request is authenticated with a Token."""
-        token = self.token(request)
-
-        return self._enabled_token(token)
+        return self._enabled_token(request.token)
 
 
 class IsTokenUserAuthenticated(IsTokenAuthenticated):
@@ -138,9 +129,10 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
 
     def has_permission(self, request, view):  # noqa: U100
         """Return True if valid token has a User assigned."""
-        token = self.token(request)
-
-        return self._enabled_token(token) and token.user is not None
+        return (
+            self._enabled_token(request.token)
+            and request.token.user is not None
+        )
 
 
 class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
@@ -153,7 +145,7 @@ class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
 
     def has_permission(self, request, view):
         """Return True if the user has the right permissions."""
-        token = IsTokenUserAuthenticated().token(request)
+        token = request.token
         if not token or not token.user:
             return False
 
@@ -180,18 +172,18 @@ class IsUserAuthenticated(BasePermission):
 class IsWorkerAuthenticated(IsTokenAuthenticated):
     """Allow access to requests with a token assigned to a worker."""
 
-    def has_permission(self, request, view):
+    def has_permission(self, request, view):  # noqa: U100
         """
         Return True if the request is an authenticated worker.
 
         The Token must exist in the database and have a Worker.
         """
-        if super().has_permission(request, view) is False:
+        if not super().has_permission(request, view):
             # No token authenticated: no Worker Authenticated
             return False
 
-        if not hasattr(self.token(request), 'worker'):
-            # The Token doesn't have a worker associated
+        if not hasattr(request.token, "worker"):
+            # request.token is None; or it's a Token without a "worker"
             return False
 
         return True
@@ -229,7 +221,7 @@ class ValidatePermissionsMixin:
         """
         for permission_class in self.permission_classes:
             permission = permission_class()
-            if not permission.has_permission(self.request, None):
+            if not permission.has_permission(self.request, self):
                 message = getattr(self, "permission_denied_message", None)
                 raise PermissionDenied(message)
 

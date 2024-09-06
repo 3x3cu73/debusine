@@ -88,7 +88,7 @@ class WorkerStaticMetadataEditor:
             raise SystemExit(3)
 
         if contents is None:
-            # Empty YAML is normalised to an empty dictionary
+            # Empty YAML is normalized to an empty dictionary
             contents = {}
         elif not isinstance(contents, dict):
             self._stderr.write('Worker metadata must be a dictionary or empty')

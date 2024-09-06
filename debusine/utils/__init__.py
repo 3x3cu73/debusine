@@ -15,11 +15,14 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 from types import GenericAlias
-from typing import Any, get_args, get_origin
+from typing import Any, TYPE_CHECKING, Union, get_args, get_origin
 
 from debian import deb822
 
 from requests.structures import CaseInsensitiveDict
+
+if TYPE_CHECKING:
+    from django.http.request import HttpHeaders
 
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
 
@@ -40,7 +43,7 @@ def _error_message_invalid_header(header_name, header_value):
 
 
 def parse_range_header(
-    headers: CaseInsensitiveDict[str],
+    headers: Union[CaseInsensitiveDict[str], "HttpHeaders"],
 ) -> dict[str, int] | None:
     """Parse headers["Range"]. Return dictionary with information."""
     header_name = "Range"

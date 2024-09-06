@@ -12,7 +12,6 @@
 import hashlib
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import is_password_usable
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
@@ -21,7 +20,11 @@ from django.db.migrations.state import StateApps
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
@@ -29,7 +32,10 @@ from debusine.db.models import (
     default_file_store,
     default_workspace,
 )
-from debusine.db.models.collections import _CollectionRetainsArtifacts
+from debusine.db.models.collections import (
+    _CollectionItemTypes,
+    _CollectionRetainsArtifacts,
+)
 from debusine.tasks.models import TaskTypes, WorkerType
 
 
@@ -72,7 +78,7 @@ class MigrationTests(TestCase):
                 email="usertest@example.org",
             )
 
-    def test_default_store_created(self):
+    def test_default_store_created(self) -> None:
         """Assert Default FileStore has been created."""
         default_file_store = FileStore.default()
 
@@ -82,12 +88,12 @@ class MigrationTests(TestCase):
 
         self.assertEqual(default_file_store.configuration, {})
 
-    def test_system_workspace_created(self):
+    def test_system_workspace_created(self) -> None:
         """Assert System Workspace has been created."""
         workspace = default_workspace()
         self.assertEqual(workspace.default_file_store, default_file_store())
 
-    def test_artifact_underscore_names(self):
+    def test_artifact_underscore_names(self) -> None:
         """Artifacts have their data migrated to new names."""
         migrate_from = [("db", "0013_expiration_delay")]
         migrate_to = [("db", "0014_artifact_underscore_names")]
@@ -271,7 +277,7 @@ class MigrationTests(TestCase):
             old_work_requests,
         )
 
-    def test_autopkgtest_work_request_architecture_rename(self):
+    def test_autopkgtest_work_request_architecture_rename(self) -> None:
         """Work requests for autopkgtest rename their architecture field."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0018_workrequest_worker_blank",
@@ -286,7 +292,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_hash_added(self):
+    def test_hash_added(self) -> None:
         """Assert token hash has been added."""
         migrate_from = [
             (
@@ -325,7 +331,7 @@ class MigrationTests(TestCase):
         self.assertIsNotNone(new_token)
         self.assertEqual(new_token.hash, _generate_hash(old_token.key))
 
-    def test_hash_migration_irreversible(self):
+    def test_hash_migration_irreversible(self) -> None:
         """Assert token hash migration is irreversible if there are tokens."""
         migrate_from = [('db', '0025_token_hash_final')]
         migrate_to = [('db', '0023_token_hash_initial')]
@@ -344,7 +350,7 @@ class MigrationTests(TestCase):
             executor.loader.build_graph()
             executor.migrate(migrate_to)
 
-    def test_autopkgtest_work_request_environment_rename(self):
+    def test_autopkgtest_work_request_environment_rename(self) -> None:
         """Work requests for autopkgtest rename their environment field."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0034_workrequest_pydantic",
@@ -362,7 +368,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_fix_task_type(self):
+    def test_fix_task_type(self) -> None:
         """Work requests have their task_type fixed."""
         migrate_from = [("db", "0035_autopkgtest_extra_environment")]
         migrate_to = [("db", "0036_workrequest_fix_task_type")]
@@ -415,7 +421,7 @@ class MigrationTests(TestCase):
             ["worker", "server", "internal", "workflow"],
         )
 
-    def test_environment_id_rename(self):
+    def test_environment_id_rename(self) -> None:
         """Work requests rename their environment_id field."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0038_alter_workrequest_parent",
@@ -436,7 +442,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_blhc_artifact_id_rename(self):
+    def test_blhc_artifact_id_rename(self) -> None:
         """Work requests for blhc rename their artifact_id field."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0039_rename_environment_id",
@@ -455,7 +461,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_piuparts_binary_artifacts_ids_rename(self):
+    def test_piuparts_binary_artifacts_ids_rename(self) -> None:
         """Work requests for piuparts rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0040_blhc_lookup",
@@ -474,7 +480,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_piuparts_base_tgz_id_rename(self):
+    def test_piuparts_base_tgz_id_rename(self) -> None:
         """Work requests for piuparts rename base_tgz_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0040_blhc_lookup",
@@ -491,7 +497,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_create_system_user(self):
+    def test_create_system_user(self) -> None:
         """A system user is created."""
         migrate_from = [("db", "0042_user_is_system")]
         migrate_to = [("db", "0043_create_system_user")]
@@ -526,7 +532,8 @@ class MigrationTests(TestCase):
             .exists()
         )
 
-    def test_autopkgtest_source_artifact_id_rename(self):
+    def test_autopkgtest_source_artifact_id_rename(self) -> None:
+        """Work requests for autopkgtest rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -544,7 +551,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_autopkgtest_binary_artifacts_ids_rename(self):
+    def test_autopkgtest_binary_artifacts_ids_rename(self) -> None:
+        """Work requests for autopkgtest rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -562,7 +570,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_autopkgtest_context_artifacts_ids_rename(self):
+    def test_autopkgtest_context_artifacts_ids_rename(self) -> None:
+        """Work requests for autopkgtest rename context_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0044_collection_add_retains_artifacts",
             migrate_to="0045_autopkgtest_lookup",
@@ -580,7 +589,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_lintian_source_artifact_id_rename(self):
+    def test_lintian_source_artifact_id_rename(self) -> None:
+        """Work requests for lintian rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
@@ -598,7 +608,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_lintian_binary_artifacts_ids_rename(self):
+    def test_lintian_binary_artifacts_ids_rename(self) -> None:
+        """Work requests for lintian rename binary_artifacts_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0045_autopkgtest_lookup",
             migrate_to="0046_lintian_lookup",
@@ -616,7 +627,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_sbuild_source_artifact_id_rename(self):
+    def test_sbuild_source_artifact_id_rename(self) -> None:
+        """Work requests for sbuild rename source_artifact_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
@@ -634,7 +646,8 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_sbuild_extra_binary_artifacts_ids_rename(self):
+    def test_sbuild_extra_binary_artifacts_ids_rename(self) -> None:
+        """Work requests for sbuild rename extra_binary_artifact_ids."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0046_lintian_lookup",
             migrate_to="0047_sbuild_lookup",
@@ -652,7 +665,10 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_updatesuitelintiancollection_base_collection_id_rename(self):
+    def test_updatesuitelintiancollection_base_collection_id_rename(
+        self,
+    ) -> None:
+        """Work Requests for USLC rename base_collection_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
@@ -668,7 +684,10 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_updatesuitelintiancollection_derived_collection_id_rename(self):
+    def test_updatesuitelintiancollection_derived_collection_id_rename(
+        self,
+    ) -> None:
+        """Work requests for USLC rename derived_collection_id."""
         self.assert_work_request_task_data_renamed(
             migrate_from="0048_alter_collection_retains_artifacts",
             migrate_to="0049_update_suite_lintian_collection_lookup",
@@ -684,7 +703,7 @@ class MigrationTests(TestCase):
             ],
         )
 
-    def test_collection_retains_artifacts_workflow(self):
+    def test_collection_retains_artifacts_workflow(self) -> None:
         """The Collection.{retains_artifacts,workflow} migration works."""
         migrate_from = [("db", "0049_update_suite_lintian_collection_lookup")]
         migrate_to = [("db", "0052_collection_workflow_final")]
@@ -767,7 +786,7 @@ class MigrationTests(TestCase):
             [True, False, False, False],
         )
 
-    def test_internalnoop_rename(self):
+    def test_internalnoop_rename(self) -> None:
         """`internalnoop` work requests are renamed to `servernoop`."""
         migrate_from = [("db", "0061_workrequest_supersedes")]
         migrate_to = [("db", "0062_rename_internalnoop")]
@@ -828,7 +847,7 @@ class MigrationTests(TestCase):
             old_work_requests,
         )
 
-    def test_worker_worker_type(self):
+    def test_worker_worker_type(self) -> None:
         """The Worker.internal to Worker.worker_type migration works."""
         migrate_from = [("db", "0062_rename_internalnoop")]
         migrate_to = [("db", "0065_worker_worker_type_final")]
@@ -844,15 +863,13 @@ class MigrationTests(TestCase):
 
         Worker = old_apps.get_model("db", "Worker")
         Token = old_apps.get_model("db", "Token")
-        external_workers = [
+        for i in range(2):
             Worker.objects.create(
                 name=f"worker-{i}",
                 token=Token.objects.create(hash=_generate_hash(str(i))),
                 registered_at=timezone.now(),
             )
-            for i in range(2)
-        ]
-        celery_worker = Worker.objects.create(
+        Worker.objects.create(
             name="celery", internal=True, registered_at=timezone.now()
         )
 
@@ -882,3 +899,69 @@ class MigrationTests(TestCase):
             ],
             [False, False, True],
         )
+
+    def test_collectionitem_parent_category(self) -> None:
+        """Populating `CollectionItem.parent_category` works."""
+        migrate_from = [("db", "0068_collection_workflow_onetoone")]
+        migrate_to = [("db", "0071_collectionitem_parent_category_final")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        collection_test = old_apps.get_model("db", "Collection").objects.create(
+            name="test", category=CollectionCategory.TEST, workspace=workspace
+        )
+        collection_environments = old_apps.get_model(
+            "db", "Collection"
+        ).objects.create(
+            name="test",
+            category=CollectionCategory.ENVIRONMENTS,
+            workspace=workspace,
+        )
+        for collection, name, data in (
+            (collection_test, "1", {}),
+            (collection_test, "2", {}),
+            (collection_environments, "3", {"codename": "bookworm"}),
+            (collection_environments, "4", {"codename": "trixie"}),
+        ):
+            old_apps.get_model("db", "CollectionItem").objects.create(
+                parent_collection=collection,
+                name=name,
+                child_type=_CollectionItemTypes.BARE,
+                category=BareDataCategory.TEST,
+                data=data,
+                created_by_user=self.get_test_user_for_apps(old_apps),
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        new_items = new_apps.get_model("db", "CollectionItem").objects.all()
+        self.assertEqual(len(new_items), 4)
+        for item in new_items:
+            self.assertEqual(
+                item.parent_category, item.parent_collection.category
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(
+            [("db", "0069_collectionitem_parent_category_initial")]
+        )
+        pre_data_migration_apps = executor.loader.project_state(migrate_to).apps
+
+        pre_data_migration_items = pre_data_migration_apps.get_model(
+            "db", "CollectionItem"
+        ).objects.all()
+        self.assertEqual(len(pre_data_migration_items), 4)
+        for item in pre_data_migration_items:
+            self.assertIsNone(item.parent_category)
+
+        executor.loader.build_graph()
+        # Just make sure that this doesn't raise an exception.
+        executor.migrate(migrate_from)

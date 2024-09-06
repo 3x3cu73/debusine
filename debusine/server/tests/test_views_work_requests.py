@@ -8,30 +8,29 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
-
 from base64 import b64encode
+from contextlib import contextmanager
 from datetime import datetime
 from datetime import timezone as tz
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TYPE_CHECKING
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.db.models import Max
 from django.http import HttpResponse
-from django.http.response import HttpResponseBase
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import urlencode
 
 from rest_framework import status
 
 from debusine.db.models import (
+    Artifact,
     DEFAULT_WORKSPACE_NAME,
-    FileStore,
     Token,
     WorkRequest,
     Worker,
-    Workspace,
 )
 from debusine.server.serializers import (
     WorkRequestSerializer,
@@ -39,19 +38,21 @@ from debusine.server.serializers import (
 from debusine.server.views.work_requests import (
     WorkRequestPagination,
 )
-from debusine.tasks.models import TaskTypes
-from debusine.test.django import JSONResponseProtocol, TestCase
+from debusine.server.workflows.models import WorkRequestManualUnblockAction
+from debusine.test.django import TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
 
     def check_response_for_work_request(
-        self, response: HttpResponse, work_request: WorkRequest
+        self, response: "_MonkeyPatchedWSGIResponse", work_request: WorkRequest
     ):
         """Ensure the json data corresponds to the supplied work request."""
-        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
@@ -74,11 +75,12 @@ class WorkRequestTestCase(TestCase):
                 'completed_at': _timestamp(work_request.completed_at),
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
-                'task_type': TaskTypes.WORKER,
+                'task_type': work_request.task_type,
                 'task_data': work_request.task_data,
                 'dynamic_task_data': None,
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
+                'workflow_data': work_request.workflow_data_json,
                 'event_reactions': work_request.event_reactions_json,
                 'status': work_request.status,
                 'result': work_request.result,
@@ -90,13 +92,12 @@ class WorkRequestTestCase(TestCase):
 
     def check_response_for_work_request_list(
         self,
-        response: HttpResponse,
+        response: "_MonkeyPatchedWSGIResponse",
         work_requests: list[WorkRequest],
         start: int = 0,
         page_size: int | None = None,
     ):
         """Ensure the json data corresponds to this list of work requests."""
-        assert isinstance(response, JSONResponseProtocol)
 
         def _timestamp(ts: datetime | None) -> str | None:
             if ts is None:
@@ -156,11 +157,12 @@ class WorkRequestTestCase(TestCase):
                         'completed_at': _timestamp(work_request.completed_at),
                         'duration': work_request.duration,
                         'worker': work_request.worker_id,
-                        'task_type': TaskTypes.WORKER,
+                        'task_type': work_request.task_type,
                         'task_data': work_request.task_data,
                         'dynamic_task_data': None,
                         'priority_base': work_request.priority_base,
                         'priority_adjustment': work_request.priority_adjustment,
+                        'workflow_data': work_request.workflow_data_json,
                         'event_reactions': work_request.event_reactions_json,
                         'status': work_request.status,
                         'result': work_request.result,
@@ -177,18 +179,32 @@ class WorkRequestTestCase(TestCase):
             },
         )
 
+    def assert_response_work_request_id_exists(self, response):
+        """Assert that there is a WorkRequest with id == response["id"]."""
+        work_request_id = response.json()["id"]
+        self.assertTrue(WorkRequest.objects.filter(id=work_request_id).exists())
+
 
 class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
+    artifact: Artifact
+
     def setUp(self):
         """Set up common data."""
+        super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
             "worker-01", self.create_token_enabled()
         )
 
         # This token would be used by a debusine client using the API
         self.token = self.create_token_enabled(with_user=True)
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.artifact, _ = cls.playground.create_artifact()
 
     def create_test_work_request(self):
         """Create a work request for testing."""
@@ -216,7 +232,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
         work_request_serialized: dict[str, Any],
         token: Token | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Post work_request to the endpoint api:work-requests."""
         if token is None:
             token = self.token
@@ -298,25 +314,35 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def verify_post_success(self, *, workspace_name: str | None):
+    def verify_post_success(
+        self,
+        *,
+        workspace_name: str | None = None,
+        input_artifact_id: int | None = None,
+    ):
         """Client POST a WorkRequest and verifies it gets created."""
         work_request_serialized = {
             'task_name': 'sbuild',
-            'task_data': {'foo': 'bar'},
+            'task_data': {
+                'input': {
+                    'source_artifact': input_artifact_id or self.artifact.id
+                },
+                'host_architecture': 'amd64',
+                'backend': 'schroot',
+                'distribution': 'bookworm',
+            },
         }
 
         if workspace_name is not None:
-            Workspace.objects.create(
-                name=workspace_name, default_file_store=FileStore.default()
-            )
-
             work_request_serialized['workspace'] = workspace_name
 
-        with self.captureOnCommitCallbacks(execute=True), mock.patch(
-            "debusine.server.scheduler.schedule_task.delay"
-        ) as mock_schedule_task_delay:
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            mock.patch(
+                "debusine.server.scheduler.schedule_task.delay"
+            ) as mock_schedule_task_delay,
+        ):
             response = self.post_work_requests(work_request_serialized)
-        assert isinstance(response, JSONResponseProtocol)
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
@@ -334,22 +360,30 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.json()["workspace"], expected_workspace_name)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assert_response_work_request_id_exists(response)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self):
         """Client POST a WorkRequest with a specific workspace."""
-        self.verify_post_success(workspace_name="Testing")
+        workspace = self.playground.create_workspace()
+        workspace.name = "Testing"
+        workspace.save()
+
+        artifact, _ = self.playground.create_artifact(workspace=workspace)
+        self.verify_post_success(
+            workspace_name=workspace.name, input_artifact_id=artifact.id
+        )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default(self):
         """Client POST a WorkRequest without specifying a workspace."""
-        self.verify_post_success(workspace_name=None)
+        self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default_superuser(self):
         """Client POST a WorkRequest without specifying a workspace."""
         self.token = self.create_superuser_token()
-        self.verify_post_success(workspace_name=None)
+        self.verify_post_success()
 
     def test_post_task_name_invalid(self):
         """Client POST a WorkRequest its task_name is invalid."""
@@ -357,7 +391,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -371,7 +406,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response,
@@ -385,11 +421,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         work_request_serialized = {
             'task_name': 'servernoop',
-            'task_data': {'foo': 'bar'},
+            'task_data': {},
         }
         response = self.post_work_requests(work_request_serialized, token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assert_response_work_request_id_exists(response)
 
     def test_post_work_request_too_many_fields(self):
         """Post request with too many fields: returns HTTP 400 and error."""
@@ -400,7 +437,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
         }
         response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Cannot deserialize work request")
+        with self.assert_work_request_count_unchanged():
+            self.assertResponseProblem(
+                response, "Cannot deserialize work request"
+            )
+
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
     def test_post_work_request_invalid_channel(self):
@@ -414,7 +455,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 ]
             },
         }
-        response = self.post_work_requests(work_request_serialized)
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
 
         self.assertResponseProblem(
             response, f"Non-existing channels: ['{channel}']"
@@ -426,9 +468,13 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_invalid": []},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Invalid event_reactions")
+        self.assertResponseProblem(response, "Cannot deserialize work request")
+        self.assertIn(
+            "Invalid event_reactions", str(response.json()["validation_errors"])
+        )
 
     def test_post_work_request_invalid_data(self):
         """Post request with an invalid data: returns HTTP 400 and error."""
@@ -436,9 +482,63 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "task_name": "sbuild",
             "event_reactions": {"on_failure": [{"channel": "my-changes"}]},
         }
-        response = self.post_work_requests(work_request_serialized)
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Invalid event_reactions")
+        self.assertResponseProblem(response, "Cannot deserialize work request")
+        self.assertIn(
+            "Invalid event_reactions", str(response.json()["validation_errors"])
+        )
+
+    def test_post_work_request_compute_dynamic_data_raise_exception(self):
+        """
+        Post request with data which compute_dynamic_data_raise exception.
+
+        Returns HTTP 400 and error.
+        """
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "task_data": {
+                "build_components": ["any", "all"],
+                "host_architecture": "amd64",
+                "input": {"source_artifact": 536},
+                "environment": "NON-EXISTING/match:codename=trixie",
+            },
+        }
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create work request: error computing dynamic data",
+            detail_pattern="^Task data: .*Error: .*",
+        )
+
+    def test_post_work_request_disallowed_action(self):
+        """Action other than send-notification: returns HTTP 400 and error."""
+        work_request_serialized = {
+            "task_name": "sbuild",
+            "event_reactions": {
+                "on_success": [
+                    {
+                        "action": "update-collection-with-artifacts",
+                        "collection": 1,
+                        "artifact_filters": {},
+                    }
+                ]
+            },
+        }
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(work_request_serialized)
+
+        self.assertResponseProblem(
+            response,
+            "Invalid event_reactions",
+            detail_pattern=(
+                "Action type 'update-collection-with-artifacts' is not "
+                "allowed here"
+            ),
+        )
 
     def test_list_work_request_empty(self):
         """Return an empty list if there are no work requests."""
@@ -653,6 +753,15 @@ class WorkRequestViewTests(WorkRequestTestCase):
             response, "Error", detail_pattern="Invalid fields: priority_base"
         )
 
+    @contextmanager
+    def assert_work_request_count_unchanged(self):
+        """Context manager to assert count of WorkRequests is unchanged."""
+        initial_count = WorkRequest.objects.count()
+        try:
+            yield
+        finally:
+            self.assertEqual(WorkRequest.objects.count(), initial_count)
+
 
 class WorkRequestRetryViewTests(TestCase):
     """Tests for WorkRequestRetryView class."""
@@ -672,7 +781,7 @@ class WorkRequestRetryViewTests(TestCase):
         self,
         work_request_id: int | None = None,
         token: Token | None = None,
-    ) -> HttpResponseBase:
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Post work_request to the endpoint api:work-requests."""
         return self.client.post(
             reverse(
@@ -742,3 +851,303 @@ class WorkRequestRetryViewTests(TestCase):
             response.json(),
             WorkRequestSerializer(self.work_request.superseded).data,
         )
+
+
+class WorkRequestUnblockViewTests(WorkRequestTestCase):
+    """Tests for :py:class:`WorkRequestUnblockView`."""
+
+    workflow: ClassVar[WorkRequest]
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        template = cls.create_workflow_template("test", "noop")
+        cls.workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=cls.get_test_user(),
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        cls.work_request = WorkRequest.objects.create_synchronization_point(
+            parent=cls.workflow,
+            step="test",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
+        cls.work_request.save()
+        # This token would be used by a debusine client using the API
+        cls.token = cls.create_token_enabled(with_user=True)
+
+    def post(
+        self,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        notes: str | None = None,
+        action: WorkRequestManualUnblockAction | None = None,
+    ) -> "_MonkeyPatchedWSGIResponse":
+        """Post work_request to the endpoint api:work-request-unblock."""
+        data: dict[str, str] = {}
+        if notes is not None:
+            data["notes"] = notes
+        if action is not None:
+            data["action"] = action
+        return self.client.post(
+            reverse(
+                'api:work-request-unblock',
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data=data,
+            HTTP_TOKEN=(token or self.token).key,
+            content_type="application/json",
+        )
+
+    def test_post_token_must_be_enabled(self) -> None:
+        """An enabled token is needed to unblock a WorkRequest."""
+        self.token.disable()
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_token_must_have_user_associated(self) -> None:
+        """The token must have a user for unblocking a WorkRequest."""
+        self.token.user = None
+        self.token.save()
+
+        response = self.post(token=self.token)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_without_permission(self) -> None:
+        """Unblocking work requests requires a special permission."""
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="You do not have permission to perform this action.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_neither_notes_nor_action(self) -> None:
+        """At least one of notes and action must be set."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        response = self.post(work_request_id=self.work_request.id)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="At least one of notes and action must be set",
+        )
+
+    def test_post_work_request_not_found(self) -> None:
+        """Return HTTP 404 if the WorkRequest id does not exist."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+
+        response = self.post(work_request_id=max_id + 1)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkRequest matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_not_manual(self) -> None:
+        """The work request must have the manual unblock strategy."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
+        self.work_request.save()
+
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        self.assertResponseProblem(
+            response,
+            f"Work request {self.work_request.id} cannot be manually unblocked",
+        )
+
+    def test_post_not_part_of_workflow(self) -> None:
+        """The work request must be part of a workflow."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        work_request = self.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.BLOCKED,
+            unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
+        )
+
+        response = self.post(work_request_id=work_request.id, notes="x")
+
+        self.assertResponseProblem(
+            response,
+            f"Work request {work_request.id} is not part of a workflow",
+        )
+
+    def test_post_not_blocked(self) -> None:
+        """The work request must currently be blocked."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+        self.work_request.status = WorkRequest.Statuses.PENDING
+        self.work_request.save()
+
+        response = self.post(work_request_id=self.work_request.id, notes="x")
+
+        self.assertResponseProblem(
+            response, f"Work request {self.work_request.id} cannot be unblocked"
+        )
+
+    def test_post_accept(self) -> None:
+        """Accept a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertIsNone(manual_unblock.log[0].notes)
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_reject(self) -> None:
+        """Reject a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            notes="Go away",
+            action=WorkRequestManualUnblockAction.REJECT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_record_notes_only(self) -> None:
+        """Record notes on a blocked work request."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id, notes="Not sure"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.BLOCKED)
+        assert self.work_request.workflow_data is not None
+        manual_unblock = self.work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 1)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[0].notes, "Not sure")
+        self.assertIsNone(manual_unblock.log[0].action)
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, self.work_request)
+
+    def test_post_reject_retry_accept(self) -> None:
+        """Reject a blocked work request, then retry it, then accept it."""
+        assert self.token.user is not None
+        self.add_user_permission(
+            self.token.user, WorkRequest, "change_workrequest"
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            notes="Go away",
+            action=WorkRequestManualUnblockAction.REJECT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        reject_timestamp = timezone.now()
+
+        self.work_request.refresh_from_db()
+        retried_work_request = self.work_request.retry()
+
+        response = self.post(
+            work_request_id=retried_work_request.id,
+            notes="OK then",
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        retried_work_request.refresh_from_db()
+        self.assertEqual(
+            retried_work_request.status, WorkRequest.Statuses.PENDING
+        )
+        assert retried_work_request.workflow_data is not None
+        manual_unblock = retried_work_request.workflow_data.manual_unblock
+        assert manual_unblock is not None
+        self.assertEqual(len(manual_unblock.log), 2)
+        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertLess(manual_unblock.log[0].timestamp, reject_timestamp)
+        self.assertEqual(manual_unblock.log[0].notes, "Go away")
+        self.assertEqual(
+            manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
+        )
+        self.assertEqual(manual_unblock.log[1].user_id, self.token.user.id)
+        self.assertGreater(manual_unblock.log[1].timestamp, reject_timestamp)
+        self.assertLess(manual_unblock.log[1].timestamp, timezone.now())
+        self.assertEqual(manual_unblock.log[1].notes, "OK then")
+        self.assertEqual(
+            manual_unblock.log[1].action, WorkRequestManualUnblockAction.ACCEPT
+        )
+        assert isinstance(response, HttpResponse)
+        self.check_response_for_work_request(response, retried_work_request)

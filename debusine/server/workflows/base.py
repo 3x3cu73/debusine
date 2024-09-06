@@ -17,20 +17,21 @@ from typing import Any, TYPE_CHECKING, TypeVar, cast
 
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
 
 if TYPE_CHECKING:
     from debusine.db.models import WorkRequest
 
 
-Model = TypeVar("Model", bound=BaseWorkflowData)
+WD = TypeVar("WD", bound=BaseWorkflowData)
+DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
 class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
 
 
-class Workflow(BaseServerTask[Model], metaclass=ABCMeta):
+class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
 
@@ -41,14 +42,17 @@ class Workflow(BaseServerTask[Model], metaclass=ABCMeta):
 
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
-        super().__init__(task_data=work_request.task_data)
+        super().__init__(
+            task_data=work_request.task_data,
+            dynamic_task_data=work_request.dynamic_task_data,
+        )
         self.set_work_request(work_request)
 
     @classmethod
-    def from_name(cls, name: str) -> type['Workflow[Any]']:
+    def from_name(cls, name: str) -> type['Workflow[Any, Any]']:
         """Instantiate a workflow by name."""
         res = super().class_from_name(TaskTypes.WORKFLOW, name)
-        return cast(type[Workflow[Any]], res)
+        return cast(type[Workflow[Any, Any]], res)
 
     @classmethod
     def validate_template_data(cls, data: dict[str, Any]) -> None:

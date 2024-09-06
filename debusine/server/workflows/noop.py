@@ -10,12 +10,17 @@
 
 from debusine.server.workflows.base import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks.models import BaseDynamicTaskData
 
 
-class NoopWorkflow(Workflow[BaseWorkflowData]):
+class NoopWorkflow(Workflow[BaseWorkflowData, BaseDynamicTaskData]):
     """Workflow that does nothing."""
 
     TASK_NAME = "noop"
 
     def populate(self) -> None:
         """Do nothing."""
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "noop"

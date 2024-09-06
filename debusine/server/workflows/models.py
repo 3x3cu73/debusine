@@ -9,6 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
+from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 try:
@@ -16,7 +18,14 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BackendType, BaseTaskData, SbuildInput
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    BaseTaskData,
+    LookupSingle,
+    SbuildBinNMU,
+    SbuildInput,
+)
 
 
 class BaseWorkflowData(BaseTaskData):
@@ -26,6 +35,30 @@ class BaseWorkflowData(BaseTaskData):
     Workflow data is encoded as JSON in the database, and it is modeled as a
     pydantic data structure in memory for both ease of access and validation.
     """
+
+
+class WorkRequestManualUnblockAction(StrEnum):
+    """An action taken on a review of a manual unblock request."""
+
+    ACCEPT = "accept"
+    REJECT = "reject"
+
+
+class WorkRequestManualUnblockLog(pydantic.BaseModel):
+    """A log entry for a review of a manual unblock request."""
+
+    user_id: int
+    timestamp: datetime
+    notes: str | None = None
+    action: WorkRequestManualUnblockAction | None = None
+
+
+class WorkRequestManualUnblockData(pydantic.BaseModel):
+    """Data for a manual unblock request."""
+
+    log: list[WorkRequestManualUnblockLog] = pydantic.Field(
+        default_factory=list
+    )
 
 
 class WorkRequestWorkflowData(pydantic.BaseModel):
@@ -52,6 +85,8 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
 
+    manual_unblock: WorkRequestManualUnblockData | None = None
+
 
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
@@ -65,6 +100,15 @@ class SbuildWorkflowData(BaseWorkflowData):
         unique_items=True,
     )
     environment_variant: str | None = None
+    binnmu: SbuildBinNMU | None = None
+    build_logs_collection: LookupSingle | None = None
+
+
+class SbuildWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Sbuild workflow."""
+
+    input_source_artifact_id: int
+    build_logs_collection_id: int | None = None
 
 
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):

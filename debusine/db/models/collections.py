@@ -28,7 +28,7 @@ from django.urls import reverse
 
 import jsonpath_rw
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
 
@@ -64,9 +64,6 @@ class Collection(models.Model):
         max_length=8,
         choices=RetainsArtifacts.choices,
         default=RetainsArtifacts.ALWAYS,
-    )
-    workflow = models.ForeignKey(
-        "WorkRequest", null=True, blank=True, on_delete=models.PROTECT
     )
 
     child_artifacts = models.ManyToManyField(
@@ -126,6 +123,25 @@ class Collection(models.Model):
 
 class CollectionItemManager(models.Manager["CollectionItem"]):
     """Manager for CollectionItem model."""
+
+    @staticmethod
+    def create_from_bare_data(
+        category: BareDataCategory,
+        *,
+        parent_collection: Collection,
+        name: str,
+        data: dict[str, Any],
+        created_by_user: "User",
+    ) -> "CollectionItem":
+        """Create a CollectionItem from bare data."""
+        return CollectionItem.objects.create(
+            parent_collection=parent_collection,
+            name=name,
+            child_type=CollectionItem.Types.BARE,
+            category=category,
+            data=data,
+            created_by_user=created_by_user,
+        )
 
     @staticmethod
     def create_from_artifact(
@@ -234,6 +250,7 @@ class CollectionItem(models.Model):
         on_delete=models.PROTECT,
         related_name="child_items",
     )
+    parent_category = models.CharField(max_length=255)
 
     collection = models.ForeignKey(
         Collection,
@@ -349,6 +366,7 @@ class CollectionItem(models.Model):
         constraints = [
             JsonDataUniqueConstraint(
                 fields=[
+                    "category",
                     "data->>'codename'",
                     "data->>'architecture'",
                     "data->>'variant'",
@@ -356,7 +374,7 @@ class CollectionItem(models.Model):
                     "parent_collection",
                 ],
                 condition=Q(
-                    category=CollectionCategory.ENVIRONMENTS,
+                    parent_category=CollectionCategory.ENVIRONMENTS,
                     removed_at__isnull=True,
                 ),
                 nulls_distinct=False,
@@ -405,6 +423,12 @@ class CollectionItem(models.Model):
                 ),
             ),
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Populate `parent_category` on save."""
+        if not self.parent_category:
+            self.parent_category = self.parent_collection.category
+        super().save(*args, **kwargs)
 
 
 class CollectionItemMatchConstraint(models.Model):

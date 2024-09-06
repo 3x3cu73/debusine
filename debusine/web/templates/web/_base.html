@@ -5,9 +5,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Debusine -
-            {% block title %}{% endblock %}
+            {% block title %}{{ title }}{% endblock %}
         </title>
         <link rel="stylesheet" type="text/css" href="{% static "web/css/debusine.css" %}">
+        <link rel="stylesheet" type="text/css" href="{% static "web/css/debusine-code-highlight.css" %}">
         <link rel="stylesheet" type="text/css" href="{% static "web/vendor/bootstrap/css/bootstrap.min.css" %}">
         <link rel="stylesheet" href="{% static "web/vendor/bootstrap/css/bootstrap-icons.min.css" %}">
     </head>
@@ -25,16 +26,41 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <ul id="navbar-left" class="navbar-nav me-auto mb-2 mb-lg-0">
                         {% block navbar_left %}
                             <li class="nav-item">
                                 <a class="nav-link"
                                    aria-current="page"
-                                   href="{% url "workspaces:list" %}">Workspaces</a>
+                                   href="{% url "workspaces:list" %}"><span class="bi bi-boxes"></span> Workspaces</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" href="{% url "work-requests:list" %}">Work requests</a>
+                                <a class="nav-link" href="{% url "work-requests:list" %}"><span class="bi bi-hammer"></span> Work requests</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url "workers:list" %}">Workers</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url "task-status" %}">Task status</a>
+                            </li>
+                            {% if workspace %}
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle"
+                                       href="#"
+                                       role="button"
+                                       data-bs-toggle="dropdown"
+                                       aria-expanded="false"><span class="bi bi-box"></span> {{ workspace.name }}</a>
+                                    <ul class="dropdown-menu">
+                                        <li>
+                                            <a class="dropdown-item"
+                                               href="{% url 'workspaces:detail' wname=workspace.name %}">View</a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item"
+                                               href="{% url 'workspaces:collections:list' wname=workspace.name %}">Collections</a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            {% endif %}
                             {% if user.is_authenticated %}
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle"
@@ -54,14 +80,14 @@
                             {% endif %}
                         {% endblock %}
                     </ul>
-                    <ul class="navbar-nav mb-2 mb-lg-0">
+                    <ul id="navbar-right" class="navbar-nav mb-2 mb-lg-0">
                         {% if user.is_authenticated %}
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle"
                                    href="#"
                                    role="button"
                                    data-bs-toggle="dropdown"
-                                   aria-expanded="false">{{ user.username }}</a>
+                                   aria-expanded="false"><span class="bi bi-person-circle"></span> {{ user.username }}</a>
                                 <ul class="dropdown-menu">
                                     <li>
                                         <a class="dropdown-item" href="{% url "user:token-list" %}">Tokens</a>
@@ -76,7 +102,12 @@
                             </li>
                         {% else %}
                             <li class="nav-item">
-                                <a class="nav-link" href="{% url "accounts:login" %}">Log in</a>
+                                {% if is_logout_view or is_login_view %}
+                                    <a class="nav-link" href="{% url "accounts:login" %}"><span class="bi bi-person-circle"></span> Log in</a>
+                                {% else %}
+                                    <a class="nav-link"
+                                       href="{% url "accounts:login" %}?next={{ request.get_full_path }}"><span class="bi bi-person-circle"></span> Log in</a>
+                                {% endif %}
                             </li>
                         {% endif %}
                     </ul>

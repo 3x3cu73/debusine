@@ -27,12 +27,12 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
     playground_memory_file_store = False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize file backend to be tested."""
         self.default_file_store = FileStore.default()
         self.file_backend = LocalFileBackend(self.default_file_store)
 
-    def test_init_set_base_directory_default(self):
+    def test_init_set_base_directory_default(self) -> None:
         """Test LocalFileBackend use setting's directory for Default store."""
         Workspace.objects.all().delete()
         self.default_file_store.delete()
@@ -47,7 +47,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
             Path(settings.DEBUSINE_STORE_DIRECTORY),
         )
 
-    def test_init_set_base_directory_from_config(self):
+    def test_init_set_base_directory_from_config(self) -> None:
         """Test LocalFileBackend use the store configuration base_directory."""
         directory = "/tmp"
         file_store = FileStore.objects.create(
@@ -57,7 +57,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(local_file_backend._base_directory, Path(directory))
 
-    def test_init_set_base_directory_raise_runtime_error(self):
+    def test_init_set_base_directory_raise_runtime_error(self) -> None:
         """
         Test LocalFileBackend raise RuntimeError: no base_directory setting.
 
@@ -74,7 +74,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         ):
             LocalFileBackend(file_store)
 
-    def test_init_base_directory(self):
+    def test_init_base_directory(self) -> None:
         """
         Test LocalFileBackend use base_directory from LocalStore configuration.
 
@@ -102,7 +102,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
             )
         )
 
-    def test_get_local_path_for_added_file(self):
+    def test_get_local_path_for_added_file(self) -> None:
         """LocalFileBackend.from_local_path return the already existing file."""
         temp_file_path = self.create_temporary_file()
 
@@ -110,7 +110,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(File.from_local_path(temp_file_path), fileobj)
 
-    def test_get_local_path(self):
+    def test_get_local_path(self) -> None:
         """LocalFileBackend.get_local_path for a file return the file path."""
         temp_file_path = self.create_temporary_file()
 
@@ -127,13 +127,16 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
             / f"{hash_hex}-{file.size}",
         )
 
-    def test_get_url(self):
+    def test_get_url(self) -> None:
         """LocalFileBackend.get_url return None."""
         fileobj = self.create_file_in_backend(self.file_backend)
 
-        self.assertIsNone(self.file_backend.get_url(fileobj))
+        url = self.file_backend.get_url(  # type: ignore[func-returns-value]
+            fileobj
+        )
+        self.assertIsNone(url)
 
-    def test_add_file_from_local_path_reuse_fileobj(self):
+    def test_add_file_from_local_path_reuse_fileobj(self) -> None:
         """LocalFileBackend.add_file reuse the fileobj."""
         temp_file_path = self.create_temporary_file(contents=b"This is a test")
 
@@ -152,7 +155,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_add_file_from_local_path_fileobj_size_do_not_match(self):
+    def test_add_file_from_local_path_fileobj_size_do_not_match(self) -> None:
         """
         LocalFileBackend.add_file with fileobj not reused: size mismatch.
 
@@ -185,7 +188,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         # since no file was added anyway)
         self.assertEqual(FileInStore.objects.count(), 0)
 
-    def test_add_file_from_local_path_fileobj(self):
+    def test_add_file_from_local_path_fileobj(self) -> None:
         """LocalFileBackend.add_file copy and return the file to the backend."""
         mocked_fsync = self.patch_os_fsync()
         contents = b"this is a test2"
@@ -229,7 +232,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         )
         mocked_fsync.assert_called()
 
-    def patch_shutil_copy_raise_filenotfound(self):
+    def patch_shutil_copy_raise_filenotfound(self) -> mock.MagicMock:
         """Patch shutil.copy: raise FileNotFoundError if called."""
         patcher = mock.patch("shutil.copy", autospec=True)
         mocked_copy = patcher.start()
@@ -238,7 +241,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         return mocked_copy
 
-    def test_add_file_from_local_path_file_cannot_be_copied(self):
+    def test_add_file_from_local_path_file_cannot_be_copied(self) -> None:
         """LocalFileBackend.add_file fail to copy file: no File is created."""
         temp_file_path = self.create_temporary_file(contents=b"test")
 
@@ -257,7 +260,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         # The File in db was not created
         self.assertFalse(File.objects.all().exists())
 
-    def test_add_file_for_an_added_file(self):
+    def test_add_file_for_an_added_file(self) -> None:
         """
         LocalFileBackend.add_file add a file that is already in the backend.
 
@@ -276,7 +279,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         )
         mocked_copy.assert_not_called()
 
-    def test_directory_not_created_if_base_directory_do_not_exist(self):
+    def test_directory_not_created_if_base_directory_do_not_exist(self) -> None:
         """
         A FileStore points to a base directory that does not exist.
 
@@ -301,14 +304,14 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         # The directory must not exist, it is not created
         self.assertFalse(does_not_exist.is_dir())
 
-    def test_base_directory(self):
+    def test_base_directory(self) -> None:
         """LocalFileBackend.base_directory() return the _base_directory."""
         self.assertEqual(
             self.file_backend.base_directory(),
             self.file_backend._base_directory,
         )
 
-    def test_get_stream(self):
+    def test_get_stream(self) -> None:
         """LocalFileBackend.get_stream return a stream with file contents."""
         contents = b"this is a test"
         file = self.create_file_in_backend(self.file_backend, contents)
@@ -316,7 +319,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         with self.file_backend.get_stream(file) as f:
             self.assertEqual(f.read(), contents)
 
-    def test_remove_file(self):
+    def test_remove_file(self) -> None:
         """LocalFileBackend._remove_file delete the file from the backend."""
         file = self.create_file_in_backend(
             self.file_backend,
@@ -328,7 +331,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(self.file_backend.get_local_path(file).exists())
 
-    def test_remove_file_did_not_exist(self):
+    def test_remove_file_did_not_exist(self) -> None:
         """
         LocalFileBackend.remove_file try to delete a file that did not exist.
 
@@ -340,7 +343,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         self.file_backend._remove_file(file)
         self.assertTrue(True)  # No exception was raised
 
-    def patch_os_fsync(self):
+    def patch_os_fsync(self) -> mock.MagicMock:
         """Return mocked os.fsync."""
         patcher = mock.patch("os.fsync", autospec=True)
         mocked_fsync = patcher.start()
@@ -348,7 +351,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
         return mocked_fsync
 
-    def test_sync_file(self):
+    def test_sync_file(self) -> None:
         """LocalFileBackend._sync_file sync the file and its directory."""
         mocked_fsync = self.patch_os_fsync()
 
@@ -359,7 +362,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         # Called twice: one to os.fsync the file and again for the directory
         self.assertEqual(mocked_fsync.call_count, 2)
 
-    def test_sync_file_does_not_exist(self):
+    def test_sync_file_does_not_exist(self) -> None:
         """LocalFileBackend._sync_file log warning: file does not exist."""
         temporary_file = self.create_temporary_file()
         temporary_file.unlink()

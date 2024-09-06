@@ -25,6 +25,7 @@ from django.db.models import (
 from django.utils import timezone
 from django.utils.text import slugify
 
+from debusine.db.models import WorkRequest
 from debusine.db.models.auth import Token
 from debusine.tasks.models import WorkerType
 
@@ -183,6 +184,12 @@ class Worker(models.Model):
         """Update and save relevant Worker fields after disconnecting."""
         self.connected_at = None
         self.save()
+
+    def running_work_requests(self) -> QuerySet["WorkRequest"]:
+        """Return queryset of work requests running on this worker."""
+        return self.assigned_work_requests.filter(
+            status=WorkRequest.Statuses.RUNNING
+        ).order_by("id")
 
     def mark_connected(self) -> None:
         """Update and save relevant Worker fields after connecting."""

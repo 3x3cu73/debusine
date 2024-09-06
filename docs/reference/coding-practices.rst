@@ -74,6 +74,38 @@ implemented the change seen in the commit.
 The long description can also be used to close GitLab issues by putting
 some ``Fixes: #XXX`` pseudo-fields at the end of the description.
 
+.. _pre-commit:
+
+Pre-commit hooks
+----------------
+
+The :ref:`setup instructions for developers <developer-setup>` recommend
+setting up `pre-commit <https://pre-commit.com/>`__.  This runs a variety of
+linters on the files changed by the commit to catch some problems that can
+be found by static analysis.  These are defined as a collection of "hooks"
+in ``.pre-commit-config.yaml``.
+
+To run linters over all files rather than just changed files, run
+``pre-commit run -a``.  This is particularly useful after a rebase, since
+the git hooks that ``pre-commit`` uses by default don't run on rebase (and
+the ones that do run on rebase don't operate on specific files anyway).
+
+``pre-commit run -a`` is also useful if you want to check unstaged files,
+since ``pre-commit`` normally only checks committed and staged files, and
+temporarily stashes unstaged changes.  Things will normally work better if
+you ``git add`` your changes first.
+
+To skip a particular pre-commit hook, you can set the ``SKIP`` environment
+variable to a comma-separated list of hook IDs: for example, ``SKIP=mypy``.
+
+To bypass pre-commit hooks temporarily for a single commit, use ``git commit
+-n``.
+
+To upgrade hooks, run ``pre-commit autoupdate``, and then ``pre-commit run
+-a`` to check for new errors.  Note that some hooks may be deliberately
+pinned to older versions, in which case you will need to revert changes to
+their versions afterwards.
+
 About merge requests
 --------------------
 

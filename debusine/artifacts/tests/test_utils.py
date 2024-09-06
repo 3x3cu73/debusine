@@ -20,7 +20,7 @@ from debusine.test import TestHelpersMixin
 class UtilsTests(TestHelpersMixin, TestCase):
     """Tests for functions in utils.py."""
 
-    def test_files_in_meta_file_match_files_return_files(self):
+    def test_files_in_meta_file_match_files_return_files(self) -> None:
         """Files in files match files in .dsc: return files."""
         file_1 = self.create_temporary_file()
 
@@ -38,7 +38,9 @@ class UtilsTests(TestHelpersMixin, TestCase):
             files,
         )
 
-    def test_files_in_meta_file_extra_file_in_files_raise_value_error(self):
+    def test_files_in_meta_file_extra_file_in_files_raise_value_error(
+        self,
+    ) -> None:
         """Files in files contain extra file (not listed in .dsc)."""
         file_1 = self.create_temporary_file(prefix="b")
         file_2 = self.create_temporary_file(prefix="c")
@@ -63,7 +65,9 @@ class UtilsTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, expected_msg):
             utils.files_in_meta_file_match_files(".dsc", deb822.Dsc, files)
 
-    def test_files_in_meta_file_missing_file_in_files_raise_value_error(self):
+    def test_files_in_meta_file_missing_file_in_files_raise_value_error(
+        self,
+    ) -> None:
         """Files in file misses a file listed in .dsc."""
         file_1 = self.create_temporary_file()
 
@@ -89,7 +93,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
                 ".changes", deb822.Changes, files
             )
 
-    def test_file_contains_file_in_changes_make_loop_complete(self):
+    def test_file_contains_file_in_changes_make_loop_complete(self) -> None:
         """
         utils.files_in_meta_file_match_files: no metadata file found.
 

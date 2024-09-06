@@ -14,7 +14,7 @@ from typing import Any
 from django.db import IntegrityError
 from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -33,7 +33,46 @@ class WorkflowInternalManager(CollectionManagerInterface):
     """
 
     COLLECTION_CATEGORY = CollectionCategory.WORKFLOW_INTERNAL
+    VALID_BARE_DATA_CATEGORIES = None
     VALID_ARTIFACT_CATEGORIES = None
+
+    def do_add_bare_data(
+        self,
+        category: BareDataCategory,
+        *,
+        user: User,
+        data: dict[str, Any] | None = None,  # noqa: U100
+        name: str | None = None,
+        replace: bool = False,
+    ) -> CollectionItem:
+        """Add bare data into the managed collection."""
+        if name is None:
+            raise ItemAdditionError(
+                f"Adding to {CollectionCategory.WORKFLOW_INTERNAL} requires "
+                f"an item name"
+            )
+
+        if replace:
+            self.remove_bare_data(name, user=user)
+
+        try:
+            return CollectionItem.objects.create_from_bare_data(
+                category,
+                parent_collection=self.collection,
+                created_by_user=user,
+                name=name,
+                data=data or {},
+            )
+        except IntegrityError as exc:
+            raise ItemAdditionError(str(exc))
+
+    def do_remove_bare_data(
+        self, name: str, *, user: User | None = None
+    ) -> None:
+        """Remove a bare data item from the collection."""
+        CollectionItem.active_objects.filter(
+            name=name, parent_collection=self.collection
+        ).update(removed_by_user=user, removed_at=timezone.now())
 
     def do_add_artifact(
         self,

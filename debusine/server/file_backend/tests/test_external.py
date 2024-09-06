@@ -24,7 +24,7 @@ from debusine.utils import NotSupportedError
 class ExternalDebianSuiteFileBackendTests(TestHelpersMixin, TestCase):
     """Tests for ExternalDebianSuiteFileBackend."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize file backend to be tested."""
         self.db_store = FileStore.objects.create(
             name="ExternalDebianSuite",
@@ -39,7 +39,7 @@ class ExternalDebianSuiteFileBackendTests(TestHelpersMixin, TestCase):
         self.file_backend = ExternalDebianSuiteFileBackend(self.db_store)
 
     @responses.activate
-    def test_remote_file(self):  # pragma: no cover
+    def test_remote_file(self) -> None:  # pragma: no cover
         """Create a remote file."""
         db_file = self.file_backend.add_remote_file(
             "pool/main/c/coreutils/coreutils_9.1-1_amd64.deb",

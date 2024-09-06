@@ -12,15 +12,20 @@
 import getpass
 import os
 import pathlib
+from collections.abc import Iterable, Sequence
 from functools import partial
+from typing import Any
 
+from django.apps.config import AppConfig
 from django.conf import settings
 from django.core.checks import Error, register
 
 from debusine.django.checks import all_migrations_applied, is_migration_command
 
 
-def _check_directories_owners(setting_names, *, missing_ok):
+def _check_directories_owners(
+    setting_names: Iterable[str], *, missing_ok: bool
+) -> list[Error]:
     current_user = getpass.getuser()
 
     errors = []
@@ -44,7 +49,9 @@ def _check_directories_owners(setting_names, *, missing_ok):
 
 
 @register()
-def directories_owners_check(app_configs, **kwargs):  # noqa: U100
+def directories_owners_check(
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+) -> list[Error]:
     """Check optional directories, if they exist, have the correct owner."""
     if is_migration_command():
         return []
@@ -64,7 +71,9 @@ def directories_owners_check(app_configs, **kwargs):  # noqa: U100
 
 
 @register()
-def secret_key_not_default_in_debug_0(app_configs, **kwargs):  # noqa: U100
+def secret_key_not_default_in_debug_0(
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+) -> list[Error]:
     """Check SECRET_KEY is not the default if Debug=False (unless testing)."""
     if getattr(settings, "TEST_MODE", False):
         # In Django the tests run with settings.DEBUG = False by design.
@@ -88,8 +97,8 @@ def secret_key_not_default_in_debug_0(app_configs, **kwargs):  # noqa: U100
 
 @register()
 def disable_automatic_scheduling_false_in_production(
-    app_configs, **kwargs  # noqa: U100
-):
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+) -> list[Error]:
     """Check DISABLE_AUTOMATIC_SCHEDULING is enabled only in TEST_MODE."""
     if getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False) and not getattr(
         settings, "TEST_MODE", False
@@ -109,7 +118,9 @@ register(partial(all_migrations_applied, "debusine-admin"))
 
 
 @register()
-def local_file_store_directories_writable(app_configs, **kwargs):  # noqa: U100
+def local_file_store_directories_writable(
+    app_configs: Sequence[AppConfig] | None, **kwargs: Any  # noqa: U100
+) -> list[Error]:
     """
     Check that each local file store base_directory exist.
 
@@ -119,6 +130,7 @@ def local_file_store_directories_writable(app_configs, **kwargs):  # noqa: U100
         return []
 
     from debusine.db.models import FileStore
+    from debusine.server.file_backend.local import LocalFileBackend
 
     errors = []
 
@@ -126,6 +138,7 @@ def local_file_store_directories_writable(app_configs, **kwargs):  # noqa: U100
         backend=FileStore.BackendChoices.LOCAL
     ).order_by("name"):
         file_store_backend = file_store.get_backend_object()
+        assert isinstance(file_store_backend, LocalFileBackend)
         base_directory = file_store_backend.base_directory()
         if not os.access(base_directory, os.W_OK):
             errors.append(

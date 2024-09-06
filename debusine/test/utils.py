@@ -11,7 +11,7 @@
 
 import contextlib
 import copy
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import datetime, timedelta, timezone
 from itertools import count
 from typing import Any
@@ -23,6 +23,8 @@ except ImportError:
 
 from debusine.client.models import (
     ArtifactResponse,
+    FileResponse,
+    FilesResponseType,
     PaginatedResponse,
     StrictBaseModel,
     WorkRequestResponse,
@@ -76,8 +78,22 @@ def date_time_to_isoformat_rest_framework(value: datetime) -> str:
     return value_str
 
 
+def create_file_response(**kwargs) -> FileResponse:
+    """Return a FileResponse. Use defaults for certain fields."""
+    defaults: dict[str, Any] = {
+        "size": 0,
+        "checksums": {"sha256": "not-used"},
+        "type": "file",
+        "url": "https://example.com/some-path",
+    }
+    defaults.update(kwargs)
+
+    return FileResponse(**defaults)
+
+
 def create_artifact_response(**kwargs) -> ArtifactResponse:
     """Return an ArtifactResponse. Use defaults for certain fields."""
+    kwargs = kwargs.copy()
     defaults: dict[str, Any] = {
         "category": "Testing",
         "data": {},
@@ -85,6 +101,7 @@ def create_artifact_response(**kwargs) -> ArtifactResponse:
         "created_at": datetime.utcnow(),
         "workspace": "Testing",
         "download_tar_gz_url": "https://example.com/some-path",
+        "files": FilesResponseType(kwargs.pop("files", {})),
     }
     defaults.update(kwargs)
 
@@ -142,7 +159,7 @@ def create_listing_response(
 
 
 @contextlib.contextmanager
-def preserve_task_registry():
+def preserve_task_registry() -> Generator[None, None, None]:
     """Make task registry changes ephemeral."""
     orig = BaseTask._sub_tasks
     BaseTask._sub_tasks = copy.deepcopy(BaseTask._sub_tasks)

@@ -22,11 +22,9 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     CollectionItemMatchConstraint,
-    File,
     FileInArtifact,
     default_workspace,
 )
-from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections import DebianSuiteManager, ItemAdditionError
 from debusine.server.collections.debian_suite import make_pool_filename
 from debusine.test import TestHelpersMixin
@@ -217,7 +215,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 artifact, user=self.user, component="main", section="devel"
             )
 
-    def test_add_source_package_replace(self):
+    def test_add_source_package_replace(self) -> None:
         """`add_source_package` can replace an existing artifact."""
         self.collection.data["may_reuse_versions"] = True
         source_package_artifact = self.create_source_package(
@@ -248,7 +246,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, source_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_add_source_package_replace_nonexistent(self):
+    def test_add_source_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent source package is allowed."""
         source_package_artifact = self.create_source_package(
             "hello", "1.0", ["hello_1.0.dsc", "hello_1.0.tar.xz"]
@@ -342,7 +340,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 priority="optional",
             )
 
-    def test_add_binary_package_replace(self):
+    def test_add_binary_package_replace(self) -> None:
         """`add_binary_package` can replace an existing artifact."""
         self.collection.data["may_reuse_versions"] = True
         binary_package_artifact = self.create_binary_package(
@@ -385,7 +383,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, binary_package_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
-    def test_add_binary_package_replace_nonexistent(self):
+    def test_add_binary_package_replace_nonexistent(self) -> None:
         """Replacing a nonexistent binary package is allowed."""
         binary_package_artifact = self.create_binary_package(
             "hello",
@@ -488,14 +486,11 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path}".encode()
-                digest = _calculate_hash_from_data(contents)
-                file, _ = File.get_or_create(
-                    hash_digest=digest, size=len(contents)
-                )
+                file = self.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )
-                path_digests.append((path, digest.hex()))
+                path_digests.append((path, file.hash_digest.hex()))
             source_package_artifacts.append(artifact)
 
         collection_items = [
@@ -549,10 +544,7 @@ class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path} at {version}".encode()
-                digest = _calculate_hash_from_data(contents)
-                file, _ = File.get_or_create(
-                    hash_digest=digest, size=len(contents)
-                )
+                file = self.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )

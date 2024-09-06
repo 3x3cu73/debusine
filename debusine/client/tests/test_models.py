@@ -10,6 +10,7 @@
 """Test for the main entry point of debusine."""
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 from unittest import TestCase
 
 try:
@@ -21,9 +22,14 @@ from debusine.client.models import (
     ArtifactCreateRequest,
     CollectionItemType,
     FileRequest,
+    FilesRequestType,
     LookupMultipleResponse,
     LookupSingleResponse,
+    LookupSingleResponseArtifact,
     RelationCreateRequest,
+    RelationResponse,
+    RelationsResponse,
+    StrMaxLength255,
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
@@ -37,7 +43,7 @@ from debusine.test.utils import (
 class WorkRequestTests(TestCase):
     """Tests for WorkRequest."""
 
-    def test_work_request__str__(self):
+    def test_work_request__str__(self) -> None:
         """__str__() return WorkRequest: {_id}."""
         work_request_id = 5
         work_request = create_work_request_response(id=work_request_id)
@@ -48,65 +54,78 @@ class WorkRequestTests(TestCase):
 class FileTests(TestCase):
     """Tests for the FileRequest."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up testing objects."""
         self.size = 10
         self.checksums = {
-            "sha256": "bf2cb58a68f684d95a3b78ef8f661c"
-            "9a4e5b09e82cc8f9cc88cce90528caeb27"
+            "sha256": pydantic.parse_obj_as(
+                StrMaxLength255,
+                "bf2cb58a68f684d95a3b78ef8f661c"
+                "9a4e5b09e82cc8f9cc88cce90528caeb27",
+            )
         }
-        self.file_type = "file"
 
         self.file = FileRequest(
-            size=self.size, checksums=self.checksums, type=self.file_type
+            size=self.size, checksums=self.checksums, type="file"
         )
 
-    def test_fields(self):
+    def test_fields(self) -> None:
         """Assert expected fields."""
         self.assertEqual(self.file.size, 10)
         self.assertEqual(self.file.checksums, self.checksums)
-        self.assertEqual(self.file.type, self.file_type)
+        self.assertEqual(self.file.type, "file")
 
-    def test_size_positive_integer(self):
+    def test_size_positive_integer(self) -> None:
         """Assert size cannot be negative."""
-        with self.assertRaises(pydantic.ValidationError):
-            FileRequest(
-                size=-10, checksums=self.checksums, file_type=self.file_type
-            )
+        with self.assertRaisesRegex(
+            pydantic.ValidationError,
+            r"ensure this value is greater than or equal to 0",
+        ):
+            FileRequest(size=-10, checksums=self.checksums, type="file")
 
-    def test_size_zero_is_valid(self):
+    def test_size_zero_is_valid(self) -> None:
         """Assert size can be zero."""
-        FileRequest(size=0, checksums=self.checksums, type=self.file_type)
+        FileRequest(size=0, checksums=self.checksums, type="file")
 
-    def test_file_type_only_file(self):
+    def test_file_type_only_file(self) -> None:
         """Assert file_type cannot be "link" (only "file")."""
-        with self.assertRaises(pydantic.ValidationError):
+        with self.assertRaisesRegex(
+            pydantic.ValidationError, r"permitted: 'file'.*given=link"
+        ):
             FileRequest(
-                size=self.size, checksums=self.checksums, file_type="link"
+                size=self.size,
+                checksums=self.checksums,
+                type="link",  # type: ignore[arg-type]
             )
 
-    def test_checksum_not_bigger_than_255(self):
+    def test_checksum_not_bigger_than_255(self) -> None:
         """Assert checksums cannot be longer than 255."""
-        checksums = {"sha256": "a" * 256}
-        with self.assertRaises(pydantic.ValidationError):
-            FileRequest(
-                size=self.size, checksums=checksums, file_type=self.file_type
-            )
+        checksums = {"sha256": StrMaxLength255("a" * 256)}
+        with self.assertRaisesRegex(
+            pydantic.ValidationError, r"max_length.*255"
+        ):
+            FileRequest(size=self.size, checksums=checksums, type="file")
 
 
 class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
     """Tests for the ArtifactCreateRequest."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up testing objects."""
         self.category = "debian"
         self.workspace = "debian-lts"
-        self.files = {
-            "README": FileRequest(
-                size=10, checksums={"sha256": "aaaa"}, type="file"
-            )
-        }
-        self.data = {}
+        self.files = FilesRequestType(
+            {
+                "README": FileRequest(
+                    size=10,
+                    checksums={
+                        "sha256": pydantic.parse_obj_as(StrMaxLength255, "aaaa")
+                    },
+                    type="file",
+                )
+            }
+        )
+        self.data: dict[str, Any] = {}
         self.expire_at = datetime.now() + timedelta(days=1)
 
         self.artifact = ArtifactCreateRequest(
@@ -117,7 +136,7 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
             expire_at=self.expire_at,
         )
 
-    def test_fields(self):
+    def test_fields(self) -> None:
         """Assert expected fields are accessible."""
         self.assertEqual(self.artifact.category, self.category)
         self.assertEqual(self.artifact.workspace, self.workspace)
@@ -125,9 +144,9 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.artifact.data, self.data)
         self.assertEqual(self.artifact.expire_at, self.expire_at)
 
-    def test_valid_file(self):
+    def test_valid_file(self) -> None:
         """Assert files must contain a file type."""
-        files = {"README": "test"}
+        files = FilesRequestType({"README": "test"})  # type: ignore[dict-item]
         with self.assertRaises(pydantic.ValidationError):
             self.artifact = ArtifactCreateRequest(
                 category=self.category,
@@ -136,20 +155,20 @@ class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
                 data=self.data,
             )
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Assert create() returns the correct model."""
         contents = b"This is a test"
 
         file = self.create_temporary_file(contents=contents)
 
-        file = FileRequest.create_from(file)
-        self.assertEqual(file.size, len(contents))
+        file_request = FileRequest.create_from(file)
+        self.assertEqual(file_request.size, len(contents))
 
 
 class ArtifactResponseTests(TestCase):
     """Tests for ArtifactResponse."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up objects."""
         self.artifact_id = 5
         self.files_to_upload = ["README", "src/.dirstamp"]
@@ -163,7 +182,7 @@ class ArtifactResponseTests(TestCase):
             files_to_upload=self.files_to_upload,
         )
 
-    def test_fields(self):
+    def test_fields(self) -> None:
         """Test fields of ArtifactResponse."""
         self.assertEqual(self.artifact.id, self.artifact_id)
         self.assertEqual(self.artifact.files_to_upload, self.files_to_upload)
@@ -172,25 +191,22 @@ class ArtifactResponseTests(TestCase):
 class RelationCreateRequestTests(TestCase):
     """Tests for RelationCreateRequest."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.artifact_id = 1
         self.target_id = 2
-        self.relation_type = "extends"
 
         self.relation = RelationCreateRequest(
-            artifact=self.artifact_id,
-            target=self.target_id,
-            type=self.relation_type,
+            artifact=self.artifact_id, target=self.target_id, type="extends"
         )
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test object has the expected fields."""
         self.assertEqual(self.relation.artifact, self.artifact_id)
         self.assertEqual(self.relation.target, self.target_id)
-        self.assertEqual(self.relation.type, self.relation_type)
+        self.assertEqual(self.relation.type, "extends")
 
-    def test_relation_types(self):
+    def test_relation_types(self) -> None:
         """No exception is raised when setting valid relations."""
         valid_relation_types = ["extends", "relates-to", "built-using"]
 
@@ -198,22 +214,52 @@ class RelationCreateRequestTests(TestCase):
             RelationCreateRequest(
                 artifact=self.artifact_id,
                 target=self.target_id,
-                type=relation_type,
+                type=relation_type,  # type: ignore[arg-type]
             )
 
-    def test_relation_type_raise_error(self):
+    def test_relation_type_raise_error(self) -> None:
         """Exception is raised if a non-valid relation type is set."""
         with self.assertRaises(pydantic.ValidationError):
-            RelationCreateRequest(artifact=1, target=2, type="does-not-exist")
+            RelationCreateRequest(
+                artifact=1,
+                target=2,
+                type="does-not-exist",  # type: ignore[arg-type]
+            )
+
+
+class RelationsResponseTests(TestCase):
+    """Tests for RelationsResponse."""
+
+    def test_iter(self) -> None:
+        """`__iter__` iterates over individual relation responses."""
+        response = RelationsResponse.parse_obj(
+            [
+                {"id": i, "artifact": i + 1, "target": i, "type": "extends"}
+                for i in (1, 2)
+            ]
+        )
+
+        self.assertEqual(
+            list(response),
+            [
+                RelationResponse(id=i, artifact=i + 1, target=i, type="extends")
+                for i in (1, 2)
+            ],
+        )
 
 
 class LookupMultipleResponseTests(TestCase):
     """Tests for LookupMultipleResponse."""
 
-    def test_iter(self):
+    def test_iter(self) -> None:
         """`__iter__` iterates over individual lookup results."""
-        response = LookupMultipleResponse.parse_obj(
-            [{"result_type": "a", "artifact": artifact} for artifact in (1, 2)]
+        response: LookupMultipleResponse[LookupSingleResponseArtifact] = (
+            LookupMultipleResponse.parse_obj(
+                [
+                    {"result_type": "a", "artifact": artifact}
+                    for artifact in (1, 2)
+                ]
+            )
         )
 
         self.assertEqual(
@@ -236,19 +282,19 @@ class StrictBaseClass(StrictBaseModel):
 class StrictBaseModelTests(TestCase):
     """Tests for StrictBaseModel."""
 
-    def test_invalid_field_content_assignment(self):
+    def test_invalid_field_content_assignment(self) -> None:
         """Raise ValidationError: assign a string to an int field."""
         id_ = 5
         base_class = StrictBaseClass(id=id_)
         self.assertEqual(base_class.id, id_)
 
         with self.assertRaises(pydantic.ValidationError):
-            base_class.id = "invalid-value"
+            base_class.id = "invalid-value"  # type: ignore[assignment]
 
-    def test_invalid_field_in_init(self):
+    def test_invalid_field_in_init(self) -> None:
         """Raise ValidationError: try to initialize a non-existing field."""
         with self.assertRaises(pydantic.ValidationError):
-            StrictBaseClass(does_not_exist=20)
+            StrictBaseClass(does_not_exist=20)  # type: ignore[call-arg]
 
 
 class ModelToTest(pydantic.BaseModel):
@@ -261,7 +307,7 @@ class ModelToTest(pydantic.BaseModel):
 class ModelToDictTests(TestCase):
     """Tests for model_to_json_serializable_dict function."""
 
-    def test_model_to_json_serializable_dict(self):
+    def test_model_to_json_serializable_dict(self) -> None:
         """model_to_json_serializable_dict return datetime as str."""
         obj_id = 4
         created_at = datetime.now(tz=timezone.utc)

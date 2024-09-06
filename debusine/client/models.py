@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Generic, Literal, NewType, TypeVar
+from typing import Any, Generic, Literal, NewType, TypeVar
 
 try:
     import pydantic.v1 as pydantic
@@ -116,11 +116,20 @@ class CreateWorkflowRequest(StrictBaseModel):
     task_data: dict[str, Any]
 
 
+# With pydantic >= 2.1.0, use Annotated[str, pydantic.Field(max_length=255)]
+# instead.  Unfortunately, while pydantic v1 seems to accept this, it
+# silently ignores the max_length annotation.
+class StrMaxLength255(pydantic.ConstrainedStr):
+    """A string with a maximum length of 255 characters."""
+
+    max_length = 255
+
+
 class FileRequest(StrictBaseModel):
     """Declare a FileRequest: client sends it to the server."""
 
     size: int = pydantic.Field(ge=0)
-    checksums: dict[str, Annotated[str, pydantic.Field(max_length=255)]]
+    checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
 
     @staticmethod
@@ -137,7 +146,7 @@ class FileResponse(StrictBaseModel):
     """Declare a FileResponse: server sends it to the client."""
 
     size: int = pydantic.Field(ge=0)
-    checksums: dict[str, Annotated[str, pydantic.Field(max_length=255)]]
+    checksums: dict[str, StrMaxLength255]
     type: Literal["file"]
     url: pydantic.AnyUrl
 
@@ -193,6 +202,17 @@ class RelationResponse(RelationCreateRequest):
     """Declare a RelationResponse."""
 
     id: int
+
+
+class RelationsResponse(StrictBaseModel):
+    """A response from the server with multiple RelationResponse objects."""
+
+    # This model parses a list, not an object/dict.
+    __root__: Sequence[RelationResponse]
+
+    def __iter__(self):
+        """Iterate over individual relation responses."""
+        return iter(self.__root__)
 
 
 class CollectionItemType(StrEnum):

@@ -604,3 +604,9 @@ class Lintian(
             raise LintianVersionParseError(out)
 
         return m.group(1)
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        # TODO: copy the source package information in dynamic task data and
+        # use them here if available
+        return "lintian"

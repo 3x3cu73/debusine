@@ -19,7 +19,8 @@ from debusine.server.workflows import (
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.tasks import BaseTask
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.utils import preserve_task_registry
 
 
@@ -30,7 +31,9 @@ class WorkflowTests(TestCase):
         """Test instantiating a Workflow."""
         with preserve_task_registry():
 
-            class ExampleWorkflow(Workflow[BaseWorkflowData]):
+            class ExampleWorkflow(
+                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            ):
                 """Concrete workflow instance to use for tests."""
 
                 def populate(self) -> None:
@@ -49,17 +52,25 @@ class WorkflowTests(TestCase):
         """Test class subclass registry."""
         with preserve_task_registry():
 
-            class ExampleWorkflow(Workflow[BaseWorkflowData]):
+            class ExampleWorkflow(
+                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            ):
                 """Concrete workflow instance to use for tests."""
 
                 def populate(self) -> None:
                     """Unused abstract method from Workflow."""
                     raise NotImplementedError()
 
-            class ExampleWorkflowABC(Workflow[BaseWorkflowData], abc.ABC):
+            class ExampleWorkflowABC(
+                TestTaskMixin,
+                Workflow[BaseWorkflowData, BaseDynamicTaskData],
+                abc.ABC,
+            ):
                 """Abstract workflow subclass to use for tests."""
 
-            class ExampleWorkflowName(Workflow[BaseWorkflowData]):
+            class ExampleWorkflowName(
+                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            ):
                 """Workflow subclass with a custom name."""
 
                 TASK_NAME = "examplename"

@@ -465,6 +465,63 @@ class ImageCacheUsageLogTests(TestCase):
             task_models.ImageCacheUsageLog(version=99)
 
 
+class ExtractForSigningDataTests(TestCase):
+    """Tests for ExtractForSigningData."""
+
+    def test_backend_validation_succeeds(self):
+        """Test ExtractForSigningData accepts no backend or backend=auto."""
+        task_models.ExtractForSigningData(
+            environment=1,
+            input={"template_artifact": 2, "binary_artifacts": [3]},
+        )
+        task_models.ExtractForSigningData(
+            environment=1,
+            backend=task_models.BackendType.AUTO,
+            input={"template_artifact": 2, "binary_artifacts": [3]},
+        )
+
+    def test_backend_validation_fails(self):
+        """Test ExtractForSigningData rejects backends other than auto."""
+        with self.assertRaisesRegex(
+            ValueError,
+            'ExtractForSigning only accepts backend "auto", not "qemu"',
+        ):
+            task_models.ExtractForSigningData(
+                environment=1,
+                backend=task_models.BackendType.QEMU,
+                input={"template_artifact": 2, "binary_artifacts": [3]},
+            )
+
+
+class AssembleSignedSourceDataTests(TestCase):
+    """Tests for AssembleSignedSourceData."""
+
+    def test_backend_validation_succeeds(self):
+        """Test AssembleSignedSourceData accepts no backend or backend=auto."""
+        task_models.AssembleSignedSourceData(
+            environment=1, template=2, signed=[3]
+        )
+        task_models.AssembleSignedSourceData(
+            environment=1,
+            backend=task_models.BackendType.AUTO,
+            template=2,
+            signed=[3],
+        )
+
+    def test_backend_validation_fails(self):
+        """Test AssembleSignedSourceData rejects backends other than auto."""
+        with self.assertRaisesRegex(
+            ValueError,
+            'AssembleSignedSource only accepts backend "auto", not "qemu"',
+        ):
+            task_models.AssembleSignedSourceData(
+                environment=1,
+                backend=task_models.BackendType.QEMU,
+                template=2,
+                signed=[3],
+            )
+
+
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
 

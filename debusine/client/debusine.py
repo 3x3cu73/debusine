@@ -20,11 +20,12 @@ import functools
 import io
 import json
 import logging
+import os
 import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Iterable
+from collections.abc import Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -56,6 +57,7 @@ from debusine.client.models import (
     RelationCreateRequest,
     RelationCreateRequestType,
     RelationResponse,
+    RelationsResponse,
     RemoteArtifact,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -70,7 +72,9 @@ if TYPE_CHECKING:
 class _MessageProcessor(Protocol):
     """A callable that processes a message from the server."""
 
-    def __call__(self, *, msg_content: dict[str, Any]) -> None: ...
+    def __call__(
+        self, *, msg_content: dict[str, Any]
+    ) -> Coroutine[Any, Any, None] | None: ...
 
 
 class Debusine:
@@ -124,7 +128,7 @@ class Debusine:
 
     def work_request_update(
         self, work_request_id: int, *, priority_adjustment: int
-    ) -> None:
+    ) -> WorkRequestResponse:
         """Update properties of work_request_id."""
         return self._debusine_http_client.patch(
             path=f"/work-request/{work_request_id}/",
@@ -356,8 +360,36 @@ class Debusine:
             expected_statuses=[requests.codes.ok, requests.codes.created],
         )
 
+    def relation_list(
+        self, *, artifact_id: int | None = None, target_id: int | None = None
+    ) -> RelationsResponse:
+        """
+        List relations associated with an artifact.
+
+        Exactly one of artifact_id or target_id must be set.
+
+        :param artifact_id: search for relations from this artifact
+        :param target_id: search for relations to this artifact
+        :return: a list of relations
+        :raises ValueError: if exactly one of artifact_id or target_id is not
+          set
+        """
+        if (artifact_id is None) == (target_id is None):
+            raise ValueError(
+                "Exactly one of artifact_id or target_id must be set"
+            )
+        params = {}
+        if artifact_id is not None:
+            params["artifact"] = str(artifact_id)
+        else:
+            assert target_id is not None
+            params["target_artifact"] = str(target_id)
+        return self._debusine_http_client.get(
+            "/artifact-relation/?" + urlencode(params), RelationsResponse
+        )
+
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: dict[str, str | None]):
+    def _get_fileobj_streaming(url: str, *, headers: Mapping[str, str | None]):
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True)
@@ -578,7 +610,7 @@ class Debusine:
     def _on_work_request_completed(
         self,
         *,
-        command: str,
+        command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
         msg_content,
@@ -606,7 +638,7 @@ class Debusine:
         self,
         *,
         url: str,
-        command: str,
+        command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
     ):
@@ -639,7 +671,7 @@ class Debusine:
                 url, headers=headers, heartbeat=60
             ) as ws:
                 async for msg in ws:  # pragma: no branch
-                    await Debusine.process_async_message(
+                    await self.process_async_message(
                         msg,
                         {
                             "connected": connected,
@@ -650,7 +682,6 @@ class Debusine:
                                 last_completed_at=last_completed_at,
                             ),
                         },
-                        logger=self._logger,
                     )
 
         async with aiohttp.ClientSession() as session:
@@ -729,11 +760,10 @@ class Debusine:
         # Used for the unit tests
         await asyncio.sleep(delay)
 
-    @staticmethod
     async def process_async_message(
+        self,
         msg: aiohttp.http_websocket.WSMessage,
         msg_text_to_callable: dict["str", _MessageProcessor],
-        logger: logging.Logger,
     ) -> bool:
         """
         Process "msg": logs possible error, raise errors.
@@ -747,7 +777,7 @@ class Debusine:
         :raise TokenDisabledError: if reason_code is TOKEN_DISABLED.
         """
         if not isinstance(msg, aiohttp.http_websocket.WSMessage):
-            logger.debug(
+            self._logger.debug(
                 'Worker._process_message: unexpected type: %s '
                 'is not an instance of %s',
                 type(msg),
@@ -758,9 +788,11 @@ class Debusine:
         if msg.type == aiohttp.WSMsgType.TEXT:
             try:
                 msg_content = json.loads(msg.data)
-                logging.debug("Received from the server: '%s'", msg_content)
+                self._logger.debug(
+                    "Received from the server: '%s'", msg_content
+                )
             except json.JSONDecodeError as exc:
-                logger.info(  # noqa: G200
+                self._logger.info(  # noqa: G200
                     'Worker._process_message: JSONDecodeError on a message '
                     'received from the server: Received: "%s" Error: "%s"',
                     msg.data,
@@ -776,7 +808,7 @@ class Debusine:
                         functor(msg_content=msg_content)
                     return True
                 else:
-                    logging.debug(
+                    self._logger.debug(
                         'Debusine._process_async_message: invalid text in '
                         'msg_content received from the server: %s ',
                         text,
@@ -786,11 +818,11 @@ class Debusine:
                     reason = msg_content.get("reason", "Unknown")
                     raise TokenDisabledError(reason)
                 else:
-                    logger.error(
+                    self._logger.error(
                         'Unknown reason code (ignoring it): "%s"', reason_code
                     )
             else:
                 reason = msg_content.get('reason', 'unknown')
-                logger.info("Disconnected. Reason: '%s'", reason)
+                self._logger.info("Disconnected. Reason: '%s'", reason)
 
         return False

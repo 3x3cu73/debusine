@@ -107,6 +107,12 @@ class Token(models.Model):
 
     enabled = models.BooleanField(default=False)
 
+    last_seen_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        help_text="Last time that the token was used",
+    )
+
     key: str
 
     def save(self, *args, **kwargs) -> None:

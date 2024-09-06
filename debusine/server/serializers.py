@@ -14,6 +14,11 @@ from typing import Any, Never
 
 from django.urls import reverse
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -30,7 +35,8 @@ from debusine.db.models import (
 )
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import Workflow
-from debusine.tasks.models import WorkerType
+from debusine.server.workflows.models import WorkRequestManualUnblockAction
+from debusine.tasks.models import EventReactions, WorkerType
 
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
@@ -39,6 +45,9 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
     workspace = serializers.SlugRelatedField(
         queryset=Workspace.objects.all(), slug_field="name"
+    )
+    workflow_data = serializers.JSONField(
+        source="workflow_data_json", required=False
     )
     event_reactions = serializers.JSONField(
         source='event_reactions_json', required=False
@@ -83,6 +92,14 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
 
         return data
 
+    def validate_event_reactions(self, value: Any) -> Any:
+        """Validate event reactions."""
+        try:
+            EventReactions.parse_obj(value)
+        except pydantic.ValidationError as e:
+            raise serializers.ValidationError(f"Invalid event_reactions: {e}")
+        return value
+
     class Meta:
         model = WorkRequest
         fields = [
@@ -99,6 +116,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             'dynamic_task_data',
             'priority_base',
             'priority_adjustment',
+            'workflow_data',
             'event_reactions',
             'status',
             'result',
@@ -120,6 +138,24 @@ class WorkRequestUpdateSerializer(WorkRequestSerializer):
         super().__init__(*args, **kwargs)
 
 
+class WorkRequestUnblockSerializer(serializers.Serializer[Never]):
+    """Serializer for the data used to edit a manual unblock."""
+
+    notes = serializers.CharField(max_length=65536, required=False)
+    action = serializers.ChoiceField(
+        choices=WorkRequestManualUnblockAction, required=False
+    )
+
+    def validate(self, data):
+        """Ensure at least one of notes and action is present."""
+        if not data.get("notes") and data.get("action") is None:
+            raise serializers.ValidationError(
+                "At least one of notes and action must be set"
+            )
+
+        return data
+
+
 class WorkerRegisterSerializer(serializers.Serializer[Never]):
     """Serializer for the data when a worker is registering."""
 
@@ -133,7 +169,13 @@ class WorkerRegisterSerializer(serializers.Serializer[Never]):
 class WorkRequestCompletedSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer for the data when a work request is completed."""
 
-    result = serializers.ChoiceField(choices=WorkRequest.Results)
+    result = serializers.ChoiceField(
+        choices=[
+            choice
+            for choice in WorkRequest.Results
+            if choice != WorkRequest.Results.NONE
+        ]
+    )
 
     class Meta:
         model = WorkRequest

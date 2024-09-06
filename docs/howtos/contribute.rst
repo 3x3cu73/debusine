@@ -67,6 +67,8 @@ For larger features that require significant design work, it is
 recommended to first write a *development blueprint* (see
 :ref:`design-with-blueprints`).
 
+.. _developer-setup:
+
 How to contribute
 -----------------
 
@@ -152,6 +154,12 @@ development:
 
        $ python3 -m celery -A debusine.project worker -l INFO
 
+  #. You'll also need at least one worker, with ``sbin`` dirs in ``PATH``, e.g.:
+
+     .. code-block:: console
+
+       $ PATH="/usr/sbin:/sbin:$PATH" python3 -m debusine.worker
+
   #. Create a local Django superuser on your test instance:
 
      .. code-block:: console
@@ -160,6 +168,19 @@ development:
 
   #. Login as that user using the link in the top right of the initial REST
      framework site.
+
+  #. Set up ``pre-commit`` (optional):
+
+     .. code-block:: console
+
+       $ sudo apt install pre-commit
+       $ pre-commit install
+
+     This runs some checks every time you run ``git commit``.  This
+     downloads linters from upstream repositories; if you prefer to avoid
+     that on your development machine, you can skip this step and rely on CI
+     running it for you instead (but with longer latency).  See
+     :ref:`pre-commit` for more details.
 
   #. Switch to a new branch:
 

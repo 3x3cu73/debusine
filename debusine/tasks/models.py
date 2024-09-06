@@ -21,6 +21,8 @@ except ImportError:
 
 import yaml
 
+from debusine.artifacts.models import BareDataCategory
+
 
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
 class classproperty:
@@ -176,7 +178,7 @@ class CollectionItemMatcher(BaseTaskDataModel):
     """A matcher for collection item name or per-item data fields."""
 
     kind: CollectionItemMatcherKind
-    value: str
+    value: Any
 
 
 class LookupDict(BaseTaskDataModel):
@@ -193,13 +195,9 @@ class LookupDict(BaseTaskDataModel):
     # hashable.
     data_matchers: tuple[tuple[str, CollectionItemMatcher], ...] = ()
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(pre=True, allow_reuse=True)
-    def normalize_matchers(
-        cls, values: dict[str, Any]  # noqa: U100
-    ) -> dict[str, Any]:
+    @classmethod
+    def normalize_matchers(cls, values: dict[str, Any]) -> dict[str, Any]:
         """
         Transform the lookup syntax into a form more convenient for pydantic.
 
@@ -310,11 +308,9 @@ class LookupMultiple(BaseTaskDataModel):
     # into a tuple so that lookups are hashable
     __root__: tuple[LookupSingle | LookupDict, ...]
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("__root__", pre=True, allow_reuse=True)
-    def normalize(cls, values: Any) -> tuple[Any, ...]:  # noqa: U100
+    @classmethod
+    def normalize(cls, values: Any) -> tuple[Any, ...]:
         """Normalize into a list of multiple matchers."""
         if isinstance(values, dict):
             return (values,)
@@ -359,10 +355,11 @@ class ActionTypes(StrEnum):
 
     SEND_NOTIFICATION = "send-notification"
     UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
+    UPDATE_COLLECTION_WITH_DATA = "update-collection-with-data"
 
 
 class ActionSendNotification(BaseTaskDataModel):
-    """structure for notifications."""
+    """Action for sending a notification."""
 
     action: Literal[ActionTypes.SEND_NOTIFICATION] = (
         ActionTypes.SEND_NOTIFICATION
@@ -372,19 +369,35 @@ class ActionSendNotification(BaseTaskDataModel):
 
 
 class ActionUpdateCollectionWithArtifacts(BaseTaskDataModel):
-    """structure for collection update."""
+    """Action for updating a collection with artifacts."""
 
     action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS] = (
         ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS
     )
     collection: LookupSingle
     name_template: str | None = None
-    variables: dict[str, str] | None = None
+    variables: dict[str, Any] | None = None
     artifact_filters: dict[str, Any]
 
 
+class ActionUpdateCollectionWithData(BaseTaskDataModel):
+    """Action for updating a collection with bare data."""
+
+    action: Literal[ActionTypes.UPDATE_COLLECTION_WITH_DATA] = (
+        ActionTypes.UPDATE_COLLECTION_WITH_DATA
+    )
+    collection: LookupSingle
+    category: BareDataCategory
+    name_template: str | None = None
+    data: dict[str, Any] | None = None
+
+
 EventReaction = Annotated[
-    Union[ActionSendNotification, ActionUpdateCollectionWithArtifacts],
+    Union[
+        ActionSendNotification,
+        ActionUpdateCollectionWithArtifacts,
+        ActionUpdateCollectionWithData,
+    ],
     pydantic.Field(discriminator="action"),
 ]
 
@@ -392,6 +405,8 @@ EventReaction = Annotated[
 class EventReactions(BaseTaskDataModel):
     """Structure for event reactions."""
 
+    on_creation: list[EventReaction] = []
+    on_unblock: list[EventReaction] = []
     on_success: list[EventReaction] = []
     on_failure: list[EventReaction] = []
 
@@ -513,11 +528,9 @@ class LintianInput(BaseTaskDataModel):
         default_factory=empty_lookup_multiple
     )
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(allow_reuse=True)
-    def check_one_of_source_or_binary(cls, values):  # noqa: U100
+    @classmethod
+    def check_one_of_source_or_binary(cls, values):
         """Ensure a source or binary artifact is present."""
         if values.get("source_artifact") is None and (
             not isinstance(values.get("binary_artifacts"), LookupMultiple)
@@ -621,14 +634,6 @@ class SystemBootstrapOptionsVariant(StrEnum):
     MINBASE = "minbase"
 
 
-# Currently needed by SimpleSystemImageBuild, workaround for
-# https://github.com/yaml/pyyaml/issues/722
-yaml.SafeDumper.add_representer(
-    SystemBootstrapOptionsVariant,
-    yaml.representer.SafeRepresenter.represent_str,
-)
-
-
 class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
@@ -677,11 +682,9 @@ class SystemBootstrapRepository(BaseTaskDataModel):
     keyring_package: str | None = None
     keyring: SystemBootstrapRepositoryKeyring | None = None
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator(allow_reuse=True)
-    def _check_external_keyring(cls, values: Any) -> Any:  # noqa: U100
+    @classmethod
+    def _check_external_keyring(cls, values: Any) -> Any:
         """Require keyring if check_signature_with is external."""
         if (
             values.get("check_signature_with")
@@ -829,11 +832,9 @@ class SbuildData(BaseTaskDataWithExecutor):
     )
     binnmu: SbuildBinNMU | None = None
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.root_validator
-    def check_one_of_backend_or_environment(cls, values):  # noqa: U100
+    @classmethod
+    def check_one_of_backend_or_environment(cls, values):
         """Make sure that backends have the arguments they need."""
         if values.get("backend") == BackendType.SCHROOT:
             if values.get("distribution") is None:
@@ -874,11 +875,9 @@ class ImageCacheUsageLogEntry(BaseTaskDataModel):
     backend: str | None = None
     timestamp: datetime
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("timestamp")
-    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:  # noqa: U100
+    @classmethod
+    def timestamp_is_aware(cls, timestamp: datetime) -> datetime:
         """Ensure that the timestamp is TZ-aware."""
         tzinfo = timestamp.tzinfo
         if tzinfo is None or tzinfo.utcoffset(timestamp) is None:
@@ -893,12 +892,89 @@ class ImageCacheUsageLog(BaseTaskDataModel):
     backends: set[str] = pydantic.Field(default_factory=set)
     usage: list[ImageCacheUsageLogEntry] = pydantic.Field(default_factory=list)
 
-    # FIXME: pydantic 1 validators are class methods, and pydantic mandates the
-    # first argument to be `cls`; however calling it anything other than `self`
-    # makes flake8 complain about an unused argument
     @pydantic.validator("version")
-    def version_is_known(cls, version: int) -> int:  # noqa: U100
+    @classmethod
+    def version_is_known(cls, version: int) -> int:
         """Ensure that the version is known."""
         if version != 1:
             raise ValueError(f"Unknown usage log version {version}")
         return version
+
+
+class ExtractForSigningInput(BaseTaskDataModel):
+    """Input for the ExtractForSigning task."""
+
+    template_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+
+class ExtractForSigningData(BaseTaskDataWithExecutor):
+    """In-memory task data for the ExtractForSigning task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    input: ExtractForSigningInput
+
+    @pydantic.validator("backend")
+    @classmethod
+    def backend_is_auto(cls, backend: str) -> str:
+        """Ensure that the backend is "auto"."""
+        if backend != BackendType.AUTO:
+            raise ValueError(
+                f'ExtractForSigning only accepts backend "auto", not '
+                f'"{backend}"'
+            )
+        return backend
+
+
+class ExtractForSigningDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the ExtractForSigning task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_template_artifact_id: int
+    input_binary_artifacts_ids: list[int]
+
+
+class AssembleSignedSourceData(BaseTaskDataWithExecutor):
+    """In-memory task data for the AssembleSignedSource task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    template: LookupSingle
+    signed: LookupMultiple
+
+    @pydantic.validator("backend")
+    @classmethod
+    def backend_is_auto(cls, backend: str) -> str:
+        """Ensure that the backend is "auto"."""
+        if backend != BackendType.AUTO:
+            raise ValueError(
+                f'AssembleSignedSource only accepts backend "auto", not '
+                f'"{backend}"'
+            )
+        return backend
+
+
+class AssembleSignedSourceDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the AssembleSignedSource task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    template_id: int
+    signed_ids: list[int]
+
+
+# Workarounds for https://github.com/yaml/pyyaml/issues/722
+yaml.SafeDumper.add_multi_representer(
+    StrEnum,
+    yaml.representer.SafeRepresenter.represent_str,
+)

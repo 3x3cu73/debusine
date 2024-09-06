@@ -40,3 +40,8 @@ class ServerNoopTaskTests(TestCase):
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
             ServerNoop({"result": "True", "input": {}})
+
+    def test_label(self) -> None:
+        """Test get_label."""
+        task = ServerNoop({"result": True})
+        self.assertEqual(task.get_label(), "noop")

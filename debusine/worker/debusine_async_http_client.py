@@ -9,29 +9,35 @@
 
 """DebusineAsyncHttpClient: interact with the debusine server."""
 
-from typing import Any
+import asyncio
+import logging
+from typing import Any, TYPE_CHECKING
 
 import aiohttp
 from aiohttp import ClientSession
 
 from debusine.worker.config import ConfigHandler
 
+if TYPE_CHECKING:
+    from aiohttp.client import _RequestContextManager
+
 
 class DebusineAsyncHttpClient:
     """HTTP Client to interact with the debusine server."""
 
-    def __init__(self, logging, config: ConfigHandler):
+    def __init__(self, config: ConfigHandler) -> None:
         """Initialize DebusineAsyncHttpClient."""
-        self._logging = logging
         self._config = config
 
         self._client_session: ClientSession | None = None
 
-    def get(self, path: str):
+    def get(self, path: str) -> "_RequestContextManager":
         """Make a GET request."""
         return self._make_http_request('GET', path)
 
-    def post(self, path: str, *, json: dict[str, Any]):
+    def post(
+        self, path: str, *, json: dict[str, Any]
+    ) -> "_RequestContextManager":
         """
         Make a POST request.
 
@@ -40,7 +46,9 @@ class DebusineAsyncHttpClient:
         """
         return self._make_http_request('POST', path, json=json)
 
-    def put(self, path: str, *, json: dict[str, Any]):
+    def put(
+        self, path: str, *, json: dict[str, Any]
+    ) -> "_RequestContextManager":
         """
         Make a PUT request.
 
@@ -49,13 +57,16 @@ class DebusineAsyncHttpClient:
         """
         return self._make_http_request('PUT', path, json=json)
 
-    def _make_http_request(self, method, path, *args, **kwargs):
+    def _make_http_request(
+        self, method: str, path: str, *args: Any, **kwargs: Any
+    ) -> "_RequestContextManager":
         """
         Make an HTTP request to the debusine server.
 
         Include the token if available in the config.
         """
         self._ensure_client_session()
+        assert self._client_session is not None
 
         method_to_func = {
             'PUT': self._client_session.put,
@@ -80,7 +91,7 @@ class DebusineAsyncHttpClient:
 
         url = f'{self._config.api_url}{path}'
 
-        self._logging.debug(
+        logging.debug(
             "HTTP %s to the server: URL: %s args: %s kwargs: %s",
             method,
             url,
@@ -89,11 +100,13 @@ class DebusineAsyncHttpClient:
         )
         return method_to_func[method](url, *args, **kwargs, headers=headers)
 
-    def _ensure_client_session(self, loop=None):
+    def _ensure_client_session(
+        self, loop: asyncio.AbstractEventLoop | None = None
+    ) -> None:
         if self._client_session is None:
             self._client_session = aiohttp.ClientSession(loop=loop)
 
-    async def close(self):
+    async def close(self) -> None:
         """Close the client session if needed."""
         if self._client_session is not None:
             await self._client_session.close()

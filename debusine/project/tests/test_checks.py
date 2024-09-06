@@ -33,7 +33,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
     playground_memory_file_store = False
 
     @override_settings()
-    def test_check_directories_owners_mandatory_dirs_ok(self):
+    def test_check_directories_owners_mandatory_dirs_ok(self) -> None:
         """_check_directories_owners with mandatory dirs return empty list."""
         settings.PATH_TO_DIR_1 = self.create_temporary_directory()
         settings.PATH_TO_DIR_2 = self.create_temporary_directory()
@@ -45,18 +45,18 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
     @override_settings()
-    def test_check_directories_owners_mandatory_dirs_not_exist(self):
+    def test_check_directories_owners_mandatory_dirs_not_exist(self) -> None:
         """_check_directories_owners return error: mandatory dir not exist."""
-        settings.PATH_TO_DIR = "/does/not/exist"
+        settings.PATH_TO_DIR = path_to_dir = "/does/not/exist"
         self.assertEqual(
             checks._check_directories_owners(["PATH_TO_DIR"], missing_ok=False),
-            [Error(f"{settings.PATH_TO_DIR} must exist")],
+            [Error(f"{path_to_dir} must exist")],
         )
 
     @override_settings()
-    def test_check_directories_owners_mandatory_owner_mismatch(self):
+    def test_check_directories_owners_mandatory_owner_mismatch(self) -> None:
         """_check_directory_owners return error: mandatory dir owner wrong."""
-        settings.PATH_TO_DIR = self.create_temporary_directory()
+        settings.PATH_TO_DIR = path_to_dir = self.create_temporary_directory()
 
         invalid_user = "an-invalid-user"
 
@@ -69,16 +69,16 @@ class ChecksTests(TestHelpersMixin, TestCase):
             checks._check_directories_owners(["PATH_TO_DIR"], missing_ok=False),
             [
                 Error(
-                    f"{settings.PATH_TO_DIR} owner ({invalid_user}) must match "
+                    f"{path_to_dir} owner ({invalid_user}) must match "
                     f"current user ({getpass.getuser()})"
                 )
             ],
         )
 
     @override_settings()
-    def test_check_directories_owners_optional_owner_mismatch(self):
+    def test_check_directories_owners_optional_owner_mismatch(self) -> None:
         """_check_directory_owners return error: optional dir owner wrong."""
-        settings.PATH_TO_DIR = self.create_temporary_directory()
+        settings.PATH_TO_DIR = path_to_dir = self.create_temporary_directory()
 
         invalid_user = "an-invalid-user"
 
@@ -91,14 +91,14 @@ class ChecksTests(TestHelpersMixin, TestCase):
             checks._check_directories_owners(["PATH_TO_DIR"], missing_ok=True),
             [
                 Error(
-                    f"{settings.PATH_TO_DIR} owner ({invalid_user}) must match "
+                    f"{path_to_dir} owner ({invalid_user}) must match "
                     f"current user ({getpass.getuser()})"
                 )
             ],
         )
 
     @override_settings()
-    def test_check_directories_owners_missing_optional_dirs_ok(self):
+    def test_check_directories_owners_missing_optional_dirs_ok(self) -> None:
         """_check_directories_owners with optional dirs return empty list."""
         settings.PATH_TO_DIR_1 = "/does/not/exist"
         settings.PATH_TO_DIR_2 = "/does/not/exist"
@@ -120,7 +120,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
         return mocked
 
-    def test_directories_owners_check_check(self):
+    def test_directories_owners_check_check(self) -> None:
         """
         directories_owners_check uses check_directories_owners.
 
@@ -147,7 +147,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
             missing_ok=True,
         )
 
-    def test_directories_owners_check_no_error_migrate_command(self):
+    def test_directories_owners_check_no_error_migrate_command(self) -> None:
         """
         directories_owners_check uses check_directories_owners.
 
@@ -168,7 +168,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
                 )
 
     @override_settings()
-    def test_secret_key_not_default_in_debug_0(self):
+    def test_secret_key_not_default_in_debug_0(self) -> None:
         """secret_key_not_default_in_debug_0 return Errors or empty list."""
         failing_result = [
             Error(
@@ -226,7 +226,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
                 )
 
     @override_settings()
-    def test_disable_automatic_scheduling_false_in_production(self):
+    def test_disable_automatic_scheduling_false_in_production(self) -> None:
         """Automatic scheduling is not disabled in production."""
         failing_result = [
             Error(
@@ -236,64 +236,25 @@ class ChecksTests(TestHelpersMixin, TestCase):
             )
         ]
 
-        test_params = [
-            {
-                "TEST_MODE": True,
-                "DISABLE_AUTOMATIC_SCHEDULING": True,
-                "result": [],
-            },
-            {
-                "TEST_MODE": True,
-                "DISABLE_AUTOMATIC_SCHEDULING": False,
-                "result": [],
-            },
-            {
-                "TEST_MODE": True,
-                "DISABLE_AUTOMATIC_SCHEDULING": None,
-                "result": [],
-            },
-            {
-                "TEST_MODE": False,
-                "DISABLE_AUTOMATIC_SCHEDULING": True,
-                "result": failing_result,
-            },
-            {
-                "TEST_MODE": False,
-                "DISABLE_AUTOMATIC_SCHEDULING": False,
-                "result": [],
-            },
-            {
-                "TEST_MODE": False,
-                "DISABLE_AUTOMATIC_SCHEDULING": None,
-                "result": [],
-            },
-            {
-                "TEST_MODE": None,
-                "DISABLE_AUTOMATIC_SCHEDULING": True,
-                "result": failing_result,
-            },
-            {
-                "TEST_MODE": None,
-                "DISABLE_AUTOMATIC_SCHEDULING": False,
-                "result": [],
-            },
-            {
-                "TEST_MODE": None,
-                "DISABLE_AUTOMATIC_SCHEDULING": None,
-                "result": [],
-            },
-        ]
-
-        for param in test_params:
-            with self.subTest(params=param):
-                if (test_mode := param["TEST_MODE"]) is not None:
+        for test_mode, disable_automatic_scheduling, result in (
+            (True, True, []),
+            (True, False, []),
+            (True, None, []),
+            (False, True, failing_result),
+            (False, False, []),
+            (False, None, []),
+            (None, True, failing_result),
+            (None, False, []),
+            (None, None, []),
+        ):
+            with self.subTest(
+                test_mode=test_mode,
+                disable_automatic_scheduling=disable_automatic_scheduling,
+            ):
+                if test_mode is not None:
                     settings.TEST_MODE = test_mode
 
-                if (
-                    disable_automatic_scheduling := param[
-                        "DISABLE_AUTOMATIC_SCHEDULING"
-                    ]
-                ) is not None:
+                if disable_automatic_scheduling is not None:
                     settings.DISABLE_AUTOMATIC_SCHEDULING = (
                         disable_automatic_scheduling
                     )
@@ -302,10 +263,10 @@ class ChecksTests(TestHelpersMixin, TestCase):
                     checks.disable_automatic_scheduling_false_in_production(
                         app_configs=None
                     ),
-                    param["result"],
+                    result,
                 )
 
-    def test_all_migrations_applied(self):
+    def test_all_migrations_applied(self) -> None:
         """all_migrations_applied() do not return any error."""
         self.assertEqual(
             checks.all_migrations_applied("debusine-admin", app_configs=None),
@@ -338,7 +299,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
         return migration_file.stem
 
-    def test_all_migrations_applied_return_error(self):
+    def test_all_migrations_applied_return_error(self) -> None:
         """all_migrations_applied() return a non-applied migration."""
         # Create and apply a temporary migration
         if "AUTOPKGTEST_TMP" in os.environ:
@@ -358,11 +319,13 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
     @staticmethod
-    def restore_argv(to_restore: list[str]):
+    def restore_argv(to_restore: list[str]) -> None:
         """Set to_restore to sys.argv."""
         sys.argv = to_restore
 
-    def test_all_migrations_applied_return_no_error_migrate_command(self):
+    def test_all_migrations_applied_return_no_error_migrate_command(
+        self,
+    ) -> None:
         """
         all_migrations_applied() do not return error.
 
@@ -390,7 +353,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
                     [],
                 )
 
-    def test_local_file_store_directories_exist(self):
+    def test_local_file_store_directories_exist(self) -> None:
         """local_file_store_directories_exist() does not return any error."""
         self.assertGreater(FileStore.objects.count(), 0)
 
@@ -415,7 +378,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
         return file_store, base_directory
 
-    def test_local_file_store_directories_no_exist_error(self):
+    def test_local_file_store_directories_no_exist_error(self) -> None:
         """local_file_store_directories_writable(): dir does not exist."""
         (
             file_store,
@@ -434,7 +397,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_local_file_store_directories_no_writable_error(self):
+    def test_local_file_store_directories_no_writable_error(self) -> None:
         """local_file_store_directories_writable(): dir is not writable."""
         base_directory = self.create_temporary_directory()
 
@@ -457,7 +420,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_local_file_store_directories_no_error_migrating(self):
+    def test_local_file_store_directories_no_error_migrating(self) -> None:
         """local_file_store_directories_writable(): no error, migrating cmd."""
         self.create_file_store_base_directory_no_exist()
 
@@ -473,7 +436,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
                     [],
                 )
 
-    def test_local_file_store_directories_no_error(self):
+    def test_local_file_store_directories_no_error(self) -> None:
         """local_file_store_directories_writable(): no error, dir exist."""
         # One FileStore with local backend exist: created by the migrations
         self.assertGreaterEqual(

@@ -14,7 +14,7 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import cached_property
-from typing import Any, Generic, TypeVar, assert_never
+from typing import Any, TypeVar, assert_never
 
 from django.db.models import QuerySet
 
@@ -28,6 +28,7 @@ from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import UpdateDerivedCollectionData
+from debusine.tasks.models import BaseDynamicTaskData
 
 
 TD = TypeVar("TD", bound=UpdateDerivedCollectionData)
@@ -50,7 +51,7 @@ class DerivedCollectionChange:
     base_item_ids: set[int] = pydantic.Field(default_factory=set)
 
 
-class UpdateDerivedCollection(ABC, BaseServerTask[TD], Generic[TD]):
+class UpdateDerivedCollection(ABC, BaseServerTask[TD, BaseDynamicTaskData]):
     """Task that updates a derived collection from a base collection."""
 
     TASK_VERSION = 1
