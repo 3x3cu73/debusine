@@ -12,3 +12,4 @@ Development blueprints
     workflow-coordination
     ui-views
     package-upload
+    dep-wait
