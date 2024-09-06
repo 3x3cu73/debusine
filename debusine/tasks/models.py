@@ -50,6 +50,7 @@ class TaskTypes(StrEnum):
     INTERNAL = "Internal"
     WORKFLOW = "Workflow"
     SIGNING = "Signing"
+    WAIT = "Wait"
 
     @classproperty
     def choices(cls):

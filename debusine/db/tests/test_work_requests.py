@@ -56,6 +56,7 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
+from debusine.server.tasks.wait.delay import Delay
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -1662,23 +1663,34 @@ class WorkRequestTests(TestCase):
     def test_get_task(self) -> None:
         """Test get_task with various task types."""
         workspace = self.playground.get_default_workspace()
-        kwargs = {"workspace": workspace, "task_data": {}}
-        for task_type, task_name, expected_class in (
-            (TaskTypes.WORKER, "noop", Noop),
-            (TaskTypes.SERVER, "servernoop", ServerNoop),
-            (TaskTypes.SIGNING, "noop", SigningNoop),
-            (TaskTypes.WORKFLOW, "noop", NoopWorkflow),
+        for task_type, task_name, expected_class, task_data in (
+            (TaskTypes.WORKER, "noop", Noop, {}),
+            (TaskTypes.SERVER, "servernoop", ServerNoop, {}),
+            (TaskTypes.SIGNING, "noop", SigningNoop, {}),
+            (TaskTypes.WORKFLOW, "noop", NoopWorkflow, {}),
+            (
+                TaskTypes.WAIT,
+                "delay",
+                Delay,
+                {"delay_until": timezone.now().isoformat()},
+            ),
         ):
             with self.subTest(task_type=task_type):
                 wr = WorkRequest(
-                    task_type=task_type, task_name=task_name, **kwargs
+                    workspace=workspace,
+                    task_type=task_type,
+                    task_name=task_name,
+                    task_data=task_data,
                 )
                 task = wr.get_task()
                 self.assertIsInstance(task, expected_class)
 
         with self.subTest(task_type=TaskTypes.INTERNAL):
             wr = WorkRequest(
-                task_type=TaskTypes.INTERNAL, task_name="workflow", **kwargs
+                workspace=workspace,
+                task_type=TaskTypes.INTERNAL,
+                task_name="workflow",
+                task_data={},
             )
             with self.assertRaisesRegex(
                 InternalTaskError, "Internal tasks cannot be instantiated"

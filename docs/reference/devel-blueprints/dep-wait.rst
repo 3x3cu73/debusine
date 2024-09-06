@@ -7,8 +7,8 @@ Dependency-wait handling
 Delay task
 ==========
 
-This :ref:`wait task <task-type-wait>` completes after its ``delay_until``
-timestamp.
+This :ref:`wait task <explanation-tasks>` completes after its
+``delay_until`` timestamp.
 
 The ``task_data`` for this task may contain the following keys:
 

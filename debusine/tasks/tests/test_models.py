@@ -32,6 +32,7 @@ class TaskTypeTests(TestCase):
                 (TaskTypes.INTERNAL, TaskTypes.INTERNAL),
                 (TaskTypes.WORKFLOW, TaskTypes.WORKFLOW),
                 (TaskTypes.SIGNING, TaskTypes.SIGNING),
+                (TaskTypes.WAIT, TaskTypes.WAIT),
             ],
         )
 

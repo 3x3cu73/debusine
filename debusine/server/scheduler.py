@@ -18,9 +18,12 @@ from celery import shared_task
 import django.db
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import DateTimeField, Q
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.utils import timezone
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import CollectionItem, WorkRequest, Worker
@@ -346,7 +349,7 @@ def schedule_internal() -> list[WorkRequest]:
             task_type=TaskTypes.INTERNAL,
             task_name__in={"synchronization_point", "workflow"},
         )
-        | Q(task_type=TaskTypes.WORKFLOW),
+        | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
     )
 
     result: list[WorkRequest] = []
@@ -383,12 +386,36 @@ def schedule_internal() -> list[WorkRequest]:
                 else:
                     work_request.mark_completed(WorkRequest.Results.ERROR)
 
+            case (TaskTypes.WAIT, _):
+                # Wait tasks are marked running immediately, but otherwise
+                # we do nothing; some later event will mark them as
+                # completed.
+                work_request.mark_running()
+                result.append(work_request)
+
             case _ as unreachable:
                 raise AssertionError(
                     f"Unexpected internal task name: {unreachable}"
                 )
 
     return result
+
+
+@transaction.atomic
+def complete_delay_tasks() -> None:
+    """Mark running delay tasks as completed once their delay has expired."""
+    for work_request in (
+        WorkRequest.objects.running()
+        .filter(task_type=TaskTypes.WAIT, task_name="delay")
+        .annotate(
+            delay_until=Cast(
+                KeyTextTransform("delay_until", "task_data"),
+                DateTimeField(blank=True, null=True),
+            )
+        )
+        .exclude(delay_until__gt=timezone.now())
+    ):
+        work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
 
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
@@ -424,6 +451,8 @@ def schedule() -> list[WorkRequest]:
         work_request = schedule_for_worker(available_worker)
         if work_request:
             result.append(work_request)
+
+    complete_delay_tasks()
 
     return result
 

@@ -221,6 +221,33 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 "workflow:testworkflow:foo",
             )
 
+            class TestSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+                TASK_TYPE = TaskTypes.SIGNING
+
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
+
+            self.assertEqual(
+                TestSigning.prefix_with_task_name("foo"),
+                "signing:testsigning:foo",
+            )
+
+            class TestWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+                TASK_TYPE = TaskTypes.WAIT
+
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
+
+            self.assertEqual(
+                TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
+            )
+
     def test_configure_sets_data_attribute(self):
         """task.data is set with configure."""
         task_data = {

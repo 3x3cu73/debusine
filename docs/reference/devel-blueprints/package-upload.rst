@@ -2,21 +2,6 @@
 Uploading packages
 ==================
 
-.. _task-type-wait:
-
-Task type changes
-=================
-
-There is a new ``Wait`` :ref:`task type <explanation-tasks>`.  This
-represents a step in a workflow where debusine needs to wait until something
-else (user interaction or some other part of debusine).  The task name
-determines what debusine is waiting for.
-
-Wait tasks may involve running some code in debusine to perform additional
-checks or process input provided by the user; this is handled inline in the
-scheduler, in the same way as workflow orchestrators.  (If this becomes a
-performance limitation then it may be moved into a Celery worker instead.)
-
 .. _task-make-source-package-upload:
 
 MakeSourcePackageUpload task
