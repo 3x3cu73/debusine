@@ -28,7 +28,11 @@ from nacl.public import PrivateKey
 import debusine.test
 from debusine.signing.db.models import AuditLog, Key
 from debusine.signing.gnupg import GnuPGError
-from debusine.signing.models import ProtectedKeyNaCl, ProtectedKeyPKCS11Static
+from debusine.signing.models import (
+    ProtectedKeyNaCl,
+    ProtectedKeyPKCS11Static,
+    SigningMode,
+)
 from debusine.signing.tests import make_fake_fingerprint
 
 
@@ -329,7 +333,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             mock.patch("subprocess.run", side_effect=run) as mock_run,
             self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.ATTACHED, 123, log_file
+            )
 
         mock_run.assert_called_once_with(
             [
@@ -407,7 +413,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
                 "gpg.Context.sign", autospec=True, side_effect=sign
             ) as mock_sign,
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )
 
         mock_key_import.assert_called_once_with(secret_key)
         mock_keylist.assert_called_once_with(pattern=fingerprint, secret=True)
@@ -436,7 +444,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             GnuPGError,
             "OpenPGP signing currently only supports software-encrypted keys",
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )
 
     def test_sign_openpgp_key_import_failed(self) -> None:
         """Key signing error: failed to import OpenPGP secret key."""
@@ -469,4 +479,6 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             mock.patch("gpg.Context.key_import", return_value=import_result),
             self.assertRaisesRegex(GnuPGError, "Failed to import secret key"),
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )

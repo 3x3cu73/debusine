@@ -50,6 +50,7 @@ from debusine.client.models import (
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
+from debusine.signing.models import SigningMode
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
 from debusine.tasks.models import WorkerType
@@ -494,6 +495,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         mock_sign.assert_called_once_with(
             execute_directory / "input" / "image",
             execute_directory / "output" / "image.sig",
+            SigningMode.ATTACHED,
             1,
             log_file=mock.ANY,
         )
