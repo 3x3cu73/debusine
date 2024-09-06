@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Generic, IO, TypeVar
+from typing import Any, Generic, IO, TypeVar, cast
 
 import requests
 
@@ -113,7 +113,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         elif (url := self.get_url(fileobj)) is not None:
             with requests.get(url, stream=True) as r:
                 r.raw.decode_content = True
-                yield r.raw
+                yield cast(IO[bytes], r.raw)
         else:
             raise NotSupportedError(
                 "This FileBackend doesn't support streaming"
