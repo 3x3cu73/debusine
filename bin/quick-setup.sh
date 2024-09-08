@@ -10,7 +10,7 @@ if [ "$(whoami)" = "root" ]; then
     SUDO_U="runuser -u"
 fi
 
-APT_OPTIONS=""
+APT_OPTIONS="--no-install-recommends"
 if [ "$NON_INTERACTIVE" = "1" ]; then
     APT_OPTIONS="-y"
 fi

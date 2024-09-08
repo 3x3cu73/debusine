@@ -5,6 +5,7 @@ Maintainer: Raphaël Hertzog <raphael@freexian.com>
 Uploaders: Colin Watson <cjwatson@debian.org>
 Build-Depends:
  debhelper-compat (= 13),
+ devscripts,
  dh-sequence-python3,
  dh-sequence-sphinxdoc <!nodoc>,
  graphviz <!nodoc>,
@@ -181,6 +182,7 @@ Depends:
  ${misc:Depends},
  ${python3:Depends},
 Recommends:
+ devscripts,
  sbsigntool,
 Description: Signing service for debusine
  Debusine is a general purpose software factory tailored to the needs of a

@@ -16,6 +16,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import BinaryIO
 
 import gpg
 
@@ -127,3 +128,51 @@ def gpg_sign(
                     # signatures.
                     mode=gpg.constants.SIG_MODE_CLEAR,
                 )
+
+
+def gpg_debsign(
+    private_key: ProtectedKey,
+    public_key: bytes,
+    fingerprint: str,
+    data_path: Path,
+    signature_path: Path,
+    log_file: BinaryIO | None = None,
+) -> None:
+    """
+    Sign an upload using GnuPG and `debsign`.
+
+    :param data_path: path to the unsigned `.changes` file.  Other files
+      referenced by it that need to be signed must be in the same directory.
+    :param signature_path: path to the signed `.changes` file.  Other files
+      referenced by it that were signed are in the same directory.
+    """
+    with private_key.available(public_key) as available:
+        if not isinstance(available, AvailableKeyFileSystem):
+            raise GnuPGError(
+                "OpenPGP signing currently only supports software-encrypted "
+                "keys"
+            )
+        with (
+            SensitiveTemporaryDirectory("debusine-debsign-") as tmp,
+            gpg_ephemeral_context(Path(tmp)) as ctx,
+        ):
+            import_result = ctx.key_import(available._key_path.read_bytes())
+            if not getattr(import_result, "secret_imported", 0):
+                raise GnuPGError("Failed to import secret key")
+
+            if list(signature_path.parent.iterdir()):
+                raise GnuPGError(
+                    "Directory containing signature_path is not empty"
+                )
+            shutil.copytree(
+                data_path.parent, signature_path.parent, dirs_exist_ok=True
+            )
+
+            subprocess.run(
+                ["debsign", f"-k{fingerprint}", "--re-sign", signature_path],
+                cwd=signature_path.parent,
+                env={**os.environ, "GNUPGHOME": str(ctx.home_dir)},
+                check=True,
+                stdout=log_file,
+                stderr=log_file,
+            )

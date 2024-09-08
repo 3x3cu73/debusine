@@ -224,6 +224,19 @@ class Key(models.Model):
                     data_path=data_path,
                     signature_path=signature_path,
                 )
+            case _KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
+                # Imported late because the gpg module has to be installed as a
+                # .deb.
+                from debusine.signing.gnupg import gpg_debsign
+
+                gpg_debsign(
+                    self.stored_private_key,
+                    self.public_key,
+                    self.fingerprint,
+                    data_path=data_path,
+                    signature_path=signature_path,
+                    log_file=log_file,
+                )
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 

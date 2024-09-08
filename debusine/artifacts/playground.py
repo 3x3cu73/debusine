@@ -176,6 +176,7 @@ class ArtifactPlayground:
         path: Path,
         files: list[Path],
         *,
+        format_version: str = "3.0 (quilt)",
         source: str = "hello-traditional",
         version: str,
         binnmu: bool = False,
@@ -207,7 +208,7 @@ class ArtifactPlayground:
         changes_contents = (
             textwrap.dedent(
                 f"""\
-                Format: 3.0 (quilt)
+                Format: {format_version}
                 Source: {source}
                 Binary: {source}
                 Architecture: {' '.join(sorted(architectures))}

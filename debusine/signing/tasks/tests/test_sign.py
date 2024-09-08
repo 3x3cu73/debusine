@@ -51,6 +51,7 @@ from debusine.client.models import (
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
+from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
 from debusine.tasks.models import WorkerType
@@ -112,7 +113,7 @@ example_url = pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.org/")
 class SignTestMixin:
     """Helpers for signing tests."""
 
-    def mock_debusine(self, task: Sign) -> mock.MagicMock:
+    def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> mock.MagicMock:
         """Create a Debusine mock and configure a task for it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
         task.configure_server_access(debusine_mock)

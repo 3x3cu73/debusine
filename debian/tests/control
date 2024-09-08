@@ -26,6 +26,7 @@ Tests: unit-tests-signing
 Depends:
  dbconfig-no-thanks,
  debusine-signing,
+ devscripts,
  postgresql,
  python3-cryptography,
 Restrictions: allow-stderr, needs-root
