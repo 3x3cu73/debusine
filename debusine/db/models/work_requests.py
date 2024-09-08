@@ -879,7 +879,12 @@ class WorkRequest(models.Model):
             )
 
         match self.task_type:
-            case TaskTypes.WORKER | TaskTypes.SERVER | TaskTypes.SIGNING:
+            case (
+                TaskTypes.WORKER
+                | TaskTypes.SERVER
+                | TaskTypes.SIGNING
+                | TaskTypes.WAIT
+            ):
                 try:
                     task_cls = BaseTask.class_from_name(
                         self.task_type, self.task_name
@@ -948,7 +953,12 @@ class WorkRequest(models.Model):
         :raise InternalTaskError: if the work request is for an internal task
         """
         match self.task_type:
-            case TaskTypes.WORKER | TaskTypes.SERVER | TaskTypes.SIGNING:
+            case (
+                TaskTypes.WORKER
+                | TaskTypes.SERVER
+                | TaskTypes.SIGNING
+                | TaskTypes.WAIT
+            ):
                 task_cls = BaseTask.class_from_name(
                     self.task_type, self.task_name
                 )

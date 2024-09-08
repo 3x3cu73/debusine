@@ -227,7 +227,7 @@ Workers
 =======
 
 Workers are services that run :ref:`tasks <explanation-tasks>` on behalf of
-a Debusine server.  There are two types of worker.
+a Debusine server.  There are three types of worker.
 
 External workers
 ~~~~~~~~~~~~~~~~
@@ -257,6 +257,13 @@ logical CPUs in the system (:py:func:`os.cpu_count`).
    Document (and possibly fix) what happens when workers are restarted while
    running a task.
 
+Signing workers
+~~~~~~~~~~~~~~~
+
+Signing workers work in a similar way to external workers, but they have
+access to private key material, either directly or via a hardware security
+module.  They only process ``Signing`` tasks.
+
 .. _explanation-tasks:
 
 Tasks
@@ -276,7 +283,7 @@ run. This will be used to ensure things like:
 * required free disk space amount
 * availability of specific build chroot
 
-There are four types of tasks:
+There are six types of tasks:
 
 * ``Worker`` tasks are the type of tasks most people will use, running on
   external workers.  They may execute untrusted code, such as building a
@@ -288,6 +295,15 @@ There are four types of tasks:
   behaviour.  They are normally hidden from view.
 * ``Workflow`` tasks represent a collection of other tasks; see
   :ref:`explanation-workflows`.
+* ``Signing`` tasks are like ``Worker`` tasks, but run on signing workers.
+* ``Wait`` tasks represent steps in workflows where debusine needs to wait
+  until something else happens (user interaction or some other part of
+  debusine).  The task name determines what debusine is waiting for.  Wait
+  tasks may involve running some code in debusine to perform additional
+  checks or process input provided by the user; this is handled inline in
+  the scheduler, in the same way as workflow orchestrators.  (If this
+  becomes a performance limitation then it may be moved into a Celery worker
+  instead.)
 
 Tasks that run on ``debusine-worker`` instances are required to use the
 public API to interact with artifacts. They are passed a dedicated token

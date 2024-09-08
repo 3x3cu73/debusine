@@ -38,10 +38,12 @@ from debusine.server.scheduler import (
     schedule_for_worker,
 )
 from debusine.server.tasks.noop import ServerNoop
+from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import (
     BaseDynamicTaskData,
+    BaseTaskData,
     LookupMultiple,
     TaskTypes,
     WorkerType,
@@ -821,6 +823,94 @@ class SchedulerTests(HelperMixin, TestCase):
         worker.mark_connected()
 
         self.assertEqual(schedule(), [])
+
+    def create_wait_delay_task(
+        self,
+        delay_offset: timedelta,
+        status: WorkRequest.Statuses = WorkRequest.Statuses.PENDING,
+    ) -> WorkRequest:
+        """Create a Wait/Delay task in a workflow."""
+        user = self.playground.get_default_user()
+        parent = self.create_work_request(
+            mark_running=True,
+            created_by=user,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        return parent.create_child(
+            task_name="delay",
+            status=status,
+            task_type=TaskTypes.WAIT,
+            task_data={
+                "delay_until": (timezone.now() + delay_offset).isoformat()
+            },
+        )
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_delay_task_past(self) -> None:
+        """schedule() marks expired Wait/Delay tasks as completed."""
+        work_request = self.create_wait_delay_task(timedelta(seconds=-1))
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(work_request.result, WorkRequest.Results.SUCCESS)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_delay_task_future(self) -> None:
+        """schedule() leaves non-expired Wait/Delay tasks running."""
+        work_request = self.create_wait_delay_task(timedelta(hours=1))
+
+        result = schedule()
+
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_delay_task_blocked(self) -> None:
+        """schedule() skips blocked Wait/Delay tasks."""
+        work_request = self.create_wait_delay_task(
+            timedelta(seconds=-1), status=WorkRequest.Statuses.BLOCKED
+        )
+
+        result = schedule()
+
+        self.assertEqual(result, [])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.BLOCKED)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_wait_other_task(self) -> None:
+        """schedule() leaves non-Delay Wait tasks running."""
+        with preserve_task_registry():
+
+            class WaitNoop(TestTaskMixin, BaseWaitTask[BaseTaskData]):
+                TASK_VERSION = 1
+
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
+
+            user = self.playground.get_default_user()
+            parent = self.create_work_request(
+                mark_running=True,
+                created_by=user,
+                task_type=TaskTypes.WORKFLOW,
+                task_name="test",
+            )
+            work_request = parent.create_child(
+                task_name="waitnoop",
+                status=WorkRequest.Statuses.PENDING,
+                task_type=TaskTypes.WAIT,
+            )
+
+            result = schedule()
+
+            self.assertEqual(result, [work_request])
+            work_request.refresh_from_db()
+            self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
 
 class ScheduleForWorkerTests(HelperMixin, TestCase):
