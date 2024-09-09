@@ -257,6 +257,8 @@ the artifacts that they are generating.
 The tasks listed in this section are those that you can use to submit work
 requests. 
 
+.. _task-autopkgtest:
+
 Autopkgtest task
 ----------------
 
