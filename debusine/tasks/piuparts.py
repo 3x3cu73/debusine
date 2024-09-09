@@ -70,7 +70,6 @@ class Piuparts(
         )
 
     def fetch_input(self, destination: Path) -> bool:
-        # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""
         assert self.dynamic_data
 
@@ -207,7 +206,6 @@ class Piuparts(
         self._base_tar = processed_tar
 
     def _cmdline(self):
-        # FetchBuildUploadMixin method
         """Build full piuparts command line."""
         cmdline = []
 
@@ -241,9 +239,8 @@ class Piuparts(
         return True
 
     def upload_artifacts(
-        self, build_directory: Path, *, execution_success: bool  # noqa: U100
+        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ):
-        # FetchBuildUploadMixin method
         """cmd-output.log is enough for now, upload nothing."""
         return True
 
