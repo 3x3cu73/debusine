@@ -311,6 +311,7 @@ Scope permissions: create a workspace for each “personal repository” where y
 have full rights, initialized with a standard set of ``WorkflowTemplate``
 
 Workspace permissions:
+
 * create a collection in that workspace
 * Grant people/groups access to that workspace
 * Upload access may be restricted at the workflow level instead of the
@@ -719,4 +720,4 @@ introduce the concept of a "current application context". This can be decided
 at implementation time.
 
 
-_`django_rules`: https://github.com/dfunckt/django-rules
+_`django-rules`: https://github.com/dfunckt/django-rules
