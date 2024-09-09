@@ -51,7 +51,12 @@ repos:
     hooks:
       - id: codespell
         args: ["-I", ".codespell-ignore"]
-        exclude: ^(data/|debusine/web/static/web/css/debusine-code-highlight.css)
+        exclude: |
+          (?x)^(
+            data/
+            |debian/po/
+            |debusine/web/static/web/css/debusine-code-highlight.css
+          )
   - repo: https://github.com/pre-commit/mirrors-mypy
     # Deliberately pinned to an old version for compatibility with Django
     # 3.2.
