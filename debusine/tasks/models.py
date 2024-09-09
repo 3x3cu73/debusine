@@ -973,6 +973,28 @@ class AssembleSignedSourceDynamicData(BaseDynamicTaskDataWithExecutor):
     signed_ids: list[int]
 
 
+class MakeSourcePackageUploadInput(BaseTaskDataModel):
+    """Input for a MakeSourcePackageUpload task."""
+
+    source_artifact: LookupSingle
+
+
+class MakeSourcePackageUploadData(BaseTaskDataWithExecutor):
+    """In memory task data for the MakeSourcePackageUpload task."""
+
+    input: MakeSourcePackageUploadInput
+
+
+class MakeSourcePackageUploadDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Expanded dynamic data for the MakeSourcePackageUpload task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_source_artifact_id: int
+
+
 # Workarounds for https://github.com/yaml/pyyaml/issues/722
 yaml.SafeDumper.add_multi_representer(
     StrEnum,
