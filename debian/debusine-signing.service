@@ -20,3 +20,4 @@ TemporaryFileSystem=/tmp /var/tmp
 ExecStart=/usr/bin/debusine-signing signing_worker
 Restart=on-failure
 RestartSec=5
+Environment=LANG=C.UTF-8
