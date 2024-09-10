@@ -579,12 +579,6 @@ class BlhcInput(BaseTaskDataModel):
     artifact: LookupSingle
 
 
-class BlhcOutput(BaseTaskDataModel):
-    """Output configuration for a blhc task."""
-
-    source_analysis: bool = True
-
-
 class BlhcFlags(StrEnum):
     """Possible values for extra_flags."""
 
@@ -601,7 +595,6 @@ class BlhcData(BaseTaskDataWithExecutor):
     """In memory task data for the Blhc task."""
 
     input: BlhcInput
-    output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
