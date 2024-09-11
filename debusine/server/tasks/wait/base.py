@@ -17,9 +17,10 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
+DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class BaseWaitTask(BaseServerTask[TD, BaseDynamicTaskData], metaclass=ABCMeta):
+class BaseWaitTask(BaseServerTask[TD, DTD], metaclass=ABCMeta):
     """Base class for wait tasks."""
 
     TASK_TYPE = TaskTypes.WAIT

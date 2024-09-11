@@ -887,7 +887,9 @@ class SchedulerTests(HelperMixin, TestCase):
         """schedule() leaves non-Delay Wait tasks running."""
         with preserve_task_registry():
 
-            class WaitNoop(TestTaskMixin, BaseWaitTask[BaseTaskData]):
+            class WaitNoop(
+                TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+            ):
                 TASK_VERSION = 1
 
                 def _execute(self) -> bool:

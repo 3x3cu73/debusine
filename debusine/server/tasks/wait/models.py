@@ -11,10 +11,26 @@
 
 from datetime import datetime
 
-from debusine.tasks.models import BaseTaskData
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    BaseTaskData,
+    LookupSingle,
+)
 
 
 class DelayData(BaseTaskData):
     """In-memory task data for the Delay task."""
 
     delay_until: datetime
+
+
+class ExternalDebsignData(BaseTaskData):
+    """In-memory task data for the ExternalDebsign task."""
+
+    unsigned: LookupSingle
+
+
+class ExternalDebsignDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the ExternalDebsign task."""
+
+    unsigned_id: int
