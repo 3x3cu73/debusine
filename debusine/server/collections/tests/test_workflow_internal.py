@@ -29,7 +29,7 @@ from debusine.test import TestHelpersMixin
 
 
 class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
-    """Tests for WorkflowInternalManager skeleton/placeholder."""
+    """Tests for WorkflowInternalManager."""
 
     def setUp(self) -> None:
         """Set up tests."""
@@ -91,6 +91,20 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.data, {"foo": "bar"})
         self.assertIsNone(collection_item2.removed_at)
 
+    def test_do_add_bare_data_invalid_field_name(self) -> None:
+        r"""Only debusine:promise can have data keys starting with ^promise_."""
+        expected_message = (
+            'Fields starting with "promise_" are not allowed'
+            ' for category "debusine:test"'
+        )
+        with self.assertRaisesRegex(ItemAdditionError, expected_message):
+            self.manager.add_bare_data(
+                BareDataCategory.TEST,
+                user=self.user,
+                name="test",
+                data={"promise_id": 100},
+            )
+
     def test_do_add_bare_data_replace_nonexistent(self) -> None:
         """Replacing a nonexistent bare data item is allowed."""
         collection_item = self.manager.add_bare_data(
@@ -149,6 +163,48 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.name, "test")
         self.assertEqual(collection_item2.artifact, artifact_2)
         self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_with_promise_variable_raises_error(self) -> None:
+        r"""
+        Test adding artifact raises ItemAdditionError.
+
+        The artifact's variables cannot contain keys starting with promise\\_.
+        """
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+
+        # Variables contain an invalid key starting with 'promise_'
+        variables = {
+            "promise_invalid_key": "some_value",
+            "valid_key": "another_value",
+        }
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            'Keys starting with "promise_" are not allowed in variables',
+        ):
+            self.manager.add_artifact(
+                artifact_1, user=self.user, variables=variables, name="test"
+            )
+
+    def test_do_add_artifact_with_variables_copied(self) -> None:
+        """Test adding artifact copies the variables into CollectionItem."""
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+
+        # Variables contain an invalid key starting with 'promise_'
+        variables = {
+            "valid_key_1": "value_1",
+            "valid_key_2": "value_2",
+        }
+
+        collection_item = self.manager.add_artifact(
+            artifact_1, user=self.user, variables=variables, name="test"
+        )
+
+        self.assertEqual(collection_item.data, variables)
 
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""

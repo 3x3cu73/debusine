@@ -38,7 +38,11 @@ from django.db.models import (
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import (
+    BareDataCategory,
+    CollectionCategory,
+)
+from debusine.db.models import CollectionItem
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -855,6 +859,21 @@ class WorkRequest(models.Model):
 
         if work_request.can_be_automatically_unblocked():
             work_request.mark_pending()
+
+        # Update promises associated with the previous work request
+        if (
+            self.parent is not None
+            and self.parent.internal_collection is not None
+        ):
+            for debusine_promise in CollectionItem.objects.filter(
+                category=BareDataCategory.PROMISE,
+                parent_collection=self.parent.internal_collection,
+                data__promise_work_request_id=self.id,
+            ):
+                debusine_promise.data["promise_work_request_id"] = (
+                    work_request.id
+                )
+                debusine_promise.save()
 
         return work_request
 

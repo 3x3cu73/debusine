@@ -23,9 +23,39 @@ class BareDataCategory(enum.StrEnum):
     """Possible categories for bare data in collection items."""
 
     PACKAGE_BUILD_LOG = "debian:package-build-log"
+    PROMISE = "debusine:promise"
 
     # Only implemented in tests.
     TEST = "debusine:test"
+
+
+class DebusinePromise(pydantic.BaseModel):
+    """Pydantic model for debusine promise data."""
+
+    promise_work_request_id: int
+    promise_workflow_id: int
+    promise_category: str
+    promise_name: str
+
+    class Config:
+        """Allow extra fields."""
+
+        extra = pydantic.Extra.allow
+
+    @pydantic.root_validator(pre=True)
+    @classmethod
+    def check_no_extra_names_starting_promise(cls, values):
+        r"""Forbid extra field names starting with 'promise\\_'."""
+        allowed_promise_fields = cls.__fields__.keys()
+
+        for key in values:
+            if key.startswith("promise_") and key not in allowed_promise_fields:
+                raise ValueError(
+                    f"Field name '{key}' starting with "
+                    f"'promise_' is not allowed."
+                )
+
+        return values
 
 
 class ArtifactCategory(enum.StrEnum):
