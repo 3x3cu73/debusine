@@ -56,6 +56,9 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
     category: data_models.ArtifactCategory
     # Keys are paths in the artifact. Values the paths in the local system
     files: dict[str, Path] = pydantic.Field(default_factory=dict)
+    # Keys are paths in the artifact. Values are FileRequests for files that do
+    # not exist locally but can be expected to already exist on the server.
+    remote_files: dict[str, FileRequest] = pydantic.Field(default_factory=dict)
     #: Artifact data
     data: AD
     # TODO: it would be great to not have to redefine data in subclasses, but
@@ -123,6 +126,18 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         category = LocalArtifact._validate_category(category)
         return LocalArtifact._local_artifacts_category_to_class[category]
 
+    def _check_existing_file(
+        self, path_in_artifact: str, new_file: Path | FileRequest
+    ):
+        """Check whether the artifact already contains a given file."""
+        all_files = self.files | self.remote_files
+        if path_in_artifact in all_files:
+            raise ValueError(
+                f"File with the same path ({path_in_artifact}) "
+                f"is already in the artifact "
+                f'("{all_files[path_in_artifact]}" and "{new_file}")'
+            )
+
     def add_local_file(
         self,
         file: Path,
@@ -175,14 +190,24 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
 
         file_absolute = file.absolute()
 
-        if path_in_artifact in self.files:
-            raise ValueError(
-                f"File with the same path ({path_in_artifact}) "
-                f"is already in the artifact "
-                f'("{self.files[path_in_artifact]}" and "{file_absolute}")'
-            )
-
+        self._check_existing_file(path_in_artifact, file_absolute)
         self.files[path_in_artifact] = file_absolute
+
+    def add_remote_file(
+        self, path_in_artifact: str, file_request: FileRequest
+    ) -> None:
+        """
+        Add a remote file to the artifact.
+
+        This may be used when a file does not exist locally, but can be
+        expected to already exist on the server when uploading the rest of
+        the artifact.
+
+        :param path_in_artifact: path of the file in the artifact
+        :param file_request: description of the remote file
+        """
+        self._check_existing_file(path_in_artifact, file_request)
+        self.remote_files[path_in_artifact] = file_request
 
     def validate_model(self):
         """Raise ValueError with an error if the model is not valid."""
@@ -202,6 +227,8 @@ class LocalArtifact(pydantic.BaseModel, Generic[AD], abc.ABC):
         files: FilesRequestType = FilesRequestType({})
         for artifact_path, local_path in self.files.items():
             files[artifact_path] = FileRequest.create_from(local_path)
+        for artifact_path, file_request in self.remote_files.items():
+            files[artifact_path] = file_request
 
         self.validate_model()
 
@@ -378,6 +405,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         *,
         changes_file: Path,
         exclude_files: frozenset[Path] | set[Path] = frozenset(),
+        allow_remote: bool = False,
     ) -> Self:
         """
         Return a Upload. Add the changes_files and files listed in it.
@@ -385,6 +413,9 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         :param changes_file: a .changes file. Parsed by deb822.Changes.
         :param exclude_files: do not add them in files even if listed in the
           Files section in the changes_file.
+        :param allow_remote: if True, allow files referenced by the .changes
+          file to be missing locally; uploading this artifact will require
+          them to already exist on the server.
         """
         with changes_file.open() as changes_obj:
             data = data_models.DebianUpload(
@@ -398,34 +429,53 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
 
         # Add any files referenced by .changes (excluding the exclude_files)
         base_directory = changes_file.parent
-        for file in data.changes_fields.get("Files", []):
-            file = base_directory / file["name"]
+        for file in data.changes_fields.get("Checksums-Sha256", []):
+            path = base_directory / file["name"]
 
-            if file not in exclude_files:
-                artifact.add_local_file(file)
+            if path not in exclude_files:
+                if allow_remote and not path.exists():
+                    artifact.add_remote_file(
+                        file["name"],
+                        FileRequest(
+                            size=file["size"],
+                            checksums={"sha256": file["sha256"]},
+                            type="file",
+                        ),
+                    )
+                else:
+                    artifact.add_local_file(path)
 
         return artifact
 
-    @pydantic.validator("files")
+    @pydantic.root_validator(pre=True, allow_reuse=True)
     @classmethod
-    def files_contain_changes(cls, files: dict[str, Path]):
+    def files_contain_changes(cls, values: dict[str, Any]) -> dict[str, Any]:
         """Raise ValueError when files does not have exactly 1 .changes file."""
-        return cls._validate_exactly_one_file_ends_in(files, ".changes")
+        if "files" in values or "remote_files" in values:
+            cls._validate_exactly_one_file_ends_in(
+                values.get("files", {}) | values.get("remote_files", {}),
+                ".changes",
+            )
+        return values
 
-    @pydantic.validator("files")
+    @pydantic.root_validator(pre=True, allow_reuse=True)
     @classmethod
-    def files_contains_files_in_changes(cls, files: dict[str, Path]):
+    def files_contains_files_in_changes(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Validate that set(files) == set(files_in_changes_file).
 
         Exception: The .changes file must be in files but not in the .changes
         file.
         """
-        return files_in_meta_file_match_files(
-            ".changes",
-            deb822.Changes,
-            files,
-        )
+        if "files" in values:
+            files_in_meta_file_match_files(
+                ".changes",
+                deb822.Changes,
+                values.get("files", {}) | values.get("remote_files", {}),
+            )
+        return values
 
 
 class SourcePackage(LocalArtifact[data_models.DebianSourcePackage]):

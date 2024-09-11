@@ -11,6 +11,7 @@
 
 import base64
 import json
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, ClassVar
@@ -193,10 +194,60 @@ class LocalArtifactTests(TestCase):
 
         with self.assertRaisesRegex(
             ValueError,
-            rf"^File with the same path \({file.name}\) "
-            rf'is already in the artifact \("{file}"\ and "{file}"\)',
+            r"^"
+            + re.escape(
+                f"File with the same path ({file.name}) "
+                f'is already in the artifact ("{file}" and "{file}")'
+            ),
         ):
             self.local_artifact.add_local_file(file)
+
+    def test_add_local_file_already_remote(self) -> None:
+        """add_local_file() raise ValueError: remote file is already added."""
+        file = self.create_temporary_file()
+        file_request = FileRequest.create_from(file)
+        self.local_artifact.add_remote_file(file.name, file_request)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "^"
+            + re.escape(
+                f"File with the same path ({file.name}) "
+                f'is already in the artifact ("{file_request}" and "{file}")'
+            ),
+        ):
+            self.local_artifact.add_local_file(file)
+
+    def test_add_remote_file(self) -> None:
+        """add_remote_file() adds a file that does not exist locally."""
+        file_request = FileRequest(
+            size=1,
+            checksums={
+                "sha256": pydantic.parse_obj_as(StrMaxLength255, "0" * 64)
+            },
+            type="file",
+        )
+        self.local_artifact.add_remote_file("path", file_request)
+
+        self.assertEqual(
+            self.local_artifact.remote_files, {"path": file_request}
+        )
+
+    def test_add_remote_file_already_local(self) -> None:
+        """add_remote_file() raise ValueError: local file is already added."""
+        file = self.create_temporary_file()
+        self.local_artifact.add_local_file(file)
+        file_request = FileRequest.create_from(file)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            r"^"
+            + re.escape(
+                f"File with the same path ({file.name}) "
+                f'is already in the artifact ("{file}" and "{file_request}")'
+            ),
+        ):
+            self.local_artifact.add_remote_file(file.name, file_request)
 
     def test_serialize_for_create(self) -> None:
         """serialize_for_create_artifact return the expected dictionary."""
@@ -255,6 +306,27 @@ class LocalArtifactTests(TestCase):
         )
 
         self.assertEqual(serialized["work_request"], work_request)
+
+    def test_serialize_for_create_remote_files(self) -> None:
+        """serialize_for_create_artifact() handles remote files."""
+        changes_file = self.create_temporary_file(suffix=".changes")
+        tar_file = self.create_temporary_file(suffix=".tar.xz")
+        self.local_artifact.add_local_file(changes_file)
+        self.local_artifact.add_remote_file(
+            tar_file.name, FileRequest.create_from(tar_file)
+        )
+
+        serialized = self.local_artifact.serialize_for_create_artifact(
+            workspace=None
+        )
+
+        self.assertEqual(
+            serialized["files"],
+            {
+                file.name: FileRequest.create_from(file)
+                for file in (changes_file, tar_file)
+            },
+        )
 
     def test_validate_category(self) -> None:
         """Creating a new artifact validates its category."""
@@ -469,6 +541,27 @@ class UploadTests(TestCase):
 
         self.assertEqual(binary_upload.files, files)
 
+    def test_create_allow_remote(self) -> None:
+        """Upload.create() can allow referenced files to be missing locally."""
+        directory = self.create_temporary_directory()
+        changes_file = directory / "foo_1.0.changes"
+        deb = self.create_temporary_file(
+            suffix="_1.0_amd64.deb", directory=directory
+        )
+        dsc = self.create_temporary_file(suffix=".dsc", directory=directory)
+        changes = self.write_changes_file(changes_file, [dsc, deb])
+        expected = Upload(
+            category=Upload._category,
+            files={changes_file.name: changes_file, dsc.name: dsc},
+            remote_files={deb.name: FileRequest.create_from(deb)},
+            data=data_models.DebianUpload(changes_fields=changes, type="dpkg"),
+        )
+        deb.unlink()
+
+        artifact = Upload.create(changes_file=changes_file, allow_remote=True)
+
+        self.assertEqual(artifact, expected)
+
     def test_json_serializable(self) -> None:
         """Artifact returned by create is JSON serializable."""
         directory = self.create_temporary_directory()
@@ -491,7 +584,7 @@ class UploadTests(TestCase):
 
         expected_message = fr"Expecting 1 \.changes file in \['{file.name}'\]"
         with self.assertRaisesRegex(ValueError, expected_message):
-            Upload.files_contain_changes(files)
+            Upload.files_contain_changes({"files": files})
 
     def test_files_contain_2_changes_raise_value_error(self) -> None:
         """Raise ValueError: missing expected .changes file."""
@@ -505,7 +598,7 @@ class UploadTests(TestCase):
 
         expected_message = r"Expecting 1 \.changes file in \["
         with self.assertRaisesRegex(ValueError, expected_message):
-            Upload.files_contain_changes(files)
+            Upload.files_contain_changes({"files": files})
 
     def test_files_contain_changes_return_files(self) -> None:
         """Return files: .changes found."""
@@ -515,21 +608,24 @@ class UploadTests(TestCase):
 
         files = {changes_file.name: changes_file}
 
-        self.assertEqual(Upload.files_contain_changes(files), files)
+        self.assertEqual(
+            Upload.files_contain_changes({"files": files}), {"files": files}
+        )
 
     def test_files_contains_files_in_changes_call_implementation(self) -> None:
         """Test files_contains_files_in_dsc call the utils method."""
-        result = {"a": "b"}
+        files = {"a": Path("b")}
         patcher = mock.patch(
             "debusine.artifacts.local_artifact.files_in_meta_file_match_files"
         )
         mocked = patcher.start()
-        mocked.return_value = result
+        mocked.return_value = files
         self.addCleanup(patcher.stop)
 
-        files: dict[str, Path] = {}
-
-        self.assertEqual(Upload.files_contains_files_in_changes(files), result)
+        self.assertEqual(
+            Upload.files_contains_files_in_changes({"files": files}),
+            {"files": files},
+        )
 
         mocked.assert_called_with(
             ".changes",
