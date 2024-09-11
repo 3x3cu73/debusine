@@ -12,6 +12,8 @@
 import json
 import logging
 from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import (
@@ -697,6 +699,16 @@ class WorkRequest(models.Model):
     def event_reactions(self, value: EventReactions) -> None:
         """Set event_reactions_json from a pydantic structure."""
         self.event_reactions_json = value.dict()
+
+    @contextmanager
+    def scheduling_disabled(self) -> Generator[None, None, None]:
+        """Temporarily disable scheduling on changes to this work request."""
+        try:
+            # See debusine.server.scheduler._work_request_changed.
+            self._disable_signals = True
+            yield
+        finally:
+            del self._disable_signals
 
     def create_child(
         self,
