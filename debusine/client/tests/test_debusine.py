@@ -58,6 +58,7 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
     StrMaxLength255,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
@@ -266,6 +267,64 @@ class DebusineTests(TestCase):
         default).
         """
         self.verify_work_request_create_success(workspace=None)
+
+    @responses.activate
+    def test_work_request_external_debsign_get(self) -> None:
+        """
+        Debusine.work_request_external_debsign_get returns the work request.
+
+        It uses a different endpoint from `Debusine.work_request_get` in
+        order to ensure that dynamic task data is resolved.
+        """
+        work_request_id = 10
+        work_request_response = create_work_request_response(
+            id=work_request_id,
+            task_type="Wait",
+            task_name="externaldebsign",
+            task_data={"unsigned": "lookup"},
+            dynamic_task_data={"unsigned_id": 1},
+        )
+
+        responses.add(
+            responses.GET,
+            f'{self.debusine.api_url}/work-request/{work_request_id}/'
+            f'external-debsign/',
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_external_debsign_get(work_request_id),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
+    def test_work_request_external_debsign_complete(self) -> None:
+        """
+        Debusine.work_request_external_debsign_complete sends the request.
+
+        It provides external `debsign` data to the work request.
+        """
+        work_request_id = 10
+        external_debsign_request = WorkRequestExternalDebsignRequest(
+            signed_artifact=2
+        )
+        work_request_response = create_work_request_response(id=work_request_id)
+
+        responses.add(
+            responses.POST,
+            f'{self.debusine.api_url}/work-request/{work_request_id}/'
+            f'external-debsign/',
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_external_debsign_complete(
+                work_request_id, external_debsign_request
+            ),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
 
     def verify_workflow_template_create_success(
         self, workspace: str | None = None
@@ -865,7 +924,7 @@ class DebusineTests(TestCase):
     def download_artifact_file(
         self,
         server_body: io.BytesIO,
-        artifact_id: int,
+        artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
     ) -> ArtifactResponse:
@@ -909,6 +968,25 @@ class DebusineTests(TestCase):
 
         self.download_artifact_file(
             file, artifact_response.id, "system.tar.xz", destination
+        )
+
+        self.assertEqual(destination.read_bytes(), file.getvalue())
+        self.logger.info.assert_called_with(
+            "Artifact file downloaded: %s", destination
+        )
+
+    @responses.activate
+    def test_download_artifact_file_with_artifact_response(self) -> None:
+        """download_artifact_file() accepts an existing ArtifactResponse."""
+        file = io.BytesIO(b"File contents")
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_file_response(
+            file.getvalue()
+        )
+        destination = downloaded_directory / "system.tar.xz"
+
+        self.download_artifact_file(
+            file, artifact_response, "system.tar.xz", destination
         )
 
         self.assertEqual(destination.read_bytes(), file.getvalue())

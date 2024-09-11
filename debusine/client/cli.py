@@ -17,7 +17,9 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
@@ -47,7 +49,9 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     CreateWorkflowRequest,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
+    WorkRequestResponse,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
@@ -166,6 +170,21 @@ class Cli:
         )
         retry_work_request.add_argument(
             "work_request_id", type=int, help="Work request id to retry"
+        )
+
+        provide_signature = subparsers.add_parser(
+            "provide-signature",
+            help="Provide a work request with an external signature",
+        )
+        provide_signature.add_argument(
+            "work_request_id",
+            type=int,
+            help="Work request id that needs a signature",
+        )
+        provide_signature.add_argument(
+            "extra_args",
+            nargs="*",
+            help="Additional arguments passed to debsign",
         )
 
         create_workflow_template = subparsers.add_parser(
@@ -408,6 +427,10 @@ class Cli:
                     debusine,
                     self.args.work_request_id,
                 )
+            case "provide-signature":
+                self._provide_signature(
+                    debusine, self.args.work_request_id, self.args.extra_args
+                )
             case "create-artifact":
                 if self.args.data is not None:
                     data = self.args.data.read()
@@ -582,6 +605,93 @@ class Cli:
             debusine.work_request_retry,
             work_request_id,
         )
+
+    def _provide_signature_debsign(
+        self,
+        debusine: Debusine,
+        work_request: WorkRequestResponse,
+        debsign_args: list[str],
+    ) -> None:
+        """Provide a work request with an external signature using `debsign`."""
+        # Get a version of the work request with its dynamic task data
+        # resolved.
+        work_request = self._api_call_or_fail(
+            debusine.work_request_external_debsign_get, work_request.id
+        )
+        assert work_request.dynamic_task_data is not None
+        unsigned = self._api_call_or_fail(
+            debusine.artifact_get,
+            work_request.dynamic_task_data["unsigned_id"],
+        )
+
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-debsign-"
+        ) as tmp_name:
+            # Get the individual files that need to be signed.
+            tmp = Path(tmp_name).resolve()
+            for name, file_response in unsigned.files.items():
+                path = tmp / name
+                assert path.resolve().is_relative_to(tmp)
+                assert "/" not in name
+                if (
+                    name.endswith(".changes")
+                    or name.endswith(".dsc")
+                    or name.endswith(".buildinfo")
+                ):
+                    self._api_call_or_fail(
+                        debusine.download_artifact_file, unsigned, name, path
+                    )
+            # Upload artifacts are guaranteed to have exactly one .changes
+            # file.
+            [changes_path] = [
+                path for path in tmp.iterdir() if path.name.endswith(".changes")
+            ]
+
+            # Call debsign.
+            subprocess.run(
+                ["debsign", changes_path.name, *debsign_args],
+                cwd=tmp,
+                check=True,
+            )
+
+            # Create a new artifact and upload the files to it.
+            signed_local = Upload.create(
+                changes_file=changes_path, allow_remote=True
+            )
+            signed_remote = self._api_call_or_fail(
+                debusine.upload_artifact,
+                signed_local,
+                workspace=unsigned.workspace,
+            )
+
+            # Complete the work request using the signed artifact.
+            self._api_call_or_fail(
+                debusine.work_request_external_debsign_complete,
+                work_request.id,
+                WorkRequestExternalDebsignRequest(
+                    signed_artifact=signed_remote.id
+                ),
+            )
+
+    def _provide_signature(
+        self, debusine: Debusine, work_request_id: int, extra_args: list[str]
+    ) -> None:
+        """Provide a work request with an external signature."""
+        # Find out what kind of work request we're dealing with.
+        work_request = self._api_call_or_fail(
+            debusine.work_request_get, work_request_id
+        )
+        match (work_request.task_type, work_request.task_name):
+            case "Wait", "externaldebsign":
+                self._provide_signature_debsign(
+                    debusine, work_request, extra_args
+                )
+            case _:
+                self._fail(
+                    f"Don't know how to provide signature for "
+                    f"{work_request.task_type}/{work_request.task_name} "
+                    f"work request"
+                )
 
     def _create_workflow_template(
         self,
