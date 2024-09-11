@@ -21,6 +21,7 @@ from debusine.server.views.lookups import (
     LookupSingleView,
 )
 from debusine.server.views.work_requests import (
+    WorkRequestExternalDebsignView,
     WorkRequestRetryView,
     WorkRequestUnblockView,
     WorkRequestView,
@@ -69,6 +70,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/unblock/',
         WorkRequestUnblockView.as_view(),
         name='work-request-unblock',
+    ),
+    path(
+        '1.0/work-request/<int:work_request_id>/external-debsign/',
+        WorkRequestExternalDebsignView.as_view(),
+        name='work-request-external-debsign',
     ),
     path(
         "1.0/artifact/",
