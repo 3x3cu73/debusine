@@ -14,7 +14,10 @@ from typing import Any
 from django.db import IntegrityError
 from django.utils import timezone
 
-from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.artifacts.models import (
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import Artifact, CollectionItem, User
 from debusine.server.collections.base import (
     CollectionManagerInterface,
@@ -52,6 +55,15 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 f"an item name"
             )
 
+        if data is not None and category != BareDataCategory.PROMISE:
+            # Only PROMISE can have data keys starting with promise_
+            for key in data:
+                if key.startswith("promise_"):
+                    raise ItemAdditionError(
+                        f'Fields starting with "promise_" are not '
+                        f'allowed for category "{category}"'
+                    )
+
         if replace:
             self.remove_bare_data(name, user=user)
 
@@ -79,7 +91,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
-        variables: dict[str, Any] | None = None,  # noqa: U100
+        variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
@@ -107,13 +119,21 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 assert old_artifact is not None
                 self.remove_artifact(old_artifact, user=user)
 
+        if variables is not None:
+            for key, value in variables.items():
+                # Forbid names starting with 'promise_'
+                if key.startswith("promise_"):
+                    raise ItemAdditionError(
+                        'Keys starting with "promise_" '
+                        'are not allowed in variables'
+                    )
         try:
             return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
                 created_by_user=user,
                 name=name,
-                data={},
+                data=variables or {},
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))

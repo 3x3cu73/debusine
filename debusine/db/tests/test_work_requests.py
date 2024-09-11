@@ -1561,6 +1561,69 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
+    def test_retry_update_debusine_promise_work_request_id(self):
+        """Test retrying updates promise of the expected work request id."""
+        user = self.get_test_user()
+
+        template = WorkflowTemplate.objects.create(
+            name="retry-update-debusine-promise-work-request-id",
+            workspace=default_workspace(),
+            task_name="noop",
+        )
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+
+        collection = workflow.internal_collection
+
+        wr_to_retry = self.create_work_request(
+            parent=workflow,
+            task_name="noop",
+        )
+        wr_aborted = self.create_work_request(
+            parent=workflow,
+            task_name="noop",
+        )
+
+        wr_to_retry.mark_aborted()
+        wr_aborted.mark_aborted()
+
+        data = {
+            "promise_workflow_id": wr_to_retry.parent.id,
+            "promise_category": "something",
+            "promise_name": "waiting",
+        }
+        debusine_promise_updated = collection.manager.add_bare_data(
+            category=BareDataCategory.PROMISE,
+            name="test-1",
+            data={**data, "promise_work_request_id": wr_to_retry.id},
+            user=user,
+        )
+        debusine_promise_not_updated = collection.manager.add_bare_data(
+            category=BareDataCategory.PROMISE,
+            name="test-2",
+            data={**data, "promise_work_request_id": wr_aborted.id},
+            user=user,
+        )
+
+        wr_supersedes = wr_to_retry.retry()
+
+        debusine_promise_updated.refresh_from_db()
+        debusine_promise_not_updated.refresh_from_db()
+
+        # Updated to the new promise_work_request_id
+        self.assertEqual(
+            debusine_promise_updated.data["promise_work_request_id"],
+            wr_supersedes.id,
+        )
+
+        # Still the old promise_work_request_id
+        self.assertEqual(
+            debusine_promise_not_updated.data["promise_work_request_id"],
+            wr_aborted.id,
+        )
+
     def test_is_workflow_task_type_workflow(self) -> None:
         """A WORKFLOW work request is a workflow."""
         self.assertTrue(self.workflow.is_workflow)

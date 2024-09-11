@@ -271,6 +271,59 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
+    def test_create_from_bare_data_debusine_promise(self) -> None:
+        """Verify create_from_bare_data with debusine:promise category."""
+        category = BareDataCategory.PROMISE
+        name = "valid-promise"
+        data = {
+            "promise_work_request_id": 1,
+            "promise_workflow_id": 100,
+            "promise_category": "debian:binary-package",
+            "promise_name": "artifact1",
+        }
+
+        # Create a CollectionItem with valid DebusinePromiseData
+        collection_item = CollectionItem.objects.create_from_bare_data(
+            category,
+            parent_collection=self.collection,
+            name=name,
+            data=data,
+            created_by_user=self.user,
+        )
+
+        # Assert that the collection item is created correctly
+        self.assertEqual(collection_item.parent_collection, self.collection)
+        self.assertEqual(collection_item.name, name)
+        self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item.category, category)
+        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.created_by_user, self.user)
+
+    def test_create_from_bare_data_debusine_promise_invalid_data(self) -> None:
+        """
+        Verify create_from_bare_data raises ValueError.
+
+        Invalid debusine:promise data.
+        """
+        category = BareDataCategory.PROMISE
+        name = "invalid-promise"
+        # Invalid data (missing required fields like promise_work_request_id)
+        data = {
+            "promise_workflow_id": 100,
+            "promise_category": "debian:binary-package",
+            "promise_name": "artifact1",
+        }
+
+        # Expect a ValueError due to missing promise_work_request_id in the data
+        with self.assertRaises(ValueError):
+            CollectionItem.objects.create_from_bare_data(
+                category,
+                parent_collection=self.collection,
+                name=name,
+                data=data,
+                created_by_user=self.user,
+            )
+
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
