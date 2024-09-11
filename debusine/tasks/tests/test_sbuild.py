@@ -696,6 +696,7 @@ class SbuildTaskTests(
                 return next(self.paths)
 
             def __exit__(self, exc_type, exc_val, exc_tb):
+                exc_type, exc_val, exc_tb  # fake usage for vulture
                 pass
 
         patcher = mock.patch.object(

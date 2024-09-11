@@ -222,8 +222,9 @@ class FileUploadParser(BaseParser):
                 f"Please continue from {uploaded_size}"
             )
 
-    def parse(self, stream, media_type=None, parser_context=None):  # noqa: U100
+    def parse(self, stream, media_type=None, parser_context=None):
         """Upload a file to an artifact."""
+        media_type  # fake usage for vulture
         file_in_artifact = parser_context["request"].file_in_artifact
 
         range_start = 0

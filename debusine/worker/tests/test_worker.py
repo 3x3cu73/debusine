@@ -696,7 +696,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         lock = threading.Lock()
         lock.acquire()
 
-        def wait(sbuild_self) -> None:  # noqa: U100
+        def wait(sbuild_self) -> None:
+            sbuild_self  # fake usage for vulture
             lock.acquire()
             lock.release()
 

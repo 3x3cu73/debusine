@@ -68,7 +68,8 @@ class Cli:
         self._argv = argv
 
     @staticmethod
-    def _exit(signum, frame):  # noqa: U100
+    def _exit(signum, frame):
+        signum, frame  # fake usage for vulture
         raise SystemExit(0)
 
     def _parse_args(self):
