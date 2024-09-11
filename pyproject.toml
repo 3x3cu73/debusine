@@ -205,3 +205,17 @@ custom_blocks="sidebar_action,sidebar_entry"
 # H031: Consider adding meta keywords
 # T003: Endblock should have name
 ignore="H006,H021,H023,H030,H031,T003"
+
+[tool.vulture]
+min_confidence = 80
+paths = ["debusine"]
+exclude = ["debusine/db/migrations/"]
+ignore_names = [
+  "OpenBinaryModeWriting",
+  "OpenTextModeWriting",
+  "PublicKey",
+  "_LoggingWatcher",
+  "_MonkeyPatchedWSGIResponse",
+  "_RequestContextManager",
+  "app_configs",
+]
