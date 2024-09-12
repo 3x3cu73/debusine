@@ -74,25 +74,6 @@ class MakeSourcePackageUploadTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
-    def test_configure_for_execution_from_artifact_error_no_build_logs(self):
-        """configure_for_execution() no .dsc files: return False."""
-        self.patch_prepare_executor_instance()
-        download_directory = self.create_temporary_directory()
-        (file1 := download_directory / "file1.build").write_text("")
-        (file2 := download_directory / "file2.changes").write_text("")
-
-        self.assertFalse(self.task.configure_for_execution(download_directory))
-
-        files = sorted([str(file1), str(file2)])
-        log_file_contents = (
-            Path(self.task._debug_log_files_directory.name)
-            / "configure_for_execution.log"
-        ).read_text()
-        self.assertEqual(
-            log_file_contents,
-            f"There must be one .dsc file. Current files: {files}\n",
-        )
-
     def test_fetch_input(self):
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
         directory = self.create_temporary_directory()
@@ -149,7 +130,6 @@ class MakeSourcePackageUploadTaskTests(
 
     def test_execute(self):
         """Test full (mocked) execution."""
-        # Full execution
         self.configure_task()
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
@@ -186,6 +166,8 @@ class MakeSourcePackageUploadTaskTests(
                 str(download_directory / "makesourcepackageupload.sh"),
                 str(f_in),
                 str(f_out),
+                '',
+                '',
             ],
         )
 
@@ -196,8 +178,45 @@ class MakeSourcePackageUploadTaskTests(
             workspace=self.task.workspace_name,
             work_request=self.task.work_request_id,
         )
-        debusine_mock.relation_create.assert_called_once_with(
-            2, 1, "relates-to"
+        debusine_mock.relation_create.assert_has_calls(
+            [mock.call(2, 1, "extends"), mock.call(2, 1, "relates-to")]
+        )
+
+    def test_optional_arguments(self):
+        """Test optional arguments."""
+        self.configure_task(override={"since_version": "2.10-1~"})
+        self.task._shell_script = "script"
+        self.task._dsc_path = Path("in")
+        self.task._changes_path = Path("out")
+        expected = ["bash", "-x", "-e", "script", "in", "out"]
+        self.assertEqual(
+            self.task._cmdline(),
+            expected + ["2.10-1~", ""],
+        )
+
+        self.configure_task(
+            override={"target_distribution": "bullseye-security"}
+        )
+        self.task._shell_script = "script"
+        self.task._dsc_path = Path("in")
+        self.task._changes_path = Path("out")
+        self.assertEqual(
+            self.task._cmdline(),
+            expected + ["", "bullseye-security"],
+        )
+
+        self.configure_task(
+            override={
+                "since_version": "1 0",
+                "target_distribution": "buster elts",
+            }
+        )
+        self.task._shell_script = "script"
+        self.task._dsc_path = Path("in")
+        self.task._changes_path = Path("out")
+        self.assertEqual(
+            self.task._cmdline(),
+            expected + ["1 0", "buster elts"],
         )
 
     def test_upload_artifacts(self):

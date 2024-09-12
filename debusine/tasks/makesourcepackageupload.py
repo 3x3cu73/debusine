@@ -33,7 +33,7 @@ class MakeSourcePackageUpload(
         MakeSourcePackageUploadData, MakeSourcePackageUploadDynamicData
     ],
 ):
-    """Test Debian binary packages using piuparts."""
+    """Makes a debian:upload artifact from a debian:source-package artifact."""
 
     TASK_VERSION = 1
 
@@ -100,17 +100,9 @@ class MakeSourcePackageUpload(
         dsc_files = debusine.utils.find_files_suffixes(
             download_directory, [".dsc"]
         )
-        # Ensure we've got 1 .dsc file
-        if len(dsc_files) != 1:
-            list_of_files = sorted(map(str, download_directory.iterdir()))
-            self.append_to_log_file(
-                "configure_for_execution.log",
-                [
-                    f"There must be one .dsc file. "
-                    f"Current files: {list_of_files}"
-                ],
-            )
-            return False
+        # Ensure we've got 1 .dsc file, see:
+        # debusine.artifacts.local_artifacts.SourcePackage.files_contain_one_dsc
+        assert len(dsc_files) == 1
 
         self._dsc_path = dsc_files[0]
         # .changes in the same path as the .dsc for Upload.create()
@@ -128,10 +120,12 @@ class MakeSourcePackageUpload(
             f.write(
                 """#!/bin/bash
 download_directory=$(dirname "$1")
-cd $download_directory/
+cd "$download_directory/"
 dpkg-source -x "$1" package/
 cd package/
-dpkg-genchanges --build=source -sa > "$2"
+[ -n "$3" ] && optional_args+=("-v$3")
+[ -n "$4" ] && optional_args+=("-DDistribution=$4")
+dpkg-genchanges -S -sa "${optional_args[@]}" > "$2"
 ls -lh "$2"
 """
             )
@@ -140,15 +134,24 @@ ls -lh "$2"
         return True
 
     def _cmdline(self):
-        """Build full piuparts command line."""
-        return [
+        """Build full makesourcepackageupload.sh command line."""
+        cmdline = []
+
+        cmdline += (
             "bash",
             "-x",  # trace commands for debug log
             "-e",  # safely stop on error
             str(self._shell_script),
+        )
+
+        cmdline += (
             str(self._dsc_path),
             str(self._changes_path),
-        ]
+            self.data.since_version or "",
+            self.data.target_distribution or "",
+        )
+
+        return cmdline
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
@@ -170,6 +173,11 @@ ls -lh "$2"
             work_request=self.work_request_id,
         )
 
+        self.debusine.relation_create(
+            changes_uploaded.id,
+            self.dynamic_data.input_source_artifact_id,
+            "extends",
+        )
         self.debusine.relation_create(
             changes_uploaded.id,
             self.dynamic_data.input_source_artifact_id,

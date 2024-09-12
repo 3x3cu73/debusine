@@ -983,6 +983,8 @@ class MakeSourcePackageUploadData(BaseTaskDataWithExecutor):
     """In memory task data for the MakeSourcePackageUpload task."""
 
     input: MakeSourcePackageUploadInput
+    since_version: str | None
+    target_distribution: str | None
 
 
 class MakeSourcePackageUploadDynamicData(BaseDynamicTaskDataWithExecutor):
