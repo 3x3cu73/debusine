@@ -14,14 +14,18 @@ import io
 import threading
 from collections.abc import Iterable, Iterator
 from datetime import timedelta
-from typing import Any, Optional
+from typing import Any
 from unittest import mock
 
 from django.db import OperationalError, connection, transaction
 from django.db.models.manager import Manager
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -871,25 +875,6 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         )
 
 
-class MockCollection:
-    """Minimal subset of Collection needed to test expiration."""
-
-    pass
-
-
-class MockWorkRequest:
-    """Minimal subset of WorkRequest needed to test expiration."""
-
-    def __init__(
-        self,
-        parent: Optional["MockWorkRequest"] = None,
-        internal_collection: MockCollection | None = None,
-    ) -> None:
-        """Set the mock fields."""
-        self.parent = parent
-        self.internal_collection = internal_collection
-
-
 class DeleteExpiredWorkRequestsTests(TestCase):
     """Tests for the DeleteExpiredWorkRequests class."""
 
@@ -902,15 +887,6 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         )
         self.operation.initial_time = timezone.now()
         self.delete_expired = DeleteExpiredWorkRequests(self.operation)
-
-    @contextlib.contextmanager
-    def expired(self, *work_requests: MockWorkRequest) -> Iterator[None]:
-        """Simulate a given set of expired work requests."""
-        with mock.patch(
-            "debusine.db.models.work_requests.WorkRequestManager.expired",
-            return_value=(wr for wr in work_requests),
-        ):
-            yield
 
     @contextlib.contextmanager
     def mock_perform_deletions(self) -> Iterator[mock.MagicMock]:
@@ -935,9 +911,8 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         old_dry_run = self.operation.dry_run
         self.operation.dry_run = True
         try:
-            with self.expired(*self.delete_expired.work_requests):
-                with self.mock_perform_deletions() as perform_deletions:
-                    self.delete_expired.run()
+            with self.mock_perform_deletions() as perform_deletions:
+                self.delete_expired.run()
             perform_deletions.assert_not_called()
         finally:
             self.operation.dry_run = old_dry_run
@@ -945,7 +920,6 @@ class DeleteExpiredWorkRequestsTests(TestCase):
     def test_no_expired(self) -> None:
         """No expired work requests."""
         with (
-            self.expired(),
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
         ):
@@ -958,9 +932,8 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_one_expired(self) -> None:
         """One expired work request."""
-        wr1 = MockWorkRequest()
+        wr1 = self.create_work_request(expired=True)
         with (
-            self.expired(wr1),
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
         ):
@@ -976,11 +949,10 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_multiple_expired(self) -> None:
         """Multiple expired work requests."""
-        wr1 = MockWorkRequest()
-        wr2 = MockWorkRequest()
-        wr3 = MockWorkRequest(parent=wr2)
+        wr1 = self.create_work_request(expired=True)
+        wr2 = self.create_work_request(expired=True)
+        wr3 = self.create_work_request(parent=wr2, expired=True)
         with (
-            self.expired(wr1, wr2, wr3),
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
         ):
@@ -994,13 +966,101 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         )
         self.assert_dry_run_does_not_delete()
 
+    def test_expired_but_referenced_by_collection_item(self) -> None:
+        """
+        Work requests do not expire if referenced by a CollectionItem.
+
+        Keep work requests expired and that:
+        - CollectionItem.created_by_workflow -> FK WorkRequest
+        - CollectionItem.removed_by_workflow -> FK WorkRequest
+        - CollectionItem.id != WorkRequest.internal_collection.id
+        """
+        collection_1 = self.create_collection(
+            "internal-1", CollectionCategory.WORKFLOW_INTERNAL
+        )
+        collection_2 = self.create_collection(
+            "internal-2", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request_keep = self.create_work_request(
+            created_at=timezone.now() - timedelta(days=365),
+            expiration_delay=timedelta(days=1),
+            internal_collection=collection_2,
+        )
+
+        work_request_delete = self.create_work_request(
+            created_at=timezone.now() - timedelta(days=365),
+            expiration_delay=timedelta(days=1),
+            internal_collection=collection_1,
+        )
+
+        # Ensure all work requests are deleted (they are not
+        # referenced by any CollectionItem yet)
+        with self.mock_perform_deletions():
+            self.delete_expired.run()
+
+        self.assertEqual(
+            self.delete_expired.work_requests,
+            {work_request_delete, work_request_keep},
+        )
+
+        # Make work_request_keep to be kept: referenced by a
+        # CollectionItem (via created_by_workflow) and
+        # WorkRequest.internal_collection != collection_1
+        collection_1.manager.add_bare_data(
+            name="Item-1",
+            user=self.get_test_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_keep,
+        )
+
+        # work_request_delete is in a collection but deleted: referenced
+        # by a CollectionItem, but
+        # WorkRequest.internal-collection == collection_2
+        collection_1.manager.add_bare_data(
+            name="Item-2",
+            user=self.get_test_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_delete,
+        )
+
+        with self.mock_perform_deletions():
+            self.delete_expired.run()
+
+        self.assertEqual(
+            self.delete_expired.work_requests, {work_request_delete}
+        )
+
+        # work_request_keep still kept: now is referenced by a
+        # CollectionItem.removed_by_workflow
+        collection_1.manager.remove_bare_data(
+            name="Item-1", user=self.get_test_user(), workflow=work_request_keep
+        )
+
+        with self.mock_perform_deletions():
+            self.delete_expired.run()
+
+        self.assertEqual(
+            self.delete_expired.work_requests, {work_request_delete}
+        )
+
+        # Check again if no CollectionItem referenced the work requests:
+        # they are deleted
+        CollectionItem.objects.all().delete()
+        with self.mock_perform_deletions():
+            self.delete_expired.run()
+
+        self.assertEqual(
+            self.delete_expired.work_requests,
+            {work_request_keep, work_request_delete},
+        )
+
     def test_expired_but_valid_parent(self) -> None:
         """Keep work requests with non-expired parent."""
-        wr1 = MockWorkRequest()
-        wr2 = MockWorkRequest(parent=wr1)
-        wr3 = MockWorkRequest()
+        wr1 = self.create_work_request()
+        self.create_work_request(parent=wr1, expired=True)
+        wr3 = self.create_work_request(expired=True)
         with (
-            self.expired(wr2, wr3),
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
         ):
@@ -1016,10 +1076,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_expired_with_collection(self) -> None:
         """Also delete internal collections."""
-        c1 = MockCollection()
-        wr1 = MockWorkRequest(internal_collection=c1)
+        c1 = self.create_collection("Collection-1", CollectionCategory.TEST)
+        wr1 = self.create_work_request(internal_collection=c1, expired=True)
         with (
-            self.expired(wr1),
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
         ):

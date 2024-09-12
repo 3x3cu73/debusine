@@ -513,6 +513,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         work_request.refresh_from_db()
         self.assertEqual(work_request.created_by, user)
 
+    def test_create_work_request_expired(self) -> None:
+        """Test create_work_request expired=True."""
+        work_request = self.create_work_request(expired=True)
+
+        self.assertIsNotNone(work_request.expire_at)
+        assert work_request.expire_at is not None
+        self.assertLess(work_request.expire_at, timezone.now())
+
     def test_create_token_enabled(self) -> None:
         """Test create token enabled."""
         comment = "A test"

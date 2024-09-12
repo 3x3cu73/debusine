@@ -38,6 +38,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         data: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
@@ -67,7 +68,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         name = "_".join(name_elements)
 
         if replace:
-            self.remove_bare_data(name, user=user)
+            self.remove_bare_data(name, user=user, workflow=workflow)
 
         try:
             return CollectionItem.objects.create_from_bare_data(
@@ -76,25 +77,35 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
                 name=name,
                 data=data,
                 created_by_user=user,
+                created_by_workflow=workflow,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
     def do_remove_bare_data(
-        self, name: str, *, user: User | None = None
+        self,
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove a bare data item from the collection."""
         CollectionItem.active_objects.filter(
             name=name,
             child_type=CollectionItem.Types.BARE,
             parent_collection=self.collection,
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
 
     def do_add_artifact(
         self,
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
@@ -151,7 +162,11 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
                     CollectionItem.Types.ARTIFACT,
                 },
                 parent_collection=self.collection,
-            ).update(removed_by_user=user, removed_at=timezone.now())
+            ).update(
+                removed_by_user=user,
+                removed_by_workflow=workflow,
+                removed_at=timezone.now(),
+            )
 
         try:
             return CollectionItem.objects.create_from_artifact(
@@ -160,6 +175,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
                 name=name,
                 data=data,
                 created_by_user=user,
+                created_by_workflow=workflow,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
@@ -169,8 +185,13 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         CollectionItem.objects.filter(
             artifact=artifact, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )

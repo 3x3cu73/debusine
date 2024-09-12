@@ -1183,6 +1183,7 @@ class WorkRequest(models.Model):
                     manager.add_artifact(
                         artifact,
                         user=self.created_by,
+                        workflow=self.parent,
                         variables=item_variables,
                         name=item_name,
                         replace=True,
@@ -1237,6 +1238,7 @@ class WorkRequest(models.Model):
                 manager.add_bare_data(
                     update.category,
                     user=self.created_by,
+                    workflow=self.parent,
                     data=data,
                     name=item_name,
                     replace=True,
