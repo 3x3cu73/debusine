@@ -368,10 +368,13 @@ class DebianBinaryPackage(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        if architecture := self.deb_fields.get("Architecture"):
-            return f"{self.srcpkg_name}_{self.srcpkg_version}_{architecture}"
-        else:
-            return f"{self.srcpkg_name}_{self.srcpkg_version}"
+        return "_".join(
+            (
+                self.deb_fields["Package"],
+                self.deb_fields["Version"],
+                self.deb_fields["Architecture"],
+            )
+        )
 
 
 class DebianBinaryPackages(ArtifactData):

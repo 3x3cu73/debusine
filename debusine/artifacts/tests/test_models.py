@@ -293,18 +293,14 @@ class DebianBinaryPackageTest(TestCase):
         data = data_models.DebianBinaryPackage(
             srcpkg_name="test",
             srcpkg_version="1.0-1",
-            deb_fields={},
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
             deb_control_files=[],
         )
-        self.assertEqual(data.get_label(), "test_1.0-1")
-
-        data = data_models.DebianBinaryPackage(
-            srcpkg_name="test",
-            srcpkg_version="1.0-1",
-            deb_fields={"Architecture": "amd64"},
-            deb_control_files=[],
-        )
-        self.assertEqual(data.get_label(), "test_1.0-1_amd64")
+        self.assertEqual(data.get_label(), "test-bin_1.0-1+b1_amd64")
 
 
 class DebianBinaryPackagesTest(TestCase):
