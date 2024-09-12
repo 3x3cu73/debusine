@@ -423,7 +423,7 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
                 changes_fields=deb822dict_to_dict(deb822.Changes(changes_obj)),
             )
 
-        artifact = cls(category=cls._category, data=data)
+        artifact = cls.construct(category=cls._category, data=data)
 
         artifact.add_local_file(changes_file)
 
@@ -451,11 +451,10 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
     @classmethod
     def files_contain_changes(cls, values: dict[str, Any]) -> dict[str, Any]:
         """Raise ValueError when files does not have exactly 1 .changes file."""
-        if "files" in values or "remote_files" in values:
-            cls._validate_exactly_one_file_ends_in(
-                values.get("files", {}) | values.get("remote_files", {}),
-                ".changes",
-            )
+        cls._validate_exactly_one_file_ends_in(
+            values.get("files", {}) | values.get("remote_files", {}),
+            ".changes",
+        )
         return values
 
     @pydantic.root_validator(pre=True, allow_reuse=True)
@@ -469,12 +468,11 @@ class Upload(LocalArtifact[data_models.DebianUpload]):
         Exception: The .changes file must be in files but not in the .changes
         file.
         """
-        if "files" in values:
-            files_in_meta_file_match_files(
-                ".changes",
-                deb822.Changes,
-                values.get("files", {}) | values.get("remote_files", {}),
-            )
+        files_in_meta_file_match_files(
+            ".changes",
+            deb822.Changes,
+            values.get("files", {}) | values.get("remote_files", {}),
+        )
         return values
 
 

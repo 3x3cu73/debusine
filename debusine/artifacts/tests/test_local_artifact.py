@@ -462,19 +462,6 @@ class UploadTests(TestCase):
         """Set up test."""
         self.workspace = "workspace"
 
-        self.artifact = Upload(
-            category=Upload._category,
-            data=data_models.DebianUpload(
-                type="dpkg",
-                changes_fields={
-                    "Architecture": "amd64",
-                    "Files": [
-                        {"name": "hello_1.0_amd64.deb"},
-                    ],
-                },
-            ),
-        )
-
         self.file = FileRequest(
             size=10,
             checksums={
