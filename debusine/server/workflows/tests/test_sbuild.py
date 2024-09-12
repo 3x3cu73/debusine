@@ -262,15 +262,27 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         expected_children = [
             (
                 "all",
-                {"build_components": ["all"], "host_architecture": "amd64"},
+                {
+                    "build_components": ["all"],
+                    "build_profiles": None,
+                    "host_architecture": "amd64",
+                },
             ),
             (
                 "amd64",
-                {"build_components": ["any"], "host_architecture": "amd64"},
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "amd64",
+                },
             ),
             (
                 "s390x",
-                {"build_components": ["any"], "host_architecture": "s390x"},
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "s390x",
+                },
             ),
         ]
 
@@ -365,6 +377,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "all",
                 {
                     "build_components": ["all"],
+                    "build_profiles": None,
                     "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
@@ -373,6 +386,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "amd64",
                 {
                     "build_components": ["any"],
+                    "build_profiles": None,
                     "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
@@ -381,6 +395,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "s390x",
                 {
                     "build_components": ["any"],
+                    "build_profiles": None,
                     "environment": environment.format("s390x"),
                     "host_architecture": "s390x",
                 },
@@ -477,6 +492,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "host_architecture": "amd64",
                 "distribution": None,
                 "build_components": ["any"],
+                "build_profiles": None,
                 "binnmu": None,
                 "backend": "unshare",
                 "environment": (

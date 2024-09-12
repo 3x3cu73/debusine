@@ -618,6 +618,7 @@ class Playground(ArtifactPlayground):
                     else SbuildBuildComponent.ANY
                 )
             ],
+            build_profiles=None,
         )
         if workflow:
             return workflow.create_child(

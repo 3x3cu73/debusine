@@ -825,6 +825,7 @@ class SbuildData(BaseTaskDataWithExecutor):
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
     binnmu: SbuildBinNMU | None = None
+    build_profiles: list[str] | None
 
     @pydantic.root_validator
     @classmethod

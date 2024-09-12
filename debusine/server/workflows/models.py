@@ -101,6 +101,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     )
     environment_variant: str | None = None
     binnmu: SbuildBinNMU | None = None
+    build_profiles: list[str] | None = None
     build_logs_collection: LookupSingle | None = None
 
 
