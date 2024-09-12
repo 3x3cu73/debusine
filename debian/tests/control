@@ -1,6 +1,8 @@
 Tests: unit-tests-tasks
 Depends:
  python3-debusine,
+ python3-paramiko,
+ python3-pyftpdlib,
 Restrictions: allow-stderr
 
 Tests: unit-tests-client

@@ -24,6 +24,7 @@ classifiers = [
 ]
 dependencies = [
   "aiohttp >= 3.8.4",               # deb: python3-aiohttp (>= 3.8.4)
+  "fabric",                         # deb: python3-fabric
   "fasteners",                      # deb: python3-fasteners
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
   "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
@@ -72,6 +73,8 @@ signing = [
 tests = [
   "cryptography",                   # deb: python3-cryptography
   "lxml >= 4.9.23",                 # deb: python3-lxml
+  "paramiko",                       # deb: python3-paramiko
+  "pyftpdlib",                      # deb: python3-pyftpdlib
                                     # Packages not in pypi
                                     # deb: dpkg-dev
 ]
@@ -152,6 +155,10 @@ module = "debusine.signing.settings.local"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "fabric.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "gpg.*"
 ignore_missing_imports = true
 
@@ -161,6 +168,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "jwcrypto.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "pyftpdlib.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

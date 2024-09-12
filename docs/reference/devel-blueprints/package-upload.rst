@@ -105,11 +105,11 @@ normally verify the signature (e.g. an external upload queue) to do so.
 PackageUpload task
 ==================
 
-This server-side task uploads Debian packages to an upload queue.
+This worker task uploads Debian packages to an upload queue.
 
 It is the equivalent of running ``dput``, but since other parts of debusine
 ensure that the upload is well-formed, there's no need for most of the
-complexity of ``dput`` and we can avoid needing a worker environment for it.
+complexity of ``dput`` and we can avoid needing an environment for it.
 
 The ``task_data`` for this task may contain the following keys:
 

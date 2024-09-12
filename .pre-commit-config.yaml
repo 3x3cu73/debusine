@@ -79,13 +79,16 @@ repos:
           - django-celery-results
           - djangorestframework
           - email_validator
+          - fabric
           - fasteners
           - jsonpath-rw
           - jwcrypto
           - lxml
+          - paramiko
           - psycopg2
           - psutil
           - pydantic
+          - pyftpdlib
           - PyNaCl
           - python-dateutil
           - python_debian
@@ -101,6 +104,7 @@ repos:
           - djangorestframework-stubs[compatible-mypy]
           - pydantic[email]
           - types-lxml
+          - types-paramiko
           - types-psutil
           - types-pygments
           - types-python-dateutil
