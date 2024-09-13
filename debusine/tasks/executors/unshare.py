@@ -317,7 +317,6 @@ class UnshareInstance(InstanceInterface):
         cls,
         args: list[str],
         *,
-        stdin_path: Path | None = None,
         text: Literal[True],
         **kwargs,
     ) -> CompletedProcess[str]: ...
@@ -328,7 +327,6 @@ class UnshareInstance(InstanceInterface):
         cls,
         args: list[str],
         *,
-        stdin_path: Path | None = None,
         text: Literal[False] | None = None,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...

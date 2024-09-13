@@ -23,10 +23,6 @@ from debusine.tasks.models import BlhcData, BlhcDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
-class BlhcVersionParseError(Exception):
-    """The output of "blhc --version" cannot be parsed."""
-
-
 class Blhc(
     RunCommandTask[BlhcData, BlhcDynamicData],
     BaseTaskWithExecutor[BlhcData, BlhcDynamicData],

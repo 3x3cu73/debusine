@@ -50,7 +50,7 @@ class BindIdentityView(View):
     success the identity is bound to the current user
     """
 
-    def get(self, request, *args, **kw):
+    def get(self, request, *args, **kwargs):
         """Check, setup, and redirect to the external identity provider."""
         if not request.user.is_authenticated:
             raise PermissionDenied
@@ -92,7 +92,7 @@ class OIDCAuthenticationCallbackView(View):
 
         return bound_provider.id_token_claims, bound_provider.options
 
-    def get(self, request, *args, **kw):
+    def get(self, request, *args, **kwargs):
         """
         Notify successful authentication from from the external OIDC server.
 

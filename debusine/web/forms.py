@@ -25,7 +25,6 @@ from django.forms import (
     ChoiceField,
     ClearableFileInput,
     DateTimeField,
-    DateTimeInput,
     Field,
     FileField,
     Form,
@@ -322,12 +321,6 @@ class MultipleFileField(FileField):
         """Call super().clean() for each file."""  # noqa: D402
         single_file_clean = super().clean
         return [single_file_clean(file, initial) for file in data]
-
-
-class DateTimeInputPicker(DateTimeInput):
-    """DateTimeInput with browser's native picker."""
-
-    input_type = "datetime-local"
 
 
 class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
