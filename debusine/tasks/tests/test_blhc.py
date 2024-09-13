@@ -198,7 +198,6 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
     def test_execute(self):
         """Test full (mocked) execution."""
-        # Full execution
         self.configure_task(override={"input": {'artifact': 1}})
         self.task.work_request_id = 2
         self.task.workspace_name = "testing"
