@@ -1751,9 +1751,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
     def test_get_environment_lookup_int(self):
         """`get_environment_lookup` passes through integer lookups."""
-        self.task.data.environment = 1
-
-        self.assertEqual(self.task.get_environment_lookup(), 1)
+        self.assertEqual(self.task.get_environment_lookup(1), 1)
 
     def test_get_environment_lookup_with_architecture_and_backend(self):
         """`get_environment_lookup` fills in architecture/backend."""
@@ -1767,7 +1765,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
 
         self.assertEqual(
-            task.get_environment_lookup(),
+            task.get_environment_lookup(task.data.environment),
             "debian/match:codename=bookworm:architecture=amd64:format=tarball:"
             "backend=unshare",
         )
@@ -1783,7 +1781,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
 
         self.assertEqual(
-            task.get_environment_lookup(),
+            task.get_environment_lookup(task.data.environment),
             "debian/match:codename=bookworm:format=image:backend=unshare",
         )
 

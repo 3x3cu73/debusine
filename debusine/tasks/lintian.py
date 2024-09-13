@@ -93,13 +93,12 @@ class Lintian(
         self, task_database: TaskDatabaseInterface
     ) -> LintianDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
         return LintianDynamicData(
             environment_id=(
                 None
-                if environment is None
+                if self.data.environment is None
                 else task_database.lookup_single_artifact(
-                    environment,
+                    self.get_environment_lookup(self.data.environment),
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),

@@ -109,6 +109,45 @@ class PiupartsTaskTests(
             ),
         )
 
+    def test_compute_dynamic_data_base_tgz_constraints(self) -> None:
+        """Dynamic data applies environment-like constraints to base_tgz."""
+        self.task = Piuparts(
+            {
+                **self.SAMPLE_TASK_DATA,
+                "base_tgz": "debian/match:codename=bookworm",
+            }
+        )
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): 1,
+                # base_tgz
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball",
+                    CollectionCategory.ENVIRONMENTS,
+                ): 44,
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [421]
+            },
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            PiupartsDynamicData(
+                environment_id=1,
+                input_binary_artifacts_ids=[421],
+                base_tgz_id=44,
+            ),
+        )
+
     def test_cmdline_as_root(self):
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())

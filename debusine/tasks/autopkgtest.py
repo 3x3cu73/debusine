@@ -93,11 +93,10 @@ class Autopkgtest(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return AutopkgtestDynamicData(
             environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+                self.get_environment_lookup(self.data.environment),
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
