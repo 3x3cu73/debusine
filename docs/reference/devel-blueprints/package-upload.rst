@@ -41,7 +41,9 @@ The ``task_data`` for this task may contain the following keys:
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` or
   ``debian:system-image`` artifact (as appropriate for the selected
-  backend) that will be used to run ``dpkg-genchanges``.
+  ``debian:environments``, required): ``debian:system-tarball`` artifact
+  that will be used to run ``dpkg-source`` and ``dpkg-genchanges`` using the
+  ``unshare`` backend.
 
 The output is a ``debian:upload`` artifact with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to match
