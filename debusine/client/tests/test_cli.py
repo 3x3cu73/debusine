@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import re
 import signal
 import stat
 import textwrap
@@ -26,6 +27,8 @@ from pathlib import Path
 from typing import Any, Literal
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
+
+import responses
 
 import yaml
 
@@ -40,6 +43,7 @@ from debusine.client.models import (
     ArtifactResponse,
     CreateWorkflowRequest,
     RemoteArtifact,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
@@ -48,9 +52,11 @@ from debusine.client.models import (
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
+    create_file_response,
     create_work_request_response,
     create_workflow_template_response,
 )
+from debusine.utils import calculate_hash
 
 
 class BaseCliTests(TestHelpersMixin, TestCase):
@@ -1889,6 +1895,152 @@ class CliWorkRequestStatusTests(BaseCliTests):
             sort_keys=False,
         )
         self.assertEqual(stdout, expected)
+
+
+class CliProvideSignatureTests(BaseCliTests):
+    """Tests for the CLI `provide-signature` command."""
+
+    @contextlib.contextmanager
+    def patch_debusine_method(
+        self, name: str, **kwargs: Any
+    ) -> Generator[mock.MagicMock, None, None]:
+        """Patch a method on :py:class:`Debusine`."""
+        with mock.patch.object(
+            Debusine, name, autospec=True, **kwargs
+        ) as patcher:
+            yield patcher
+
+    @responses.activate
+    def verify_provide_signature_scenario(self, extra_args: list[str]) -> None:
+        """Test a provide-signature scenario."""
+        directory = self.create_temporary_directory()
+        (tar := directory / "foo_1.0.tar.xz").write_text("tar")
+        (dsc := directory / "foo_1.0.dsc").write_text("dsc")
+        (buildinfo := directory / "foo_1.0_source.buildinfo").write_text(
+            "buildinfo"
+        )
+        changes = directory / "foo_1.0_source.changes"
+        self.write_changes_file(changes, [tar, dsc, buildinfo])
+        bare_work_request_response = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        full_work_request_response = create_work_request_response(
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            dynamic_task_data={"unsigned_id": 2},
+        )
+        unsigned_artifact_response = create_artifact_response(
+            id=2,
+            files={
+                path.name: create_file_response(
+                    size=path.stat().st_size,
+                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
+                    url=f"https://example.com/{path.name}",
+                )
+                for path in (tar, dsc, buildinfo, changes)
+            },
+        )
+        remote_signed_artifact = RemoteArtifact(id=3, workspace="Testing")
+        args = ["provide-signature", "1"]
+        if extra_args:
+            args.extend(["--", *extra_args])
+        cli = self.create_cli(args)
+
+        for path in (tar, dsc, buildinfo, changes):
+            responses.add(
+                responses.GET,
+                f"https://example.com/{path.name}",
+                body=path.read_bytes(),
+            )
+
+        with (
+            self.patch_debusine_method(
+                "work_request_get", return_value=bare_work_request_response
+            ) as mock_work_request_get,
+            self.patch_debusine_method(
+                "work_request_external_debsign_get",
+                return_value=full_work_request_response,
+            ) as mock_work_request_external_debsign_get,
+            self.patch_debusine_method(
+                "artifact_get", return_value=unsigned_artifact_response
+            ) as mock_artifact_get,
+            mock.patch("subprocess.run") as mock_run,
+            self.patch_debusine_method(
+                "upload_artifact", return_value=remote_signed_artifact
+            ) as mock_upload_artifact,
+            self.patch_debusine_method(
+                "work_request_external_debsign_complete"
+            ) as mock_work_request_external_debsign_complete,
+        ):
+            stderr, stdout = self.capture_output(cli.execute)
+
+            self.assertRegex(
+                stderr,
+                r"\A"
+                + "\n".join(
+                    [
+                        fr"Artifact file downloaded: .*/{re.escape(path.name)}"
+                        for path in (dsc, buildinfo, changes)
+                    ]
+                )
+                + r"\n\Z",
+            )
+            self.assertEqual(stdout, "")
+
+            # Ensure that the CLI called debusine in the right sequence.
+            # The mocks are arranged a bit awkwardly since we want to allow
+            # the unmocked Debusine.download_artifact_file to be called.
+            debusine_instance = mock_work_request_get.call_args[0][0]
+            self.assertIsInstance(debusine_instance, Debusine)
+            mock_work_request_get.assert_called_once_with(debusine_instance, 1)
+            mock_work_request_external_debsign_get.assert_called_once_with(
+                debusine_instance, 1
+            )
+            mock_artifact_get.assert_called_once_with(debusine_instance, 2)
+            mock_run.assert_called_once_with(
+                ["debsign", changes.name, *extra_args], cwd=mock.ANY, check=True
+            )
+            mock_upload_artifact.assert_called_once_with(
+                debusine_instance, mock.ANY, workspace="Testing"
+            )
+            signed_local = mock_upload_artifact.call_args[0][1]
+            self.assertEqual(signed_local.category, ArtifactCategory.UPLOAD)
+            self.assertCountEqual(
+                signed_local.files.keys(),
+                [changes.name, dsc.name, buildinfo.name],
+            )
+            self.assertCountEqual(signed_local.remote_files.keys(), [tar.name])
+            mock_work_request_external_debsign_complete.assert_called_once_with(
+                debusine_instance,
+                1,
+                WorkRequestExternalDebsignRequest(signed_artifact=3),
+            )
+
+    def test_debsign(self) -> None:
+        """provide-signature calls debsign and posts the output."""
+        self.verify_provide_signature_scenario([])
+
+    def test_debsign_with_args(self) -> None:
+        """provide-signature calls debsign with args and posts the output."""
+        self.verify_provide_signature_scenario(["-kKEYID"])
+
+    def test_wrong_work_request(self) -> None:
+        """provide-signature only works for Wait/externaldebsign requests."""
+        debusine = self.patch_build_debusine_object()
+        debusine.return_value.work_request_get.return_value = (
+            create_work_request_response(task_type="Wait", task_name="delay")
+        )
+        cli = self.create_cli(["provide-signature", "1"])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr,
+            "Don't know how to provide signature for Wait/delay work request\n",
+        )
 
 
 class CliCreateWorkflowTemplateTests(BaseCliTests):

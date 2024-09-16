@@ -76,6 +76,12 @@ class WorkRequestResponse(StrictBaseModel):
         return f'WorkRequest: {self.id}'
 
 
+class WorkRequestExternalDebsignRequest(StrictBaseModel):
+    """Client sends data from an external `debsign` run to the server."""
+
+    signed_artifact: int
+
+
 class OnWorkRequestCompleted(StrictBaseModel):
     """
     Server return an OnWorkRequestCompleted to the client.

@@ -59,6 +59,7 @@ from debusine.client.models import (
     RelationResponse,
     RelationsResponse,
     RemoteArtifact,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
@@ -181,6 +182,29 @@ class Debusine:
             "/work-request/",
             WorkRequestResponse,
             data=data,
+        )
+
+    def work_request_external_debsign_get(
+        self, work_request_id: int
+    ) -> WorkRequestResponse:
+        """Get data about work request waiting for an external `debsign`."""
+        return self._debusine_http_client.get(
+            f"/work-request/{work_request_id}/external-debsign/",
+            WorkRequestResponse,
+        )
+
+    def work_request_external_debsign_complete(
+        self,
+        work_request_id: int,
+        external_debsign_request: WorkRequestExternalDebsignRequest,
+    ) -> WorkRequestResponse:
+        """Provide external `debsign` data to a work request."""
+        data = external_debsign_request.dict()
+
+        return self._debusine_http_client.post(
+            f"/work-request/{work_request_id}/external-debsign/",
+            WorkRequestResponse,
+            data,
         )
 
     def workflow_template_create(
@@ -481,26 +505,30 @@ class Debusine:
 
     def download_artifact_file(
         self,
-        artifact_id: int,
+        artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
     ) -> ArtifactResponse:
         """
-        Download artifact_id into destination directory.
+        Download a single file from artifact into destination directory.
 
-        :param artifact_id: artifact id to download
+        :param artifact_id: artifact id to download, or an
+          :py:class:`ArtifactResponse` representing the artifact
         :param path_in_artifact: download the file from the artifact with
           this name
         :param destination: destination file to download to
         """
-        artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}",
-            ArtifactResponse,
-        )
+        if isinstance(artifact_id, ArtifactResponse):
+            artifact = artifact_id
+        else:
+            artifact = self._debusine_http_client.get(
+                f"/artifact/{artifact_id}",
+                ArtifactResponse,
+            )
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
-                f"No file '{path_in_artifact}' in artifact {artifact_id}"
+                f"No file '{path_in_artifact}' in artifact {artifact.id}"
             )
         url = artifact.files[path_in_artifact].url
         headers = {"Token": self.token}

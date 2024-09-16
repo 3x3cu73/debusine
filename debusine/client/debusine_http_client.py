@@ -65,6 +65,17 @@ class DebusineHttpClient:
                 break
             url = r.next
 
+    @overload
+    def post(
+        self,
+        path: str,
+        expected_class: None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> None: ...
+
+    @overload
     def post(
         self,
         path: str,
@@ -72,7 +83,16 @@ class DebusineHttpClient:
         data: dict[str, Any] | None,
         *,
         expected_statuses: list[int] | None = None,
-    ) -> ClientModel:
+    ) -> ClientModel: ...
+
+    def post(
+        self,
+        path: str,
+        expected_class: type[ClientModel] | None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel | None:
         """
         Make an HTTP POST request to path.
 
