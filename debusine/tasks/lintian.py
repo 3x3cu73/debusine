@@ -97,8 +97,9 @@ class Lintian(
             environment_id=(
                 None
                 if self.data.environment is None
-                else task_database.lookup_single_artifact(
-                    self.get_environment_lookup(self.data.environment),
+                else self.get_environment(
+                    task_database,
+                    self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),

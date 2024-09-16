@@ -56,6 +56,7 @@ from debusine.tasks.models import (
 from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
+    FakeTaskDatabase,
     TestTaskMixin,
 )
 from debusine.test import TestHelpersMixin
@@ -1749,12 +1750,14 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task.backend, backend)
 
-    def test_get_environment_lookup_int(self):
-        """`get_environment_lookup` passes through integer lookups."""
-        self.assertEqual(self.task.get_environment_lookup(1), 1)
+    def test_get_environment_int(self):
+        """`get_environment` passes through integer lookups."""
+        task_db = FakeTaskDatabase(single_lookups={(1, None): 1})
 
-    def test_get_environment_lookup_with_architecture_and_backend(self):
-        """`get_environment_lookup` fills in architecture/backend."""
+        self.assertEqual(self.task.get_environment(task_db, 1), 1)
+
+    def test_get_environment_with_architecture_and_backend(self):
+        """`get_environment` fills in architecture/backend."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {
                 "backend": BackendType.UNSHARE,
@@ -1763,15 +1766,22 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             }
         )
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
-
-        self.assertEqual(
-            task.get_environment_lookup(task.data.environment),
-            "debian/match:codename=bookworm:architecture=amd64:format=tarball:"
-            "backend=unshare",
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    None,
+                ): 2
+            }
         )
 
-    def test_get_environment_lookup_with_architecture_missing(self):
-        """`get_environment_lookup` skips architecture if it's missing."""
+        self.assertEqual(
+            task.get_environment(task_db, task.data.environment), 2
+        )
+
+    def test_get_environment_with_architecture_missing(self):
+        """`get_environment` skips architecture if it's missing."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {
                 "backend": BackendType.UNSHARE,
@@ -1779,10 +1789,18 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             }
         )
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (
+                    "debian/match:codename=bookworm:format=image:"
+                    "backend=unshare",
+                    None,
+                ): 3
+            }
+        )
 
         self.assertEqual(
-            task.get_environment_lookup(task.data.environment),
-            "debian/match:codename=bookworm:format=image:backend=unshare",
+            task.get_environment(task_db, task.data.environment), 3
         )
 
     def test_prepare_executor(self):
