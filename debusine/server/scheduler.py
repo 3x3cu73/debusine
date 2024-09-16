@@ -374,13 +374,16 @@ def schedule_internal() -> list[WorkRequest]:
                 # orchestrator.  For now we just run this inline; if this
                 # becomes a performance problem then we can delegate it to a
                 # Celery task instead.
+                # Populate only root workflows. Sub-workflows are not populated
+                # directly from the scheduler.
                 work_request.mark_running()
-                if populate_workflow(work_request):
-                    # The workflow is left running until all its children
-                    # have finished.
-                    result.append(work_request)
-                else:
-                    work_request.mark_completed(WorkRequest.Results.ERROR)
+                if work_request.is_workflow_root:
+                    if populate_workflow(work_request):
+                        # The workflow is left running until all its children
+                        # have finished.
+                        result.append(work_request)
+                    else:
+                        work_request.mark_completed(WorkRequest.Results.ERROR)
 
             case (TaskTypes.WAIT, _):
                 # Wait tasks are marked running immediately, but otherwise

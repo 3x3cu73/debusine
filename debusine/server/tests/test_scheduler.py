@@ -726,6 +726,26 @@ class SchedulerTests(HelperMixin, TestCase):
         self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
 
+    def test_populate_not_called_for_subworkflow(self):
+        """schedule() does not call populate for a subworkflow."""
+        root_workflow = self.playground.create_workflow()
+        sub_workflow = self.playground.create_workflow()
+        sub_workflow.parent = root_workflow
+        sub_workflow.save()
+
+        with mock.patch(
+            "debusine.server.scheduler.populate_workflow"
+        ) as mock_populate:
+            schedule()
+
+        mock_populate.assert_called_once_with(root_workflow)
+        root_workflow.refresh_from_db()
+        sub_workflow.refresh_from_db()
+
+        # Both are marked as running
+        self.assertEqual(root_workflow.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(sub_workflow.status, WorkRequest.Statuses.RUNNING)
+
     def test_workflow_fails(self) -> None:
         """schedule() logs workflows that fail."""
         user = self.get_test_user()
