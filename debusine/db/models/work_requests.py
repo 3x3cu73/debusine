@@ -1448,6 +1448,17 @@ class WorkRequest(models.Model):
                 if not self.mark_aborted():
                     raise AssertionError("Work request could not be aborted")
 
+    @property
+    def requires_signature(self) -> bool:
+        """True if this task is blocked on `debusine provide-signature`."""
+        # TODO: At some point it may be worth having this delegate to a
+        # property on the task, but for now this is good enough.
+        return (
+            self.task_type == TaskTypes.WAIT
+            and self.task_name == "externaldebsign"
+            and self.status == self.Statuses.BLOCKED
+        )
+
     def mark_aborted(self) -> bool:
         """
         Worker has aborted the task after request from UI.

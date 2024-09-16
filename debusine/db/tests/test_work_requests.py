@@ -1699,6 +1699,32 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.workflow_display_name, "noop")
 
+    def test_requires_signature_blocked_external_debsign(self) -> None:
+        """A blocked `Wait/ExternalDebsign` task requires a signature."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+
+        self.assertTrue(wr.requires_signature)
+
+    def test_requires_signature_completed_external_debsign(self) -> None:
+        """A completed `Wait/ExternalDebsign` task requires no signature."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.COMPLETED,
+        )
+
+        self.assertFalse(wr.requires_signature)
+
+    def test_requires_signature_other_task(self) -> None:
+        """A non-`Wait/ExternalDebsign` task requires no signature."""
+        wr = self.create_work_request(task_name="noop")
+
+        self.assertFalse(wr.requires_signature)
+
     def test_effective_expiration_delay(self) -> None:
         """Test WorkRequest.effective_expiration_delay() method."""
         wr = self.create_work_request(task_name="noop")
