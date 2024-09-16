@@ -125,7 +125,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 pass
             else:
                 assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+                self.remove_artifact(old_artifact, user=user, workflow=workflow)
 
         if variables is not None:
             for key, value in variables.items():

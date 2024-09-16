@@ -183,6 +183,15 @@ class Playground(ArtifactPlayground):
             **kwargs,
         )
 
+    def create_workflow(self) -> WorkRequest:
+        """Create a workflow."""
+        template = self.create_workflow_template(
+            name="noop-template", task_name="noop"
+        )
+        return WorkRequest.objects.create_workflow(
+            template=template, created_by=self.get_default_user(), data={}
+        )
+
     def create_work_request(
         self,
         mark_running: bool = False,

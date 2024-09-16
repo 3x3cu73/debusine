@@ -691,3 +691,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 step="build-all",
             ),
         )
+
+    def test_create_workflow(self) -> None:
+        """Test create_workflow."""
+        playground = Playground()
+        workflow = playground.create_workflow()
+
+        self.assertTrue(workflow.is_workflow)

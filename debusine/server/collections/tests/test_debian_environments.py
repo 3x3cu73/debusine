@@ -11,7 +11,6 @@
 import datetime
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -25,10 +24,10 @@ from debusine.server.collections import (
     ItemAdditionError,
     ItemRemovalError,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
+class DebianEnvironmentsManagerTests(TestCase):
     """Tests for DebianEnvironmentsManager."""
 
     def setUp(self) -> None:
@@ -173,8 +172,10 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace(self) -> None:
         """do_add_artifact can replace an existing artifact."""
+        workflow = self.playground.create_workflow()
+
         data = {"codename": "bookworm", "architecture": "amd64"}
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -185,12 +186,13 @@ class DebianEnvironmentsManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item2 = self.manager.add_artifact(
-            artifact2, user=self.user, replace=True
+            artifact2, user=self.user, replace=True, workflow=workflow
         )
 
         collection_item.refresh_from_db()
         self.assertEqual(collection_item.artifact, artifact)
         self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertEqual(collection_item.removed_by_workflow, workflow)
         self.assertIsNotNone(collection_item.removed_at)
         self.assertEqual(collection_item2.name, "tarball:bookworm:amd64")
         self.assertEqual(collection_item2.artifact, artifact2)

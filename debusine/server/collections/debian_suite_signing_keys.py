@@ -64,7 +64,7 @@ class DebianSuiteSigningKeysManager(CollectionManagerInterface):
                 pass
             else:
                 assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+                self.remove_artifact(old_artifact, user=user, workflow=workflow)
 
         try:
             return CollectionItem.objects.create_from_artifact(
