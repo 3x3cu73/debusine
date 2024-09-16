@@ -44,6 +44,7 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockLog,
 )
 from debusine.tasks import Lintian
+from debusine.tasks.models import TaskTypes
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
@@ -629,6 +630,55 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ["Accept", "Reject", "Record notes only"],
             [tag.get("value") for tag in submit_buttons],
         )
+
+    def test_external_debsign_requires_signature(self) -> None:
+        """A blocked `ExternalDebsign` work request shows a prompt."""
+        user = self.get_test_user()
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            created_by=user,
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        requires_signature = tree.xpath("//div[@id='requires-signature']")[0]
+        self.assertTextContentEqual(
+            requires_signature.div[0], "Waiting for signature"
+        )
+        self.assertHTMLContentsEquivalent(
+            requires_signature.div[1],
+            f'<div class="card-body">'
+            f"Run <code>debusine provide-signature {work_request.id}</code> "
+            f"to sign this request."
+            f"</div>",
+        )
+
+    def test_external_debsign_wrong_user(self) -> None:
+        """A blocked `ExternalDebsign` only shows a prompt to its creator."""
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        other_user = get_user_model().objects.create_user(
+            username="another", email="another@example.org"
+        )
+
+        self.client.force_login(other_user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertEqual(tree.xpath("//div[@id='requires-signature']"), [])
 
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
