@@ -44,16 +44,6 @@ class Blhc(
         # list of build logs to be checked
         self._blhc_target: Path | None = None
 
-        self._known_flags = [
-            "--all",
-            "--bindnow",
-            "--buildd",
-            "--color",
-            "--debian",
-            "--line-numbers",
-            "--pie",
-        ]
-
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> BlhcDynamicData:
