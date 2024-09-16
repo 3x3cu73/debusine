@@ -9,6 +9,7 @@
 
 """Common test-helper code involving Tasks."""
 import datetime
+import hashlib
 import tarfile
 from io import BytesIO
 from pathlib import Path
@@ -400,6 +401,51 @@ class ExternalTaskHelperMixin(
                             "https://example.com/foo_1.0-1_all.deb",
                         ),
                     ),
+                }
+            ),
+            files_to_upload=[],
+        )
+
+    def fake_debian_upload_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:upload."""
+        names = [
+            "foo_1.0.orig.tar.xz",
+            "foo_1.0-1.debian.tar.xz",
+            "foo_1.0-1.dsc",
+        ]
+        return ArtifactResponse(
+            id=8,
+            workspace="Testing",
+            category=ArtifactCategory.UPLOAD,
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+            ),
+            data={
+                "type": "dpkg",
+                "changes_fields": {
+                    "Architecture": "source",
+                    "Files": [{"name": name} for name in names],
+                },
+            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-8/"
+            ),
+            files=FilesResponseType(
+                {
+                    name: FileResponse(
+                        size=len(name),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255,
+                                hashlib.sha256(name.encode()).hexdigest(),
+                            )
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, f"https://example.com/{name}"
+                        ),
+                    )
+                    for name in ["foo_1.0-1_source.changes", *names]
                 }
             ),
             files_to_upload=[],
