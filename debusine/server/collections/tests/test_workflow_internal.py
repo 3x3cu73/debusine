@@ -17,7 +17,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Collection, CollectionItem, default_workspace
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -33,7 +33,7 @@ class WorkflowInternalManagerTests(TestCase):
         """Set up tests."""
         self.user = self.playground.get_default_user()
 
-        self.workspace = default_workspace()
+        self.workspace = self.playground.get_default_workspace()
 
         self.collection = Collection.objects.create(
             name="Test",
@@ -222,6 +222,19 @@ class WorkflowInternalManagerTests(TestCase):
 
         self.assertEqual(collection_item.name, "test")
         self.assertEqual(collection_item.artifact, artifact)
+
+    def test_do_add_artifact_replace_bare_data(self) -> None:
+        """Replacing bare data with an artifact is allowed."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+        self.manager.add_bare_data(
+            category=BareDataCategory.TEST, user=self.user, name="test", data={}
+        )
+
+        self.manager.add_artifact(
+            artifact, user=self.user, name="test", replace=True
+        )
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: invalid format."""

@@ -13,7 +13,6 @@ import base64
 from datetime import datetime
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -25,7 +24,6 @@ from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
-    default_workspace,
 )
 from debusine.server.collections import (
     DebianSuiteSigningKeysManager,
@@ -40,11 +38,9 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
+        self.user = self.playground.get_default_user()
 
-        self.workspace = default_workspace()
+        self.workspace = self.playground.get_default_workspace()
 
         self.collection = Collection.objects.create(
             name="Debian",
