@@ -154,18 +154,11 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         name = "_".join(name_elements)
 
         if replace:
-            # An artifact may replace either bare data or another artifact.
-            CollectionItem.active_objects.filter(
+            self.do_remove_child_types(
+                [CollectionItem.Types.BARE, CollectionItem.Types.ARTIFACT],
                 name=name,
-                child_type__in={
-                    CollectionItem.Types.BARE,
-                    CollectionItem.Types.ARTIFACT,
-                },
-                parent_collection=self.collection,
-            ).update(
-                removed_by_user=user,
-                removed_by_workflow=workflow,
-                removed_at=timezone.now(),
+                user=user,
+                workflow=workflow,
             )
 
         try:

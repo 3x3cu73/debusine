@@ -11,7 +11,8 @@
 
 import re
 from abc import ABC
-from typing import Any
+from collections.abc import Iterable
+from typing import Any, assert_never
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -271,16 +272,18 @@ class CollectionManagerInterface(ABC):
         collection: Collection,
         *,
         user: User | None,
+        workflow: WorkRequest | None,
     ) -> None:
         """
         Remove the collection from the managed collection.
 
         :param collection: collection being removed from the collection
         :param user: user removing the collection from the collection
+        :param workflow: workflow removing the collection from the collection
         """
         # Check that the collection can be removed
         # raise ItemRemovalError() if needed
-        self.do_remove_collection(collection, user=user)
+        self.do_remove_collection(collection, user=user, workflow=workflow)
 
     def lookup(self, query: str) -> CollectionItem | None:
         """
@@ -417,6 +420,7 @@ class CollectionManagerInterface(ABC):
         collection: Collection,  # noqa: U100
         *,
         user: User | None = None,  # noqa: U100
+        workflow: WorkRequest | None = None,  # noqa: U100
     ) -> None:
         """
         Remove the collection from the managed collection.
@@ -439,3 +443,40 @@ class CollectionManagerInterface(ABC):
         :raise LookupError: the query contains an unknown lookup type.
         """
         raise LookupError(f'Unexpected lookup format: "{query}"')
+
+    def do_remove_child_types(
+        self,
+        child_types: Iterable[CollectionItem.Types],
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
+    ) -> None:
+        """Remove all child types from the collection."""
+        for child_type in child_types:
+            try:
+                collection_item = CollectionItem.active_objects.filter(
+                    parent_collection=self.collection,
+                    child_type=child_type,
+                    name=name,
+                ).latest("created_at")
+            except CollectionItem.DoesNotExist:
+                continue
+
+            match child_type:
+                case CollectionItem.Types.ARTIFACT:
+                    assert collection_item.artifact
+                    self.remove_artifact(
+                        collection_item.artifact, user=user, workflow=workflow
+                    )
+                case CollectionItem.Types.BARE:
+                    self.remove_bare_data(
+                        collection_item.name, user=user, workflow=workflow
+                    )
+                case CollectionItem.Types.COLLECTION:
+                    assert collection_item.collection
+                    self.remove_collection(
+                        collection_item.collection, user=user, workflow=workflow
+                    )
+                case _ as unreachable:
+                    assert_never(unreachable)

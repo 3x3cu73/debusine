@@ -101,6 +101,7 @@ class TestInstance(CollectionManagerInterface):
         collection: Collection,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError
@@ -324,9 +325,78 @@ class CollectionManagerInterfaceTests(TestCase):
         )
 
         with patch.object(self.manager, "do_remove_collection") as mocked:
-            self.manager.remove_collection(collection, user=self.user)
+            self.manager.remove_collection(
+                collection, user=self.user, workflow=self.workflow
+            )
 
-        mocked.assert_called_with(collection, user=self.user)
+        mocked.assert_called_with(
+            collection, user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_artifact(self) -> None:
+        """Test do_remove_child_types() call do_remove_artifact()."""
+        artifact, _ = self.create_artifact()
+        CollectionItem.objects.create(
+            name="test",
+            artifact=artifact,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            created_by_user=self.user,
+        )
+
+        with patch.object(self.manager, "do_remove_artifact") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.ARTIFACT],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            artifact, user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_bare(self) -> None:
+        """Test do_remove_child_types() call do_remove_bar_data()."""
+        self.create_bare_data_item(self.collection, "test")
+
+        with patch.object(self.manager, "do_remove_bare_data") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.BARE],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            "test", user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_collection(self) -> None:
+        """Test do_remove_child_types() call do_remove_collection()."""
+        collection = self.playground.create_collection(
+            name="Collection Test", category=CollectionCategory.TEST
+        )
+
+        CollectionItem.objects.create(
+            name="test",
+            collection=collection,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            created_by_user=self.user,
+        )
+
+        with patch.object(self.manager, "do_remove_collection") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.COLLECTION],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            collection, user=self.user, workflow=self.workflow
+        )
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """`lookup` raises `LookupError`: invalid format."""

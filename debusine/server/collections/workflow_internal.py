@@ -103,7 +103,11 @@ class WorkflowInternalManager(CollectionManagerInterface):
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
-        """Add the artifact into the managed collection."""
+        """
+        Add the artifact into the managed collection.
+
+        If replace=True the artifact can replace an artifact or bare data.
+        """
         if name is None:
             raise ItemAdditionError(
                 f"Adding to {CollectionCategory.WORKFLOW_INTERNAL} requires "
@@ -111,21 +115,12 @@ class WorkflowInternalManager(CollectionManagerInterface):
             )
 
         if replace:
-            try:
-                old_artifact = (
-                    CollectionItem.active_objects.filter(
-                        parent_collection=self.collection,
-                        child_type=CollectionItem.Types.ARTIFACT,
-                        name=name,
-                    )
-                    .latest("created_at")
-                    .artifact
-                )
-            except CollectionItem.DoesNotExist:
-                pass
-            else:
-                assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user, workflow=workflow)
+            self.do_remove_child_types(
+                [CollectionItem.Types.ARTIFACT, CollectionItem.Types.BARE],
+                name=name,
+                user=user,
+                workflow=workflow,
+            )
 
         if variables is not None:
             for key, value in variables.items():
