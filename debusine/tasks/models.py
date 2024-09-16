@@ -977,6 +977,10 @@ class MakeSourcePackageUploadInput(BaseTaskDataModel):
 class MakeSourcePackageUploadData(BaseTaskDataWithExecutor):
     """In memory task data for the MakeSourcePackageUpload task."""
 
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
     input: MakeSourcePackageUploadInput
     since_version: str | None
     target_distribution: str | None

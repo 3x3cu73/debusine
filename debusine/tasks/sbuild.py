@@ -80,13 +80,13 @@ class Sbuild(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
         return SbuildDynamicData(
             environment_id=(
                 None
-                if environment is None
-                else task_database.lookup_single_artifact(
-                    environment,
+                if self.data.environment is None
+                else self.get_environment(
+                    task_database,
+                    self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),

@@ -24,6 +24,7 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     RunCommandTask,
 )
+from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -54,18 +55,21 @@ class Piuparts(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return PiupartsDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ),
-            base_tgz_id=task_database.lookup_single_artifact(
+            base_tgz_id=self.get_environment(
+                task_database,
                 self.data.base_tgz,
                 default_category=CollectionCategory.ENVIRONMENTS,
+                image_category=ExecutorImageCategory.TARBALL,
+                set_backend=False,
             ),
         )
 

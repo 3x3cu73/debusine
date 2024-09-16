@@ -50,11 +50,10 @@ class MakeSourcePackageUpload(
         self, task_database: TaskDatabaseInterface
     ) -> MakeSourcePackageUploadDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return MakeSourcePackageUploadDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment,
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(

@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors import (
@@ -821,17 +822,35 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
-    def get_environment_lookup(self) -> LookupSingle | None:
+    def get_environment(
+        self,
+        task_database: TaskDatabaseInterface,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+        image_category: ExecutorImageCategory | None = None,
+        set_backend: bool = True,
+    ) -> int:
         """
-        Get the environment lookup for an executor-capable task.
+        Get an environment for an executor-capable task.
 
         This automatically fills in some additional constraints from the task
         data if needed.
+
+        :param task_database: the :py:class:`TaskDatabaseInterface` used to
+          perform the lookup
+        :param lookup: the base lookup provided by the task data
+        :param default_category: the default category to use for the first
+          segment of the lookup
+        :param image_category: try to use an environment with this image
+          category; defaults to the image category needed by the executor
+          for `self.backend`
+        :param set_backend: if True (default), try to use an environment
+          matching `self.backend`
+        :return: the ID of a suitable environment artifact
         """
-        environment = self.data.environment
         if (
-            isinstance(environment, str)
-            and len(segments := parse_lookup_string_segments(environment)) == 2
+            isinstance(lookup, str)
+            and len(segments := parse_lookup_string_segments(lookup)) == 2
             and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
             == "match"
         ):
@@ -844,7 +863,8 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             if task_architecture is not None:
                 filters.setdefault("architecture", task_architecture)
 
-            image_category = executor_class(self.backend).image_category
+            if image_category is None:
+                image_category = executor_class(self.backend).image_category
             match image_category:
                 case ExecutorImageCategory.TARBALL:
                     filters.setdefault("format", "tarball")
@@ -854,14 +874,18 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
                     raise AssertionError(
                         f"Unexpected image category: {unreachable}"
                     )
-            filters.setdefault("backend", self.backend)
 
-            environment = build_lookup_string_segments(
+            if set_backend:
+                filters.setdefault("backend", self.backend)
+
+            lookup = build_lookup_string_segments(
                 segments[0],
                 build_key_value_lookup_segment(lookup_type, filters),
             )
 
-        return environment
+        return task_database.lookup_single_artifact(
+            lookup, default_category=default_category
+        )
 
     def _prepare_executor(self):
         """

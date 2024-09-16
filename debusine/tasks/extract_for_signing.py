@@ -81,11 +81,11 @@ class ExtractForSigning(
         self, task_database: TaskDatabaseInterface
     ) -> ExtractForSigningDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return ExtractForSigningDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_template_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.template_artifact
