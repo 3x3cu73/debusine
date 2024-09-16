@@ -17,7 +17,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Collection, CollectionItem, default_workspace
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -33,7 +33,7 @@ class WorkflowInternalManagerTests(TestCase):
         """Set up tests."""
         self.user = self.playground.get_default_user()
 
-        self.workspace = default_workspace()
+        self.workspace = self.playground.get_default_workspace()
 
         self.collection = Collection.objects.create(
             name="Test",
