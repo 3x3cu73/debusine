@@ -200,6 +200,17 @@ class SbuildTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"build_components": ["foo", "any"]})
 
+    def test_configure_fails_with_indep_binnmu(self):
+        """Configure fails with a binnmu and indep build."""
+        error_msg = "Cannot build architecture-independent packages in a binNMU"
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
+            self.configure_task(
+                override={
+                    "build_components": ["any", "all"],
+                    "binnmu": {"suffix": "+1", "changelog": "foo"},
+                }
+            )
+
     def test_configure_fails_distribution_and_environment(self):
         """Configure fails: "distribution" and "environment" both set."""
         error_msg = 'The backend "auto" requires "distribution" to be unset'
@@ -499,6 +510,7 @@ class SbuildTaskTests(
                     "changelog": "Rebuild for 64bit time_t",
                     "suffix": "+b1",
                 },
+                "build_components": ["any"],
             }
         )
         cmdline = self.task._cmdline()
@@ -514,6 +526,7 @@ class SbuildTaskTests(
                     "timestamp": "2024-05-01T12:00:00Z",
                     "maintainer": "Foo Bar <foo@debian.org>",
                 },
+                "build_components": ["any"],
             }
         )
         cmdline = self.task._cmdline()
