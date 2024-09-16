@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the work request views."""
+
+import re
 from base64 import b64encode
 from contextlib import contextmanager
 from datetime import datetime
@@ -25,8 +27,10 @@ from django.utils.http import urlencode
 
 from rest_framework import status
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     DEFAULT_WORKSPACE_NAME,
     Token,
     WorkRequest,
@@ -39,6 +43,7 @@ from debusine.server.views.work_requests import (
     WorkRequestPagination,
 )
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
+from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
@@ -50,7 +55,10 @@ class WorkRequestTestCase(TestCase):
     """Helper methods for tests with WorkRequest as response."""
 
     def check_response_for_work_request(
-        self, response: "_MonkeyPatchedWSGIResponse", work_request: WorkRequest
+        self,
+        response: "_MonkeyPatchedWSGIResponse",
+        work_request: WorkRequest,
+        dynamic_task_data: dict[str, Any] | None = None,
     ):
         """Ensure the json data corresponds to the supplied work request."""
 
@@ -77,7 +85,11 @@ class WorkRequestTestCase(TestCase):
                 'worker': work_request.worker_id,
                 'task_type': work_request.task_type,
                 'task_data': work_request.task_data,
-                'dynamic_task_data': None,
+                'dynamic_task_data': (
+                    dynamic_task_data
+                    if work_request.dynamic_task_data is None
+                    else work_request.dynamic_task_data
+                ),
                 'priority_base': work_request.priority_base,
                 'priority_adjustment': work_request.priority_adjustment,
                 'workflow_data': work_request.workflow_data_json,
@@ -1151,3 +1163,423 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         )
         assert isinstance(response, HttpResponse)
         self.check_response_for_work_request(response, retried_work_request)
+
+
+class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
+    """Tests for :py:class:`WorkRequestExternalDebsignView`."""
+
+    unsigned_files: ClassVar[dict[str, bytes]]
+    unsigned: ClassVar[Artifact]
+    work_request: ClassVar[WorkRequest]
+    token: ClassVar[Token]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.unsigned_files = {
+            "foo_1.0.orig.tar.gz": b"orig.tar.gz",
+            "foo_1.0.dsc": b"unsigned dsc",
+            "foo_1.0_source.changes": b"unsigned changes",
+        }
+        cls.unsigned, _ = cls.playground.create_artifact(
+            paths=cls.unsigned_files,
+            category=ArtifactCategory.UPLOAD,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        cls.work_request = cls.playground.create_work_request(
+            mark_running=True,
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            task_data={"unsigned": f"{cls.unsigned.id}@artifacts"},
+        )
+        cls.token = cls.create_token_enabled(with_user=True)
+
+    def get(
+        self, *, work_request_id: int | None = None, token: Token | None = None
+    ) -> "_MonkeyPatchedWSGIResponse":
+        """
+        Get the work request from api:work-request-external-debsign.
+
+        :param work_request_id: ID of the work request to get, defaulting to
+          the ID of `self.work_request`.
+        :param token: authentication token to send, defaulting to
+          `self.token`.
+        """
+        return self.client.get(
+            reverse(
+                "api:work-request-external-debsign",
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            HTTP_TOKEN=(token or self.token).key,
+        )
+
+    def post(
+        self,
+        *,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        signed: Artifact,
+    ) -> "_MonkeyPatchedWSGIResponse":
+        """
+        Post a signed artifact to api:work-request-external-debsign.
+
+        :param work_request_id: ID of the work request to post to,
+          defaulting to the ID of `self.work_request`.
+        :param token: authentication token to send, defaulting to
+          `self.token`.
+        :param signed: the signed artifact to post.
+        """
+        return self.client.post(
+            reverse(
+                "api:work-request-external-debsign",
+                kwargs={
+                    "work_request_id": (
+                        self.work_request.id
+                        if work_request_id is None
+                        else work_request_id
+                    )
+                },
+            ),
+            data={"signed_artifact": signed.id},
+            HTTP_TOKEN=(token or self.token).key,
+            content_type="application/json",
+        )
+
+    @classmethod
+    def create_signed_artifact(
+        cls,
+        paths: list[str] | dict[str, bytes] | None = None,
+        category: ArtifactCategory = ArtifactCategory.UPLOAD,
+    ) -> Artifact:
+        """
+        Create a signed upload artifact.
+
+        :param paths: list of paths to create (with random data), or
+          dictionary mapping paths to create to their data; defaults to a
+          structurally-valid signed upload
+        :param category: the upload artifact category, defaulting to
+          `debian:upload`
+        """
+        signed, _ = cls.playground.create_artifact(
+            paths=(
+                paths
+                or {
+                    **cls.unsigned_files,
+                    "foo_1.0.dsc": b"signed dsc",
+                    "foo_1.0_source.changes": b"signed changes",
+                }
+            ),
+            category=category,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        return signed
+
+    def test_get_token_must_be_enabled(self) -> None:
+        """A `GET` request needs an enabled token."""
+        self.token.disable()
+        self.token.save()
+
+        response = self.get()
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_get_token_must_have_user_associated(self) -> None:
+        """A `GET` request needs a token with a user."""
+        self.token.user = None
+        self.token.save()
+
+        response = self.get()
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_get_work_request_not_found(self) -> None:
+        """A `GET` request returns 404 if the work request does not exist."""
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+
+        response = self.get(work_request_id=max_id + 1)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkRequest matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_wrong_work_request(self) -> None:
+        """A `GET` request requires the right kind of work request."""
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+
+        response = self.get(work_request_id=work_request.id)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Expected work request to be Wait/ExternalDebsign; got "
+                "Worker/noop"
+            ),
+        )
+
+    def test_get_work_request_not_running(self) -> None:
+        """A `GET` request requires that the work request be running."""
+        self.work_request.mark_aborted()
+
+        response = self.get()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Work request is not running. Status: aborted",
+        )
+
+    def test_get_bad_task_data(self) -> None:
+        """A `GET` request fails on bad task data."""
+        self.work_request.task_data = {"unsigned": ""}
+        self.work_request.save()
+
+        response = self.get()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Cannot process task data: Empty lookup",
+        )
+
+    def test_get_success(self) -> None:
+        """A successful `GET` request returns the serialized work request."""
+        response = self.get()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+
+    def test_get_different_user(self) -> None:
+        """A `GET` request does not have to be sent by the WR creator."""
+        user = get_user_model().objects.create_user(
+            username="another", email="another@example.org"
+        )
+        token = self.create_token_enabled(user=user)
+
+        response = self.get(token=token)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.maxDiff = None
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+
+    def test_post_token_must_be_enabled(self) -> None:
+        """A `POST` request needs an enabled token."""
+        self.token.disable()
+        self.token.save()
+
+        response = self.post(signed=self.create_signed_artifact())
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_token_must_have_user_associated(self) -> None:
+        """A `POST` request needs a token with a user."""
+        self.token.user = None
+        self.token.save()
+
+        response = self.post(signed=self.create_signed_artifact())
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_work_request_not_found(self) -> None:
+        """A `POST` request returns 404 if the work request does not exist."""
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+
+        response = self.post(
+            work_request_id=max_id + 1, signed=self.create_signed_artifact()
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="No WorkRequest matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_wrong_work_request(self) -> None:
+        """A `POST` request requires the right kind of work request."""
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+
+        response = self.post(
+            work_request_id=work_request.id,
+            signed=self.create_signed_artifact(),
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Expected work request to be Wait/ExternalDebsign; got "
+                "Worker/noop"
+            ),
+        )
+
+    def test_post_work_request_not_running(self) -> None:
+        """A `POST` request requires that the work request be running."""
+        self.work_request.mark_aborted()
+
+        response = self.post(signed=self.create_signed_artifact())
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Work request is not running. Status: aborted",
+        )
+
+    def test_post_bad_task_data(self) -> None:
+        """A `POST` request fails on bad task data."""
+        self.work_request.task_data = {"unsigned": ""}
+        self.work_request.save()
+
+        response = self.post(signed=self.create_signed_artifact())
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Cannot process task data: Empty lookup",
+        )
+
+    def test_post_wrong_user(self) -> None:
+        """A `POST` request may only be sent by the user who created the WR."""
+        user = get_user_model().objects.create_user(
+            username="another", email="another@example.org"
+        )
+        token = self.create_token_enabled(user=user)
+
+        response = self.post(token=token, signed=self.create_signed_artifact())
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Only the user who created the work request can provide a "
+                "signature"
+            ),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_post_wrong_category(self) -> None:
+        """A `POST` request checks the category of the signed artifact."""
+        signed = self.create_signed_artifact(
+            category=ArtifactCategory.SOURCE_PACKAGE
+        )
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Expected signed artifact of category debian:upload; got "
+                "debian:source-package"
+            ),
+        )
+
+    def test_post_signed_artifact_new_files(self) -> None:
+        """The signed artifact may not add new files."""
+        signed = self.create_signed_artifact(
+            paths={
+                **self.unsigned_files,
+                "foo_1.0-1.debian.tar.xz": b"debian.tar.xz",
+            }
+        )
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=re.escape(
+                "Signed upload adds extra files when compared to unsigned "
+                "upload. New paths: ['foo_1.0-1.debian.tar.xz']"
+            ),
+        )
+
+    def test_post_signed_artifact_unchanged_changes_file(self) -> None:
+        """The signed artifact must change the `.changes` file."""
+        signed = self.create_signed_artifact(paths={**self.unsigned_files})
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern="Signed upload does not change the .changes file",
+        )
+
+    def test_post_signed_artifact_changed_wrong_files(self) -> None:
+        """The signed artifact may not change unsignable files."""
+        signed = self.create_signed_artifact(
+            paths={
+                **self.unsigned_files,
+                "foo_1.0.orig.tar.gz": b"new orig.tar.gz",
+                "foo_1.0_source.changes": b"signed changes",
+            }
+        )
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=re.escape(
+                "Signed upload changes more than .changes/.dsc/.buildinfo. "
+                "Changed paths: "
+                "['foo_1.0.orig.tar.gz', 'foo_1.0_source.changes']"
+            ),
+        )
+
+    def test_post_signed_artifact_success(self) -> None:
+        """A successful `POST` request completes and returns 200."""
+        signed = self.create_signed_artifact()
+
+        response = self.post(signed=signed)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertQuerysetEqual(
+            ArtifactRelation.objects.filter(artifact=signed).values(
+                "artifact", "target", "type"
+            ),
+            [
+                {
+                    "artifact": signed.id,
+                    "target": self.unsigned.id,
+                    "type": ArtifactRelation.Relations.RELATES_TO,
+                }
+            ],
+        )
+        self.work_request.refresh_from_db()
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)

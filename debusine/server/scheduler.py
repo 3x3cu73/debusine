@@ -172,17 +172,13 @@ def _assign_work_request_to_worker(
         work_request.mark_completed(WorkRequest.Results.ERROR)
         return None
 
-    try:
-        work_request._disable_signals = True  # type: ignore[attr-defined]
-
+    with work_request.scheduling_disabled():
         work_request.dynamic_task_data = (
             None if dynamic_task_data is None else dynamic_task_data.dict()
         )
         work_request.save()
 
         work_request.assign_worker(worker)
-    finally:
-        del work_request._disable_signals  # type: ignore[attr-defined]
 
     if task.TASK_TYPE is TaskTypes.SERVER:
         # Use a slightly more informative task ID than the default.

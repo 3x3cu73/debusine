@@ -200,12 +200,17 @@ On ``POST``, the view works as follows, in a transaction:
 
 * check that the work request is ``WAIT/ExternalDebsign`` and is running,
   and otherwise return HTTP 400
-* check that the signed files only include files with permitted suffixes
-  (``.changes``, ``.dsc``, and ``.buildinfo``), and otherwise return HTTP
-  400
+* check that the authenticated user is the same as the user who created the
+  work request, and otherwise return HTTP 403
 * inspect the work request's task data to find the unsigned artifact, and
   look up the signed artifact from the request data, returning HTTP 400 if
   either of these fails
+* check that the signed artifact is a ``debian:upload`` artifact, and
+  otherwise return HTTP 400
+* check that the signed artifact does not add any new files when compared to
+  the unsigned artifact, that it replaces the ``.changes`` file, and that it
+  only replaces files with permitted suffixes (``.changes``, ``.dsc``, and
+  ``.buildinfo``); otherwise return HTTP 400
 * add a ``relates-to`` relation from the signed artifact to the unsigned
   artifact
 * link the signed artifact to the work request
