@@ -185,9 +185,14 @@ class Playground(ArtifactPlayground):
 
     def create_workflow(self) -> WorkRequest:
         """Create a workflow."""
-        template = self.create_workflow_template(
-            name="noop-template", task_name="noop"
-        )
+        workflow_template_name = "noop-template"
+        try:
+            template = WorkflowTemplate.objects.get(name=workflow_template_name)
+        except WorkflowTemplate.DoesNotExist:
+            template = self.create_workflow_template(
+                name=workflow_template_name, task_name="noop"
+            )
+
         return WorkRequest.objects.create_workflow(
             template=template, created_by=self.get_default_user(), data={}
         )

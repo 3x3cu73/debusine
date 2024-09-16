@@ -1529,6 +1529,11 @@ class WorkRequest(models.Model):
         """Return whether this work request is part of a workflow."""
         return self.parent is not None
 
+    @property
+    def is_workflow_root(self) -> bool:
+        """Return whether this work request is a root workflow."""
+        return self.is_workflow and self.parent is None
+
     def get_workflow_root(self) -> Optional["WorkRequest"]:
         """Return the root of this work request's workflow, if any."""
         if not self.is_workflow and not self.is_part_of_workflow:

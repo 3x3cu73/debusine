@@ -1685,6 +1685,21 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.get_workflow_root(), root)
 
+    def test_is_workflow_root(self):
+        """Tests for is_workflow_root()."""
+        # Standalone work request is not a workflow
+        self.assertFalse(self.playground.create_work_request().is_workflow_root)
+
+        root_workflow = self.playground.create_workflow()
+        self.assertTrue(root_workflow.is_workflow_root)
+
+        sub_workflow = self.playground.create_workflow()
+        sub_workflow.parent = root_workflow
+        sub_workflow.save()
+
+        # A workflow in a workflow is not a root workflow
+        self.assertFalse(sub_workflow.is_workflow_root)
+
     def test_workflow_display_name_explicit(self) -> None:
         """`workflow_display_name` returns an explicitly-set display name."""
         wr = self.create_work_request(
