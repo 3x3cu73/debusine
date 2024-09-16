@@ -10,9 +10,7 @@
 """Unit tests for the WorkflowInternalManager."""
 from unittest import mock
 
-from django.contrib.auth import get_user_model
 from django.db import IntegrityError
-from django.test import TestCase
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -25,17 +23,15 @@ from debusine.server.collections import (
     ItemAdditionError,
     WorkflowInternalManager,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
+class WorkflowInternalManagerTests(TestCase):
     """Tests for WorkflowInternalManager."""
 
     def setUp(self) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
+        self.user = self.playground.get_default_user()
 
         self.workspace = default_workspace()
 
@@ -116,7 +112,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_no_name(self) -> None:
         """`do_add_artifact` requires an item name."""
-        artifact_1, _ = self.create_artifact(
+        artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST, data={}
         )
 
@@ -142,6 +138,8 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
+        workflow = self.playground.create_workflow()
+
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
         )
@@ -153,13 +151,19 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item2 = self.manager.add_artifact(
-            artifact_2, user=self.user, name="test", replace=True
+            artifact_2,
+            user=self.user,
+            workflow=workflow,
+            name="test",
+            replace=True,
         )
 
         collection_item.refresh_from_db()
         self.assertEqual(collection_item.artifact, artifact_1)
         self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertEqual(collection_item.removed_by_workflow, workflow)
         self.assertIsNotNone(collection_item.removed_at)
+
         self.assertEqual(collection_item2.name, "test")
         self.assertEqual(collection_item2.artifact, artifact_2)
         self.assertIsNone(collection_item2.removed_at)
