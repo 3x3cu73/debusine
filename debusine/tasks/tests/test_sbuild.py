@@ -525,6 +525,46 @@ class SbuildTaskTests(
         )
         self.assertIn("--maintainer=Foo Bar <foo@debian.org>", cmdline)
 
+    def test_cmdline_no_build_profiles(self):
+        """Check that missing build_profiles key is handled."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+            }
+        )
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--profiles="))
+
+    def test_cmdline_empty_build_profiles(self):
+        """Check that empty build_profiles don't appear on the command line."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": [],
+            }
+        )
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--profiles="))
+
+    def test_cmdline_build_profiles(self):
+        """Check that build_profiles make it onto the command line."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["nodoc", "nocheck"],
+            }
+        )
+        cmdline = self.task._cmdline()
+        self.assertIn("--profiles=nodoc,nocheck", cmdline)
+
     def test_cmdline_translation_of_build_components(self):
         """Test handling of build components."""
         self.patch_executor()

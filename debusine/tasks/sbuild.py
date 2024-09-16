@@ -337,6 +337,9 @@ class Sbuild(
             if self.data.binnmu.maintainer is not None:
                 cmd.append(f"--maintainer={self.data.binnmu.maintainer}")
 
+        if self.data.build_profiles:
+            cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
+
         # BD-Uninstallable
         cmd.append("--bd-uninstallable-explainer=dose3")
 

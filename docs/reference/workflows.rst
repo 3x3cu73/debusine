@@ -45,6 +45,8 @@ This workflow takes a source package and creates sbuild work requests (see
     environment we want to build on, e.g. ``buildd``; appended during
     environment :ref:`lookup <lookup-syntax>` for
     ``target_distribution`` above.
+  * ``build_profiles`` (optional, default unset): select a build profile, see
+    :ref:`package-build-task`.
   * ``binnmu`` (optional, default unset): build a binNMU, see
     :ref:`package-build-task`.
 
