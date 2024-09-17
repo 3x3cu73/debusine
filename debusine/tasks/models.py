@@ -853,6 +853,17 @@ class SbuildData(BaseTaskDataWithExecutor):
                 )
         return values
 
+    @pydantic.root_validator
+    @classmethod
+    def check_binnmu_against_components(cls, values):
+        """Binnmus are incompatible with architecture-independent builds."""
+        if values.get("binnmu") is not None:
+            if SbuildBuildComponent.ALL in values.get("build_components"):
+                raise ValueError(
+                    "Cannot build architecture-independent packages in a binNMU"
+                )
+        return values
+
 
 class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
     """Dynamic data for the Sbuild task."""

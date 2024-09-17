@@ -1059,3 +1059,63 @@ class MigrationTests(TestCase):
         executor.loader.build_graph()
         # Just make sure that this doesn't raise an exception.
         executor.migrate(migrate_from)
+
+    def test_sbuild_binnmu_build_components(self) -> None:
+        """Updating build_components of sbuild tasks works."""
+        migrate_from = [
+            ("db", "0078_collectionitem_add_created_removed_by_workflow")
+        ]
+        migrate_to = [("db", "0079_sbuild_binnmu_build_components")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        old_work_request_model = old_apps.get_model("db", "WorkRequest")
+        old_workspace_model = old_apps.get_model("db", "Workspace")
+        default_workspace = old_workspace_model.objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        test_user = self.get_test_user_for_apps(old_apps)
+        expected_build_components = []
+        for build_components, binnmu, expected in (
+            (["all", "any"], None, ["all", "any"]),
+            (["all"], None, ["all"]),
+            (["any"], None, ["any"]),
+            (["all", "any"], {"suffix": "+b1"}, ["any"]),
+            # Doesn't make any sense, but parseable:
+            (["all"], {"suffix": "+b1"}, []),
+            (["any"], {"suffix": "+b1"}, ["any"]),
+        ):
+            task_data: dict[str, Any] = {
+                "build_components": build_components,
+            }
+            if binnmu is not None:
+                task_data["binnmu"] = binnmu
+            old_work_request_model.objects.create(
+                task_name="sbuild",
+                created_by_id=test_user.id,
+                workspace=default_workspace,
+                task_data=task_data,
+            )
+            expected_build_components.append(expected)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        new_work_requests = new_apps.get_model(
+            "db", "WorkRequest"
+        ).objects.all()
+        build_components = []
+        for work_request in new_work_requests:
+            if work_request.task_data.get("binnmu", None):
+                self.assertNotIn(
+                    "all", work_request.task_data["build_components"]
+                )
+            build_components.append(work_request.task_data["build_components"])
+        self.assertEqual(build_components, expected_build_components)
+
+        # Just make sure that this doesn't raise an exception.
+        executor.migrate(migrate_from)
