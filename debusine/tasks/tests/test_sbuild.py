@@ -23,7 +23,11 @@ from debusine.artifacts import (
     SigningInputArtifact,
     Upload,
 )
-from debusine.artifacts.models import CollectionCategory, DoseDistCheck
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DoseDistCheck,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
@@ -2149,6 +2153,26 @@ broken-packages: 4
             expected_filenames = {file.name for file in files}
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
 
+    def assert_upload_binary_packages_architectures(
+        self, upload_artifact_mock: MagicMock, expected_architectures: list[str]
+    ):
+        """
+        Assert debusine.upload_artifact() was called with expected arches.
+
+        Assert that the debian:binary-packages artifacts uploaded via
+        upload_artifact_mock have the architecture data fields given in
+        expected_architectures.
+        """
+        artifacts = [
+            call_args[0][0]
+            for call_args in upload_artifact_mock.call_args_list
+            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGES
+        ]
+        self.assertEqual(
+            [artifact.data.architecture for artifact in artifacts],
+            expected_architectures,
+        )
+
     def test_upload_binary_packages_build_components_any(self):
         r"""
         upload_binary_packages() upload \*_host.deb packages.
@@ -2166,6 +2190,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64"]
         )
 
     def test_upload_binary_packages_build_components_all(self):
@@ -2187,6 +2214,9 @@ broken-packages: 4
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
         )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["all"]
+        )
 
     def test_upload_binary_packages_build_components_any_all(self):
         r"""upload_binary_packages() upload \*_host.deb and \*_all.deb files."""
@@ -2204,6 +2234,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64, expected_files_all]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64", "all"]
         )
 
     def test_upload_binary_packages_build_components_any_all_without_all(self):
@@ -2223,6 +2256,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64"]
         )
 
     def test_create_binary_package_local_artifacts(self):
