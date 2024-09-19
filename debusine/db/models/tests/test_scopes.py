@@ -34,3 +34,8 @@ class ScopeTests(TestCase):
             ):
                 Scope.objects.create(name="test")
         Scope.objects.create(name="test1")
+
+    def test_fallback(self) -> None:
+        """The fallback scope for migrations exists."""
+        scope = Scope.objects.get(name="debusine")
+        self.assertEqual(scope.name, "debusine")
