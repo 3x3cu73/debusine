@@ -26,6 +26,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
 )
 from debusine.db.models import (
+    DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     FileStore,
     SYSTEM_USER_NAME,
@@ -1119,3 +1120,82 @@ class MigrationTests(TestCase):
 
         # Just make sure that this doesn't raise an exception.
         executor.migrate(migrate_from)
+
+    def test_scoping_workspaces(self) -> None:
+        """Introducing scopes for workspaces."""
+        migrate_from = [
+            ("db", "0079_sbuild_binnmu_build_components"),
+        ]
+        migrate_to = [("db", "0084_workspace_namespace_by_scope")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        old_file_store_model = old_apps.get_model("db", "FileStore")
+        old_workspace_model = old_apps.get_model("db", "Workspace")
+        old_default_workspace = old_workspace_model.objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        old_default_file_store = old_file_store_model.objects.get(
+            name=DEFAULT_FILE_STORE_NAME
+        )
+        old_workspace = old_workspace_model.objects.create(
+            name="test-migration",
+            default_file_store=old_default_file_store,
+        )
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        scope_model = new_apps.get_model("db", "Scope")
+        new_workspace_model = new_apps.get_model("db", "Workspace")
+        fallback_scope = scope_model.objects.get(name="debusine")
+        new_default_workspace = new_workspace_model.objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        new_workspace = new_workspace_model.objects.get(name="test-migration")
+
+        self.assertEqual(old_default_workspace.pk, new_default_workspace.pk)
+        self.assertEqual(old_default_workspace.name, new_default_workspace.name)
+        self.assertEqual(old_workspace.pk, new_workspace.pk)
+        self.assertEqual(old_workspace.name, new_workspace.name)
+        self.assertEqual(new_default_workspace.scope, fallback_scope)
+        self.assertEqual(new_workspace.scope, fallback_scope)
+
+        # Make sure that this doesn't raise an exception.
+        executor.migrate(migrate_from)
+
+    def test_scoping_workspaces_irreversible(self) -> None:
+        """Scoping workspaces is irreversible with actual scopes in use."""
+        migrate_from = [
+            ("db", "0079_sbuild_binnmu_build_components"),
+        ]
+        migrate_to = [("db", "0084_workspace_namespace_by_scope")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        FileStore = new_apps.get_model("db", "FileStore")
+        Scope = new_apps.get_model('db', 'Scope')
+        Workspace = new_apps.get_model('db', 'Workspace')
+
+        custom_scope = Scope.objects.create(name="debian-lts")
+        Workspace.objects.create(
+            name="test-scope",
+            scope=custom_scope,
+            default_file_store=FileStore.objects.get(
+                name=DEFAULT_FILE_STORE_NAME
+            ),
+        )
+
+        with self.assertRaisesRegex(
+            IrreversibleError,
+            "non-fallback scopes are in use:"
+            " can't revert to scopeless workspaces",
+        ):
+            executor.loader.build_graph()
+            executor.migrate(migrate_from)
