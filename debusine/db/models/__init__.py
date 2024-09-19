@@ -17,6 +17,7 @@ from debusine.db.models.artifacts import (
     FileUpload,
 )
 from debusine.db.models.auth import (
+    Group,
     Identity,
     SYSTEM_USER_NAME,
     Token,
@@ -63,6 +64,7 @@ __all__ = [
     "FileInStore",
     "FileStore",
     "FileUpload",
+    "Group",
     "Identity",
     "NotificationChannel",
     "Scope",

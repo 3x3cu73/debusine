@@ -14,10 +14,13 @@ from typing import ClassVar
 from asgiref.sync import sync_to_async
 
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.utils import timezone
 
 from debusine.db.models import (
+    Group,
     Identity,
+    Scope,
     Token,
     User,
     Worker,
@@ -33,6 +36,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
+        super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="john", email="john@example.com"
         )
@@ -170,3 +174,62 @@ class IdentityTests(TestCase):
         """Stringification should show the unique key."""
         ident = Identity(issuer="salsa", subject="test@debian.org")
         self.assertEqual(str(ident), "salsa:test@debian.org")
+
+
+class GroupTests(TestCase):
+    """Test for Group class."""
+
+    scope1: ClassVar[Scope]
+    scope2: ClassVar[Scope]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope1 = cls.playground.get_or_create_scope("scope1")
+        cls.scope2 = cls.playground.get_or_create_scope("scope2")
+
+    def test_str(self) -> None:
+        """Test stringification."""
+        group = Group.objects.create(name="group", scope=self.scope1)
+        self.assertEqual(str(group), f"{self.scope1.name}:group")
+
+    def test_unique(self) -> None:
+        """Test scoped uniqueness."""
+        group1 = Group.objects.create(name="group", scope=self.scope1)
+        group2 = Group.objects.create(name="group", scope=self.scope2)
+        self.assertNotEqual(group1.pk, group2.pk)
+
+        with self.assertRaisesRegex(
+            IntegrityError,
+            r"duplicate key value violates unique constraint"
+            r' "db_group_unique_name_scope"',
+        ):
+            Group.objects.create(name="group", scope=self.scope1)
+
+    def test_assign_user(self) -> None:
+        """Test assigning users to groups."""
+        group = Group.objects.create(name="group", scope=self.scope1)
+
+        user1 = User.objects.create_user(
+            username="user1",
+            email="user1@debian.org",
+        )
+        user2 = User.objects.create_user(
+            username="user2",
+            email="user2@debian.org",
+        )
+
+        group.users.add(user1)
+
+        self.assertQuerysetEqual(group.users.all(), [user1])
+        self.assertQuerysetEqual(user1.groups.all(), [])
+        self.assertQuerysetEqual(user1.debusine_groups.all(), [group])
+
+        group.users.add(user2)
+
+        self.assertQuerysetEqual(
+            group.users.all(), [user1, user2], ordered=False
+        )
+        self.assertQuerysetEqual(user2.groups.all(), [])
+        self.assertQuerysetEqual(user2.debusine_groups.all(), [group])
