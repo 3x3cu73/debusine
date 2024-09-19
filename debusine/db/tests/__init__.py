@@ -1,4 +1,4 @@
-# Copyright 2019 The Debusine Developers
+# Copyright 2019-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,4 +7,4 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Unit tests for the artifacts application."""
+"""Tests for database support code."""
