@@ -35,6 +35,7 @@ from debusine.db.models.files import (
     FileStore,
     default_file_store,
 )
+from debusine.db.models.scopes import Scope
 from debusine.db.models.work_requests import (
     NotificationChannel,
     WorkRequest,
@@ -63,6 +64,7 @@ __all__ = [
     "FileUpload",
     "Identity",
     "NotificationChannel",
+    "Scope",
     "SYSTEM_USER_NAME",
     "Token",
     "User",
