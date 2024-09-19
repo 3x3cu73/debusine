@@ -30,7 +30,7 @@ class DeleteWorkspaceCommandTests(TestCase):
 
     def create_test_workspace(self):
         """Create a test workspace."""
-        workspace = Workspace.objects.create_with_name(name="Test")
+        workspace = self.playground.create_workspace(name="Test")
         work_request = self.create_work_request(
             workspace=workspace, task_name="noop"
         )

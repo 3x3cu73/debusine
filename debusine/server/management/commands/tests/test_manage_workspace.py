@@ -9,20 +9,25 @@
 
 """Tests for the management command manage_workspace."""
 from datetime import timedelta
+from typing import ClassVar
 
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import FileStore, Workspace
 from debusine.django.management.tests import call_command
+from debusine.test.django import TestCase
 
 
 class ManageWorkspaceCommandTests(TestCase):
     """Tests for manage_workspace management command."""
 
-    def setUp(self):
-        """Create a default Workspace."""
-        self.workspace = Workspace.objects.create_with_name(name="test")
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up test fixture."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(name="test")
 
     def test_no_default_reset(self):
         """Don't confuse no-option with reset-to-default."""

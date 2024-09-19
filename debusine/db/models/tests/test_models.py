@@ -461,9 +461,13 @@ class FileInStoreTests(TestCase):
 class ArtifactManagerTests(TestCase):
     """Tests for the ArtifactManager class."""
 
-    def setUp(self) -> None:
-        """Set up test."""
-        self.workspace = Workspace.objects.create_with_name(name="test")
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(name="test")
 
     def test_create_from_local_artifact(self) -> None:
         """create_from_local_artifact() creates a matching Artifact."""
@@ -544,7 +548,7 @@ class ArtifactTests(TestCase):
 
         self.assertEqual(artifact.data, {})
 
-        artifact.workspace = Workspace.objects.create_with_name(name="test")
+        artifact.workspace = self.playground.create_workspace(name="test")
 
         artifact.clean_fields()
 
@@ -587,7 +591,7 @@ class ArtifactTests(TestCase):
         artifact = Artifact.objects.create(workspace=default_ws)
         self.assertIsNone(artifact.expiration_delay)
 
-        expiring_ws = Workspace.objects.create_with_name(name="test")
+        expiring_ws = self.playground.create_workspace(name="test")
         expiring_ws.default_expiration_delay = timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
@@ -600,7 +604,7 @@ class ArtifactTests(TestCase):
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
         artifact = Artifact.objects.create(
-            workspace=Workspace.objects.create_with_name(name="test")
+            workspace=self.playground.create_workspace(name="test")
         )
         self.assertEqual(
             artifact.__str__(),
@@ -612,7 +616,7 @@ class ArtifactTests(TestCase):
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
         artifact = Artifact.objects.create(
-            workspace=Workspace.objects.create_with_name(name="test")
+            workspace=self.playground.create_workspace(name="test")
         )
         self.assertEqual(
             artifact.get_absolute_url(),
