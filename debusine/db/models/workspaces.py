@@ -17,6 +17,7 @@ from django.db import models
 from django.db.models import UniqueConstraint
 
 from debusine.db.models.files import File, FileStore
+from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -68,6 +69,10 @@ class Workspace(models.Model):
         through="db.WorkspaceChain",
         through_fields=("child", "parent"),
         related_name="inherited_by",
+    )
+
+    scope = models.ForeignKey(
+        Scope, on_delete=models.PROTECT, related_name="workspaces", null=True
     )
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
