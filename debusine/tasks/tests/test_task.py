@@ -1185,6 +1185,10 @@ class RunCommandTaskTests(
         """_cmdline_as_root return False."""
         self.assertFalse(self.task._cmdline_as_root())
 
+    def test_cmd_env_default(self):
+        """_cmd_env defaults to None."""
+        self.assertIsNone(self.task._cmd_env())
+
     def test_task_succeeded(self):
         """task_succeeded() in the Mixin return True by default."""
         directory = self.create_temporary_directory()
@@ -1208,6 +1212,7 @@ class RunCommandTaskTests(
                 self.task._run_cmd,
                 ["true"],
                 self.create_temporary_directory(),
+                env=None,
                 run_as_root=True,
                 cmd_log=cmd_log,
                 out_file=out_file,
@@ -1584,6 +1589,7 @@ class RunCommandTaskTests(
             actual_returncode = self.task._run_cmd(
                 cmd,
                 temp_directory,
+                env=None,
                 run_as_root=False,
                 cmd_log=cmd_log,
                 out_file=out_file,
@@ -1592,6 +1598,7 @@ class RunCommandTaskTests(
             self.task.executor_instance.run.assert_called_with(
                 cmd,
                 cwd=temp_directory,
+                env=None,
                 run_as_root=self.task._cmdline_as_root(),
                 stderr=cmd_log.fileno(),
                 stdout=out_file.fileno(),
