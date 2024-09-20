@@ -526,7 +526,7 @@ class Sbuild(
                 self._create_binary_package_local_artifacts(
                     build_directory,
                     dsc,
-                    host_arch,
+                    "all",
                     [prefix + ".deb", prefix + ".udeb"],
                 )
             )
