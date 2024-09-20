@@ -74,7 +74,7 @@ The ``task_data`` for this task may contain the following keys:
   artifact to sign the upload with, which must have purpose ``openpgp``
 
 The output will be provided as a :ref:`debian:upload <artifact-upload>`
-artifact.
+artifact, with ``relates-to`` relations to the unsigned and key artifacts.
 
 .. _task-external-debsign:
 

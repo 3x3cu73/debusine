@@ -11,7 +11,7 @@
 
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, assert_never
 
 from django.conf import settings
 
@@ -20,6 +20,7 @@ from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import KeyPurpose, SigningResult
 from debusine.client.models import FilesResponseType
 from debusine.signing.db.models import Key
+from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import SignData, SignDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -152,10 +153,20 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     execute_directory / "output" / f"{file_path}.sig"
                 )
                 signature_path.parent.mkdir(parents=True, exist_ok=True)
+                # TODO: The signing mode could be specified in the task
+                # data.  For now we hardcode ones that make sense.
+                match self.data.purpose:
+                    case KeyPurpose.UEFI:
+                        mode = SigningMode.ATTACHED
+                    case KeyPurpose.OPENPGP:
+                        mode = SigningMode.CLEAR
+                    case _ as unreachable:
+                        assert_never(unreachable)
                 try:
                     self._key.sign(
                         data_path,
                         signature_path,
+                        mode,
                         self.work_request_id,
                         log_file=log_file,
                     )

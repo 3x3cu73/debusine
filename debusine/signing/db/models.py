@@ -19,6 +19,7 @@ from debusine.signing.models import (
     BaseProtectedKey,
     ProtectedKey,
     ProtectedKeyNaCl,
+    SigningMode,
 )
 from debusine.signing.openssl import openssl_generate, x509_fingerprint
 from debusine.signing.sbsign import sbsign
@@ -194,6 +195,7 @@ class Key(models.Model):
         self,
         data_path: Path,
         signature_path: Path,
+        mode: SigningMode,
         created_by_work_request_id: int,
         log_file: BinaryIO | None = None,
     ) -> None:
@@ -202,8 +204,8 @@ class Key(models.Model):
 
         `signature_path` will be overwritten with the resulting signature.
         """
-        match self.purpose:
-            case _KeyPurpose.UEFI:
+        match (self.purpose, mode):
+            case _KeyPurpose.UEFI, SigningMode.ATTACHED:
                 sbsign(
                     self.stored_private_key,
                     self.public_key,
@@ -211,7 +213,7 @@ class Key(models.Model):
                     signature_path=signature_path,
                     log_file=log_file,
                 )
-            case _KeyPurpose.OPENPGP:
+            case _KeyPurpose.OPENPGP, SigningMode.CLEAR:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_sign
@@ -221,6 +223,19 @@ class Key(models.Model):
                     self.public_key,
                     data_path=data_path,
                     signature_path=signature_path,
+                )
+            case _KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
+                # Imported late because the gpg module has to be installed as a
+                # .deb.
+                from debusine.signing.gnupg import gpg_debsign
+
+                gpg_debsign(
+                    self.stored_private_key,
+                    self.public_key,
+                    self.fingerprint,
+                    data_path=data_path,
+                    signature_path=signature_path,
+                    log_file=log_file,
                 )
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")

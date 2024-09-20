@@ -272,3 +272,21 @@ class ProtectedKey(pydantic.BaseModel):
         """
         with self.__root__.available(public_key) as available:
             yield available
+
+
+class SigningMode(StrEnum):
+    """
+    The kind of signing to perform.
+
+    Only some combinations of key purpose and signing mode are valid.
+    """
+
+    # Return the original data with an attached signature.
+    ATTACHED = "attached"
+
+    # Return the original data with an attached signature, encapsulated as
+    # plain text.  This is only valid for OpenPGP.
+    CLEAR = "clear"
+
+    # Sign a complete Debian upload using `debsign` or equivalent.
+    DEBSIGN = "debsign"

@@ -66,6 +66,7 @@ signing = [
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "PyNaCl",                         # deb: python3-nacl
                                     # Packages not (usefully) in pypi
+                                    # deb: devscripts
                                     # deb: openssl
                                     # deb: sbsigntool [amd64 arm64 armhf i386 riscv64]
                                     # deb: python3-gpg (>= 1.12.0)

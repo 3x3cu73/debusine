@@ -28,7 +28,11 @@ from nacl.public import PrivateKey
 import debusine.test
 from debusine.signing.db.models import AuditLog, Key
 from debusine.signing.gnupg import GnuPGError
-from debusine.signing.models import ProtectedKeyNaCl, ProtectedKeyPKCS11Static
+from debusine.signing.models import (
+    ProtectedKeyNaCl,
+    ProtectedKeyPKCS11Static,
+    SigningMode,
+)
 from debusine.signing.tests import make_fake_fingerprint
 
 
@@ -329,7 +333,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             mock.patch("subprocess.run", side_effect=run) as mock_run,
             self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.ATTACHED, 123, log_file
+            )
 
         mock_run.assert_called_once_with(
             [
@@ -407,7 +413,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
                 "gpg.Context.sign", autospec=True, side_effect=sign
             ) as mock_sign,
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )
 
         mock_key_import.assert_called_once_with(secret_key)
         mock_keylist.assert_called_once_with(pattern=fingerprint, secret=True)
@@ -436,7 +444,9 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             GnuPGError,
             "OpenPGP signing currently only supports software-encrypted keys",
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )
 
     def test_sign_openpgp_key_import_failed(self) -> None:
         """Key signing error: failed to import OpenPGP secret key."""
@@ -469,4 +479,197 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             mock.patch("gpg.Context.key_import", return_value=import_result),
             self.assertRaisesRegex(GnuPGError, "Failed to import secret key"),
         ):
-            key.sign(data_path, signature_path, 123, log_file)
+            key.sign(
+                data_path, signature_path, SigningMode.CLEAR, 123, log_file
+            )
+
+    def test_sign_openpgp_debsign(self) -> None:
+        """Sign an upload using an OpenPGP key and debsign."""
+        # Signing data is slow, so we mock most of this and just test the
+        # sequence of operations.  Integration tests will make sure that it
+        # actually works.
+        secret_key = random.randbytes(64)
+        public_key = random.randbytes(64)
+        fingerprint = make_fake_fingerprint()
+        storage_private_key = PrivateKey.generate()
+        key = Key.objects.create(
+            purpose=Key.Purpose.OPENPGP,
+            fingerprint=fingerprint,
+            private_key=ProtectedKeyNaCl.encrypt(
+                storage_private_key.public_key, secret_key
+            ).dict(),
+            public_key=public_key,
+        )
+        import_status = ImportStatus(None)
+        import_status.fpr = fingerprint
+        import_result = ImportResult(None)
+        import_result.secret_imported = 1
+        import_result.imports = [import_status]
+        unsigned_path = self.create_temporary_directory()
+        (unsigned_path / "foo.dsc").write_text("dsc\n")
+        (unsigned_changes_path := unsigned_path / "foo.changes").write_text(
+            "changes\n"
+        )
+        signed_path = self.create_temporary_directory()
+        signed_dsc_path = signed_path / "foo.dsc"
+        signed_changes_path = signed_path / "foo.changes"
+        signature_dsc = "signed dsc\n"
+        signature_changes = "signed changes\n"
+        log_file = io.BytesIO()
+
+        def run(
+            args: list[str | os.PathLike[str]], **kwargs: Any
+        ) -> subprocess.CompletedProcess[Any]:
+            if args[0] == "debsign":
+                changes_path = Path(args[-1])
+                dsc_path = changes_path.parent / f"{changes_path.stem}.dsc"
+                dsc_path.write_text(signature_dsc)
+                changes_path.write_text(signature_changes)
+            return subprocess.CompletedProcess(args=args, returncode=0)
+
+        with (
+            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+            mock.patch(
+                "gpg.Context.key_import", return_value=import_result
+            ) as mock_key_import,
+            mock.patch("subprocess.run", side_effect=run) as mock_run,
+        ):
+            key.sign(
+                unsigned_changes_path,
+                signed_changes_path,
+                SigningMode.DEBSIGN,
+                123,
+                log_file,
+            )
+
+        mock_key_import.assert_called_once_with(secret_key)
+        mock_run.assert_any_call(
+            ["debsign", f"-k{fingerprint}", "--re-sign", signed_changes_path],
+            cwd=signed_changes_path.parent,
+            env={**os.environ, "GNUPGHOME": mock.ANY},
+            check=True,
+            stdout=log_file,
+            stderr=log_file,
+        )
+        self.assertEqual(signed_dsc_path.read_text(), signature_dsc)
+        self.assertEqual(signed_changes_path.read_text(), signature_changes)
+
+    def test_sign_openpgp_debsign_not_software_encrypted(self) -> None:
+        """Key signing error: OpenPGP key is not software-encrypted."""
+        public_key = random.randbytes(64)
+        fingerprint = make_fake_fingerprint()
+        key = Key.objects.create(
+            purpose=Key.Purpose.OPENPGP,
+            fingerprint=fingerprint,
+            private_key=ProtectedKeyPKCS11Static.create(
+                pkcs11_uri="pkcs11:id=1"
+            ).dict(),
+            public_key=public_key,
+        )
+        unsigned_path = self.create_temporary_directory()
+        (unsigned_changes_path := unsigned_path / "foo.changes").write_text(
+            "changes\n"
+        )
+        signed_path = self.create_temporary_directory()
+        signed_changes_path = signed_path / "foo.changes"
+        log_file = io.BytesIO()
+
+        with self.assertRaisesRegex(
+            GnuPGError,
+            "OpenPGP signing currently only supports software-encrypted keys",
+        ):
+            key.sign(
+                unsigned_changes_path,
+                signed_changes_path,
+                SigningMode.DEBSIGN,
+                123,
+                log_file,
+            )
+
+    def test_sign_openpgp_debsign_key_import_failed(self) -> None:
+        """Key signing error: failed to import OpenPGP secret key."""
+        # Signing data is slow, so we mock most of this and just test the
+        # sequence of operations.  Integration tests will make sure that it
+        # actually works.
+        secret_key = random.randbytes(64)
+        public_key = random.randbytes(64)
+        fingerprint = make_fake_fingerprint()
+        storage_private_key = PrivateKey.generate()
+        key = Key.objects.create(
+            purpose=Key.Purpose.OPENPGP,
+            fingerprint=fingerprint,
+            private_key=ProtectedKeyNaCl.encrypt(
+                storage_private_key.public_key, secret_key
+            ).dict(),
+            public_key=public_key,
+        )
+        import_status = ImportStatus(None)
+        import_status.fpr = fingerprint
+        import_result = ImportResult(None)
+        import_result.not_imported = 1
+        unsigned_path = self.create_temporary_directory()
+        (unsigned_changes_path := unsigned_path / "foo.changes").write_text(
+            "changes\n"
+        )
+        signed_path = self.create_temporary_directory()
+        signed_changes_path = signed_path / "foo.changes"
+        log_file = io.BytesIO()
+
+        with (
+            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+            mock.patch("gpg.Context.key_import", return_value=import_result),
+            self.assertRaisesRegex(GnuPGError, "Failed to import secret key"),
+        ):
+            key.sign(
+                unsigned_changes_path,
+                signed_changes_path,
+                SigningMode.DEBSIGN,
+                123,
+                log_file,
+            )
+
+    def test_sign_openpgp_debsign_signature_directory_not_empty(self) -> None:
+        """Key signing error: directory containing signature_path not empty."""
+        # Signing data is slow, so we mock most of this and just test the
+        # sequence of operations.  Integration tests will make sure that it
+        # actually works.
+        secret_key = random.randbytes(64)
+        public_key = random.randbytes(64)
+        fingerprint = make_fake_fingerprint()
+        storage_private_key = PrivateKey.generate()
+        key = Key.objects.create(
+            purpose=Key.Purpose.OPENPGP,
+            fingerprint=fingerprint,
+            private_key=ProtectedKeyNaCl.encrypt(
+                storage_private_key.public_key, secret_key
+            ).dict(),
+            public_key=public_key,
+        )
+        import_status = ImportStatus(None)
+        import_status.fpr = fingerprint
+        import_result = ImportResult(None)
+        import_result.secret_imported = 1
+        import_result.imports = [import_status]
+        unsigned_path = self.create_temporary_directory()
+        (unsigned_changes_path := unsigned_path / "foo.changes").write_text(
+            "changes\n"
+        )
+        signed_path = self.create_temporary_directory()
+        signed_changes_path = signed_path / "foo.changes"
+        (signed_path / "foo.dsc").touch()
+        log_file = io.BytesIO()
+
+        with (
+            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+            mock.patch("gpg.Context.key_import", return_value=import_result),
+            self.assertRaisesRegex(
+                GnuPGError, "Directory containing signature_path is not empty"
+            ),
+        ):
+            key.sign(
+                unsigned_changes_path,
+                signed_changes_path,
+                SigningMode.DEBSIGN,
+                123,
+                log_file,
+            )

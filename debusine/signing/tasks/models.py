@@ -43,3 +43,17 @@ class SignDynamicData(BaseDynamicTaskData):
 
     unsigned_id: int
     key_id: int
+
+
+class DebsignData(BaseTaskData):
+    """In-memory task data for the Debsign task."""
+
+    unsigned: LookupSingle
+    key: LookupSingle
+
+
+class DebsignDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the Debsign task."""
+
+    unsigned_id: int
+    key_id: int
