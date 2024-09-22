@@ -13,8 +13,33 @@ from contextvars import ContextVar
 
 from debusine.db.models import Scope, Workspace
 
+
+class ContextConsistencyError(Exception):
+    """Raised if an inconsistency is found when setting application context."""
+
+
 #: Current Scope
 scope: ContextVar[Scope | None] = ContextVar("scope", default=None)
 
 #: Current Workspace
 workspace: ContextVar[Workspace | None] = ContextVar("workspace", default=None)
+
+
+def set_scope(new_scope: Scope) -> None:
+    """Set the current scope."""
+    scope.set(new_scope)
+
+
+def set_workspace(new_workspace: Workspace) -> None:
+    """Set the current scope."""
+    current_scope = scope.get()
+    if current_scope is None:
+        scope.set(new_workspace.scope)
+        workspace.set(new_workspace)
+    elif current_scope == new_workspace.scope:
+        workspace.set(new_workspace)
+    else:
+        raise ContextConsistencyError(
+            f"workspace scope {new_workspace.scope.name!r}"
+            f" does not match current scope {current_scope.name!r}"
+        )
