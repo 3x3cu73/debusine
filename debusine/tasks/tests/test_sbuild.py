@@ -582,6 +582,36 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
         self.assertIn("--profiles=nodoc,nocheck", cmdline)
 
+    def test_cmd_env_no_build_profiles(self):
+        """Check that environment isn't modified, without build_profiles."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["cross"],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+
+    def test_cmd_env_build_profiles(self):
+        """Check that build_profiles are specified in DEB_BUILD_OPTIONS."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["nodoc", "nocheck", "cross"],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsInstance(env, dict)
+        build_options = env["DEB_BUILD_OPTIONS"].split()
+        self.assertIn("nodoc", build_options)
+        self.assertIn("nocheck", build_options)
+        self.assertNotIn("cross", build_options)
+
     def test_cmdline_translation_of_build_components(self):
         """Test handling of build components."""
         self.patch_executor()

@@ -15,6 +15,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packag
 """
 
 import email.utils
+import os
 import subprocess
 from pathlib import Path
 from typing import Any, cast
@@ -349,6 +350,21 @@ class Sbuild(
         cmd.append(str(self._dsc_file))
 
         return cmd
+
+    def _cmd_env(self) -> dict[str, str] | None:
+        """Set DEB_BUILD_OPTIONS for build profiles."""
+        build_options = [
+            profile
+            for profile in self.data.build_profiles or []
+            if profile in ("nocheck", "nodoc")
+        ]
+        if build_options:
+            env = dict(os.environ)
+            env["DEB_BUILD_OPTIONS"] = " ".join(
+                os.environ.get("DEB_BUILD_OPTIONS", "").split() + build_options
+            )
+            return env
+        return None
 
     def execute(self) -> bool:
         """

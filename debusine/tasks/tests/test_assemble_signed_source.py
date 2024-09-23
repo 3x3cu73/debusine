@@ -383,6 +383,7 @@ class AssembleSignedSourceTests(
             ],
             run_as_root=False,
             cwd=self.task._remote_execute_directory,
+            env=None,
             stdout=mock.ANY,
             stderr=mock.ANY,
         )
@@ -433,6 +434,7 @@ class AssembleSignedSourceTests(
             ],
             run_as_root=False,
             cwd=self.task._remote_execute_directory,
+            env=None,
             stdout=mock.ANY,
             stderr=mock.ANY,
         )

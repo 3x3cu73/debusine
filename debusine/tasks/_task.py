@@ -980,6 +980,9 @@ class RunCommandTask(
     possible spawned commands are finished, and cancels the execution of the
     command if ``BaseTask.aborted()`` is True.
 
+    Optionally: _cmdline_as_root() and _cmd_env() may be implemented, to
+    customize behaviour.
+
     See the main entry point ``BaseTask._execute()`` for details of the
     flow.
     """
@@ -1008,6 +1011,7 @@ class RunCommandTask(
         returncode = self.run_cmd(
             cmd,
             execute_directory,
+            env=self._cmd_env(),
             run_as_root=self._cmdline_as_root(),
             capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
         )
@@ -1036,6 +1040,10 @@ class RunCommandTask(
     def _cmdline(self) -> list[str]:
         """Return the command to execute, as a list of program arguments."""
 
+    def _cmd_env(self) -> dict[str, str] | None:
+        """Return the environment to execute the command under."""
+        return None
+
     @staticmethod
     def _cmdline_as_root() -> bool:
         """Run _cmdline() as root."""
@@ -1054,6 +1062,7 @@ class RunCommandTask(
         cmd: list[str],
         working_directory: Path,
         *,
+        env: dict[str, str] | None = None,
         run_as_root: bool = False,
         capture_stdout_filename: str | None = None,
     ) -> int | None:
@@ -1096,6 +1105,7 @@ class RunCommandTask(
                 return self._run_cmd(
                     cmd,
                     working_directory,
+                    env=env,
                     run_as_root=run_as_root,
                     cmd_log=cmd_log,
                     out_file=out_file,
@@ -1121,6 +1131,7 @@ class RunCommandTask(
         cmd: list[str],
         working_directory: Path,
         *,
+        env: dict[str, str] | None,
         run_as_root: bool,
         cmd_log: BinaryIO,
         out_file: BinaryIO,
@@ -1143,6 +1154,7 @@ class RunCommandTask(
 
         run_kwargs: dict[str, Any] = {
             "cwd": working_directory,
+            "env": env,
             "stderr": cmd_log.fileno(),
             "stdout": out_file.fileno(),
         }
