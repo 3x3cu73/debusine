@@ -49,3 +49,5 @@ debian/tests/integration-tests-task-lintian.py -v
 debian/tests/integration-tests-task-piuparts.py -v
 
 debian/tests/integration-tests-task-blhc.py -v
+
+debian/tests/integration-tests-task-debdiff.py -v

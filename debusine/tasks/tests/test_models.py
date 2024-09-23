@@ -348,6 +348,7 @@ class EnumTests(TestCase):
         for enum_cls in (
             task_models.AutopkgtestNeedsInternet,
             task_models.BlhcFlags,
+            task_models.DebDiffFlags,
             task_models.DiskImageFormat,
             task_models.LintianFailOnSeverity,
             task_models.MmDebstrapVariant,

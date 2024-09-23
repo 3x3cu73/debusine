@@ -632,6 +632,69 @@ class BlhcDynamicData(BaseDynamicTaskDataWithExecutor):
     input_artifact_id: int
 
 
+class DebDiffInput(BaseTaskDataModel):
+    """Input for a debdiff task."""
+
+    source_artifacts: list[LookupSingle] | None = pydantic.Field(
+        None, min_items=2, max_items=2
+    )
+    binary_artifacts: list[LookupMultiple] | None = pydantic.Field(
+        None, min_items=2, max_items=2
+    )
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_one_of_source_or_binary(cls, values):
+        """Ensure only source or binary artifacts are present."""
+        if (values.get("source_artifacts") is None) == (
+            values.get("binary_artifacts") is None
+        ):
+            raise ValueError(
+                'Exactly one of source_artifacts'
+                'or binary_artifacts must be set'
+            )
+        return values
+
+
+class DebDiffFlags(StrEnum):
+    """Possible values for extra_flags."""
+
+    DIRS = "--dirs"
+    NOCONTROL = "--nocontrol"
+    WDIFF = "--wdiff-source-control"
+    SHOW_MOVED = "--show-moved"
+    DIFFSTAT = "--diffstat"
+    PATCHES = "--apply-patches"
+    IGNORE_SPACE = "--ignore-space"
+
+
+class DebDiffData(BaseTaskDataWithExecutor):
+    """In memory task data for the DebDiff task."""
+
+    input: DebDiffInput
+    # Passed to debdiff
+    extra_flags: list[DebDiffFlags] = pydantic.Field(default_factory=list)
+    host_architecture: str
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+
+class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Dynamic data for the DebDiff task."""
+
+    # BaseTaskDynamicDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_source_artifacts_ids: list[int] | None = pydantic.Field(
+        None, min_items=2, max_items=2
+    )
+    # TODO: Once we depend on pydantic 2.9.2-1 add a check:
+    # pydantic.Field(None, min_items=2, max_items=2)
+    input_binary_artifacts_ids: list[list[int]] | None = None
+
+
 class MmDebstrapVariant(StrEnum):
     """Possible values for variant."""
 

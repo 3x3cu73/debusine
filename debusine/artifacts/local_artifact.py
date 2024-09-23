@@ -772,6 +772,23 @@ class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
         return artifact
 
 
+class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
+    """DebDiffArtifact: encapsulate result of the debdiff run."""
+
+    _category = data_models.ArtifactCategory.DEBDIFF
+
+    @classmethod
+    def create(cls, debdiff_output: Path, original: str, new: str) -> Self:
+        """Return a DebDiffArtifact with the files set."""
+        data = data_models.DebDiff(original=original, new=new)
+
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(debdiff_output, override_name="debdiff.txt")
+
+        return artifact
+
+
 class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
     """
     Contains a image.tar.xz file with a bootable Debian system.

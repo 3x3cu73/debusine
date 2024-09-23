@@ -36,6 +36,7 @@ from debusine.tasks.assemble_signed_source import (  # noqa: F401, I202
 )
 from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
 from debusine.tasks.blhc import Blhc  # noqa: F401, I202
+from debusine.tasks.debdiff import DebDiff  # noqa: F401, I202
 from debusine.tasks.extract_for_signing import (  # noqa: F401, I202
     ExtractForSigning,
 )
