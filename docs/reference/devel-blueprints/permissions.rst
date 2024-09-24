@@ -483,6 +483,12 @@ It is unlikely that a given permission structure is needed by a specific
 person, and it's more likely that it's needed by a specific team, even though
 at the beginning the team may very well be of only one person.
 
+When a new scope is created, it will need to be populated with at least one
+``Admin`` group with the people that will manage the scope. That group will
+have the roles needed to be able to take care of the scope, and it will
+represent the admin team of the newly created scope.
+
+
 Permission for the anonymous user
 ---------------------------------
 
