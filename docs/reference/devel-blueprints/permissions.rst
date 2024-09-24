@@ -469,17 +469,19 @@ Permissions are checked only on groups
 
 To simplify checks, roles can only be assigned to groups, not users.
 
-A special kind of group is created for each user, matching its username and
-with a NULL foreign key to the scope, to support role assignment to the user.
+The system provides no way to assign a role directly to a user, and a group
+must be created to make the connection.
 
-To maintain distinct user and group namespaces, groups are unique by name and
-scope, with the empty scope counting for uniqueness and defining the global,
-cross-scope, user namespace.
+This both simplifies implementation, and encourages users to think in term of
+teams rather than in terms of users: instead of assigning a role to a specific
+person, one can think in terms of "hats": what hat is the person going to wear
+in that scope or workspace? One can then figure out what other roles are needed
+for that hat, create a group with the required set of roles to represent the
+hat, and add the user to it.
 
-There needs to be an implementation (possibly by database constraints) that
-ensures that the username-matching group stays in sync with the user's
-username, and that the group is immutable in its role. For example, the
-user cannot be removed from it, and other users cannot be added to it.
+It is unlikely that a given permission structure is needed by a specific
+person, and it's more likely that it's needed by a specific team, even though
+at the beginning the team may very well be of only one person.
 
 Permission for the anonymous user
 ---------------------------------
@@ -670,7 +672,6 @@ Implement Group
 
 * Specialize Django groups
 * Make Group unique by Scope
-* Create scopeless Group entries corresponding to existing users
 * Create empty ``Anonymous`` and ``Users`` groups for each scope, if needed by
   predicates
 
