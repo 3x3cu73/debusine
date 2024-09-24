@@ -17,3 +17,4 @@ Development blueprints
     task-configuration
     task-statistics
     build-instructions
+    scoped-urls
