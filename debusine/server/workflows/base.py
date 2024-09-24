@@ -13,15 +13,21 @@ See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
 from abc import ABCMeta, abstractmethod
-from typing import Any, TYPE_CHECKING, TypeVar, cast
+from typing import Any, TypeVar, TypedDict, cast
 
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.models import CollectionItem, User, WorkRequest, Workspace
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
-
-if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
-
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
+    BaseDynamicTaskData,
+    LookupMultiple,
+    LookupSingle,
+    TaskTypes,
+)
 
 WD = TypeVar("WD", bound=BaseWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
@@ -114,6 +120,118 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         calling it once
         """
         # Do nothing by default
+
+    @staticmethod
+    def provides_artifact(
+        work_request: WorkRequest,
+        category: ArtifactCategory,
+        name: str,
+        *,
+        data: dict[str, Any] | None = None,
+        artifact_filters: dict[str, Any] | None = None,  # noqa: U100
+    ) -> None:
+        r"""
+        Indicate work_request will provide an artifact.
+
+        :param work_request: work request that will provide the artifact
+        :param category: category of the artifact that will be provided
+        :param name: name of this item in the workflow’s internal collection
+        :param data: add it to the data dictionary for the event reaction
+        :param artifact_filters: for the ActionUpdateCollectionWithArtifacts to
+          allow workflows to add filtering
+        :raise LookupError: if a key in "data" starts with promise\_
+
+        Create an event reaction for on_creation adding a promise: this
+        work request will create an artifact.
+
+        Create an event reaction for on_success to update the collection
+        with the relevant artifact.
+        """
+        if data is not None:
+            for key, value in data.items():
+                if key.startswith("promise_"):
+                    raise ValueError(
+                        f'Field name "{key}" starting with '
+                        f'"promise_" is not allowed.'
+                    )
+
+        # work_request is part of a workflow
+        assert work_request.parent is not None
+
+        event_reactions = work_request.event_reactions
+
+        event_reactions.on_creation.append(
+            ActionUpdateCollectionWithData(
+                collection="internal@collections",
+                name_template=name,
+                category=BareDataCategory.PROMISE,
+                data={
+                    "promise_work_request_id": work_request.id,
+                    "promise_workflow_id": work_request.parent.id,
+                    "promise_category": category,
+                    "promise_name": name,
+                    **(data or {}),
+                },
+            )
+        )
+
+        artifact_filters = artifact_filters or {}
+
+        event_reactions.on_success.append(
+            ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=name,
+                variables=data,
+                artifact_filters={**artifact_filters, "category": category},
+            )
+        )
+
+        work_request.event_reactions = event_reactions
+        work_request.save()
+
+    @staticmethod
+    def requires_artifact(
+        work_request: WorkRequest, lookup: LookupSingle | LookupMultiple
+    ) -> None:
+        """
+        Indicate that work_request requires input (lookup).
+
+        :param work_request: for each lookup result call
+          work_request.add_dependency(promise["promise_work_request_id"])
+        :param lookup: resolve the lookup and iterate over the results
+          (for PROMISES only)
+        """
+
+        class LookupKwargs(TypedDict):
+            """Dictionary containing keyword arguments for lookup functions."""
+
+            workspace: Workspace
+            user: User | None
+            workflow_root: WorkRequest | None
+
+        lookup_kwargs: LookupKwargs = {
+            "workspace": work_request.workspace,
+            "user": work_request.created_by,
+            "workflow_root": work_request.get_workflow_root(),
+        }
+
+        if isinstance(lookup, LookupMultiple):
+            results = lookup_multiple(lookup, **lookup_kwargs)
+        else:
+            results = [lookup_single(lookup, **lookup_kwargs)]
+
+        for result in results:
+            collection_item = result.collection_item
+            assert collection_item is not None
+
+            if (
+                collection_item.child_type == CollectionItem.Types.BARE
+                and collection_item.category == BareDataCategory.PROMISE
+            ):
+                work_request_dependency = WorkRequest.objects.get(
+                    id=collection_item.data["promise_work_request_id"]
+                )
+                work_request.add_dependency(work_request_dependency)
 
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""

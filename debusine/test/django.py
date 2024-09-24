@@ -404,6 +404,7 @@ class TestCase(
     def assert_work_request_event_reactions(
         self,
         work_request: WorkRequest,
+        *,
         on_creation: list[dict[str, Any]] | None = None,
         on_unblock: list[dict[str, Any]] | None = None,
         on_success: list[dict[str, Any]] | None = None,

@@ -297,6 +297,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                 step=f"build-{architecture}",
             ),
         )
+
+        self.provides_artifact(
+            wr,
+            ArtifactCategory.UPLOAD,
+            f"build-{architecture}",
+            data={"architecture": architecture},
+        )
+
         if self.dynamic_data.build_logs_collection_id is not None:
             vendor, codename = self.data.target_distribution.split(":", 1)
             source_package_data = SourcePackage.create_data(

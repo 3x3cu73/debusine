@@ -22,7 +22,7 @@ from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.models import SbuildWorkflowDynamicData
-from debusine.tasks.models import BackendType, TaskTypes
+from debusine.tasks.models import ActionTypes, BackendType, TaskTypes
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 
 
@@ -308,7 +308,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
-            self.assertEqual(child.event_reactions_json, {})
+            self.assert_work_request_event_reactions(
+                child,
+                on_creation=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
+                        "category": BareDataCategory.PROMISE,
+                        "collection": "internal@collections",
+                        "name_template": f"build-{expected_arch}",
+                        "data": {
+                            "promise_category": ArtifactCategory.UPLOAD,
+                            "promise_name": f"build-{expected_arch}",
+                            "promise_work_request_id": child.id,
+                            "promise_workflow_id": wr.id,
+                            "architecture": expected_arch,
+                        },
+                    },
+                ],
+                on_success=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.UPLOAD
+                        },
+                        "collection": "internal@collections",
+                        "name_template": f"build-{expected_arch}",
+                        "variables": {"architecture": expected_arch},
+                    },
+                ],
+            )
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -423,7 +451,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
-            self.assertEqual(child.event_reactions_json, {})
+            self.assert_work_request_event_reactions(
+                child,
+                on_creation=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
+                        "category": BareDataCategory.PROMISE,
+                        "collection": "internal@collections",
+                        "data": {
+                            "promise_category": ArtifactCategory.UPLOAD,
+                            "promise_name": f"build-{expected_arch}",
+                            "promise_work_request_id": child.id,
+                            "promise_workflow_id": wr.id,
+                            "architecture": expected_arch,
+                        },
+                        "name_template": f"build-{expected_arch}",
+                    }
+                ],
+                on_success=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.UPLOAD
+                        },
+                        "collection": "internal@collections",
+                        "name_template": f"build-{expected_arch}",
+                        "variables": {"architecture": expected_arch},
+                    }
+                ],
+            )
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -505,7 +561,20 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             child,
             on_creation=[
                 {
-                    "action": "update-collection-with-data",
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
+                    "collection": "internal@collections",
+                    "category": BareDataCategory.PROMISE,
+                    "name_template": "build-amd64",
+                    "data": {
+                        "promise_work_request_id": child.id,
+                        "promise_workflow_id": wr.id,
+                        "promise_category": ArtifactCategory.UPLOAD,
+                        "promise_name": "build-amd64",
+                        "architecture": "amd64",
+                    },
+                },
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
                     "collection": build_logs.id,
                     "category": BareDataCategory.PACKAGE_BUILD_LOG,
                     "name_template": None,
@@ -517,12 +586,19 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                }
+                },
             ],
             on_unblock=[],
             on_success=[
                 {
-                    "action": "update-collection-with-artifacts",
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                    "collection": "internal@collections",
+                    "name_template": "build-amd64",
+                    "variables": {"architecture": "amd64"},
+                },
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
                     "collection": build_logs.id,
                     "name_template": None,
                     "variables": {
@@ -536,7 +612,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "artifact_filters": {
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                }
+                },
             ],
             on_failure=[],
         )
