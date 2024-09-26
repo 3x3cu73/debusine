@@ -17,7 +17,12 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
+from debusine.db.models import (
+    CollectionItem,
+    WorkRequest,
+    WorkflowTemplate,
+    default_workspace,
+)
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
@@ -309,23 +314,24 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
+            promise = CollectionItem.objects.get(
+                parent_collection=wr.internal_collection,
+                child_type=CollectionItem.Types.BARE,
+                category=BareDataCategory.PROMISE,
+                name=f"build-{expected_arch}",
+            )
+            self.assertEqual(
+                promise.data,
+                {
+                    "promise_work_request_id": child.id,
+                    "promise_workflow_id": wr.id,
+                    "promise_category": ArtifactCategory.UPLOAD,
+                    "promise_name": f"build-{expected_arch}",
+                    "architecture": expected_arch,
+                },
+            )
             self.assert_work_request_event_reactions(
                 child,
-                on_creation=[
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                        "category": BareDataCategory.PROMISE,
-                        "collection": "internal@collections",
-                        "name_template": f"build-{expected_arch}",
-                        "data": {
-                            "promise_category": ArtifactCategory.UPLOAD,
-                            "promise_name": f"build-{expected_arch}",
-                            "promise_work_request_id": child.id,
-                            "promise_workflow_id": wr.id,
-                            "architecture": expected_arch,
-                        },
-                    },
-                ],
                 on_success=[
                     {
                         "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
@@ -453,23 +459,24 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
+            promise = CollectionItem.objects.get(
+                parent_collection=wr.internal_collection,
+                child_type=CollectionItem.Types.BARE,
+                category=BareDataCategory.PROMISE,
+                name=f"build-{expected_arch}",
+            )
+            self.assertEqual(
+                promise.data,
+                {
+                    "promise_work_request_id": child.id,
+                    "promise_workflow_id": wr.id,
+                    "promise_category": ArtifactCategory.UPLOAD,
+                    "promise_name": f"build-{expected_arch}",
+                    "architecture": expected_arch,
+                },
+            )
             self.assert_work_request_event_reactions(
                 child,
-                on_creation=[
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                        "category": BareDataCategory.PROMISE,
-                        "collection": "internal@collections",
-                        "data": {
-                            "promise_category": ArtifactCategory.UPLOAD,
-                            "promise_name": f"build-{expected_arch}",
-                            "promise_work_request_id": child.id,
-                            "promise_workflow_id": wr.id,
-                            "architecture": expected_arch,
-                        },
-                        "name_template": f"build-{expected_arch}",
-                    }
-                ],
                 on_success=[
                     {
                         "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
@@ -560,22 +567,25 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 ),
             },
         )
+        promise = CollectionItem.objects.get(
+            parent_collection=wr.internal_collection,
+            child_type=CollectionItem.Types.BARE,
+            category=BareDataCategory.PROMISE,
+            name="build-amd64",
+        )
+        self.assertEqual(
+            promise.data,
+            {
+                "promise_work_request_id": child.id,
+                "promise_workflow_id": wr.id,
+                "promise_category": ArtifactCategory.UPLOAD,
+                "promise_name": "build-amd64",
+                "architecture": "amd64",
+            },
+        )
         self.assert_work_request_event_reactions(
             child,
             on_creation=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                    "collection": "internal@collections",
-                    "category": BareDataCategory.PROMISE,
-                    "name_template": "build-amd64",
-                    "data": {
-                        "promise_work_request_id": child.id,
-                        "promise_workflow_id": wr.id,
-                        "promise_category": ArtifactCategory.UPLOAD,
-                        "promise_name": "build-amd64",
-                        "architecture": "amd64",
-                    },
-                },
                 {
                     "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
                     "collection": build_logs.id,

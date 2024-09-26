@@ -133,23 +133,24 @@ class WorkflowTests(TestCase):
             child, category, name, data=data, artifact_filters=artifact_filters
         )
 
+        promise = CollectionItem.objects.get(
+            parent_collection=workflow_root.internal_collection,
+            child_type=CollectionItem.Types.BARE,
+            category=BareDataCategory.PROMISE,
+            name=name,
+        )
+        self.assertEqual(
+            promise.data,
+            {
+                "promise_work_request_id": child.id,
+                "promise_workflow_id": workflow_root.id,
+                "promise_category": category,
+                "promise_name": "testing",
+                **data,
+            },
+        )
         self.assert_work_request_event_reactions(
             child,
-            on_creation=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
-                    "category": BareDataCategory.PROMISE,
-                    "collection": "internal@collections",
-                    "data": {
-                        "promise_category": category,
-                        "promise_name": "testing",
-                        "promise_work_request_id": child.id,
-                        "promise_workflow_id": workflow_root.id,
-                        **data,
-                    },
-                    "name_template": name,
-                }
-            ],
             on_success=[
                 {
                     "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
