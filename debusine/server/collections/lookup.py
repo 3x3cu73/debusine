@@ -400,3 +400,23 @@ def lookup_multiple(
             case _ as unreachable:
                 assert_never(unreachable)
     return tuple(results)
+
+
+def reconstruct_lookup(result: LookupResult) -> LookupSingle:
+    """
+    Reconstruct a lookup matching a given result.
+
+    If the lookup result was from an item in a collection, then the returned
+    lookup will resolve to the item with that name in that collection (which
+    may not be the same as the original, if the item has been replaced; this
+    is useful for promises that may be replaced by real artifacts).
+    Otherwise, it will resolve to the same artifact or collection, providing
+    that it still exists.
+    """
+    if (item := result.collection_item) is not None:
+        return f"{item.parent_collection_id}@collections/name:{item.name}"
+    elif result.artifact is not None:
+        return f"{result.artifact.id}@artifacts"
+    else:
+        assert result.collection is not None
+        return f"{result.collection.id}@collections"

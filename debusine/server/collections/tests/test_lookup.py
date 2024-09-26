@@ -30,6 +30,7 @@ from debusine.server.collections.lookup import (
     LookupResult,
     lookup_multiple,
     lookup_single,
+    reconstruct_lookup,
 )
 from debusine.tasks.models import LookupMultiple
 from debusine.test import TestHelpersMixin
@@ -990,3 +991,42 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 },
                 collection_items,
             )
+
+
+class ReconstructLookupTests(LookupMixin, TestCase):
+    """Tests for reconstruct_lookup."""
+
+    def test_collection_item(self) -> None:
+        """A result with a collection item returns a lookup for that item."""
+        collection = self.create_collection("test", CollectionCategory.TEST)
+        item_bare = self.create_bare_data_item(collection, "bare")
+        item_artifact = self.create_artifact_item(collection, "artifact")
+        item_collection = self.create_collection_item(collection, "collection")
+
+        for item, name in (
+            (item_bare, "bare"),
+            (item_artifact, "artifact"),
+            (item_collection, "collection"),
+        ):
+            self.assertEqual(
+                reconstruct_lookup(self.make_result(item)),
+                f"{collection.id}@collections/name:{name}",
+            )
+
+    def test_artifact(self) -> None:
+        """A result with an artifact returns a lookup for that artifact."""
+        artifact, _ = self.create_artifact(category=ArtifactCategory.TEST)
+
+        self.assertEqual(
+            reconstruct_lookup(self.make_result(artifact)),
+            f"{artifact.id}@artifacts",
+        )
+
+    def test_collection(self) -> None:
+        """A result with a collection returns a lookup for that collection."""
+        collection = self.create_collection("test", CollectionCategory.TEST)
+
+        self.assertEqual(
+            reconstruct_lookup(self.make_result(collection)),
+            f"{collection.id}@collections",
+        )
