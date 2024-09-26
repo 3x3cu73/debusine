@@ -326,7 +326,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "promise_work_request_id": child.id,
                     "promise_workflow_id": wr.id,
                     "promise_category": ArtifactCategory.UPLOAD,
-                    "promise_name": f"build-{expected_arch}",
                     "architecture": expected_arch,
                 },
             )
@@ -471,7 +470,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "promise_work_request_id": child.id,
                     "promise_workflow_id": wr.id,
                     "promise_category": ArtifactCategory.UPLOAD,
-                    "promise_name": f"build-{expected_arch}",
                     "architecture": expected_arch,
                 },
             )
@@ -579,7 +577,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "promise_work_request_id": child.id,
                 "promise_workflow_id": wr.id,
                 "promise_category": ArtifactCategory.UPLOAD,
-                "promise_name": "build-amd64",
                 "architecture": "amd64",
             },
         )

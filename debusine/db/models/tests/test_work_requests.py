@@ -1590,7 +1590,6 @@ class WorkRequestTests(TestCase):
         data = {
             "promise_workflow_id": wr_to_retry.parent.id,
             "promise_category": "something",
-            "promise_name": "waiting",
         }
         debusine_promise_updated = collection.manager.add_bare_data(
             category=BareDataCategory.PROMISE,

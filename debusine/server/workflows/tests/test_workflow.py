@@ -145,7 +145,6 @@ class WorkflowTests(TestCase):
                 "promise_work_request_id": child.id,
                 "promise_workflow_id": workflow_root.id,
                 "promise_category": category,
-                "promise_name": "testing",
                 **data,
             },
         )

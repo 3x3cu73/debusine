@@ -281,7 +281,6 @@ class CollectionItemManagerTests(TestCase):
             "promise_work_request_id": 1,
             "promise_workflow_id": 100,
             "promise_category": "debian:binary-package",
-            "promise_name": "artifact1",
         }
 
         # Create a CollectionItem with valid DebusinePromiseData
@@ -314,7 +313,6 @@ class CollectionItemManagerTests(TestCase):
         data = {
             "promise_workflow_id": 100,
             "promise_category": "debian:binary-package",
-            "promise_name": "artifact1",
         }
 
         # Expect a ValueError due to missing promise_work_request_id in the data

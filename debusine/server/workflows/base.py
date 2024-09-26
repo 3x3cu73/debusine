@@ -218,7 +218,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                         "promise_work_request_id": work_request.id,
                         "promise_workflow_id": work_request.parent.id,
                         "promise_category": category,
-                        "promise_name": name,
                         **(data or {}),
                     },
                 )
