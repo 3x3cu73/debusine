@@ -35,10 +35,9 @@ architectures.
     :ref:`task-autopkgtest`
 
 Tests will be run on the intersection of the provided list of architectures
-(if any) and the architectures provided in ``binary_artifacts`` and
-``context_artifacts``.  If only ``Architecture: all`` binary packages are
-provided in ``binary_artifacts`` and ``context_artifacts``, then tests are
-run on ``amd64``.
+(if any) and the architectures provided in ``binary_artifacts``.  If only
+``Architecture: all`` binary packages are provided in ``binary_artifacts``,
+then tests are run on ``amd64``.
 
 The workflow creates an :ref:`task-autopkgtest` for each concrete
 architecture, with task data:
