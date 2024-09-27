@@ -1008,9 +1008,9 @@ class Cli:
                     artifacts = [self._prepare_deb_for_upload(path)]
                 else:
                     raise ValueError(
-                        "Only source packages (.dsc) and source/binary uploads "
-                        "(.changes) can be directly imported with this "
-                        f"command. {path} is not supported."
+                        "Only source packages (.dsc), binary packages (.deb), "
+                        "and source/binary uploads (.changes) can be directly "
+                        f"imported with this command. {path} is not supported."
                     )
                 for artifact in artifacts:
                     remote_artifact = self._api_call_or_fail(

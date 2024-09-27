@@ -1422,9 +1422,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
             stdout,
             (
                 "result: failure\n"
-                "error: Only source packages (.dsc) and source/binary uploads "
-                "(.changes) can be directly imported with this command. "
-                f"{file} is not supported.\n"
+                "error: Only source packages (.dsc), binary packages (.deb), "
+                "and source/binary uploads (.changes) can be directly "
+                f"imported with this command. {file} is not supported.\n"
             ),
         )
 
