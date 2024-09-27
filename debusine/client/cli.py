@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -286,7 +286,7 @@ class Cli:
         )
         import_debian_artifact.add_argument(
             "upload",
-            help=".changes or .dsc to upload",
+            help=".changes, .dsc, or .deb to upload",
         )
 
         download_artifact = subparsers.add_parser(
@@ -985,6 +985,9 @@ class Cli:
                 files.append(directory / file["name"])
         return SourcePackage.create(name=name, version=version, files=files)
 
+    def _prepare_deb_for_upload(self, deb: Path) -> BinaryPackage:
+        return BinaryPackage.create(file=deb)
+
     def _import_debian_artifact(
         self,
         debusine: Debusine,
@@ -1002,11 +1005,7 @@ class Cli:
                 elif path.suffix == ".dsc":
                     artifacts = [self._prepare_dsc_for_upload(path)]
                 elif path.suffix == ".deb":
-                    raise ValueError(
-                        "Direct uploads of individual .deb files aren't yet "
-                        "possible. However they can be uploaded by using a "
-                        ".changes file."
-                    )
+                    artifacts = [self._prepare_deb_for_upload(path)]
                 else:
                     raise ValueError(
                         "Only source packages (.dsc) and source/binary uploads "

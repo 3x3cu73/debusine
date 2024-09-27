@@ -1338,6 +1338,27 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertBinaryPackages(artifacts[2])
         self.assertSourcePackage(artifacts[3])
 
+    def test_import_debian_artifact_deb(self) -> None:
+        """import-debian-artifact imports a .deb directly."""
+        directory = self.create_temporary_directory()
+        workspace = "test"
+        deb = directory / "pkg_1.0_all.deb"
+        self.write_deb_file(deb)
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=deb,
+            workspace=workspace,
+        )
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_create_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=1,
+            expected_files=1,
+            stdout=stdout,
+            stderr=stderr,
+        )
+        self.assertBinaryPackage(artifacts[0])
+
     def test_import_debian_artifact_fails_to_connect(self) -> None:
         """Debusine.upload_artifact fails: cannot connect to the server."""
         files = self.create_dsc()
@@ -1388,23 +1409,6 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertRegex(
             stderr,
             r"^Expecting at least one \.deb per arch in binary packages$",
-        )
-
-    def test_import_debian_artifact_deb_extension(self) -> None:
-        """import-debian-artifact fails when given a .deb file directly."""
-        file = self.create_temporary_file(suffix=".deb")
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
-            upload=file, assert_system_exit_code=3
-        )
-
-        self.assertEqual(
-            stdout,
-            (
-                "result: failure\n"
-                "error: Direct uploads of individual .deb files aren't yet "
-                "possible. However they can be uploaded by using a .changes "
-                "file.\n"
-            ),
         )
 
     def test_import_debian_artifact_unknown_extension(self) -> None:
