@@ -538,6 +538,7 @@ class BinaryPackage(LocalArtifact[data_models.DebianBinaryPackage]):
             )
         finally:
             pkg.close()
+        # Work around Debian #1082838
         srcpkg_name = control.get("Source", control["Package"])
         if (m := re.match(r"^(.*) \((.*)\)$", srcpkg_name)) is not None:
             srcpkg_name, srcpkg_version = m.groups()
