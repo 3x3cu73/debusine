@@ -23,7 +23,7 @@ import tempfile
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
-from itertools import islice
+from itertools import chain, islice
 from pathlib import Path
 from typing import Any
 
@@ -316,6 +316,14 @@ class Cli:
             "id", type=int, help="Show information of the artifact"
         )
 
+        show_artifact_relations = subparsers.add_parser(
+            "show-artifact-relations",
+            help="Show artifact relations",
+        )
+        show_artifact_relations.add_argument(
+            "id", type=int, help="Show the relations of an artifact"
+        )
+
         on_work_request_completed = subparsers.add_parser(
             "on-work-request-completed",
             help="Execute a command when a work request is completed. "
@@ -466,6 +474,8 @@ class Cli:
                 )
             case "show-artifact":
                 self._show_artifact(debusine, self.args.id)
+            case "show-artifact-relations":
+                self._show_artifact_relations(debusine, self.args.id)
             case "on-work-request-completed":
                 self._on_work_request_completed(
                     debusine,
@@ -1083,6 +1093,20 @@ class Cli:
     def _show_artifact(self, debusine: Debusine, artifact_id: int):
         artifact = self._api_call_or_fail(debusine.artifact_get, artifact_id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
+
+    def _show_artifact_relations(self, debusine: Debusine, artifact_id: int):
+        relations = [
+            model_to_json_serializable_dict(model)
+            for model in chain(
+                self._api_call_or_fail(
+                    debusine.relation_list, artifact_id=artifact_id
+                ),
+                self._api_call_or_fail(
+                    debusine.relation_list, target_id=artifact_id
+                ),
+            )
+        ]
+        self._print_yaml(relations)
 
     def _on_work_request_completed(
         self,

@@ -42,6 +42,8 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     ArtifactResponse,
     CreateWorkflowRequest,
+    RelationResponse,
+    RelationsResponse,
     RemoteArtifact,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
@@ -2512,6 +2514,112 @@ class CliShowArtifactTests(BaseCliTests):
                 model_to_json_serializable_dict(
                     api_call_or_fail_mocked.return_value
                 )
+            ],
+        )
+
+        self.assertEqual(stdout, expected_output)
+
+
+class CliShowArtifactRelationsTests(BaseCliTests):
+    """Tests for Cli show-artifact-relations."""
+
+    def create_relation_response(self, **kwargs) -> RelationResponse:
+        """Return a RelationResponse. Use defaults for certain fields."""
+        kwargs = kwargs.copy()
+        defaults: dict[str, Any] = {
+            "id": 1,
+            "artifact": 10,
+            "target": 11,
+            "type": "relates-to",
+        }
+        defaults.update(kwargs)
+
+        return RelationResponse(**defaults)
+
+    def create_relations_response(
+        self, *args: RelationResponse
+    ) -> RelationsResponse:
+        """Return a RelationsResponse containing args."""
+        return RelationsResponse(__root__=args)
+
+    def test_show_artifact_relations(self) -> None:
+        """Test show-artifact-relations shows all relations."""
+        artifact_id = 11
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(["show-artifact-relations", str(artifact_id)])
+
+        def create_response(
+            debusine,  # noqa: U100
+            artifact_id: int | None = None,
+            target_id: int | None = None,
+        ) -> RelationsResponse:
+            if artifact_id:
+                return self.create_relations_response(
+                    self.create_relation_response(
+                        id=1, artifact=artifact_id, target=15
+                    ),
+                    self.create_relation_response(
+                        id=2, artifact=artifact_id, target=16
+                    ),
+                )
+            assert target_id
+            return self.create_relations_response(
+                self.create_relation_response(
+                    id=3, artifact=8, target=target_id
+                ),
+                self.create_relation_response(
+                    id=4, artifact=9, target=target_id
+                ),
+            )
+
+        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
+        api_call_or_fail_mocked.side_effect = create_response
+        stderr, stdout = self.capture_output(cli.execute)
+
+        api_call_or_fail_mocked.assert_has_calls(
+            [
+                mock.call(
+                    debusine.return_value.relation_list,
+                    artifact_id=int(artifact_id),
+                ),
+                mock.call(
+                    debusine.return_value.relation_list,
+                    target_id=int(artifact_id),
+                ),
+            ]
+        )
+
+        self.assertEqual(stderr, "")
+
+        _, expected_output = self.capture_output(
+            Cli._print_yaml,
+            [
+                [
+                    {
+                        "artifact": 11,
+                        "target": 15,
+                        "type": "relates-to",
+                        "id": 1,
+                    },
+                    {
+                        "artifact": 11,
+                        "target": 16,
+                        "type": "relates-to",
+                        "id": 2,
+                    },
+                    {
+                        "artifact": 8,
+                        "target": 11,
+                        "type": "relates-to",
+                        "id": 3,
+                    },
+                    {
+                        "artifact": 9,
+                        "target": 11,
+                        "type": "relates-to",
+                        "id": 4,
+                    },
+                ]
             ],
         )
 
