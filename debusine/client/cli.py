@@ -1034,8 +1034,8 @@ class Cli:
             for related_artifact in uploaded[1:]:
                 self._api_call_or_fail(
                     debusine.relation_create,
+                    primary_artifact.id,
                     related_artifact.id,
-                    remote_artifact.id,
                     "extends",
                 )
                 result.setdefault("extends", []).append(
@@ -1043,8 +1043,8 @@ class Cli:
                 )
                 self._api_call_or_fail(
                     debusine.relation_create,
+                    primary_artifact.id,
                     related_artifact.id,
-                    remote_artifact.id,
                     "relates-to",
                 )
                 result.setdefault("relates_to", []).append(

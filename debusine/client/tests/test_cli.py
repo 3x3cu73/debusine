@@ -1240,7 +1240,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """Test import a source upload from a local path."""
         files = self.create_upload(source=True, binary=False)
         workspace = "test"
-        self.patch_relation_create()
+        mocked_relation_create = self.patch_relation_create()
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             upload=str(files[0]),
             workspace=workspace,
@@ -1259,12 +1259,28 @@ class CliImportDebianArtifactTests(BaseCliTests):
         )
         self.assertUpload(artifacts[0], {file.name for file in files})
         self.assertSourcePackage(artifacts[1])
+        mocked_relation_create.assert_has_calls(
+            [
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="relates-to",
+                ),
+            ]
+        )
 
     def test_import_debian_artifact_binary_changes(self) -> None:
         """Test import a binary upload from a local path."""
         files = self.create_upload(source=False, binary=True)
         workspace = "test"
-        self.patch_relation_create()
+        mocked_relation_create = self.patch_relation_create()
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             upload=str(files[0]),
             workspace=workspace,
@@ -1284,6 +1300,34 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertUpload(artifacts[0], {file.name for file in files})
         self.assertBinaryPackage(artifacts[1])
         self.assertBinaryPackages(artifacts[2])
+        mocked_relation_create.assert_has_calls(
+            [
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="relates-to",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=12,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=12,
+                    relation_type="relates-to",
+                ),
+            ]
+        )
 
     def test_import_debian_artifact_binnmu_changes(self) -> None:
         """Test import a binnmu binary upload from a local path."""
