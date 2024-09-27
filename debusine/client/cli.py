@@ -1004,7 +1004,7 @@ class Cli:
                     artifacts = self._prepare_changes_for_upload(path)
                 elif path.suffix == ".dsc":
                     artifacts = [self._prepare_dsc_for_upload(path)]
-                elif path.suffix == ".deb":
+                elif path.suffix in (".deb", ".ddeb", ".udeb"):
                     artifacts = [self._prepare_deb_for_upload(path)]
                 else:
                     raise ValueError(
