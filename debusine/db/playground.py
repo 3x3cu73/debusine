@@ -11,6 +11,7 @@
 
 import tempfile
 from datetime import timedelta
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     FileUpload,
+    Scope,
     Token,
     User,
     WorkRequest,
@@ -44,6 +46,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.scopes import FALLBACK_SCOPE_NAME
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -102,6 +105,15 @@ class Playground(ArtifactPlayground):
                 configuration={},
             )
 
+    @cached_property
+    def default_scope(self) -> Scope:
+        """Get the default workspace used by create methods."""
+        # TODO: when tests pass with scoped workspaces, switch to a differently
+        # named default scope for tests, to catch code possibly depending on
+        # the fallback scope introduced by the migration
+        # return self.get_or_create_scope(name="tests")
+        return self.get_or_create_scope(name=FALLBACK_SCOPE_NAME)
+
     def get_default_workspace(self) -> Workspace:
         """Get the default workspace used by create methods."""
         return self.create_workspace()
@@ -116,6 +128,10 @@ class Playground(ArtifactPlayground):
                 content_type=ContentType.objects.get_for_model(model),
             )
         )
+
+    def get_or_create_scope(self, name: str) -> Scope:
+        """Create a scope, or return an existing scope."""
+        return Scope.objects.get_or_create(name=name)[0]
 
     def create_token_enabled(
         self, with_user: bool = False, **kwargs: Any
@@ -136,13 +152,20 @@ class Playground(ArtifactPlayground):
         return token
 
     def create_workspace(
-        self, *, file_store: FileStore | None = None, **kwargs: Any
+        self,
+        *,
+        file_store: FileStore | None = None,
+        scope: Scope | None = None,
+        **kwargs: Any,
     ) -> Workspace:
         """Create a Workspace and return it."""
         if file_store is None:
             file_store = self.get_default_file_store()
+        if scope is None:
+            scope = self.default_scope
         workspace_name = kwargs.pop("name", self.default_workspace_name)
         workspace, _ = Workspace.objects.get_or_create(
+            scope=scope,
             name=workspace_name,
             defaults={**{"default_file_store": file_store, **kwargs}},
         )

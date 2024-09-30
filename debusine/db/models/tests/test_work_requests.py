@@ -40,7 +40,6 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     WorkflowTemplate,
-    Workspace,
     default_workspace,
 )
 from debusine.db.models.work_requests import (
@@ -263,7 +262,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -331,7 +330,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -535,7 +534,7 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.expired(timezone.now()), []
         )
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
         workspace.default_expiration_delay = timedelta(days=2)
         workspace.save()
         wr.workspace = workspace
@@ -1750,7 +1749,7 @@ class WorkRequestTests(TestCase):
         wr.expiration_delay = timedelta(days=0)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
         workspace.default_expiration_delay = timedelta(days=2)
         wr.workspace = workspace
 
@@ -2648,7 +2647,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = Workspace.objects.create_with_name(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -2783,7 +2782,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = Workspace.objects.create_with_name(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,

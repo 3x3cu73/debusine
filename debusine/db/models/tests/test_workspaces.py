@@ -10,7 +10,7 @@
 """Unit tests for the workspace models."""
 from typing import ClassVar
 
-from django.test import TestCase
+from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
@@ -22,23 +22,25 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
+from debusine.db.models.scopes import FALLBACK_SCOPE_NAME
 from debusine.db.models.workspaces import WorkspaceChain
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class WorkspaceManagerTests(TestCase):
     """Tests for the WorkspaceManager class."""
 
-    def test_create_with_name(self) -> None:
-        """Test create_with_name return Workspace with default's FileStore."""
+    def test_create_on_fallback_scope(self) -> None:
+        """Test create_on_fallback_scope uses default FileStore."""
         name = "nas-01"
-        created = Workspace.objects.create_with_name(name)
+        created = Workspace.objects.create_on_fallback_scope(name=name)
         created.refresh_from_db()
         self.assertEqual(created.name, name)
+        self.assertEqual(created.scope.name, FALLBACK_SCOPE_NAME)
         self.assertEqual(created.default_file_store, FileStore.default())
 
 
-class WorkspaceTests(TestHelpersMixin, TestCase):
+class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
 
     a: ClassVar[Workspace]
@@ -61,11 +63,11 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.a = cls.create_workspace(name="a", public=True)
-        cls.b = cls.create_workspace(name="b", public=True)
-        cls.c = cls.create_workspace(name="c", public=True)
-        cls.d = cls.create_workspace(name="d", public=True)
-        cls.user = cls.get_test_user()
+        cls.a = cls.playground.create_workspace(name="a", public=True)
+        cls.b = cls.playground.create_workspace(name="b", public=True)
+        cls.c = cls.playground.create_workspace(name="c", public=True)
+        cls.d = cls.playground.create_workspace(name="d", public=True)
+        cls.user = cls.playground.get_default_user()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -116,13 +118,36 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
-        workspace = Workspace(name=name, default_file_store=FileStore.default())
+        workspace = Workspace(
+            name=name,
+            default_file_store=FileStore.default(),
+            scope=self.playground.default_scope,
+        )
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
 
         workspace.clean_fields()
         workspace.save()
+
+    def test_scoping(self) -> None:
+        """Test scoping."""
+        kwargs = {
+            "default_file_store": self.playground.get_default_file_store()
+        }
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        Workspace.objects.create(name="test", scope=scope1, **kwargs)
+        Workspace.objects.create(name="test", scope=scope2, **kwargs)
+        with (
+            transaction.atomic(),
+            self.assertRaisesRegex(
+                IntegrityError,
+                "duplicate key value violates unique constraint"
+                ' "db_workspace_unique_scope_name"',
+            ),
+        ):
+            Workspace.objects.create(name="test", scope=scope1, **kwargs)
 
     def test_is_file_in_workspace_default_file_store(self) -> None:
         """
@@ -302,15 +327,15 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
     def test_user_restrictions(self) -> None:
         """Test user restriction enforcement."""
-        wpub = self.create_workspace(name="public", public=True)
-        cpub = self.create_collection(
+        wpub = self.playground.create_workspace(name="public", public=True)
+        cpub = self.playground.create_collection(
             "test", CollectionCategory.SUITE, workspace=wpub
         )
-        wpriv = self.create_workspace(name="private", public=False)
-        cpriv = self.create_collection(
+        wpriv = self.playground.create_workspace(name="private", public=False)
+        cpriv = self.playground.create_collection(
             "test", CollectionCategory.SUITE, workspace=wpriv
         )
-        wstart = self.create_workspace(name="start", public=True)
+        wstart = self.playground.create_workspace(name="start", public=True)
 
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=self.user)

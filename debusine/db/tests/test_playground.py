@@ -91,6 +91,18 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertTrue(user.has_usable_password())
         self.assertTrue(check_password("test", user.password))
 
+    def test_create_workspace_scope(self) -> None:
+        """Test setting scope on created workspaces."""
+        playground = Playground()
+        testscope = playground.get_or_create_scope("testscope")
+
+        ws1 = playground.create_workspace()
+        self.assertEqual(playground.create_workspace(), ws1)
+
+        ws2 = playground.create_workspace(scope=testscope)
+        self.assertEqual(playground.create_workspace(scope=testscope), ws2)
+        self.assertNotEqual(ws1, ws2)
+
     def test_create_workspace_file_store(self) -> None:
         """Test setting file store on created workspaces."""
         playground = Playground()

@@ -17,6 +17,7 @@ from django.db import models
 from django.db.models import UniqueConstraint
 
 from debusine.db.models.files import File, FileStore
+from debusine.db.models.scopes import FALLBACK_SCOPE_NAME, Scope
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -30,10 +31,16 @@ class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod
-    def create_with_name(cls, name: str, **kwargs: Any) -> "Workspace":
-        """Return a new Workspace with name and the default FileStore."""
+    def create_on_fallback_scope(cls, name: str, **kwargs: Any) -> "Workspace":
+        """
+        Create a Workspace in the fallback scope with default FileStore.
+
+        This method is used during the transition to scoped workspaces, and is
+        intended to be deprecated and removed once scopes are in use.
+        """
+        scope = Scope.objects.get(name=FALLBACK_SCOPE_NAME)
         kwargs.setdefault("default_file_store", FileStore.default())
-        return Workspace.objects.create(name=name, **kwargs)
+        return Workspace.objects.create(name=name, scope=scope, **kwargs)
 
 
 DEFAULT_WORKSPACE_NAME = "System"
@@ -49,7 +56,7 @@ class Workspace(models.Model):
 
     objects = WorkspaceManager()
 
-    name = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
     default_file_store = models.ForeignKey(
         FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
     )
@@ -69,6 +76,18 @@ class Workspace(models.Model):
         through_fields=("child", "parent"),
         related_name="inherited_by",
     )
+
+    scope = models.ForeignKey(
+        Scope, on_delete=models.PROTECT, related_name="workspaces"
+    )
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["scope", "name"],
+                name="%(app_label)s_%(class)s_unique_scope_name",
+            ),
+        ]
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
