@@ -50,6 +50,25 @@ class TestAppContext(TestCase):
         self.assertIsNone(context.scope.get())
         self.assertIsNone(context.workspace.get())
 
+    def test_set_scope_after_workspace(self) -> None:
+        """Test setting workspace then scope."""
+        scope1 = Scope(name="scope1")
+        scope2 = Scope(name="scope2")
+        workspace = Workspace(scope=scope1, name="test")
+
+        ctx = copy_context()
+        ctx.run(context.set_workspace, workspace)
+        self.assertEqual(ctx.get(context.scope), scope1)
+        self.assertEqual(ctx.get(context.workspace), workspace)
+
+        ctx.run(context.set_scope, scope2)
+        self.assertEqual(ctx.get(context.scope), scope2)
+        # FIXME: mypy seems not to like Context.get with optional contextvars
+        self.assertIsNone(ctx.get(context.workspace))  # type: ignore [arg-type]
+
+        self.assertIsNone(context.scope.get())
+        self.assertIsNone(context.workspace.get())
+
     def test_set_workspace_and_scope(self) -> None:
         """Test setting scope from workspace."""
         scope = Scope(name="scope")

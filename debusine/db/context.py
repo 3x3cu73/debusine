@@ -26,12 +26,30 @@ workspace: ContextVar[Workspace | None] = ContextVar("workspace", default=None)
 
 
 def set_scope(new_scope: Scope) -> None:
-    """Set the current scope."""
+    """
+    Set the current scope.
+
+    If a workspace is currently set for a different scope, it will be set to
+    None.
+    """
     scope.set(new_scope)
+
+    if (
+        current_workspace := workspace.get()
+    ) is not None and current_workspace.scope != new_scope:
+        workspace.set(None)
 
 
 def set_workspace(new_workspace: Workspace) -> None:
-    """Set the current scope."""
+    """
+    Set the current workspace.
+
+    If the scope is not set, the scope will also be set using the workspace's
+    scope.
+
+    If the workspace belongs to a scope that is not the current scope,
+    ContextConsistencyError is raised.
+    """
     current_scope = scope.get()
     if current_scope is None:
         scope.set(new_workspace.scope)
