@@ -804,7 +804,7 @@ class WorkRequest(models.Model):
 
     def _retry_workflow(self) -> Self:
         """Retry logic for workflows."""
-        from debusine.server.scheduler import populate_workflow
+        from debusine.server.workflows.base import orchestrate_workflow
 
         # Set the workflow back to running, so that further actions execute in
         # a running workflow
@@ -812,8 +812,10 @@ class WorkRequest(models.Model):
         self.mark_running()
 
         try:
+            # TODO: workflow orchestrators may be slow; this should move to
+            # a Celery task
             # Give the workflow a chance to update its graph
-            populate_workflow(self)
+            orchestrate_workflow(self)
 
             # Retry failed child work requests
             for child in (

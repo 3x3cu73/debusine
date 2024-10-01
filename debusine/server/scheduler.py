@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from debusine.db.models import TaskDatabase, WorkRequest, Worker
 from debusine.server.celery import run_server_task
-from debusine.server.workflows import Workflow
+from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
 
@@ -173,74 +173,18 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
-def populate_workflow(workflow: WorkRequest) -> bool:
-    """Populate a workflow with initial work requests."""
-    try:
-        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
-    except TaskConfigError as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed to configure for WorkRequest %s; "
-            "aborting it. Error: %s",
-            workflow.id,
-            exc,
+def run_workflow_task_via_celery(work_request: WorkRequest) -> None:
+    """Run a workflow callback or workflow via Celery."""
+    # Use a slightly more informative task ID than the default.
+    task_id = (
+        f"{work_request.task_type.lower()}_{work_request.task_name}_"
+        f"{work_request.id}_{uuid4()}"
+    )
+    transaction.on_commit(
+        lambda: run_workflow_task.apply_async(
+            args=(work_request.id,), task_id=task_id
         )
-        return False
-
-    if not orchestrator.ensure_dynamic_data(TaskDatabase(workflow)):
-        return False
-
-    try:
-        orchestrator.populate()
-    except Exception as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
-            workflow.id,
-            exc,
-        )
-        return False
-
-    workflow.unblock_workflow_children()
-
-    return True
-
-
-def run_workflow_callback(work_request: WorkRequest) -> bool:
-    """Run a workflow callback."""
-    workflow: WorkRequest | None = work_request
-    while workflow is not None and workflow.task_type != TaskTypes.WORKFLOW:
-        workflow = workflow.parent
-    if workflow is None:
-        logger.warning(
-            "Workflow callback %s is not contained in a workflow; aborting it.",
-            work_request.id,
-        )
-        return False
-
-    try:
-        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
-    except TaskConfigError as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed to configure for WorkRequest %s; "
-            "aborting it. Error: %s",
-            work_request.id,
-            exc,
-        )
-        return False
-
-    if not orchestrator.ensure_dynamic_data(TaskDatabase(workflow)):
-        return False
-
-    try:
-        orchestrator.callback(work_request)
-    except Exception as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
-            work_request.id,
-            exc,
-        )
-        return False
-
-    return True
+    )
 
 
 @transaction.atomic
@@ -271,30 +215,22 @@ def schedule_internal() -> list[WorkRequest]:
 
             case (TaskTypes.INTERNAL, "workflow"):
                 # Workflow callbacks are handled by the corresponding
-                # workflow orchestrator.  For now we just run this inline;
-                # if this becomes a performance problem then we can delegate
-                # it to a Celery task instead.
-                if run_workflow_callback(work_request):
-                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
-                    result.append(work_request)
-                else:
-                    work_request.mark_completed(WorkRequest.Results.ERROR)
+                # workflow orchestrator.  This may take a while, so we
+                # delegate it to a Celery task.
+                work_request.mark_running()
+                run_workflow_task_via_celery(work_request)
+                result.append(work_request)
 
             case (TaskTypes.WORKFLOW, _):
                 # Workflows are populated by the corresponding workflow
-                # orchestrator.  For now we just run this inline; if this
-                # becomes a performance problem then we can delegate it to a
-                # Celery task instead.
+                # orchestrator.  This may take a while, so we delegate it to
+                # a Celery task.
                 # Populate only root workflows. Sub-workflows are not populated
                 # directly from the scheduler.
-                work_request.mark_running()
                 if work_request.is_workflow_root:
-                    if populate_workflow(work_request):
-                        # The workflow is left running until all its children
-                        # have finished.
-                        result.append(work_request)
-                    else:
-                        work_request.mark_completed(WorkRequest.Results.ERROR)
+                    work_request.mark_running()
+                    run_workflow_task_via_celery(work_request)
+                    result.append(work_request)
 
             case (TaskTypes.WAIT, _):
                 # Wait tasks are marked running immediately, but otherwise

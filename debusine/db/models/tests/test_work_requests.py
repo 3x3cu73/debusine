@@ -1466,8 +1466,8 @@ class WorkRequestTests(TestCase):
 
         with (
             mock.patch(
-                "debusine.server.scheduler.populate_workflow"
-            ) as populate_workflow,
+                "debusine.server.workflows.base.orchestrate_workflow"
+            ) as orchestrate_workflow,
             mock.patch(
                 "debusine.db.models.work_requests.WorkRequest"
                 ".maybe_finish_workflow"
@@ -1475,7 +1475,7 @@ class WorkRequestTests(TestCase):
         ):
             self.workflow.retry()
 
-        populate_workflow.assert_called_with(self.workflow)
+        orchestrate_workflow.assert_called_with(self.workflow)
         maybe_finish_workflow.assert_called()
 
     def test_retry_workflow_child_fails(self) -> None:

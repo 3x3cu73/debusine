@@ -206,18 +206,28 @@ class Playground(ArtifactPlayground):
             **kwargs,
         )
 
-    def create_workflow(self) -> WorkRequest:
+    def create_workflow(
+        self,
+        task_name: str = "noop",
+        task_data: dict[str, Any] | None = None,
+        parent: WorkRequest | None = None,
+        status: WorkRequest.Statuses | None = None,
+    ) -> WorkRequest:
         """Create a workflow."""
-        workflow_template_name = "noop-template"
+        workflow_template_name = f"{task_name}-template"
         try:
             template = WorkflowTemplate.objects.get(name=workflow_template_name)
         except WorkflowTemplate.DoesNotExist:
             template = self.create_workflow_template(
-                name=workflow_template_name, task_name="noop"
+                name=workflow_template_name, task_name=task_name
             )
 
         return WorkRequest.objects.create_workflow(
-            template=template, created_by=self.get_default_user(), data={}
+            template=template,
+            created_by=self.get_default_user(),
+            data=task_data or {},
+            parent=parent,
+            status=status,
         )
 
     def create_work_request(

@@ -26,7 +26,6 @@ from debusine.db.models import (
     Token,
     WorkRequest,
     Worker,
-    WorkflowTemplate,
     default_workspace,
 )
 from debusine.db.tests.utils import RunInParallelTransaction
@@ -39,8 +38,6 @@ from debusine.server.scheduler import (
 )
 from debusine.server.tasks.noop import ServerNoop
 from debusine.server.tasks.wait import BaseWaitTask
-from debusine.server.workflows import Workflow
-from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
@@ -49,7 +46,6 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.sbuild import Sbuild
-from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import preserve_task_registry
@@ -315,494 +311,6 @@ class SchedulerTests(HelperMixin, TestCase):
             wr.refresh_from_db()
             self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
             self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
-
-    def test_workflow_callbacks(self) -> None:
-        """schedule() runs workflow callbacks and marks them as completed."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={},
-        )
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-        wr.status = WorkRequest.Statuses.PENDING
-        wr.save()
-
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.callback"
-        ) as mock_noop_callback:
-            self.assertEqual(schedule(), [wr])
-
-        mock_noop_callback.assert_called_once_with(wr)
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
-
-    def test_workflow_callbacks_computes_dynamic_data(self) -> None:
-        """schedule() computes dynamic task data for workflow callbacks."""
-        with preserve_task_registry():
-
-            class ExampleDynamicData(BaseDynamicTaskData):
-                dynamic: str
-
-            class ExampleWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
-            ):
-                TASK_NAME = "example"
-
-                def compute_dynamic_data(
-                    self, task_database: TaskDatabaseInterface  # noqa: U100
-                ) -> ExampleDynamicData:
-                    return ExampleDynamicData(dynamic="foo")
-
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
-
-            user = self.get_test_user()
-            WorkRequest.objects.all().delete()
-            parent = WorkRequest.objects.create(
-                workspace=default_workspace(),
-                created_by=user,
-                status=WorkRequest.Statuses.RUNNING,
-                task_type=TaskTypes.WORKFLOW,
-                task_name="example",
-                task_data={},
-            )
-            wr = WorkRequest.objects.create_workflow_callback(
-                parent=parent, step="test"
-            )
-            wr.status = WorkRequest.Statuses.PENDING
-            wr.save()
-
-            with mock.patch.object(
-                ExampleWorkflow, "callback"
-            ) as mock_callback:
-                self.assertEqual(schedule(), [wr])
-
-            mock_callback.assert_called_once_with(wr)
-            parent.refresh_from_db()
-            self.assertEqual(parent.dynamic_task_data, {"dynamic": "foo"})
-            wr.refresh_from_db()
-            self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-            self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
-
-    def test_workflow_callbacks_computes_dynamic_data_only_once(self) -> None:
-        """If a workflow already has dynamic data, schedule leaves it alone."""
-        with preserve_task_registry():
-
-            class ExampleDynamicData(BaseDynamicTaskData):
-                dynamic: str
-
-            class ExampleWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
-            ):
-                TASK_NAME = "example"
-
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
-
-            user = self.get_test_user()
-            WorkRequest.objects.all().delete()
-            parent = WorkRequest.objects.create(
-                workspace=default_workspace(),
-                created_by=user,
-                status=WorkRequest.Statuses.RUNNING,
-                task_type=TaskTypes.WORKFLOW,
-                task_name="example",
-                task_data={},
-                dynamic_task_data={"dynamic": "foo"},
-            )
-            wr = WorkRequest.objects.create_workflow_callback(
-                parent=parent, step="test"
-            )
-            wr.status = WorkRequest.Statuses.PENDING
-            wr.save()
-
-            with (
-                mock.patch.object(
-                    ExampleWorkflow, "compute_dynamic_data"
-                ) as mock_compute_dynamic_data,
-                mock.patch.object(ExampleWorkflow, "callback") as mock_callback,
-            ):
-                self.assertEqual(schedule(), [wr])
-
-            mock_compute_dynamic_data.assert_not_called()
-            mock_callback.assert_called_once_with(wr)
-            parent.refresh_from_db()
-            self.assertEqual(parent.dynamic_task_data, {"dynamic": "foo"})
-            wr.refresh_from_db()
-            self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-            self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
-
-    def test_workflow_callback_outside_workflow(self) -> None:
-        """Workflow callbacks outside workflows are skipped."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        wr = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.PENDING,
-            task_type=TaskTypes.INTERNAL,
-            task_name="workflow",
-        )
-
-        with self.assertLogs(
-            "debusine.server.scheduler", level=logging.WARNING
-        ) as log:
-            self.assertEqual(schedule(), [])
-
-        self.assertIn(
-            f"Workflow callback {wr.id} is not contained in a "
-            f"workflow; aborting it.",
-            "\n".join(log.output),
-        )
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
-
-    def test_workflow_callback_bad_task_data(self) -> None:
-        """Workflow callbacks with bad task data are skipped."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={"nonsense": ""},
-        )
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-        wr.status = WorkRequest.Statuses.PENDING
-        wr.save()
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.callback"
-            ) as mock_noop_callback,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_callback.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to configure for WorkRequest "
-            f"{wr.id}; aborting it. Error: 1 validation error",
-            "\n".join(log.output),
-        )
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
-
-    def test_workflow_callback_with_failing_compute_dynamic_data(self) -> None:
-        """Workflow callbacks where computing dynamic data fails are skipped."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={},
-        )
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-        wr.status = WorkRequest.Statuses.PENDING
-        wr.save()
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow"
-                ".compute_dynamic_data",
-                side_effect=Exception("Boom"),
-            ),
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.callback"
-            ) as mock_noop_callback,
-            self.assertLogs("debusine.tasks", level=logging.WARNING) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_callback.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to pre-process task data for "
-            f"WorkRequest {parent.id}. "
-            f"Task data: {parent.task_data} Error: Boom",
-            "\n".join(log.output),
-        )
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
-
-    def test_workflow_callback_fails(self) -> None:
-        """schedule() logs workflow callbacks that fail."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        parent = WorkRequest.objects.create(
-            workspace=default_workspace(),
-            created_by=user,
-            status=WorkRequest.Statuses.RUNNING,
-            task_type=TaskTypes.WORKFLOW,
-            task_name="noop",
-            task_data={},
-        )
-        wr = WorkRequest.objects.create_workflow_callback(
-            parent=parent, step="test"
-        )
-        wr.status = WorkRequest.Statuses.PENDING
-        wr.save()
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.callback",
-                side_effect=ValueError("Boom"),
-            ) as mock_noop_callback,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_callback.assert_called_once_with(wr)
-        self.assertIn(
-            f"Workflow orchestrator failed for WorkRequest {wr.id}. "
-            f"Error: Boom",
-            "\n".join(log.output),
-        )
-        wr.refresh_from_db()
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
-
-    def test_workflows(self) -> None:
-        """schedule() populates workflows and leaves them running."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
-        )
-
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate"
-        ) as mock_noop_populate:
-            self.assertEqual(schedule(), [workflow])
-
-        mock_noop_populate.assert_called_once_with()
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertEqual(workflow.result, WorkRequest.Results.NONE)
-
-    def test_workflows_computes_dynamic_data(self) -> None:
-        """schedule() computes dynamic task data for workflows."""
-        with preserve_task_registry():
-
-            class ExampleDynamicData(BaseDynamicTaskData):
-                dynamic: str
-
-            class ExampleWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
-            ):
-                TASK_NAME = "example"
-
-                def compute_dynamic_data(
-                    self, task_database: TaskDatabaseInterface  # noqa: U100
-                ) -> ExampleDynamicData:
-                    return ExampleDynamicData(dynamic="foo")
-
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
-
-            user = self.get_test_user()
-            WorkRequest.objects.all().delete()
-            template = WorkflowTemplate.objects.create(
-                name="test", workspace=default_workspace(), task_name="example"
-            )
-            workflow = WorkRequest.objects.create_workflow(
-                template=template, data={}, created_by=user
-            )
-
-            with mock.patch.object(
-                ExampleWorkflow, "populate"
-            ) as mock_populate:
-                self.assertEqual(schedule(), [workflow])
-
-            mock_populate.assert_called_once_with()
-            workflow.refresh_from_db()
-            self.assertEqual(workflow.dynamic_task_data, {"dynamic": "foo"})
-            self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-            self.assertEqual(workflow.result, WorkRequest.Results.NONE)
-
-    def test_workflows_bad_task_data(self) -> None:
-        """Workflows with bad task data are skipped."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        # Bad task data would normally be caught by create_workflow.  Force
-        # it to happen here by changing the task data after initial
-        # creation.  (A more realistic case might be one where the
-        # definition of a workflow changes but existing data isn't
-        # migrated.)
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
-        )
-        workflow.task_data = {"nonsense": ""}
-        workflow.save()
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.populate"
-            ) as mock_noop_populate,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_populate.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to configure for WorkRequest "
-            f"{workflow.id}; aborting it. Error: 1 validation error",
-            "\n".join(log.output),
-        )
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
-
-    def test_workflows_with_failing_compute_dynamic_data(self) -> None:
-        """Workflows where computing dynamic data fails are skipped."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
-        )
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow"
-                ".compute_dynamic_data",
-                side_effect=Exception("Boom"),
-            ),
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.populate"
-            ) as mock_noop_populate,
-            self.assertLogs("debusine.tasks", level=logging.WARNING) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_populate.assert_not_called()
-        self.assertIn(
-            f"Workflow orchestrator failed to pre-process task data for "
-            f"WorkRequest {workflow.id}. "
-            f"Task data: {workflow.task_data} Error: Boom",
-            "\n".join(log.output),
-        )
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
-
-    def test_populate_not_called_for_subworkflow(self):
-        """schedule() does not call populate for a subworkflow."""
-        root_workflow = self.playground.create_workflow()
-        sub_workflow = self.playground.create_workflow()
-        sub_workflow.parent = root_workflow
-        sub_workflow.save()
-
-        with mock.patch(
-            "debusine.server.scheduler.populate_workflow"
-        ) as mock_populate:
-            schedule()
-
-        mock_populate.assert_called_once_with(root_workflow)
-        root_workflow.refresh_from_db()
-        sub_workflow.refresh_from_db()
-
-        # Both are marked as running
-        self.assertEqual(root_workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertEqual(sub_workflow.status, WorkRequest.Statuses.RUNNING)
-
-    def test_workflow_fails(self) -> None:
-        """schedule() logs workflows that fail."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
-        )
-
-        with (
-            mock.patch(
-                "debusine.server.workflows.noop.NoopWorkflow.populate",
-                side_effect=ValueError("Boom"),
-            ) as mock_noop_populate,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
-        ):
-            self.assertEqual(schedule(), [])
-
-        mock_noop_populate.assert_called_once_with()
-        self.assertIn(
-            f"Workflow orchestrator failed for WorkRequest {workflow.id}. "
-            f"Error: Boom",
-            "\n".join(log.output),
-        )
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(workflow.result, WorkRequest.Results.ERROR)
-
-    def test_workflow_unblocks_children(self) -> None:
-        """schedule() unblocks workflow children if possible."""
-        user = self.get_test_user()
-        WorkRequest.objects.all().delete()
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=user
-        )
-
-        def populate():
-            children = [workflow.create_child("noop") for _ in range(2)]
-            children[1].add_dependency(children[0])
-
-        with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate",
-            side_effect=populate,
-        ) as mock_noop_populate:
-            self.assertEqual(schedule(), [workflow])
-
-        mock_noop_populate.assert_called_once_with()
-        workflow.refresh_from_db()
-        self.assertEqual(workflow.status, WorkRequest.Statuses.RUNNING)
-        self.assertEqual(workflow.result, WorkRequest.Results.NONE)
-        children = workflow.children.order_by("id")
-        self.assertEqual(children.count(), 2)
-        self.assertEqual(children[0].status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(children[1].status, WorkRequest.Statuses.BLOCKED)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_worker_connected_without_a_work_request(self):
@@ -1342,6 +850,78 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             fr"^servernoop_{work_request.id}_"
             r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         )
+
+    def test_workflow_callbacks(self) -> None:
+        """schedule() dispatches workflow callbacks to Celery."""
+        WorkRequest.objects.all().delete()
+        parent = self.playground.create_workflow()
+        parent.mark_running()
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+        wr.status = WorkRequest.Statuses.PENDING
+        wr.save()
+
+        with mock.patch(
+            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertEqual(schedule(), [wr])
+
+        mock_apply_async.assert_called_once()
+        self.assertEqual(mock_apply_async.call_args.kwargs["args"], (wr.id,))
+        self.assertRegex(
+            mock_apply_async.call_args.kwargs["task_id"],
+            fr"^internal_workflow_{wr.id}_"
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        )
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
+
+    def test_workflows(self) -> None:
+        """schedule() dispatches workflows to Celery."""
+        WorkRequest.objects.all().delete()
+        wr = self.playground.create_workflow(task_name="noop")
+
+        with mock.patch(
+            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            self.assertEqual(schedule(), [wr])
+
+        mock_apply_async.assert_called_once()
+        self.assertEqual(mock_apply_async.call_args.kwargs["args"], (wr.id,))
+        self.assertRegex(
+            mock_apply_async.call_args.kwargs["task_id"],
+            fr"^workflow_noop_{wr.id}_"
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        )
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
+
+    def test_populate_not_called_for_subworkflow(self):
+        """schedule() does not dispatch sub-workflows to Celery."""
+        root_wr = self.playground.create_workflow(task_name="noop")
+        sub_wr = self.playground.create_workflow(parent=root_wr)
+
+        with mock.patch(
+            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+        ) as mock_apply_async:
+            schedule()
+
+        mock_apply_async.assert_called_once()
+        self.assertEqual(
+            mock_apply_async.call_args.kwargs["args"], (root_wr.id,)
+        )
+        self.assertRegex(
+            mock_apply_async.call_args.kwargs["task_id"],
+            fr"^workflow_noop_{root_wr.id}_"
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        )
+
+        # Only the root workflow's work request is marked as running.
+        root_wr.refresh_from_db()
+        sub_wr.refresh_from_db()
+        self.assertEqual(root_wr.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(sub_wr.status, WorkRequest.Statuses.PENDING)
 
 
 def _method_has_kwargs(method):

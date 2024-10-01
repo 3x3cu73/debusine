@@ -19,8 +19,8 @@ from debusine.artifacts.models import (
 )
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowDynamicData
 from debusine.tasks.models import ActionTypes, BackendType, TaskTypes
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
@@ -257,7 +257,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         expected_children = [
             (
@@ -393,7 +394,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         environment = (
             "debian/match:format=tarball:codename=bookworm"
@@ -532,7 +534,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)

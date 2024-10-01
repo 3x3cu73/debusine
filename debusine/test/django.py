@@ -383,6 +383,22 @@ class TestCase(
         )
 
     @classmethod
+    def create_workflow(
+        cls,
+        task_name: str = "noop",
+        task_data: dict[str, Any] | None = None,
+        parent: WorkRequest | None = None,
+        status: WorkRequest.Statuses | None = None,
+    ) -> WorkRequest:
+        """Create a workflow."""
+        return cls.playground.create_workflow(
+            task_name=task_name,
+            task_data=task_data,
+            parent=parent,
+            status=status,
+        )
+
+    @classmethod
     def create_bare_data_item(
         cls,
         parent_collection: Collection,
