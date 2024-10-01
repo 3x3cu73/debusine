@@ -10,7 +10,6 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
-from typing import Any
 from uuid import uuid4
 
 from celery import shared_task
@@ -233,35 +232,6 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
-def ensure_workflow_dynamic_data(
-    workflow: WorkRequest, orchestrator: Workflow[Any, Any]
-) -> bool:
-    """Ensure that a workflow's dynamic task data has been computed."""
-    if workflow.dynamic_task_data is None:
-        try:
-            dynamic_task_data = orchestrator.compute_dynamic_data(
-                TaskDatabase(workflow)
-            )
-        except Exception as exc:
-            logger.warning(  # noqa: G200
-                "Workflow orchestrator failed to pre-process task data for "
-                "WorkRequest %s. Task data: %s Error: %s",
-                workflow.id,
-                workflow.task_data,
-                exc,
-            )
-            return False
-
-        if dynamic_task_data is not None:
-            workflow.dynamic_task_data = dynamic_task_data.dict()
-            workflow.save()
-            orchestrator.dynamic_data = orchestrator.dynamic_task_data_type(
-                **workflow.dynamic_task_data
-            )
-
-    return True
-
-
 def populate_workflow(workflow: WorkRequest) -> bool:
     """Populate a workflow with initial work requests."""
     try:
@@ -275,7 +245,7 @@ def populate_workflow(workflow: WorkRequest) -> bool:
         )
         return False
 
-    if not ensure_workflow_dynamic_data(workflow, orchestrator):
+    if not orchestrator.ensure_dynamic_data(TaskDatabase(workflow)):
         return False
 
     try:
@@ -316,7 +286,7 @@ def run_workflow_callback(work_request: WorkRequest) -> bool:
         )
         return False
 
-    if not ensure_workflow_dynamic_data(workflow, orchestrator):
+    if not orchestrator.ensure_dynamic_data(TaskDatabase(workflow)):
         return False
 
     try:

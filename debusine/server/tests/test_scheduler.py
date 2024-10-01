@@ -533,9 +533,7 @@ class SchedulerTests(HelperMixin, TestCase):
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.callback"
             ) as mock_noop_callback,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
+            self.assertLogs("debusine.tasks", level=logging.WARNING) as log,
         ):
             self.assertEqual(schedule(), [])
 
@@ -709,9 +707,7 @@ class SchedulerTests(HelperMixin, TestCase):
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
-            self.assertLogs(
-                "debusine.server.scheduler", level=logging.WARNING
-            ) as log,
+            self.assertLogs("debusine.tasks", level=logging.WARNING) as log,
         ):
             self.assertEqual(schedule(), [])
 

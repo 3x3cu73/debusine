@@ -28,6 +28,7 @@ from debusine.tasks.models import (
     LookupSingle,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 WD = TypeVar("WD", bound=BaseWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
@@ -45,6 +46,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
 
     TASK_TYPE = TaskTypes.WORKFLOW
+
+    work_request: WorkRequest
+    workspace: Workspace
 
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
@@ -91,6 +95,30 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         types.
         """
         # Do nothing by default
+
+    def ensure_dynamic_data(self, task_database: TaskDatabaseInterface) -> bool:
+        """Ensure that this workflow's dynamic task data has been computed."""
+        if self.work_request.dynamic_task_data is None:
+            try:
+                dynamic_task_data = self.compute_dynamic_data(task_database)
+            except Exception as exc:
+                self.logger.warning(  # noqa: G200
+                    "Workflow orchestrator failed to pre-process task data for "
+                    "WorkRequest %s. Task data: %s Error: %s",
+                    self.work_request.id,
+                    self.work_request.task_data,
+                    exc,
+                )
+                return False
+
+            if dynamic_task_data is not None:
+                self.work_request.dynamic_task_data = dynamic_task_data.dict()
+                self.work_request.save()
+                self.dynamic_data = self.dynamic_task_data_type(
+                    **self.work_request.dynamic_task_data
+                )
+
+        return True
 
     @abstractmethod
     def populate(self) -> None:
