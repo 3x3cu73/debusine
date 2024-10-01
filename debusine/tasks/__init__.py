@@ -35,12 +35,16 @@ from debusine.tasks.assemble_signed_source import (  # noqa: F401, I202
 )
 from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
 from debusine.tasks.blhc import Blhc  # noqa: F401, I202
+from debusine.tasks.extract_for_signing import (  # noqa: F401, I202
+    ExtractForSigning,
+)
 from debusine.tasks.lintian import Lintian  # noqa: F401, I202
 from debusine.tasks.makesourcepackageupload import (  # noqa: F401
     MakeSourcePackageUpload,  # noqa: I202
 )
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
 from debusine.tasks.noop import Noop  # noqa: F401, I202
+from debusine.tasks.package_upload import PackageUpload  # noqa: F401, I202
 from debusine.tasks.piuparts import Piuparts  # noqa: F401
 from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
 from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
