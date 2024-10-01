@@ -38,6 +38,7 @@ from debusine.db.models.files import (
 from debusine.db.models.scopes import Scope
 from debusine.db.models.work_requests import (
     NotificationChannel,
+    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
 )
@@ -66,6 +67,7 @@ __all__ = [
     "NotificationChannel",
     "Scope",
     "SYSTEM_USER_NAME",
+    "TaskDatabase",
     "Token",
     "User",
     "Worker",

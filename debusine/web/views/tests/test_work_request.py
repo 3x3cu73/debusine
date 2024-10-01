@@ -32,12 +32,12 @@ import yaml
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
     Artifact,
+    TaskDatabase,
     User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
 )
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,

@@ -53,9 +53,12 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithData,
     EventReaction,
     EventReactions,
+    LookupMultiple,
+    LookupSingle,
     NotificationDataEmail,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -744,8 +747,6 @@ class WorkRequest(models.Model):
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
-        from debusine.server.scheduler import TaskDatabase
-
         try:
             task = self.get_task()
         except TaskConfigError:
@@ -1595,6 +1596,71 @@ class WorkRequest(models.Model):
             # be able to render some kind of label for them.
             return self.workflow_display_name
         return task.get_label()
+
+
+class TaskDatabase(TaskDatabaseInterface):
+    """Implementation of database interaction in worker tasks."""
+
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Construct a :py:class:`TaskDatabase`."""
+        self.work_request = work_request
+
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single artifact using :ref:`lookup-single`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ).artifact.id
+
+    def lookup_multiple_artifacts(
+        self,
+        lookup: LookupMultiple,
+        default_category: CollectionCategory | None = None,
+    ) -> list[int]:
+        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_multiple
+
+        return [
+            result.artifact.id
+            for result in lookup_multiple(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
+                default_category=default_category,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=CollectionItem.Types.ARTIFACT,
+            )
+        ]
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single collection using :ref:`lookup-single`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection.id
 
 
 class NotificationChannel(models.Model):

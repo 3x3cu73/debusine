@@ -34,10 +34,10 @@ from debusine.db.models import (
     ArtifactRelation,
     DEFAULT_WORKSPACE_NAME,
     NotificationChannel,
+    TaskDatabase,
     WorkRequest,
 )
 from debusine.db.models.work_requests import CannotRetry, CannotUnblock
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.serializers import (
     WorkRequestExternalDebsignRequestSerializer,
     WorkRequestExternalDebsignSerializer,

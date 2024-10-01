@@ -24,72 +24,13 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import CollectionItem, WorkRequest, Worker
+from debusine.db.models import TaskDatabase, WorkRequest, Worker
 from debusine.server.celery import run_server_task
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.workflows import Workflow
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import LookupMultiple, LookupSingle, TaskTypes
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.models import TaskTypes
 
 logger = logging.getLogger(__name__)
-
-
-class TaskDatabase(TaskDatabaseInterface):
-    """Implementation of database interaction in worker tasks."""
-
-    def __init__(self, work_request: WorkRequest) -> None:
-        """Construct a :py:class:`TaskDatabase`."""
-        self.work_request = work_request
-
-    def lookup_single_artifact(
-        self,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-    ) -> int:
-        """Look up a single artifact using :ref:`lookup-single`."""
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ).artifact.id
-
-    def lookup_multiple_artifacts(
-        self,
-        lookup: LookupMultiple,
-        default_category: CollectionCategory | None = None,
-    ) -> list[int]:
-        """Look up multiple artifacts using :ref:`lookup-multiple`."""
-        return [
-            result.artifact.id
-            for result in lookup_multiple(
-                lookup=lookup,
-                workspace=self.work_request.workspace,
-                user=self.work_request.created_by,
-                default_category=default_category,
-                workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
-            )
-        ]
-
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-    ) -> int:
-        """Look up a single collection using :ref:`lookup-single`."""
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection.id
 
 
 def _possible_to_schedule_for_worker(worker):

@@ -39,6 +39,7 @@ from debusine.db.models import (
     FileStore,
     FileUpload,
     Scope,
+    TaskDatabase,
     Token,
     User,
     WorkRequest,
@@ -50,7 +51,6 @@ from debusine.db.models.scopes import FALLBACK_SCOPE_NAME
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
