@@ -11,13 +11,8 @@
 
 import asyncio
 from collections.abc import Callable
-from contextvars import ContextVar
 from threading import Thread
 from typing import Any
-
-import asgiref
-
-from packaging.version import Version
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Workspace
@@ -151,37 +146,20 @@ class TestAppContext(TestCase):
 
         with context.local():
             context.workspace = workspace1
-            ctxvar: ContextVar[int] = ContextVar(
-                "TestAppContext_test_visibility_task"
-            )
-            ctxvar.set(1)
 
             def _test():
-                if Version(asgiref.__version__) >= Version("3.7"):
-                    # With asgiref.local.Local based on ContextVar, application
-                    # context is not cleared when changing thread or task
-                    self.assertEqual(context.scope, scope1)
-                    self.assertEqual(context.workspace, workspace1)
-                else:
-                    # With the older implementation of asgiref.local.Local,
-                    # application context is cleared when changing thread or
-                    # task
-                    self.assertIsNone(context.scope)
-                    self.assertIsNone(context.workspace)
-                self.assertEqual(ctxvar.get(), 1)
+                self.assertEqual(context.scope, scope1)
+                self.assertEqual(context.workspace, workspace1)
 
                 context.scope = scope2
                 context.workspace = workspace2
-                ctxvar.set(2)
 
                 self.assertEqual(context.scope, scope2)
                 self.assertEqual(context.workspace, workspace2)
-                self.assertEqual(ctxvar.get(), 2)
 
             orig_scope = context.scope
             orig_workspace = context.workspace
             self.run_in_task(_test)
-            self.assertEqual(ctxvar.get(), 1)
             self.assertEqual(context.scope, orig_scope)
             self.assertEqual(context.workspace, orig_workspace)
 

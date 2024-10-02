@@ -10,31 +10,29 @@
 """
 Context for database and permission operations.
 
-This is based on asgiref.local.Local, which Django also uses to preserve global
-state in requests: see for example
-`django.urls.base.set_urlconf`/`get_urlconf`, as used by
-`django.urls.reverse()`.
+This is currently based on ContextVar instead of asgiref.local.Local, because
+the behaviour of Local is inconsistent across asgiref versions, and probably
+buggy in asgiref 3.7+ (see https://github.com/django/asgiref/issues/473).
 
-This has a few possibly unexpected behaviours when using threads or asyncio
-tasks:
+Ideally, this should eventually aligned with using the same
+thread-local/task-local infrastructure that Django uses.
 
-* If a new thread is started, it will see the application context reset to
-  empty values
-* If a new asyncio task is started, it will see the application context reset
-  to empty values.
+Note that when using threads, if a new thread is started, it will see the
+application context reset to empty values: threads that need application
+context values need to implement a way to inherit the caller's values.
 
-Note that the same gotchas would apply when `django.urls.reverse` tries to
-check if `request.urlconf` was previously set to a non-default value.
+Note that similar but more complicated gotchas would apply when
+`django.urls.reverse` tries to check if `request.urlconf` was previously set to
+a non-default value: threads and tasks that need reverse url resolution need to
+be mindful of the inconsistencies in behaviour of the underlying
+`asgiref.local.Local` implementation, and of asgiref issue #473.
 
-Threads or tasks that need application context values or reverse url resolution
-need to explicitly implement ways to inherit the caller's
-`asgiref.local.Local`-backed state that they need.
+See also https://code.djangoproject.com/ticket/35807
 """
 
 from collections.abc import Generator
 from contextlib import contextmanager
-
-from asgiref.local import Local
+from contextvars import ContextVar
 
 from debusine.db.models import Scope, Workspace
 
@@ -46,19 +44,25 @@ class ContextConsistencyError(Exception):
 class Context:
     """Storage for Debusine application context."""
 
-    # Use slots to catch typos in functions setting context variables
-    __slots__ = ["_storage"]
+    # https://github.com/django/asgiref/issues/473
 
-    def __init__(self):
+    # Use slots to catch typos in functions that set context variables
+    __slots__ = ["_scope", "_workspace"]
+
+    def __init__(self) -> None:
         """Initialize the default values."""
         super().__init__()
-        self._storage = Local()
+        self._scope: ContextVar[Scope | None] = ContextVar(
+            "scope", default=None
+        )
+        self._workspace: ContextVar[Workspace | None] = ContextVar(
+            "workspace", default=None
+        )
 
     @property
     def scope(self) -> Scope | None:
         """Get the current scope."""
-        # One cannot set defaults in asgiref's Local, so we implement it here
-        return getattr(self._storage, "scope", None)
+        return self._scope.get()
 
     @scope.setter
     def scope(self, new_scope: Scope | None) -> None:
@@ -69,22 +73,21 @@ class Context:
         None.
         """
         if new_scope is None:
-            self._storage.scope = None
-            self._storage.workspace = None
+            self._scope.set(None)
+            self._workspace.set(None)
             return
 
-        self._storage.scope = new_scope
+        self._scope.set(new_scope)
 
         if (
             current_workspace := self.workspace
         ) is not None and current_workspace.scope != new_scope:
-            self._storage.workspace = None
+            self._workspace.set(None)
 
     @property
     def workspace(self) -> Workspace | None:
         """Get the current workspace."""
-        # One cannot set defaults in asgiref's Local, so we implement it here
-        return getattr(self._storage, "workspace", None)
+        return self._workspace.get()
 
     @workspace.setter
     def workspace(self, new_workspace: Workspace | None) -> None:
@@ -98,14 +101,14 @@ class Context:
         ContextConsistencyError is raised.
         """
         if new_workspace is None:
-            self._storage.workspace = None
+            self._workspace.set(None)
             return
 
         if (current_scope := self.scope) is None:
-            self._storage.scope = new_workspace.scope
-            self._storage.workspace = new_workspace
+            self._scope.set(new_workspace.scope)
+            self._workspace.set(new_workspace)
         elif current_scope == new_workspace.scope:
-            self._storage.workspace = new_workspace
+            self._workspace.set(new_workspace)
         else:
             raise ContextConsistencyError(
                 f"workspace scope {new_workspace.scope.name!r}"
@@ -114,8 +117,8 @@ class Context:
 
     def reset(self) -> None:
         """Reset the application context to default values."""
-        self._storage.scope = None
-        self._storage.workspace = None
+        self._scope.set(None)
+        self._workspace.set(None)
 
     @contextmanager
     def local(self) -> Generator[None, None, None]:
@@ -125,8 +128,8 @@ class Context:
         try:
             yield
         finally:
-            self._storage.scope = orig_scope
-            self._storage.workspace = orig_workspace
+            self._scope.set(orig_scope)
+            self._workspace.set(orig_workspace)
 
 
 context = Context()
