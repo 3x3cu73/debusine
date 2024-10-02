@@ -8,16 +8,20 @@
 # contained in the LICENSE file.
 
 """Tests for the ContextMiddleware."""
-from contextvars import ContextVar
-from typing import Any, cast
-from unittest import IsolatedAsyncioTestCase, TestCase
+from typing import Any, TYPE_CHECKING, cast
+from unittest import IsolatedAsyncioTestCase
 
 import django.http
 
+from debusine.db.context import context
 from debusine.server.middlewares.context import (
     ContextMiddleware,
     ContextMiddlewareChannels,
 )
+from debusine.test.django import TestCase
+
+if TYPE_CHECKING:
+    from debusine.db.models import Scope
 
 
 class ContextMiddlewareTests(TestCase):
@@ -25,17 +29,28 @@ class ContextMiddlewareTests(TestCase):
 
     def test_preserve_context(self) -> None:
         """Make sure context works as intended on sync views."""
-        test_context: ContextVar[int] = ContextVar("test_context", default=0)
+        mock_scope = cast("Scope", 42)
+        mock_scope_old = cast("Scope", 41)
 
         def view(request):  # noqa: U100
-            self.assertEqual(test_context.get(), 0)
-            test_context.set(1)
-            self.assertEqual(test_context.get(), 1)
+            # Application context is reset at the beginning of the view
+            self.assertIsNone(context.scope)
 
-        wrapped_view = ContextMiddleware(view)
-        wrapped_view(cast(django.http.HttpRequest, None))
+            # It can be set inside the view
+            context.scope = mock_scope
+            self.assertEqual(context.scope, mock_scope)
 
-        self.assertEqual(test_context.get(), 0)
+        with context.local():
+            # Simulate a scope left around by a previous request
+            context.scope = mock_scope_old
+
+            wrapped_view = ContextMiddleware(view)
+            wrapped_view(cast(django.http.HttpRequest, None))
+
+            # Application context is left set
+            self.assertEqual(context.scope, mock_scope)
+
+        self.assertIsNone(context.scope)
 
 
 class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase):
@@ -43,14 +58,25 @@ class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase):
 
     async def test_preserve_context(self) -> None:
         """Make sure context works as intended on ssync views."""
-        test_context: ContextVar[int] = ContextVar("test_context", default=0)
+        mock_scope = cast("Scope", 42)
+        mock_scope_old = cast("Scope", 41)
 
         async def view(scope, receive, send):  # noqa: U100
-            self.assertEqual(test_context.get(), 0)
-            test_context.set(1)
-            self.assertEqual(test_context.get(), 1)
+            # Application context is reset at the beginning of the view
+            self.assertIsNone(context.scope)
 
-        wrapped_view = ContextMiddlewareChannels(view)
-        await wrapped_view(cast(dict[str, Any], None), None, None)
+            # It can be set inside the view
+            context.scope = mock_scope
+            self.assertEqual(context.scope, mock_scope)
 
-        self.assertEqual(test_context.get(), 0)
+        with context.local():
+            # Simulate a scope left around by a previous request
+            context.scope = mock_scope_old
+
+            wrapped_view = ContextMiddlewareChannels(view)
+            await wrapped_view(cast(dict[str, Any], None), None, None)
+
+            # Application context is left set
+            self.assertEqual(context.scope, mock_scope)
+
+        self.assertIsNone(context.scope)
