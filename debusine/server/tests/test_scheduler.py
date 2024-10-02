@@ -38,10 +38,12 @@ from debusine.server.scheduler import (
 )
 from debusine.server.tasks.noop import ServerNoop
 from debusine.server.tasks.wait import BaseWaitTask
+from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
     LookupMultiple,
+    LookupSingle,
     TaskTypes,
     WorkerType,
 )
@@ -72,12 +74,17 @@ class HelperMixin:
 
     playground: "Playground"
 
-    def patch_task_database(self) -> None:
+    def patch_task_database(
+        self,
+        single_lookups: (
+            dict[tuple[LookupSingle, str | None], int] | None
+        ) = None,
+    ) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
             side_effect=lambda _: FakeTaskDatabase(  # noqa: U101
-                single_lookups={(10, None): 10}
+                single_lookups=single_lookups or {(10, None): 10}
             ),
         )
         task_database_patcher.start()
@@ -560,6 +567,49 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    def test_computes_dynamic_data_with_worker_host_architecture(self):
+        """schedule_for_worker() uses worker arch to compute dynamic data."""
+        self.worker.dynamic_metadata.update(
+            {
+                "system:host_architecture": "i386",
+                "system:architectures": ["amd64", "i386"],
+                "lintian:version": Lintian.TASK_VERSION,
+            }
+        )
+        # Lintian tasks don't care what architecture they run on, so they
+        # defer to the worker's host architecture.
+        work_request = self.create_work_request(
+            task_name="lintian",
+            task_data={
+                "input": {"source_artifact": 1},
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
+        self.patch_task_database(
+            single_lookups={
+                (1, None): 1,
+                (
+                    "debian/match:codename=bookworm:architecture=i386:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): 2,
+            }
+        )
+
+        result = schedule_for_worker(self.worker)
+
+        self.assertEqual(result, work_request)
+        self.assertEqual(result.worker, self.worker)
+        self.assertEqual(
+            result.dynamic_task_data,
+            {
+                "input_source_artifact_id": 1,
+                "input_binary_artifacts_ids": [],
+                "environment_id": 2,
+            },
+        )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_skips_tasks_in_deny_list(self):

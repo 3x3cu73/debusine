@@ -1819,6 +1819,29 @@ class WorkRequestTests(TestCase):
         ):
             wr.get_task()
 
+    def test_get_task_worker_host_architecture(self) -> None:
+        """get_task() sets worker_host_architecture if it has a worker."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:host_architecture": "i386"}
+        )
+
+        task = wr.get_task(worker=worker)
+
+        self.assertEqual(task.worker_host_architecture, "i386")
+
+    def test_get_task_no_worker_host_architecture(self) -> None:
+        """get_task() skips worker_host_architecture if it has no worker."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+
+        task = wr.get_task()
+
+        self.assertIsNone(task.worker_host_architecture)
+
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
         wr = WorkRequest(
