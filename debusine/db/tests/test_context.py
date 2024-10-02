@@ -11,8 +11,13 @@
 
 import asyncio
 from collections.abc import Callable
+from contextvars import ContextVar
 from threading import Thread
 from typing import Any
+
+import asgiref
+
+from packaging.version import Version
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, Workspace
@@ -56,23 +61,6 @@ class TestAppContext(TestCase):
             return await asyncio.create_task(_task_main())
 
         return asyncio.run(_async_main())
-
-    def assert_run_test_no_side_effects(self, func: Callable[[], None]) -> None:
-        """
-        Run a test function, and check it has no side effects on context.
-
-        The test function is run twice: once as a Thread and once as a Task.
-        """
-        orig_scope = context.scope
-        orig_workspace = context.workspace
-
-        self.run_in_thread(func)
-        self.assertEqual(context.scope, orig_scope)
-        self.assertEqual(context.workspace, orig_workspace)
-
-        self.run_in_task(func)
-        self.assertEqual(context.scope, orig_scope)
-        self.assertEqual(context.workspace, orig_workspace)
 
     def test_defaults(self) -> None:
         """Context variables are None by default."""
@@ -127,8 +115,8 @@ class TestAppContext(TestCase):
             self.assertIsNone(context.scope)
             self.assertIsNone(context.workspace)
 
-    def test_thread_task_visibility(self) -> None:
-        """Check that values set are visible only where they should."""
+    def test_visibility_thread(self) -> None:
+        """Check visibility with subthreads."""
         scope1 = Scope(name="scope1")
         workspace1 = Workspace(scope=scope1, name="test1")
         scope2 = Scope(name="scope2")
@@ -148,7 +136,54 @@ class TestAppContext(TestCase):
                 self.assertEqual(context.scope, scope2)
                 self.assertEqual(context.workspace, workspace2)
 
-            self.assert_run_test_no_side_effects(_test)
+            orig_scope = context.scope
+            orig_workspace = context.workspace
+            self.run_in_thread(_test)
+            self.assertEqual(context.scope, orig_scope)
+            self.assertEqual(context.workspace, orig_workspace)
+
+    def test_visibility_task(self) -> None:
+        """Check visibility with asyncio tasks."""
+        scope1 = Scope(name="scope1")
+        workspace1 = Workspace(scope=scope1, name="test1")
+        scope2 = Scope(name="scope2")
+        workspace2 = Workspace(scope=scope2, name="test2")
+
+        with context.local():
+            context.workspace = workspace1
+            ctxvar: ContextVar[int] = ContextVar(
+                "TestAppContext_test_visibility_task"
+            )
+            ctxvar.set(1)
+
+            def _test():
+                if Version(asgiref.__version__) >= Version("3.7"):
+                    # With asgiref.local.Local based on ContextVar, application
+                    # context is not cleared when changing thread or task
+                    self.assertEqual(context.scope, scope1)
+                    self.assertEqual(context.workspace, workspace1)
+                else:
+                    # With the older implementation of asgiref.local.Local,
+                    # application context is cleared when changing thread or
+                    # task
+                    self.assertIsNone(context.scope)
+                    self.assertIsNone(context.workspace)
+                self.assertEqual(ctxvar.get(), 1)
+
+                context.scope = scope2
+                context.workspace = workspace2
+                ctxvar.set(2)
+
+                self.assertEqual(context.scope, scope2)
+                self.assertEqual(context.workspace, workspace2)
+                self.assertEqual(ctxvar.get(), 2)
+
+            orig_scope = context.scope
+            orig_workspace = context.workspace
+            self.run_in_task(_test)
+            self.assertEqual(ctxvar.get(), 1)
+            self.assertEqual(context.scope, orig_scope)
+            self.assertEqual(context.workspace, orig_workspace)
 
     def test_set_scope(self) -> None:
         """Test setting scope."""
