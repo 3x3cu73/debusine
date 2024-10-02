@@ -984,33 +984,45 @@ class WorkRequest(models.Model):
         """
         Instantiate the Task for this work request.
 
-        :raise InternalTaskError: if the work request is for an internal task
+        :raise InternalTaskError: if the work request is for an internal
+          task other than a workflow callback
         """
-        match self.task_type:
+        # Import here to prevent circular imports
+        from debusine.server.workflows import Workflow
+
+        match (self.task_type, self.task_name):
             case (
-                TaskTypes.WORKER
-                | TaskTypes.SERVER
-                | TaskTypes.SIGNING
-                | TaskTypes.WAIT
+                (TaskTypes.WORKER, _)
+                | (TaskTypes.SERVER, _)
+                | (TaskTypes.SIGNING, _)
+                | (TaskTypes.WAIT, _)
             ):
                 task_cls = BaseTask.class_from_name(
-                    self.task_type, self.task_name
+                    TaskTypes(self.task_type), self.task_name
                 )
                 return task_cls(
                     task_data=self.task_data,
                     dynamic_task_data=self.dynamic_task_data,
                 )
-            case TaskTypes.WORKFLOW:
-                # Import here to prevent circular imports
-                from debusine.server.workflows import Workflow
-
+            case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
                 return workflow_cls(self)
-            case TaskTypes.INTERNAL:
-                raise InternalTaskError("Internal tasks cannot be instantiated")
-            case _ as unreachable:
+            case (TaskTypes.INTERNAL, "workflow"):
+                if (workflow := self.parent) is None:
+                    raise InternalTaskError(
+                        "Workflow callback is not contained in a workflow"
+                    )
+                assert workflow.task_type == TaskTypes.WORKFLOW
+                workflow_cls = Workflow.from_name(workflow.task_name)
+                return workflow_cls(workflow)
+            case (TaskTypes.INTERNAL, _):
+                raise InternalTaskError(
+                    "Internal tasks other than workflow callbacks cannot be "
+                    "instantiated"
+                )
+            case _ as unreachable:  # noqa: F841
                 raise NotImplementedError(
-                    f"task type {unreachable} not yet supported"
+                    f"task type {self.task_type} not yet supported"
                 )
 
     def mark_running(self) -> bool:

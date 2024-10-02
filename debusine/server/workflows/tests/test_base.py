@@ -129,7 +129,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.create_work_request(
             task_type=TaskTypes.INTERNAL, task_name="workflow"
         )
-        expected_message = "not contained in a workflow"
+        expected_message = "Workflow callback is not contained in a workflow"
 
         with (
             self.assertLogsContains(

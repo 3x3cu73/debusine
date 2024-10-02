@@ -24,6 +24,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.work_requests import InternalTaskError
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
@@ -83,45 +84,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """Instantiate a workflow by name."""
         res = super().class_from_name(TaskTypes.WORKFLOW, name)
         return cast(type[Workflow[Any, Any]], res)
-
-    @classmethod
-    def from_work_request(
-        cls, work_request: WorkRequest
-    ) -> "Workflow[Any, Any]":
-        """
-        Return the appropriate workflow orchestrator for a work request.
-
-        For a workflow callback, return the orchestrator for its parent.
-        For a workflow, return its own orchestrator.  For any other work
-        request, raise an error.
-
-        This is intended for use from the scheduler and from workflow
-        orchestrators.
-        """
-        workflow: WorkRequest | None
-
-        match (work_request.task_type, work_request.task_name):
-            case (TaskTypes.INTERNAL, "workflow"):
-                if (workflow := work_request.parent) is None:
-                    raise WorkflowRunError(
-                        work_request, "not contained in a workflow"
-                    )
-                assert workflow.task_type == TaskTypes.WORKFLOW
-
-            case (TaskTypes.WORKFLOW, _):
-                workflow = work_request
-
-            case _:
-                raise WorkflowRunError(
-                    work_request, "does not have a workflow orchestrator"
-                )
-
-        try:
-            return Workflow.from_name(workflow.task_name)(workflow)
-        except TaskConfigError as exc:
-            raise WorkflowRunError(
-                work_request, f"failed to configure: {exc}"
-            ) from exc
 
     @classmethod
     def validate_template_data(cls, data: dict[str, Any]) -> None:
@@ -336,7 +298,23 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
     finished.  For any other work request, raise an error.
     """
     try:
-        orchestrator = Workflow.from_work_request(work_request)
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
+                try:
+                    orchestrator = work_request.get_task()
+                except InternalTaskError as exc:
+                    raise WorkflowRunError(work_request, str(exc)) from exc
+                except TaskConfigError as exc:
+                    raise WorkflowRunError(
+                        work_request, f"failed to configure: {exc}"
+                    ) from exc
+                else:
+                    assert isinstance(orchestrator, Workflow)
+
+            case _:
+                raise WorkflowRunError(
+                    work_request, "does not have a workflow orchestrator"
+                )
 
         if not orchestrator.ensure_dynamic_data(
             TaskDatabase(orchestrator.work_request)
@@ -370,7 +348,7 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 # finished.
 
             case _:  # pragma: no cover
-                # Already checked by Workflow.from_work_request.
+                # Already checked above.
                 raise AssertionError(
                     f"Unexpected work request: "
                     f"{work_request.task_type}/{work_request.task_name}"
