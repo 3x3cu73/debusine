@@ -1163,6 +1163,7 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
+    @preserve_task_registry()
     def test_cant_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
         wr = self.workflow.create_child("noop")
@@ -1175,40 +1176,38 @@ class WorkRequestTests(TestCase):
             category=CollectionCategory.ENVIRONMENTS,
         )
 
-        with preserve_task_registry():
+        class LookupTask(Noop):
+            """Test task that performs a lookup."""
 
-            class LookupTask(Noop):
-                """Test task that performs a lookup."""
+            def compute_dynamic_data(
+                self, task_database: TaskDatabaseInterface
+            ) -> BaseDynamicTaskData | None:
+                """Perform a lookup."""
+                task_database.lookup_single_artifact(
+                    "debian@debian:environments/match:codename=bookworm"
+                )
+                return None
 
-                def compute_dynamic_data(
-                    self, task_database: TaskDatabaseInterface
-                ) -> BaseDynamicTaskData | None:
-                    """Perform a lookup."""
-                    task_database.lookup_single_artifact(
-                        "debian@debian:environments/match:codename=bookworm"
-                    )
-                    return None
+        wr = self.create_work_request(
+            task_name="lookuptask",
+            task_data={},
+            status=WorkRequest.Statuses.ABORTED,
+        )
 
-            wr = self.create_work_request(
-                task_name="lookuptask",
-                task_data={},
-                status=WorkRequest.Statuses.ABORTED,
-            )
-
-            self.assertFalse(wr.can_retry())
-            msg = r"^Task dependencies cannot be satisfied$"
-            with self.assertRaisesRegex(CannotRetry, msg):
-                wr.retry()
-
-            # Create the looked up artifact
-            tarball, _ = self.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"architecture": "amd64", "codename": "bookworm"},
-            )
-            collection.manager.add_artifact(tarball, user=self.user)
-
-            self.assertTrue(wr.can_retry())
+        self.assertFalse(wr.can_retry())
+        msg = r"^Task dependencies cannot be satisfied$"
+        with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
+
+        # Create the looked up artifact
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={"architecture": "amd64", "codename": "bookworm"},
+        )
+        collection.manager.add_artifact(tarball, user=self.user)
+
+        self.assertTrue(wr.can_retry())
+        wr.retry()
 
     def test_retry_supersede(self) -> None:
         """Test behaviour of retry, superseding work requests."""
@@ -2874,37 +2873,37 @@ class WorkflowTemplateTests(TestCase):
             ],
         )
 
+    @preserve_task_registry()
     def test_validate_task_data(self) -> None:
         """Test orchestrator validation of task data."""
-        with preserve_task_registry():
 
-            class ValidatingWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Workflow used to test validation of template data."""
+        class ValidatingWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Workflow used to test validation of template data."""
 
-                @classmethod
-                def validate_template_data(cls, data: dict[str, Any]) -> None:
-                    """data-controlled validation."""
-                    if msg := data.get("error"):
-                        raise ValueError(msg)
+            @classmethod
+            def validate_template_data(cls, data: dict[str, Any]) -> None:
+                """data-controlled validation."""
+                if msg := data.get("error"):
+                    raise ValueError(msg)
 
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
 
-            wt = WorkflowTemplate.objects.create(
-                name="test",
-                workspace=default_workspace(),
-                task_name="validatingworkflow",
-                task_data={},
-            )
+        wt = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="validatingworkflow",
+            task_data={},
+        )
+        wt.full_clean()
+
+        wt.task_data = {"error": "example message"}
+        with self.assertRaises(ValidationError) as raised:
             wt.full_clean()
-
-            wt.task_data = {"error": "example message"}
-            with self.assertRaises(ValidationError) as raised:
-                wt.full_clean()
-            self.assertEqual(
-                raised.exception.message_dict,
-                {"task_data": ["example message"]},
-            )
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_data": ["example message"]},
+        )
