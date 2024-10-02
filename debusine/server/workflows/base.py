@@ -12,14 +12,23 @@ Base Workflow infrastructure.
 See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
+import logging
 from abc import ABCMeta, abstractmethod
 from typing import Any, TypeVar, TypedDict, cast
 
 from debusine.artifacts.models import ArtifactCategory, BareDataCategory
-from debusine.db.models import CollectionItem, User, WorkRequest, Workspace
+from debusine.db.models import (
+    CollectionItem,
+    TaskDatabase,
+    User,
+    WorkRequest,
+    Workspace,
+)
+from debusine.db.models.work_requests import InternalTaskError
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
@@ -28,6 +37,10 @@ from debusine.tasks.models import (
     LookupSingle,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
+
+logger = logging.getLogger(__name__)
+
 
 WD = TypeVar("WD", bound=BaseWorkflowData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
@@ -35,6 +48,15 @@ DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
+
+
+class WorkflowRunError(Exception):
+    """Running a workflow orchestrator or callback failed."""
+
+    def __init__(self, work_request: WorkRequest, message: str) -> None:
+        """Construct the exception."""
+        self.work_request = work_request
+        self.message = message
 
 
 class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
@@ -45,6 +67,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
 
     TASK_TYPE = TaskTypes.WORKFLOW
+
+    work_request: WorkRequest
+    workspace: Workspace
 
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
@@ -92,6 +117,30 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         # Do nothing by default
 
+    def ensure_dynamic_data(self, task_database: TaskDatabaseInterface) -> bool:
+        """Ensure that this workflow's dynamic task data has been computed."""
+        if self.work_request.dynamic_task_data is None:
+            try:
+                dynamic_task_data = self.compute_dynamic_data(task_database)
+            except Exception as exc:
+                self.logger.warning(  # noqa: G200
+                    "Workflow orchestrator failed to pre-process task data for "
+                    "WorkRequest %s. Task data: %s Error: %s",
+                    self.work_request.id,
+                    self.work_request.task_data,
+                    exc,
+                )
+                return False
+
+            if dynamic_task_data is not None:
+                self.work_request.dynamic_task_data = dynamic_task_data.dict()
+                self.work_request.save()
+                self.dynamic_data = self.dynamic_task_data_type(
+                    **self.work_request.dynamic_task_data
+                )
+
+        return True
+
     @abstractmethod
     def populate(self) -> None:
         """
@@ -109,8 +158,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         Perform an orchestration step.
 
-        Called with self.work_request when the workflow node becomes ready to
-        execute.
+        Called with the workflow callback work request (note that this is
+        not the same as `self.work_request`) when the workflow node becomes
+        ready to execute.
 
         Called with a WorkRequest of type internal/workflow to perform an
         orchestration step triggered by a workflow callback.
@@ -236,3 +286,81 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
+
+
+def orchestrate_workflow(work_request: WorkRequest) -> None:
+    """
+    Orchestrate a workflow in whatever way is appropriate.
+
+    For a workflow callback, run `callback` and mark the work request as
+    completed.  For a workflow, run `populate` and unblock workflow
+    children, but leave the workflow running until all its children have
+    finished.  For any other work request, raise an error.
+    """
+    try:
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
+                try:
+                    orchestrator = work_request.get_task()
+                except InternalTaskError as exc:
+                    raise WorkflowRunError(work_request, str(exc)) from exc
+                except TaskConfigError as exc:
+                    raise WorkflowRunError(
+                        work_request, f"failed to configure: {exc}"
+                    ) from exc
+                else:
+                    assert isinstance(orchestrator, Workflow)
+
+            case _:
+                raise WorkflowRunError(
+                    work_request, "does not have a workflow orchestrator"
+                )
+
+        if not orchestrator.ensure_dynamic_data(
+            TaskDatabase(orchestrator.work_request)
+        ):
+            raise WorkflowRunError(
+                work_request, "failed to compute dynamic data"
+            )
+
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "workflow"):
+                try:
+                    orchestrator.callback(work_request)
+                except Exception as exc:
+                    raise WorkflowRunError(
+                        work_request, f"orchestrator failed: {exc}"
+                    ) from exc
+
+                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+            case (TaskTypes.WORKFLOW, _):
+                try:
+                    orchestrator.populate()
+                except Exception as exc:
+                    raise WorkflowRunError(
+                        work_request, f"orchestrator failed: {exc}"
+                    ) from exc
+
+                orchestrator.work_request.unblock_workflow_children()
+
+                # The workflow is left running until all its children have
+                # finished.
+
+            case _:  # pragma: no cover
+                # Already checked above.
+                raise AssertionError(
+                    f"Unexpected work request: "
+                    f"{work_request.task_type}/{work_request.task_name}"
+                )
+
+    except WorkflowRunError as exc:
+        logger.warning(
+            "Error running work request %s/%s (%s): %s",
+            exc.work_request.task_type,
+            exc.work_request.task_name,
+            exc.work_request.id,
+            exc.message,
+        )
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        raise

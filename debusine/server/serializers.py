@@ -30,13 +30,13 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     File,
+    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
     default_workspace,
 )
 from debusine.server.collections.lookup import LookupResult
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import EventReactions, WorkerType

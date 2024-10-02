@@ -16,8 +16,8 @@ from django.test import TestCase
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.tasks.models import TaskTypes
 
 
@@ -100,7 +100,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             template=template, data={}, created_by=self.get_test_user()
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         children = list(wr.children.order_by("id"))
         self.assertEqual(len(children), 3)
@@ -259,7 +260,8 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         wr = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
         collection = self.create_collection(

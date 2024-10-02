@@ -1466,8 +1466,8 @@ class WorkRequestTests(TestCase):
 
         with (
             mock.patch(
-                "debusine.server.scheduler.populate_workflow"
-            ) as populate_workflow,
+                "debusine.server.workflows.base.orchestrate_workflow"
+            ) as orchestrate_workflow,
             mock.patch(
                 "debusine.db.models.work_requests.WorkRequest"
                 ".maybe_finish_workflow"
@@ -1475,7 +1475,7 @@ class WorkRequestTests(TestCase):
         ):
             self.workflow.retry()
 
-        populate_workflow.assert_called_with(self.workflow)
+        orchestrate_workflow.assert_called_with(self.workflow)
         maybe_finish_workflow.assert_called()
 
     def test_retry_workflow_child_fails(self) -> None:
@@ -1788,17 +1788,37 @@ class WorkRequestTests(TestCase):
                 task = wr.get_task()
                 self.assertIsInstance(task, expected_class)
 
-        with self.subTest(task_type=TaskTypes.INTERNAL):
-            wr = WorkRequest(
-                workspace=workspace,
-                task_type=TaskTypes.INTERNAL,
-                task_name="workflow",
-                task_data={},
-            )
-            with self.assertRaisesRegex(
-                InternalTaskError, "Internal tasks cannot be instantiated"
-            ):
-                wr.get_task()
+    def test_get_task_internal_workflow_callback(self) -> None:
+        """A workflow callback is instantiated as its workflow."""
+        parent = self.create_workflow(task_name="noop")
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+        task = wr.get_task()
+        self.assertIsInstance(task, NoopWorkflow)
+
+    def test_get_task_internal_workflow_callback_outside_workflow(self) -> None:
+        """A workflow callback outside a workflow cannot be instantiated."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.INTERNAL, task_name="workflow"
+        )
+        with self.assertRaisesRegex(
+            InternalTaskError,
+            "Workflow callback is not contained in a workflow",
+        ):
+            wr.get_task()
+
+    def test_get_task_internal_not_workflow_callback(self) -> None:
+        """A non-workflow-callback internal task cannot be instantiated."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+        )
+        with self.assertRaisesRegex(
+            InternalTaskError,
+            "Internal tasks other than workflow callbacks cannot be "
+            "instantiated",
+        ):
+            wr.get_task()
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""

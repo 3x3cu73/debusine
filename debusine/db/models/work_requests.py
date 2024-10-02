@@ -53,9 +53,12 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithData,
     EventReaction,
     EventReactions,
+    LookupMultiple,
+    LookupSingle,
     NotificationDataEmail,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -744,8 +747,6 @@ class WorkRequest(models.Model):
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
-        from debusine.server.scheduler import TaskDatabase
-
         try:
             task = self.get_task()
         except TaskConfigError:
@@ -803,7 +804,7 @@ class WorkRequest(models.Model):
 
     def _retry_workflow(self) -> Self:
         """Retry logic for workflows."""
-        from debusine.server.scheduler import populate_workflow
+        from debusine.server.workflows.base import orchestrate_workflow
 
         # Set the workflow back to running, so that further actions execute in
         # a running workflow
@@ -811,8 +812,10 @@ class WorkRequest(models.Model):
         self.mark_running()
 
         try:
+            # TODO: workflow orchestrators may be slow; this should move to
+            # a Celery task
             # Give the workflow a chance to update its graph
-            populate_workflow(self)
+            orchestrate_workflow(self)
 
             # Retry failed child work requests
             for child in (
@@ -981,33 +984,45 @@ class WorkRequest(models.Model):
         """
         Instantiate the Task for this work request.
 
-        :raise InternalTaskError: if the work request is for an internal task
+        :raise InternalTaskError: if the work request is for an internal
+          task other than a workflow callback
         """
-        match self.task_type:
+        # Import here to prevent circular imports
+        from debusine.server.workflows import Workflow
+
+        match (self.task_type, self.task_name):
             case (
-                TaskTypes.WORKER
-                | TaskTypes.SERVER
-                | TaskTypes.SIGNING
-                | TaskTypes.WAIT
+                (TaskTypes.WORKER, _)
+                | (TaskTypes.SERVER, _)
+                | (TaskTypes.SIGNING, _)
+                | (TaskTypes.WAIT, _)
             ):
                 task_cls = BaseTask.class_from_name(
-                    self.task_type, self.task_name
+                    TaskTypes(self.task_type), self.task_name
                 )
                 return task_cls(
                     task_data=self.task_data,
                     dynamic_task_data=self.dynamic_task_data,
                 )
-            case TaskTypes.WORKFLOW:
-                # Import here to prevent circular imports
-                from debusine.server.workflows import Workflow
-
+            case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
                 return workflow_cls(self)
-            case TaskTypes.INTERNAL:
-                raise InternalTaskError("Internal tasks cannot be instantiated")
-            case _ as unreachable:
+            case (TaskTypes.INTERNAL, "workflow"):
+                if (workflow := self.parent) is None:
+                    raise InternalTaskError(
+                        "Workflow callback is not contained in a workflow"
+                    )
+                assert workflow.task_type == TaskTypes.WORKFLOW
+                workflow_cls = Workflow.from_name(workflow.task_name)
+                return workflow_cls(workflow)
+            case (TaskTypes.INTERNAL, _):
+                raise InternalTaskError(
+                    "Internal tasks other than workflow callbacks cannot be "
+                    "instantiated"
+                )
+            case _ as unreachable:  # noqa: F841
                 raise NotImplementedError(
-                    f"task type {unreachable} not yet supported"
+                    f"task type {self.task_type} not yet supported"
                 )
 
     def mark_running(self) -> bool:
@@ -1595,6 +1610,71 @@ class WorkRequest(models.Model):
             # be able to render some kind of label for them.
             return self.workflow_display_name
         return task.get_label()
+
+
+class TaskDatabase(TaskDatabaseInterface):
+    """Implementation of database interaction in worker tasks."""
+
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Construct a :py:class:`TaskDatabase`."""
+        self.work_request = work_request
+
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single artifact using :ref:`lookup-single`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.ARTIFACT,
+        ).artifact.id
+
+    def lookup_multiple_artifacts(
+        self,
+        lookup: LookupMultiple,
+        default_category: CollectionCategory | None = None,
+    ) -> list[int]:
+        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_multiple
+
+        return [
+            result.artifact.id
+            for result in lookup_multiple(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
+                default_category=default_category,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=CollectionItem.Types.ARTIFACT,
+            )
+        ]
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int:
+        """Look up a single collection using :ref:`lookup-single`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_single
+
+        return lookup_single(
+            lookup=lookup,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=default_category,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=CollectionItem.Types.COLLECTION,
+        ).collection.id
 
 
 class NotificationChannel(models.Model):
