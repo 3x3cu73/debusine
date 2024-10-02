@@ -825,9 +825,25 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         finally:
             thread.stop_transaction()
 
-    @mock.patch("debusine.server.scheduler.run_server_task.apply_async")
+    def assert_dispatches_celery_task(
+        self,
+        mock_apply_async: mock.MagicMock,
+        work_request: WorkRequest,
+        task_id_prefix: str,
+    ) -> None:
+        """Assert that a work request is dispatched to a Celery task."""
+        mock_apply_async.assert_called_once()
+        self.assertEqual(
+            mock_apply_async.call_args.kwargs["args"], (work_request.id,)
+        )
+        self.assertRegex(
+            mock_apply_async.call_args.kwargs["task_id"],
+            fr"^{task_id_prefix}_{work_request.id}_"
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        )
+
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    def test_server_task(self, mock_apply_async):
+    def test_server_task(self) -> None:
         """schedule_for_worker() dispatches server tasks to Celery."""
         worker = Worker.objects.get_or_create_celery()
         worker.dynamic_metadata = {
@@ -838,17 +854,14 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             task_type=TaskTypes.SERVER, task_name="servernoop"
         )
 
-        result = schedule_for_worker(worker)
+        with mock.patch(
+            "debusine.server.scheduler.run_server_task.apply_async"
+        ) as mock_apply_async:
+            result = schedule_for_worker(worker)
 
         self.assertEqual(work_request, result)
-        mock_apply_async.assert_called_once()
-        self.assertEqual(
-            mock_apply_async.call_args.kwargs["args"], (work_request.id,)
-        )
-        self.assertRegex(
-            mock_apply_async.call_args.kwargs["task_id"],
-            fr"^servernoop_{work_request.id}_"
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        self.assert_dispatches_celery_task(
+            mock_apply_async, work_request, "servernoop"
         )
 
     def test_workflow_callbacks(self) -> None:
@@ -863,16 +876,12 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         wr.save()
 
         with mock.patch(
-            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+            "debusine.server.scheduler.run_workflow_task.apply_async"
         ) as mock_apply_async:
             self.assertEqual(schedule(), [wr])
 
-        mock_apply_async.assert_called_once()
-        self.assertEqual(mock_apply_async.call_args.kwargs["args"], (wr.id,))
-        self.assertRegex(
-            mock_apply_async.call_args.kwargs["task_id"],
-            fr"^internal_workflow_{wr.id}_"
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        self.assert_dispatches_celery_task(
+            mock_apply_async, wr, "internal_workflow"
         )
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
@@ -883,16 +892,12 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         wr = self.playground.create_workflow(task_name="noop")
 
         with mock.patch(
-            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+            "debusine.server.scheduler.run_workflow_task.apply_async"
         ) as mock_apply_async:
             self.assertEqual(schedule(), [wr])
 
-        mock_apply_async.assert_called_once()
-        self.assertEqual(mock_apply_async.call_args.kwargs["args"], (wr.id,))
-        self.assertRegex(
-            mock_apply_async.call_args.kwargs["task_id"],
-            fr"^workflow_noop_{wr.id}_"
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        self.assert_dispatches_celery_task(
+            mock_apply_async, wr, "workflow_noop"
         )
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
@@ -903,18 +908,12 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         sub_wr = self.playground.create_workflow(parent=root_wr)
 
         with mock.patch(
-            "debusine.server.workflows.celery.run_workflow_task.apply_async"
+            "debusine.server.scheduler.run_workflow_task.apply_async"
         ) as mock_apply_async:
             schedule()
 
-        mock_apply_async.assert_called_once()
-        self.assertEqual(
-            mock_apply_async.call_args.kwargs["args"], (root_wr.id,)
-        )
-        self.assertRegex(
-            mock_apply_async.call_args.kwargs["task_id"],
-            fr"^workflow_noop_{root_wr.id}_"
-            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        self.assert_dispatches_celery_task(
+            mock_apply_async, root_wr, "workflow_noop"
         )
 
         # Only the root workflow's work request is marked as running.

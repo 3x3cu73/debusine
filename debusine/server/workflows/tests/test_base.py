@@ -129,21 +129,19 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.create_work_request(
             task_type=TaskTypes.INTERNAL, task_name="workflow"
         )
+        expected_message = "not contained in a workflow"
 
         with (
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
-        expected_message = "not contained in a workflow"
-        self.assertIn(
-            f"Error running work request Internal/workflow ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.args, (wr, expected_message))
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -157,25 +155,23 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        expected_message = "failed to configure: 1 validation error"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.callback"
             ) as mock_noop_callback,
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_callback.assert_not_called()
-        expected_message = "failed to configure: 1 validation error"
-        self.assertIn(
-            f"Error running work request Internal/workflow ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(len(raised.exception.args), 2)
         self.assertEqual(raised.exception.args[0], wr)
         self.assertTrue(raised.exception.args[1].startswith(expected_message))
@@ -228,26 +224,24 @@ class OrchestrateWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        expected_message = "orchestrator failed: Boom"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.callback",
                 side_effect=ValueError("Boom"),
             ) as mock_noop_callback,
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request Internal/workflow ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_callback.assert_called_once_with(wr)
-        expected_message = "orchestrator failed: Boom"
-        self.assertIn(
-            f"Error running work request Internal/workflow ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.args, (wr, expected_message))
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -312,25 +306,23 @@ class OrchestrateWorkflowTests(TestCase):
         wr.task_data = {"nonsense": ""}
         wr.save()
         wr.mark_running()
+        expected_message = "failed to configure: 1 validation error"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate"
             ) as mock_noop_populate,
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_populate.assert_not_called()
-        expected_message = "failed to configure: 1 validation error"
-        self.assertIn(
-            f"Error running work request Workflow/noop ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(len(raised.exception.args), 2)
         self.assertEqual(raised.exception.args[0], wr)
         self.assertTrue(raised.exception.args[1].startswith(expected_message))
@@ -379,26 +371,24 @@ class OrchestrateWorkflowTests(TestCase):
         """A workflow that fails is logged."""
         wr = self.create_workflow(task_name="noop")
         wr.mark_running()
+        expected_message = "orchestrator failed: Boom"
 
         with (
             mock.patch(
                 "debusine.server.workflows.noop.NoopWorkflow.populate",
                 side_effect=ValueError("Boom"),
             ) as mock_noop_populate,
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request Workflow/noop ({wr.id}): "
+                f"{expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
         mock_noop_populate.assert_called_once_with()
-        expected_message = "orchestrator failed: Boom"
-        self.assertIn(
-            f"Error running work request Workflow/noop ({wr.id}): "
-            f"{expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.args, (wr, expected_message))
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
@@ -431,21 +421,19 @@ class OrchestrateWorkflowTests(TestCase):
     def test_wrong_task_type(self) -> None:
         """Attempts to orchestrate non-workflows are logged."""
         wr = self.create_work_request()
+        expected_message = "does not have a workflow orchestrator"
 
         with (
-            self.assertLogs(
-                "debusine.server.workflows.base", level=logging.WARNING
-            ) as log,
+            self.assertLogsContains(
+                f"Error running work request {wr.task_type}/{wr.task_name} "
+                f"({wr.id}): {expected_message}",
+                logger="debusine.server.workflows.base",
+                level=logging.WARNING,
+            ),
             self.assertRaises(WorkflowRunError) as raised,
         ):
             orchestrate_workflow(wr)
 
-        expected_message = "does not have a workflow orchestrator"
-        self.assertIn(
-            f"Error running work request {wr.task_type}/{wr.task_name} "
-            f"({wr.id}): {expected_message}",
-            "\n".join(log.output),
-        )
         self.assertEqual(raised.exception.args, (wr, expected_message))
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
