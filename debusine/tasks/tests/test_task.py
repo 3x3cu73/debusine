@@ -170,6 +170,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
 
+    @preserve_task_registry()
     def test_prefix_with_task_name(self) -> None:
         """task.prefix_with_task_name does what it says."""
         self.assertEqual(
@@ -179,75 +180,74 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         # Cannot import ServerNoop or NoopWorkflow because sometimes these
         # tests are run without the django test runner
-        with preserve_task_registry():
 
-            class TestServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
-                TASK_TYPE = TaskTypes.SERVER
+        class TestServer(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+            TASK_TYPE = TaskTypes.SERVER
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
-                    raise NotImplementedError()
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
 
-            self.assertEqual(
-                TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
-            )
+        self.assertEqual(
+            TestServer.prefix_with_task_name("foo"), "server:testserver:foo"
+        )
 
-            class TestInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
-                TASK_TYPE = TaskTypes.INTERNAL
+        class TestInternal(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+            TASK_TYPE = TaskTypes.INTERNAL
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
-                    raise NotImplementedError()
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
 
-            self.assertEqual(
-                TestInternal.prefix_with_task_name("foo"),
-                "internal:testinternal:foo",
-            )
+        self.assertEqual(
+            TestInternal.prefix_with_task_name("foo"),
+            "internal:testinternal:foo",
+        )
 
-            class TestWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
-                TASK_TYPE = TaskTypes.WORKFLOW
+        class TestWorkflow(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+            TASK_TYPE = TaskTypes.WORKFLOW
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
-                    raise NotImplementedError()
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
 
-            self.assertEqual(
-                TestWorkflow.prefix_with_task_name("foo"),
-                "workflow:testworkflow:foo",
-            )
+        self.assertEqual(
+            TestWorkflow.prefix_with_task_name("foo"),
+            "workflow:testworkflow:foo",
+        )
 
-            class TestSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
-                TASK_TYPE = TaskTypes.SIGNING
+        class TestSigning(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+            TASK_TYPE = TaskTypes.SIGNING
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
-                    raise NotImplementedError()
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
 
-            self.assertEqual(
-                TestSigning.prefix_with_task_name("foo"),
-                "signing:testsigning:foo",
-            )
+        self.assertEqual(
+            TestSigning.prefix_with_task_name("foo"),
+            "signing:testsigning:foo",
+        )
 
-            class TestWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
-                TASK_TYPE = TaskTypes.WAIT
+        class TestWait(BaseTask[BaseTaskData, BaseDynamicTaskData]):
+            TASK_TYPE = TaskTypes.WAIT
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
-                    raise NotImplementedError()
+            def _upload_work_request_debug_logs(self):
+                raise NotImplementedError()
 
-            self.assertEqual(
-                TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
-            )
+        self.assertEqual(
+            TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
+        )
 
     def test_configure_sets_data_attribute(self):
         """task.data is set with configure."""
@@ -342,6 +342,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         ):
             BaseTask.class_from_name(TaskTypes.WORKER, 'non-existing-class')
 
+    @preserve_task_registry()
     def test_class_for_name_no_duplicates(self) -> None:
         """
         BaseTask.__init_subclass__ raises AssertionError for duplicated names.
@@ -349,77 +350,67 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         BaseTask.__init_subclass__ uses the class name in lowercase: it can
         cause unexpected duplicated names. Check that are detected.
         """
-        with preserve_task_registry():
-            msg = "Two Tasks with the same name: 'somesubclassname'"
-            with self.assertRaisesRegex(AssertionError, msg):
+        msg = "Two Tasks with the same name: 'somesubclassname'"
+        with self.assertRaisesRegex(AssertionError, msg):
 
-                class Somesubclassname(
-                    TestTaskMixin,
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-                ):
-                    def run(
-                        self, execute_directory: Path  # noqa: U100
-                    ) -> bool:
-                        raise NotImplementedError()
+            class Somesubclassname(
+                TestTaskMixin,
+                BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            ):
+                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                    raise NotImplementedError()
 
-                class SomeSubclassName(
-                    TestTaskMixin,
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-                ):
-                    def run(
-                        self, execute_directory: Path  # noqa: U100
-                    ) -> bool:
-                        raise NotImplementedError()
+            class SomeSubclassName(
+                TestTaskMixin,
+                BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            ):
+                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                    raise NotImplementedError()
 
+    @preserve_task_registry()
     def test_conflict_names_server_worker(self) -> None:
         """Server and Worker tasks namespaces are shared."""
-        with preserve_task_registry():
-            msg = "'somesubclassname' already registered as a Server task"
-            with self.assertRaisesRegex(AssertionError, msg):
+        msg = "'somesubclassname' already registered as a Server task"
+        with self.assertRaisesRegex(AssertionError, msg):
 
-                class Somesubclassname(
-                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
-                ):
-                    TASK_TYPE = TaskTypes.SERVER
+            class Somesubclassname(
+                TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
+            ):
+                TASK_TYPE = TaskTypes.SERVER
 
-                    def _execute(self) -> bool:
-                        raise NotImplementedError()
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
 
-                    def _upload_work_request_debug_logs(self):
-                        raise NotImplementedError()
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
 
-                class SomeSubclassName(
-                    TestTaskMixin,
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-                ):
-                    def run(
-                        self, execute_directory: Path  # noqa: U100
-                    ) -> bool:
-                        raise NotImplementedError()
+            class SomeSubclassName(
+                TestTaskMixin,
+                BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            ):
+                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                    raise NotImplementedError()
 
-        with preserve_task_registry():
-            msg = "'somesubclassname1' already registered as a Worker task"
-            with self.assertRaisesRegex(AssertionError, msg):
+        msg = "'somesubclassname1' already registered as a Worker task"
+        with self.assertRaisesRegex(AssertionError, msg):
 
-                class SomeSubclassName1(
-                    TestTaskMixin,
-                    BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
-                ):
-                    def run(
-                        self, execute_directory: Path  # noqa: U100
-                    ) -> bool:
-                        raise NotImplementedError()
+            class SomeSubclassName1(
+                TestTaskMixin,
+                BaseExternalTask[BaseTaskData, BaseDynamicTaskData],
+            ):
+                def run(self, execute_directory: Path) -> bool:  # noqa: U100
+                    raise NotImplementedError()
 
-                class Somesubclassname1(
-                    TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
-                ):
-                    TASK_TYPE = TaskTypes.SERVER
+            class Somesubclassname1(
+                TestTaskMixin, BaseTask[BaseTaskData, BaseDynamicTaskData]
+            ):
+                TASK_TYPE = TaskTypes.SERVER
 
-                    def _execute(self) -> bool:
-                        raise NotImplementedError()
+                def _execute(self) -> bool:
+                    raise NotImplementedError()
 
-                    def _upload_work_request_debug_logs(self):
-                        raise NotImplementedError()
+                def _upload_work_request_debug_logs(self):
+                    raise NotImplementedError()
 
     def test_init_subclass_no_register_abstract_class(self):
         """BaseTask.__init_subclass__ does not register abstract classes."""

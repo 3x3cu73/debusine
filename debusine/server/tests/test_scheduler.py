@@ -407,36 +407,36 @@ class SchedulerTests(HelperMixin, TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.BLOCKED)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
+    @preserve_task_registry()
     def test_wait_other_task(self) -> None:
         """schedule() leaves non-Delay Wait tasks running."""
-        with preserve_task_registry():
 
-            class WaitNoop(
-                TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
-            ):
-                TASK_VERSION = 1
+        class WaitNoop(
+            TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+        ):
+            TASK_VERSION = 1
 
-                def _execute(self) -> bool:
-                    raise NotImplementedError()
+            def _execute(self) -> bool:
+                raise NotImplementedError()
 
-            user = self.playground.get_default_user()
-            parent = self.create_work_request(
-                mark_running=True,
-                created_by=user,
-                task_type=TaskTypes.WORKFLOW,
-                task_name="test",
-            )
-            work_request = parent.create_child(
-                task_name="waitnoop",
-                status=WorkRequest.Statuses.PENDING,
-                task_type=TaskTypes.WAIT,
-            )
+        user = self.playground.get_default_user()
+        parent = self.create_work_request(
+            mark_running=True,
+            created_by=user,
+            task_type=TaskTypes.WORKFLOW,
+            task_name="test",
+        )
+        work_request = parent.create_child(
+            task_name="waitnoop",
+            status=WorkRequest.Statuses.PENDING,
+            task_type=TaskTypes.WAIT,
+        )
 
-            result = schedule()
+        result = schedule()
 
-            self.assertEqual(result, [work_request])
-            work_request.refresh_from_db()
-            self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(result, [work_request])
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
 
 class ScheduleForWorkerTests(HelperMixin, TestCase):
