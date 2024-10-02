@@ -22,6 +22,7 @@ from debusine.db.models import (
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
+from debusine.worker.system_information import host_architecture
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -46,10 +47,12 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
         self.work_request = work_request
         self.workspace = work_request.workspace
 
-        # BaseTask attributes; less useful for server tasks since we have
-        # the model instances, but we set them anyway for compatibility.
+        # BaseTask attributes; work_request_id and workspace_name are less
+        # useful for server tasks since we have the model instances, but we
+        # set them anyway for compatibility.
         self.work_request_id = work_request.id
         self.workspace_name = work_request.workspace.name
+        self.worker_host_architecture = host_architecture()
 
     def _upload_work_request_debug_logs(self):
         """

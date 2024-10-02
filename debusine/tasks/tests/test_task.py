@@ -321,6 +321,25 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         # Assert that metadata contains data
         self.assertNotEqual(metadata, {})
 
+    def test_host_architecture_from_task(self) -> None:
+        """host_architecture() passes through a value from task data if set."""
+        self.task2.data.host_architecture = "i386"
+
+        self.assertEqual(self.task2.host_architecture(), "i386")
+
+    def test_host_architecture_from_task_and_worker(self) -> None:
+        """host_architecture() prefers information from the task."""
+        self.task2.data.host_architecture = "i386"
+        self.task2.worker_host_architecture = "amd64"
+
+        self.assertEqual(self.task2.host_architecture(), "i386")
+
+    def test_host_architecture_from_worker(self) -> None:
+        """host_architecture() falls back to a value from the worker."""
+        self.task2.worker_host_architecture = "amd64"
+
+        self.assertEqual(self.task2.host_architecture(), "amd64")
+
     def test_class_for_name_invalid_type(self):
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
@@ -1776,6 +1795,30 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(
             task.get_environment(task_db, task.data.environment), 2
+        )
+
+    def test_get_environment_with_architecture_from_worker(self):
+        """`get_environment` falls back to the worker's host architecture."""
+        task = TestBaseTaskWithExecutorAndArchitecture(
+            {
+                "backend": BackendType.UNSHARE,
+                "environment": "debian/match:codename=bookworm",
+            }
+        )
+        task.worker_host_architecture = "amd64"
+        self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=image:backend=unshare",
+                    None,
+                ): 3
+            }
+        )
+
+        self.assertEqual(
+            task.get_environment(task_db, task.data.environment), 3
         )
 
     def test_get_environment_with_architecture_missing(self):

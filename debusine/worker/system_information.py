@@ -9,6 +9,7 @@
 
 """Functions to get system information."""
 import subprocess
+from functools import cache
 from typing import Any
 
 import psutil
@@ -26,6 +27,7 @@ def cpu_count() -> int:
     return psutil.cpu_count()
 
 
+@cache
 def host_architecture() -> str | None:
     """Return the architecture of the system or None if dpkg not available."""
     try:
