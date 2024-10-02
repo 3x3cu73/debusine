@@ -35,7 +35,6 @@ class DebusinePromise(pydantic.BaseModel):
     promise_work_request_id: int
     promise_workflow_id: int
     promise_category: str
-    promise_name: str
 
     class Config:
         """Allow extra fields."""

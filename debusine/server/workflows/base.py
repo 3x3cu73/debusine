@@ -208,22 +208,23 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         # work_request is part of a workflow
         assert work_request.parent is not None
 
-        event_reactions = work_request.event_reactions
-
-        event_reactions.on_creation.append(
-            ActionUpdateCollectionWithData(
-                collection="internal@collections",
-                name_template=name,
-                category=BareDataCategory.PROMISE,
-                data={
-                    "promise_work_request_id": work_request.id,
-                    "promise_workflow_id": work_request.parent.id,
-                    "promise_category": category,
-                    "promise_name": name,
-                    **(data or {}),
-                },
-            )
+        work_request.process_update_collection_with_data(
+            [
+                ActionUpdateCollectionWithData(
+                    collection="internal@collections",
+                    name_template=name,
+                    category=BareDataCategory.PROMISE,
+                    data={
+                        "promise_work_request_id": work_request.id,
+                        "promise_workflow_id": work_request.parent.id,
+                        "promise_category": category,
+                        **(data or {}),
+                    },
+                )
+            ]
         )
+
+        event_reactions = work_request.event_reactions
 
         artifact_filters = artifact_filters or {}
 

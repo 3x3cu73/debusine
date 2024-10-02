@@ -83,10 +83,6 @@ they use for the expected artifact.
     request that created this promise
   * ``promise_category`` (string, required): the category of the artifact
     that is expected to be provided
-  * ``promise_name`` (string, required): the name of this item in the
-    workflow's internal collection (duplicated here in order to allow
-    reconstructing lookups that will result in either this promise or this
-    promised artifact once it exists)
 
 Other data items should match the per-item data structure used when adding
 the promised artifact to the workflow's internal collection, which is

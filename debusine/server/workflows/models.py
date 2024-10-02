@@ -19,12 +19,17 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.tasks.models import (
+    AutopkgtestFailOn,
+    AutopkgtestNeedsInternet,
+    AutopkgtestTimeout,
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
     SbuildInput,
+    empty_lookup_multiple,
 )
 
 
@@ -133,3 +138,38 @@ class UpdateEnvironmentsWorkflowData(BaseWorkflowData):
     targets: list[UpdateEnvironmentsWorkflowTarget] = pydantic.Field(
         min_items=1
     )
+
+
+class AutopkgtestWorkflowData(BaseWorkflowData):
+    """`autopkgtest` workflow data."""
+
+    prefix: str = ""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = pydantic.Field(default_factory=list)
+
+    include_tests: list[str] = pydantic.Field(default_factory=list)
+    exclude_tests: list[str] = pydantic.Field(default_factory=list)
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+    extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
+    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
+    fail_on: AutopkgtestFailOn = pydantic.Field(
+        default_factory=AutopkgtestFailOn
+    )
+    timeout: AutopkgtestTimeout | None
+
+
+class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `autopkgtest` workflow."""
+
+    source_artifact_id: int
+    binary_artifacts_ids: list[int]
+    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)

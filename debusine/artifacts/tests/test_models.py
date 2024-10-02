@@ -446,13 +446,11 @@ class DebusinePromiseTests(TestCase):
             promise_work_request_id=1,
             promise_workflow_id=100,
             promise_category="debian:binary-package",
-            promise_name="artifact1",
         )
 
         self.assertEqual(data.promise_work_request_id, 1)
         self.assertEqual(data.promise_workflow_id, 100)
         self.assertEqual(data.promise_category, "debian:binary-package")
-        self.assertEqual(data.promise_name, "artifact1")
 
     def test_extra_fields_allowed(self) -> None:
         """Test that extra fields are allowed in the model."""
@@ -460,7 +458,6 @@ class DebusinePromiseTests(TestCase):
             promise_work_request_id=1,
             promise_workflow_id=100,
             promise_category="debian:binary-package",
-            promise_name="artifact1",
             extra_field="extra_value",  # type: ignore
         )
 
@@ -476,7 +473,6 @@ class DebusinePromiseTests(TestCase):
                 promise_work_request_id=1,
                 promise_workflow_id=100,
                 promise_category="debian:binary-package",
-                promise_name="artifact1",
                 promise_extra="not_allowed",  # type: ignore
             )
 
