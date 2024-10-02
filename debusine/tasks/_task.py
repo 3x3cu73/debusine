@@ -850,6 +850,9 @@ def get_environment(
         lookup_type, filters = parsed
         assert lookup_type == "match"
 
+        # TODO: If filters already have values for architecture/format, then
+        # check their consistency.
+
         if architecture is not None:
             filters.setdefault("architecture", architecture)
 
