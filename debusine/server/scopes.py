@@ -83,9 +83,11 @@ class ScopeMiddleware:
 
         if mo := scope_prefix_re.match(request.path_info):
             if mo.group(1) == "api":
-                # /api/ gets special treatment
-                # TODO: look for header name
-                scope_name = settings.DEBUSINE_DEFAULT_SCOPE
+                # /api/ gets special treatment, as scope can also be specified
+                # in a header
+                scope_name = request.META.get("HTTP_X_DEBUSINE_SCOPE")
+                if scope_name is None:
+                    scope_name = settings.DEBUSINE_DEFAULT_SCOPE
             elif is_valid_scope_name(mo.group(1)):
                 scope_name = mo.group(1)
 

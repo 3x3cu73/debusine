@@ -11,7 +11,7 @@
 
 import unittest
 from collections.abc import Callable
-from typing import ClassVar, cast
+from typing import Any, ClassVar, cast
 
 import django.http
 from django.conf import settings
@@ -79,9 +79,11 @@ class ScopeMiddlewareTests(TestCase):
             )
         )
 
-    def request_for_path(self, path_info: str) -> django.http.HttpRequest:
+    def request_for_path(
+        self, path_info: str, **kwargs: Any
+    ) -> django.http.HttpRequest:
         """Configure a request for path_info with the middleware."""
-        request = RequestFactory().get(path_info)
+        request = RequestFactory().get(path_info, **kwargs)
         self.get_middleware()(request)
         return request
 
@@ -112,6 +114,18 @@ class ScopeMiddlewareTests(TestCase):
                 getattr(request, "urlconf"), "debusine.project.urls"
             )
             self.assertEqual(context.scope, self.playground.default_scope)
+
+    def test_request_setup_api_scope_in_header(self) -> None:
+        """Test request setup for API calls with scope in header."""
+        with context.local():
+            # TODO: use headers={"X-Debusine-Scope": "scope"} from Django 4.2+
+            request = self.request_for_path(
+                "/api", HTTP_X_DEBUSINE_SCOPE="scope"
+            )
+            self.assertEqual(
+                getattr(request, "urlconf"), "debusine.server._urlconfs.scope"
+            )
+            self.assertEqual(context.scope, self.scope)
 
     def test_request_setup_scope(self) -> None:
         """Test request setup with a valid scope."""
