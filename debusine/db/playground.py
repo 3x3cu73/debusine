@@ -15,6 +15,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
@@ -47,7 +48,6 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.scopes import FALLBACK_SCOPE_NAME
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -112,7 +112,7 @@ class Playground(ArtifactPlayground):
         # named default scope for tests, to catch code possibly depending on
         # the fallback scope introduced by the migration
         # return self.get_or_create_scope(name="tests")
-        return self.get_or_create_scope(name=FALLBACK_SCOPE_NAME)
+        return self.get_or_create_scope(name=settings.DEBUSINE_DEFAULT_SCOPE)
 
     def get_default_workspace(self) -> Workspace:
         """Get the default workspace used by create methods."""
