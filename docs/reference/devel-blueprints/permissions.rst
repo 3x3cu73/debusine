@@ -1,3 +1,5 @@
+.. _permission-management-blueprint:
+
 =====================
 Permission management
 =====================
