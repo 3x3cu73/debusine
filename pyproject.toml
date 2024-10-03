@@ -212,7 +212,7 @@ disable = "too-many-instance-attributes,too-many-locals,too-many-public-methods,
 
 [tool.djlint]
 profile="django"
-custom_blocks="sidebar_action,sidebar_entry"
+custom_blocks="withscope"
 # H006: Img tag should have height and width attributes
 # H021: Inline styles should be avoided
 # H023: Do not use entity references

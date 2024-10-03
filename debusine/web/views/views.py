@@ -16,7 +16,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
-from debusine.db.models import Token, WorkRequest, Workspace
+from debusine.db.models import Scope, Token, WorkRequest, Workspace
 from debusine.server.signon.views import SignonLogoutMixin
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
@@ -53,6 +53,8 @@ class HomepageView(TemplateView):
                 public=True
             ).order_by("name")
             context["work_request_list"] = None
+
+        context["scopes"] = Scope.objects.all()
 
         return context
 
