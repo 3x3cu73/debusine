@@ -34,7 +34,8 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.generic import RedirectView
 
 # from django.conf import settings
 
@@ -57,6 +58,15 @@ def make_urlpatterns(scope: str) -> list[Any]:
         path(
             'api-auth/',
             include('rest_framework.urls', namespace='rest_framework'),
+        ),
+        re_path(
+            r"^(?P<path>(?:accounts|work-request|workers|workspace|"
+            r"artifact|user|task-status)/.+)",
+            RedirectView.as_view(
+                url=f"/{settings.DEBUSINE_DEFAULT_SCOPE}/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
         ),
     ]
 
