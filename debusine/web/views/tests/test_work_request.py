@@ -451,10 +451,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
-        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        def wr_url(pk: int) -> str:
+            return reverse("work-requests:detail", kwargs={"pk": pk})
+
+        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
+        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
         grandchild_links = [
-            f'<a href="/work-request/{grandchild.id}/">'
+            f'<a href="{wr_url(grandchild.id)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
@@ -538,10 +541,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
-        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        def wr_url(pk: int) -> str:
+            return reverse("work-requests:detail", kwargs={"pk": pk})
+
+        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
+        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
         grandchild_links = [
-            f'<a href="/work-request/{grandchild.id}/">'
+            f'<a href="{wr_url(grandchild.id)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]

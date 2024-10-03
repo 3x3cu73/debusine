@@ -751,7 +751,7 @@ class ArtifactTests(TestCase):
             ArtifactSerializerResponse,
             "_build_absolute_download_url",
             autospec=True,
-            return_value=f"http://{hostname}/artifact/{artifact.id}/download/",
+            return_value=f"http://{hostname}{path}",
         ):
             unused_request = MagicMock()
             serialized = ArtifactSerializerResponse.from_artifact(
