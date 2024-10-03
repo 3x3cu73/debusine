@@ -70,7 +70,11 @@ from debusine.tasks.executors import analyze_worker_all_executors
 from debusine.tasks.models import TaskTypes
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient
-from debusine.worker.system_information import WorkerType, system_metadata
+from debusine.worker.system_information import (
+    WorkerType,
+    host_architecture,
+    system_metadata,
+)
 
 
 class Worker:
@@ -535,6 +539,7 @@ class Worker:
         )
         self._task_running.work_request_id = work_request.id
         self._task_running.workspace_name = work_request.workspace
+        self._task_running.worker_host_architecture = host_architecture()
 
         self._task_name = self._task_running.name
 

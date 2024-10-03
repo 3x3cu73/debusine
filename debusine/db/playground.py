@@ -683,9 +683,11 @@ class Playground(ArtifactPlayground):
                 workspace=workspace or self.get_default_workspace(),
             )
 
-    def compute_dynamic_data(self, work_request: WorkRequest) -> None:
+    def compute_dynamic_data(
+        self, work_request: WorkRequest, worker: Worker | None = None
+    ) -> None:
         """Compute dynamic data for the work request, and save it."""
-        task = work_request.get_task()
+        task = work_request.get_task(worker=worker)
         if data := task.compute_dynamic_data(TaskDatabase(work_request)):
             work_request.dynamic_task_data = data.dict()
         else:
@@ -721,13 +723,13 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-
-        # Resolve dynamic data
-        self.compute_dynamic_data(work_request)
-
-        # Assign a worker
         if worker is None:
             worker = self.create_worker()
+
+        # Resolve dynamic data
+        self.compute_dynamic_data(work_request, worker)
+
+        # Assign a worker
         work_request.assign_worker(worker)
         work_request.mark_running()
 

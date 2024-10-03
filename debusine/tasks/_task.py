@@ -226,6 +226,11 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # self.workspace_name (see issue #186).
         self.workspace_name: str | None = None
 
+        # The worker's host architecture.  If set, this is used as a
+        # fallback for tasks that do not specify their own host
+        # architecture.
+        self.worker_host_architecture: str | None = None
+
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
@@ -344,7 +349,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         Tasks where host_architecture is not determined by
         self.data.host_architecture should re-implement this method.
         """
-        return getattr(self.data, "host_architecture", None)
+        task_architecture = getattr(self.data, "host_architecture", None)
+        if task_architecture is not None:
+            return task_architecture
+        return self.worker_host_architecture
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
@@ -859,7 +867,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             lookup_type, filters = parsed
             assert lookup_type == "match"
 
-            task_architecture = getattr(self.data, "host_architecture", None)
+            task_architecture = self.host_architecture()
             if task_architecture is not None:
                 filters.setdefault("architecture", task_architecture)
 

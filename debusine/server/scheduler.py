@@ -66,7 +66,7 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     """
     try:
-        task = work_request.get_task()
+        task = work_request.get_task(worker=worker)
     except TaskConfigError as exc:
         logger.warning(  # noqa: G200
             "WorkRequest %s failed to configure, aborting it. "

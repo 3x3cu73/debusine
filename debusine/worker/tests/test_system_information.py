@@ -22,6 +22,11 @@ from debusine.worker import system_information
 class TestSystemInformation(TestHelpersMixin, TestCase):
     """Test for system_information.py functions."""
 
+    def setUp(self) -> None:
+        """Ensure that host_architecture() is not cached."""
+        system_information.host_architecture.cache_clear()
+        self.addCleanup(system_information.host_architecture.cache_clear)
+
     def test_total_physical_memory(self) -> None:
         """Test total_physical_memory function."""
         total_physical_memory = system_information.total_physical_memory()
@@ -79,6 +84,7 @@ class TestSystemInformation(TestHelpersMixin, TestCase):
         mocked.side_effect = FileNotFoundError()
         self.assertIsNone(system_information.host_architecture())
 
+        system_information.host_architecture.cache_clear()
         mocked.side_effect = subprocess.CalledProcessError(
             1, ["dpkg", "--print-architecture"]
         )

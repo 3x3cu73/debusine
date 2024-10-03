@@ -980,10 +980,13 @@ class WorkRequest(models.Model):
                     f"task type {self.task_type} not yet supported"
                 )
 
-    def get_task(self) -> BaseTask[Any, Any]:
+    def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
         """
         Instantiate the Task for this work request.
 
+        :param worker: if set, the worker that this work request is intended
+          to run on; `worker_host_architecture` will be set to its host
+          architecture
         :raise InternalTaskError: if the work request is for an internal
           task other than a workflow callback
         """
@@ -1000,13 +1003,13 @@ class WorkRequest(models.Model):
                 task_cls = BaseTask.class_from_name(
                     TaskTypes(self.task_type), self.task_name
                 )
-                return task_cls(
+                task = task_cls(
                     task_data=self.task_data,
                     dynamic_task_data=self.dynamic_task_data,
                 )
             case (TaskTypes.WORKFLOW, _):
                 workflow_cls = Workflow.from_name(self.task_name)
-                return workflow_cls(self)
+                task = workflow_cls(self)
             case (TaskTypes.INTERNAL, "workflow"):
                 if (workflow := self.parent) is None:
                     raise InternalTaskError(
@@ -1014,7 +1017,7 @@ class WorkRequest(models.Model):
                     )
                 assert workflow.task_type == TaskTypes.WORKFLOW
                 workflow_cls = Workflow.from_name(workflow.task_name)
-                return workflow_cls(workflow)
+                task = workflow_cls(workflow)
             case (TaskTypes.INTERNAL, _):
                 raise InternalTaskError(
                     "Internal tasks other than workflow callbacks cannot be "
@@ -1024,6 +1027,13 @@ class WorkRequest(models.Model):
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
                 )
+
+        if worker is not None:
+            task.worker_host_architecture = worker.metadata().get(
+                "system:host_architecture"
+            )
+
+        return task
 
     def mark_running(self) -> bool:
         """Worker has begun executing the task."""

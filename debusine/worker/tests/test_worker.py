@@ -52,7 +52,10 @@ from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestCase
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
-from debusine.worker.system_information import system_metadata
+from debusine.worker.system_information import (
+    host_architecture,
+    system_metadata,
+)
 from debusine.worker.tests import server
 from debusine.worker.tests.server import ServerConfig
 
@@ -638,9 +641,14 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
-        # Check the workspace assigned in server.py
+        # Check the workspace and worker host architecture assigned to the
+        # task
         self.assertEqual(
             mocked_execute.call_args[0][0].workspace_name, "TestWorkspace"
+        )
+        self.assertEqual(
+            mocked_execute.call_args[0][0].worker_host_architecture,
+            host_architecture(),
         )
 
         # BaseTask.configure_server_access was called
