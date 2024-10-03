@@ -45,7 +45,7 @@ Transitioning web URLs
 
 Most debusine URLs are going to require a scope. For example,
 ``https://debusine.debian.net/workspace/`` will become
-``https://debusine.debian.net/debian/workspace/`` 
+``https://debusine.debian.net/debian/workspace/``
 
 A change of a URL namespace may break existing URL references. We can decide
 that it's not worth the effort of setting up redirect, or to set up redirect
@@ -68,20 +68,23 @@ We have many implementation options:
   ``https://debusine.debian.net/debian/api`` instead of
   ``https://debusine.debian.net/api``)
 
-  This seems straightforward, but it would break existing client setups until they are reconfigured.
+  This seems straightforward: the scope middleware can match ``/api/*`` paths
+  and instantiate an unscoped urlconf, while setting the fallback scope for the
+  request.
 
-  Note that we would not be able to keep ``/api`` as a fallback:
+  ``debusine-client`` would then need to change URL only if it needs to point
+  to a different scope.
 
-  * replicating the URL structure under ``/api`` pointing to a fallback would introduce a clash in URL names
-  * providing compatibility redirects to scoped URLs may break API POST calls
-
-* Keep using /api and pass the scope in a header
+* Keep using ``/api`` and pass the scope in a header
 
   This also seems straightforward, and it would provide an easy compatibility
   option to use the fallback scope if one is not provided in a header.
 
   We would then need to add a new configuration (and possibly also command
   line) option for ``debusine-client`` to configure a default scope.
+
+  An advantage of this over the previous option is that clients would not need
+  to edit URLs adding the scope before ``/api`` when changing scope.
 
 * Keep using /api and pass the scope in an argument to the API call
 
