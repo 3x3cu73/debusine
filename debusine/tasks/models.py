@@ -1007,6 +1007,32 @@ class MakeSourcePackageUploadDynamicData(BaseDynamicTaskDataWithExecutor):
     input_source_artifact_id: int
 
 
+class MergeUploadsInput(BaseTaskDataModel):
+    """Input for a MergeUploads task."""
+
+    uploads: LookupMultiple
+
+
+class MergeUploadsData(BaseTaskDataWithExecutor):
+    """In memory task data for the MergeUploads task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    input: MergeUploadsInput
+
+
+class MergeUploadsDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Expanded dynamic data for the MergeUploads task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_uploads_ids: list[int]
+
+
 class PackageUploadInput(BaseTaskData):
     """Input for the PackageUpload task."""
 
