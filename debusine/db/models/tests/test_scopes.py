@@ -8,12 +8,14 @@
 # contained in the LICENSE file.
 
 """Unit tests for the scopes models."""
+from typing import ClassVar
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
 
-from debusine.db.models import Scope
-from debusine.db.models.scopes import is_valid_scope_name
+from debusine.db.models import Group, Scope
+from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
+from debusine.test.django import TestCase
 
 
 class ScopeTests(TestCase):
@@ -83,4 +85,63 @@ class ScopeTests(TestCase):
         self.assertEqual(
             exc.exception.message_dict,
             {'name': ["'_foo' is not a valid scope name"]},
+        )
+
+    def test_assign_role(self):
+        """Test assigning roles."""
+        scope = Scope.objects.create(name="Scope")
+        group = Group.objects.create(name="Group", scope=scope)
+        sr = scope.assign_role(ScopeRole.Roles.OWNER, group)
+        self.assertEqual(sr.scope, scope)
+        self.assertEqual(sr.group, group)
+        self.assertEqual(sr.role, ScopeRole.Roles.OWNER)
+
+        scope1 = Scope.objects.create(name="Scope1")
+        group1 = Group.objects.create(name="Group", scope=scope1)
+        with self.assertRaisesRegex(
+            ValueError, r"group Scope1:Group is not in scope Scope"
+        ):
+            scope.assign_role(ScopeRole.Roles.OWNER, group1)
+
+
+class ScopeRoleTests(TestCase):
+    """Tests for the ScopeRole class."""
+
+    scope1: ClassVar[Scope]
+    scope2: ClassVar[Scope]
+    group1: ClassVar[Group]
+    group2: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope1 = cls.playground.get_or_create_scope(name="Scope1")
+        cls.scope2 = cls.playground.get_or_create_scope(name="Scope2")
+        cls.group1 = Group.objects.create(name="Group1", scope=cls.scope1)
+        cls.group2 = Group.objects.create(name="Group2", scope=cls.scope2)
+
+    def test_str(self) -> None:
+        """Test stringification."""
+        sr = ScopeRole(
+            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+        )
+        self.assertEqual(str(sr), "Group1─owner⟶Scope1")
+
+    def test_assign_multiple_groups(self) -> None:
+        """Multiple group can share a role on a scope."""
+        ScopeRole.objects.create(
+            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+        )
+        ScopeRole.objects.create(
+            group=self.group2, scope=self.scope1, role=ScopeRole.Roles.OWNER
+        )
+
+    def test_assign_multiple_scopes(self) -> None:
+        """A group can be given a role in different scopes."""
+        ScopeRole.objects.create(
+            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+        )
+        ScopeRole.objects.create(
+            group=self.group1, scope=self.scope2, role=ScopeRole.Roles.OWNER
         )
