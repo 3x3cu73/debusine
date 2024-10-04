@@ -28,6 +28,7 @@ from typing import (
 
 from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import (
     Count,
@@ -108,7 +109,7 @@ class WorkflowTemplate(models.Model):
     task_name = models.CharField(
         max_length=100, verbose_name='Name of the Workflow orchestrator class'
     )
-    task_data = JSONField(default=dict, blank=True)
+    task_data = JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
     priority = models.IntegerField(
         default=0,
         help_text="Base priority for work requests created from this template",
@@ -579,8 +580,10 @@ class WorkRequest(models.Model):
     task_name = models.CharField(
         max_length=100, verbose_name='Name of the task to execute'
     )
-    task_data = JSONField(default=dict, blank=True)
-    dynamic_task_data = JSONField(null=True, blank=True)
+    task_data = JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
+    dynamic_task_data = JSONField(
+        null=True, blank=True, encoder=DjangoJSONEncoder
+    )
     priority_base = models.IntegerField(
         default=0, help_text="Base priority of this work request"
     )
@@ -612,10 +615,16 @@ class WorkRequest(models.Model):
         "self", symmetrical=False, related_name="reverse_dependencies"
     )
     workflow_data_json = JSONField(
-        default=dict, blank=True, db_column="workflow_data"
+        default=dict,
+        blank=True,
+        db_column="workflow_data",
+        encoder=DjangoJSONEncoder,
     )
     event_reactions_json = JSONField(
-        default=dict, blank=True, db_column="event_reactions"
+        default=dict,
+        blank=True,
+        db_column="event_reactions",
+        encoder=DjangoJSONEncoder,
     )
     internal_collection = models.OneToOneField(
         "Collection",
