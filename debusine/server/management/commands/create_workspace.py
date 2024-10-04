@@ -46,7 +46,7 @@ class Command(DebusineBaseCommand):
     def handle(self, *args, **options):
         """Create the workspace."""
         try:
-            workspace = Workspace.objects.create_on_fallback_scope(
+            workspace = Workspace.objects.create_on_default_scope(
                 name=options["name"]
             )
             if options["public"]:

@@ -412,6 +412,10 @@ CHANNEL_LAYERS = {
 # A default contact email
 DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
 
+# Name of the default scope to use for legacy web requests and API calls that
+# are unaware of scopes
+DEBUSINE_DEFAULT_SCOPE = 'debusine'
+
 # Encryption keys used by the signing service to encrypt private keys; the
 # first in the list is used for newly-encrypted private keys, while the
 # others may also be used for decryption

@@ -13,11 +13,12 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any, Optional, TYPE_CHECKING
 
+from django.conf import settings
 from django.db import models
 from django.db.models import UniqueConstraint
 
 from debusine.db.models.files import File, FileStore
-from debusine.db.models.scopes import FALLBACK_SCOPE_NAME, Scope
+from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -31,14 +32,14 @@ class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod
-    def create_on_fallback_scope(cls, name: str, **kwargs: Any) -> "Workspace":
+    def create_on_default_scope(cls, name: str, **kwargs: Any) -> "Workspace":
         """
-        Create a Workspace in the fallback scope with default FileStore.
+        Create a Workspace in the default scope with default FileStore.
 
         This method is used during the transition to scoped workspaces, and is
         intended to be deprecated and removed once scopes are in use.
         """
-        scope = Scope.objects.get(name=FALLBACK_SCOPE_NAME)
+        scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
         kwargs.setdefault("default_file_store", FileStore.default())
         return Workspace.objects.create(name=name, scope=scope, **kwargs)
 
