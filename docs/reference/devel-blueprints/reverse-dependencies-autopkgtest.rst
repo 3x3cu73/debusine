@@ -30,6 +30,10 @@ package in a suite.
   * ``backend`` (string, optional): see :ref:`task-autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
+  * ``packages_allowlist`` (list of strings, optional): restrict tests to
+    packages from this list
+  * ``packages_denylist`` (list of strings, optional): skip tests of
+    packages from this list
 
   * ``debug_level``: see :ref:`task-autopkgtest`
 
@@ -37,6 +41,9 @@ The workflow searches the given suite collection for any source package
 where all the following conditions hold:
 
 * the name is not equal to the name of the source package being tested
+* the name is not listed in ``packages_denylist``
+* the name is listed in ``packages_allowlist`` (only tested if the field
+  is present and set)
 * it has binary packages built from it
 * either any of its binary packages depend on any of the given binary
   package names, or any of the given binary package names are in its
