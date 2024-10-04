@@ -18,6 +18,7 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
@@ -65,6 +66,7 @@ from debusine.server.workflows.noop import NoopWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
@@ -1260,7 +1262,8 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
         self.assertEqual(wr_new.parent, self.workflow)
         self.assertEqual(
-            wr_new.workflow_data_json, wr_failed.workflow_data_json
+            wr_new.workflow_data_json,
+            {**wr_failed.workflow_data_json, "retry_count": 1},
         )
         self.assertEqual(
             wr_new.event_reactions_json, wr_failed.event_reactions_json
@@ -1325,6 +1328,22 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
         self.assertEqual(wr_new.supersedes, wr)
         self.assertEqual(wr.superseded, wr_new)
+
+    def test_retry_supersede_increments_retry_count(self) -> None:
+        """Retrying a task increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(retry_count=1),
+        )
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.workflow_data_json, {"retry_count": 2})
 
     def test_retry_in_running_workflow(self) -> None:
         """Test retrying a task in a running workflow."""
@@ -1430,6 +1449,7 @@ class WorkRequestTests(TestCase):
         # The workflow is running
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
+        self.assertEqual(self.workflow.workflow_data_json, {"retry_count": 1})
         self.assertEqual(wr_completed.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr_completed.result, WorkRequest.Results.SUCCESS)
         # Successful work requests did not get restarted
@@ -1558,6 +1578,16 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_aborted1.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
+
+    def test_retry_workflow_increments_retry_count(self) -> None:
+        """Retrying a workflow increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(retry_count=1)
+        self.workflow.save()
+
+        wr = self.workflow.retry()
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
 
     def test_retry_update_debusine_promise_work_request_id(self):
         """Test retrying updates promise of the expected work request id."""
@@ -2846,6 +2876,70 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.create_child(
                 "noop", event_reactions=EventReactions(on_creation=[action])
             )
+
+    def test_retry_with_delays(self) -> None:
+        """Automatically retry a work request on failure, with a delay."""
+        workflow = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
+        )
+        action = ActionRetryWithDelays(delays=["30m", "1h", "2d", "1w"])
+        wr = workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.PENDING,
+            event_reactions=EventReactions(on_failure=[action]),
+        )
+
+        for retry_count, delay in (
+            (1, timedelta(minutes=30)),
+            (2, timedelta(hours=1)),
+            (3, timedelta(days=2)),
+            (4, timedelta(weeks=1)),
+        ):
+            now = timezone.now()
+
+            with mock.patch("django.utils.timezone.now", return_value=now):
+                wr.mark_completed(WorkRequest.Results.FAILURE)
+
+            self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+            self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
+            wr_new = wr.superseded
+            assert wr_new.workflow_data is not None
+            self.assertEqual(wr_new.workflow_data.retry_count, retry_count)
+            self.assertEqual(wr_new.dependencies.count(), retry_count)
+            wr_delay = wr_new.dependencies.latest("created_at")
+            self.assertEqual(wr_delay.status, WorkRequest.Statuses.PENDING)
+            self.assertEqual(
+                wr_delay.task_data["delay_until"],
+                DjangoJSONEncoder().default(now + delay),
+            )
+
+            # Pretend that the delay task has expired.
+            wr_delay.mark_completed(WorkRequest.Results.SUCCESS)
+            wr_new.refresh_from_db()
+
+            wr = wr_new
+
+        # Failing once more does not retry again, since the delays list has
+        # been exhausted.
+        wr.mark_completed(WorkRequest.Results.FAILURE)
+
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
+        self.assertFalse(hasattr(wr, "superseded"))
+
+    def test_retry_with_delays_outside_workflow(self) -> None:
+        """The retry-with-delays action may only be used in a workflow."""
+        wr = self.playground.create_work_request(
+            event_reactions=EventReactions(
+                on_failure=[ActionRetryWithDelays(delays=["1m"])]
+            )
+        )
+
+        with self.assertRaisesRegex(
+            CannotRetry,
+            "retry-with-delays action may only be used in a workflow",
+        ):
+            wr.mark_completed(WorkRequest.Results.FAILURE)
 
 
 class WorkflowTemplateTests(TestCase):

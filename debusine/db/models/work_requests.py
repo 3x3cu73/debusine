@@ -49,6 +49,7 @@ from debusine.db.models import CollectionItem
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
@@ -813,12 +814,21 @@ class WorkRequest(models.Model):
 
     def _retry_workflow(self) -> Self:
         """Retry logic for workflows."""
+        # Import here to prevent circular imports
         from debusine.server.workflows.base import orchestrate_workflow
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Set the workflow back to running, so that further actions execute in
         # a running workflow
         self.status = self.Statuses.PENDING
         self.mark_running()
+
+        # Increment the retry count
+        if (workflow_data := self.workflow_data) is None:
+            workflow_data = WorkRequestWorkflowData()
+        workflow_data.retry_count += 1
+        self.workflow_data = workflow_data
+        self.save()
 
         try:
             # TODO: workflow orchestrators may be slow; this should move to
@@ -845,6 +855,9 @@ class WorkRequest(models.Model):
 
     def _retry_supersede(self) -> "WorkRequest":
         """Retry logic superseding work requests."""
+        # Import here to prevent circular imports
+        from debusine.server.workflows.models import WorkRequestWorkflowData
+
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
@@ -880,6 +893,13 @@ class WorkRequest(models.Model):
             workflow.result = WorkRequest.Results.NONE
             workflow.completed_at = None
             workflow.save()
+
+        # Increment the retry count
+        if (workflow_data := work_request.workflow_data) is None:
+            workflow_data = WorkRequestWorkflowData()
+        workflow_data.retry_count += 1
+        work_request.workflow_data = workflow_data
+        work_request.save()
 
         if work_request.can_be_automatically_unblocked():
             work_request.mark_pending()
@@ -1142,6 +1162,7 @@ class WorkRequest(models.Model):
         self.process_update_collection_with_data(
             actions[ActionTypes.UPDATE_COLLECTION_WITH_DATA]
         )
+        self.process_retry_with_delays(actions[ActionTypes.RETRY_WITH_DELAYS])
 
     def get_triggered_actions(
         self,
@@ -1297,6 +1318,51 @@ class WorkRequest(models.Model):
                     collection,
                     self.pk,
                 )
+
+    def process_retry_with_delays(self, actions: list[EventReaction]) -> None:
+        """Retry a work request with delays."""
+        # Import here to prevent circular imports
+        from debusine.server.tasks.wait.models import DelayData
+
+        for action in actions:
+            assert isinstance(action, ActionRetryWithDelays)
+            if self.parent is None:
+                raise CannotRetry(
+                    "retry-with-delays action may only be used in a workflow"
+                )
+            retry_count = (
+                0
+                if self.workflow_data is None
+                else self.workflow_data.retry_count
+            )
+            if retry_count >= len(action.delays):
+                continue
+            m = ActionRetryWithDelays._delay_re.match(
+                action.delays[retry_count]
+            )
+            # Checked by ActionRetryWithDelays.validate_delays.
+            assert m is not None
+            match m.group(2):
+                case "m":
+                    delay = timedelta(minutes=int(m.group(1)))
+                case "h":
+                    delay = timedelta(hours=int(m.group(1)))
+                case "d":
+                    delay = timedelta(days=int(m.group(1)))
+                case "w":
+                    delay = timedelta(weeks=int(m.group(1)))
+                case _ as unreachable:
+                    raise AssertionError(
+                        f"Unexpected delay unit: {unreachable}"
+                    )
+            wr_delay = self.parent.create_child(
+                task_type=TaskTypes.WAIT,
+                task_name="delay",
+                task_data=DelayData(delay_until=timezone.now() + delay).dict(),
+                status=self.Statuses.PENDING,
+            )
+            wr_retried = self.retry()
+            wr_retried.add_dependency(wr_delay)
 
     def mark_pending(self) -> bool:
         """Worker is ready for execution."""
@@ -1580,7 +1646,10 @@ class WorkRequest(models.Model):
     @property
     def workflow_display_name(self) -> str:
         """Return this work request's name for display in a workflow."""
-        if self.workflow_data is not None:
+        if (
+            self.workflow_data is not None
+            and self.workflow_data.display_name is not None
+        ):
             return self.workflow_data.display_name
         else:
             return self.task_name
