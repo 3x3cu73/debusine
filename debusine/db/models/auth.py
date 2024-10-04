@@ -27,6 +27,7 @@ from django.db.models import (
     UniqueConstraint,
 )
 
+from debusine.db.models.scopes import Scope
 from debusine.server import notifications
 
 if TYPE_CHECKING:
@@ -218,3 +219,32 @@ class Identity(models.Model):
     def __str__(self):
         """Return str for the object."""
         return f"{self.issuer}:{self.subject}"
+
+
+class Group(models.Model):
+    """
+    Connect users to roles.
+
+    Group names are scoped: groups with the same name in different scopes are
+    entirely distinct and unrelated.
+    """
+
+    name = models.CharField(max_length=255)
+    scope = models.ForeignKey(Scope, null=False, on_delete=models.PROTECT)
+    users = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name="debusine_groups",
+    )
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["name", "scope"],
+                name="%(app_label)s_%(class)s_unique_name_scope",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return the scoped group name."""
+        return f"{self.scope.name}:{self.name}"
