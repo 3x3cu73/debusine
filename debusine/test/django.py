@@ -31,16 +31,11 @@ from django.utils import timezone
 
 import requests
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
-    CollectionItem,
     File,
     FileUpload,
     Token,
@@ -396,25 +391,6 @@ class TestCase(
             task_data=task_data,
             parent=parent,
             status=status,
-        )
-
-    @classmethod
-    def create_bare_data_item(
-        cls,
-        parent_collection: Collection,
-        name: str,
-        *,
-        category: BareDataCategory = BareDataCategory.TEST,
-        data: dict[str, Any] | None = None,
-        created_by_user: User | None = None,
-    ) -> CollectionItem:
-        """Create a collection item holding bare data."""
-        return cls.playground.create_bare_data_item(
-            parent_collection,
-            name,
-            category=category,
-            data=data,
-            created_by_user=created_by_user,
         )
 
     def assert_work_request_event_reactions(

@@ -531,7 +531,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         collection = self.create_collection(
             "collection", CollectionCategory.WORKFLOW_INTERNAL
         )
-        bare_item = self.create_bare_data_item(collection, "bare")
+        bare_item = self.playground.create_bare_data_item(collection, "bare")
         artifact_item = self.create_artifact_item(collection, "artifact")
         collection_item = self.create_collection_item(
             collection, "sub-collection"
@@ -621,11 +621,11 @@ class LookupMultipleTests(LookupMixin, TestCase):
         other_collection = self.create_collection(
             "other-collection", CollectionCategory.TEST
         )
-        bare1 = self.create_bare_data_item(collection, "bare1")
-        bare2 = self.create_bare_data_item(collection, "bare2")
+        bare1 = self.playground.create_bare_data_item(collection, "bare1")
+        bare2 = self.playground.create_bare_data_item(collection, "bare2")
         self.create_artifact_item(collection, "artifact")
         self.create_collection_item(collection, "sub-collection")
-        self.create_bare_data_item(other_collection, "bare3")
+        self.playground.create_bare_data_item(other_collection, "bare3")
 
         self.assert_lookup_equal(
             {
@@ -641,7 +641,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         trixie = self.create_collection("trixie", CollectionCategory.SUITE)
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
-        self.create_bare_data_item(bookworm, "bare")
+        self.playground.create_bare_data_item(bookworm, "bare")
         self.create_collection_item(bookworm, "collection")
         items = []
         for suite, source_package_artifact in (
@@ -674,7 +674,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         other_collection = self.create_collection(
             "other-collection", CollectionCategory.TEST
         )
-        self.create_bare_data_item(collection, "bare1")
+        self.playground.create_bare_data_item(collection, "bare1")
         self.create_artifact_item(collection, "artifact")
         collection1 = self.create_collection_item(collection, "collection1")
         collection2 = self.create_collection_item(collection, "collection2")
@@ -999,7 +999,7 @@ class ReconstructLookupTests(LookupMixin, TestCase):
     def test_collection_item(self) -> None:
         """A result with a collection item returns a lookup for that item."""
         collection = self.create_collection("test", CollectionCategory.TEST)
-        item_bare = self.create_bare_data_item(collection, "bare")
+        item_bare = self.playground.create_bare_data_item(collection, "bare")
         item_artifact = self.create_artifact_item(collection, "artifact")
         item_collection = self.create_collection_item(collection, "collection")
 
