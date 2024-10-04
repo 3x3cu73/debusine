@@ -157,11 +157,6 @@ Changes to the sbuild task
   either ``nodoc`` or ``nocheck``, those values might be automatically
   added to ``DEB_BUILD_OPTIONS`` on top of the user-provided value.
 
-Changes to the reverse_dependencies_autopkgtest workflow
---------------------------------------------------------
-
-* Implement support of the ``packages_allowlist`` and ``packages_denylist`` parameters.
-
 Changes related to the worker requirements feature
 --------------------------------------------------
 
