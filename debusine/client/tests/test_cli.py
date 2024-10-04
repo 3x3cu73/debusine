@@ -2525,7 +2525,6 @@ class CliShowArtifactRelationsTests(BaseCliTests):
 
     def create_relation_response(self, **kwargs) -> RelationResponse:
         """Return a RelationResponse. Use defaults for certain fields."""
-        kwargs = kwargs.copy()
         defaults: dict[str, Any] = {
             "id": 1,
             "artifact": 10,
