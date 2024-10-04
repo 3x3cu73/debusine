@@ -95,7 +95,7 @@ class Piuparts(
            debian:system-image (for piuparts --basetgz).
         :return: True if valid files were found
         """
-        # Find the files to test or early exit if not files
+        # Find the files to test or early exit if no files
         self._deb_files = debusine.utils.find_files_suffixes(
             download_directory, [".deb"]
         )

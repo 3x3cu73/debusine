@@ -45,6 +45,8 @@ class MakeSourcePackageUpload(
         """Initialize (constructor)."""
         super().__init__(task_data, dynamic_task_data)
         self._dsc_path: Path
+        self._changes_path: Path
+        self._shell_script: Path
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -62,7 +64,7 @@ class MakeSourcePackageUpload(
         )
 
     def fetch_input(self, destination: Path) -> bool:
-        """Populate work directory with user-specified binary artifact(s)."""
+        """Populate work directory with user-specified source artifact."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
         assert self.dynamic_data
@@ -86,16 +88,18 @@ class MakeSourcePackageUpload(
 
     def configure_for_execution(self, download_directory: Path) -> bool:
         r"""
-        Find the .dsc file for dpkg-genchanges.
+        Find the .dsc file for dpkg-source and dpkg-genchanges.
 
         Set self._dsc_file to the relevant file.
+        Set self._changes_path to the target file.
+        Set self._shell_script to a copy of an integration Bash script.
 
         :param download_directory: where to find the .dsc file
           (downloaded via fetch_input)
 
         :return: True if valid files were found
         """
-        # Find the files to test or early exit if not files
+        # Find the file to process or early exit if no files
         dsc_files = debusine.utils.find_files_suffixes(
             download_directory, [".dsc"]
         )
