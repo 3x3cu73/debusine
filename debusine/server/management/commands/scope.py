@@ -7,15 +7,22 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin command to rename scopes."""
+"""
+debusine-admin command to manage scopes.
+
+Note: to make commands easier to be invoked from Ansible, we take care to make
+them idempotent.
+"""
 
 from collections.abc import Callable
 from typing import NoReturn, cast
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
+from django.db import transaction
 
-from debusine.db.models import Scope
+from debusine.db.models import Group, Scope
+from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -27,6 +34,9 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
+
+        create = subparsers.add_parser("create")
+        create.add_argument("name", help="Name for the new scope")
 
         rename = subparsers.add_parser("rename")
         rename.add_argument("scope", help="Scope to rename")
@@ -51,6 +61,23 @@ class Command(DebusineBaseCommand):
             )
 
         func(*args, **options)
+
+    def handle_create(self, *, name: str, **options) -> NoReturn:
+        """
+        Create a scope, initialized with an Owners group.
+
+        This is idempotent, and it makes sure the named scope exists, it has an
+        "Owners" group, and that group has the ADMIN role on the scope.
+        """
+        with transaction.atomic():
+            scope, _ = Scope.objects.get_or_create(name=name)
+            # Make sure the scope has an Owners group
+            admin_group, _ = Group.objects.get_or_create(
+                scope=scope, name="Owners"
+            )
+            scope.assign_role(ScopeRole.Roles.OWNER, admin_group)
+
+        raise SystemExit(0)
 
     def handle_rename(self, *, scope: str, name: str, **options) -> NoReturn:
         """Rename a scope."""
