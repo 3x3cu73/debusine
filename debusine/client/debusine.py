@@ -413,7 +413,9 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: Mapping[str, str | None]):
+    def _get_fileobj_streaming(
+        url: str, *, headers: Mapping[str, str | None]
+    ) -> requests.Response:
         # Implemented to mock it in unit tests (since responses does not support
         # mocking when stream=True)
         return requests.get(url, headers=headers, stream=True)
@@ -466,7 +468,7 @@ class Debusine:
 
     def _uncompress(
         self,
-        raw_response: io.BytesIO,
+        raw_response: io.IOBase,
         destination: Path,
         url: str,
     ) -> None:
