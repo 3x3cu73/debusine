@@ -25,7 +25,7 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Coroutine, Iterable, Mapping
+from collections.abc import Coroutine, Iterable
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
@@ -412,13 +412,15 @@ class Debusine:
             "/artifact-relation/?" + urlencode(params), RelationsResponse
         )
 
-    @staticmethod
-    def _get_fileobj_streaming(
-        url: str, *, headers: Mapping[str, str | None]
+    def _streaming_download(
+        self,
+        url: str,
     ) -> requests.Response:
-        # Implemented to mock it in unit tests (since responses does not support
-        # mocking when stream=True)
-        return requests.get(url, headers=headers, stream=True)
+        """Streaming download of url."""
+        headers = {"Token": self.token}
+        response = requests.get(url, headers=headers, stream=True)
+        response.raise_for_status()
+        return response
 
     def download_artifact(
         self,
@@ -441,25 +443,21 @@ class Debusine:
         )
 
         url = artifact.download_tar_gz_url
-
-        headers = {"Token": self.token}
-
-        raw_response = self._get_fileobj_streaming(url, headers=headers).raw
-        raw_response.decode_content = True
-
         if tarball:
             destination_file = destination / f"artifact-{artifact_id}.tar.gz"
-            with open(destination_file, "wb") as fileobj:
-                shutil.copyfileobj(raw_response, fileobj)
-
-            self._logger.info("Artifact downloaded: %s", destination_file)
-
-        else:
-            self._logger.info(
-                "Downloading artifact and uncompressing into %s", destination
+            stream_response_to_file(
+                self._streaming_download(url),
+                destination_file,
             )
+            self._logger.info("Artifact downloaded: %s", destination_file)
+            return artifact
 
-            self._uncompress(raw_response, destination, url)
+        self._logger.info(
+            "Downloading artifact and uncompressing into %s", destination
+        )
+        raw_response = self._streaming_download(url).raw
+        raw_response.decode_content = True
+        self._uncompress(raw_response, destination, url)
 
         return artifact
 
@@ -530,8 +528,7 @@ class Debusine:
                 f"No file '{path_in_artifact}' in artifact {artifact.id}"
             )
         url = artifact.files[path_in_artifact].url
-        headers = {"Token": self.token}
-        response = self._get_fileobj_streaming(url, headers=headers)
+        response = self._streaming_download(url)
         stream_response_to_file(response, destination)
         self._logger.info("Artifact file downloaded: %s", destination)
 

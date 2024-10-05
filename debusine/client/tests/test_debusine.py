@@ -769,36 +769,20 @@ class DebusineTests(TestCase):
 
         return artifact_response
 
-    def download_artifact(
-        self,
-        server_body: io.BytesIO,
-        artifact_id: int,
-        destination: Path,
-        *,
-        tarball: bool,
-    ) -> ArtifactResponse:
-        """Mock _get_fileobj_streaming, call self.debusine.download_artifact."""
-        patcher = mock.patch.object(
-            self.debusine, "_get_fileobj_streaming", autospec=True
-        )
-        mocked = patcher.start()
-        mocked.return_value.raw = server_body
-        self.addCleanup(patcher.stop)
-
-        return self.debusine.download_artifact(
-            artifact_id, destination, tarball=tarball
-        )
-
     @responses.activate
     def test_download_artifact_failed(self) -> None:
         """download_artifact() download an invalid tar file Raise exception."""
         artifact_response = self.add_get_download_artifact_response()
+        responses.add(
+            responses.GET,
+            artifact_response.download_tar_gz_url,
+            b"Invalid tar",
+        )
 
         with self.assertRaisesRegex(
             RuntimeError, r"Error untarring https://.*\. Returncode: "
         ):
-            self.download_artifact(
-                io.BytesIO(b"Invalid tar"),
+            self.debusine.download_artifact(
                 artifact_response.id,
                 self.create_temporary_directory(),
                 tarball=False,
@@ -827,12 +811,16 @@ class DebusineTests(TestCase):
         compressed, file = self.create_tar()
         downloaded_directory = self.create_temporary_directory()
         expected_artifact_response = self.add_get_download_artifact_response()
+        responses.add(
+            responses.GET,
+            expected_artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
 
         stdout = io.StringIO()
 
         with contextlib.redirect_stdout(stdout):
-            actual_artifact_response = self.download_artifact(
-                compressed,
+            actual_artifact_response = self.debusine.download_artifact(
                 expected_artifact_response.id,
                 downloaded_directory,
                 tarball=False,
@@ -863,9 +851,13 @@ class DebusineTests(TestCase):
 
         expected_artifact_response = self.add_get_download_artifact_response()
         artifact_id = expected_artifact_response.id
+        responses.add(
+            responses.GET,
+            expected_artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
 
-        self.download_artifact(
-            compressed,
+        self.debusine.download_artifact(
             expected_artifact_response.id,
             downloaded_directory,
             tarball=True,
@@ -921,36 +913,15 @@ class DebusineTests(TestCase):
 
         return artifact_response
 
-    def download_artifact_file(
-        self,
-        server_body: io.BytesIO,
-        artifact_id: int | ArtifactResponse,
-        path_in_artifact: str,
-        destination: Path,
-    ) -> ArtifactResponse:
-        """Mock _get_fileobj_streaming, call debusine.download_artifact_file."""
-        patcher = mock.patch.object(
-            self.debusine, "_get_fileobj_streaming", autospec=True
-        )
-        mocked = patcher.start()
-        mocked.return_value.iter_content.side_effect = [server_body]
-        self.addCleanup(patcher.stop)
-
-        return self.debusine.download_artifact_file(
-            artifact_id, path_in_artifact, destination
-        )
-
     @responses.activate
     def test_download_artifact_file_missing_path(self) -> None:
         """download_artifact_file() requires path_in_artifact to exist."""
         artifact_response = self.add_get_download_artifact_file_response(b"")
-
         with self.assertRaisesRegex(
             ValueError,
             f"No file 'nonexistent' in artifact {artifact_response.id}",
         ):
-            self.download_artifact_file(
-                io.BytesIO(),
+            self.debusine.download_artifact_file(
                 artifact_response.id,
                 "nonexistent",
                 self.create_temporary_directory() / "nonexistent",
@@ -959,18 +930,23 @@ class DebusineTests(TestCase):
     @responses.activate
     def test_download_artifact_file(self) -> None:
         """download_artifact_file() downloads the requested file."""
-        file = io.BytesIO(b"File contents")
+        contents = b"File contents"
         downloaded_directory = self.create_temporary_directory()
         artifact_response = self.add_get_download_artifact_file_response(
-            file.getvalue()
+            contents
+        )
+        responses.add(
+            responses.GET,
+            artifact_response.files["system.tar.xz"].url,
+            contents,
         )
         destination = downloaded_directory / "system.tar.xz"
 
-        self.download_artifact_file(
-            file, artifact_response.id, "system.tar.xz", destination
+        self.debusine.download_artifact_file(
+            artifact_response.id, "system.tar.xz", destination
         )
 
-        self.assertEqual(destination.read_bytes(), file.getvalue())
+        self.assertEqual(destination.read_bytes(), contents)
         self.logger.info.assert_called_with(
             "Artifact file downloaded: %s", destination
         )
@@ -978,18 +954,23 @@ class DebusineTests(TestCase):
     @responses.activate
     def test_download_artifact_file_with_artifact_response(self) -> None:
         """download_artifact_file() accepts an existing ArtifactResponse."""
-        file = io.BytesIO(b"File contents")
+        contents = b"File contents"
         downloaded_directory = self.create_temporary_directory()
         artifact_response = self.add_get_download_artifact_file_response(
-            file.getvalue()
+            contents
+        )
+        responses.add(
+            responses.GET,
+            artifact_response.files["system.tar.xz"].url,
+            contents,
         )
         destination = downloaded_directory / "system.tar.xz"
 
-        self.download_artifact_file(
-            file, artifact_response, "system.tar.xz", destination
+        self.debusine.download_artifact_file(
+            artifact_response, "system.tar.xz", destination
         )
 
-        self.assertEqual(destination.read_bytes(), file.getvalue())
+        self.assertEqual(destination.read_bytes(), contents)
         self.logger.info.assert_called_with(
             "Artifact file downloaded: %s", destination
         )
@@ -1089,25 +1070,16 @@ class DebusineTests(TestCase):
             },
         )
 
-    def test_get_fileobj_streaming(self) -> None:
-        """Test requests.get() is called as expected."""
-        patcher = mock.patch("requests.get", autospec=True)
-        mocker = patcher.start()
+    @responses.activate
+    def test_streaming_download(self) -> None:
+        """Test _streaming_download() sets headers and returns the response."""
+        url = "https://example.net/stream"
+        body = b"abc123"
+        responses.add(responses.GET, url, body)
+        r = self.debusine._streaming_download(url)
 
-        expected_raw = b"test"
-        mocker.return_value = mock.create_autospec(
-            spec=requests.models.Response, raw=expected_raw
-        )
-        self.addCleanup(patcher.stop)
-
-        url = "https://debian.org"
-        headers = {"User-Agent": "debusine"}
-
-        r = self.debusine._get_fileobj_streaming(url, headers=headers)
-
-        self.assertEqual(r.raw, expected_raw)
-
-        mocker.assert_called_with(url, headers=headers, stream=True)
+        self.assertEqual(r.content, body)
+        self.assertEqual(r.request.headers["Token"], self.debusine.token)
 
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
