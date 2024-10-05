@@ -745,23 +745,40 @@ class DebusineTests(TestCase):
 
         responses.assert_call_count(url, 1)
 
-    def add_get_download_artifact_response(self) -> ArtifactResponse:
+    def add_get_download_artifact_response(
+        self, files: int = 0, file_size: int = 10240
+    ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
 
         Return the ArtifactResponse that has been created.
         """
         artifact_id = 17
-        url_download_artifact = (
-            f"https://debusine.example.com/"
-            f"artifact/{artifact_id}/?archive=tar.gz"
+        artifact_base_url = (
+            f"https://debusine.example.com/artifact/{artifact_id}/"
         )
+        url_download_artifact = f"{artifact_base_url}?archive=tar.gz"
+
+        response_files = {
+            f"file{i}": FileResponse(
+                size=file_size,
+                checksums={
+                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "abc123")
+                },
+                type="file",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, f"{artifact_base_url}file{i}"
+                ),
+            )
+            for i in range(files)
+        }
 
         # Set endpoint to download artifact's information
         url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
         artifact_response = create_artifact_response(
             id=artifact_id,
             download_tar_gz_url=url_download_artifact,
+            files=response_files,
         )
         responses.add(
             "GET", url_artifact_information, body=artifact_response.json()
@@ -869,6 +886,82 @@ class DebusineTests(TestCase):
 
         self.logger.info.assert_called_with(
             "Artifact downloaded: %s", artifact_file
+        )
+
+    @responses.activate
+    def test_download_artifact_single_file_individually(self) -> None:
+        """download_artifact() downloads single-file artifacts individually."""
+        contents = b"file contents"
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(files=1)
+        destination = downloaded_directory / "file0"
+
+        responses.add(
+            responses.GET,
+            artifact_response.files["file0"].url,
+            contents,
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(destination.read_bytes(), contents)
+        self.logger.info.assert_called_with(
+            "Downloading artifact files into %s", downloaded_directory
+        )
+
+    @responses.activate
+    def test_download_artifact_small_files_as_tar(self) -> None:
+        """download_artifact() downloads many small files as a tar."""
+        compressed, file = self.create_tar()
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(files=3)
+
+        responses.add(
+            responses.GET,
+            artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(
+            file.read_bytes(),
+            (downloaded_directory / file.name).read_bytes(),
+        )
+
+    def test_should_download_as_tarball_single_file(self) -> None:
+        """_should_download_as_tarball() single file artifact."""
+        artifact_response = self.add_get_download_artifact_response(files=1)
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_small_files(self) -> None:
+        """When artifact contains only small files, download tar."""
+        artifact_response = self.add_get_download_artifact_response(files=3)
+        self.assertTrue(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_large_files(self) -> None:
+        """When artifact contains a large file, download separately."""
+        artifact_response = self.add_get_download_artifact_response(files=2)
+        artifact_response.files["file1"].size = 30 * 1024 * 1024
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_large_overall_size(self) -> None:
+        """When artifact would be a large tar, download separately."""
+        artifact_response = self.add_get_download_artifact_response(
+            files=20, file_size=5 * 1024 * 1024
+        )
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
         )
 
     def add_get_download_artifact_file_response(

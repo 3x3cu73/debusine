@@ -412,6 +412,23 @@ class Debusine:
             "/artifact-relation/?" + urlencode(params), RelationsResponse
         )
 
+    @staticmethod
+    def _should_download_as_tarball(artifact: ArtifactResponse) -> bool:
+        """
+        Decide whether to download artifact as a tarball or individually.
+
+        Apply some heuristics to decide whether it's worth having the server
+        build a tarball or not.
+        """
+        if len(artifact.files) == 1:
+            return False
+        total_size = 0
+        for file in artifact.files.values():
+            total_size += file.size
+            if file.size > 20 * 1024 * 1024:
+                return False
+        return total_size < 100 * 1024 * 1024
+
     def _streaming_download(
         self,
         url: str,
@@ -441,6 +458,16 @@ class Debusine:
             f"/artifact/{artifact_id}",
             ArtifactResponse,
         )
+
+        if not tarball and not self._should_download_as_tarball(artifact):
+            self._logger.info("Downloading artifact files into %s", destination)
+            for name, file in artifact.files.items():
+                if "/" in name:
+                    raise AssertionError(f"Invalid filename {name}")
+                stream_response_to_file(
+                    self._streaming_download(file.url), destination / name
+                )
+            return artifact
 
         url = artifact.download_tar_gz_url
         if tarball:
