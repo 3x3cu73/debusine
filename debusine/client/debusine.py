@@ -442,13 +442,10 @@ class Debusine:
 
         url = artifact.download_tar_gz_url
 
-        # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
-        # to gzip/deflate before sending it. Also: the implementation is
-        # using request's response.raw which does not transparently
-        # inflate/gunzip.
-        headers = {"Token": self.token, "Accept-Encoding": None}
+        headers = {"Token": self.token}
 
         raw_response = self._get_fileobj_streaming(url, headers=headers).raw
+        raw_response.decode_content = True
 
         if tarball:
             destination_file = destination / f"artifact-{artifact_id}.tar.gz"
