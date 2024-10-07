@@ -9,6 +9,7 @@
 
 """Models used by debusine tasks."""
 
+import re
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
@@ -357,6 +358,7 @@ class ActionTypes(StrEnum):
     SEND_NOTIFICATION = "send-notification"
     UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
     UPDATE_COLLECTION_WITH_DATA = "update-collection-with-data"
+    RETRY_WITH_DELAYS = "retry-with-delays"
 
 
 class ActionSendNotification(BaseTaskDataModel):
@@ -393,11 +395,35 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     data: dict[str, Any] | None = None
 
 
+class ActionRetryWithDelays(BaseTaskDataModel):
+    """Action for retrying a work request with delays."""
+
+    _delay_re = re.compile(r"^([0-9]+)([mhdw])$")
+
+    action: Literal[ActionTypes.RETRY_WITH_DELAYS] = (
+        ActionTypes.RETRY_WITH_DELAYS
+    )
+    delays: list[str] = pydantic.Field(min_items=1)
+
+    @pydantic.validator("delays")
+    @classmethod
+    def validate_delays(cls, values: list[str]) -> list[str]:
+        """Check items in `delays` field."""
+        for v in values:
+            if cls._delay_re.match(v) is None:
+                raise ValueError(
+                    f"Item in delays must be an integer followed by "
+                    f"m, h, d, or w; got {v!r}"
+                )
+        return values
+
+
 EventReaction = Annotated[
     Union[
         ActionSendNotification,
         ActionUpdateCollectionWithArtifacts,
         ActionUpdateCollectionWithData,
+        ActionRetryWithDelays,
     ],
     pydantic.Field(discriminator="action"),
 ]

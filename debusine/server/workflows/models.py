@@ -80,17 +80,21 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     allow_failure: bool = pydantic.Field(default=False, allow_mutation=False)
 
     #: name of the step in the visual representation of the workflow
-    display_name: str = pydantic.Field(allow_mutation=False)
+    display_name: str | None = pydantic.Field(
+        default=None, allow_mutation=False
+    )
 
     #: internal identifier used to differentiate multiple workflow callbacks
     #: inside a single workflow. It allows the orchestrator to encode the plan
     #: about what it is supposed to do at this point in the workflow.
-    step: str = pydantic.Field(allow_mutation=False)
+    step: str | None = pydantic.Field(default=None, allow_mutation=False)
 
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
 
     manual_unblock: WorkRequestManualUnblockData | None = None
+
+    retry_count: int = pydantic.Field(default=0)
 
 
 class SbuildWorkflowData(BaseWorkflowData):

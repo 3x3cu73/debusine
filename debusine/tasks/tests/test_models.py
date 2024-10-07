@@ -319,6 +319,27 @@ class LookupTests(TestCase):
             task_models.LookupMultiple.parse_obj("foo")
 
 
+class ActionRetryWithDelaysTests(TestCase):
+    """Tests for :py:class:`ActionRetryWithDelays`."""
+
+    def test_delays(self) -> None:
+        """A valid `delays` field is accepted."""
+        delays = ["30m", "1h", "2d", "1w"]
+        action = task_models.ActionRetryWithDelays(delays=delays)
+        self.assertEqual(
+            action.dict(), {"action": "retry-with-delays", "delays": delays}
+        )
+
+    def test_delays_bad_format(self) -> None:
+        """Items in `delays` must be integers followed by m/h/d/w."""
+        with self.assertRaisesRegex(
+            ValueError,
+            "Item in delays must be an integer followed by m, h, d, or w; got "
+            "'2 weeks'",
+        ):
+            task_models.ActionRetryWithDelays(delays=["2 weeks"])
+
+
 class EnumTests(TestCase):
     """Tests for SystemImageBuild task data."""
 
