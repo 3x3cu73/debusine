@@ -4,6 +4,20 @@
 Debusine concepts
 =================
 
+Debusine has been designed to run a network of generic “workers” that can
+perform various “tasks” producing “artifacts”. Interesting artifacts that
+we want to keep in the long term are stored in “collections”.
+
+While tasks can be scheduled as individual “work requests”, the power of
+debusine lies in its ability to combine multiple (different) tasks in
+“workflows”, where each workflow has its own logic to orchestrate multiple
+work requests across the available workers.
+
+A debusine instance can be multi-tenant, divided into “scopes” of users
+and groups. These contain “workspaces” that have their own sets of
+artifacts and collections. Workspaces can inherit from one another in
+order to share collections and artifacts when required.
+
 .. _explanation-artifacts:
 
 Artifacts
@@ -468,3 +482,16 @@ Here are some examples of possible workflows:
    step of comparison between the two collections <collection-derived>`.
 
 See :ref:`Workflows <workflows>` for a list of available workflows.
+
+.. _explanation-scopes:
+
+Scopes
+======
+
+Scopes are the foundational concept used to implement multi-tenancy in
+debusine. They are an administrative grouping of users, groups and
+workspaces. They appear as the initial segment in the URL path of most web
+views.
+
+Groups and workspaces can only exist in a single scope. Users are global
+and might be part of multiple scopes.
