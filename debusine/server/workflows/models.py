@@ -19,6 +19,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     AutopkgtestFailOn,
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
@@ -113,6 +114,20 @@ class SbuildWorkflowData(BaseWorkflowData):
     build_profiles: list[str] | None = None
     build_logs_collection: LookupSingle | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
+
+    @pydantic.validator("retry_delays")
+    @classmethod
+    def validate_retry_delays(
+        cls, values: list[str] | None
+    ) -> list[str] | None:
+        """Check items in `retry_delays` field."""
+        for v in values or []:
+            if ActionRetryWithDelays._delay_re.match(v) is None:
+                raise ValueError(
+                    f"Item in retry_delays must be an integer followed by "
+                    f"m, h, d, or w; got {v!r}"
+                )
+        return values
 
 
 class SbuildWorkflowDynamicData(BaseDynamicTaskData):
