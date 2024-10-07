@@ -1818,7 +1818,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_internal_workflow_callback(self) -> None:
         """A workflow callback is instantiated as its workflow."""
-        parent = self.create_workflow(task_name="noop")
+        parent = self.playground.create_workflow(task_name="noop")
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )

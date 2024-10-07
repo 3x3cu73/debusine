@@ -36,8 +36,10 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_sub_workflow(self) -> None:
         """The Celery task fails if given a sub-workflow."""
-        root_wr = self.create_workflow(task_name="noop")
-        sub_wr = self.create_workflow(task_name="noop", parent=root_wr)
+        root_wr = self.playground.create_workflow(task_name="noop")
+        sub_wr = self.playground.create_workflow(
+            task_name="noop", parent=root_wr
+        )
         sub_wr.mark_running()
 
         with self.assertLogsContains(
@@ -58,7 +60,7 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""
-        parent = self.create_workflow(task_name="noop")
+        parent = self.playground.create_workflow(task_name="noop")
         parent.mark_running()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -78,7 +80,7 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
         with mock.patch(

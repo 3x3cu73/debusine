@@ -59,7 +59,7 @@ class AutopkgtestWorkflowTests(TestCase):
         }
         if extra_task_data is not None:
             task_data.update(extra_task_data)
-        wr = self.create_workflow(
+        wr = self.playground.create_workflow(
             task_name="autopkgtest", task_data=task_data, parent=parent
         )
         return AutopkgtestWorkflow(wr)
@@ -170,7 +170,7 @@ class AutopkgtestWorkflowTests(TestCase):
                 (context_artifacts_lookup, None): [45],
             },
         )
-        wr = self.create_workflow(
+        wr = self.playground.create_workflow(
             task_name="autopkgtest",
             task_data={
                 "source_artifact": 42,
@@ -415,7 +415,7 @@ class AutopkgtestWorkflowTests(TestCase):
                     )
                     AutopkgtestWorkflow(autopkgtest).populate()
 
-            root = self.create_workflow(task_name="examplepipeline")
+            root = self.playground.create_workflow(task_name="examplepipeline")
             assert (internal_collection := root.internal_collection) is not None
 
             root.mark_running()
