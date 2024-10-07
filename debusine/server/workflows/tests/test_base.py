@@ -31,7 +31,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback(self) -> None:
         """A workflow callback is run and marked as completed."""
-        parent = self.create_workflow(task_name="noop")
+        parent = self.playground.create_workflow(task_name="noop")
         parent.mark_running()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -68,7 +68,7 @@ class OrchestrateWorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        parent = self.create_workflow(task_name="example")
+        parent = self.playground.create_workflow(task_name="example")
         parent.mark_running()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -101,7 +101,7 @@ class OrchestrateWorkflowTests(TestCase):
                 raise NotImplementedError()
 
         WorkRequest.objects.all().delete()
-        parent = self.create_workflow(task_name="example")
+        parent = self.playground.create_workflow(task_name="example")
         parent.dynamic_task_data = {"dynamic": "foo"}
         parent.save()
         wr = WorkRequest.objects.create_workflow_callback(
@@ -149,7 +149,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_bad_task_data(self) -> None:
         """A workflow callback with bad task data is skipped."""
-        parent = self.create_workflow(
+        parent = self.playground.create_workflow(
             task_name="noop", task_data={"nonsense": ""}
         )
         wr = WorkRequest.objects.create_workflow_callback(
@@ -181,7 +181,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_with_failing_compute_dynamic_data(self) -> None:
         """A workflow callback where computing dynamic data fails is skipped."""
-        parent = self.create_workflow(task_name="noop")
+        parent = self.playground.create_workflow(task_name="noop")
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -220,7 +220,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_fails(self) -> None:
         """A workflow callback that fails is logged."""
-        parent = self.create_workflow(task_name="noop")
+        parent = self.playground.create_workflow(task_name="noop")
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
@@ -249,7 +249,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow(self) -> None:
         """A workflow is populated and left running."""
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
         with mock.patch(
@@ -283,7 +283,7 @@ class OrchestrateWorkflowTests(TestCase):
                 """Unused abstract method from Workflow."""
                 raise NotImplementedError()
 
-        wr = self.create_workflow(task_name="example")
+        wr = self.playground.create_workflow(task_name="example")
         wr.mark_running()
 
         with mock.patch.object(ExampleWorkflow, "populate") as mock_populate:
@@ -302,7 +302,7 @@ class OrchestrateWorkflowTests(TestCase):
         # creation.  (A more realistic case might be one where the
         # definition of a workflow changes but existing data isn't
         # migrated.)
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.task_data = {"nonsense": ""}
         wr.save()
         wr.mark_running()
@@ -332,7 +332,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflows_with_failing_compute_dynamic_data(self) -> None:
         """A workflow where computing dynamic data fails is skipped."""
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
         with (
@@ -369,7 +369,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_fails(self) -> None:
         """A workflow that fails is logged."""
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
         expected_message = "orchestrator failed: Boom"
 
@@ -396,7 +396,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_unblocks_children(self) -> None:
         """Workflow children are unblocked if possible."""
-        wr = self.create_workflow(task_name="noop")
+        wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
         def populate():
