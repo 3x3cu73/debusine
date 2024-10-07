@@ -29,6 +29,7 @@ If you are new to debusine, you will want to read
    explanation/why
    explanation/concepts
    explanation/work-request-scheduling
+   explanation/expiration-of-data
 
 .. todo::
 
