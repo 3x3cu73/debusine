@@ -27,7 +27,12 @@ from django.views.generic import View
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, FileInArtifact, Workspace
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    FileInArtifact,
+    Workspace,
+)
 from debusine.server.tar import TarArtifact
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
@@ -169,6 +174,9 @@ class ArtifactDetailView(
         context["artifact_label"] = self.object.get_label()
         context["file_list"] = self.file_list
         context["artifact_data"] = format_yaml(self.object.data)
+        context["reverse_extends"] = self.object.targeted_by.filter(
+            type=ArtifactRelation.Relations.EXTENDS
+        )
 
         if len(self.file_list) == 1:
             context["file"] = FileWidget.create(self.file_list[0])

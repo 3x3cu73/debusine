@@ -31,6 +31,7 @@ from rest_framework import status
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     FileInArtifact,
     Token,
     User,
@@ -215,7 +216,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     ) -> None:
         """Ensure that there is a relation list with all the relations."""
         relations = artifact.relations.all()
-        targeted_by = artifact.targeted_by.all()
+        targeted_by = artifact.targeted_by.filter(
+            type=ArtifactRelation.Relations.EXTENDS
+        )
         num_relations = len(relations) + len(targeted_by)
         tables = tree.xpath("//table[@id='relation-list']")
         if num_relations == 0:
@@ -304,6 +307,11 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         """View shows a list of reverse relations."""
         other_artifact = self.playground.create_build_log_artifact()
         self.playground.create_artifact_relation(other_artifact, self.artifact)
+        self.playground.create_artifact_relation(
+            other_artifact,
+            self.artifact,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
         response = self._get()
         tree = self.assertHTMLValid(response)
         self.assertRelations(tree, self.artifact)
