@@ -25,6 +25,7 @@ from debusine.tasks._task import (
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
+    get_environment,
 )
 
 # Sub-tasks need to be imported in order to be available to BaseTask
@@ -61,4 +62,5 @@ __all__ = [
     "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",
+    "get_environment",
 ]

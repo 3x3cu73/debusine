@@ -813,6 +813,74 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         self._debug_log_files_directory = None
 
 
+def get_environment(
+    task_database: TaskDatabaseInterface,
+    lookup: LookupSingle,
+    architecture: str | None,
+    backend: str | None,
+    default_category: CollectionCategory | None = None,
+    image_category: ExecutorImageCategory | None = None,
+) -> int:
+    """
+    Get an environment.
+
+    This automatically fills in some additional constraints if needed.
+
+    :param task_database: the :py:class:`TaskDatabaseInterface` used to
+      perform the lookup
+    :param lookup: the base lookup provided by the task data
+    :param architecture: the task's host architecture, if available
+    :param backend: the task's backend, or None if the environment lookup
+      does not need to be constrained to a particular backend
+    :param default_category: the default category to use for the first
+      segment of the lookup
+    :param image_category: try to use an environment with this image
+      category; defaults to the image category needed by the executor for
+      `self.backend`
+    :return: the ID of a suitable environment artifact
+    """
+    if (
+        isinstance(lookup, str)
+        and len(segments := parse_lookup_string_segments(lookup)) == 2
+        and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
+        == "match"
+    ):
+        # Supplement the environment lookup with the task architecture,
+        # if required.
+        lookup_type, filters = parsed
+        assert lookup_type == "match"
+
+        # TODO: If filters already have values for architecture/format, then
+        # check their consistency.
+
+        if architecture is not None:
+            filters.setdefault("architecture", architecture)
+
+        if image_category is None and backend is not None:
+            image_category = executor_class(backend).image_category
+        match image_category:
+            case ExecutorImageCategory.TARBALL:
+                filters.setdefault("format", "tarball")
+            case ExecutorImageCategory.IMAGE:
+                filters.setdefault("format", "image")
+            case _ as unreachable:
+                raise AssertionError(
+                    f"Unexpected image category: {unreachable}"
+                )
+
+        if backend is not None:
+            filters.setdefault("backend", backend)
+
+        lookup = build_lookup_string_segments(
+            segments[0],
+            build_key_value_lookup_segment(lookup_type, filters),
+        )
+
+    return task_database.lookup_single_artifact(
+        lookup, default_category=default_category
+    )
+
+
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
 DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
 
@@ -856,43 +924,13 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
           matching `self.backend`
         :return: the ID of a suitable environment artifact
         """
-        if (
-            isinstance(lookup, str)
-            and len(segments := parse_lookup_string_segments(lookup)) == 2
-            and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
-            == "match"
-        ):
-            # Supplement the environment lookup with the task architecture,
-            # if required.
-            lookup_type, filters = parsed
-            assert lookup_type == "match"
-
-            task_architecture = self.host_architecture()
-            if task_architecture is not None:
-                filters.setdefault("architecture", task_architecture)
-
-            if image_category is None:
-                image_category = executor_class(self.backend).image_category
-            match image_category:
-                case ExecutorImageCategory.TARBALL:
-                    filters.setdefault("format", "tarball")
-                case ExecutorImageCategory.IMAGE:
-                    filters.setdefault("format", "image")
-                case _ as unreachable:
-                    raise AssertionError(
-                        f"Unexpected image category: {unreachable}"
-                    )
-
-            if set_backend:
-                filters.setdefault("backend", self.backend)
-
-            lookup = build_lookup_string_segments(
-                segments[0],
-                build_key_value_lookup_segment(lookup_type, filters),
-            )
-
-        return task_database.lookup_single_artifact(
-            lookup, default_category=default_category
+        return get_environment(
+            task_database=task_database,
+            lookup=lookup,
+            architecture=self.host_architecture(),
+            backend=self.backend if set_backend else None,
+            default_category=default_category,
+            image_category=image_category,
         )
 
     def _prepare_executor(self):

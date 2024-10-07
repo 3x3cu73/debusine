@@ -156,7 +156,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         o = SbuildWorkflow(wr)
         self.assertEqual(o.source_package, source)
         self.assertEqual(o.architectures, {"all"})
-        self.assertEqual(o.environment_type, "tarball")
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
@@ -402,18 +401,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         wr.mark_running()
         orchestrate_workflow(wr)
 
-        environment = (
-            "debian/match:format=tarball:codename=bookworm"
-            ":architecture={}:backend=unshare"
-        )
-
         expected_children = [
             (
                 "all",
                 {
                     "build_components": ["all"],
                     "build_profiles": None,
-                    "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
             ),
@@ -422,7 +415,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 {
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "environment": environment.format("amd64"),
                     "host_architecture": "amd64",
                 },
             ),
@@ -431,7 +423,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 {
                     "build_components": ["any"],
                     "build_profiles": None,
-                    "environment": environment.format("s390x"),
                     "host_architecture": "s390x",
                 },
             ),
@@ -449,6 +440,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 child.task_data,
                 {
                     'backend': 'unshare',
+                    'environment': 'debian/match:codename=bookworm',
                     'distribution': None,
                     'input': {
                         'extra_binary_artifacts': [],
@@ -559,10 +551,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_profiles": None,
                 "binnmu": None,
                 "backend": "unshare",
-                "environment": (
-                    "debian/match:format=tarball:codename=bookworm"
-                    ":architecture=amd64:backend=unshare"
-                ),
+                "environment": "debian/match:codename=bookworm",
             },
         )
         promise = CollectionItem.objects.get(
@@ -707,7 +696,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             orchestrator.architectures
 
         orchestrator = create_orchestrator(source, backend="qemu")
-        self.assertEqual(orchestrator.environment_type, "image")
 
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(
