@@ -86,10 +86,9 @@ Scope
 
 A debusine instance hosts one or more *scopes*.
 
-Scopes are potentially separate and unrelated entities. They can have
-some kind of effective relationship, like in the case of Debian and LTS, or be
-completely distinct, like in the case of two separate customers hosted on the
-same Debusine instance in a software as a service arrangement.
+Scopes are potentially separate and unrelated entities. They should be
+broad. For example two separate customers hosted on the same Debusine
+instance in a software as a service arrangement.
 
 
 User
@@ -98,7 +97,7 @@ User
 A user identified by the debusine instance.
 
 Users can have access to one or more scopes (as in the example of Debian
-and LTS)
+and Freexian)
 
 
 Group
@@ -350,7 +349,7 @@ Scoping for workspaces
 
 We need scoping for workspaces.
 
-For example, Debian, LTS and Kali may all have a distinct "Public" workspace
+For example, Debian, Freexian and Kali may all have a distinct "Public" workspace
 and a distinct "Sandbox" workspace.
 
 There needs to be a way to share workspaces between scopes: for example, Debian
@@ -361,7 +360,7 @@ Scoping for groups
 
 We need scoping for groups.
 
-For example, Debian, LTS and Kali may all have a distinct "Admin" group.
+For example, Debian, Freexian and Kali may all have a distinct "Admin" group.
 
 Scoping for users
 -----------------
@@ -379,7 +378,7 @@ SAAS hosting model
 We design for a gitlab-style hoster model:
 
 * scope is encoded in URL paths (e.g. ``https://www.debusine.net/kali/``)
-* user namespace is global (e.g. user ``enrico`` is the same in Debian, LTS and
+* user namespace is global (e.g. user ``enrico`` is the same in Debian, Freexian and
   Kali, although it may not have access to the Kali scope)
 
 We do not aim for a federation-like model where each hosted scope has a
@@ -419,8 +418,8 @@ User and group structure
 Users and scopes
 ----------------
 
-A user can have access to multiple scopes. For example: Debian and LTS
-contributors, or Debian and Kali Linux.
+A user can have access to multiple scopes. For example: Debian and
+Freexian contributors, or Debian and Kali Linux.
 
 Groups
 ------
@@ -528,9 +527,9 @@ Sharing workspaces across scopes
 Workspaces support inheritance and inheritance can be allowed to cross the
 scope boundary.
 
-Sharing a ``Mirrors`` workspace from, e.g. scope ``Debian`` to scope ``LTS``,
-can be implemented by creating a ``Debian Mirrors`` workspace in ``LTS`` that
-inherits from ``Debian``/``Mirrors``.
+Sharing a ``Mirrors`` workspace from, e.g. scope ``Debian`` to scope
+``Freexian``, can be implemented by creating a ``Debian Mirrors``
+workspace in ``Freexian`` that inherits from ``Debian``/``Mirrors``.
 
 Application context
 -------------------
