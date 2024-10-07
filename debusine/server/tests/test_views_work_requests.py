@@ -876,7 +876,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        template = cls.create_workflow_template("test", "noop")
+        template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},

@@ -2041,7 +2041,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_already_aborted(self) -> None:
         """`maybe_finish_workflow` does nothing if it was already aborted."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2055,7 +2055,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_has_children_in_progress(self) -> None:
         """`maybe_finish_workflow` does nothing if a child is in progress."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2072,7 +2072,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_all_succeeded(self) -> None:
         """All children succeeded: COMPLETED/SUCCESS."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2092,7 +2092,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_allow_failure(self) -> None:
         """Some children failed but are allowed to fail: COMPLETED/SUCCESS."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2121,7 +2121,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_some_failed(self) -> None:
         """Some children failed: COMPLETED/FAILURE."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2142,7 +2142,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_some_aborted(self) -> None:
         """Some children were aborted: `maybe_finish_workflow` sets ABORTED."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2162,7 +2162,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_superseded_aborted(self) -> None:
         """Some aborted children were superseded: ignores them."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2449,7 +2449,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_dependencies_in_pending_workflow(self) -> None:
         """Parent workflow that isn't running yet keeps rdep blocked."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2463,7 +2463,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_dependencies_in_running_workflow(self) -> None:
         """Parent workflow in running status gets rdep pending."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )

@@ -580,7 +580,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A work request's manual unblock log is rendered if present."""
         user = self.get_test_user()
         self.add_user_permission(user, WorkRequest, "change_workrequest")
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         root = WorkRequest.objects.create_workflow(
             template=template,
             data={},
@@ -1306,7 +1306,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.user = cls.get_test_user()
-        template = cls.create_workflow_template("test", "noop")
+        template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},
