@@ -296,7 +296,7 @@ class CollectionManagerInterfaceTests(TestCase):
 
     def test_remove_bare_data(self) -> None:
         """Test remove_bare_data() call do_remove_bare_data()."""
-        self.create_bare_data_item(self.collection, "test")
+        self.playground.create_bare_data_item(self.collection, "test")
 
         with patch.object(self.manager, "do_remove_bare_data") as mocked:
             self.manager.remove_bare_data(
@@ -358,7 +358,7 @@ class CollectionManagerInterfaceTests(TestCase):
 
     def test_do_remove_child_types_bare(self) -> None:
         """Test do_remove_child_types() call do_remove_bar_data()."""
-        self.create_bare_data_item(self.collection, "test")
+        self.playground.create_bare_data_item(self.collection, "test")
 
         with patch.object(self.manager, "do_remove_bare_data") as mocked:
             self.manager.do_remove_child_types(

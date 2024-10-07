@@ -197,7 +197,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_lookup_result_architecture_promise_with_architecture(self) -> None:
         """Workflow uses the architecture from a binary-artifact promise."""
         collection = self.create_collection("test", CollectionCategory.TEST)
-        promise = self.create_bare_data_item(
+        promise = self.playground.create_bare_data_item(
             collection,
             "test",
             category=BareDataCategory.PROMISE,
@@ -213,7 +213,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_lookup_result_architecture_other_promise(self) -> None:
         """Workflow rejects promises with no architecture."""
         collection = self.create_collection("test", CollectionCategory.TEST)
-        promise = self.create_bare_data_item(
+        promise = self.playground.create_bare_data_item(
             collection, "test", category=BareDataCategory.PROMISE
         )
         result = LookupResult(
@@ -359,7 +359,7 @@ class AutopkgtestWorkflowTests(TestCase):
         w = self.create_autopkgtest_workflow()
         assert w.work_request.internal_collection is not None
         # Create a promise with no architecture.
-        self.create_bare_data_item(
+        self.playground.create_bare_data_item(
             w.work_request.internal_collection,
             "build-amd64",
             category=BareDataCategory.PROMISE,
