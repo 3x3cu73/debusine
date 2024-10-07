@@ -33,6 +33,7 @@ from debusine.server.workflows.models import (
 )
 from debusine.tasks import get_environment
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BackendType,
@@ -331,6 +332,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
                 )
+            )
+            wr.event_reactions = event_reactions
+            wr.save()
+
+        if self.data.retry_delays is not None:
+            event_reactions = wr.event_reactions
+            event_reactions.on_failure.append(
+                ActionRetryWithDelays(delays=self.data.retry_delays)
             )
             wr.event_reactions = event_reactions
             wr.save()
