@@ -6,7 +6,6 @@ Development blueprints
 
 .. toctree::
 
-    debootstrap-task
     permissions
     workflows
     workflow-coordination
