@@ -49,6 +49,9 @@ This workflow takes a source package and creates sbuild work requests (see
     :ref:`package-build-task`.
   * ``binnmu`` (optional, default unset): build a binNMU, see
     :ref:`package-build-task`.
+  * ``retry_delays`` (optional list): a list of delays to apply to each
+    successive retry; each item is an integer suffixed with ``m`` for
+    minutes, ``h`` for hours, ``d`` for days, or ``w`` for weeks.
 
 The source package will be built on the intersection of the provided list of
 architectures and the architectures supported in the ``Architecture:`` field of
@@ -63,6 +66,12 @@ If ``build_logs_collection`` exists, then the workflow adds
 :ref:`action-update-collection-with-artifacts` event reactions to each
 sbuild work request to record their build logs there.  See
 :ref:`collection-package-build-logs`.
+
+If ``retry_delays`` is set, then the workflow adds a corresponding
+``on_failure`` :ref:`action-retry-with-delays` action to each of the sbuild
+work requests it creates.  This provides a simplistic way to retry
+dependency-wait failures.  Note that this currently retries any failure, not
+just dependency-waits; this may change in future.
 
 
 .. _workflow-update-environments:

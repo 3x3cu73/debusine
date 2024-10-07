@@ -112,6 +112,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
     build_logs_collection: LookupSingle | None = None
+    retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
 
 
 class SbuildWorkflowDynamicData(BaseDynamicTaskData):

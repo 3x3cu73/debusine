@@ -621,6 +621,81 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             {"display_name": "Build amd64", "step": "build-amd64"},
         )
 
+    def test_create_work_request_retry_delays(self) -> None:
+        """Test adding automatic retries with delays."""
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+        environments.manager.add_artifact(
+            tarball, user=self.get_test_user(), variables={"backend": "unshare"}
+        )
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+        )
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {"source_artifact": source.pk},
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "retry_delays": ["1h", "1d"],
+            },
+            created_by=self.get_test_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        wr.mark_running()
+        orchestrate_workflow(wr)
+
+        child = WorkRequest.objects.get(parent=wr)
+        self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(child.task_type, TaskTypes.WORKER)
+        self.assertEqual(child.task_name, "sbuild")
+        self.assertEqual(
+            child.task_data,
+            {
+                "input": {
+                    "extra_binary_artifacts": [],
+                    "source_artifact": source.pk,
+                },
+                "host_architecture": "amd64",
+                "distribution": None,
+                "build_components": ["any"],
+                "build_profiles": None,
+                "binnmu": None,
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
+        self.assert_work_request_event_reactions(
+            child,
+            on_creation=[],
+            on_unblock=[],
+            on_success=[
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                    "collection": "internal@collections",
+                    "name_template": "build-amd64",
+                    "variables": {"architecture": "amd64"},
+                }
+            ],
+            on_failure=[
+                {
+                    "action": ActionTypes.RETRY_WITH_DELAYS,
+                    "delays": ["1h", "1d"],
+                }
+            ],
+        )
+
     def test_source_package_error_handling(self):
         """Test source_package error handling."""
         template = self.create_sbuild_template()
