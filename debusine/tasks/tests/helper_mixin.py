@@ -38,7 +38,6 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
-
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
 ExternalTaskClass = TypeVar(
     "ExternalTaskClass", bound=BaseExternalTask[Any, Any]

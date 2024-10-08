@@ -15,10 +15,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import CollectionCategory
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import BlhcData, BlhcDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 

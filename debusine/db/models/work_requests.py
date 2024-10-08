@@ -30,21 +30,11 @@ from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
-from django.db.models import (
-    Count,
-    F,
-    JSONField,
-    Q,
-    QuerySet,
-    UniqueConstraint,
-)
+from django.db.models import Count, F, JSONField, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from debusine.artifacts.models import (
-    BareDataCategory,
-    CollectionCategory,
-)
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.models import CollectionItem
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError

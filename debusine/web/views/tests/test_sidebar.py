@@ -16,10 +16,7 @@ from debusine.db.models import Artifact, User, WorkRequest
 from debusine.test.django import TestCase
 from debusine.web.views import sidebar
 from debusine.web.views.base import Widget
-from debusine.web.views.sidebar import (
-    SidebarAction,
-    SidebarElement,
-)
+from debusine.web.views.sidebar import SidebarAction, SidebarElement
 
 
 class TestSidebar(TestCase):

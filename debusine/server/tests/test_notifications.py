@@ -14,7 +14,6 @@ from typing import ClassVar
 from unittest import mock
 
 from asgiref.sync import sync_to_async
-
 from django.core import mail
 from django.core.mail import EmailMessage
 
@@ -23,12 +22,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.db.models import (
-    NotificationChannel,
-    Token,
-    WorkRequest,
-    Worker,
-)
+from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
     ActionSendNotification,

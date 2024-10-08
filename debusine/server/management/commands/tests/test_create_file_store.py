@@ -11,10 +11,9 @@
 
 import io
 
+import yaml
 from django.core.management import CommandError
 from django.test import TestCase
-
-import yaml
 
 from debusine.db.models import FileStore
 from debusine.django.management.tests import call_command

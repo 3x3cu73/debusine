@@ -19,11 +19,8 @@ from typing import Any, Generic, TypeVar
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Model
-from django.http import (
-    HttpResponse,
-)
+from django.http import HttpResponse
 from django.utils import timezone
-
 from rest_framework import status, views
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.request import Request

@@ -16,10 +16,7 @@ from debusine.server.views.artifacts import (
     ArtifactView,
     UploadFileView,
 )
-from debusine.server.views.lookups import (
-    LookupMultipleView,
-    LookupSingleView,
-)
+from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.work_requests import (
     WorkRequestExternalDebsignView,
     WorkRequestRetryView,
@@ -32,10 +29,7 @@ from debusine.server.views.workers import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
 )
-from debusine.server.views.workflows import (
-    WorkflowTemplateView,
-    WorkflowView,
-)
+from debusine.server.views.workflows import WorkflowTemplateView, WorkflowView
 
 app_name = 'server'
 

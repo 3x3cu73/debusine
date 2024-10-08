@@ -11,13 +11,11 @@
 
 from typing import Any
 
-from django.utils.safestring import SafeString
-
 import pygments
 import pygments.formatters
 import pygments.lexers
-
 import yaml
+from django.utils.safestring import SafeString
 
 
 class PaginationMixin:

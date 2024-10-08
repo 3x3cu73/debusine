@@ -13,11 +13,7 @@ from django.db.models import Count
 from django.http import Http404
 
 from debusine.db.models import Collection, Workspace
-from debusine.web.views.base import (
-    BaseUIView,
-    DetailViewBase,
-    ListViewBase,
-)
+from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
 
 
 class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):

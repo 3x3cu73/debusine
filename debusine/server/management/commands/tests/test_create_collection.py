@@ -11,9 +11,8 @@
 
 import io
 
-from django.core.management import CommandError
-
 import yaml
+from django.core.management import CommandError
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (

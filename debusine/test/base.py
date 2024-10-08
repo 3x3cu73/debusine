@@ -24,7 +24,6 @@ from unittest import mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
-
 import responses
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict

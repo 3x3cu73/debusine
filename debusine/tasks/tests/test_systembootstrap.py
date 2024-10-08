@@ -30,9 +30,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryKeyring,
     SystemBootstrapRepositoryType,
 )
-from debusine.tasks.systembootstrap import (
-    SystemBootstrap,
-)
+from debusine.tasks.systembootstrap import SystemBootstrap
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 

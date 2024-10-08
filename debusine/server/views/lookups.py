@@ -11,7 +11,6 @@
 
 import logging
 
-
 from rest_framework import status, views
 from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
@@ -23,12 +22,8 @@ from debusine.server.serializers import (
     LookupResponseSerializer,
     LookupSingleSerializer,
 )
-from debusine.server.views.base import (
-    IsWorkerAuthenticated,
-    ProblemResponse,
-)
+from debusine.server.views.base import IsWorkerAuthenticated, ProblemResponse
 from debusine.tasks.models import LookupMultiple
-
 
 logger = logging.getLogger(__name__)
 

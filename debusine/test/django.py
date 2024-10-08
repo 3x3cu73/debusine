@@ -22,14 +22,12 @@ from typing import (
 )
 from unittest.util import safe_repr
 
-from channels.layers import get_channel_layer
-
 import django.test
+import requests
+from channels.layers import get_channel_layer
 from django.db.models import Model
 from django.http.response import HttpResponseBase
 from django.utils import timezone
-
-import requests
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (

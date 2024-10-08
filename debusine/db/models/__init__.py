@@ -50,7 +50,6 @@ from debusine.db.models.workspaces import (
     default_workspace,
 )
 
-
 __all__ = [
     "Artifact",
     "ArtifactRelation",

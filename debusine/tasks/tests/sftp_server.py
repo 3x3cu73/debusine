@@ -26,7 +26,6 @@ from multiprocessing import Process
 from typing import NoReturn, Self
 
 from cryptography.hazmat.primitives import asymmetric, serialization
-
 from paramiko import (
     Ed25519Key,
     PKey,

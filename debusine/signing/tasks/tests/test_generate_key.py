@@ -15,9 +15,7 @@ from tempfile import TemporaryDirectory
 from unittest import mock
 
 from cryptography.x509 import load_pem_x509_certificate
-
 from django.test import TransactionTestCase, override_settings
-
 from nacl.public import PrivateKey, SealedBox
 
 from debusine.artifacts import SigningKeyArtifact, WorkRequestDebugLogs

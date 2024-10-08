@@ -12,10 +12,9 @@
 import signal
 from typing import Any
 
+import yaml
 from django.core.management import BaseCommand, CommandError
 from django.db.utils import DatabaseError
-
-import yaml
 from yaml import YAMLError
 
 

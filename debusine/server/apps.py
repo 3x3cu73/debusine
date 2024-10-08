@@ -29,7 +29,6 @@ class ServerConfig(AppConfig):
         import debusine.server.tasks  # noqa: F401
         import debusine.server.tasks.wait  # noqa: F401
         import debusine.signing.tasks  # noqa: F401
-
         from debusine.db.models import Worker
 
         # The workers are disconnected (because the server is just loading).

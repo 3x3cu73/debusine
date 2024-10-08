@@ -14,20 +14,13 @@ import logging
 from rest_framework import status, views
 from rest_framework.response import Response
 
-from debusine.db.models import (
-    Token,
-    WorkRequest,
-    Worker,
-)
+from debusine.db.models import Token, WorkRequest, Worker
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.server.views.base import (
-    IsWorkerAuthenticated,
-    ProblemResponse,
-)
+from debusine.server.views.base import IsWorkerAuthenticated, ProblemResponse
 
 logger = logging.getLogger(__name__)
 

@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 
-
 from django.db.models import Model
 from django.template.context import BaseContext
 from django.urls import reverse

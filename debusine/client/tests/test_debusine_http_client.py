@@ -17,7 +17,6 @@ from typing import Any
 from unittest import TestCase, mock, skipIf
 
 import requests
-
 import responses
 
 from debusine.client import exceptions

@@ -18,12 +18,10 @@ from typing import Any, ClassVar
 from unittest import mock
 
 import django.http
+import requests
 from django.core.exceptions import ImproperlyConfigured
 from django.test import RequestFactory, TestCase, override_settings
-
 from jwcrypto import jwk, jws, jwt
-
-import requests
 
 from debusine.db.models import Identity
 from debusine.server.signon import providers

@@ -17,6 +17,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar, TYPE_CHECKING
 
+import lxml
+import yaml
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max
@@ -24,12 +26,7 @@ from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
 from django.urls import reverse
 from django.utils.http import http_date
-
-import lxml
-
 from rest_framework import status
-
-import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (

@@ -12,7 +12,6 @@
 import random
 
 from django.test import TestCase
-
 from nacl.public import PrivateKey
 
 try:

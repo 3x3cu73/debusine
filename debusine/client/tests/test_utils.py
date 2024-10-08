@@ -14,11 +14,9 @@ from textwrap import dedent
 from typing import Any
 from unittest import TestCase, mock
 
-from debian.deb822 import Changes, Deb822
-
 import requests
-
 import responses
+from debian.deb822 import Changes, Deb822
 
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.exceptions import (

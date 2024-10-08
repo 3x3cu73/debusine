@@ -15,14 +15,8 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
-from debusine.tasks.models import (
-    MergeUploadsData,
-    MergeUploadsDynamicData,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 

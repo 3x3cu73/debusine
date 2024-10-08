@@ -19,10 +19,8 @@ from typing import Any, BinaryIO
 from unittest import mock
 
 import django.test
-
 import gpg
 from gpg.results import GenkeyResult, ImportResult, ImportStatus
-
 from nacl.public import PrivateKey
 
 import debusine.test

@@ -22,7 +22,6 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from debian.deb822 import Packages, Sources
-
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory

@@ -15,10 +15,8 @@ from pathlib import Path
 from typing import Any
 
 import requests
-
-from utils.client import Client
-
 import yaml
+from utils.client import Client
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory

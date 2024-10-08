@@ -11,9 +11,8 @@
 
 from pathlib import Path
 
-from django.test import TestCase
-
 import responses
+from django.test import TestCase
 
 from debusine.db.models import FileStore
 from debusine.server.file_backend.external import ExternalDebianSuiteFileBackend

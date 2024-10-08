@@ -35,7 +35,6 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 import requests
-
 import responses
 
 from debusine.artifacts import WorkRequestDebugLogs

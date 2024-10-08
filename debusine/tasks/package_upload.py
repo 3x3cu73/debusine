@@ -14,15 +14,13 @@ from ftplib import FTP
 from pathlib import Path
 from typing import Any
 
-from fabric import Connection
-
 import tenacity
+from fabric import Connection
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import PackageUploadData, PackageUploadDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
-
 
 # At some point it might be useful to make this configurable, but hardcoding
 # it will do for now.

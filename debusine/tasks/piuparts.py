@@ -20,10 +20,7 @@ from typing import Any
 
 import debusine.utils
 from debusine.artifacts.models import CollectionCategory
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface

@@ -18,11 +18,10 @@ automation.
 import argparse
 import sys
 
+import yaml
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError
 from django.db import transaction
-
-import yaml
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,

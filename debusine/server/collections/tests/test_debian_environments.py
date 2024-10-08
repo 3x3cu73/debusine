@@ -13,10 +13,7 @@ import datetime
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import (
-    Collection,
-    CollectionItem,
-)
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     DebianEnvironmentsManager,
     ItemAdditionError,

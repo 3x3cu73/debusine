@@ -17,12 +17,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from debusine.db.models import (
-    Artifact,
-    FileInArtifact,
-    FileStore,
-    FileUpload,
-)
+from debusine.db.models import Artifact, FileInArtifact, FileStore, FileUpload
 from debusine.django.management.tests import call_command
 from debusine.project import settings
 from debusine.server.management.commands.monthly_cleanup import Command

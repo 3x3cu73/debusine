@@ -24,17 +24,11 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 import aiohttp
+import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.web import json_response
-from aiohttp.web_exceptions import (
-    HTTPForbidden,
-    HTTPInternalServerError,
-)
-
+from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
 from multidict import CIMultiDict, CIMultiDictProxy
-
-import tenacity
-
 from yarl import URL
 
 import debusine.tasks.models as task_models

@@ -13,14 +13,12 @@ import logging
 from contextlib import ExitStack
 
 from celery import shared_task
-
 from django.db import transaction
 
 from debusine.db.models import WorkRequest
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
-
 
 logger = logging.getLogger(__name__)
 

@@ -15,15 +15,14 @@ import unittest
 from datetime import datetime
 from typing import Any, TYPE_CHECKING, TypeVar, cast
 
+import lxml.etree
+import lxml.objectify
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
-
-import lxml.etree
-import lxml.objectify
 
 from debusine.db.models import WorkRequest
 from debusine.web.utils import ui_prototype

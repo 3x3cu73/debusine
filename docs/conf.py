@@ -12,8 +12,9 @@
 
 import os
 import sys
-import django
 from datetime import date
+
+import django
 from django.conf import settings
 
 sys.path.insert(0, os.path.abspath('..'))

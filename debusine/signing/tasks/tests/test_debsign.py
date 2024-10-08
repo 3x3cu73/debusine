@@ -18,7 +18,6 @@ from typing import Any
 from unittest import mock
 
 from django.test import TestCase, TransactionTestCase, override_settings
-
 from nacl.public import PrivateKey
 
 from debusine.artifacts import (

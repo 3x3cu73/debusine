@@ -12,9 +12,8 @@
 import logging
 from uuid import uuid4
 
-from celery import shared_task
-
 import django.db
+from celery import shared_task
 from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import DateTimeField, Q

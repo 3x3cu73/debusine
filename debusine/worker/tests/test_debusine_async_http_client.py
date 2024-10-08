@@ -12,7 +12,6 @@ import asyncio.log
 import itertools
 import logging
 
-
 from debusine.test import TestCase
 from debusine.worker.config import ConfigHandler
 from debusine.worker.debusine_async_http_client import DebusineAsyncHttpClient

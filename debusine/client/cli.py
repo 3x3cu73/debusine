@@ -27,13 +27,10 @@ from itertools import chain, islice
 from pathlib import Path
 from typing import Any
 
-from dateutil.parser import isoparse
-
-from debian.deb822 import Changes, Dsc
-
-from requests.exceptions import RequestException
-
 import yaml
+from dateutil.parser import isoparse
+from debian.deb822 import Changes, Dsc
+from requests.exceptions import RequestException
 from yaml import YAMLError
 
 from debusine.artifacts import (

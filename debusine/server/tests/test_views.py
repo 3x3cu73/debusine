@@ -31,7 +31,6 @@ from django.urls import ResolverMatch, reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 from django.views import View
-
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -58,9 +57,7 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
 )
 from debusine.server.tests.test_views_work_requests import WorkRequestTestCase
-from debusine.server.views.artifacts import (
-    UploadFileView,
-)
+from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.base import (
     ArtifactInPublicWorkspace,
     IsGet,
@@ -70,10 +67,7 @@ from debusine.server.views.base import (
     IsWorkerAuthenticated,
     ValidatePermissionsMixin,
 )
-from debusine.server.views.lookups import (
-    LookupMultipleView,
-    LookupSingleView,
-)
+from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.workers import (
     GetNextWorkRequestView,
     UpdateWorkRequestAsCompletedView,
@@ -81,9 +75,7 @@ from debusine.server.views.workers import (
 )
 from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.test.django import TestCase
-from debusine.test.utils import (
-    data_generator,
-)
+from debusine.test.utils import data_generator
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

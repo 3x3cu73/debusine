@@ -12,7 +12,6 @@
 import os
 
 from channels.routing import ProtocolTypeRouter, URLRouter
-
 from django.core.asgi import get_asgi_application
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
@@ -27,7 +26,6 @@ from debusine.server.middlewares.token_last_seen_at import (  # noqa: E402
     TokenLastSeenAtMiddlewareChannels,
 )
 from debusine.server.routing import websocket_urlpatterns  # noqa: E402
-
 
 application = ProtocolTypeRouter(
     {

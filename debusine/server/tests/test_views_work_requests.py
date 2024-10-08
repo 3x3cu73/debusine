@@ -24,7 +24,6 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
-
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
@@ -36,12 +35,8 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
 )
-from debusine.server.serializers import (
-    WorkRequestSerializer,
-)
-from debusine.server.views.work_requests import (
-    WorkRequestPagination,
-)
+from debusine.server.serializers import WorkRequestSerializer
+from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase

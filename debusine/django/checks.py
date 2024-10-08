@@ -15,7 +15,6 @@ from django.core.checks import Error
 from django.db import connections
 from django.db.migrations.loader import MigrationLoader
 
-
 _migration_commands = (
     "makemigrations",
     "migrate",

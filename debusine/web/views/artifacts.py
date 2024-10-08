@@ -17,26 +17,17 @@ from typing import Any, assert_never
 
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
-from django.http import (
-    Http404,
-    HttpRequest,
-    StreamingHttpResponse,
-)
+from django.http import Http404, HttpRequest, StreamingHttpResponse
 from django.http.response import HttpResponse, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.http import http_date
 from django.views.generic import View
-
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import (
-    Artifact,
-    FileInArtifact,
-    Workspace,
-)
+from debusine.db.models import Artifact, FileInArtifact, Workspace
 from debusine.server.tar import TarArtifact
 from debusine.server.views import (
     ArtifactInPublicWorkspace,
@@ -46,10 +37,7 @@ from debusine.server.views import (
 )
 from debusine.web.forms import ArtifactForm
 from debusine.web.views import sidebar, ui_shortcuts
-from debusine.web.views.base import (
-    CreateViewBase,
-    DetailViewBase,
-)
+from debusine.web.views.base import CreateViewBase, DetailViewBase
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.files import (
     FileDownloadMixin,

@@ -506,8 +506,10 @@ def test_data_override(config: dict[str, Any]) -> None:
     .__init__.compute_default_settings()), right before the
     application starts.
     """
-    from django.conf import settings
     import logging.config
+
+    from django.conf import settings
+
     from debusine.server.management.commands import test
 
     test_mode = getattr(settings, 'TEST_MODE', False)

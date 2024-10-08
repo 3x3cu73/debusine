@@ -15,15 +15,12 @@ import os
 from configparser import ConfigParser
 from datetime import timedelta
 
+import requests
+import responses
 from django.contrib.auth import get_user_model
 from django.http.response import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
-
-import requests
-
-import responses
-
 from rest_framework import status
 from rest_framework.response import Response
 

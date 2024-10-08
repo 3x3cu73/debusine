@@ -17,11 +17,7 @@ from typing import Any, TYPE_CHECKING
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import (
-    CheckConstraint,
-    Q,
-    UniqueConstraint,
-)
+from django.db.models import CheckConstraint, Q, UniqueConstraint
 
 from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
