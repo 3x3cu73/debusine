@@ -2594,45 +2594,19 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         debusine = self.patch_build_debusine_object()
         cli = self.create_cli(["show-artifact-relations", str(artifact_id)])
 
-        def create_response(
-            debusine,  # noqa: U100
-            artifact_id: int | None = None,
-            target_id: int | None = None,
-        ) -> RelationsResponse:
-            if artifact_id:
-                return self.create_relations_response(
-                    self.create_relation_response(
-                        id=1, artifact=artifact_id, target=15
-                    ),
-                    self.create_relation_response(
-                        id=2, artifact=artifact_id, target=16
-                    ),
-                )
-            assert target_id
-            return self.create_relations_response(
-                self.create_relation_response(
-                    id=3, artifact=8, target=target_id
-                ),
-                self.create_relation_response(
-                    id=4, artifact=9, target=target_id
-                ),
-            )
-
         api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.side_effect = create_response
+        api_call_or_fail_mocked.return_value = self.create_relations_response(
+            self.create_relation_response(
+                id=1, artifact=artifact_id, target=15
+            ),
+            self.create_relation_response(
+                id=2, artifact=artifact_id, target=16
+            ),
+        )
         stderr, stdout = self.capture_output(cli.execute)
 
-        api_call_or_fail_mocked.assert_has_calls(
-            [
-                mock.call(
-                    debusine.return_value.relation_list,
-                    artifact_id=int(artifact_id),
-                ),
-                mock.call(
-                    debusine.return_value.relation_list,
-                    target_id=int(artifact_id),
-                ),
-            ]
+        api_call_or_fail_mocked.assert_called_once_with(
+            debusine.return_value.relation_list, artifact_id=int(artifact_id)
         )
 
         self.assertEqual(stderr, "")
@@ -2653,6 +2627,38 @@ class CliShowArtifactRelationsTests(BaseCliTests):
                         "type": "relates-to",
                         "id": 2,
                     },
+                ]
+            ],
+        )
+
+        self.assertEqual(stdout, expected_output)
+
+    def test_show_artifact_relations_reverse(self) -> None:
+        """Test show-artifact-relations shows reverse relations."""
+        artifact_id = 11
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(
+            ["show-artifact-relations", str(artifact_id), "--reverse"]
+        )
+
+        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
+        api_call_or_fail_mocked.return_value = self.create_relations_response(
+            self.create_relation_response(id=3, artifact=8, target=artifact_id),
+            self.create_relation_response(id=4, artifact=9, target=artifact_id),
+        )
+        stderr, stdout = self.capture_output(cli.execute)
+
+        api_call_or_fail_mocked.assert_called_once_with(
+            debusine.return_value.relation_list,
+            target_id=int(artifact_id),
+        )
+
+        self.assertEqual(stderr, "")
+
+        _, expected_output = self.capture_output(
+            Cli._print_yaml,
+            [
+                [
                     {
                         "artifact": 8,
                         "target": 11,

@@ -23,7 +23,7 @@ import tempfile
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
-from itertools import chain, islice
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
@@ -320,6 +320,11 @@ class Cli:
         show_artifact_relations.add_argument(
             "id", type=int, help="Show the relations of an artifact"
         )
+        show_artifact_relations.add_argument(
+            "--reverse",
+            action="store_true",
+            help="Show reverse relationships, rather than forward ones",
+        )
 
         on_work_request_completed = subparsers.add_parser(
             "on-work-request-completed",
@@ -472,7 +477,9 @@ class Cli:
             case "show-artifact":
                 self._show_artifact(debusine, self.args.id)
             case "show-artifact-relations":
-                self._show_artifact_relations(debusine, self.args.id)
+                self._show_artifact_relations(
+                    debusine, self.args.id, self.args.reverse
+                )
             case "on-work-request-completed":
                 self._on_work_request_completed(
                     debusine,
@@ -1090,18 +1097,19 @@ class Cli:
         artifact = self._api_call_or_fail(debusine.artifact_get, artifact_id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
 
-    def _show_artifact_relations(self, debusine: Debusine, artifact_id: int):
-        relations = [
-            model_to_json_serializable_dict(model)
-            for model in chain(
-                self._api_call_or_fail(
-                    debusine.relation_list, artifact_id=artifact_id
-                ),
-                self._api_call_or_fail(
-                    debusine.relation_list, target_id=artifact_id
-                ),
+    def _show_artifact_relations(
+        self, debusine: Debusine, artifact_id: int, reverse: bool
+    ) -> None:
+        if reverse:
+            models = self._api_call_or_fail(
+                debusine.relation_list, target_id=artifact_id
             )
-        ]
+        else:
+            models = self._api_call_or_fail(
+                debusine.relation_list, artifact_id=artifact_id
+            )
+
+        relations = [model_to_json_serializable_dict(model) for model in models]
         self._print_yaml(relations)
 
     def _on_work_request_completed(
