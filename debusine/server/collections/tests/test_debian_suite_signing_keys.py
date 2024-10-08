@@ -20,11 +20,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
-from debusine.db.models import (
-    Artifact,
-    Collection,
-    CollectionItem,
-)
+from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.server.collections import (
     DebianSuiteSigningKeysManager,
     ItemAdditionError,

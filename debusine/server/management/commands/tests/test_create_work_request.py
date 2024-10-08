@@ -11,15 +11,10 @@
 
 import io
 
+import yaml
 from django.core.management import CommandError
 
-import yaml
-
-from debusine.db.models import (
-    WorkRequest,
-    default_workspace,
-    system_user,
-)
+from debusine.db.models import WorkRequest, default_workspace, system_user
 from debusine.django.management.tests import call_command
 from debusine.tasks.models import (
     ActionSendNotification,

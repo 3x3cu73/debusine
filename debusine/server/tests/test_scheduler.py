@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, cast
 from unittest import mock
 
 from channels.db import database_sync_to_async
-
 from django.test import override_settings
 from django.utils import timezone
 

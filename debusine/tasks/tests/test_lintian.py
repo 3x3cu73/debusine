@@ -34,10 +34,7 @@ from debusine.client.models import (
 )
 from debusine.tasks import TaskConfigError
 from debusine.tasks.executors import InstanceInterface
-from debusine.tasks.lintian import (
-    Lintian,
-    LintianVersionParseError,
-)
+from debusine.tasks.lintian import Lintian, LintianVersionParseError
 from debusine.tasks.models import LintianDynamicData, LintianPackageType
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,

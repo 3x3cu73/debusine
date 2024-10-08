@@ -14,14 +14,11 @@ from pathlib import Path
 from unittest import TestCase, mock
 from unittest.mock import call
 
+import responses
 from debian.deb822 import Deb822
 
-import responses
-
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.mmdebstrap import (
-    MmDebstrap,
-)
+from debusine.tasks.mmdebstrap import MmDebstrap
 from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin

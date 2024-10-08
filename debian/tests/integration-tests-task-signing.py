@@ -22,13 +22,11 @@ from pathlib import Path
 from unittest import TestCase
 
 import requests
-
+import yaml
 from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import ArtifactResponse, FileResponse

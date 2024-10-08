@@ -12,11 +12,9 @@ from typing import Any
 from unittest.mock import Mock
 
 from channels.db import database_sync_to_async
-
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.utils import timezone
-
 from rest_framework import status
 
 from debusine.server.middlewares.token_last_seen_at import (

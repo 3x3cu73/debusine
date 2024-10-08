@@ -17,7 +17,6 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
-
 from rest_framework import status
 
 from debusine.db.models import (

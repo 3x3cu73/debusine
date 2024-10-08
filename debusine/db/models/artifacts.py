@@ -17,12 +17,7 @@ from typing import Any, Optional, TYPE_CHECKING
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import (
-    F,
-    Q,
-    QuerySet,
-    UniqueConstraint,
-)
+from django.db.models import F, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 

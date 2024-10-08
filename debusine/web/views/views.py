@@ -16,16 +16,9 @@ from django.template.response import TemplateResponse
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
-from debusine.db.models import (
-    Token,
-    WorkRequest,
-    Workspace,
-)
+from debusine.db.models import Token, WorkRequest, Workspace
 from debusine.server.signon.views import SignonLogoutMixin
-from debusine.server.views import (
-    IsUserAuthenticated,
-    ValidatePermissionsMixin,
-)
+from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import TokenForm
 from debusine.web.views.base import (

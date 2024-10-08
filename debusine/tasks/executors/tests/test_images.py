@@ -25,11 +25,8 @@ from debusine.tasks.executors.base import (
     ExecutorInterface,
     _backends,
 )
-from debusine.tasks.executors.images import (
-    CACHE_SIZE,
-    ImageCache,
-    log as images_log,
-)
+from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
+from debusine.tasks.executors.images import log as images_log
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 

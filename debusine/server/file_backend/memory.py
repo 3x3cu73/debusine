@@ -22,7 +22,6 @@ from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.models import MemoryFileBackendConfiguration
 
-
 logger = logging.getLogger(__name__)
 
 

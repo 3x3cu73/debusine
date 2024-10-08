@@ -14,14 +14,10 @@ from pathlib import Path
 from typing import Any
 
 from debian import debfile
-
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     LintianData,
     LintianDynamicData,

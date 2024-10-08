@@ -14,6 +14,7 @@ from datetime import timedelta
 from types import GeneratorType
 from typing import ClassVar
 
+import yaml
 from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
@@ -22,12 +23,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
 from django.urls import reverse
 from django.utils import timezone
-
 from lxml import html
-
 from rest_framework import status
-
-import yaml
 
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
@@ -51,9 +48,7 @@ from debusine.tasks.tests.test_simplesystemimagebuild import (
 from debusine.test.django import TestCase
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
-from debusine.web.views.tests.test_views import (
-    _sort_table_handle,
-)
+from debusine.web.views.tests.test_views import _sort_table_handle
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import (
     WorkRequestDetailView,

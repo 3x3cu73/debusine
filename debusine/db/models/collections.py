@@ -13,20 +13,13 @@ from datetime import datetime
 from functools import cached_property
 from typing import Any, Optional, TYPE_CHECKING, TypeAlias
 
+import jsonpath_rw
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
-from django.db.models import (
-    CheckConstraint,
-    F,
-    Q,
-    QuerySet,
-    UniqueConstraint,
-)
+from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
-
-import jsonpath_rw
 
 from debusine.artifacts.models import (
     BareDataCategory,

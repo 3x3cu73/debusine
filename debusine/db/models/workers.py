@@ -14,14 +14,7 @@ import hashlib
 from typing import Any, Optional, TYPE_CHECKING
 
 from django.db import IntegrityError, models, transaction
-from django.db.models import (
-    CheckConstraint,
-    Count,
-    F,
-    JSONField,
-    Q,
-    QuerySet,
-)
+from django.db.models import CheckConstraint, Count, F, JSONField, Q, QuerySet
 from django.utils import timezone
 from django.utils.text import slugify
 

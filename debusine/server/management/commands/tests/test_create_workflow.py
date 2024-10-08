@@ -12,9 +12,8 @@
 import io
 from typing import ClassVar
 
-from django.core.management import CommandError
-
 import yaml
+from django.core.management import CommandError
 
 from debusine.db.models import (
     Artifact,

@@ -21,11 +21,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import (
-    Artifact,
-    Collection,
-    CollectionItem,
-)
+from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.server.collections import DebianSuiteManager
 from debusine.test.django import TestCase
 

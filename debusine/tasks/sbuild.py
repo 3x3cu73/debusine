@@ -26,7 +26,6 @@ except ImportError:
     from pydantic import ValidationError  # type: ignore
 
 import debian.deb822 as deb822
-
 import yaml
 
 import debusine.utils
@@ -43,11 +42,7 @@ from debusine.artifacts.models import (
     DoseDistCheck,
 )
 from debusine.client.models import RemoteArtifact
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-    TaskConfigError,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
 from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.server import TaskDatabaseInterface

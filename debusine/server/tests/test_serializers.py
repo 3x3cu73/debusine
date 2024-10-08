@@ -13,7 +13,6 @@ from datetime import datetime, timezone
 
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
-
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.db.models import (

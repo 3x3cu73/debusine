@@ -14,7 +14,6 @@ from collections.abc import Generator
 from typing import Any
 
 from debian.debian_support import Version
-
 from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone

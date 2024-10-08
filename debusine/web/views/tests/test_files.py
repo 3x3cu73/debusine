@@ -18,14 +18,9 @@ from unittest import mock
 from django.http.request import HttpHeaders
 from django.http.response import HttpResponseBase
 from django.utils.datastructures import CaseInsensitiveMapping
-
 from rest_framework import status
 
-from debusine.db.models import (
-    File,
-    FileInArtifact,
-    FileStore,
-)
+from debusine.db.models import File, FileInArtifact, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.views import ProblemResponse
 from debusine.test.django import TestCase

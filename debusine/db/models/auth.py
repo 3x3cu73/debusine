@@ -15,17 +15,9 @@ from typing import Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import (
-    MaxLengthValidator,
-    MinLengthValidator,
-)
+from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
-from django.db.models import (
-    CheckConstraint,
-    Q,
-    QuerySet,
-    UniqueConstraint,
-)
+from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 
 from debusine.db.models.scopes import Scope
 from debusine.server import notifications

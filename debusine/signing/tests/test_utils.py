@@ -14,7 +14,6 @@ from pathlib import Path
 
 import django.test
 from django.core.exceptions import ImproperlyConfigured
-
 from nacl.public import PrivateKey
 
 from debusine.signing.utils import SensitiveTemporaryDirectory, read_private_key

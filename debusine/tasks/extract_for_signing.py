@@ -27,7 +27,6 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
-
 # https://www.debian.org/doc/debian-policy/ch-controlfields.html#s-f-source
 _re_package_name = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 

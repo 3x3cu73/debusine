@@ -12,19 +12,11 @@
 from typing import ClassVar
 
 from asgiref.sync import sync_to_async
-
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.utils import timezone
 
-from debusine.db.models import (
-    Group,
-    Identity,
-    Scope,
-    Token,
-    User,
-    Worker,
-)
+from debusine.db.models import Group, Identity, Scope, Token, User, Worker
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
 

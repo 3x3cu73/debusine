@@ -18,12 +18,10 @@ except ImportError:
 
 import requests
 from requests.compat import json  # type: ignore  # noqa: I202
-
 from urllib3.util import Retry
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
-
 
 ClientModel = TypeVar("ClientModel", bound=BaseModel)
 

@@ -13,7 +13,6 @@ import logging
 import re
 
 import requests
-
 from utils import common
 from utils.common import Configuration, RunResult
 from utils.waiter import Waiter

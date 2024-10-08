@@ -12,11 +12,7 @@
 import re
 from datetime import timedelta
 
-from debusine.db.models import (
-    FileStore,
-    Workspace,
-    default_workspace,
-)
+from debusine.db.models import FileStore, Workspace, default_workspace
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 

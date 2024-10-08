@@ -13,7 +13,6 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from debian import deb822 as deb822
-
 from debusine.client.models import FileRequest
 
 

@@ -13,7 +13,6 @@ import stat
 
 from django.core.management import call_command
 from django.test import TestCase
-
 from nacl.public import PrivateKey
 
 from debusine.test import TestHelpersMixin

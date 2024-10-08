@@ -22,7 +22,6 @@ from typing import Any, AnyStr
 from unittest import mock
 
 from debian import deb822
-
 from debusine.artifacts import LocalArtifact, SourcePackage, Upload
 from debusine.artifacts.models import (
     ArtifactCategory,

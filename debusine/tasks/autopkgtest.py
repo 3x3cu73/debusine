@@ -28,13 +28,9 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResultStatus,
     DebianAutopkgtestSource,
 )
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
-
 
 log = logging.getLogger(__name__)
 

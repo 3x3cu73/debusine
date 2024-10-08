@@ -11,14 +11,8 @@
 import abc
 
 from debusine.artifacts.models import ArtifactCategory, BareDataCategory
-from debusine.db.models import (
-    CollectionItem,
-    WorkRequest,
-    default_workspace,
-)
-from debusine.server.workflows import (
-    Workflow,
-)
+from debusine.db.models import CollectionItem, WorkRequest, default_workspace
+from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.tasks import BaseTask

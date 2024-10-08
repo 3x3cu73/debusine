@@ -11,8 +11,7 @@
 from pathlib import Path
 
 import debusine.utils
-from debusine.utils import calculate_hash
-from debusine.utils import read_dsc
+from debusine.utils import calculate_hash, read_dsc
 
 
 class SbuildValidatorMixin:

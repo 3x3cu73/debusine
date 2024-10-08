@@ -19,17 +19,15 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any, IO, NamedTuple, Self, TYPE_CHECKING
 
+import pygments
+import pygments.formatters
+import pygments.lexers
 from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.template.context import Context
 from django.utils.safestring import SafeString
 from django.views.generic.base import View
-
-import pygments
-import pygments.formatters
-import pygments.lexers
-
 from rest_framework import status
 
 from debusine.db.models import FileInArtifact

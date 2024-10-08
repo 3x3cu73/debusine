@@ -16,9 +16,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.tasks.models import MmDebstrapData
-from debusine.tasks.systembootstrap import (
-    SystemBootstrap,
-)
+from debusine.tasks.systembootstrap import SystemBootstrap
 
 
 class MmDebstrap(SystemBootstrap[MmDebstrapData]):

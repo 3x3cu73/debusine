@@ -16,7 +16,6 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from asgiref.sync import sync_to_async
-
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -48,9 +47,7 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     WorkersPendingWorkRequests,
 )
-from debusine.server.collections import (
-    CollectionManagerInterface,
-)
+from debusine.server.collections import CollectionManagerInterface
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,

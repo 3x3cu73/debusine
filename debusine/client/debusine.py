@@ -31,12 +31,9 @@ from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
 
 import aiohttp
-
 import requests
-
-from requests_toolbelt.downloadutils.stream import stream_response_to_file
-
 import tenacity
+from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import CollectionCategory

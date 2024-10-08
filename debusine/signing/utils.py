@@ -14,7 +14,6 @@ from tempfile import TemporaryDirectory
 from typing import AnyStr
 
 from django.core.exceptions import ImproperlyConfigured
-
 from nacl.exceptions import CryptoError
 from nacl.public import PrivateKey
 

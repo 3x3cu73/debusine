@@ -12,11 +12,9 @@
 from datetime import timedelta
 from typing import ClassVar
 
+import lxml.objectify
 from django.test import TestCase
 from django.urls import reverse
-
-import lxml.objectify
-
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory

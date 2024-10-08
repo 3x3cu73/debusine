@@ -24,7 +24,6 @@ from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 from debusine.worker.system_information import host_architecture
 
-
 TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 

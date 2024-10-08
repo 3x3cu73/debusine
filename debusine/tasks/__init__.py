@@ -19,7 +19,7 @@ Debusine tasks such as sbuild become available
 import sys
 from typing import cast
 
-from debusine.tasks._task import (
+from debusine.tasks._task import (  # isort: split
     BaseExternalTask,
     BaseTask,
     BaseTaskWithExecutor,
@@ -40,8 +40,8 @@ from debusine.tasks.extract_for_signing import (  # noqa: F401, I202
     ExtractForSigning,
 )
 from debusine.tasks.lintian import Lintian  # noqa: F401, I202
-from debusine.tasks.makesourcepackageupload import (  # noqa: F401
-    MakeSourcePackageUpload,  # noqa: I202
+from debusine.tasks.makesourcepackageupload import (  # noqa: F401, I202
+    MakeSourcePackageUpload,
 )
 from debusine.tasks.mergeuploads import MergeUploads  # noqa: F401, I202
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202

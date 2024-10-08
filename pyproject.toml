@@ -198,6 +198,8 @@ ignore-words-list = 'assertIn,buildd,bu,filetests'
 
 [tool.isort]
 # Align isort with flake8
+profile = "black"
+line_length = 80
 order_by_type = false
 case_sensitive = true
 

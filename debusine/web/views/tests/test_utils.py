@@ -8,12 +8,10 @@
 # contained in the LICENSE file.
 
 """Tests for the view tests utilities."""
-from django.test import TestCase
-from django.urls import reverse
-
 import lxml
 import lxml.objectify
-
+from django.test import TestCase
+from django.urls import reverse
 from rest_framework import status
 
 from debusine.web.views.tests.utils import ViewTestMixin

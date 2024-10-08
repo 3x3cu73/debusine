@@ -17,11 +17,9 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import mock, skipUnless
 
+import gpg
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-
-import gpg
-
 from nacl.public import PrivateKey
 
 try:
@@ -58,7 +56,6 @@ from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestHelpersMixin
 from debusine.utils import calculate_hash, is_command_available
-
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
 # This is unlikely to work in any other context.

@@ -11,9 +11,8 @@
 from collections.abc import Callable
 from typing import Any
 
-from channels.db import database_sync_to_async
-
 import django
+from channels.db import database_sync_to_async
 from django.utils import timezone
 
 from debusine.db.models import Token

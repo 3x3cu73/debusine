@@ -17,7 +17,6 @@ from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.tasks.models import TaskTypes
 
-
 logger = logging.getLogger(__name__)
 
 

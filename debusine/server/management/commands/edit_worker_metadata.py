@@ -15,9 +15,8 @@ import subprocess
 import tempfile
 from typing import Any
 
-from django.core.management import CommandError
-
 import yaml
+from django.core.management import CommandError
 
 from debusine.db.models import Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand

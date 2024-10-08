@@ -22,6 +22,10 @@ repos:
         args:
           - --keep-percent-format
           - --py311-plus
+  - repo: https://github.com/PyCQA/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
   - repo: https://github.com/psf/black-pre-commit-mirror
     rev: 24.4.2
     hooks:
@@ -42,10 +46,11 @@ repos:
           - flake8-absolute-import
           - flake8-builtins
           - flake8-docstrings
-          - flake8-import-order
           - flake8-logging-format
           - flake8-rst-docstrings
           - flake8-unused-arguments
+          # https://github.com/globality-corp/flake8-logging-format/issues/68
+          - setuptools
   - repo: https://github.com/codespell-project/codespell
     rev: v2.3.0
     hooks:
