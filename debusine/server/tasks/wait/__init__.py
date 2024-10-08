@@ -14,7 +14,7 @@ These represent steps in workflows where debusine needs to wait until
 something else happens.
 """
 
-from debusine.server.tasks.wait.base import BaseWaitTask
+from debusine.server.tasks.wait.base import BaseWaitTask  # isort: split
 
 # Sub-tasks need to be imported in order to be available to BaseTask
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
