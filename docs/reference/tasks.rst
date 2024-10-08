@@ -936,3 +936,138 @@ considered to be waiting for its event to happen.  Separately, it handles
 the completion of this particular task directly, by marking it as
 successfully completed if the current time is greater than or equal to its
 ``delay_until`` timestamp.
+
+.. _task-package-upload:
+
+PackageUpload task
+==================
+
+This worker task uploads Debian packages to an upload queue.
+
+It is the equivalent of running ``dput``, but since other parts of
+debusine ensure that the upload is well-formed, there's no need for
+most of the complexity of ``dput`` and we can avoid needing an
+environment for it.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data:
+
+  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
+    artifact
+
+* ``target`` (required): the upload queue, as an ``ftp://`` or
+  ``sftp://`` URL
+
+The implementation should take care to use a suitable connection
+timeout.  An SSH private key should be provided in the ``~/.ssh/``
+directory of the user running debusine.
+
+.. _task-make-source-package-upload:
+
+MakeSourcePackageUpload task
+============================
+
+This worker task makes a ``debian:upload`` artifact from a
+``debian:source-package`` artifact.  This involves unpacking the
+source package and running ``dpkg-genchanges`` on it.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data:
+
+  * ``source_artifact`` (:ref:`lookup-single`, required): a
+    ``debian:source-package`` artifact
+
+* ``since_version`` (string, optional): include changelog information
+  from all versions strictly later than this version in the
+  ``.changes`` file; the default is to include only the topmost
+  changelog entry
+
+* ``target_distribution`` (string, optional): override the target
+  ``Distribution`` field in the ``.changes`` file to this value; the
+  default is to use the distribution from the topmost changelog entry
+
+* ``environment`` (:ref:`lookup-single` with default category
+  ``debian:environments``, required): ``debian:system-tarball``
+  artifact that will be used to run ``dpkg-source`` and
+  ``dpkg-genchanges`` using the ``unshare`` backend.
+
+The output is a ``debian:upload`` artifact, with ``extends`` and
+``relates-to`` relationships to the input source package artifact (to
+match the behaviour of ``debusine import-debian-artifact``).
+
+.. _task-merge-uploads:
+
+MergeUploads task
+=================
+
+This worker task combines multiple ``debian:upload`` artifacts into a
+single one, in preparation for uploading them together.  This involves
+running ``mergechanges`` (from devscripts) on them, or equivalent.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data:
+
+  * ``uploads`` (:ref:`lookup-multiple`, required): a list of
+    ``debian:upload`` artifacts
+
+* ``environment`` (:ref:`lookup-single` with default category
+  ``debian:environments``, required): ``debian:system-tarball``
+  artifact that will be used to run ``mergechanges`` using the
+  ``unshare`` backend.
+
+The output is a ``debian:upload`` artifact with ``extends`` relationships to
+each of the input upload artifacts.
+
+.. _task-debsign:
+
+Debsign task
+============
+
+This is a :ref:`signing task <signing-app>` that signs a :ref:`debian:upload
+<artifact-upload>` artifact on a signing worker.  It is separate from the
+:ref:`task-sign` because signing uploads is a customized operation involving
+signing multiple files and possibly updating checksums in the ``.changes``
+file to match the signed versions of other files.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``unsigned`` (:ref:`lookup-single`, required): the ``debian:upload``
+  artifact whose contents should be signed
+* ``key`` (:ref:`lookup-single`, required): the
+  ``debusine:signing-key`` artifact to sign the upload with, which
+  must have purpose ``openpgp``
+
+The output will be provided as a :ref:`debian:upload
+<artifact-upload>` artifact, with ``relates-to`` relations to the
+unsigned and key artifacts.
+
+.. _task-external-debsign:
+
+ExternalDebsign task
+====================
+
+This wait task blocks until a user provides a signature for an upload.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``unsigned`` (:ref:`lookup-single`, required): the ``debian:upload``
+  artifact whose contents should be signed
+
+Running this task does not do anything. In order to complete it,
+the user needs to execute ``debusine provide-signature
+<work-request-id>`` to download the files to sign, sign them locally
+with ``debsign``, upload them back as part of a new ``debian:upload``
+artifact, and finally record that artifact as an output artifact of
+the ExternalDebsign task.
+
+The containing workflow should then normally use an event reaction
+to add that output artifact to a suitable collection (usually the
+workflow's internal collection).
+
+The task does not verify the signature, since it doesn't necessarily
+have the public key available.  It remains the responsibility of
+whatever would normally verify the signature (e.g. an external upload
+queue) to do so.
