@@ -682,6 +682,11 @@ class SbuildTaskTests(
             },
             remove=["distribution"],
         )
+        self.task.dynamic_data = SbuildDynamicData(
+            environment_id=42,
+            input_source_artifact_id=1,
+            input_extra_binary_artifacts_ids=[],
+        )
 
         debusine_mock = self.mock_debusine()
         self.mock_image_download(debusine_mock)

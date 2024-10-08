@@ -422,7 +422,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         self,
         task_data: dict[str, Any],
         dynamic_task_data: dict[str, Any] | None = None,
-    ):
+    ) -> None:
         """
         Configure the task with the supplied ``task_data``.
 
@@ -485,7 +485,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             incompatible with the worker.
         """
 
-    def abort(self):
+    def abort(self) -> None:
         """Task does not need to be executed. Once aborted cannot be changed."""
         self._aborted = True
 
@@ -545,7 +545,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         return sorted(BaseTask._sub_tasks[TaskTypes.WORKER].keys())
 
     @abstractmethod
-    def _upload_work_request_debug_logs(self):
+    def _upload_work_request_debug_logs(self) -> None:
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
@@ -623,7 +623,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         self.executor: ExecutorInterface | None = None
         self.executor_instance: InstanceInterface | None = None
 
-    def configure_server_access(self, debusine: Debusine):
+    def configure_server_access(self, debusine: Debusine) -> None:
         """Set the object to access the server."""
         self.debusine = debusine
 
@@ -804,7 +804,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
             return execution_succeeded
 
-    def _upload_work_request_debug_logs(self):
+    def _upload_work_request_debug_logs(self) -> None:
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
@@ -821,6 +821,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
             files=Path(self._debug_log_files_directory.name).glob("*")
         )
 
+        assert self.debusine
         remote_artifact = self.debusine.upload_artifact(
             work_request_debug_logs_artifact,
             workspace=self.workspace_name,
@@ -958,7 +959,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
             image_category=image_category,
         )
 
-    def _prepare_executor(self):
+    def _prepare_executor(self) -> None:
         """
         Prepare the executor.
 
@@ -967,12 +968,15 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
           task's compute_dynamic_data method)
         * Download the image
         """
+        assert self.debusine
+        assert self.dynamic_data
+        assert self.dynamic_data.environment_id
         self.executor = executor_class(self.backend)(
             self.debusine, self.dynamic_data.environment_id
         )
         self.executor.download_image()
 
-    def _prepare_executor_instance(self):
+    def _prepare_executor_instance(self) -> None:
         """
         Create and start an executor instance.
 
@@ -984,6 +988,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         if self.executor is None:
             self._prepare_executor()
 
+        assert self.executor
         self.executor_instance = self.executor.create()
         self.executor_instance.start()
 
@@ -1329,7 +1334,9 @@ class RunCommandTask(
 
         return p.returncode
 
-    def _wait_popen(self, popen: subprocess.Popen[AnyStr], timeout: float):
+    def _wait_popen(
+        self, popen: subprocess.Popen[AnyStr], timeout: float
+    ) -> int:
         return popen.wait(timeout)
 
     @staticmethod
@@ -1342,7 +1349,7 @@ class RunCommandTask(
         return True
 
     @staticmethod
-    def _send_signal_group(process_group, signal):
+    def _send_signal_group(process_group, signal) -> None:
         """Send signal to the process group."""
         try:
             os.killpg(process_group, signal)
