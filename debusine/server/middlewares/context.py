@@ -9,9 +9,7 @@
 
 """Middleware for maintaining debusine.db.context."""
 
-import asyncio
 from collections.abc import Callable
-from contextvars import copy_context
 from typing import Any
 
 import django.http
@@ -33,8 +31,11 @@ class ContextMiddleware:
         self, request: django.http.HttpRequest
     ) -> django.http.HttpResponse:
         """Middleware entry point."""
-        ctx = copy_context()
-        return ctx.run(self.get_response, request)
+        from debusine.db.context import context
+
+        # Make application context request-local
+        context.reset()
+        return self.get_response(request)
 
 
 class ContextMiddlewareChannels:
@@ -46,6 +47,8 @@ class ContextMiddlewareChannels:
 
     async def __call__(self, scope: dict[str, Any], receive, send):
         """Middleware entry point."""
-        # Wrap the app invocation in a task to create a local scope for context
-        # vars
-        return await asyncio.create_task(self.app(scope, receive, send))
+        from debusine.db.context import context
+
+        # Make application context request-local
+        context.reset()
+        return await self.app(scope, receive, send)
