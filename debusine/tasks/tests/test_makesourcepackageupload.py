@@ -40,10 +40,10 @@ class MakeSourcePackageUploadTaskTests(
         "input": {"source_artifact": 421},
     }
 
-    def setUp(self):  # noqa: D102
+    def setUp(self) -> None:  # noqa: D102
         self.configure_task()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
@@ -70,11 +70,13 @@ class MakeSourcePackageUploadTaskTests(
             ),
         )
 
-    def test_configure_fails_with_missing_required_data(self):  # noqa: D102
+    def test_configure_fails_with_missing_required_data(  # noqa: D102
+        self,
+    ) -> None:
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
-    def test_fetch_input(self):
+    def test_fetch_input(self) -> None:
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
@@ -96,7 +98,7 @@ class MakeSourcePackageUploadTaskTests(
             source_artifact.id, directory
         )
 
-    def test_fetch_input_wrong_category(self):
+    def test_fetch_input_wrong_category(self) -> None:
         """Test fetch_input when input isn't a source package."""
         directory = self.create_temporary_directory()
         source_artifact = create_artifact_response(id=12)
@@ -115,6 +117,7 @@ class MakeSourcePackageUploadTaskTests(
 
         self.assertFalse(result)
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
         ).read_text()
@@ -128,7 +131,7 @@ class MakeSourcePackageUploadTaskTests(
 
         fetch_artifact_mocked.assert_not_called()
 
-    def test_execute(self):
+    def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task()
         self.task.work_request_id = 2
@@ -182,10 +185,10 @@ class MakeSourcePackageUploadTaskTests(
             [mock.call(2, 1, "extends"), mock.call(2, 1, "relates-to")]
         )
 
-    def test_optional_arguments(self):
+    def test_optional_arguments(self) -> None:
         """Test optional arguments."""
         self.configure_task(override={"since_version": "2.10-1~"})
-        self.task._shell_script = "script"
+        self.task._shell_script = Path("script")
         self.task._dsc_path = Path("in")
         self.task._changes_path = Path("out")
         expected = ["bash", "-x", "-e", "script", "in", "out"]
@@ -197,7 +200,7 @@ class MakeSourcePackageUploadTaskTests(
         self.configure_task(
             override={"target_distribution": "bullseye-security"}
         )
-        self.task._shell_script = "script"
+        self.task._shell_script = Path("script")
         self.task._dsc_path = Path("in")
         self.task._changes_path = Path("out")
         self.assertEqual(
@@ -211,7 +214,7 @@ class MakeSourcePackageUploadTaskTests(
                 "target_distribution": "buster elts",
             }
         )
-        self.task._shell_script = "script"
+        self.task._shell_script = Path("script")
         self.task._dsc_path = Path("in")
         self.task._changes_path = Path("out")
         self.assertEqual(
@@ -219,7 +222,7 @@ class MakeSourcePackageUploadTaskTests(
             expected + ["1 0", "buster elts"],
         )
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         self.task.dynamic_data = MakeSourcePackageUploadDynamicData(
             environment_id=1, input_source_artifact_id=1
