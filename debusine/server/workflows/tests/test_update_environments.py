@@ -264,7 +264,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         orchestrate_workflow(wr)
         child = WorkRequest.objects.get(parent=wr)
         child.status = WorkRequest.Statuses.PENDING
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             name="debian", category=CollectionCategory.ENVIRONMENTS
         )
         tarball, _ = self.create_artifact(

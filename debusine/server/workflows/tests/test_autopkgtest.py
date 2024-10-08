@@ -196,7 +196,9 @@ class AutopkgtestWorkflowTests(TestCase):
 
     def test_lookup_result_architecture_promise_with_architecture(self) -> None:
         """Workflow uses the architecture from a binary-artifact promise."""
-        collection = self.create_collection("test", CollectionCategory.TEST)
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
         promise = self.playground.create_bare_data_item(
             collection,
             "test",
@@ -212,7 +214,9 @@ class AutopkgtestWorkflowTests(TestCase):
 
     def test_lookup_result_architecture_other_promise(self) -> None:
         """Workflow rejects promises with no architecture."""
-        collection = self.create_collection("test", CollectionCategory.TEST)
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
         promise = self.playground.create_bare_data_item(
             collection, "test", category=BareDataCategory.PROMISE
         )
@@ -277,7 +281,9 @@ class AutopkgtestWorkflowTests(TestCase):
 
     def test_lookup_result_collection(self) -> None:
         """Workflow rejects lookup results for collections."""
-        collection = self.create_collection("test", CollectionCategory.TEST)
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
         w = self.create_autopkgtest_workflow()
         result = LookupResult(
             result_type=CollectionItem.Types.COLLECTION, collection=collection

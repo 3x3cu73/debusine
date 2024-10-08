@@ -29,11 +29,10 @@ from django.db.models import Model
 from django.http.response import HttpResponseBase
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    Collection,
     File,
     FileUpload,
     Token,
@@ -344,20 +343,6 @@ class TestCase(
     def create_workspace(cls, **kwargs) -> Workspace:
         """Create a Workspace and return it."""
         return cls.playground.create_workspace(**kwargs)
-
-    @classmethod
-    def create_collection(
-        cls,
-        name: str,
-        category: CollectionCategory,
-        *,
-        workspace: Workspace | None = None,
-        data: dict[str, Any] | None = None,
-    ) -> Collection:
-        """Create a collection."""
-        return cls.playground.create_collection(
-            name, category, workspace=workspace, data=data
-        )
 
     def assert_work_request_event_reactions(
         self,

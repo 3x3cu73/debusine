@@ -119,7 +119,7 @@ class DeleteExpiredCommandTests(TestCase):
         artifact_id_3.created_at = timezone.now() - timedelta(days=2)
         artifact_id_3.save()
 
-        collection_1 = self.create_collection(
+        collection_1 = self.playground.create_collection(
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         work_request_1 = self.create_work_request(
@@ -170,7 +170,7 @@ class DeleteExpiredCommandTests(TestCase):
         """Test delete_expired verbose: print information."""
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
-        collection_1 = self.create_collection(
+        collection_1 = self.playground.create_collection(
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         collection_1.manager.add_artifact(
@@ -975,10 +975,10 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         - CollectionItem.removed_by_workflow -> FK WorkRequest
         - CollectionItem.id != WorkRequest.internal_collection.id
         """
-        collection_1 = self.create_collection(
+        collection_1 = self.playground.create_collection(
             "internal-1", CollectionCategory.WORKFLOW_INTERNAL
         )
-        collection_2 = self.create_collection(
+        collection_2 = self.playground.create_collection(
             "internal-2", CollectionCategory.WORKFLOW_INTERNAL
         )
 
@@ -1076,7 +1076,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_expired_with_collection(self) -> None:
         """Also delete internal collections."""
-        c1 = self.create_collection("Collection-1", CollectionCategory.TEST)
+        c1 = self.playground.create_collection(
+            "Collection-1", CollectionCategory.TEST
+        )
         wr1 = self.create_work_request(internal_collection=c1, expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,

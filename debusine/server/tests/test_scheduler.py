@@ -147,7 +147,7 @@ class TaskDatabaseTests(TestCase):
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
         )
         artifact, _ = self.create_artifact(
@@ -183,7 +183,7 @@ class TaskDatabaseTests(TestCase):
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
         )
         artifacts: list[Artifact] = []
@@ -226,7 +226,7 @@ class TaskDatabaseTests(TestCase):
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
         )
         task_db = TaskDatabase(work_request)

@@ -82,7 +82,9 @@ class LookupMixin(TestHelpersMixin):
             name=name,
             child_type=CollectionItem.Types.COLLECTION,
             category=category,
-            collection=collection or self.create_collection(name, category),
+            collection=(
+                collection or self.playground.create_collection(name, category)
+            ),
             data=data or {},
             created_by_user=self.user,
         )
@@ -259,7 +261,7 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_specific_collection(self) -> None:
         """`nnn@collections` finds a specific collection."""
         collections = [
-            self.create_collection(str(i), CollectionCategory.TEST)
+            self.playground.create_collection(str(i), CollectionCategory.TEST)
             for i in range(3)
         ]
 
@@ -271,7 +273,7 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_specific_collection_integer(self) -> None:
         """Integer lookups find a specific collection."""
         collections = [
-            self.create_collection(str(i), CollectionCategory.TEST)
+            self.playground.create_collection(str(i), CollectionCategory.TEST)
             for i in range(3)
         ]
 
@@ -296,7 +298,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         ]
         public_workspace = self.create_workspace(name="public", public=True)
         collections = [
-            self.create_collection(
+            self.playground.create_collection(
                 str(i), CollectionCategory.TEST, workspace=workspace
             )
             for i, workspace in enumerate(
@@ -330,11 +332,11 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
         wpublic = self.create_workspace(name="public", public=True)
-        cpublic = self.create_collection(
+        cpublic = self.playground.create_collection(
             "test", CollectionCategory.TEST, workspace=wpublic
         )
         wprivate = self.create_workspace(name="private", public=False)
-        cprivate = self.create_collection(
+        cprivate = self.playground.create_collection(
             "test", CollectionCategory.TEST, workspace=wprivate
         )
         wstart = self.create_workspace(name="start", public=True)
@@ -392,7 +394,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         workflow_root = WorkRequest.objects.create_workflow(
             template=template, created_by=self.user, data={}
         )
-        self.create_collection("test", CollectionCategory.TEST)
+        self.playground.create_collection("test", CollectionCategory.TEST)
 
         assert workflow_root.internal_collection is not None
         self.assert_lookup_equal(
@@ -403,11 +405,11 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_explicit_category(self) -> None:
         """Collections can be looked up using an explicit category."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "bookworm", CollectionCategory.SUITE
         )
-        self.create_collection("trixie", CollectionCategory.SUITE)
-        self.create_collection("debian", CollectionCategory.TEST)
+        self.playground.create_collection("trixie", CollectionCategory.SUITE)
+        self.playground.create_collection("debian", CollectionCategory.TEST)
 
         self.assert_lookup_equal(
             f"bookworm@{CollectionCategory.SUITE}", collection
@@ -420,7 +422,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         ]
         public_workspace = self.create_workspace(name="public", public=True)
         collections = [
-            self.create_collection(
+            self.playground.create_collection(
                 workspace.name, CollectionCategory.TEST, workspace=workspace
             )
             for workspace in private_workspaces + [public_workspace]
@@ -453,11 +455,11 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_implicit_category(self) -> None:
         """Collections can be looked up using an implicit category."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "bookworm", CollectionCategory.SUITE
         )
-        self.create_collection("trixie", CollectionCategory.SUITE)
-        self.create_collection("bookworm", CollectionCategory.TEST)
+        self.playground.create_collection("trixie", CollectionCategory.SUITE)
+        self.playground.create_collection("bookworm", CollectionCategory.TEST)
 
         self.assert_lookup_equal(
             "bookworm", collection, default_category=CollectionCategory.SUITE
@@ -474,9 +476,13 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_collection_member(self) -> None:
         """Looking up collection members works."""
-        self.create_collection("bullseye", CollectionCategory.SUITE)
-        bookworm = self.create_collection("bookworm", CollectionCategory.SUITE)
-        trixie = self.create_collection("trixie", CollectionCategory.SUITE)
+        self.playground.create_collection("bullseye", CollectionCategory.SUITE)
+        bookworm = self.playground.create_collection(
+            "bookworm", CollectionCategory.SUITE
+        )
+        trixie = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
         items = []
@@ -507,7 +513,9 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_no_lookup_through_artifact(self) -> None:
         """Lookup segments cannot continue after an artifact."""
-        suite = self.create_collection("bookworm", CollectionCategory.SUITE)
+        suite = self.playground.create_collection(
+            "bookworm", CollectionCategory.SUITE
+        )
         source_package_artifact = self.create_source_package("src1", "1.0")
         DebianSuiteManager(suite).add_source_package(
             source_package_artifact,
@@ -528,7 +536,7 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_expect_type(self) -> None:
         """`expect_type` requires the result to be of that type."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.WORKFLOW_INTERNAL
         )
         bare_item = self.playground.create_bare_data_item(collection, "bare")
@@ -615,10 +623,10 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_child_type_bare(self) -> None:
         """Restrict to bare items."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
-        other_collection = self.create_collection(
+        other_collection = self.playground.create_collection(
             "other-collection", CollectionCategory.TEST
         )
         bare1 = self.playground.create_bare_data_item(collection, "bare1")
@@ -637,8 +645,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_child_type_artifact(self) -> None:
         """Restrict to artifacts."""
-        bookworm = self.create_collection("bookworm", CollectionCategory.SUITE)
-        trixie = self.create_collection("trixie", CollectionCategory.SUITE)
+        bookworm = self.playground.create_collection(
+            "bookworm", CollectionCategory.SUITE
+        )
+        trixie = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
         self.playground.create_bare_data_item(bookworm, "bare")
@@ -668,10 +680,10 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_child_type_collection(self) -> None:
         """Restrict to collections."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
-        other_collection = self.create_collection(
+        other_collection = self.playground.create_collection(
             "other-collection", CollectionCategory.TEST
         )
         self.playground.create_bare_data_item(collection, "bare1")
@@ -690,7 +702,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_expect_type(self) -> None:
         """If `expect_type` is given, the child type must match it."""
-        self.create_collection("collection", CollectionCategory.TEST)
+        self.playground.create_collection("collection", CollectionCategory.TEST)
 
         for child_type, expect_type, allowed in (
             ("bare", CollectionItem.Types.BARE, True),
@@ -727,7 +739,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_category(self) -> None:
         """Restrict by category."""
-        bookworm = self.create_collection("bookworm", CollectionCategory.SUITE)
+        bookworm = self.playground.create_collection(
+            "bookworm", CollectionCategory.SUITE
+        )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
         bin1 = self.create_binary_package("bin1", "1.0", "amd64")
@@ -770,7 +784,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_name_matcher(self) -> None:
         """Restrict by name."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
         items = [
@@ -809,7 +823,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_data_matchers(self) -> None:
         """Restrict by data."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
         item_specs: list[tuple[str, dict[str, Any]]] = [
@@ -867,7 +881,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_alternatives(self) -> None:
         """The list syntax allows specifying several lookups at once."""
-        trixie = self.create_collection("trixie", CollectionCategory.SUITE)
+        trixie = self.playground.create_collection(
+            "trixie", CollectionCategory.SUITE
+        )
         items = [
             self.create_artifact_item(trixie, name, data=data)
             for name, data in (
@@ -940,7 +956,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
     def test_collection_removed(self) -> None:
         """If one collection is gone, `lookup_multiple` handles others."""
         collections = [
-            self.create_collection(f"collection{i}", CollectionCategory.TEST)
+            self.playground.create_collection(
+                f"collection{i}", CollectionCategory.TEST
+            )
             for i in range(3)
         ]
         items = [
@@ -963,7 +981,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
     def test_query_count(self) -> None:
         """`lookup_multiple` makes a constant number of DB queries."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", CollectionCategory.TEST
         )
         artifact_items = [
@@ -998,7 +1016,9 @@ class ReconstructLookupTests(LookupMixin, TestCase):
 
     def test_collection_item(self) -> None:
         """A result with a collection item returns a lookup for that item."""
-        collection = self.create_collection("test", CollectionCategory.TEST)
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
         item_bare = self.playground.create_bare_data_item(collection, "bare")
         item_artifact = self.create_artifact_item(collection, "artifact")
         item_collection = self.create_collection_item(collection, "collection")
@@ -1024,7 +1044,9 @@ class ReconstructLookupTests(LookupMixin, TestCase):
 
     def test_collection(self) -> None:
         """A result with a collection returns a lookup for that collection."""
-        collection = self.create_collection("test", CollectionCategory.TEST)
+        collection = self.playground.create_collection(
+            "test", CollectionCategory.TEST
+        )
 
         self.assertEqual(
             reconstruct_lookup(self.make_result(collection)),

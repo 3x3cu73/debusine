@@ -34,7 +34,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         work_request = self.create_work_request(
             workspace=workspace, task_name="noop"
         )
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "test", CollectionCategory.WORKFLOW_INTERNAL, workspace=workspace
         )
         artifact_hello, _ = self.create_artifact(

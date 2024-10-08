@@ -292,7 +292,7 @@ class WorkspaceTests(TestCase):
         """Test collection lookup."""
         a, b, c = self.a, self.b, self.c
 
-        a1 = self.create_collection(
+        a1 = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=a
         )
 
@@ -318,10 +318,10 @@ class WorkspaceTests(TestCase):
         """Test collection lookup graph."""
         a, b, c, d = self.a, self.b, self.c, self.d
 
-        cb = self.create_collection(
+        cb = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=b
         )
-        cc = self.create_collection(
+        cc = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=c
         )
 
