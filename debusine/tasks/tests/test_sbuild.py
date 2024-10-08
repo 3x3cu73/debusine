@@ -26,6 +26,8 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
     DoseDistCheck,
 )
 from debusine.client.debusine import Debusine
@@ -115,7 +117,7 @@ class SbuildTaskTests(
             ),
         )
 
-    def setUp(self):
+    def setUp(self) -> None:
         """
         Set a path to the ontology files used in the debusine tests.
 
@@ -145,7 +147,7 @@ class SbuildTaskTests(
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
-    ):
+    ) -> None:
         """Perform further setup."""
         if hasattr(self, "task"):
             self._cleanup_debug_log_files_directory()
@@ -159,40 +161,40 @@ class SbuildTaskTests(
         self.task.logger.disabled = True
         self.addCleanup(setattr, self.task.logger, "disabled", False)
 
-    def _cleanup_debug_log_files_directory(self):
+    def _cleanup_debug_log_files_directory(self) -> None:
         """Delete self.task._debug_log_files_directory."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Cleanup at the end of a task."""
         self._cleanup_debug_log_files_directory()
 
-    def mock_cmdline(self, cmdline: list[str]):
+    def mock_cmdline(self, cmdline: list[str]) -> None:
         """Patch self.task to return cmdline."""
         patcher = mock.patch.object(self.task, "_cmdline")
         self.cmdline_mock = patcher.start()
         self.cmdline_mock.return_value = cmdline
         self.addCleanup(patcher.stop)
 
-    def test_configure_with_unknown_data(self):
+    def test_configure_with_unknown_data(self) -> None:
         """Configure fails if a non-recognised key is in task_data."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"extra_field": "extra_value"})
 
-    def test_configure_fails_with_missing_required_data(self):
+    def test_configure_fails_with_missing_required_data(self) -> None:
         """Configure fails with missing required keys in task_data."""
         for key in ("input", "distribution", "host_architecture"):
             with self.subTest(f"Configure with key {key} missing"):
                 with self.assertRaises(TaskConfigError):
                     self.configure_task(remove=[key])
 
-    def test_configure_fails_required_input(self):
+    def test_configure_fails_required_input(self) -> None:
         """Configure fails: missing source_artifact in task_data["input"]."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
-    def test_configure_fails_extra_properties_input(self):
+    def test_configure_fails_extra_properties_input(self) -> None:
         """Configure fails: extra properties in task_data["input"]."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(
@@ -205,18 +207,18 @@ class SbuildTaskTests(
                 }
             )
 
-    def test_configure_sets_default_values(self):
+    def test_configure_sets_default_values(self) -> None:
         """Optional task data have good default values."""
         self.configure_task(remove=["build_components"])
 
         self.assertEqual(self.task.data.build_components, ["any"])
 
-    def test_configure_fails_with_bad_build_components(self):
+    def test_configure_fails_with_bad_build_components(self) -> None:
         """Configure fails with invalid build components."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"build_components": ["foo", "any"]})
 
-    def test_configure_fails_with_indep_binnmu(self):
+    def test_configure_fails_with_indep_binnmu(self) -> None:
         """Configure fails with a binnmu and indep build."""
         error_msg = "Cannot build architecture-independent packages in a binNMU"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
@@ -227,7 +229,7 @@ class SbuildTaskTests(
                 }
             )
 
-    def test_configure_fails_distribution_and_environment(self):
+    def test_configure_fails_distribution_and_environment(self) -> None:
         """Configure fails: "distribution" and "environment" both set."""
         error_msg = 'The backend "auto" requires "distribution" to be unset'
         with self.assertRaisesRegex(TaskConfigError, error_msg):
@@ -269,7 +271,7 @@ class SbuildTaskTests(
                 }
             )
 
-    def test_configure_fails_backend_schroot_no_distribution(self):
+    def test_configure_fails_backend_schroot_no_distribution(self) -> None:
         """Configure fails: backend "schroot" requires "distribution"."""
         msg = 'The backend "schroot" requires "distribution" to be set'
         with self.assertRaisesRegex(TaskConfigError, msg):
@@ -278,7 +280,7 @@ class SbuildTaskTests(
                 remove=["distribution"],
             )
 
-    def test_configure_fails_backend_unshare_no_environment(self):
+    def test_configure_fails_backend_unshare_no_environment(self) -> None:
         """Configure fails: backend "unshare" requires "environment"."""
         backend = "unshare"
         msg = f'The backend "{backend}" requires "environment" to be set'
@@ -288,7 +290,7 @@ class SbuildTaskTests(
                 remove=["environment"],
             )
 
-    def test_update_chroots_list_skips_non_desired_chroots(self):
+    def test_update_chroots_list_skips_non_desired_chroots(self) -> None:
         """source:foo and non foo-sbuild chroots are ignored."""
         self.schroot_list_mock.return_value = (
             "source:jessie-amd64-sbuild\nchroot:buster-amd64\n"
@@ -300,7 +302,7 @@ class SbuildTaskTests(
 
         self.assertEqual(self.task.chroots, ["wanted"])
 
-    def test_fetch_input(self):
+    def test_fetch_input(self) -> None:
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
@@ -328,7 +330,7 @@ class SbuildTaskTests(
             source_artifact.id, directory
         )
 
-    def test_fetch_input_wrong_category(self):
+    def test_fetch_input_wrong_category(self) -> None:
         """Test fetch_input when input isn't a source package."""
         directory = self.create_temporary_directory()
         source_artifact = create_artifact_response(id=12)
@@ -353,6 +355,7 @@ class SbuildTaskTests(
 
         self.assertFalse(result)
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
         ).read_text()
@@ -367,7 +370,7 @@ class SbuildTaskTests(
         fetch_artifact_mocked.assert_not_called()
         self.assertIsNone(self.task._dsc_file)
 
-    def test_fetch_input_no_dsc(self):
+    def test_fetch_input_no_dsc(self) -> None:
         """
         Test fetch_input on a source package that has no .dsc.
 
@@ -405,7 +408,7 @@ class SbuildTaskTests(
 
         fetch_artifact_mocked.assert_not_called()
 
-    def test_fetch_input_extra_packages(self):
+    def test_fetch_input_extra_packages(self) -> None:
         """Test fetch_input: downloads extra_binary_artifacts."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
@@ -448,7 +451,7 @@ class SbuildTaskTests(
             ]
         )
 
-    def test_fetch_input_extra_binaries_wrong_category(self):
+    def test_fetch_input_extra_binaries_wrong_category(self) -> None:
         """Test fetch_input: checks the categories of extra_binary_artifacts."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
@@ -474,6 +477,7 @@ class SbuildTaskTests(
             result = self.task.fetch_input(directory)
 
         self.assertFalse(result)
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
         ).read_text()
@@ -486,7 +490,7 @@ class SbuildTaskTests(
             ),
         )
 
-    def test_cmdline_starts_with_sbuild_no_clean(self):
+    def test_cmdline_starts_with_sbuild_no_clean(self) -> None:
         """Test fixed command line parameters."""
         self.configure_task()
         self.patch_executor()
@@ -496,7 +500,7 @@ class SbuildTaskTests(
         self.assertEqual(cmdline[0], "sbuild")
         self.assertEqual(cmdline[1], "--no-clean")
 
-    def test_cmdline_contains_arch_parameter(self):
+    def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
         self.schroot_list_mock.return_value = "chroot:bullseye-mipsel-sbuild"
         self.configure_task(override={"host_architecture": "mipsel"})
@@ -505,7 +509,7 @@ class SbuildTaskTests(
 
         self.assertIn("--arch=mipsel", cmdline)
 
-    def test_cmdline_contains_dist_parameter(self):
+    def test_cmdline_contains_dist_parameter(self) -> None:
         """Ensure --dist parameter is computed from data."""
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
         self.configure_task(override={"distribution": "jessie"})
@@ -515,7 +519,7 @@ class SbuildTaskTests(
 
         self.assertIn("--dist=jessie", cmdline)
 
-    def test_cmdline_binnmu(self):
+    def test_cmdline_binnmu(self) -> None:
         """Check binnmu command line."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -557,7 +561,7 @@ class SbuildTaskTests(
         )
         self.assertIn("--maintainer=Foo Bar <foo@debian.org>", cmdline)
 
-    def test_cmdline_no_build_profiles(self):
+    def test_cmdline_no_build_profiles(self) -> None:
         """Check that missing build_profiles key is handled."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -570,7 +574,7 @@ class SbuildTaskTests(
         for argument in cmdline:
             self.assertFalse(argument.startswith("--profiles="))
 
-    def test_cmdline_empty_build_profiles(self):
+    def test_cmdline_empty_build_profiles(self) -> None:
         """Check that empty build_profiles don't appear on the command line."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -584,7 +588,7 @@ class SbuildTaskTests(
         for argument in cmdline:
             self.assertFalse(argument.startswith("--profiles="))
 
-    def test_cmdline_build_profiles(self):
+    def test_cmdline_build_profiles(self) -> None:
         """Check that build_profiles make it onto the command line."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -597,7 +601,7 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
         self.assertIn("--profiles=nodoc,nocheck", cmdline)
 
-    def test_cmd_env_no_build_profiles(self):
+    def test_cmd_env_no_build_profiles(self) -> None:
         """Check that environment isn't modified, without build_profiles."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -610,7 +614,7 @@ class SbuildTaskTests(
         env = self.task._cmd_env()
         self.assertIsNone(env)
 
-    def test_cmd_env_build_profiles(self):
+    def test_cmd_env_build_profiles(self) -> None:
         """Check that build_profiles are specified in DEB_BUILD_OPTIONS."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -622,12 +626,13 @@ class SbuildTaskTests(
         )
         env = self.task._cmd_env()
         self.assertIsInstance(env, dict)
+        assert env
         build_options = env["DEB_BUILD_OPTIONS"].split()
         self.assertIn("nodoc", build_options)
         self.assertIn("nocheck", build_options)
         self.assertNotIn("cross", build_options)
 
-    def test_cmdline_translation_of_build_components(self):
+    def test_cmdline_translation_of_build_components(self) -> None:
         """Test handling of build components."""
         self.patch_executor()
         option_mapping = {
@@ -654,7 +659,7 @@ class SbuildTaskTests(
                         self.assertNotIn(value[0], cmdline)
                         self.assertIn(value[1], cmdline)
 
-    def test_cmdline_contains_chmod_schroot_build_args(self):
+    def test_cmdline_contains_chmod_schroot_build_args(self) -> None:
         """Ensure cmdline has the arguments for schroot backend."""
         distribution = "bookworm"
         self.configure_task(
@@ -663,7 +668,7 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
         self.assertIn(f"--dist={distribution}", cmdline)
 
-    def test_cmdline_contains_extra_packages(self):
+    def test_cmdline_contains_extra_packages(self) -> None:
         """Ensure cmdline has the arguments --extra-package=."""
         distribution = "bookworm"
         self.configure_task(
@@ -673,7 +678,7 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
         self.assertIn("--extra-package=/tmp/extra.deb", cmdline)
 
-    def test_cmdline_contains_executor_unshare_build_args(self):
+    def test_cmdline_contains_executor_unshare_build_args(self) -> None:
         """Ensure cmdline builds correct arguments for unshare executor."""
         self.configure_task(
             override={
@@ -702,7 +707,7 @@ class SbuildTaskTests(
             expected_args,
         )
 
-    def test_cmdline_uses_autopkgtest_virtserver_build_args(self):
+    def test_cmdline_uses_autopkgtest_virtserver_build_args(self) -> None:
         """Ensure cmdline supports autopkgtest-virt-server executors."""
         data = self.configuration("amd64", ["any"])
         data["backend"] = "incus-lxc"
@@ -737,7 +742,7 @@ class SbuildTaskTests(
             expected_args,
         )
 
-    def test_cmdline_unshare_without_configure_for_execution(self):
+    def test_cmdline_unshare_without_configure_for_execution(self) -> None:
         """_cmdline for unshare asserts that self.executor is set."""
         self.configure_task(
             override={"backend": "unshare", "environment": 42},
@@ -747,21 +752,21 @@ class SbuildTaskTests(
             AssertionError, r"^self\.executor not set$", self.task._cmdline
         )
 
-    def test_execute_fails_with_unsupported_schroot_distribution(self):
+    def test_execute_fails_with_unsupported_schroot_distribution(self) -> None:
         """execute() fails when the requested distribution is unsupported."""
         # Default mocked setup only support bullseye
         self.configure_task(override={"distribution": "jessie"})
         with self.assertRaises(TaskConfigError):
             self.task.execute()
 
-    def test_execute_fails_with_no_available_chroots(self):
+    def test_execute_fails_with_no_available_chroots(self) -> None:
         """execute() fails when no sbuild chroots are available."""
         self.schroot_list_mock.return_value = ""
         self.configure_task()
         with self.assertRaises(TaskConfigError):
             self.task.execute()
 
-    def test_execute_succeeds_backend_unshare(self):
+    def test_execute_succeeds_backend_unshare(self) -> None:
         """execute() backend "unshare": does not call _verify_schroots()."""
         self.configure_task(
             task_data=self.configuration("amd64", ["any"]),
@@ -791,13 +796,13 @@ class SbuildTaskTests(
             temporary_directories.append(self.create_temporary_directory())
 
         class MockedPathContextManager:
-            def __init__(self, directory_paths: list[Path]):
+            def __init__(self, directory_paths: list[Path]) -> None:
                 self.paths = iter(directory_paths)
 
-            def __enter__(self):
+            def __enter__(self) -> Path:
                 return next(self.paths)
 
-            def __exit__(self, exc_type, exc_val, exc_tb):
+            def __exit__(self, exc_type, exc_val, exc_tb) -> None:
                 exc_type, exc_val, exc_tb  # fake usage for vulture
                 pass
 
@@ -828,7 +833,7 @@ class SbuildTaskTests(
 
         return self.task.execute()
 
-    def test_execute_returns_true(self):
+    def test_execute_returns_true(self) -> None:
         """
         The execute method returns True when cmd returns 0.
 
@@ -872,6 +877,7 @@ class SbuildTaskTests(
                 """
         )
 
+        assert self.task._debug_log_files_directory
         # debug_log_file contains the expected text
         self.assertEqual(
             (
@@ -883,12 +889,12 @@ class SbuildTaskTests(
 
         check_directory_for_consistency_errors_mocked.assert_called()
 
-    def test_execute_return_false_no_fetch_required_input_files(self):
+    def test_execute_return_false_no_fetch_required_input_files(self) -> None:
         """execute() method returns False: cannot fetch required input files."""
         self.patch_fetch_input(return_value=False)
         self.assertFalse(self.run_execute(["true"]))
 
-    def test_execute_check_build_consistency_error_returns_errors(self):
+    def test_execute_check_build_consistency_error_returns_errors(self) -> None:
         """
         execute() method returns False: check_build_consistency returned errors.
 
@@ -909,7 +915,7 @@ class SbuildTaskTests(
 
         check_directory_for_consistency_errors_mocked.assert_called()
 
-    def test_execute_returns_false(self):
+    def test_execute_returns_false(self) -> None:
         """
         The execute method returns False when cmd returns 1.
 
@@ -963,7 +969,7 @@ class SbuildTaskTests(
 
         return mocked
 
-    def patch_upload_artifacts(self):
+    def patch_upload_artifacts(self) -> mock.Mock:
         """Patch self.task.upload_artifacts."""
         patcher = mock.patch.object(
             self.task, "upload_artifacts", autospec=True
@@ -973,7 +979,7 @@ class SbuildTaskTests(
 
         return mocked
 
-    def patch_upload_work_request_debug_logs(self):
+    def patch_upload_work_request_debug_logs(self) -> mock.Mock:
         """Patch self.task._upload_work_request_debug_logs."""
         patcher = mock.patch.object(
             self.task, "_upload_work_request_debug_logs", autospec=True
@@ -983,7 +989,7 @@ class SbuildTaskTests(
 
         return mocked
 
-    def patch_executor(self):
+    def patch_executor(self) -> mock.Mock:
         """Patch self.task._executor."""
         patcher = mock.patch.object(
             self.task, "executor", autospec=ExecutorInterface
@@ -992,7 +998,7 @@ class SbuildTaskTests(
         self.addCleanup(patcher.stop)
         return mocked
 
-    def patch_check_directory_for_consistency_errors(self):
+    def patch_check_directory_for_consistency_errors(self) -> mock.Mock:
         """Patch self.task.check_directory_for_consistency_errors."""
         patcher = mock.patch.object(
             self.task, "check_directory_for_consistency_errors", autospec=True
@@ -1002,7 +1008,7 @@ class SbuildTaskTests(
 
         return mocker
 
-    def test_execute_call_upload_artifacts(self):
+    def test_execute_call_upload_artifacts(self) -> None:
         """
         execute() call methods to upload artifacts.
 
@@ -1042,7 +1048,7 @@ class SbuildTaskTests(
         self.assertEqual(upload_work_request_debug_logs_mocked.call_count, 1)
         upload_work_request_debug_logs_mocked.assert_called_with()
 
-    def test_execute_run_cmd_with_capture_stdout(self):
+    def test_execute_run_cmd_with_capture_stdout(self) -> None:
         """execute() call run_cmd with capture_stdout."""
         self.task.CAPTURE_OUTPUT_FILENAME = "cmd.out"
 
@@ -1065,7 +1071,7 @@ class SbuildTaskTests(
             self.task.CAPTURE_OUTPUT_FILENAME,
         )
 
-    def test_execute_does_not_run_cmd(self):
+    def test_execute_does_not_run_cmd(self) -> None:
         """execute(), no call run_cmd(): configure_for_execution() failed."""
         self.configure_task()
 
@@ -1087,7 +1093,7 @@ class SbuildTaskTests(
 
         run_cmd.assert_not_called()
 
-    def test_analyze_worker(self):
+    def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"sbuild": True, "schroot": True})
         self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
@@ -1099,7 +1105,7 @@ class SbuildTaskTests(
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
         self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
-    def test_analyze_worker_sbuild_not_available(self):
+    def test_analyze_worker_sbuild_not_available(self) -> None:
         """analyze_worker() handles sbuild not being available."""
         self.mock_is_command_available({"sbuild": False, "schroot": True})
         self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
@@ -1111,7 +1117,7 @@ class SbuildTaskTests(
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
         self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
-    def test_analyze_worker_schroot_not_available(self):
+    def test_analyze_worker_schroot_not_available(self) -> None:
         """analyze_worker() handles schroot not being available."""
         self.mock_is_command_available({"sbuild": True, "schroot": False})
         self.schroot_list_mock.return_value = "chroot:jessie-arm64-sbuild"
@@ -1123,7 +1129,7 @@ class SbuildTaskTests(
         self.assertNotIn("sbuild:chroots", metadata)
         self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
-    def worker_metadata(self):
+    def worker_metadata(self) -> dict[str, Any]:
         """Return worker_metadata with sbuild:version=self.task.TASK_VERSION."""
         return {
             "system:worker_type": WorkerType.EXTERNAL,
@@ -1134,14 +1140,14 @@ class SbuildTaskTests(
             "sbuild:host_architecture": "amd64",
         }
 
-    def test_can_run_schroot_exists(self):
+    def test_can_run_schroot_exists(self) -> None:
         """Ensure can_run_on returns True: schroot and exists."""
         worker_metadata = self.worker_metadata()
         self.configure_task(override={"backend": "schroot"})
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_mismatched_task_version(self):
+    def test_can_run_mismatched_task_version(self) -> None:
         """Ensure can_run_on returns False for mismatched versions."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:version"] += 1
@@ -1149,7 +1155,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_on_sbuild_not_available(self):
+    def test_can_run_on_sbuild_not_available(self) -> None:
         """can_run_on returns False if sbuild is not available."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:available"] = False
@@ -1157,7 +1163,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_chroot_not_available(self):
+    def test_can_run_chroot_not_available(self) -> None:
         """Ensure can_run_on returns False when needed chroot is not there."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
@@ -1165,7 +1171,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_return_true_missing_schroot_but_unshare(self):
+    def test_can_run_return_true_missing_schroot_but_unshare(self) -> None:
         """can_run_on returns True: missing distribution but using unshare."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["jessie-arm64"]
@@ -1177,7 +1183,7 @@ class SbuildTaskTests(
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_on_unshare_requires_unshare(self):
+    def test_can_run_on_unshare_requires_unshare(self) -> None:
         """can_run_on returns False: missing unshare executor."""
         worker_metadata = self.worker_metadata()
         worker_metadata["sbuild:chroots"] = ["bookworm-arm64"]
@@ -1188,7 +1194,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_on_incus(self):
+    def test_can_run_on_incus(self) -> None:
         """can_run_on returns True: with incus and autopkgtest."""
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:incus-lxc:available"] = True
@@ -1201,7 +1207,7 @@ class SbuildTaskTests(
 
         self.assertTrue(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_on_incus_requires_autopkgtest(self):
+    def test_can_run_on_incus_requires_autopkgtest(self) -> None:
         """can_run_on returns False: without autopkgtest."""
         worker_metadata = self.worker_metadata()
         worker_metadata["executor:incus-lxc:available"] = True
@@ -1213,7 +1219,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_can_run_missing_distribution(self):
+    def test_can_run_missing_distribution(self) -> None:
         """can_run_on returns False if sbuild:chroots is not in the metadata."""
         worker_metadata = self.worker_metadata()
         del worker_metadata["sbuild:chroots"]
@@ -1221,7 +1227,7 @@ class SbuildTaskTests(
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
 
-    def test_upload_artifacts_no_deb_files(self):
+    def test_upload_artifacts_no_deb_files(self) -> None:
         """upload_artifacts() does not try to upload deb files."""
         temp_directory = self.create_temporary_directory()
 
@@ -1269,7 +1275,7 @@ class SbuildTaskTests(
             ]
         )
 
-    def test_upload_artifacts_build_failure(self):
+    def test_upload_artifacts_build_failure(self) -> None:
         """upload_artifacts() uploads only the .build file: build failed."""
         temp_directory = self.create_temporary_directory()
 
@@ -1302,7 +1308,7 @@ class SbuildTaskTests(
             ]
         )
 
-    def test_extract_dose3_on_failure(self):
+    def test_extract_dose3_on_failure(self) -> None:
         """upload_artifacts() scans logs for dose3 explanations on failures."""
         temp_directory = self.create_temporary_directory()
         debusine_mock = self.patch_sbuild_debusine()
@@ -1361,7 +1367,7 @@ broken-packages: 4
             ]
         )
 
-    def test_skip_dose3_extraction_on_success(self):
+    def test_skip_dose3_extraction_on_success(self) -> None:
         """upload_artifacts() doesn't scan logs on success."""
         temp_directory = self.create_temporary_directory()
         self.patch_sbuild_debusine()
@@ -1379,7 +1385,7 @@ broken-packages: 4
 
         dose3_extract_mock.assert_not_called()
 
-    def test_extract_dose3_explanation(self):
+    def test_extract_dose3_explanation(self) -> None:
         """Extract dose3 explanation from build log."""
         # missing
         temp_directory = self.create_temporary_directory()
@@ -1636,7 +1642,7 @@ summary:
         )
         self.assertIsNone(self.task._extract_dose3_explanation(log_file))
 
-    def test_extract_dose3_invalid_utf8(self):
+    def test_extract_dose3_invalid_utf8(self) -> None:
         """Build logs aren't necessarily valid UTF-8."""
         temp_directory = self.create_temporary_directory()
         # ISO-8559-1 encoded message from LaTeX followed by valid dose3 output
@@ -1661,7 +1667,7 @@ broken-packages: 4
         )
         self.assertIsNotNone(self.task._extract_dose3_explanation(log_file))
 
-    def test_upload_validation_errors(self):
+    def test_upload_validation_errors(self) -> None:
         """upload_artifacts() does not try to upload deb files."""
         build_directory = self.create_temporary_directory()
 
@@ -1718,7 +1724,7 @@ broken-packages: 4
 
     def _test_configure_for_execution(
         self, *, configure_task: dict[str, Any], configure_for_execution_called
-    ):
+    ) -> None:
         """Test configure_for_execution()."""
         # Set the backend
         self.configure_task(**configure_task)
@@ -1740,7 +1746,7 @@ broken-packages: 4
         else:
             mock_prepare.assert_not_called()
 
-    def test_configure_for_execution_unshare(self):
+    def test_configure_for_execution_unshare(self) -> None:
         """configure_for_execution() with unshare: call _prepare_executor."""
         configure_task = {
             "override": {"backend": "unshare", "environment": 42},
@@ -1750,7 +1756,7 @@ broken-packages: 4
             configure_task=configure_task, configure_for_execution_called=True
         )
 
-    def test_configure_for_execution_schroot(self):
+    def test_configure_for_execution_schroot(self) -> None:
         """configure_for_execution() with schroot: no call _prepare_executor."""
         configure_task = {
             "override": {"backend": "schroot", "distribution": "bookworm"},
@@ -1760,7 +1766,7 @@ broken-packages: 4
             configure_task=configure_task, configure_for_execution_called=False
         )
 
-    def test_configure_for_execution_requires_dsc_file_set(self):
+    def test_configure_for_execution_requires_dsc_file_set(self) -> None:
         """configure_for_execution() requires self._dsc_file to be set."""
         download_directory = self.create_temporary_directory()
 
@@ -1773,6 +1779,7 @@ broken-packages: 4
 
         mock_prepare.assert_not_called()
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -1780,7 +1787,7 @@ broken-packages: 4
 
         self.assertEqual(log_file_contents, "Input source package not found.\n")
 
-    def test_configure_for_execution_requires_dsc_file_exists(self):
+    def test_configure_for_execution_requires_dsc_file_exists(self) -> None:
         """configure_for_execution() requires self._dsc_file to exist."""
         download_directory = self.create_temporary_directory()
         self.task._dsc_file = download_directory / "foo.dsc"
@@ -1794,6 +1801,7 @@ broken-packages: 4
 
         mock_prepare.assert_not_called()
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -1809,7 +1817,7 @@ broken-packages: 4
 
         return mocked
 
-    def test_check_directory_for_consistency_errors(self):
+    def test_check_directory_for_consistency_errors(self) -> None:
         """The build directory is checked for consistency errors."""
 
         def populate_sbuild_directory(
@@ -1838,7 +1846,7 @@ broken-packages: 4
         self.addCleanup(patcher.stop)
         return mocked
 
-    def test_upload_artifacts_create_relation_build_log_to_source(self):
+    def test_upload_artifacts_create_relation_build_log_to_source(self) -> None:
         """upload_artifacts() create relation from build log to source."""
         temp_directory = self.create_temporary_directory()
 
@@ -1892,7 +1900,7 @@ broken-packages: 4
             execution_success=False,
         )
 
-    def test_upload_artifacts_no_dsc_file(self):
+    def test_upload_artifacts_no_dsc_file(self) -> None:
         """upload_artifacts() called without an existing .dsc file."""
         build_directory = self.create_temporary_directory()
 
@@ -1902,7 +1910,7 @@ broken-packages: 4
 
         debusine_mock.upload_artifact.assert_not_called()
 
-    def test_upload_artifacts_no_build_log(self):
+    def test_upload_artifacts_no_build_log(self) -> None:
         """upload_artifacts() called without an existing build log."""
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
@@ -1913,7 +1921,7 @@ broken-packages: 4
 
         debusine_mock.upload_artifact.assert_not_called()
 
-    def test_upload_artifacts_deb_but_no_changes(self):
+    def test_upload_artifacts_deb_but_no_changes(self) -> None:
         """upload_artifacts() called with a .deb but no .changes file."""
         build_directory = self.create_temporary_directory()
         self.task._dsc_file = self.create_temporary_file(suffix=".dsc")
@@ -1953,7 +1961,7 @@ broken-packages: 4
             expected_upload_artifact_calls
         )
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """upload_artifacts() call upload_artifact() with the artifacts."""
         temp_directory = self.create_temporary_directory()
 
@@ -2071,7 +2079,7 @@ broken-packages: 4
         artifacts: dict[str, RemoteArtifact],
         *,
         source_artifacts_ids: list[int],
-    ):
+    ) -> None:
         """Assert that debusine_mock.relation_create was called correctly."""
         expected_relation_create_calls = [
             call(
@@ -2114,9 +2122,10 @@ broken-packages: 4
             expected_relation_create_calls, any_order=True
         )
 
-    def test_create_relations(self):
+    def test_create_relations(self) -> None:
         """create_relations() call relation_create()."""
-        for source_artifacts_ids in [[], [9, 10]]:
+        cases: list[list[int]] = [[], [9, 10]]
+        for source_artifacts_ids in cases:
             with self.subTest(source_artifacts_ids=source_artifacts_ids):
                 debusine_mock = self.patch_sbuild_debusine()
 
@@ -2131,7 +2140,9 @@ broken-packages: 4
                 )
 
     @staticmethod
-    def configuration(host_architecture: str, build_components: list[str]):
+    def configuration(
+        host_architecture: str, build_components: list[str]
+    ) -> dict[str, Any]:
         """Return configuration with host_architecture and build_components."""
         return {
             "input": {
@@ -2188,7 +2199,7 @@ broken-packages: 4
 
     def assert_upload_binary_packages_with_files(
         self, upload_artifact_mock: MagicMock, expected_files: list[list[Path]]
-    ):
+    ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected artifacts.
 
@@ -2213,7 +2224,7 @@ broken-packages: 4
 
     def assert_upload_binary_packages_architectures(
         self, upload_artifact_mock: MagicMock, expected_architectures: list[str]
-    ):
+    ) -> None:
         """
         Assert debusine.upload_artifact() was called with expected arches.
 
@@ -2231,7 +2242,7 @@ broken-packages: 4
             expected_architectures,
         )
 
-    def test_upload_binary_packages_build_components_any(self):
+    def test_upload_binary_packages_build_components_any(self) -> None:
         r"""
         upload_binary_packages() upload \*_host.deb packages.
 
@@ -2253,7 +2264,7 @@ broken-packages: 4
             upload_artifact_mock, ["amd64"]
         )
 
-    def test_upload_binary_packages_build_components_all(self):
+    def test_upload_binary_packages_build_components_all(self) -> None:
         r"""
         upload_binary_packages() upload \*_all.deb packages.
 
@@ -2276,7 +2287,7 @@ broken-packages: 4
             upload_artifact_mock, ["all"]
         )
 
-    def test_upload_binary_packages_build_components_any_all(self):
+    def test_upload_binary_packages_build_components_any_all(self) -> None:
         r"""upload_binary_packages() upload \*_host.deb and \*_all.deb files."""
         (
             upload_artifact_mock,
@@ -2297,7 +2308,9 @@ broken-packages: 4
             upload_artifact_mock, ["amd64", "all"]
         )
 
-    def test_upload_binary_packages_build_components_any_all_without_all(self):
+    def test_upload_binary_packages_build_components_any_all_without_all(
+        self,
+    ) -> None:
         r"""
         upload_binary_packages() upload \*_host.deb packages.
 
@@ -2319,7 +2332,7 @@ broken-packages: 4
             upload_artifact_mock, ["amd64"]
         )
 
-    def test_create_binary_package_local_artifacts(self):
+    def test_create_binary_package_local_artifacts(self) -> None:
         """
         _create_binary_package_local_artifact(): return BinaryPackage(s).
 
@@ -2331,6 +2344,8 @@ broken-packages: 4
         dsc_file = build_directory / "package.dsc"
 
         dsc_data = self.write_dsc_example_file(dsc_file)
+        dsc = utils.read_dsc(dsc_file)
+        assert dsc is not None
 
         package_file = build_directory / "package_1.0_amd64.deb"
         self.write_deb_file(
@@ -2341,7 +2356,7 @@ broken-packages: 4
 
         artifacts = self.task._create_binary_package_local_artifacts(
             build_directory,
-            utils.read_dsc(dsc_file),
+            dsc,
             architecture="amd64",
             suffixes=[".deb"],
         )
@@ -2352,33 +2367,38 @@ broken-packages: 4
                 BinaryPackage(
                     category=BinaryPackage._category,
                     files={package_file.name: package_file},
-                    data={
-                        "srcpkg_name": dsc_data["Source"],
-                        "srcpkg_version": dsc_data["Version"],
-                        "deb_fields": {
-                            "Package": "package",
-                            "Version": "1.0",
-                            "Architecture": "amd64",
-                            "Maintainer": "Example Maintainer"
-                            " <example@example.org>",
-                            "Description": "Example description",
-                            "Source": (
-                                f"{dsc_data['Source']} ({dsc_data['Version']})"
-                            ),
-                        },
-                        "deb_control_files": ["control"],
-                    },
+                    data=DebianBinaryPackage.parse_obj(
+                        {
+                            "srcpkg_name": dsc_data["Source"],
+                            "srcpkg_version": dsc_data["Version"],
+                            "deb_fields": {
+                                "Package": "package",
+                                "Version": "1.0",
+                                "Architecture": "amd64",
+                                "Maintainer": "Example Maintainer"
+                                " <example@example.org>",
+                                "Description": "Example description",
+                                "Source": (
+                                    f"{dsc_data['Source']} "
+                                    f"({dsc_data['Version']})"
+                                ),
+                            },
+                            "deb_control_files": ["control"],
+                        }
+                    ),
                 ),
                 BinaryPackages(
                     category=BinaryPackages._category,
                     files={package_file.name: package_file},
-                    data={
-                        "srcpkg_name": dsc_data["Source"],
-                        "srcpkg_version": dsc_data["Version"],
-                        "version": dsc_data["Version"],
-                        "architecture": "amd64",
-                        "packages": ["package"],
-                    },
+                    data=DebianBinaryPackages.parse_obj(
+                        {
+                            "srcpkg_name": dsc_data["Source"],
+                            "srcpkg_version": dsc_data["Version"],
+                            "version": dsc_data["Version"],
+                            "architecture": "amd64",
+                            "packages": ["package"],
+                        }
+                    ),
                 ),
             ],
         )
