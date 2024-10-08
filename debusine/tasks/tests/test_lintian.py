@@ -14,7 +14,7 @@ import json
 import textwrap
 from pathlib import Path
 from subprocess import CompletedProcess
-from typing import Any
+from typing import Any, cast
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -24,7 +24,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -55,7 +55,7 @@ class LintianTests(
         "environment": "debian/match:codename=bookworm:architecture=amd64",
     }
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test objects."""
         self.task = Lintian(self.SAMPLE_TASK_DATA)
 
@@ -66,12 +66,14 @@ class LintianTests(
             "1.0.0"
         )
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete objects."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def assert_parse_output(self, output: str, expected: list[dict[str, str]]):
+    def assert_parse_output(
+        self, output: str, expected: list[dict[str, str]]
+    ) -> None:
         """
         Assert parsed output from Lintian._parse_output is as expected.
 
@@ -86,24 +88,24 @@ class LintianTests(
             expected,
         )
 
-    def test_parse_output_empty(self):
+    def test_parse_output_empty(self) -> None:
         """Parse an empty output."""
         output = ""
-        expected = []
+        expected: list[dict[str, str]] = []
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_only_N_lines(self):
+    def test_parse_output_only_N_lines(self) -> None:
         """Parse an output with only N: lines. They are ignored."""
         output = (
             "N:   This package does not use a machine-readable...\n"
             "N:   second line\n"
         )
-        expected = []
+        expected: list[dict[str, str]] = []
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_simple(self):
+    def test_parse_output_simple(self) -> None:
         """Parse tag without note, neither pointer."""
         output = "E: qnetload: copyright-contains-dh_make-todo-boilerplate"
         expected = [
@@ -120,12 +122,12 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_tag_line_bullseye(self):
+    def test_parse_tag_line_bullseye(self) -> None:
         """Parse tag line on bullseye that is duplicated information: ignore."""
         output = "W: package-uses-deprecated-debhelper-compat-version"
         self.assertIsNone(Lintian._parse_tag_line(output))
 
-    def test_parse_output_bullseye(self):
+    def test_parse_output_bullseye(self) -> None:
         """Ignore line with "W: {tag}" (not including package name)."""
         output = textwrap.dedent(
             """\
@@ -149,7 +151,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_with_explanation(self):
+    def test_parse_output_with_explanation(self) -> None:
         """Parse tag with explanation."""
         output = textwrap.dedent(
             """\
@@ -199,7 +201,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_overridden(self):
+    def test_parse_output_overridden(self) -> None:
         """Parse output with overridden and a comment."""
         output = textwrap.dedent(
             """\
@@ -302,7 +304,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_source(self):
+    def test_parse_output_source(self) -> None:
         """Parse tag with "package_name source."."""
         output = (
             "P: hello source: license-problem-gfdl-non-official-text invariant "
@@ -322,7 +324,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_with_information_one_word(self):
+    def test_parse_output_with_information_one_word(self) -> None:
         """Parse tag with note."""
         output = (
             "E: qnetload: description-contains-invalid-control-statement line 3"
@@ -341,7 +343,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_with_information_and_file(self):
+    def test_parse_output_with_information_and_file(self) -> None:
         """Parse tag for a source package with note and pointer."""
         output = (
             "E: qnetload source: the-tag some information [debian/changelog:33]"
@@ -360,7 +362,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_with_file(self):
+    def test_parse_output_with_file(self) -> None:
         """Parse tag with pointer."""
         output = (
             "E: qnetload: changelog-is-dh_make-template "
@@ -380,17 +382,17 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_severity_masked_ignored(self):
+    def test_parse_output_severity_masked_ignored(self) -> None:
         """Parse output severity is Masked: ignored."""
         output = (
             "M: xserver-xorg-video-sisusb source: "
             "very-long-line-length-in-source-file 705 > 512 [configure:15910]"
         )
-        expected = []
+        expected: list[dict[str, str]] = []
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_severity_c(self):
+    def test_parse_output_severity_c(self) -> None:
         """Parse output severity is Classification."""
         output = (
             "C: xserver-xorg-video-sisusb source: "
@@ -410,7 +412,7 @@ class LintianTests(
 
         self.assert_parse_output(output, expected)
 
-    def test_parse_output_raise_value_error(self):
+    def test_parse_output_raise_value_error(self) -> None:
         """Output cannot be parsed."""
         line = "XXX"
         with self.assertRaisesRegex(
@@ -420,7 +422,7 @@ class LintianTests(
                 self.create_temporary_file(contents=line.encode("utf-8"))
             )
 
-    def test_task_succeeded_empty_file_return_true(self):
+    def test_task_succeeded_empty_file_return_true(self) -> None:
         """task_succeeded() for an empty file return True."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
@@ -428,7 +430,7 @@ class LintianTests(
         self.configure_task(override={"fail_on_severity": "warning"})
         self.assertTrue(self.task.task_succeeded(0, directory))
 
-    def test_task_succeed_severity_less_than_fail_on_return_true(self):
+    def test_task_succeed_severity_less_than_fail_on_return_true(self) -> None:
         """task_succeeded() severity < than fail_on_severity: return True."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
@@ -443,7 +445,9 @@ class LintianTests(
 
         self.assertTrue(self.task.task_succeeded(0, directory))
 
-    def test_task_succeeded_severity_equal_as_fail_on_return_false(self):
+    def test_task_succeeded_severity_equal_as_fail_on_return_false(
+        self,
+    ) -> None:
         """task_succeeded() severity == fail_on_severity: return False."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
@@ -462,7 +466,7 @@ class LintianTests(
 
         self.assertFalse(self.task.task_succeeded(0, directory))
 
-    def test_task_succeeded_fail_on_none(self):
+    def test_task_succeeded_fail_on_none(self) -> None:
         """task_succeeded() fail_on_severity == "none": return True."""
         directory = self.create_temporary_directory()
         (directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text(
@@ -509,7 +513,7 @@ class LintianTests(
         expected_package_type_to_analysis: dict[
             LintianPackageType, dict[str, Any]
         ],
-    ):
+    ) -> None:
         """
         _create_package_type_to_analysis return the expected output.
 
@@ -530,17 +534,17 @@ class LintianTests(
             expected_package_type_to_analysis,
         )
 
-    def test_analyze_lintian_output_no_output_tasks(self):
+    def test_analyze_lintian_output_no_output_tasks(self) -> None:
         """analyze_lintian_output(): no analysis returned."""
         analysis_config = {
             "source_analysis": False,
             "binary_all_analysis": False,
             "binary_any_analysis": False,
         }
-        expected_analysis = {}
+        expected_analysis: dict[LintianPackageType, dict[str, Any]] = {}
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
-    def test_create_package_type_to_analysis_only_source(self):
+    def test_create_package_type_to_analysis_only_source(self) -> None:
         """test_create_package_type_to_analysis(): only source analysed."""
         analysis_config = {
             "source_analysis": True,
@@ -552,7 +556,7 @@ class LintianTests(
         }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
-    def test_create_package_type_to_analysis_only_binary_all(self):
+    def test_create_package_type_to_analysis_only_binary_all(self) -> None:
         """test_create_package_type_to_analysis(): only binary_all analysed."""
         analysis_config = {
             "source_analysis": False,
@@ -564,7 +568,9 @@ class LintianTests(
         }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
-    def test_create_package_type_to_analysis_only_source_and_binary_all(self):
+    def test_create_package_type_to_analysis_only_source_and_binary_all(
+        self,
+    ) -> None:
         """analyze_lintian_output(): only source and binary all analysed."""
         analysis_config = {
             "source_analysis": True,
@@ -577,34 +583,34 @@ class LintianTests(
         }
         self.assert_package_type_to_analysis(analysis_config, expected_analysis)
 
-    def test_configure(self):
+    def test_configure(self) -> None:
         """configure() with valid data. No exception is raised."""
         self.configure_task()
 
-    def test_configure_invalid_data(self):
+    def test_configure_invalid_data(self) -> None:
         """configure() with invalid data used, TaskConfigError is raised."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"extra_field": "something"})
 
-    def test_configure_with_target_distribution(self):
+    def test_configure_with_target_distribution(self) -> None:
         """Configuration included "target_distribution". Saved no exceptions."""
         distribution = "bookworm"
         self.configure_task(override={"target_distribution": distribution})
         self.assertEqual(self.task.data.target_distribution, distribution)
 
-    def test_configure_with_fail_on_severity(self):
+    def test_configure_with_fail_on_severity(self) -> None:
         """Configuration included "fail_on_severity". Saved, no exception."""
         severity = "warning"
         self.configure_task(override={"fail_on_severity": severity})
         self.assertEqual(self.task.data.fail_on_severity, severity)
 
-    def test_configure_without_fail_on_severity(self):
+    def test_configure_without_fail_on_severity(self) -> None:
         """Configuration does not include "fail_on_severity". Default is set."""
         self.configure_task()
         self.assertEqual(self.task.data.fail_on_severity, "none")
         self.assertEqual(self.task.data.target_distribution, "debian:unstable")
 
-    def test_configure_without_output(self):
+    def test_configure_without_output(self) -> None:
         """Configuration does not include "output". Check defaults."""
         self.configure_task()
         self.assertEqual(
@@ -616,26 +622,26 @@ class LintianTests(
             },
         )
 
-    def test_configure_without_backend(self):
+    def test_configure_without_backend(self) -> None:
         """Configuration does not include "backend". Check default is "auto"."""
         self.configure_task()
         self.assertEqual(self.task.data.backend, "auto")
 
-    def test_configure_include_backend_unshare(self):
+    def test_configure_include_backend_unshare(self) -> None:
         """Configuration with backend unshare is valid."""
         self.configure_task(override={"backend": "unshare"})
         self.assertEqual(self.task.data.backend, "unshare")
 
-    def test_configure_without_any_input(self):
+    def test_configure_without_any_input(self) -> None:
         """Configuration invalid: needs a source."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
-    def test_configure_valid_task_artifact_id(self):
+    def test_configure_valid_task_artifact_id(self) -> None:
         """Configuration valid: does not raise any exception."""
         self.configure_task(override={"input": {"source_artifact": 5}})
 
-    def test_configure_valid_task_binary_ids(self):
+    def test_configure_valid_task_binary_ids(self) -> None:
         """Configure valid: does not raise any exception."""
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
 
@@ -659,7 +665,7 @@ class LintianTests(
             LintianDynamicData(environment_id=1, input_source_artifact_id=5),
         )
 
-    def test_cmdline_minimum_options(self):
+    def test_cmdline_minimum_options(self) -> None:
         """Test Lintian._cmdline minimum options."""
         minimum_cmd = [
             "lintian",
@@ -673,7 +679,7 @@ class LintianTests(
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertEqual(self.task._cmdline()[: len(minimum_cmd)], minimum_cmd)
 
-    def test_cmdline_minimum_options_jessie(self):
+    def test_cmdline_minimum_options_jessie(self) -> None:
         """
         Test Lintian._cmdline minimum options for Jessie.
 
@@ -688,7 +694,7 @@ class LintianTests(
 
         self.assertEqual(cmdline[display_level_position + 1], ">=pedantic")
 
-    def test_cmdline_with_tags(self):
+    def test_cmdline_with_tags(self) -> None:
         """Cmdline add --tags."""
         tags = ["wish-script-but-no-wish-dep", "zero-byte-executable-in-path"]
         self.configure_task(override={"include_tags": tags})
@@ -699,7 +705,7 @@ class LintianTests(
         self.assertIn(f"--tags={','.join(tags)}", cmdline)
         self.assertEqual(cmdline[-1], str(self.task._lintian_targets[0]))
 
-    def test_cmdline_exclude_tags(self):
+    def test_cmdline_exclude_tags(self) -> None:
         """Cmdline add --suppress-tags."""
         tags = ["wayward-symbolic-link-target-in-source", "wrong-team"]
 
@@ -707,7 +713,7 @@ class LintianTests(
         self.task._lintian_targets = [self.create_temporary_file()]
         self.assertIn(f"--suppress-tags={','.join(tags)}", self.task._cmdline())
 
-    def test_configure_for_execution_set_lintian_target(self):
+    def test_configure_for_execution_set_lintian_target(self) -> None:
         """One .dsc file: self.task._lintian_targets set to it."""
         directory = self.create_temporary_directory()
 
@@ -724,7 +730,7 @@ class LintianTests(
 
         prepare_executor_instance_mocked.assert_called_with()
 
-        self.task.executor_instance.assert_has_calls(
+        cast(MagicMock, self.task.executor_instance).assert_has_calls(
             [
                 call.run(["apt-get", "update"], run_as_root=True, check=True),
                 call.run(
@@ -737,7 +743,7 @@ class LintianTests(
 
         self.assertEqual(self.task._lintian_targets, [dsc])
 
-    def test_configure_no_dsc_file(self):
+    def test_configure_no_dsc_file(self) -> None:
         """No files: configure_for_execution() return False."""
         download_directory = self.create_temporary_directory()
 
@@ -749,6 +755,7 @@ class LintianTests(
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -770,7 +777,7 @@ class LintianTests(
 
         return mocked
 
-    def test_configure_for_execution_deb_and_udeb(self):
+    def test_configure_for_execution_deb_and_udeb(self) -> None:
         """One .deb and one .udeb: self.task._lintian_targets has both."""
         directory = self.create_temporary_directory()
 
@@ -784,9 +791,10 @@ class LintianTests(
         success = self.task.configure_for_execution(directory)
 
         self.assertTrue(success)
+        assert self.task._lintian_targets
         self.assertCountEqual(self.task._lintian_targets, [file1, file2])
 
-    def test_configure_for_execution_create_mappings(self):
+    def test_configure_for_execution_create_mappings(self) -> None:
         """
         configure_for_execution() update member variables.
 
@@ -867,7 +875,7 @@ class LintianTests(
 
         return patcher
 
-    def test_configure_additional_properties_in_input(self):
+    def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
@@ -881,7 +889,7 @@ class LintianTests(
                 }
             )
 
-    def test_build_consistency_no_errors(self):
+    def test_build_consistency_no_errors(self) -> None:
         """There are no consistency errors."""
         build_directory = self.create_temporary_directory()
         (build_directory / Lintian.CAPTURE_OUTPUT_FILENAME).write_text("")
@@ -889,7 +897,7 @@ class LintianTests(
             self.task.execution_consistency_errors(build_directory), []
         )
 
-    def test_execution_consistency_errors(self):
+    def test_execution_consistency_errors(self) -> None:
         """There is one consistency error: no lintian.txt."""
         build_directory = self.create_temporary_directory()
 
@@ -898,7 +906,7 @@ class LintianTests(
             self.task.execution_consistency_errors(build_directory), [expected]
         )
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         exec_dir = self.create_temporary_directory()
 
@@ -986,7 +994,7 @@ class LintianTests(
             lintian_artifact = LintianArtifact.create(
                 analysis=analysis_file,
                 lintian_output=lintian_output,
-                summary=analysis["summary"],
+                summary=DebianLintianSummary.parse_obj(analysis["summary"]),
             )
 
             upload_artifact_calls.append(
@@ -1010,7 +1018,7 @@ class LintianTests(
         debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
         debusine_mock.relation_create.assert_has_calls(relation_create_calls)
 
-    def test_get_lintian_version_raise_assertion(self):
+    def test_get_lintian_version_raise_assertion(self) -> None:
         """
         _get_lintian_version() raise AssertionError.
 
@@ -1025,7 +1033,7 @@ class LintianTests(
             AssertionError, msg, self.task._get_lintian_version
         )
 
-    def test_get_lintian_version(self):
+    def test_get_lintian_version(self) -> None:
         """
         _get_lintian_version() return the correct Lintian version.
 
@@ -1051,7 +1059,7 @@ class LintianTests(
             check=True,
         )
 
-    def test_get_lintian_version_odd_output(self):
+    def test_get_lintian_version_odd_output(self) -> None:
         """_get_lintian_version() raises an exception on a parsing error."""
         self._get_lintian_version_patcher.stop()
 
@@ -1068,7 +1076,7 @@ class LintianTests(
             self.task._get_lintian_version,
         )
 
-    def test_create_analysis(self):
+    def test_create_analysis(self) -> None:
         """_create_analysis() return a correct analysis."""
         lintian_output = (
             b"E: twitter-bootstrap3: alien-tag source-contains-empty-directory [debian/source/lintian-overrides:9]\n"  # noqa: E501
@@ -1144,7 +1152,7 @@ class LintianTests(
         input_override: dict[str, Any],
         dynamic_data: LintianDynamicData,
         expected_artifact_ids: list[int],
-    ):
+    ) -> None:
         """Verify that Lintian.fetch_input() downloads artifacts."""
         workspace = "System"
 
@@ -1199,7 +1207,7 @@ class LintianTests(
             debusine_mock.download_artifact.call_args_list, expected_calls
         )
 
-    def test_fetch_input_only_binary_artifacts(self):
+    def test_fetch_input_only_binary_artifacts(self) -> None:
         """Lintian.fetch_input() download binary_artifacts_ids."""
         artifacts = [1, 2]
         self.run_fetch_input(
@@ -1208,7 +1216,7 @@ class LintianTests(
             expected_artifact_ids=artifacts,
         )
 
-    def test_fetch_input_only_source_artifact(self):
+    def test_fetch_input_only_source_artifact(self) -> None:
         """Lintian.fetch_input() download source_artifact_id."""
         artifact_id = 5
         self.run_fetch_input(
@@ -1219,7 +1227,7 @@ class LintianTests(
             expected_artifact_ids=[artifact_id],
         )
 
-    def test_fetch_input_source_and_binary_artifact(self):
+    def test_fetch_input_source_and_binary_artifact(self) -> None:
         """Lintian.fetch_input() download binary and source artifacts."""
         source_artifact_id = 5
         binary_artifacts_ids = [6, 7]
@@ -1235,7 +1243,7 @@ class LintianTests(
             expected_artifact_ids=[source_artifact_id] + binary_artifacts_ids,
         )
 
-    def test_extract_package_name_type_source_file(self):
+    def test_extract_package_name_type_source_file(self) -> None:
         """Lintian._extract_package_name_type() return pkgname + source."""
         file = self.create_temporary_file(suffix=".dsc")
         package_name = self.write_dsc_example_file(file)["Source"]
@@ -1245,13 +1253,13 @@ class LintianTests(
             (package_name + " source", LintianPackageType.SOURCE),
         )
 
-    def test_extract_package_name_type_raise_invalid_suffix(self):
+    def test_extract_package_name_type_raise_invalid_suffix(self) -> None:
         """Lintian._extract_package_name_type() invalid suffix: None, None."""
         self.assertEqual(
             self.task._extract_package_name_type(Path("name.tmp")), (None, None)
         )
 
-    def test_extract_package_name_type_deb_udeb(self):
+    def test_extract_package_name_type_deb_udeb(self) -> None:
         """Lintian._extract_package_name_type() use DebFile correctly."""
         for package_type in [
             (LintianPackageType.BINARY_ANY, "any"),
@@ -1292,7 +1300,7 @@ class LintianTests(
 
                         debfile_mocked.assert_called_with(Path(filename))
 
-    def test_configure_for_execution_invalid_dsc(self):
+    def test_configure_for_execution_invalid_dsc(self) -> None:
         """Lintian._extract_package_name_type() handles an invalid .dsc file."""
         directory = self.create_temporary_directory()
         dsc = directory / "hello.dsc"
@@ -1302,6 +1310,7 @@ class LintianTests(
             self.task._extract_package_name_type(dsc), (None, None)
         )
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
