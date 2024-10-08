@@ -114,7 +114,7 @@ class TaskHelperMixin(Generic[TaskClass]):
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
-    ):
+    ) -> None:
         """
         Run self.task.configure(task_data) with different inputs.
 
