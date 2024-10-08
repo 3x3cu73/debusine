@@ -39,7 +39,6 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
-    WorkflowTemplate,
     Workspace,
 )
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -358,21 +357,6 @@ class TestCase(
         """Create a collection."""
         return cls.playground.create_collection(
             name, category, workspace=workspace, data=data
-        )
-
-    @classmethod
-    def create_workflow_template(
-        cls,
-        name: str,
-        task_name: str,
-        *,
-        workspace: Workspace | None = None,
-        task_data: dict[str, Any] | None = None,
-        **kwargs: Any,
-    ) -> WorkflowTemplate:
-        """Create a workflow template."""
-        return cls.playground.create_workflow_template(
-            name, task_name, workspace=workspace, task_data=task_data
         )
 
     def assert_work_request_event_reactions(
