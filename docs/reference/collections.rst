@@ -376,7 +376,13 @@ Items are normally added to this collection using the
 
 * Valid items: artifacts of any category
 
-* Per-item data: none
+* Per-item data: structure defined by workflows using the
+  :ref:`action-update-collection-with-artifacts` or
+  :ref:`action-update-collection-with-data` event reactions.  The
+  ``variables`` or ``data`` fields respectively are copied into
+  per-item data.  Names starting with ``promise_`` are reserved. This
+  allows matching promises or promised artifacts using
+  workflow-defined criteria.
 
 * Lookup names: only the standard ``name:NAME`` lookup
 

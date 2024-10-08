@@ -290,71 +290,63 @@ images, they'll also be removed from any relevant image stores.
 Work Requests
 =============
 
-Work Requests are the way Debusine schedules tasks to workers and monitors
-their progress and success.
+Work Requests are the way Debusine schedules :ref:`explanation-tasks`
+to workers and monitors their progress and success.
 
-Work Requests have the following important properties:
+They can be scheduled individually by Debusine users, but are usually
+combined and orchestrated through :ref:`explanation-workflows` to
+provide high-level user operations.
 
-* task_type: the type of the task (``Worker``, ``Server``, ``Internal``, or
-  ``Workflow``; see :ref:`explanation-tasks`)
-* task_name: the name of the task to execute (used to figure out the
-  Python class implementing the logic)
-* task_data: a JSON dict representing the input parameters for the task
-* status: the processing status of the work request. Allowed values are:
+They produce output :ref:`explanation-artifacts`.
 
-  * blocked: the task is not ready to be executed
-  * pending: the task is ready to be executed and can be picked up by a
-    worker
-  * running: the task is currently being executed by a worker
-  * aborted: the task has been cancelled/aborted
-  * completed: the task has been completed
+They can be run in parallel or have dependencies between them so that
+they run in the correct order. Internal work requests may be created
+to help with the scheduling but are hidden in the web interface.
 
-* result: the processing result. Allowed values are:
+See :ref:`work-requests` for internal information.
 
-  * success: the task completed and succeeded
-  * failure: the task completed and failed
-  * error: an unexpected error happened during execution
+Special work requests
+~~~~~~~~~~~~~~~~~~~~~
 
-* workspace: foreign key to the workspace where the task is executed
-* worker: foreign key to the assigned worker (is NULL while
-  work request is pending or blocked)
-* unblock_strategy: specify how the work request can move from
-  ``blocked`` to ``pending`` status. Supported values are:
+Server-side task
+----------------
 
-  * ``deps``: the work request can be unblocked once all the dependent
-    work requests have completed
-  * ``manual``: the work request must be manually unblocked
+While worker-side tasks can be scheduled by any user, only ``Workflow``
+objects can schedule execution of server-side tasks.
 
-* parent: workflow hierarchy tree (optional, NULL when scheduled
-  outside of a workflow); foreign key to the containing
-  WorkRequest. The parent hierarchy will eventually reach a top-level
-  node of type ``WORKFLOW`` which is the node that manages this
-  ``WorkRequest`` hierarchy, possibly including sub-workflows. See
-  :ref:`Workflows <explanation-workflows>`.
-* dependencies: order of execution within a workflow hierarchy
-  (optional, hierarchy is run in parallel unless otherwise
-  constrained); ManyToMany relation with other ``WorkRequest`` (from
-  the same workflow) that need to complete before this one can be
-  unblocked (if using the ``deps`` unblock_strategy)
-* workflow_data: JSON dict controlling some workflow specific behaviour
-* event_reactions: JSON dict describing actions to perform in response to
-  specific events.
-* internal_collection: (only for workflow work requests): reference to a
-  ``debusine:workflow-internal`` collection (see
-  :ref:`collection-workflow-internal`) that holds artifacts produced during
-  this workflow
-* expiration_delay: retention time (in days) for this work request in the
-  database
-* supersedes: optional work request that has been superseded by this one: this
-  is used to track previous attempts when retrying tasks.
+Server-side tasks have database access: they can thus analyze their
+parent workflow, including all the completed work requests and the
+generated artifacts, they can also consume and generate runtime data
+that will be available for other steps in the workflow (through the
+internal collection associated with the workflow's root
+``WorkRequest``).
 
-Blocked work requests using the ``deps`` unblock strategy may have
-dependencies on other work requests. Those are only used to control the
-order of execution of work requests inside workflows: the scheduler
-ignores ``blocked`` work requests and only considers ``pending`` work
-requests. The ``deps`` unblock strategy will change the status of the work
-request to ``pending`` when all its dependent work requests have
-completed.
+.. _workflow-callback:
+
+Workflow callback
+-----------------
+
+This is a special kind of work request: when it becomes executable, it
+runs (either inline in the scheduler or in a celery task) the Workflow
+orchestrator which is then allowed to alter the graph of work
+requests. It can add additional work requests in the workflow
+instance, perhaps after analyzing the results of previously-completed
+work requests.
+
+Synchronization point
+---------------------
+
+This is a work request that does nothing. It main use is to provide
+synchronization points in a graph of blocked work requests. In particular
+they are systematically used to represent the entry or exit
+points of sub-workflows or of groups of related work requests.
+
+When such a work request becomes pending, it is immediately marked as
+completed, thus unblocking work requests that depend on it.
+
+This work request typically has metadata explaining its purpose and
+influencing the rendering of the workflow's visual representation.
+
 
 .. _explanation-workflows:
 
@@ -381,11 +373,12 @@ Those workflow templates can then be turned into actual running workflows
 by users or external events, through the web
 interface or through the API.
 
-The input parameters that are not set in the workflow template are called
-run-time parameters and they have to be provided by the user that starts
-the workflow. Those parameters are stored in a WorkRequest model with task_type ``workflow``
-that will be used as the root of a WorkRequest hierarchy covering the whole duration of the process controlled
-by the workflow.
+The input parameters that are not set in the workflow template are
+called run-time parameters and they have to be provided by the user
+that starts the workflow. Those parameters are stored in a WorkRequest
+model with task_type ``workflow`` that will be used as the root of a
+WorkRequest hierarchy covering the whole duration of the process
+controlled by the workflow.
 
 Once completed, the remaining lifetime of the workflow instances is
 controlled by their expiration date and the expiration of some associated
