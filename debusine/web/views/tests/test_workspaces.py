@@ -51,7 +51,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         cls.workspace_public = cls.create_workspace(name="Public", public=True)
         cls.workspace_private = cls.create_workspace(name="Private")
 
-        cls.collection = cls.create_collection(
+        cls.collection = cls.playground.create_collection(
             "Public",
             CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_public,

@@ -1170,7 +1170,7 @@ class WorkRequestTests(TestCase):
         wr.result = WorkRequest.Results.NONE
         wr.save()
 
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             name="debian",
             category=CollectionCategory.ENVIRONMENTS,
         )
@@ -2488,7 +2488,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2631,7 +2631,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2660,7 +2660,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2686,7 +2686,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2752,7 +2752,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2781,7 +2781,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2817,7 +2817,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )

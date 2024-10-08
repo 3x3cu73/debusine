@@ -36,17 +36,17 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     collection_public_items: ClassVar[list[CollectionItem]]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
         cls.workspace_public = cls.create_workspace(name="Public", public=True)
         cls.workspace_private = cls.create_workspace(name="Private")
-        cls.collection_public = cls.create_collection(
+        cls.collection_public = cls.playground.create_collection(
             "public",
             CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_public,
         )
-        cls.collection_private = cls.create_collection(
+        cls.collection_private = cls.playground.create_collection(
             "private",
             CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_private,

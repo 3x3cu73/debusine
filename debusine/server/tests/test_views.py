@@ -2502,7 +2502,7 @@ class LookupSingleViewTests(TestCase):
 
     def test_default_category(self):
         """The client can request a default category."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", "test", workspace=self.workspace
         )
 
@@ -2642,7 +2642,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_success(self):
         """The lookup succeeds and returns an artifact ID."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", "test", workspace=self.workspace
         )
         artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
@@ -2681,7 +2681,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_normalized(self):
         """The view accepts fully-normalized lookups."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", "test", workspace=self.workspace
         )
         artifacts = [self.create_artifact(category="test")[0] for _ in range(2)]
@@ -2775,7 +2775,9 @@ class LookupMultipleViewTests(TestCase):
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
         workspace = self.create_workspace(name="test")
-        self.create_collection("collection", "test", workspace=workspace)
+        self.playground.create_collection(
+            "collection", "test", workspace=workspace
+        )
 
         response = self.post_lookup(
             [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
@@ -2786,7 +2788,9 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_type(self):
         """The lookup must be of the correct type."""
-        self.create_collection("collection", "test", workspace=self.workspace)
+        self.playground.create_collection(
+            "collection", "test", workspace=self.workspace
+        )
 
         response = self.post_lookup(
             {"collection": "collection@test", "child_type": "bare"},
@@ -2804,7 +2808,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_default_category(self):
         """The client can request a default category."""
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             "collection", "test", workspace=self.workspace
         )
         artifact = self.create_artifact(category="test")[0]
