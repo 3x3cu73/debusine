@@ -202,6 +202,7 @@ profile = "black"
 line_length = 80
 order_by_type = false
 case_sensitive = true
+known_first_party = "debusine,utils"
 
 [tool.pylint.MAIN]
 max-line-length = 80

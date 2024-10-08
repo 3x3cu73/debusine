@@ -16,11 +16,11 @@ from typing import Any
 
 import requests
 import yaml
-from utils.client import Client
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory
 from debusine.test import TestHelpersMixin
+from utils.client import Client
 
 
 class IntegrationTestHelpersMixin(TestHelpersMixin):

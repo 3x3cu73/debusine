@@ -18,12 +18,11 @@ import logging
 import textwrap
 import unittest
 
+from debusine.artifacts.models import ArtifactCategory
 from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
-
-from debusine.artifacts.models import ArtifactCategory
 
 logger = logging.getLogger(__name__)
 
