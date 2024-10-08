@@ -40,14 +40,14 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         self.server_config = ServerConfig()
         self.requests: list[web.Request] = []
 
-    async def get_application(self):
+    async def get_application(self) -> web.Application:
         """
         Return an instance of aiohttp.web.Application with debusine endpoints.
 
         Used to test debusine client websocket related functionality.
         """
 
-        async def connect(request):
+        async def connect(request) -> web.WebSocketResponse:
             self.requests.append(request)
 
             ws = web.WebSocketResponse()
