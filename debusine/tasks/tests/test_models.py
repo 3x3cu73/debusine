@@ -343,7 +343,7 @@ class ActionRetryWithDelaysTests(TestCase):
 class EnumTests(TestCase):
     """Tests for SystemImageBuild task data."""
 
-    def test_enums_str(self):
+    def test_enums_str(self) -> None:
         """Test enum stringification."""
         for enum_cls in (
             task_models.AutopkgtestNeedsInternet,
@@ -365,39 +365,49 @@ class EnumTests(TestCase):
 class LintianDataTests(TestCase):
     """Tests for Lintian task data."""
 
-    def test_input_validation(self):
+    def test_input_validation(self) -> None:
         """Test LintianInput validation."""
         task_models.LintianInput(source_artifact=1)
-        task_models.LintianInput(binary_artifacts=[1])
-        task_models.LintianInput(binary_artifacts=[1, 2])
+        task_models.LintianInput(
+            binary_artifacts=task_models.LookupMultiple.parse_obj([1])
+        )
+        task_models.LintianInput(
+            binary_artifacts=task_models.LookupMultiple.parse_obj([1, 2])
+        )
 
         error_msg = "One of source_artifact or binary_artifacts must be set"
         with self.assertRaisesRegex(ValueError, error_msg):
             task_models.LintianInput()
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.LintianInput(binary_artifacts=[])
+            task_models.LintianInput(
+                binary_artifacts=task_models.empty_lookup_multiple()
+            )
 
 
 class SystemBootstrapDataTests(TestCase):
     """Tests for SystemBootstrap task data."""
 
-    def test_repository_validation(self):
+    def test_repository_validation(self) -> None:
         """Test SystemBootstrapRepository validation."""
         common_kwargs = {
             "mirror": "https://deb.debian.org/deb",
             "suite": "bookworm",
         }
 
-        task_models.SystemBootstrapRepository(**common_kwargs)
+        task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
 
         error_msg = "ensure this value has at least 1 items"
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository(types=[], **common_kwargs)
+            task_models.SystemBootstrapRepository.parse_obj(
+                dict(types=[], **common_kwargs)
+            )
 
-        task_models.SystemBootstrapRepository(
-            check_signature_with="external",
-            keyring={"url": "https://example.com/keyring_file.txt"},
-            **common_kwargs,
+        task_models.SystemBootstrapRepository.parse_obj(
+            dict(
+                check_signature_with="external",
+                keyring={"url": "https://example.com/keyring_file.txt"},
+                **common_kwargs,
+            )
         )
 
         error_msg = (
@@ -405,34 +415,34 @@ class SystemBootstrapDataTests(TestCase):
             " 'check_signature_with' is set to 'external'"
         )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository(
-                check_signature_with="external", **common_kwargs
+            task_models.SystemBootstrapRepository.parse_obj(
+                dict(check_signature_with="external", **common_kwargs)
             )
 
-    def test_repository_validation_duplicate_list_items(self):
+    def test_repository_validation_duplicate_list_items(self) -> None:
         """Test SystemBootstrapRepository validation of duplicate list items."""
         common_kwargs = {
             "mirror": "https://deb.debian.org/deb",
             "suite": "bookworm",
         }
 
-        task_models.SystemBootstrapRepository(**common_kwargs)
+        task_models.SystemBootstrapRepository.parse_obj(common_kwargs)
 
         error_msg = "the list has duplicated items"
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository(
-                types=["deb", "deb"], **common_kwargs
+            task_models.SystemBootstrapRepository.parse_obj(
+                dict(types=["deb", "deb"], **common_kwargs)
             )
         with self.assertRaisesRegex(ValueError, error_msg):
-            task_models.SystemBootstrapRepository(
-                components=["main", "main"], **common_kwargs
+            task_models.SystemBootstrapRepository.parse_obj(
+                dict(components=["main", "main"], **common_kwargs)
             )
 
 
 class AutopkgtestDataTests(TestCase):
     """Tests for Autopkgtest task data."""
 
-    def test_validation(self):
+    def test_validation(self) -> None:
         """Test AutopkgtestData validation."""
         common_kwargs = {
             "input": {
@@ -443,7 +453,7 @@ class AutopkgtestDataTests(TestCase):
             "environment": 1,
         }
 
-        task_models.AutopkgtestData(**common_kwargs)
+        task_models.AutopkgtestData.parse_obj(common_kwargs)
 
         for field in ("global", "factor", "short", "install", "test", "copy"):
             with self.subTest(field=field):
@@ -452,21 +462,21 @@ class AutopkgtestDataTests(TestCase):
                     f"  ensure this value is greater than or equal to 0"
                 )
                 with self.assertRaisesRegex(ValueError, error_msg):
-                    task_models.AutopkgtestData(
-                        timeout={field: -1}, **common_kwargs
+                    task_models.AutopkgtestData.parse_obj(
+                        dict(timeout={field: -1}, **common_kwargs)
                     )
 
 
 class ImageCacheUsageLogEntryTests(TestCase):
     """Tests for ImageCacheUsageLogEntry."""
 
-    def test_timestamp_validation_succeeds(self):
+    def test_timestamp_validation_succeeds(self) -> None:
         """Test ImageCacheUsageLogEntry accepts aware timestamp."""
         task_models.ImageCacheUsageLogEntry(
             filename="foo", timestamp=datetime.now(timezone.utc)
         )
 
-    def test_timestamp_validation_fails(self):
+    def test_timestamp_validation_fails(self) -> None:
         """Test ImageCacheUsageLogEntry rejects naive timestamp."""
         with self.assertRaisesRegex(ValueError, "timestamp is TZ-naive"):
             task_models.ImageCacheUsageLogEntry(
@@ -477,11 +487,11 @@ class ImageCacheUsageLogEntryTests(TestCase):
 class ImageCacheUsageLogTests(TestCase):
     """Tests for ImageCacheUsageLog."""
 
-    def test_version_validation_succeeds(self):
+    def test_version_validation_succeeds(self) -> None:
         """Test ImageCacheUsageLog accepts version 1."""
         task_models.ImageCacheUsageLog(version=1)
 
-    def test_version_validation_fails(self):
+    def test_version_validation_fails(self) -> None:
         """Test ImageCacheUsageLog rejects version 99."""
         with self.assertRaisesRegex(ValueError, "Unknown usage log version 99"):
             task_models.ImageCacheUsageLog(version=99)
@@ -490,64 +500,78 @@ class ImageCacheUsageLogTests(TestCase):
 class ExtractForSigningDataTests(TestCase):
     """Tests for ExtractForSigningData."""
 
-    def test_backend_validation_succeeds(self):
+    def test_backend_validation_succeeds(self) -> None:
         """Test ExtractForSigningData accepts no backend or backend=auto."""
-        task_models.ExtractForSigningData(
-            environment=1,
-            input={"template_artifact": 2, "binary_artifacts": [3]},
+        task_models.ExtractForSigningData.parse_obj(
+            {
+                "environment": 1,
+                "input": {"template_artifact": 2, "binary_artifacts": [3]},
+            }
         )
-        task_models.ExtractForSigningData(
-            environment=1,
-            backend=task_models.BackendType.AUTO,
-            input={"template_artifact": 2, "binary_artifacts": [3]},
+        task_models.ExtractForSigningData.parse_obj(
+            {
+                "environment": 1,
+                "backend": task_models.BackendType.AUTO,
+                "input": {"template_artifact": 2, "binary_artifacts": [3]},
+            }
         )
 
-    def test_backend_validation_fails(self):
+    def test_backend_validation_fails(self) -> None:
         """Test ExtractForSigningData rejects backends other than auto."""
         with self.assertRaisesRegex(
             ValueError,
             'ExtractForSigning only accepts backend "auto", not "qemu"',
         ):
-            task_models.ExtractForSigningData(
-                environment=1,
-                backend=task_models.BackendType.QEMU,
-                input={"template_artifact": 2, "binary_artifacts": [3]},
+            task_models.ExtractForSigningData.parse_obj(
+                {
+                    "environment": 1,
+                    "backend": task_models.BackendType.QEMU,
+                    "input": {"template_artifact": 2, "binary_artifacts": [3]},
+                }
             )
 
 
 class AssembleSignedSourceDataTests(TestCase):
     """Tests for AssembleSignedSourceData."""
 
-    def test_backend_validation_succeeds(self):
+    def test_backend_validation_succeeds(self) -> None:
         """Test AssembleSignedSourceData accepts no backend or backend=auto."""
-        task_models.AssembleSignedSourceData(
-            environment=1, template=2, signed=[3]
+        task_models.AssembleSignedSourceData.parse_obj(
+            {
+                "environment": 1,
+                "template": 2,
+                "signed": [3],
+            }
         )
-        task_models.AssembleSignedSourceData(
-            environment=1,
-            backend=task_models.BackendType.AUTO,
-            template=2,
-            signed=[3],
+        task_models.AssembleSignedSourceData.parse_obj(
+            {
+                "environment": 1,
+                "backend": task_models.BackendType.AUTO,
+                "template": 2,
+                "signed": [3],
+            }
         )
 
-    def test_backend_validation_fails(self):
+    def test_backend_validation_fails(self) -> None:
         """Test AssembleSignedSourceData rejects backends other than auto."""
         with self.assertRaisesRegex(
             ValueError,
             'AssembleSignedSource only accepts backend "auto", not "qemu"',
         ):
-            task_models.AssembleSignedSourceData(
-                environment=1,
-                backend=task_models.BackendType.QEMU,
-                template=2,
-                signed=[3],
+            task_models.AssembleSignedSourceData.parse_obj(
+                {
+                    "environment": 1,
+                    "backend": task_models.BackendType.QEMU,
+                    "template": 2,
+                    "signed": [3],
+                }
             )
 
 
 class EventReactionsTests(TestCase):
     """Tests for EventReactions."""
 
-    def test_deserialize(self):
+    def test_deserialize(self) -> None:
         """Test basic deserialization."""
         task_models.EventReactions.parse_raw(
             """
