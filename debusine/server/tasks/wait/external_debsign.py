@@ -20,7 +20,7 @@ from debusine.tasks.server import TaskDatabaseInterface
 class ExternalDebsign(
     BaseWaitTask[ExternalDebsignData, ExternalDebsignDynamicData]
 ):
-    """Task that delays until a given time is reached."""
+    """Task that requests and waits for an external signature for an upload."""
 
     TASK_VERSION = 1
 
