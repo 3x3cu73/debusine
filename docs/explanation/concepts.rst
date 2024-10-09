@@ -104,70 +104,6 @@ collections.
 To learn more about collections, you can read more details about its
 :ref:`data model <reference-collections-data-models>`.
 
-.. _explanation-workspaces:
-
-Workspaces
-==========
-
-A Workspace is a concept tying together a set of Artifacts and
-a set of Users. Since Artifacts have to be stored somewhere, Workspaces
-also tie together the set of FileStore where files can be stored.
-
-Workspaces have the following important properties:
-
-* public: a boolean which indicates whether the Artifacts are publicly
-  accessible or if they are restricted to the users belonging to the
-  workspace
-* default_expiration_delay: the minimal time (in days) that a new
-  artifact is kept in the workspace before being expired. This value
-  can be overridden in the artifact afterwards. If this value is 0,
-  then Artifacts are never expired until they are manually removed.
-* default_file_store: the default FileStore where newly uploaded files
-  are stored.
-
-.. _explanation-workers:
-
-Workers
-=======
-
-Workers are services that run :ref:`tasks <explanation-tasks>` on behalf of
-a Debusine server.  There are three types of worker.
-
-External workers
-~~~~~~~~~~~~~~~~
-
-Most workers are external workers, running an instance of
-``debusine-worker``.  This is a daemon that runs untrusted tasks using some
-form of containerization or virtualization.  It has no direct access to the
-Debusine database; instead, it interacts with the server using the HTTP API
-and WebSockets.
-
-External workers process one task at a time, and only process ``Worker``
-tasks.
-
-Celery workers
-~~~~~~~~~~~~~~
-
-A Debusine instance normally has an associated Celery worker, which is used
-to run tasks that require direct access to the Debusine database.  These
-tasks are necessarily trusted, so they must not involve running
-user-controlled code.
-
-Celery workers have a concurrency level, normally set to the number of
-logical CPUs in the system (:py:func:`os.cpu_count`).
-
-.. todo::
-
-   Document (and possibly fix) what happens when workers are restarted while
-   running a task.
-
-Signing workers
-~~~~~~~~~~~~~~~
-
-Signing workers work in a similar way to external workers, but they have
-access to private key material, either directly or via a hardware security
-module.  They only process ``Signing`` tasks.
-
 .. _explanation-tasks:
 
 Tasks
@@ -336,3 +272,70 @@ views.
 
 Groups and workspaces can only exist in a single scope. Users are global
 and might be part of multiple scopes.
+
+.. _explanation-workspaces:
+
+Workspaces
+==========
+
+A workspace is an administrative concept hosting artifacts and
+collections. Users can get different levels of access to those artifacts
+and collections by being granted different roles on the workspace.
+
+Since artifacts have to be stored somewhere, workspaces also define the
+set of ``FileStore`` where files can be stored.
+
+Workspaces have the following important properties:
+
+* public: a boolean which indicates whether the artifacts are publicly
+  accessible or if they are restricted to the users belonging to the
+  workspace
+* default_expiration_delay: the minimal time (in days) that a new
+  artifact is kept in the workspace before being expired. This value
+  can be overridden in the artifact afterwards. If this value is 0,
+  then artifacts are never expired until they are manually removed.
+* default_file_store: the default ``FileStore`` where newly uploaded files
+  are stored.
+
+.. _explanation-workers:
+
+Workers
+=======
+
+Workers are services that run :ref:`tasks <explanation-tasks>` on behalf of
+a Debusine server.  There are three types of worker.
+
+External workers
+~~~~~~~~~~~~~~~~
+
+Most workers are external workers, running an instance of
+``debusine-worker``.  This is a daemon that runs untrusted tasks using some
+form of containerization or virtualization.  It has no direct access to the
+Debusine database; instead, it interacts with the server using the HTTP API
+and WebSockets.
+
+External workers process one task at a time, and only process ``Worker``
+tasks.
+
+Celery workers
+~~~~~~~~~~~~~~
+
+A Debusine instance normally has an associated Celery worker, which is used
+to run tasks that require direct access to the Debusine database.  These
+tasks are necessarily trusted, so they must not involve running
+user-controlled code.
+
+Celery workers have a concurrency level, normally set to the number of
+logical CPUs in the system (:py:func:`os.cpu_count`).
+
+.. todo::
+
+   Document (and possibly fix) what happens when workers are restarted while
+   running a task.
+
+Signing workers
+~~~~~~~~~~~~~~~
+
+Signing workers work in a similar way to external workers, but they have
+access to private key material, either directly or via a hardware security
+module.  They only process ``Signing`` tasks.
