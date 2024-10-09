@@ -9,6 +9,7 @@
 
 """Schedule WorkRequests to Workers."""
 
+import json
 import logging
 from uuid import uuid4
 
@@ -113,7 +114,10 @@ def _assign_work_request_to_worker(
 
     with work_request.scheduling_disabled():
         work_request.dynamic_task_data = (
-            None if dynamic_task_data is None else dynamic_task_data.dict()
+            None
+            if dynamic_task_data is None
+            # Replace with .model_dump() in Pydantic 2
+            else json.loads(dynamic_task_data.json())
         )
         work_request.save()
 

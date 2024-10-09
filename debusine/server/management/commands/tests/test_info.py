@@ -13,6 +13,7 @@ import os
 import socket
 from unittest import mock
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 
 from debusine.django.management.tests import call_command
@@ -23,13 +24,22 @@ class InfoTests(TestCase):
 
     def test_info_defaults(self):
         """Info output with no overrides."""
-        with mock.patch(
-            "shutil.get_terminal_size",
-            return_value=os.terminal_size((65536, 25)),
+        fqdn = settings.DEBUSINE_FQDN
+
+        with (
+            mock.patch(
+                "shutil.get_terminal_size",
+                return_value=os.terminal_size((65536, 25)),
+            ),
+            mock.patch(
+                # We make sure DEBUSINE_FQDN is an FQDN, for tests
+                # Return our value, in case we added an example domain.
+                "socket.getfqdn",
+                return_value=fqdn,
+            ),
         ):
             stdout, stderr, exit_code = call_command("info")
 
-        fqdn = socket.getfqdn()
         self.assertIn(f" * DEBUSINE_FQDN = {fqdn!r}", stdout)
         self.assertIn(
             "The current value matches the autodetected default"
@@ -55,10 +65,18 @@ class InfoTests(TestCase):
 
     def test_info_default_allowed_hosts(self):
         """Info output with ALLOWED_HOSTS having a default value."""
-        fqdn = socket.getfqdn()
-        with mock.patch(
-            "shutil.get_terminal_size",
-            return_value=os.terminal_size((65536, 25)),
+        fqdn = settings.DEBUSINE_FQDN
+        with (
+            mock.patch(
+                "shutil.get_terminal_size",
+                return_value=os.terminal_size((65536, 25)),
+            ),
+            mock.patch(
+                # We make sure DEBUSINE_FQDN is an FQDN, for tests
+                # Return our value, in case we added an example domain.
+                "socket.getfqdn",
+                return_value=fqdn,
+            ),
         ):
             with override_settings(
                 ALLOWED_HOSTS=[fqdn, "localhost", "127.0.0.1"]
@@ -90,7 +108,11 @@ class InfoTests(TestCase):
             "shutil.get_terminal_size",
             return_value=os.terminal_size((65536, 25)),
         ):
-            with override_settings(DEBUSINE_FQDN="test.example.org"):
+            with override_settings(
+                DEBUSINE_FQDN="test.example.org",
+                # ALLOWED_HOSTS is built from DEBUSINE_FQDN
+                ALLOWED_HOSTS=["foo", "testserver"],
+            ):
                 stdout, stderr, exit_code = call_command("info")
 
         fqdn = socket.getfqdn()
@@ -99,18 +121,7 @@ class InfoTests(TestCase):
             f"The current value is changed from the default {fqdn!r}",
             stdout,
         )
-
-        # Settings are loaded before the tests start, so ALLOWED_HOSTS, not
-        # being overridden, still has the default value, which wasn't computed
-        # from the changed DEBUSINE_FQDN.
-        #
-        # This looks misleading, but should match what is expected from a
-        # non-test run
-        self.assertIn(
-            f" * ALLOWED_HOSTS = [{fqdn!r}, 'localhost', '127.0.0.1', "
-            "'testserver']",
-            stdout,
-        )
+        self.assertIn(" * ALLOWED_HOSTS = ['foo', 'testserver']", stdout)
         self.assertIn(
             "The current value is changed from default"
             " ['test.example.org', 'localhost', '127.0.0.1']",

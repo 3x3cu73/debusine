@@ -153,6 +153,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 "environment_id": environment.pk,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": source.pk,
+                "binnmu_maintainer": (
+                    "Debusine <noreply@debusine-playground.net>"
+                ),
             },
         )
 
@@ -501,10 +504,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
         self.assertEqual(
-            wr.dynamic_task_data,
+            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
+                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -633,10 +637,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
         self.assertEqual(
-            wr.dynamic_task_data,
+            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
+                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
             ),
         )
         self.assertIsNone(wr.parent)

@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any, cast
 
 try:
-    from pydantic.v1 import ValidationError
+    import pydantic.v1 as pydantic
 except ImportError:
-    from pydantic import ValidationError  # type: ignore
+    import pydantic  # type: ignore
 
 import debian.deb822 as deb822
 import yaml
@@ -76,6 +76,7 @@ class Sbuild(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
         """Resolve artifact lookups for this task."""
+        DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
         return SbuildDynamicData(
             environment_id=(
                 None
@@ -94,6 +95,7 @@ class Sbuild(
                     self.data.input.extra_binary_artifacts
                 )
             ),
+            binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
         )
 
     def get_source_artifacts_ids(self) -> list[int]:
@@ -330,8 +332,11 @@ class Sbuild(
                     self.data.binnmu.timestamp
                 )
                 cmd.append(f"--binNMU-timestamp={rfc5322date}")
-            if self.data.binnmu.maintainer is not None:
-                cmd.append(f"--maintainer={self.data.binnmu.maintainer}")
+            maintainer = self.data.binnmu.maintainer
+            if not maintainer:
+                assert self.dynamic_data
+                maintainer = self.dynamic_data.binnmu_maintainer
+            cmd.append(f"--maintainer={maintainer}")
 
         if self.data.build_profiles:
             cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
@@ -405,7 +410,7 @@ class Sbuild(
             parsed_dict = yaml.load(output, yaml.CBaseLoader)
             try:
                 return DoseDistCheck.parse_obj(parsed_dict)
-            except ValidationError:
+            except pydantic.ValidationError:
                 return None
 
     def _upload_package_build_log(

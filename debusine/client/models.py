@@ -300,5 +300,7 @@ def model_to_json_serializable_dict(
 
     For example, a datetime() is not JSON serializable. Using this method will
     return a dictionary with a string instead of a datetime object.
+
+    Replace with model_dump() in Pydantic 2.
     """
     return json.loads(model.json())

@@ -399,7 +399,7 @@ EMAIL_TIMEOUT = 5
 # === Debusine specific settings ===
 
 # The fully qualified domain name for the Debusine deployment
-DEBUSINE_FQDN = socket.getfqdn()
+DEBUSINE_FQDN: str = socket.getfqdn()
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS = {

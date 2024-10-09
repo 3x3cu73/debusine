@@ -898,6 +898,20 @@ class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
     input_extra_binary_artifacts_ids: list[int] = pydantic.Field(
         default_factory=list
     )
+    binnmu_maintainer: pydantic.NameEmail | None = None
+
+    def __init__(
+        self,
+        binnmu_maintainer: pydantic.NameEmail | str | None = None,
+        **kwargs,
+    ) -> None:
+        """Create a SbuildDynamicData, parsing complex types if necessary."""
+        if isinstance(binnmu_maintainer, str):
+            binnmu_maintainer = pydantic.parse_obj_as(
+                pydantic.NameEmail, binnmu_maintainer
+            )
+        kwargs["binnmu_maintainer"] = binnmu_maintainer
+        return super().__init__(**kwargs)
 
 
 class ImageCacheUsageLogEntry(BaseTaskDataModel):
