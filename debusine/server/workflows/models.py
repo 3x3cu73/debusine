@@ -28,6 +28,7 @@ from debusine.tasks.models import (
     BaseTaskData,
     LookupMultiple,
     LookupSingle,
+    PackageUploadTarget,
     SbuildBinNMU,
     SbuildInput,
     empty_lookup_multiple,
@@ -158,6 +159,32 @@ class UpdateEnvironmentsWorkflowData(BaseWorkflowData):
     targets: list[UpdateEnvironmentsWorkflowTarget] = pydantic.Field(
         min_items=1
     )
+
+
+class PackageUploadWorkflowData(BaseWorkflowData):
+    """`package_upload` workflow data."""
+
+    prefix: str = ""
+
+    source_artifact: LookupSingle | None
+    binary_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    merge_uploads: bool = False
+    since_version: str | None = None
+    target_distribution: str | None = None
+    key: LookupSingle | None = None
+    require_signature: bool = True
+    target: PackageUploadTarget
+    vendor: str | None = None
+    codename: str | None = None
+
+
+class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `package_upload` workflow."""
+
+    source_artifact_id: int | None
+    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):

@@ -2033,7 +2033,7 @@ broken-packages: 4
             expected_upload_artifact_calls
         )
 
-        # Ensure that _upload_artifacts() tried to create relations
+        # Ensure that _upload_artifacts tried to create relations
         # (the exact creation of relations is tested in
         # test_create_relations).
         self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
