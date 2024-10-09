@@ -273,10 +273,10 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         for result in results:
             collection_item = result.collection_item
-            assert collection_item is not None
 
             if (
-                collection_item.child_type == CollectionItem.Types.BARE
+                collection_item is not None
+                and collection_item.child_type == CollectionItem.Types.BARE
                 and collection_item.category == BareDataCategory.PROMISE
             ):
                 work_request_dependency = WorkRequest.objects.get(

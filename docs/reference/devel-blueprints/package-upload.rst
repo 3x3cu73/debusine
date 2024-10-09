@@ -34,6 +34,10 @@ queue.  It is normally expected to be used as a sub-workflow.
     must be signed
   * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
     URL
+  * ``vendor`` (string, optional): the distribution vendor to use for running
+    :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+  * ``codename`` (string, optional): the distribution codename to use for
+    running :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -44,9 +48,10 @@ workflow's internal collection for use by later tasks:
 * if ``source_artifact`` is a ``debian:source-package`` artifact: a
   :ref:`task-make-source-package-upload` (with ``since_version`` and
   ``target_distribution``) to build a corresponding ``.changes`` file
+  Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * if ``merge_uploads`` is True and there is more than one source and/or
   binary artifact: a :ref:`task-merge-uploads` to combine them into a single
-  upload
+  upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * for each upload (or for the single merged upload, if merging):
 
   * if ``key`` is provided: a :ref:`task-debsign` to have debusine sign the

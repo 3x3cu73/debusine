@@ -230,6 +230,12 @@ class WorkflowTests(TestCase):
             child_requires.dependencies.all(), [child_provides_1]
         )
 
+        # Calling requires_artifact() if it was already required: is a noop
+        workflow.requires_artifact(
+            child_requires, "internal@collections/name:build-amd64"
+        )
+        self.assertEqual(child_requires.dependencies.count(), 1)
+
     @preserve_task_registry()
     def test_requires_artifact_lookup_multiple(self):
         """Test requires_artifact() call work_request.add_dependency()."""
