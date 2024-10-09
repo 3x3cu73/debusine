@@ -2405,6 +2405,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
 
+    def test_dependencies_aborted(self) -> None:
+        """Aborting a work request aborts its rdeps."""
+        rdep = self.create_rdep()
+        self.work_request.mark_aborted()
+        rdep.refresh_from_db()
+        self.assertEqual(rdep.status, WorkRequest.Statuses.ABORTED)
+
     def test_dependencies_success_only_dep(self) -> None:
         """Success result, with nothing else to do, gets rdep pending."""
         rdep = self.create_rdep()
@@ -2412,7 +2419,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
-    def test_dependencies_allow_failure(self) -> None:
+    def test_dependencies_failure_allow_failure(self) -> None:
         """Failure result, with allow_failure, gets rdep pending."""
         rdep = self.create_rdep()
         self.work_request.workflow_data = WorkRequestWorkflowData(
@@ -2421,6 +2428,19 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.mark_completed(WorkRequest.Results.FAILURE)
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
+
+    def test_dependencies_aborted_allow_failure(self) -> None:
+        """Aborting a work request, with allow_failure, keeps rdep blocked."""
+        rdep = self.create_rdep()
+        self.work_request.workflow_data = WorkRequestWorkflowData(
+            allow_failure=True, display_name="test", step="test"
+        )
+        self.work_request.mark_aborted()
+        rdep.refresh_from_db()
+        # WorkRequest.can_be_automatically_unblocked says that work requests
+        # with unblock_strategy DEPS can only be unblocked if all their
+        # dependencies have completed.
+        self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
 
     def test_dependencies_success_manual(self) -> None:
         """Success result with manual unblock keeps rdep blocked."""
