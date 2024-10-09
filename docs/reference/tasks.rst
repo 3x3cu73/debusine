@@ -4,6 +4,10 @@
 Tasks
 =====
 
+.. toctree::
+
+   tasks/task-types
+
 Ontology for generic tasks
 ==========================
 

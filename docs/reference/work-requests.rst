@@ -91,25 +91,3 @@ scheduler ignores ``blocked`` work requests and only considers
 ``pending`` work requests. The ``deps`` unblock strategy will change
 the status of the work request to ``pending`` when all its dependent
 work requests have completed.
-
-Special work requests implementation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Workflow callback
------------------
-
-This special work request is identified with its ``task_type`` being
-``internal`` and with ``task_name`` being ``workflow``. Its associated
-``task_data`` is an empty dictionary but the ``workflow_data``
-dictionary must have a ``step`` key to identify the callback.
-
-The ``Workflow`` object to use is identified by looking up its name on the
-associated ``WorkRequest``.
-
-Synchronization point
----------------------
-
-This kind of work request is identified with its ``task_type`` being
-``internal`` and with ``task_name`` being
-``synchronization_point``. Its associated ``task_data`` is an empty
-dictionary.

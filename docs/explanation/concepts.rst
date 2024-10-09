@@ -229,124 +229,82 @@ Tasks
 =====
 
 Tasks are time-consuming operations that are typically offloaded to
-dedicated workers. They consume artifacts as input and generate artifacts
-as output. The generated artifacts automatically have *built-using*
-relationships linking to the artifacts used as input.
+dedicated workers.
 
-Tasks can require specific features from the workers on which it will
-run. This will be used to ensure things like:
+Debusine contains a library of tasks to perform various operations that
+are useful when you contribute to Debian or one of its derivatives ("build
+a package", "run lintian", "upload a package", etc.).
 
-* architecture selection (when managing builders on different
-  architectures)
-* required memory amount
-* required free disk space amount
-* availability of specific build chroot
+The behaviour of each task can be controlled/customized with some input
+parameters. The combination of a task and actual input parameters
+constitutes a :ref:`work request <explanation-work-requests>` that can be
+scheduled to run.
 
-There are six types of tasks:
+There are :ref:`six types of tasks <reference-task-types>` but the most
+interesting ones are the ``Worker``, ``Server`` and ``Signing`` tasks.
 
-* ``Worker`` tasks are the type of tasks most people will use, running on
-  external workers.  They may execute untrusted code, such as building a
-  source package uploaded by a user.
-* ``Server`` tasks perform operations that require direct database access
-  and that may take some time to run.  They run on Celery workers, and must
-  not execute any user-controlled code.
-* ``Internal`` tasks are used to coordinate details of the scheduler's
-  behaviour.  They are normally hidden from view.
-* ``Workflow`` tasks represent a collection of other tasks; see
-  :ref:`explanation-workflows`.
-* ``Signing`` tasks are like ``Worker`` tasks, but run on signing workers.
-* ``Wait`` tasks represent steps in workflows where debusine needs to wait
-  until something else happens (user interaction or some other part of
-  debusine).  The task name determines what debusine is waiting for.  Wait
-  tasks may involve running some code in debusine to perform additional
-  checks or process input provided by the user; this is handled inline in
-  the scheduler, in the same way as workflow orchestrators.  (If this
-  becomes a performance limitation then it may be moved into a Celery worker
-  instead.)
+Worker tasks
+~~~~~~~~~~~~
 
-Tasks that run on ``debusine-worker`` instances are required to use the
-public API to interact with artifacts. They are passed a dedicated token
-that has the proper permissions to retrieve the required artifacts and to
-upload the generated artifacts.
+Worker tasks run on external workers, often within some controlled
+:ref:`execution environments <reference-execution-environment>`. They can
+only interact with debusine through the public API. Hence they will
+typically only consume and produce artifacts, and create relationships
+between them.
 
-Executor Backends
-~~~~~~~~~~~~~~~~~
+Worker tasks can require specific features from the workers on which they
+will run. This is used to ensure that the assigned worker will have all
+the required resources for the task to succeed.
 
-Debusine supports multiple different virtualisation backends to execute
-``Worker`` tasks, from lightweight containers (e.g. ``unshare``) to VMs
-(e.g. ``incus-vm``).
+Signing tasks
+~~~~~~~~~~~~~
 
-When tasks are executed in an executor backend, one of the task inputs
-is an environment, an artifact containing a system image that the task
-is executed in. These image artifacts are downloaded by the worker and
-cached locally. For some backends (e.g. Incus) they'll be converted
-and/or imported into an image store.
+Signing tasks are very much like worker tasks, except that they have
+access to a local database containing sensitive cryptographic material
+(i.e. private keys) that needs to be stored in a secure manner and whose
+access should be tightly controlled.
 
-The worker maintains an LRU cache of up to 10 images. When cleaning up
-images, they'll also be removed from any relevant image stores.
+Server tasks
+~~~~~~~~~~~~
+
+Server tasks perform operations that require direct database access
+and that may take some time to run. They run on Celery workers, and must
+not execute any user-controlled code.
 
 .. _explanation-work-requests:
 
-Work Requests
+Work requests
 =============
 
-Work Requests are the way Debusine schedules :ref:`explanation-tasks`
-to workers and monitors their progress and success.
+Work requests are the way Debusine schedules tasks to workers and monitors
+their progress and success. Basically it ties together a task (that is
+some code to execute on a worker) together with its parameters (values used
+to customize the behaviour of the task).
 
-They can be scheduled individually by Debusine users, but are usually
-combined and orchestrated through :ref:`explanation-workflows` to
-provide high-level user operations.
+.. note::
 
-They produce output :ref:`explanation-artifacts`.
+   There are different :ref:`types of tasks <explanation-tasks>`, but they
+   all share the same work request structure for the purpose of being
+   scheduled. This includes workflows, thus much of what is said about
+   work requests also apply to the concept of workflows even if we present
+   workflows separately from tasks due to their special role in debusine.
 
-They can be run in parallel or have dependencies between them so that
-they run in the correct order. Internal work requests may be created
-to help with the scheduling but are hidden in the web interface.
+Worker tasks and workflows are the two types of tasks that can be
+scheduled individually by Debusine users. All the other types of tasks are
+restricted and can only be started indirectly through one of the workflows
+that is available in the workspace.
 
-See :ref:`work-requests` for internal information.
+A work request is tied to a workspace. This defines what the task has
+access too and where its output will be stored.  The :ref:`artifacts
+<explanation-artifacts>` generated as output by the task are linked to the
+work request and can be easily reused.
 
-Special work requests
-~~~~~~~~~~~~~~~~~~~~~
+To learn more about work requests, you can read:
 
-Server-side task
-----------------
-
-While worker-side tasks can be scheduled by any user, only ``Workflow``
-objects can schedule execution of server-side tasks.
-
-Server-side tasks have database access: they can thus analyze their
-parent workflow, including all the completed work requests and the
-generated artifacts, they can also consume and generate runtime data
-that will be available for other steps in the workflow (through the
-internal collection associated with the workflow's root
-``WorkRequest``).
-
-.. _workflow-callback:
-
-Workflow callback
------------------
-
-This is a special kind of work request: when it becomes executable, it
-runs (either inline in the scheduler or in a celery task) the Workflow
-orchestrator which is then allowed to alter the graph of work
-requests. It can add additional work requests in the workflow
-instance, perhaps after analyzing the results of previously-completed
-work requests.
-
-Synchronization point
----------------------
-
-This is a work request that does nothing. It main use is to provide
-synchronization points in a graph of blocked work requests. In particular
-they are systematically used to represent the entry or exit
-points of sub-workflows or of groups of related work requests.
-
-When such a work request becomes pending, it is immediately marked as
-completed, thus unblocking work requests that depend on it.
-
-This work request typically has metadata explaining its purpose and
-influencing the rendering of the workflow's visual representation.
-
+* :ref:`work-request-scheduling` for more explanations about how work
+  requests are scheduled.
+* :ref:`work-requests` for more information about the data model and all
+  the special cases.
 
 .. _explanation-workflows:
 
