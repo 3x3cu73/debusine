@@ -290,10 +290,9 @@ Workspaces have the following important properties:
 * public: a boolean which indicates whether the artifacts are publicly
   accessible or if they are restricted to the users belonging to the
   workspace
-* default_expiration_delay: the minimal time (in days) that a new
-  artifact is kept in the workspace before being expired. This value
-  can be overridden in the artifact afterwards. If this value is 0,
-  then artifacts are never expired until they are manually removed.
+* default_expiration_delay: the minimal duration that a new
+  artifact is kept in the workspace before being expired. See
+  :ref:`expiration-of-data`.
 * default_file_store: the default ``FileStore`` where newly uploaded files
   are stored.
 

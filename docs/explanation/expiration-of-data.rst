@@ -15,10 +15,10 @@ remove expired artifacts and work requests.
 Artifacts
 =========
 
-Artifacts have their own ``expiration_delay`` (a value in seconds) that
+Artifacts have their own ``expiration_delay`` (a duration value) that
 can be set when the artifact is created, or that is inherited from the
 workspace through the ``default_expiration_delay`` field. The expiration
-date is computed by adding this delay to the ``createad_at`` timestamp.
+date is computed by adding this delay to the ``created_at`` timestamp.
 
 .. note::
 

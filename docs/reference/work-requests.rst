@@ -79,8 +79,7 @@ Work Requests have the following important properties:
   ``debusine:workflow-internal`` collection (see
   :ref:`collection-workflow-internal`) that holds artifacts produced during
   this workflow
-* expiration_delay: retention time (in days) for this work request in the
-  database
+* expiration_delay: retention time for this work request in the database
 * supersedes: optional work request that has been superseded by this one: this
   is used to track previous attempts when retrying tasks.
 
