@@ -1754,6 +1754,12 @@ class TaskDatabase(TaskDatabaseInterface):
             expect_type=CollectionItem.Types.COLLECTION,
         ).collection.id
 
+    def get_server_setting(self, setting: str) -> str:
+        """Look up a Django setting (strings only)."""
+        value = getattr(settings, setting)
+        assert isinstance(value, str)
+        return value
+
 
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""

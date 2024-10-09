@@ -79,7 +79,10 @@ class SbuildTaskTests(
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,
-            }
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
         )
 
         self.assertEqual(
@@ -88,6 +91,7 @@ class SbuildTaskTests(
                 environment_id=1,
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
+                binnmu_maintainer="Debusine <noreply@debusine.example.com>",
             ),
         )
 
@@ -97,12 +101,18 @@ class SbuildTaskTests(
             single_lookups={
                 # input.source_artifact
                 (5, None): 5
-            }
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
         )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            SbuildDynamicData(input_source_artifact_id=5),
+            SbuildDynamicData(
+                input_source_artifact_id=5,
+                binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+            ),
         )
 
     def setUp(self):
@@ -143,7 +153,8 @@ class SbuildTaskTests(
         super().configure_task(task_data, override, remove)
 
         self.task.dynamic_data = SbuildDynamicData(
-            input_source_artifact_id=int(self.task.data.input.source_artifact)
+            input_source_artifact_id=int(self.task.data.input.source_artifact),
+            binnmu_maintainer="Debusine <noreply@debusine.example.com>",
         )
         self.task.logger.disabled = True
 
@@ -520,6 +531,9 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
         self.assertIn("--append-to-version=+b1", cmdline)
+        self.assertIn(
+            "--maintainer=Debusine <noreply@debusine.example.com>", cmdline
+        )
 
         self.configure_task(
             override={

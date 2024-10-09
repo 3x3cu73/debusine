@@ -63,10 +63,12 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         multiple_lookups: (
             dict[tuple[LookupMultiple, str | None], list[int]] | None
         ) = None,
+        settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
+        self.settings = settings or {}
 
     def lookup_single_artifact(
         self,
@@ -93,6 +95,10 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     ) -> int:
         """Pretend to look up a single collection."""
         return self.single_lookups[(lookup, default_category)]
+
+    def get_server_setting(self, setting: str) -> str:
+        """Look up a Django setting (strings only)."""
+        return self.settings[setting]
 
 
 class TaskHelperMixin(Generic[TaskClass]):

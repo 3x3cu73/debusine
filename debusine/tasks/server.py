@@ -48,3 +48,7 @@ class TaskDatabaseInterface(ABC):
         default_category: CollectionCategory | None = None,
     ) -> int:
         """Look up a single collection using :ref:`lookup-single`."""
+
+    @abstractmethod
+    def get_server_setting(self, setting: str) -> str:
+        """Look up a Django setting (strings only)."""

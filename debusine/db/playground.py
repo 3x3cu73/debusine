@@ -19,6 +19,7 @@ from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
+from django.test import override_settings
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -688,8 +689,12 @@ class Playground(ArtifactPlayground):
     ) -> None:
         """Compute dynamic data for the work request, and save it."""
         task = work_request.get_task(worker=worker)
-        if data := task.compute_dynamic_data(TaskDatabase(work_request)):
-            work_request.dynamic_task_data = data.dict()
+        with override_settings(DEBUSINE_FQDN="debusine-playground.net"):
+            data = task.compute_dynamic_data(TaskDatabase(work_request))
+        if data:
+            work_request.dynamic_task_data = model_to_json_serializable_dict(
+                data
+            )
         else:
             work_request.dynamic_task_data = None
         work_request.save()
