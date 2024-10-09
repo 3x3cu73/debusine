@@ -774,7 +774,7 @@ that point in time.
 .. _task-generate-key:
 
 GenerateKey task
-================
+----------------
 
 This is a :ref:`signing task <signing-app>` that generates a new key on a
 signing worker and stores it for later use.
@@ -799,7 +799,7 @@ attach the new signing key to the collection where it will be used, such as
 .. _task-extract-for-signing:
 
 ExtractForSigning task
-======================
+----------------------
 
 This is a worker task that takes the output of the :ref:`Sbuild task
 <task-sbuild>` and extracts :ref:`debusine:signing-input
@@ -853,7 +853,7 @@ extracted.
 .. _task-sign:
 
 Sign task
-=========
+---------
 
 This is a :ref:`signing task <signing-app>` that signs the contents of a
 :ref:`debusine:signing-input <artifact-signing-input>` artifact on a signing
@@ -875,7 +875,7 @@ The output will be provided as a :ref:`debusine:signing-output
 .. _task-assemble-signed-source:
 
 AssembleSignedSource task
-=========================
+-------------------------
 
 This is a worker task that takes :ref:`debusine:signing-output
 <artifact-signing-output>` artifacts produced by :ref:`Sign tasks
@@ -924,7 +924,7 @@ package and the corresponding ``.changes`` file.
 .. _task-delay:
 
 Delay task
-==========
+----------
 
 This :ref:`wait task <explanation-tasks>` completes after its
 ``delay_until`` timestamp.
@@ -944,7 +944,7 @@ successfully completed if the current time is greater than or equal to its
 .. _task-package-upload:
 
 PackageUpload task
-==================
+------------------
 
 This worker task uploads Debian packages to an upload queue.
 
@@ -970,7 +970,7 @@ directory of the user running debusine.
 .. _task-make-source-package-upload:
 
 MakeSourcePackageUpload task
-============================
+----------------------------
 
 This worker task makes a ``debian:upload`` artifact from a
 ``debian:source-package`` artifact.  This involves unpacking the
@@ -1004,7 +1004,7 @@ match the behaviour of ``debusine import-debian-artifact``).
 .. _task-merge-uploads:
 
 MergeUploads task
-=================
+-----------------
 
 This worker task combines multiple ``debian:upload`` artifacts into a
 single one, in preparation for uploading them together.  This involves
@@ -1028,7 +1028,7 @@ each of the input upload artifacts.
 .. _task-debsign:
 
 Debsign task
-============
+------------
 
 This is a :ref:`signing task <signing-app>` that signs a :ref:`debian:upload
 <artifact-upload>` artifact on a signing worker.  It is separate from the
@@ -1051,7 +1051,7 @@ unsigned and key artifacts.
 .. _task-external-debsign:
 
 ExternalDebsign task
-====================
+--------------------
 
 This wait task blocks until a user provides a signature for an upload.
 
