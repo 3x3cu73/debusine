@@ -40,10 +40,10 @@ class MergeUploadsTaskTests(
         "input": {"uploads": [421, 666]},
     }
 
-    def setUp(self):  # noqa: D102
+    def setUp(self) -> None:  # noqa: D102
         self.configure_task()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
@@ -74,11 +74,13 @@ class MergeUploadsTaskTests(
             ),
         )
 
-    def test_configure_fails_with_missing_required_data(self):  # noqa: D102
+    def test_configure_fails_with_missing_required_data(  # noqa: D102
+        self,
+    ) -> None:
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {}})
 
-    def test_fetch_input(self):
+    def test_fetch_input(self) -> None:
         """Test fetch_input: call fetch_artifact(artifact_id, directory)."""
         directory = self.create_temporary_directory()
         artifact1 = self.fake_debian_upload_artifact()
@@ -104,7 +106,7 @@ class MergeUploadsTaskTests(
             ]
         )
 
-    def test_fetch_input_wrong_category(self):
+    def test_fetch_input_wrong_category(self) -> None:
         """Test fetch_input when input isn't a package upload."""
         directory = self.create_temporary_directory()
         artifact1 = create_artifact_response(id=12)
@@ -124,6 +126,7 @@ class MergeUploadsTaskTests(
 
         self.assertFalse(result)
 
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name) / "fetch_input.log"
         ).read_text()
@@ -137,7 +140,7 @@ class MergeUploadsTaskTests(
 
         fetch_artifact_mocked.assert_not_called()
 
-    def test_execute(self):
+    def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task()
         self.task.work_request_id = 2
@@ -201,7 +204,7 @@ class MergeUploadsTaskTests(
             ]
         )
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         self.task.dynamic_data = MergeUploadsDynamicData(
             environment_id=1, input_uploads_ids=[1, 2]
