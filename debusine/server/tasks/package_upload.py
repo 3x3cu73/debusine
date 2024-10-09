@@ -9,17 +9,22 @@
 
 """Task to upload Debian packages to an upload queue."""
 
+import shutil
+import tempfile
 from datetime import timedelta
 from ftplib import FTP
 from pathlib import Path
-from typing import Any
 
 import tenacity
 from fabric import Connection
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.tasks import BaseExternalTask
-from debusine.tasks.models import PackageUploadData, PackageUploadDynamicData
+from debusine.db.models import Artifact
+from debusine.server.tasks import BaseServerTask
+from debusine.server.tasks.models import (
+    PackageUploadData,
+    PackageUploadDynamicData,
+)
 from debusine.tasks.server import TaskDatabaseInterface
 
 # At some point it might be useful to make this configurable, but hardcoding
@@ -28,21 +33,11 @@ _TIMEOUT = timedelta(seconds=15)
 
 
 class PackageUpload(
-    BaseExternalTask[PackageUploadData, PackageUploadDynamicData]
+    BaseServerTask[PackageUploadData, PackageUploadDynamicData]
 ):
     """Task that uploads Debian packages to an upload queue."""
 
     TASK_VERSION = 1
-
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize object."""
-        super().__init__(task_data, dynamic_task_data)
-
-        self._upload_paths: list[Path] | None = None
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -54,32 +49,46 @@ class PackageUpload(
             )
         )
 
-    def fetch_input(self, destination: Path) -> bool:
+    def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""
         assert self.dynamic_data
 
-        upload = self.fetch_artifact(
-            self.dynamic_data.input_upload_id, destination
-        )
+        upload = Artifact.objects.get(id=self.dynamic_data.input_upload_id)
         if upload.category != ArtifactCategory.UPLOAD:
             self.append_to_log_file(
-                "fetch_input.log",
+                "fetch_upload.log",
                 [
                     f"Expected input.upload of category "
                     f"{ArtifactCategory.UPLOAD}; got {upload.category}"
                 ],
             )
-            return False
+            return None
 
-        self._upload_paths = sorted(
-            [destination / name for name in upload.files],
+        file_backend = upload.workspace.default_file_store.get_backend_object()
+        upload_paths: list[Path] = []
+        for file_in_artifact in upload.fileinartifact_set.select_related(
+            "file"
+        ):
+            file_path = destination / file_in_artifact.path
+            # Should be checked by LocalArtifact, but let's make sure.
+            if not file_path.resolve().is_relative_to(destination):
+                raise AssertionError(
+                    f"{file_in_artifact.path} escapes directory"
+                )
+            with (
+                file_backend.get_stream(file_in_artifact.file) as infile,
+                file_path.open(mode="wb") as outfile,
+            ):
+                shutil.copyfileobj(infile, outfile)
+            upload_paths.append(file_path)
+
+        return sorted(
+            upload_paths,
             # Some upload queues use the appearance of the .changes file as
             # an indication that the upload is complete, so sort it to the
             # end.
             key=lambda path: path.name.endswith(".changes"),
         )
-
-        return True
 
     @tenacity.retry(
         stop=tenacity.stop_after_attempt(3),
@@ -89,10 +98,8 @@ class PackageUpload(
         ),
         reraise=True,
     )
-    def _upload_ftp(self) -> None:
+    def _upload_ftp(self, upload_paths: list[Path]) -> None:
         """Make an upload using FTP."""
-        assert self._upload_paths is not None
-
         target = self.data.target
         assert target.host is not None
 
@@ -102,7 +109,7 @@ class PackageUpload(
                 ftp.login(user=target.user or "", passwd=target.password or "")
                 if target.path:
                     ftp.cwd(target.path)
-                for path in self._upload_paths:
+                for path in upload_paths:
                     self.append_to_log_file(
                         "package-upload.log", [f"Uploading {path.name}"]
                     )
@@ -122,10 +129,8 @@ class PackageUpload(
         ),
         reraise=True,
     )
-    def _upload_sftp(self) -> None:
+    def _upload_sftp(self, upload_paths: list[Path]) -> None:
         """Make an upload using SFTP."""
-        assert self._upload_paths is not None
-
         target = self.data.target
         assert target.host is not None
 
@@ -136,7 +141,7 @@ class PackageUpload(
                 port=None if target.port is None else int(target.port),
                 connect_timeout=_TIMEOUT.total_seconds(),
             ) as connection:
-                for path in self._upload_paths:
+                for path in upload_paths:
                     self.append_to_log_file(
                         "package-upload.log", [f"Uploading {path.name}"]
                     )
@@ -149,20 +154,30 @@ class PackageUpload(
             )
             raise
 
-    def run(self, execute_directory: Path) -> bool:  # noqa: U100
+    def _execute(self) -> bool:
         """Execute the task."""
-        self.append_to_log_file(
-            "package-upload.log", [f"Uploading to {self.data.target}"]
-        )
-        match self.data.target.scheme:
-            case "ftp":
-                self._upload_ftp()
-            case "sftp":
-                self._upload_sftp()
-            case _ as unreachable:
-                raise AssertionError(f"Unexpected URL scheme: {unreachable}")
-        self.append_to_log_file("package-upload.log", ["Upload succeeded"])
-        return True
+        with tempfile.TemporaryDirectory(
+            prefix="debusine-package-upload-"
+        ) as temp_dir:
+            temp_path = Path(temp_dir)
+            upload_paths = self.fetch_upload(temp_path)
+            if upload_paths is None:
+                return False
+
+            self.append_to_log_file(
+                "package-upload.log", [f"Uploading to {self.data.target}"]
+            )
+            match self.data.target.scheme:
+                case "ftp":
+                    self._upload_ftp(upload_paths)
+                case "sftp":
+                    self._upload_sftp(upload_paths)
+                case _ as unreachable:
+                    raise AssertionError(
+                        f"Unexpected URL scheme: {unreachable}"
+                    )
+            self.append_to_log_file("package-upload.log", ["Upload succeeded"])
+            return True
 
     def get_label(self) -> str:
         """Return the task label."""

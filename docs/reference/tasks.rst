@@ -942,7 +942,7 @@ successfully completed if the current time is greater than or equal to its
 PackageUpload task
 ==================
 
-This worker task uploads Debian packages to an upload queue.
+This server task uploads Debian packages to an upload queue.
 
 It is the equivalent of running ``dput``, but since other parts of
 debusine ensure that the upload is well-formed, there's no need for

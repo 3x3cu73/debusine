@@ -46,7 +46,6 @@ from debusine.tasks.makesourcepackageupload import (  # noqa: F401, I202
 from debusine.tasks.mergeuploads import MergeUploads  # noqa: F401, I202
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
 from debusine.tasks.noop import Noop  # noqa: F401, I202
-from debusine.tasks.package_upload import PackageUpload  # noqa: F401, I202
 from debusine.tasks.piuparts import Piuparts  # noqa: F401
 from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
 from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202

@@ -20,6 +20,9 @@ from debusine.server.tasks.base import BaseServerTask  # isort: split
 # BaseTask.__init_subclass__.
 from debusine.server.tasks.aptmirror import APTMirror  # noqa: F401, I100, I202
 from debusine.server.tasks.noop import ServerNoop  # noqa: F401, I202
+from debusine.server.tasks.package_upload import (  # noqa: F401, I202
+    PackageUpload,
+)
 from debusine.server.tasks.update_suite_lintian_collection import (  # noqa: E501, F401, I202
     UpdateSuiteLintianCollection,
 )

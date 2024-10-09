@@ -24,7 +24,6 @@ classifiers = [
 ]
 dependencies = [
   "aiohttp >= 3.8.4",               # deb: python3-aiohttp (>= 3.8.4)
-  "fabric",                         # deb: python3-fabric
   "fasteners",                      # deb: python3-fasteners
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
   "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
@@ -54,6 +53,7 @@ server = [
   "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
   "django-celery-results",          # deb: python3-django-celery-results
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
+  "fabric",                         # deb: python3-fabric
   "jsonpath-rw >= 1.4.0",           # deb: python3-jsonpath-rw (>= 1.4.0)
   "jwcrypto >= 1.1.0",              # deb: python3-jwcrypto (>= 1.1.0)
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
