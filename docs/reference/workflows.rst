@@ -10,6 +10,8 @@ tasks and worker tasks to automate complex operations.
 Workflows are created from a workflow template chosen from a set maintained by
 the server administrators, plus data coming from user input.
 
+See the :ref:`explanation-workflows` for an overview, and below for
+technical details.
 
 .. _workflow-noop:
 
@@ -350,3 +352,121 @@ the current time plus the item from ``delays`` corresponding to the current
 retry count, adds a dependency from its work request to that, and marks its
 work request as blocked on that dependency.  If the retry count is greater
 than the number of items in ``delays``, then the action does nothing.
+
+Workflow implementation
+=======================
+
+On the Python side, a workflow is orchestrated by a subclass of
+``Workflow``, which derives from ``BaseTask`` and has its own subclass
+hierarchy.
+
+When instantiating a "Workflow", a new ``WorkRequest`` is created with:
+
+* ``task_type`` set to ``"workflow"``
+* ``task_name`` pointing to the ``Workflow`` subclass used to orchestrate
+* ``task_data`` set to the workflow parameters instantiated from the template (or from the parent workflow)
+
+This ``WorkRequest`` acts as the root of the ``WorkRequest`` hierarchy
+for the running workflow.
+
+The ``Workflow`` class runs on the server with full database access
+and is in charge of:
+
+* on instantiation, laying out an execution plan under the form of a
+  directed acyclic graph of newly created ``WorkRequest`` instances.
+* analyzing the results of any completed ``WorkRequest`` in the graph
+* possibly extending/modifying the graph after this analysis
+
+``WorkRequest`` elements in a Workflow can only depend among each other, and
+cannot have dependencies on ``WorkRequest`` elements outside the workflow.
+They may depend on work requests in other sub-workflows that are part of the
+same root workflow.
+
+All the child work requests start in the ``blocked`` status using the ``deps``
+unblock strategy. When the Workflow ``WorkRequest`` is ready to run, all the
+child ``WorkRequest`` elements that don't have any further dependencies can
+immediately start.
+
+WorkflowTemplate
+================
+
+The ``WorkflowTemplate`` model has (at least) the following fields:
+
+* ``name``: a unique name given to the workflow within the workspace
+* ``workspace``: a foreign key to the workspace containing the workflow
+* ``task_name``: a name that refers back to the ``Workflow`` class to
+  use to manage the execution of the workflow
+* ``task_data``: JSON dict field representing a subset of the parameters
+  needed by the workflow that cannot be overridden when instantiating the root
+  ``WorkRequest``
+
+The root ``WorkRequest`` of the workflow copies the following fields from
+``WorkflowTemplate``:
+
+* ``workspace``
+* ``task_name``
+* ``task_data``, combining the user-supplied data and the
+  ``WorkflowTemplate``-imposed data)
+
+.. _workflow-group:
+
+Group of work requests
+======================
+
+When a workflow generates a large number of related/similar work requests,
+it might want to hide all those work requests behind a group that would
+appear a single step in the visual representation of the workflow.  This is
+implemented by a ``group`` key in the ``workflow_data`` dictionary of each
+task.
+
+Advanced workflows / sub-workflows
+==================================
+
+Advanced workflows can be created by combining multiple limited-purpose
+workflows.
+
+Sub-workflows are integrated in the general graph of their parent workflow
+as WorkRequests of type ``workflow``.
+
+From a user interface perspective, sub-workflows are typically hidden as a
+single step in the visual representation of the parent's workflow.
+
+Cooperation between workflows is defined at the level of workflows.
+Individual work requests should not concern themselves with this; they
+are designed to take inputs using lookups and produce output artifacts
+that are linked to the work request.
+
+Sub-workflow coordination takes place through the workflow's internal
+collection (which is shared among all sub-workflows of the same root
+workflow), providing a mechanism for some work requests to declare that they
+will provide certain kinds of artifacts which may then be required by work
+requests in other sub-workflows.
+
+On the providing side, workflows use the
+:ref:`action-update-collection-with-artifacts` event reaction to add
+relevant output artifacts from work requests to the internal collection, and
+create :ref:`promises <bare-data-promise>` to indicate to other workflows
+that they have done so.  Providing workflows choose item names in the
+internal collection; it is the responsibility of workflow designers to
+ensure that they do not clash, and workflows that provide output artifacts
+have a optional ``prefix`` field in their task data to allow multiple
+instances of the same workflow to cooperate under the same root workflow.
+
+On the requiring side, workflows look up the names of artifacts they require
+in the internal collection; each of those lookups may return nothing, or a
+promise including a work request ID, or an artifact that already exists, and
+they may use that to determine which child work requests they create.  They
+use :ref:`lookups <lookup-syntax>` in their child work requests to refer to
+items in the internal collection (e.g.
+``internal@collections/name:build-amd64``), and add corresponding
+dependencies on work requests that promise to provide those items.
+
+Sub-workflows may depend on other steps within the root workflow while
+still being fully populated in advance of being able to run.  A
+workflow that needs more information before being able to populate
+child work requests should use :ref:`workflow callbacks
+<workflow-callback>` to run the workflow orchestrator again when it is
+ready.  (For example, a workflow that creates a source package and
+then builds it may not know which work requests it needs to create
+until it has created the source package and can look at its
+``Architecture`` field.)

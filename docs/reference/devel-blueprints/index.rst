@@ -7,8 +7,6 @@ Development blueprints
 .. toctree::
 
     permissions
-    workflows
-    workflow-coordination
     ui-views
     package-upload
     reverse-dependencies-autopkgtest
