@@ -139,7 +139,7 @@ class MergeUploads(
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Create DebianUpload artifact and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -169,8 +169,6 @@ class MergeUploads(
                 input_upload_id,
                 "extends",
             )
-
-        return True
 
     def get_label(self) -> str:
         """Return the task label."""

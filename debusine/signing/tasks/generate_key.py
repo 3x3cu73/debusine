@@ -40,7 +40,7 @@ class GenerateKey(BaseSigningTask[GenerateKeyData, BaseDynamicTaskData]):
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload signing key artifact."""
         assert self.debusine is not None
         # run() always either returns True or raises an exception; in the
@@ -56,8 +56,6 @@ class GenerateKey(BaseSigningTask[GenerateKeyData, BaseDynamicTaskData]):
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )
-
-        return True
 
     def get_label(self) -> str:
         """Return the task label."""

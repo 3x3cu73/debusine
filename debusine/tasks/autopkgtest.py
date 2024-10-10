@@ -329,7 +329,7 @@ class Autopkgtest(
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload AutopkgtestArtifact with the files, data and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

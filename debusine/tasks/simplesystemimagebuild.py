@@ -638,7 +638,9 @@ class SimpleSystemImageBuild(SystemImageBuild):
             for member in src.iterdir():
                 self.copy_resource_tree(member, dest / member.name)
 
-    def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
+    def upload_artifacts(
+        self, execute_dir: Path, *, execution_success: bool
+    ) -> None:
         """Upload generated artifacts."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

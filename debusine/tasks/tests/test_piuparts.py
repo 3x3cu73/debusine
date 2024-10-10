@@ -436,11 +436,7 @@ class PiupartsTaskTests(
             ],
         )
 
-        self.assertTrue(
-            self.task.upload_artifacts(
-                download_directory, execution_success=True
-            )
-        )
+        self.task.upload_artifacts(download_directory, execution_success=True)
 
     def test_label(self) -> None:
         """Test get_label."""

@@ -706,9 +706,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload the artifacts for the task."""
-        return True
+        # Do nothing by default.
 
     def cleanup(self) -> None:
         """Clean up after running the task."""
