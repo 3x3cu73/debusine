@@ -157,6 +157,7 @@ class SbuildTaskTests(
             binnmu_maintainer="Debusine <noreply@debusine.example.com>",
         )
         self.task.logger.disabled = True
+        self.addCleanup(setattr, self.task.logger, "disabled", False)
 
     def _cleanup_debug_log_files_directory(self):
         """Delete self.task._debug_log_files_directory."""
