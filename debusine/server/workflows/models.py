@@ -18,6 +18,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.server.tasks.models import PackageUploadTarget
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     AutopkgtestFailOn,
@@ -28,7 +29,6 @@ from debusine.tasks.models import (
     BaseTaskData,
     LookupMultiple,
     LookupSingle,
-    PackageUploadTarget,
     SbuildBinNMU,
     SbuildInput,
     empty_lookup_multiple,
