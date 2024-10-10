@@ -134,6 +134,18 @@ class Playground(ArtifactPlayground):
         """Create a scope, or return an existing scope."""
         return Scope.objects.get_or_create(name=name)[0]
 
+    def create_user(
+        self,
+        username: str,
+    ) -> User:
+        """Create a user."""
+        email = f"{username}@example.org"
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+        )
+        return user
+
     def create_token_enabled(
         self, with_user: bool = False, **kwargs: Any
     ) -> Token:
