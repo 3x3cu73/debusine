@@ -22,6 +22,11 @@ from debusine.server.collections.lookup import (
     lookup_single,
     reconstruct_lookup,
 )
+from debusine.server.tasks.models import (
+    PackageUploadData,
+    PackageUploadInput,
+    PackageUploadTarget,
+)
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -37,9 +42,6 @@ from debusine.tasks.models import (
     MakeSourcePackageUploadInput,
     MergeUploadsData,
     MergeUploadsInput,
-    PackageUploadData,
-    PackageUploadInput,
-    PackageUploadTarget,
     TaskTypes,
     empty_lookup_multiple,
 )
