@@ -941,32 +941,6 @@ the completion of this particular task directly, by marking it as
 successfully completed if the current time is greater than or equal to its
 ``delay_until`` timestamp.
 
-.. _task-package-upload:
-
-PackageUpload task
-------------------
-
-This server task uploads Debian packages to an upload queue.
-
-It is the equivalent of running ``dput``, but since other parts of
-debusine ensure that the upload is well-formed, there's no need for
-most of the complexity of ``dput`` and we can avoid needing an
-environment for it.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``input`` (required): a dictionary describing the input data:
-
-  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
-    artifact
-
-* ``target`` (required): the upload queue, as an ``ftp://`` or
-  ``sftp://`` URL
-
-The implementation should take care to use a suitable connection
-timeout.  An SSH private key should be provided in the ``~/.ssh/``
-directory of the user running debusine.
-
 .. _task-make-source-package-upload:
 
 MakeSourcePackageUpload task
@@ -1001,6 +975,8 @@ The output is a ``debian:upload`` artifact, with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to
 match the behaviour of ``debusine import-debian-artifact``).
 
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
 .. _task-merge-uploads:
 
 MergeUploads task
@@ -1025,6 +1001,8 @@ The ``task_data`` for this task may contain the following keys:
 The output is a ``debian:upload`` artifact with ``extends`` relationships to
 each of the input upload artifacts.
 
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
 .. _task-debsign:
 
 Debsign task
@@ -1048,6 +1026,8 @@ The output will be provided as a :ref:`debian:upload
 <artifact-upload>` artifact, with ``relates-to`` relations to the
 unsigned and key artifacts.
 
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
 .. _task-external-debsign:
 
 ExternalDebsign task
@@ -1065,7 +1045,8 @@ the user needs to execute ``debusine provide-signature
 <work-request-id>`` to download the files to sign, sign them locally
 with ``debsign``, upload them back as part of a new ``debian:upload``
 artifact, and finally record that artifact as an output artifact of
-the ExternalDebsign task.
+the ExternalDebsign task. The web UI advises the user to run this command
+when showing such a work request.
 
 The containing workflow should then normally use an event reaction
 to add that output artifact to a suitable collection (usually the
@@ -1075,3 +1056,33 @@ The task does not verify the signature, since it doesn't necessarily
 have the public key available.  It remains the responsibility of
 whatever would normally verify the signature (e.g. an external upload
 queue) to do so.
+
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
+.. _task-package-upload:
+
+PackageUpload task
+------------------
+
+This server task uploads Debian packages to an upload queue.
+
+It is the equivalent of running ``dput``, but since other parts of
+debusine ensure that the upload is well-formed, there's no need for
+most of the complexity of ``dput`` and we can avoid needing an
+environment for it.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data:
+
+  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
+    artifact
+
+* ``target`` (required): the upload queue, as an ``ftp://`` or
+  ``sftp://`` URL
+
+The implementation should take care to use a suitable connection
+timeout.  An SSH private key should be provided in the ``~/.ssh/``
+directory of the user running debusine.
+
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
