@@ -50,7 +50,7 @@ server = [
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "daphne >= 4.0.0",                # deb: daphne (>= 4.0.0)
-  "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
+  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
@@ -62,7 +62,7 @@ server = [
   "tabulate >= 0.8.9",              # deb: python3-tabulate (>= 0.8.9)
 ]
 signing = [
-  "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
+  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "PyNaCl",                         # deb: python3-nacl
                                     # Packages not (usefully) in pypi

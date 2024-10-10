@@ -80,7 +80,7 @@ repos:
           - channels_redis
           - cryptography
           - daphne
-          - Django>=3.2.19,<4
+          - Django>=4.2,<5
           - django-celery-results
           - djangorestframework
           - email_validator
