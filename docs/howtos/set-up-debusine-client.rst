@@ -46,7 +46,7 @@ server (see :ref:`create-api-token`).
      servers, one of which is a default server. It is possible to specify to which server
      the Debusine client connects using the argument ``--server NAME``.
 
-  #. Set the ``api-url`` and ``token``.
+  #. Set the ``api-url``, ``scope`` and ``token``.
 
 Test the configuration
 ----------------------

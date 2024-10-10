@@ -79,8 +79,6 @@ unable to use a scope different from the fallback one.
 
    When the header is missing, use the fallback scope.
 
-   Add a configuration option in ``debusine-client`` to select the default scope.
-
    Add a command line option in ``debusine-client`` to specify a different scope.
 
    Make sure we have a scope-aware client in testing and stable-backports

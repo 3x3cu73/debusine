@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -32,11 +32,17 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         configuration['General'] = {'default-server': 'debian'}
         configuration['server:debian'] = {
             'api-url': 'https://debusine.debian.org/api',
+            'scope': 'debian',
             'token': 'the-token-for-debian',
         }
         configuration['server:kali'] = {
             'api-url': 'https://debusine.kali.org/api',
+            'scope': 'kali',
             'token': 'the-token-for-kali',
+        }
+        configuration['server:localhost'] = {
+            'api-url': 'https://localhost:8000/api',
+            'token': 'the-token-for-localhost',
         }
 
         return configuration
@@ -100,6 +106,20 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             f' in the command line.\n',
         )
 
+    def test_transitional_default_scope(self) -> None:
+        """
+        Default scope is provided by settings.DEBUSINE_DEFAULT_SCOPE.
+
+        (during transition phase.)
+        """
+        config = self.valid_configuration()
+        config_handler = self.build_config_handler(
+            config, server_name='localhost'
+        )
+        self.assertEqual(
+            config_handler.server_configuration()['scope'], "debusine"
+        )
+
     def test_server(self) -> None:
         """ConfigHandler._server_configuration(server) returns the config."""
         config = self.build_config_handler(self.valid_configuration())
@@ -112,6 +132,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             config._server_configuration(server_name),
             {
                 'api-url': server_config["api-url"],
+                'scope': server_config["scope"],
                 'token': server_config["token"],
             },
         )
@@ -132,6 +153,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             config_handler.server_configuration(),
             {
                 'api-url': default_server["api-url"],
+                'scope': default_server["scope"],
                 'token': default_server["token"],
             },
         )
@@ -151,6 +173,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             config_handler.server_configuration(),
             {
                 'api-url': config_server["api-url"],
+                'scope': config_server["scope"],
                 'token': config_server["token"],
             },
         )
