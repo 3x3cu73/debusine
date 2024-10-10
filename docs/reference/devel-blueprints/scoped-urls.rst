@@ -30,8 +30,8 @@ to lookup a default scope, and this needs to be changed accordingly.
 
 .. todo::
 
-   Add a ``DEFAULT_SCOPE`` (or ``TRANSITIONAL_DEFAULT_SCOPE``) setting
-   (defaulting to ``debusine``) to specify the name of the default scope to use
+   Add a ``DEBUSINE_DEFAULT_SCOPE`` setting (defaulting to
+   ``debusine``) to specify the name of the default scope to use
    during the transitioning period where not all of Debusine is yet
    scope-aware.
 
@@ -62,19 +62,6 @@ Transitioning APIs
 ``debusine-client`` is currently not scope-aware, and API calls are currently
 unable to use a scope different from the fallback one.
 
-We have many implementation options:
-
-* Use the scope in the base URL (for example: use
-  ``https://debusine.debian.net/debian/api`` instead of
-  ``https://debusine.debian.net/api``)
-
-  This seems straightforward: the scope middleware can match ``/api/*`` paths
-  and instantiate an unscoped urlconf, while setting the fallback scope for the
-  request.
-
-  ``debusine-client`` would then need to change URL only if it needs to point
-  to a different scope.
-
 * Keep using ``/api`` and pass the scope in a header
 
   This also seems straightforward, and it would provide an easy compatibility
@@ -85,11 +72,6 @@ We have many implementation options:
 
   An advantage of this over the previous option is that clients would not need
   to edit URLs adding the scope before ``/api`` when changing scope.
-
-* Keep using /api and pass the scope in an argument to the API call
-
-  This seems to introduce a lot of disruption for little gain.
-
 
 .. todo::
 
