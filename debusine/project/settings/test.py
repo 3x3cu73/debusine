@@ -4,7 +4,7 @@ from debusine.project.settings import defaults
 from debusine.project.settings.development import *  # noqa: F401, F403
 
 # Don't use bcrypt to run tests (speed gain)
-PASSWORD_HASHERS = ['django.contrib.auth.hashers.SHA1PasswordHasher']
+PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
 
 # Restore INSTALLED_APPS and MIDDLEWARE from defaults to disable debug_toolbar
 INSTALLED_APPS = defaults.INSTALLED_APPS.copy()
