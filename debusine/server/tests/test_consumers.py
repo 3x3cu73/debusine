@@ -127,7 +127,7 @@ class WorkerConsumerMixin:
         await self.assertRequestDynamicMetadata(communicator)
         self.assertTrue(await communicator.receive_nothing())
 
-        await database_sync_to_async(worker.refresh_from_db)()
+        await worker.arefresh_from_db()
         self.assertTrue(worker.connected())
 
         return communicator, worker
@@ -211,7 +211,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-        await database_sync_to_async(worker.refresh_from_db)()
+        await worker.arefresh_from_db()
 
         self.assertFalse(worker.connected())
 
@@ -285,7 +285,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         Reason of disconnection: token did not have a worker associated.
         """
-        token = await database_sync_to_async(Token.objects.create)()
+        token = await Token.objects.acreate()
 
         await database_sync_to_async(token.enable)()
 
@@ -302,10 +302,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         Reason of disconnection: token was not enabled.
         """
-        token = await database_sync_to_async(Token.objects.create)()
-        await database_sync_to_async(Worker.objects.create)(
-            registered_at=timezone.now(), token=token
-        )
+        token = await Token.objects.acreate()
+        await Worker.objects.acreate(registered_at=timezone.now(), token=token)
 
         await self.assert_client_rejected(
             token.key,
@@ -340,9 +338,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-        await database_sync_to_async(worker.refresh_from_db)()
+        await worker.arefresh_from_db()
 
-        await database_sync_to_async(work_request.refresh_from_db)()
+        await work_request.arefresh_from_db()
 
         self.assertFalse(worker.connected())
 
@@ -379,7 +377,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-        await database_sync_to_async(worker.refresh_from_db)()
+        await worker.arefresh_from_db()
 
         self.assertEqual(
             worker.static_metadata, {"system:architectures": ["amd64", "i386"]}
@@ -428,9 +426,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         token = await database_sync_to_async(
             self.playground.create_token_enabled
         )()
-        await database_sync_to_async(Worker.objects.create)(
-            registered_at=timezone.now(), token=token
-        )
+        await Worker.objects.acreate(registered_at=timezone.now(), token=token)
 
         await self.assert_client_rejected(token.key, 'Service unavailable')
         mocked.assert_called()
@@ -656,7 +652,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         )
 
         work_request_notified.completed_at = now - timedelta(minutes=1)
-        await database_sync_to_async(work_request_notified.save)()
+        await work_request_notified.asave()
 
         work_request_to_notify = await database_sync_to_async(
             self.playground.create_work_request
@@ -744,7 +740,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         )
 
         work_request_last_created_1.completed_at = now
-        await database_sync_to_async(work_request_last_created_1.save)()
+        await work_request_last_created_1.asave()
 
         work_request_last_created_2 = await database_sync_to_async(
             self.playground.create_work_request

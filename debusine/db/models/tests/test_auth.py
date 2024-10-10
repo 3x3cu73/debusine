@@ -79,17 +79,15 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     async def test_disable(self) -> None:
         """disable() disables the token."""
-        token = await sync_to_async(Token.objects.create)(enabled=True)
-        await sync_to_async(Worker.objects.create)(
-            token=token, registered_at=timezone.now()
-        )
+        token = await Token.objects.acreate(enabled=True)
+        await Worker.objects.acreate(token=token, registered_at=timezone.now())
 
         channel = await self.create_channel(token.hash)
 
         await sync_to_async(token.disable)()
 
         await self.assert_channel_received(channel, {"type": "worker.disabled"})
-        await sync_to_async(token.refresh_from_db)()
+        await token.arefresh_from_db()
 
         self.assertFalse(token.enabled)
 

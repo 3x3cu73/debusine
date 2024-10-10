@@ -779,7 +779,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         # _work_request_changed() was called (because it is connected
         # to the signal post_save on the WorkRequest). It called then
         # schedule() which assigned the work_request_1 to worker
-        await database_sync_to_async(work_request_1.refresh_from_db)()
+        await work_request_1.arefresh_from_db()
         work_request_1_worker = await database_sync_to_async(
             lambda: work_request_1.worker
         )()
@@ -792,7 +792,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         )()
         self.assertIsNone(work_request_2.worker)
 
-        await database_sync_to_async(work_request_2.refresh_from_db)()
+        await work_request_2.arefresh_from_db()
         work_request_2_worker = await database_sync_to_async(
             lambda: work_request_2.worker
         )()
@@ -811,7 +811,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
             WorkRequest.Results.SUCCESS
         )
 
-        await database_sync_to_async(work_request_2.refresh_from_db)()
+        await work_request_2.arefresh_from_db()
         work_request_2_worker = await database_sync_to_async(
             lambda: work_request_2.worker
         )()
@@ -835,7 +835,7 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         # from Worker. It will call schedule_for_worker()
         await database_sync_to_async(self.worker.mark_connected)()
 
-        await database_sync_to_async(work_request_1.refresh_from_db)()
+        await work_request_1.arefresh_from_db()
 
         work_request_1_worker = await database_sync_to_async(
             lambda: work_request_1.worker
