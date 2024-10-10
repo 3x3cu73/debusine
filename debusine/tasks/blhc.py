@@ -130,7 +130,7 @@ class Blhc(
 
     def upload_artifacts(
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

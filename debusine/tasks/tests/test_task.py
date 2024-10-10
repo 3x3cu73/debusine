@@ -767,12 +767,10 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_upload_artifacts_default_returns_true(self):
-        """Default implementation returns True."""
-        self.assertTrue(
-            self.task.upload_artifacts(
-                self.create_temporary_directory(), execution_success=True
-            )
+    def test_upload_artifacts_default_returns(self):
+        """Default implementation returns without raising an exception."""
+        self.task.upload_artifacts(
+            self.create_temporary_directory(), execution_success=True
         )
 
     def test_execute_configure_for_execution_logs(self):

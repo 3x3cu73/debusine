@@ -623,7 +623,9 @@ class Sbuild(
 
         return True
 
-    def upload_artifacts(self, directory: Path, *, execution_success: bool):
+    def upload_artifacts(
+        self, directory: Path, *, execution_success: bool
+    ) -> None:
         """
         Upload the artifacts from directory.
 

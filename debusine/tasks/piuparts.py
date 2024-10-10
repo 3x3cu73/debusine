@@ -241,9 +241,8 @@ class Piuparts(
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """cmd-output.log is enough for now, upload nothing."""
-        return True
 
     def get_label(self) -> str:
         """Return the task label."""
