@@ -86,8 +86,8 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker(self):
         """Token and Worker are created by the view."""
-        self.assertQuerysetEqual(Token.objects.all(), [])
-        self.assertQuerysetEqual(Worker.objects.all(), [])
+        self.assertQuerySetEqual(Token.objects.all(), [])
+        self.assertQuerySetEqual(Worker.objects.all(), [])
 
         time_start = timezone.now()
 
@@ -133,8 +133,8 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker_signing(self):
         """Register a signing worker."""
-        self.assertQuerysetEqual(Token.objects.all(), [])
-        self.assertQuerysetEqual(Worker.objects.all(), [])
+        self.assertQuerySetEqual(Token.objects.all(), [])
+        self.assertQuerySetEqual(Worker.objects.all(), [])
 
         time_start = timezone.now()
 

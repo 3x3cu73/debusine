@@ -107,7 +107,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             cast(DebianSuiteManager, other_collection.manager), "hello", "1.0"
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.task.find_relevant_base_items(),
             collection_items[:2],
             ordered=False,
@@ -137,7 +137,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             related_item=source_package_items[3],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.task.find_relevant_derived_items(),
             lintian_items[:2],
             ordered=False,
@@ -574,7 +574,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 ],
             )
         # The task removed items that were planned to be removed.
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             CollectionItem.active_objects.filter(
                 parent_collection=self.derived_collection
             ),

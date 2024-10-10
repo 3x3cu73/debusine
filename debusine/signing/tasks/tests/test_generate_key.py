@@ -187,7 +187,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             self.assertFalse(task.execute())
 
         # No key was generated.
-        self.assertQuerysetEqual(Key.objects.all(), [])
+        self.assertQuerySetEqual(Key.objects.all(), [])
 
         # Only a debug logs artifact was uploaded, not a signing key artifact.
         debusine_mock.upload_artifact.assert_called_once_with(

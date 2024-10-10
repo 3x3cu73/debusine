@@ -364,7 +364,7 @@ class ArtifactManagerTests(TestCase):
             workspace=self.workspace, expiration_delay=timedelta(0)
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Artifact.objects.not_expired(timezone.now()),
             {artifact_2, artifact_3},
             ordered=False,
@@ -385,7 +385,7 @@ class ArtifactManagerTests(TestCase):
             workspace=self.workspace, expiration_delay=timedelta(0)
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Artifact.objects.expired(timezone.now()), {artifact_1}
         )
 

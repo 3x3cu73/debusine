@@ -114,7 +114,7 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_all(self) -> None:
         """get_tokens returns all the tokens if no filter is applied."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(),
             {self.token_bev, self.token_john},
             ordered=False,
@@ -122,23 +122,23 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_by_owner(self) -> None:
         """get_tokens returns the correct tokens when filtering by owner."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='John'), [self.token_john]
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='Bev'), [self.token_bev]
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='Someone'), []
         )
 
     def test_get_tokens_by_key(self) -> None:
         """get_tokens returns the correct tokens when filtering by key."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(key=self.token_john.key),
             [self.token_john],
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(key='non-existing-key'), []
         )
 
@@ -149,7 +149,7 @@ class TokenManagerTests(TestCase):
         Key for the key parameter or username for the user parameter exist
         but are for different tokens.
         """
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(
                 key=self.token_john.key, username=self.user_bev.username
             ),
@@ -212,14 +212,14 @@ class GroupTests(TestCase):
 
         group.users.add(user1)
 
-        self.assertQuerysetEqual(group.users.all(), [user1])
-        self.assertQuerysetEqual(user1.groups.all(), [])
-        self.assertQuerysetEqual(user1.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(group.users.all(), [user1])
+        self.assertQuerySetEqual(user1.groups.all(), [])
+        self.assertQuerySetEqual(user1.debusine_groups.all(), [group])
 
         group.users.add(user2)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             group.users.all(), [user1, user2], ordered=False
         )
-        self.assertQuerysetEqual(user2.groups.all(), [])
-        self.assertQuerysetEqual(user2.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(user2.groups.all(), [])
+        self.assertQuerySetEqual(user2.debusine_groups.all(), [group])

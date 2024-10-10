@@ -226,7 +226,7 @@ class WorkflowTests(TestCase):
         )
 
         self.assertEqual(child_requires.dependencies.count(), 1)
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             child_requires.dependencies.all(), [child_provides_1]
         )
 
@@ -293,7 +293,7 @@ class WorkflowTests(TestCase):
         )
 
         self.assertEqual(child_requires.dependencies.count(), 2)
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             child_requires.dependencies.all(),
             [child_provides_1, child_provides_2],
         )

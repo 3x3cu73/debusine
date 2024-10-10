@@ -458,7 +458,7 @@ In the assert methods, put the "expected" value as second parameter, for example
 
    self.assertEqual(actual, expected)
 
-Reason: some test methods such as ``assertQuerysetEqual`` expect "actual"
+Reason: some test methods such as ``assertQuerySetEqual`` expect "actual"
 to be the first parameter. Always using this order helps the tests to be
 more easily read.
 
@@ -466,7 +466,7 @@ Assert functions: assertEqual or specific
 *****************************************
 When there is a TestCase method with specific semantics, use them:
 
- * ``self.assertQuerysetEqual()`` for testing querysets
+ * ``self.assertQuerySetEqual()`` for testing querysets
  * ``self.assertTrue()`` or ``self.assertFalse()`` for testing boolean expressions
  * ``self.assertIn()`` or ``self.assertNotIn()``
 

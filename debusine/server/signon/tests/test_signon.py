@@ -135,8 +135,7 @@ class TestAuthentication(TestCase):
         self.assertIsNotNone(identity.user)
         user = identity.user
 
-        # FIXME: use assertQuerySetEqual from Django 4.2
-        self.assertQuerysetEqual(user.identities.all(), [identity])
+        self.assertQuerySetEqual(user.identities.all(), [identity])
         self.assertEqual(user.username, "test@example.org")
         self.assertEqual(user.email, "test@example.org")
         self.assertEqual(user.first_name, "Test")
