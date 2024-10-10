@@ -1,8 +1,6 @@
 Tests: unit-tests-tasks
 Depends:
  python3-debusine,
- python3-paramiko,
- python3-pyftpdlib,
 Restrictions: allow-stderr
 
 Tests: unit-tests-client
@@ -21,6 +19,8 @@ Depends:
  debusine-server,
  postgresql,
  python3-lxml,
+ python3-paramiko,
+ python3-pyftpdlib,
  redis-server,
 Restrictions: allow-stderr, needs-root
 

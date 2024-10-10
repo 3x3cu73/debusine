@@ -16,7 +16,11 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.tasks.models import BaseTaskData, LookupSingle
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    BaseTaskData,
+    LookupSingle,
+)
 
 
 class ServerNoopData(BaseTaskData):
@@ -68,3 +72,33 @@ class UpdateDerivedCollectionData(BaseTaskData):
 
 class UpdateSuiteLintianCollectionData(UpdateDerivedCollectionData):
     """In-memory task data for the UpdateSuiteLintianCollection task."""
+
+
+class PackageUploadInput(BaseTaskData):
+    """Input for the PackageUpload task."""
+
+    upload: LookupSingle
+
+
+class PackageUploadTarget(pydantic.AnyUrl):
+    """
+    Target URL for the PackageUpload task.
+
+    While this may contain a user and password, note that these are not
+    currently secret.
+    """
+
+    allowed_schemes = {"ftp", "sftp"}
+
+
+class PackageUploadData(BaseTaskData):
+    """In-memory task data for the PackageUpload task."""
+
+    input: PackageUploadInput
+    target: PackageUploadTarget
+
+
+class PackageUploadDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the PackageUpload task."""
+
+    input_upload_id: int

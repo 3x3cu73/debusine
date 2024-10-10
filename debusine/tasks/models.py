@@ -1073,36 +1073,6 @@ class MergeUploadsDynamicData(BaseDynamicTaskDataWithExecutor):
     input_uploads_ids: list[int]
 
 
-class PackageUploadInput(BaseTaskData):
-    """Input for the PackageUpload task."""
-
-    upload: LookupSingle
-
-
-class PackageUploadTarget(pydantic.AnyUrl):
-    """
-    Target URL for the PackageUpload task.
-
-    While this may contain a user and password, note that these are not
-    currently secret.
-    """
-
-    allowed_schemes = {"ftp", "sftp"}
-
-
-class PackageUploadData(BaseTaskData):
-    """In-memory task data for the PackageUpload task."""
-
-    input: PackageUploadInput
-    target: PackageUploadTarget
-
-
-class PackageUploadDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the PackageUpload task."""
-
-    input_upload_id: int
-
-
 # Workarounds for https://github.com/yaml/pyyaml/issues/722
 yaml.SafeDumper.add_multi_representer(
     StrEnum,
