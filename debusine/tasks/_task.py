@@ -736,10 +736,17 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
             self._temporary_directory() as execute_directory,
             self._temporary_directory() as download_directory,
         ):
+            self.logger.info(
+                "Work request %s: Fetching input", self.work_request_id
+            )
             if not self.fetch_input(download_directory):
                 return False
 
             try:
+                self.logger.info(
+                    "Work request %s: Configuring for execution",
+                    self.work_request_id,
+                )
                 if not self.configure_for_execution(download_directory):
                     return False
             except Exception as exc:
@@ -748,7 +755,15 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
             try:
                 try:
+                    self.logger.info(
+                        "Work request %s: Preparing to run",
+                        self.work_request_id,
+                    )
                     self.prepare_to_run(download_directory, execute_directory)
+
+                    self.logger.info(
+                        "Work request %s: Running", self.work_request_id
+                    )
 
                     execution_succeeded = self.run(execute_directory)
                 except Exception as exc:
@@ -756,6 +771,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
 
                 try:
+                    self.logger.info(
+                        "Work request %s: Checking output", self.work_request_id
+                    )
                     if errors := self.check_directory_for_consistency_errors(
                         execute_directory
                     ):
@@ -764,6 +782,10 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                         )
                         return False
 
+                    self.logger.info(
+                        "Work request %s: Uploading artifacts",
+                        self.work_request_id,
+                    )
                     self.upload_artifacts(
                         execute_directory, execution_success=execution_succeeded
                     )
@@ -772,6 +794,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
             finally:
                 try:
+                    self.logger.info(
+                        "Work request %s: Cleaning up", self.work_request_id
+                    )
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
