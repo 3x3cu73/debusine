@@ -14,9 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, assert_never, overload
 
-from django.db.models import Q, TextField
-from django.db.models.fields.json import KeyTextTransform
-from django.db.models.functions import Cast
+from django.db.models import Q
+from django.db.models.fields.json import KT
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
@@ -300,9 +299,9 @@ def _lookup_dict(
         )
     for key, matcher in lookup.data_matchers:
         annotation = f"data_text_{key}"
-        objects = objects.annotate(
-            **{annotation: Cast(KeyTextTransform(key, "data"), TextField())}
-        ).filter(**{f"{annotation}__{matcher.kind}": matcher.value})
+        objects = objects.annotate(**{annotation: KT(f"data__{key}")}).filter(
+            **{f"{annotation}__{matcher.kind}": matcher.value}
+        )
     objects = objects.select_related("artifact", "collection")
 
     # Execute the query.
