@@ -937,6 +937,35 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
+    def test_execute_logs_progress(self) -> None:
+        """_execute() logs each of its main steps."""
+        self.task.work_request_id = 1
+
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(self.task, "run", autospec=True),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
+            mock.patch.object(self.task, "cleanup", autospec=True),
+            self.assertLogs(self.task.logger) as log,
+        ):
+            self.assertTrue(self.task._execute())
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.tasks:Work request 1: Fetching input",
+                "INFO:debusine.tasks:Work request 1: Configuring for execution",
+                "INFO:debusine.tasks:Work request 1: Preparing to run",
+                "INFO:debusine.tasks:Work request 1: Running",
+                "INFO:debusine.tasks:Work request 1: Checking output",
+                "INFO:debusine.tasks:Work request 1: Uploading artifacts",
+                "INFO:debusine.tasks:Work request 1: Cleaning up",
+            ],
+        )
+
     def setup_upload_work_request_debug_logs(
         self, source_artifacts_ids: list[int] | None = None
     ):
