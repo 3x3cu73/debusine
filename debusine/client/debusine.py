@@ -109,7 +109,7 @@ class Debusine:
         self._logger = logger
 
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
-            self.api_url, api_token
+            self.api_url, api_token, scope
         )
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:

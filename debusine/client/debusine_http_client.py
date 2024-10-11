@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright 2023-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -29,9 +29,12 @@ ClientModel = TypeVar("ClientModel", bound=BaseModel)
 class DebusineHttpClient:
     """DebusineHttpClient interact with the debusine server API."""
 
-    def __init__(self, api_url: str, token: str | None):
+    def __init__(
+        self, api_url: str, token: str | None, scope: str | None = None
+    ):
         """Initialize DebusineHttpClient."""
         self._api_url = api_url
+        self._scope = scope
         self._token = token
 
         self._session: requests.Session | None = None
@@ -255,6 +258,8 @@ class DebusineHttpClient:
 
         try:
             headers = {}
+            if self._scope is not None:
+                headers["X-Debusine-Scope"] = self._scope
             if self._token is not None:
                 headers["Token"] = self._token
             response = self._method(method)(
