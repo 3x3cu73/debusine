@@ -552,6 +552,8 @@ f. ``debusine:work-request-debug-logs``: debusine-specific worker logs
    * relates-to: ``source_artifact``
 
 
+.. _task-piuparts:
+
 Piuparts task
 -------------
 
