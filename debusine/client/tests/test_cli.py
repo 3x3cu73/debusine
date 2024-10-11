@@ -75,15 +75,10 @@ class BaseCliTests(TestHelpersMixin, TestCase):
             'scope': 'kali',
             'token': 'token-for-kali',
         }
-        local_server = {
-            'api-url': 'https://localhost:8000/api',
-            'token': 'token-for-localhost',
-        }
 
         self.servers = {
             "debian": debian_server,
             "kali": kali_server,
-            "localhost": local_server,
         }
         self.default_server = "debian"
 
@@ -123,7 +118,6 @@ class BaseCliTests(TestHelpersMixin, TestCase):
                 'General': {'default-server': self.default_server},
                 'server:debian': self.servers["debian"],
                 'server:kali': self.servers["kali"],
-                'server:localhost': self.servers["localhost"],
             }
         )
 
@@ -277,13 +271,6 @@ class CliTests(BaseCliTests):
             debusine.scope,
             self.servers["kali"]["scope"],
         )
-
-        cli = self.create_cli(
-            ["--server", "localhost", "show-work-request", "10"]
-        )
-        cli._parse_args()
-        debusine = cli._build_debusine_object()
-        self.assertEqual(debusine.scope, "debusine")
 
         cli = self.create_cli(
             [

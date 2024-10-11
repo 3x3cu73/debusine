@@ -13,8 +13,6 @@ import sys
 from configparser import ConfigParser
 from pathlib import Path
 
-from django.conf import settings
-
 
 class ConfigHandler(ConfigParser):
     """
@@ -101,8 +99,6 @@ class ConfigHandler(ConfigParser):
             )
 
         server_configuration = self[section_name]
-        if not self.has_option(section_name, 'scope'):
-            server_configuration['scope'] = settings.DEBUSINE_DEFAULT_SCOPE
 
         self._ensure_server_configuration(server_configuration, section_name)
 

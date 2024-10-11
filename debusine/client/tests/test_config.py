@@ -40,10 +40,6 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             'scope': 'kali',
             'token': 'the-token-for-kali',
         }
-        configuration['server:localhost'] = {
-            'api-url': 'https://localhost:8000/api',
-            'token': 'the-token-for-localhost',
-        }
 
         return configuration
 
@@ -104,20 +100,6 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
             f'default-server key must exist in [General] in '
             f'{config._config_file_path} . Add it or specify the server'
             f' in the command line.\n',
-        )
-
-    def test_transitional_default_scope(self) -> None:
-        """
-        Default scope is provided by settings.DEBUSINE_DEFAULT_SCOPE.
-
-        (during transition phase.)
-        """
-        config = self.valid_configuration()
-        config_handler = self.build_config_handler(
-            config, server_name='localhost'
-        )
-        self.assertEqual(
-            config_handler.server_configuration()['scope'], "debusine"
         )
 
     def test_server(self) -> None:
@@ -204,7 +186,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         self.assertEqual(
             self.stderr.getvalue(),
             'Missing required keys in the section '
-            '[server:incomplete-server]: api-url, token in '
+            '[server:incomplete-server]: api-url, scope, token in '
             f'{config._config_file_path} .\n',
         )
 
