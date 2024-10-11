@@ -50,32 +50,34 @@ class PiupartsTaskTests(
         "base_tgz": 44,
     }
 
-    def setUp(self):  # noqa: D102
+    def setUp(self) -> None:  # noqa: D102
         self.task = Piuparts(self.SAMPLE_TASK_DATA)
         self.task.dynamic_data = PiupartsDynamicData(
             environment_id=1, input_binary_artifacts_ids=[421], base_tgz_id=44
         )
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_configure_fails_with_missing_required_data(self):  # noqa: D102
+    def test_configure_fails_with_missing_required_data(  # noqa: D102
+        self,
+    ) -> None:
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"input": {"artifact": 1}})
 
-    def test_configure_environment_is_required(self):
+    def test_configure_environment_is_required(self) -> None:
         """Missing required field "environment": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["environment"])
 
-    def test_configure_base_tgz_is_required(self):
+    def test_configure_base_tgz_is_required(self) -> None:
         """Missing required field "base_tgz": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["base_tgz"])
 
-    def test_configure_host_architecture_is_required(self):
+    def test_configure_host_architecture_is_required(self) -> None:
         """Missing required field "host_architecture": raise exception."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(remove=["host_architecture"])
@@ -148,7 +150,7 @@ class PiupartsTaskTests(
             ),
         )
 
-    def test_cmdline_as_root(self):
+    def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())
 
@@ -168,7 +170,7 @@ class PiupartsTaskTests(
             artifact_id: int,
             destination: Path,
             default_category: CollectionCategory | None = None,  # noqa: U100
-        ):
+        ) -> ArtifactResponse:
             with tarfile.open(destination / filename, "w:xz") as tar:
                 tarinfo = tarfile.TarInfo(name="./foo")
                 tarinfo.size = 12
@@ -219,7 +221,9 @@ class PiupartsTaskTests(
 
         return mocked
 
-    def test_configure_for_execution_from_artifact_id_error_no_debs(self):
+    def test_configure_for_execution_from_artifact_id_error_no_debs(
+        self,
+    ) -> None:
         """configure_for_execution() no .deb-s: return False."""
         download_directory = self.create_temporary_directory()
         (file1 := download_directory / "file1.dsc").write_text("")
@@ -228,6 +232,7 @@ class PiupartsTaskTests(
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
         files = sorted([str(file1), str(file2)])
+        assert self.task._debug_log_files_directory
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -238,7 +243,7 @@ class PiupartsTaskTests(
             f"Current files: {files}\n",
         )
 
-    def test_configure_for_execution_prepare_executor_base_tgz(self):
+    def test_configure_for_execution_prepare_executor_base_tgz(self) -> None:
         """configure_for_execution() prepare the executor and base tgz."""
         download_directory = self.create_temporary_directory()
         (download_directory / "package1.deb").write_bytes(b"pkg1")
@@ -260,11 +265,12 @@ class PiupartsTaskTests(
                 check=True,
             ),
         ]
+        assert isinstance(self.task.executor_instance, MagicMock)
         self.task.executor_instance.run.assert_has_calls(run_called_with)
 
         prepare_base_tgz_mocked.assert_called_with(download_directory)
 
-    def test_prepare_base_tgz_raise_assertion_error(self):
+    def test_prepare_base_tgz_raise_assertion_error(self) -> None:
         """_prepare_base_tgz raise AssertionError: executor_instance is None."""
         msg = r"^self\.executor_instance cannot be None$"
         self.assertRaisesRegex(
@@ -274,7 +280,7 @@ class PiupartsTaskTests(
             self.create_temporary_directory(),
         )
 
-    def test_prepare_base_tgz_download_base_tgz_no_processing(self):
+    def test_prepare_base_tgz_download_base_tgz_no_processing(self) -> None:
         """
         _prepare_base_tgz does not do any artifact processing (with_dev=False).
 
@@ -302,7 +308,7 @@ class PiupartsTaskTests(
         )
         self.assertEqual(self.task._base_tar, destination_dir / filename)
 
-    def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self):
+    def test_prepare_base_tgz_download_base_tgz_remove_dev_files(self) -> None:
         r"""_prepare_base_tgz download the artifact and remove /dev/\*."""
         # Use mock's side effect to set self.task.executor_instance
         self.patch_prepare_executor_instance()
@@ -326,6 +332,7 @@ class PiupartsTaskTests(
         # Downloaded system.tar.xz, then processed it and renamed to system.tar
         self.assertEqual(self.task._base_tar, system_tar)
 
+        assert isinstance(self.task.executor_instance, MagicMock)
         self.assertEqual(
             self.task.executor_instance.run.call_args[0][0],
             [
@@ -353,7 +360,7 @@ class PiupartsTaskTests(
             list(destination_dir.iterdir()), [destination_dir / "system.tar"]
         )
 
-    def test_prepare_base_tgz_download_base_tgz_resolveconf(self):
+    def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
         r"""_prepare_base_tgz download the artifact and install resolv.conf."""
         # Use mock's side effect to set self.task.executor_instance
         self.patch_prepare_executor_instance()
@@ -370,6 +377,7 @@ class PiupartsTaskTests(
             """Fake for run() that decompresses the tar."""
             stdout.write(lzma.decompress(stdin.read()))
 
+        assert isinstance(self.task.executor_instance, MagicMock)
         self.task.executor_instance.run.side_effect = fake_mmtarfilter
 
         self.task._prepare_base_tgz(download_directory)
@@ -393,7 +401,7 @@ class PiupartsTaskTests(
         with tarfile.open(system_tar, "r") as tar:
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
 
-    def test_execute(self):
+    def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
         self.task.dynamic_data = PiupartsDynamicData(
