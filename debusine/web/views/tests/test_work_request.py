@@ -67,20 +67,27 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = cls.playground.get_default_workspace()
+        cls.workspace = cls.playground.create_workspace(
+            name="Public", public=True
+        )
         started_at = timezone.now()
         duration = 73
         completed_at = started_at + timedelta(seconds=duration)
 
-        environment_item = cls.playground.create_debian_environment()
+        environment_item = cls.playground.create_debian_environment(
+            workspace=cls.workspace
+        )
         assert environment_item.artifact is not None
         environment = environment_item.artifact
 
-        cls.source = cls.playground.create_source_artifact()
+        cls.source = cls.playground.create_source_artifact(
+            workspace=cls.workspace
+        )
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="all",
             environment=environment,
+            workspace=cls.workspace,
         )
         cls.playground.compute_dynamic_data(cls.work_request)
         cls.work_request.mark_running()
