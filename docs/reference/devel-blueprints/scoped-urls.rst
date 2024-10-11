@@ -17,23 +17,17 @@ therefore find everything under the ``debusine`` scope. This is unlikely to be
 what users need, so there needs to be a way to rename a scope after the
 migration.
 
-.. todo::
-
-   Implement a management command to rename a scope.
-
-   This is likely to be a simple management command that changes
-   ``Scope.name``, since only foreign keys to scope are used to refer to scope
-   at the database level.
+We implemented a management command to rename a scope. This is a
+simple management command that changes ``Scope.name``, since only
+foreign keys to scope are used to refer to scope at the database
+level.
 
 However, the parts of Debusine who are not yet scope aware are needing a name
 to lookup a default scope, and this needs to be changed accordingly.
 
-.. todo::
-
-   Add a ``DEBUSINE_DEFAULT_SCOPE`` setting (defaulting to
-   ``debusine``) to specify the name of the default scope to use
-   during the transitioning period where not all of Debusine is yet
-   scope-aware.
+We added a ``DEBUSINE_DEFAULT_SCOPE`` setting (defaulting to
+``debusine``) to specify the name of the default scope to use during
+the transitioning period where not all of Debusine is yet scope-aware.
 
 This is supposed to eventually disappear the moment a Debusine instance will be
 able to host multiple scopes: at that point the idea of a fallback scope will
@@ -62,16 +56,16 @@ Transitioning APIs
 ``debusine-client`` is currently not scope-aware, and API calls are currently
 unable to use a scope different from the fallback one.
 
-* Keep using ``/api`` and pass the scope in a header
+We keep using ``/api`` and pass the scope in a header.
 
-  This also seems straightforward, and it would provide an easy compatibility
-  option to use the fallback scope if one is not provided in a header.
+This is straightforward, and it provides an easy compatibility option
+to use the fallback scope if one is not provided in a header.
 
-  We would then need to add a new configuration (and possibly also command
-  line) option for ``debusine-client`` to configure a default scope.
+We add a new configuration (and also command line) option for
+``debusine-client`` to configure a default scope.
 
-  An advantage of this over the previous option is that clients would not need
-  to edit URLs adding the scope before ``/api`` when changing scope.
+An advantage of this over other options is that clients won't need to
+edit URLs adding the scope before ``/api`` when changing scope.
 
 .. todo::
 
