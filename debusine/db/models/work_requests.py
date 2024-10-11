@@ -1558,6 +1558,7 @@ class WorkRequest(models.Model):
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
         self.save()
+        self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         logger.debug(
