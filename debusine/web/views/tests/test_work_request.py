@@ -694,8 +694,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls):
         """Create workspaces used in the tests."""
         super().setUpTestData()
-        cls.private_workspace = cls.create_workspace(name="Private")
-        cls.public_workspace = cls.create_workspace(name="Public", public=True)
+        cls.private_workspace = cls.playground.create_workspace(name="Private")
+        cls.public_workspace = cls.playground.create_workspace(
+            name="Public", public=True
+        )
 
     def test_get_no_work_request(self):
         """No work requests in the server: 'No work requests' in response."""

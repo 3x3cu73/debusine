@@ -506,7 +506,9 @@ class ArtifactTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.default_workspace_name = "test"
-        self.workspace = self.create_workspace(name=self.default_workspace_name)
+        self.workspace = self.playground.create_workspace(
+            name=self.default_workspace_name
+        )
 
     @classmethod
     def create_token_user(cls) -> Token:
@@ -929,7 +931,7 @@ class ArtifactTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_do_not_reuse_invisible_files(self):
         """Files not in this workspace must be reuploaded."""
-        other_workspace = self.create_workspace(name="other")
+        other_workspace = self.playground.create_workspace(name="other")
         other_artifact, other_files_contents = self.create_artifact(
             paths=["foo"], workspace=other_workspace, create_files=True
         )
@@ -2307,7 +2309,9 @@ class LookupSingleViewTests(TestCase):
 
     def setUp(self):
         """Set up common objects."""
-        self.workspace = self.create_workspace(name="public", public=True)
+        self.workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
@@ -2473,7 +2477,7 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test")
         artifact = self.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
@@ -2543,7 +2547,9 @@ class LookupMultipleViewTests(TestCase):
 
     def setUp(self):
         """Set up common objects."""
-        self.workspace = self.create_workspace(name="public", public=True)
+        self.workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
@@ -2774,7 +2780,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test")
         self.playground.create_collection(
             "collection", "test", workspace=workspace
         )
@@ -3015,7 +3021,7 @@ class WorkflowTemplateViewTests(TestCase):
         self.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
-        workspace = self.create_workspace(name="test-workspace")
+        workspace = self.playground.create_workspace(name="test-workspace")
         task_data = {"target_distribution": "debian:bookworm"}
 
         response = self.post_workflow_template(
@@ -3257,7 +3263,7 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_different_workspace(self):
         """Create a workflow in a non-default workspace."""
-        workspace = self.create_workspace(name="test-workspace")
+        workspace = self.playground.create_workspace(name="test-workspace")
         artifact, _ = self.create_artifact()
         WorkflowTemplate.objects.create(
             name="test",
