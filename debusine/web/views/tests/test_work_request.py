@@ -145,6 +145,34 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             response, "<h2>Workflow information</h2>", html=True
         )
 
+    def test_get_work_request_private_workspace_unauthenticated(self):
+        """Work requests in private workspaces 403 to the unauthenticated."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertContains(
+            response,
+            "You need to be authenticated to view this Work Request",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_get_work_request_private_workspace_authenticated(self):
+        """Work requests in private workspaces 200 to the authenticated."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        self.client.force_login(self.get_test_user())
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
         self.work_request.task_name = "noop"
