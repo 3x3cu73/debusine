@@ -1196,7 +1196,7 @@ class RunCommandTaskForTesting(
 
     def _wait_popen(
         self, popen: subprocess.Popen[Any], timeout: float  # noqa: U100
-    ) -> None:
+    ) -> int:
         # Calls TaskMixins._wait_popen() with a short timeout
 
         # Depending on self._wait_popen_sigkill will send a SIGKILL
@@ -1208,25 +1208,20 @@ class RunCommandTaskForTesting(
             self._do_wait_for_sigusr1()
 
         try:
-            result = super()._wait_popen(popen, next(self._wait_popen_timeouts))
+            return super()._wait_popen(popen, next(self._wait_popen_timeouts))
         except subprocess.TimeoutExpired as exc:
-            result = exc
+            raise exc
+        finally:
+            if self._wait_popen_sigkill:
+                assert self._pids_directory
+                pid = int(next(self._pids_directory.glob("*.pid")).stem)
 
-        if self._wait_popen_sigkill:
-            assert self._pids_directory
-            pid = int(next(self._pids_directory.glob("*.pid")).stem)
+                process_group = os.getpgid(pid)
 
-            process_group = os.getpgid(pid)
+                os.killpg(process_group, signal.SIGKILL)
 
-            os.killpg(process_group, signal.SIGKILL)
-
-            # If _wait_popen is called again: no killing again
-            self._wait_popen_sigkill = False
-
-        if isinstance(result, Exception):
-            raise result
-        else:
-            return result
+                # If _wait_popen is called again: no killing again
+                self._wait_popen_sigkill = False
 
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
