@@ -27,6 +27,8 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_workers(self):
         """Test template contains expected information."""
+        workspace = self.playground.create_workspace(name="Public", public=True)
+
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
         worker_external.concurrency = 3
@@ -47,10 +49,16 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         worker_signing.save()
 
         work_request_1 = self.playground.create_work_request(
-            task_name="noop", worker=worker_external, mark_running=True
+            task_name="noop",
+            worker=worker_external,
+            mark_running=True,
+            workspace=workspace,
         )
         work_request_2 = self.playground.create_work_request(
-            task_name="noop", worker=worker_external, mark_running=True
+            task_name="noop",
+            worker=worker_external,
+            mark_running=True,
+            workspace=workspace,
         )
 
         response = self.client.get(reverse("workers:list"))
