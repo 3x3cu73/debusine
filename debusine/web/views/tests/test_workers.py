@@ -150,6 +150,70 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
+    def test_template_with_private_work_request_anonymous(self):
+        """Test template hides private work requests from anonymous viewers."""
+        workspace = self.playground.create_workspace(name="Private")
+
+        worker_external = self.playground.create_worker()
+        worker_external.name = "a-first-one"
+        worker_external.concurrency = 3
+        worker_external.save()
+
+        worker_external.mark_connected()
+
+        self.playground.create_work_request(
+            task_name="noop",
+            worker=worker_external,
+            mark_running=True,
+            workspace=workspace,
+        )
+
+        response = self.client.get(reverse("workers:list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        tree = self.assertHTMLValid(response)
+
+        table = tree.xpath("//table[@id='worker-list']")[0]
+
+        # Assert status for external worker: "Running ..."
+        external_running = '<td>Private Task<br/></td>'
+        self.assertHTMLContentsEquivalent(
+            table.tbody.tr[0].td[2], external_running
+        )
+
+    def test_template_with_private_work_request_authenticated(self):
+        """Test template shows private work requests to the authenticated."""
+        workspace = self.playground.create_workspace(name="Private")
+
+        worker_external = self.playground.create_worker()
+        worker_external.name = "a-first-one"
+        worker_external.concurrency = 3
+        worker_external.save()
+
+        worker_external.mark_connected()
+
+        work_request = self.playground.create_work_request(
+            task_name="noop",
+            worker=worker_external,
+            mark_running=True,
+            workspace=workspace,
+        )
+
+        self.client.force_login(self.get_test_user())
+        response = self.client.get(reverse("workers:list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        tree = self.assertHTMLValid(response)
+
+        table = tree.xpath("//table[@id='worker-list']")[0]
+
+        # Assert status for external worker: "Running ..."
+        path = reverse("work_requests:detail", kwargs={"pk": work_request.pk})
+        external_running = f'<td><a href="{path}">noop</a><br/></td>'
+        self.assertHTMLContentsEquivalent(
+            table.tbody.tr[0].td[2], external_running
+        )
+
     def test_get_ordering_ascending(self):
         """WorkersListView.get_ordering return correct ordering: "name"."""
         request = self.factory.get("/workers", {"order": "name", "asc": "1"})
