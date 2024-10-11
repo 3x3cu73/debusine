@@ -19,6 +19,7 @@ default-server = integration-test
 
 [server:integration-test]
 api-url = https://$(hostname -f)/api
+scope = debusine
 token = $token_client
 EOF
 
