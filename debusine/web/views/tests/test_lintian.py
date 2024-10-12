@@ -33,15 +33,24 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def setUp(self) -> None:
         """Set up common objects."""
         self.fail_on_severity = "warning"
+        self.workspace = self.playground.create_workspace(
+            name="Public", public=True
+        )
 
         source_artifact, _ = self.create_artifact(
-            paths=["hello.dsc"], create_files=True
+            paths=["hello.dsc"],
+            create_files=True,
+            workspace=self.workspace,
         )
         binary_artifact_1, _ = self.create_artifact(
-            paths=["hello-1.deb"], create_files=True
+            paths=["hello-1.deb"],
+            create_files=True,
+            workspace=self.workspace,
         )
         binary_artifact_2, _ = self.create_artifact(
-            paths=["hello-2.deb"], create_files=True
+            paths=["hello-2.deb"],
+            create_files=True,
+            workspace=self.workspace,
         )
 
         self.work_request: WorkRequest = self.create_work_request(
@@ -57,6 +66,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                 "fail_on_severity": self.fail_on_severity,
             },
             task_name="lintian",
+            workspace=self.workspace,
         )
         self.package_name = "hello"
 
@@ -72,7 +82,9 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             }
         }
         self.binary_artifact, _ = self.create_artifact(
-            paths=["summary.json", "lintian.txt"], create_files=True
+            paths=["summary.json", "lintian.txt"],
+            create_files=True,
+            workspace=self.workspace,
         )
         self.binary_artifact.category = LintianArtifact._category
         self.binary_artifact.data = summary_binary_package
@@ -85,6 +97,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.source_artifact, _ = self.create_artifact(
             paths=["lintian.txt"],
             create_files=True,
+            workspace=self.workspace,
         )
         self.source_artifact.category = LintianArtifact._category
         self.source_artifact.data = summary_source_package
@@ -92,7 +105,9 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.source_artifact.save()
 
         build_log_artifact, _ = self.create_artifact(
-            paths=["some-file.log"], create_files=True
+            paths=["some-file.log"],
+            create_files=True,
+            workspace=self.workspace,
         )
         build_log_artifact.category = PackageBuildLog._category
         build_log_artifact.save()
