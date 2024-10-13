@@ -23,7 +23,7 @@ It must be possible to restrict the use of signing keys to particular
 archives, suites, and/or source packages.
 
 For parity with Debian's existing system, the signing service must support
-at least UEFI and kmod signatures.  It should be straightforward to
+at least UEFI signatures.  It should be straightforward to
 extend it with additional signing methods: in particular, GPG.
 
 It must be possible to sign using a YubiKey.  It may be acceptable to
