@@ -67,20 +67,27 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = cls.playground.get_default_workspace()
+        cls.workspace = cls.playground.create_workspace(
+            name="Public", public=True
+        )
         started_at = timezone.now()
         duration = 73
         completed_at = started_at + timedelta(seconds=duration)
 
-        environment_item = cls.playground.create_debian_environment()
+        environment_item = cls.playground.create_debian_environment(
+            workspace=cls.workspace
+        )
         assert environment_item.artifact is not None
         environment = environment_item.artifact
 
-        cls.source = cls.playground.create_source_artifact()
+        cls.source = cls.playground.create_source_artifact(
+            workspace=cls.workspace
+        )
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="all",
             environment=environment,
+            workspace=cls.workspace,
         )
         cls.playground.compute_dynamic_data(cls.work_request)
         cls.work_request.mark_running()
@@ -137,6 +144,34 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertNotContains(
             response, "<h2>Workflow information</h2>", html=True
         )
+
+    def test_get_work_request_private_workspace_unauthenticated(self):
+        """Work requests in private workspaces 403 to the unauthenticated."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertContains(
+            response,
+            "You need to be authenticated to view this Work Request",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_get_work_request_private_workspace_authenticated(self):
+        """Work requests in private workspaces 200 to the authenticated."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        self.client.force_login(self.get_test_user())
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
