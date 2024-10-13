@@ -784,7 +784,7 @@ signing worker and stores it for later use.
 The ``task_data`` for this task may contain the following keys:
 
 * ``purpose`` (required): the purpose of the key to generate: ``uefi``,
-  ``kmod``, or ``openpgp``
+  or ``openpgp``.
 * ``description`` (required): A text string with a human-readable
   description of the new key's intended purpose.
 
@@ -863,8 +863,8 @@ worker.
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``purpose`` (required): the purpose of the key to sign with: ``uefi``,
-  ``kmod``, or ``openpgp`` (needed separately from ``key`` so that the
+* ``purpose`` (required): the purpose of the key to sign with: ``uefi``
+  or ``openpgp`` (needed separately from ``key`` so that the
   scheduler can check whether the worker has the necessary tools available)
 * ``unsigned`` (:ref:`lookup-single`, required): the
   ``debusine:signing-input`` artifact whose contents should be signed
