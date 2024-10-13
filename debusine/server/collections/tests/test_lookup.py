@@ -227,9 +227,12 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
         private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
+            self.playground.create_workspace(name=f"private{i}")
+            for i in range(2)
         ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         artifacts = [
             self.create_artifact(workspace=workspace)[0]
             for workspace in private_workspaces + [public_workspace]
@@ -294,9 +297,12 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
         private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
+            self.playground.create_workspace(name=f"private{i}")
+            for i in range(2)
         ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         collections = [
             self.playground.create_collection(
                 str(i), CollectionCategory.TEST, workspace=workspace
@@ -331,15 +337,17 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
-        wpublic = self.create_workspace(name="public", public=True)
+        wpublic = self.playground.create_workspace(name="public", public=True)
         cpublic = self.playground.create_collection(
             "test", CollectionCategory.TEST, workspace=wpublic
         )
-        wprivate = self.create_workspace(name="private", public=False)
+        wprivate = self.playground.create_workspace(
+            name="private", public=False
+        )
         cprivate = self.playground.create_collection(
             "test", CollectionCategory.TEST, workspace=wprivate
         )
-        wstart = self.create_workspace(name="start", public=True)
+        wstart = self.playground.create_workspace(name="start", public=True)
 
         lookup = f"test@{CollectionCategory.TEST}"
 
@@ -418,9 +426,12 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_explicit_category_restricts_workspace(self) -> None:
         """Collection lookups require the given workspace or a public one."""
         private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
+            self.playground.create_workspace(name=f"private{i}")
+            for i in range(2)
         ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        public_workspace = self.playground.create_workspace(
+            name="public", public=True
+        )
         collections = [
             self.playground.create_collection(
                 workspace.name, CollectionCategory.TEST, workspace=workspace

@@ -177,7 +177,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         Complementary tests assert the SQL created and other code paths
         not used by CollectionItem debian:environments constraint.
         """
-        self.workspace = self.create_workspace()
+        self.workspace = self.playground.create_workspace()
         self.artifact, _ = self.create_artifact()
 
         self.user = User.objects.create(

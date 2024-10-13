@@ -339,11 +339,6 @@ class TestCase(
 
         return cls.playground.create_work_request(**{**extra_kwargs, **kwargs})
 
-    @classmethod
-    def create_workspace(cls, **kwargs) -> Workspace:
-        """Create a Workspace and return it."""
-        return cls.playground.create_workspace(**kwargs)
-
     def assert_work_request_event_reactions(
         self,
         work_request: WorkRequest,

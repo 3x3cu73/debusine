@@ -738,7 +738,9 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
         default_workspace.public = False
         default_workspace.save()
 
-        workspace = self.create_workspace(name="It is public", public=True)
+        workspace = self.playground.create_workspace(
+            name="It is public", public=True
+        )
 
         workspace_choice_field = WorkspaceChoiceField(user=None)
 

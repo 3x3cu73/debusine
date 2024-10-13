@@ -34,7 +34,7 @@ class CollectionTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
-        self.workspace = self.create_workspace(name="System")
+        self.workspace = self.playground.create_workspace(name="System")
 
     def test_str(self) -> None:
         """Stringification should return Id, Name and Category."""
@@ -87,7 +87,7 @@ class CollectionTests(TestCase):
                 name=name, category=category, workspace=self.workspace
             )
 
-        other_workspace = self.create_workspace(name="other")
+        other_workspace = self.playground.create_workspace(name="other")
         Collection.objects.create(
             name=name, category=category, workspace=other_workspace
         )
@@ -235,7 +235,7 @@ class CollectionItemManagerTests(TestCase):
 
     def setUp(self) -> None:
         """Create objects for the tests."""
-        self.workspace = self.create_workspace(name="System")
+        self.workspace = self.playground.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
             category=CollectionCategory.ENVIRONMENTS,
@@ -583,7 +583,7 @@ class CollectionItemTests(TestCase):
         """Create objects for the tests."""
         self.artifact, _ = self.create_artifact()
 
-        self.workspace = self.create_workspace(name="System")
+        self.workspace = self.playground.create_workspace(name="System")
         self.collection = Collection.objects.create(
             name="Name",
             category=CollectionCategory.TEST,

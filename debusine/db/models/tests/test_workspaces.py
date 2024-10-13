@@ -180,7 +180,7 @@ class WorkspaceTests(TestCase):
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file to an artifact in another workspace
-        other_workspace = self.create_workspace(name="other")
+        other_workspace = self.playground.create_workspace(name="other")
         other_artifact, _ = self.create_artifact(workspace=other_workspace)
         FileInArtifact.objects.create(
             artifact=other_artifact, path="test", file=fileobj
