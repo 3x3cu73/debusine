@@ -90,6 +90,14 @@ class Cli:
         )
 
         parser.add_argument(
+            '--scope',
+            help=(
+                'Set scope to be used (use configuration file default '
+                'if not specified)'
+            ),
+        )
+
+        parser.add_argument(
             '--config-file',
             default=ConfigHandler.DEFAULT_CONFIG_FILE_PATH,
             help='Config file path',
@@ -378,6 +386,7 @@ class Cli:
 
         return Debusine(
             base_api_url=server_configuration['api-url'],
+            scope=self.args.scope or server_configuration['scope'],
             api_token=server_configuration['token'],
             logger=logger,
         )
