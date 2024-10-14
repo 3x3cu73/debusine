@@ -153,6 +153,17 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 signature_path = (
                     execute_directory / "output" / f"{file_path}.sig"
                 )
+                # TODO: Implement kernel module signing with kmodsign (#939392)
+                if data_path.suffix == ".ko" and KeyPurpose.UEFI:
+                    self._results.append(
+                        SigningResult(
+                            file=file_path,
+                            error_message=(
+                                "Skipped kernel module (not yet supported)"
+                            ),
+                        )
+                    )
+                    continue
                 signature_path.parent.mkdir(parents=True, exist_ok=True)
                 # TODO: The signing mode could be specified in the task
                 # data.  For now we hardcode ones that make sense.
