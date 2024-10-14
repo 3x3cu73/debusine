@@ -309,7 +309,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             package_upload.dependencies.all(),
             WorkRequest.objects.filter(task_name="makesourcepackageupload"),
         )
@@ -415,7 +415,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             merge_uploads.dependencies.all(),
             WorkRequest.objects.filter(task_name="makesourcepackageupload"),
         )
@@ -586,7 +586,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         PackageUploadWorkflow(wr).populate()
 
-        self.assertQuerysetEqual(wr.children.all(), children, ordered=False)
+        self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
     def test_work_request_create_child_if_needed(self):
         """Test work_request_create_child_if_needed."""

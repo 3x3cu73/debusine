@@ -17,7 +17,7 @@ Initial setup
 -------------
 
 Install the ``debusine-server`` package. All its dependencies are available
-on Debian 12 'bookworm'.
+on Debian 12 'bookworm' (using bookworm-backports).
 
 .. code-block:: console
 

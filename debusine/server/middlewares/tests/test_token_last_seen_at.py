@@ -107,7 +107,7 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         async def mock_app(scope_downstream, receive, send):  # noqa: U100
             """Mock ASGI app to inspect the modified scope."""
-            await database_sync_to_async(token.refresh_from_db)()
+            await token.arefresh_from_db()
             self.assertEqual(scope_downstream["token"], token)
             self.assertGreaterEqual(token.last_seen_at, before)
             self.assertLess(token.last_seen_at, timezone.now())

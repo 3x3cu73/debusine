@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
             field=models.ForeignKey(
                 null=True,
                 on_delete=django.db.models.deletion.PROTECT,
-                related_name='workflow_created_collectionitem',
+                related_name='workflow_created_%(class)s',
                 to='db.workrequest',
             ),
         ),
@@ -27,7 +27,7 @@ class Migration(migrations.Migration):
             field=models.ForeignKey(
                 null=True,
                 on_delete=django.db.models.deletion.PROTECT,
-                related_name='workflow_removed_collectionitem',
+                related_name='workflow_removed_%(class)s',
                 to='db.workrequest',
             ),
         ),

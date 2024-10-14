@@ -65,7 +65,7 @@ class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
             "delete_tokens", '--token', token.key, stdin=io.StringIO("N\n")
         )
 
-        self.assertQuerysetEqual(Token.objects.filter(hash=token.hash), [token])
+        self.assertQuerySetEqual(Token.objects.filter(hash=token.hash), [token])
 
     def test_delete_tokens_confirmed(self):
         """delete_tokens delete the token (confirmed by the user)."""

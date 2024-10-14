@@ -88,7 +88,7 @@ class Migration(migrations.Migration):
                     'created_by_user',
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.PROTECT,
-                        related_name='user_created_collectionitem',
+                        related_name='user_created_%(class)s',
                         to=settings.AUTH_USER_MODEL,
                     ),
                 ),
@@ -105,7 +105,7 @@ class Migration(migrations.Migration):
                     models.ForeignKey(
                         null=True,
                         on_delete=django.db.models.deletion.PROTECT,
-                        related_name='user_removed_collectionitem',
+                        related_name='user_removed_%(class)s',
                         to=settings.AUTH_USER_MODEL,
                     ),
                 ),

@@ -185,12 +185,12 @@ class DeleteWorkspaceCommandTests(TestCase):
         workspace = self.create_test_workspace()
 
         call_command("delete_workspace", "Test", stdin=io.StringIO("N\n"))
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Workspace.objects.filter(name="Test"), [workspace]
         )
 
         call_command("delete_workspace", "Test", stdin=io.StringIO("\n"))
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Workspace.objects.filter(name="Test"), [workspace]
         )
 

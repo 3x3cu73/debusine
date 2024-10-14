@@ -84,7 +84,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
 
     async def test_message_is_sent(self):
         """Test WorkRequest.assign_worker(worker) sends msg to the channel."""
-        token = await sync_to_async(Token.objects.create)()
+        token = await Token.objects.acreate()
         worker = await sync_to_async(Worker.objects.create_with_fqdn)(
             "debusine", token=token
         )

@@ -491,7 +491,7 @@ class AutopkgtestWorkflowTests(TestCase):
                         "on_unblock": [],
                     },
                 )
-                self.assertQuerysetEqual(
+                self.assertQuerySetEqual(
                     child.dependencies.all(),
                     WorkRequest.objects.filter(
                         task_type=TaskTypes.WORKER,

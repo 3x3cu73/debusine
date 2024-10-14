@@ -764,7 +764,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # For all the workspaces does not display "Workspace: "
         self.assertNotContains(response, "Workspace: ")
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["object_list"],
             WorkRequest.objects.all().order_by("-created_at"),
         )
@@ -836,7 +836,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         tree = self.assertHTMLValid(response)
-        self.assertQuerysetEqual(response.context_data["object_list"], [root])
+        self.assertQuerySetEqual(response.context_data["object_list"], [root])
 
         table = tree.xpath("//table[@id='work_request-list']")[0]
         self.assertWorkRequestRow(table.tbody.tr[0], root)
@@ -919,7 +919,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                     reverse("work-requests:list")
                     + f"?status={work_request_status}"
                 )
-                self.assertQuerysetEqual(
+                self.assertQuerySetEqual(
                     response.context_data["work_request_list"], [work_request]
                 )
 
@@ -950,7 +950,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
@@ -979,7 +979,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
@@ -1032,7 +1032,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             reverse("work-requests:list") + "?status=pending&arch=amd64"
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"],
             [work_request_amd64_2, work_request_amd64_1],
         )

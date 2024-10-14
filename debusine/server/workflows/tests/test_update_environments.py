@@ -133,7 +133,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_bookworm_task_data,
             },
         )
-        self.assertQuerysetEqual(children[0].dependencies.all(), [])
+        self.assertQuerySetEqual(children[0].dependencies.all(), [])
         self.assertEqual(
             children[0].workflow_data_json,
             {
@@ -195,7 +195,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[1].dependencies.all(), [])
+        self.assertQuerySetEqual(children[1].dependencies.all(), [])
         self.assertEqual(
             children[1].workflow_data_json,
             {
@@ -221,7 +221,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[2].dependencies.all(), [])
+        self.assertQuerySetEqual(children[2].dependencies.all(), [])
         self.assertEqual(
             children[2].workflow_data_json,
             {

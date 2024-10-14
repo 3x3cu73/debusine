@@ -342,7 +342,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     },
                 ],
             )
-            self.assertQuerysetEqual(child.dependencies.all(), [])
+            self.assertQuerySetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
                 {
@@ -479,7 +479,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     }
                 ],
             )
-            self.assertQuerysetEqual(child.dependencies.all(), [])
+            self.assertQuerySetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
                 {
@@ -615,7 +615,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             ],
             on_failure=[],
         )
-        self.assertQuerysetEqual(child.dependencies.all(), [])
+        self.assertQuerySetEqual(child.dependencies.all(), [])
         self.assertEqual(
             child.workflow_data_json,
             {"display_name": "Build amd64", "step": "build-amd64"},

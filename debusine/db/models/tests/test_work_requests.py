@@ -128,7 +128,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 10)
-        self.assertQuerysetEqual(wr.dependencies.all(), [])
+        self.assertQuerySetEqual(wr.dependencies.all(), [])
         assert wr.internal_collection is not None
         self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
         self.assertEqual(
@@ -162,7 +162,7 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertEqual(sub.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(sub.parent, root)
-        self.assertQuerysetEqual(sub.dependencies.all(), [])
+        self.assertQuerySetEqual(sub.dependencies.all(), [])
         self.assertIsNone(sub.internal_collection)
 
     def test_create_workflow_with_parms(self) -> None:
@@ -254,7 +254,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 6)
-        self.assertQuerysetEqual(wr.dependencies.all(), [])
+        self.assertQuerySetEqual(wr.dependencies.all(), [])
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test", display_name="test"),
@@ -322,7 +322,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 0)
-        self.assertQuerysetEqual(wr.dependencies.all(), [])
+        self.assertQuerySetEqual(wr.dependencies.all(), [])
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test", display_name="test"),
@@ -377,28 +377,28 @@ class WorkRequestManagerTests(TestCase):
 
         self.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
         )
 
         work_request_1.created_at = timezone.now()
         work_request_1.save()
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_2, work_request_1]
         )
 
         work_request_1.priority_adjustment = 1
         work_request_1.save()
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
         )
 
         work_request_2.priority_base = 2
         work_request_2.save()
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_2, work_request_1]
         )
 
@@ -416,7 +416,7 @@ class WorkRequestManagerTests(TestCase):
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(worker=worker), [work_request_2]
         )
 
@@ -443,7 +443,7 @@ class WorkRequestManagerTests(TestCase):
         )
 
         # Is returned as expected
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(exclude_assigned=True), [work_request]
         )
 
@@ -457,12 +457,12 @@ class WorkRequestManagerTests(TestCase):
         work_request.save()
 
         # pending(exclude_assigned=True) doesn't return it anymore
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(exclude_assigned=True), []
         )
 
         # without the exclude_assigned it returns it
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.pending(exclude_assigned=False), [work_request]
         )
 
@@ -473,7 +473,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
-        self.assertQuerysetEqual(WorkRequest.objects.running(), [work_request])
+        self.assertQuerySetEqual(WorkRequest.objects.running(), [work_request])
 
     def test_completed(self) -> None:
         """WorkRequestManager.completed() returns completed WorkRequests."""
@@ -482,7 +482,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.completed(), [work_request]
         )
 
@@ -493,7 +493,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
-        self.assertQuerysetEqual(WorkRequest.objects.aborted(), [work_request])
+        self.assertQuerySetEqual(WorkRequest.objects.aborted(), [work_request])
 
     def test_aborted_or_failed(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
@@ -505,7 +505,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.aborted_or_failed(), [wr_aborted, wr_failed]
         )
 
@@ -516,20 +516,20 @@ class WorkRequestManagerTests(TestCase):
         wr.created_at = timezone.now() - timedelta(days=2)
         wr.expiration_delay = timedelta(days=1)
         wr.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), [wr]
         )
 
         wr.expiration_delay = timedelta(0)
         wr.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
         wr.created_at = timezone.now()
         wr.expiration_delay = timedelta(days=1)
         wr.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
@@ -540,19 +540,19 @@ class WorkRequestManagerTests(TestCase):
         wr.created_at = timezone.now() - timedelta(days=3)
         wr.expiration_delay = None
         wr.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), [wr]
         )
 
         workspace.default_expiration_delay = timedelta(days=5)
         workspace.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
         workspace.default_expiration_delay = timedelta(days=0)
         workspace.save()
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
 
@@ -1042,10 +1042,10 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr.superseded, wr1)
         self.assertFalse(hasattr(wr1, "superseded"))
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.filter(superseded__isnull=False), [wr]
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             WorkRequest.objects.filter(supersedes__isnull=False), [wr1]
         )
 
@@ -1068,7 +1068,7 @@ class WorkRequestTests(TestCase):
             delete_expired = DeleteExpiredWorkRequests(operation)
             delete_expired.run()
 
-        self.assertQuerysetEqual(WorkRequest.objects.filter(pk=wr.pk), [])
+        self.assertQuerySetEqual(WorkRequest.objects.filter(pk=wr.pk), [])
         wr1.refresh_from_db()
 
         # Supersedes is set to None
@@ -1270,13 +1270,13 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.supersedes, wr_failed)
         self.assertEqual(wr_failed.superseded, wr_new)
 
-        self.assertQuerysetEqual(wr_new.dependencies.all(), [wr_fdep1])
+        self.assertQuerySetEqual(wr_new.dependencies.all(), [wr_fdep1])
 
-        self.assertQuerysetEqual(wr_dep1.dependencies.all(), [wr_new])
+        self.assertQuerySetEqual(wr_dep1.dependencies.all(), [wr_new])
         wr_dep1.refresh_from_db()
         self.assertEqual(wr_dep1.status, WorkRequest.Statuses.BLOCKED)
 
-        self.assertQuerysetEqual(wr_dep2.dependencies.all(), [wr_new])
+        self.assertQuerySetEqual(wr_dep2.dependencies.all(), [wr_new])
         wr_dep2.refresh_from_db()
         self.assertEqual(wr_dep2.status, WorkRequest.Statuses.COMPLETED)
 
@@ -1304,7 +1304,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
         self.assertEqual(wr_new.supersedes, wr)
         self.assertEqual(wr.superseded, wr_new)
-        self.assertQuerysetEqual(wr_new.dependencies.all(), [wr_dep])
+        self.assertQuerySetEqual(wr_new.dependencies.all(), [wr_dep])
 
     def test_retry_supersede_blocked_manual(self) -> None:
         """A retried work request is BLOCKED if it needs manual unblocking."""
@@ -2341,7 +2341,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
         children[0].add_dependency(children[1])
 
-        self.assertQuerysetEqual(children[0].dependencies.all(), [children[1]])
+        self.assertQuerySetEqual(children[0].dependencies.all(), [children[1]])
 
     def test_add_dependency_outside_workflow(self) -> None:
         """Dependencies from within a workflow to outside are forbidden."""

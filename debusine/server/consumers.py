@@ -131,9 +131,9 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             Token._generate_hash(token_header) if token_header else None
         )
 
-        self._worker = await database_sync_to_async(
-            Worker.objects.select_related("token").get
-        )(token__hash=token_hash)
+        self._worker = await Worker.objects.select_related("token").aget(
+            token__hash=token_hash
+        )
         # Must be true, since we already checked IsWorkerAuthenticated.
         assert self._worker is not None
         assert self._worker.token is not None
@@ -204,7 +204,7 @@ class WorkerConsumer(ConsumerMixin, AsyncWebsocketConsumer):
                 self._worker.token.hash, self.channel_name
             )
 
-            await database_sync_to_async(self._worker.refresh_from_db)()
+            await self._worker.arefresh_from_db()
             await database_sync_to_async(self._worker.mark_disconnected)()
             logger.info(
                 "Worker disconnected: %s (code: %s)",
@@ -321,8 +321,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
             )
         self._channel_added_to_group = False
 
-    @database_sync_to_async
-    def _get_pending_work_requests(
+    async def _get_pending_work_requests(
         self, completed_at_since: datetime
     ) -> list[WorkRequest]:
         """
@@ -334,18 +333,21 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         If more than one WorkRequest completed_at == completed_at_since:
         include both of them. The client might have not processed all of them.
         """
-        on_last_completed_count = WorkRequest.objects.filter(
+        on_last_completed_count = await WorkRequest.objects.filter(
             completed_at=completed_at_since
-        ).count()
+        ).acount()
 
         if on_last_completed_count == 1:
             filter_kwargs = {"completed_at__gt": completed_at_since}
         else:
             filter_kwargs = {"completed_at__gte": completed_at_since}
 
-        return list(
-            WorkRequest.objects.filter(**filter_kwargs).order_by("completed_at")
-        )
+        return [
+            wr
+            async for wr in WorkRequest.objects.filter(
+                **filter_kwargs
+            ).order_by("completed_at")
+        ]
 
     async def _send_pending_work_requests_since_last_completed(self) -> None:
         completed_at_since = self._query_string.get("completed_at_since")
@@ -356,6 +358,7 @@ class OnWorkRequestCompletedConsumer(ConsumerMixin, AsyncWebsocketConsumer):
         for work_request in await self._get_pending_work_requests(
             DateTimeField().to_internal_value(completed_at_since)
         ):
+            assert work_request.completed_at is not None
             await self._send_work_request_completed(
                 work_request.id,
                 work_request.workspace_id,

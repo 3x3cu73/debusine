@@ -1556,7 +1556,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         response = self.post(signed=signed)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             ArtifactRelation.objects.filter(artifact=signed).values(
                 "artifact", "target", "type"
             ),

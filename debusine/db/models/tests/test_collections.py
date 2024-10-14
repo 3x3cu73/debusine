@@ -185,46 +185,46 @@ class CollectionTests(TestCase):
         )
 
         # Collection.child_items returns all CollectionItems
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             collection_parent_1.child_items.all(),
             [collection_item_collection_1, artifact_item_collection_1],
             ordered=False,
         )
 
         # Collection.child_artifacts returns only the artifacts
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             collection_parent_1.child_artifacts.all(), [artifact]
         )
 
         # Collection.child_collections returns only the collections
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             collection_parent_1.child_collections.all(), [collection]
         )
 
         # Given the artifact: there is a reverse relationship
         # with the collections that belongs to
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             artifact.parent_collections.all(),
             [collection_parent_1],
         )
 
         # Given a collection: there is a reverse relationship
         # with the collections that belongs to
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             collection.parent_collections.all(),
             [collection_parent_1],
         )
 
         # Given a artifact: there is a reverse relationship
         # to the CollectionItems that belongs to
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             artifact.collection_items.all(),
             [artifact_item_collection_1],
         )
 
         # Given a collection: there is a reverse relationship
         # to the CollectionItems that belongs to
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             collection.collection_items.all(),
             [collection_item_collection_1],
         )
@@ -706,7 +706,7 @@ class CollectionItemTests(TestCase):
             created_by_user=self.user,
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.artifact.collection_items.all(),
             {artifact_in_collection_1, artifact_in_collection_2},
             ordered=False,

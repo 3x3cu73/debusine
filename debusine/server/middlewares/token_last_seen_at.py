@@ -93,7 +93,7 @@ class TokenLastSeenAtMiddlewareChannels:
 
         if token is not None:
             token.last_seen_at = timezone.now()
-            await database_sync_to_async(token.save)()
+            await token.asave()
 
         scope["token"] = token
 
