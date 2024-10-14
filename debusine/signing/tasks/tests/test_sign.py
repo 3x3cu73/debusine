@@ -455,7 +455,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch.object(key, "sign", side_effect=Exception("Boom")):
-            self.assertTrue(task.run(execute_directory))
+            self.assertFalse(task.run(execute_directory))
 
         self.assertEqual(
             task._results, [SigningResult(file="image", error_message="Boom")]
