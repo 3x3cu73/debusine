@@ -4,6 +4,8 @@
 Release history
 ===============
 
+.. _release-0.6.0:
+
 0.6.0
 -----
 
@@ -107,6 +109,8 @@ Quality
   <https://github.com/PyCQA/isort>`__.
 * Make coverage reports briefer.
 
+.. _release-0.5.0:
+
 0.5.0 (2024-09-03)
 ------------------
 
@@ -205,6 +209,8 @@ Quality
   running on the same machine.
 * Make task-killing tests more reliable.
 
+.. _release-0.4.1:
+
 0.4.1 (2024-06-28)
 ------------------
 
@@ -230,6 +236,8 @@ Quality
 ~~~~~~~
 
 * Fix license classifier in ``setup.cfg``.
+
+.. _release-0.4.0:
 
 0.4.0 (2024-06-24)
 ------------------
@@ -280,6 +288,8 @@ Quality
 * Fix cleanup order in an integration test which caused failures on slow
   architectures.
 
+.. _release-0.3.2:
+
 0.3.2 (2024-06-03)
 ------------------
 
@@ -301,6 +311,8 @@ Quality
 
 * Fix several race conditions and timeouts that caused autopkgtest failures
   on slow architectures.
+
+.. _release-0.3.1:
 
 0.3.1 (2024-05-28)
 ------------------
@@ -343,6 +355,8 @@ Quality
 
 * Skip some integration tests for architectures that weren't in bookworm.
 * Add enums for artifact and collection categories, to guard against typos.
+
+.. _release-0.3.0:
 
 0.3.0 (2024-05-23)
 ------------------
@@ -479,6 +493,8 @@ Quality
 * Auto-format HTML templates using djlint.
 * Add infrastructure for more semantic testing of HTML output.
 
+.. _release-0.2.1:
+
 0.2.1 (2024-03-07)
 ------------------
 
@@ -509,6 +525,8 @@ Quality
 ~~~~~~~
 
 * Enforce mypy project-wide, including all Django components.
+
+.. _release-0.2.0:
 
 0.2.0 (2024-02-29)
 ------------------
@@ -643,6 +661,8 @@ Quality
 * Support pydantic 1 and 2.
 * Apply mypy, pyupgrade, and shellcheck consistently.
 * Sync ``(Build-)Depends`` with ``setup.cfg``.
+
+.. _release-0.1.0:
 
 0.1.0 (2022-09-09)
 ------------------
