@@ -147,6 +147,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self._key is not None
 
         with self.open_debug_log_file("cmd-output.log", mode="wb") as log_file:
+            signed_any = False
             failed = False
             for file_path, file_response in self._files.items():
                 data_path = execute_directory / "input" / file_path
@@ -182,6 +183,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                         self.work_request_id,
                         log_file=log_file,
                     )
+                    signed_any = True
                 except Exception as e:
                     failed = True
                     self._results.append(
@@ -194,7 +196,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                         )
                     )
 
-        return not failed
+        return signed_any and not failed
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
