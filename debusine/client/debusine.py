@@ -459,10 +459,13 @@ class Debusine:
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
             for name, file in artifact.files.items():
-                if "/" in name:
-                    raise AssertionError(f"Invalid filename {name}")
+                path = destination / name
+                if path.parent != destination:
+                    if not path.is_relative_to(destination):
+                        raise AssertionError(f"Invalid filename {name}")
+                    path.parent.mkdir(parents=True, exist_ok=True)
                 stream_response_to_file(
-                    self._streaming_download(file.url), destination / name
+                    self._streaming_download(file.url), path
                 )
             return artifact
 
