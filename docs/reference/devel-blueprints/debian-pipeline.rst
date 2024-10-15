@@ -62,6 +62,8 @@ binaries on a set of architectures.
   * ``backend`` (string, optional): see :ref:`task-lintian`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
     see :ref:`task-lintian`
@@ -71,7 +73,7 @@ architectures (if any) and the architectures provided in
 ``binary_artifacts``, in each case grouping source + arch-all + arch-any
 together for the best test coverage.  If only ``Architecture: all`` binary
 packages are provided in ``binary_artifacts``, then Lintian will be run once
-for source + arch-all.
+for source + arch-all on ``{arch_all_host_architecture}``.
 
 The workflow creates a :ref:`task-lintian` for each concrete architecture,
 with task data:
@@ -79,7 +81,9 @@ with task data:
 * ``input.source_artifact``: ``{source_artifact}``
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: ``amd64``
+* ``host_architecture``: the concrete architecture, or
+  ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
+  packages are being checked by this task
 * ``environment``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
 * ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
@@ -90,11 +94,6 @@ Any of the lookups in ``input.source_artifact`` or
 <bare-data-promise>`, and in that case the workflow adds corresponding
 dependencies.  Binary promises must include an ``architecture`` field in
 their data.
-
-.. todo::
-
-    The selection of the host architecture should be controlled by pipeline
-    instructions.
 
 .. _workflow-piuparts:
 
@@ -116,20 +115,24 @@ source package on a set of architectures.
   * ``backend`` (string, optional): see :ref:`task-piuparts`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
 
 ``piuparts`` will be run on the intersection of the provided list of
 architectures (if any) and the architectures provided in
 ``binary_artifacts``, in each case grouping arch-all + arch-any together.
 If only ``Architecture: all`` binary packages are provided in
 ``binary_artifacts``, then ``piuparts`` will be run once for arch-all on
-``amd64``.
+``{arch_all_host_architecture}``.
 
 The workflow creates a :ref:`task-piuparts` for each concrete architecture,
 with task data:
 
 * ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
   for the concrete architecture or ``all``
-* ``host_architecture``: the concrete architecture
+* ``host_architecture``: the concrete architecture, or
+  ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
+  packages are being checked by this task
 * ``environment``: ``{vendor}/match:codename={codename}``
 * ``base_tgz``: ``{vendor}/match:codename={codename}``
 * ``backend``: ``{backend}``
@@ -141,10 +144,8 @@ corresponding dependencies.  Binary promises must include an
 
 .. todo::
 
-    The selection of the host architecture for architecture-independent
-    binary packages should be controlled by pipeline instructions.  A
-    similar mechanism might also control multiarch tests, such as testing
-    i386 packages on an amd64 testbed.
+    It would be useful to have a mechanism to control multiarch tests, such
+    as testing i386 packages on an amd64 testbed.
 
 .. todo::
 
@@ -171,6 +172,18 @@ Workflow ``qa``
     run tests
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
+
+  * ``architectures_allowlist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, only run on any of these
+    architecture names; while ``architectures`` is intended to be supplied
+    by users or passed down from a higher-level workflow, this field is
+    intended to be provided via :ref:`task-configuration`
+  * ``architectures_denylist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, do not run on any of these
+    architecture names; this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
@@ -207,7 +220,9 @@ corresponding dependencies.  Binary promises must include an
 ``architecture`` field in their data.
 
 The list of architectures to run on is the list of architectures from
-``binary_artifacts``, intersected with ``architectures`` if it is set.
+``binary_artifacts``, intersecting ``{architectures}`` if set, intersecting
+``{architectures_allowlist}`` if set, and subtracting
+``{architectures_denylist}`` if set.
 
 The workflow creates sub-workflows and tasks as follows, with substitutions
 based on its own task data:
@@ -230,6 +245,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
   * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 * if ``enable_reverse_dependencies_autopkgtest`` is set, a
   :ref:`reverse_dependencies_autopkgtest sub-workflow
@@ -243,6 +259,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
   * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 * if ``enable_lintian`` is set, a :ref:`lintian sub-workflow
   <workflow-lintian>`, with task data:
@@ -255,6 +272,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{lintian_backend}``
   * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``fail_on_severity``: ``{lintian_fail_on_severity}``
 
 * if ``enable_piuparts`` is set, a :ref:`piuparts sub-workflow
@@ -267,6 +285,7 @@ based on its own task data:
   * ``codename``: ``{codename}``
   * ``backend``: ``{piuparts_backend}``
   * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 .. _task-confirm:
 
@@ -365,10 +384,6 @@ output in the workflow's internal collection for use by later tasks:
     example, a UEFI signing key is only useful on architectures that use
     UEFI, and some architectures have other firmware signing arrangements.
 
-.. todo::
-
-    Should the key be controlled by pipeline instructions instead?
-
 .. _workflow-debian-pipeline:
 
 Workflow ``debian_pipeline``
@@ -390,20 +405,29 @@ typically run to build and test an upload to Debian.
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
 
+  * ``architectures_allowlist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, only run on any of these
+    architecture names; while ``architectures`` is intended to be supplied
+    by users, this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``architectures_denylist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, do not run on any of these
+    architecture names; this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
+
   * ``signing_template_names`` (dictionary, optional): mapping from
     architecture to name of binary package that should be used as signing
     templates by the :ref:`make_signed_source sub-workflow
     <workflow-make-signed-source>`
 
-  * ``instructions`` (:ref:`lookup-single` with default category
-    ``debian:pipeline-instructions``, optional): a
-    ``debian:pipeline-instructions`` collection used to configure various
-    rules and exceptions
-
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
   * ``sbuild_build_logs_collection`` (:ref:`lookup-single` with default
     category ``debian:package-build-logs``, optional): collection where
     build logs should be retained
+  * ``sbuild_environment_variant`` (string, optional): variant of the
+    environment to build on, e.g. ``buildd``
 
   * ``enable_check_installability`` (boolean, defaults to True): whether to
     include installability-checking tasks
@@ -457,6 +481,12 @@ typically run to build and test an upload to Debian.
     ``ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/``): the upload
     queue, as an ``ftp://`` or ``sftp://`` URL
 
+The effective set of architectures is ``{architectures}`` (defaulting to all
+architectures supported by this debusine instance and the
+``{vendor}:{codename}`` suite, plus ``all``), intersecting
+``{architectures_allowlist}`` if set, and subtracting
+``{architectures_denylist}`` if set.
+
 The workflow creates sub-workflows and tasks as follows, with substitutions
 based on its own task data:
 
@@ -465,9 +495,10 @@ based on its own task data:
   * ``input.source_artifact``: ``{source_artifact}``
   * ``target_distribution``: ``{vendor}:{codename}``
   * ``backend``: ``{sbuild_backend}``
-  * ``architectures``: if ``{architectures}`` is set, then
-    ``{architectures}`` plus ``all``
+  * ``architectures``: the effective set of architectures
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``, if set
   * ``build_logs_collection``: ``{sbuild_build_logs_collection}``, if set
+  * ``environment_variant``: ``{sbuild_environment_variant}``, if set
   * ``signing_template_names``: ``{signing_template_names}``, if set
 
 * if any of ``enable_check_installability``, ``enable_autopkgtest``,
@@ -478,6 +509,7 @@ based on its own task data:
   * ``binary_artifacts``:
     ``internal@collections/name:build-{architecture}``, for each available
     architecture
+  * ``architectures``: the effective set of architectures
 
 * a :ref:`task-confirm`
 
@@ -494,7 +526,7 @@ based on its own task data:
     ``signing_template_names``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
-  * ``architectures``: ``{architectures}``
+  * ``architectures``: the effective set of architectures
   * ``purpose``: ``{make_signed_source_purpose}``
   * ``key``: ``{make_signed_source_key}``
   * ``sbuild_backend``: ``{sbuild_backend}``
@@ -515,17 +547,6 @@ based on its own task data:
 The first work request for each architecture in the :ref:`make_signed_source
 sub-workflow <workflow-make-signed-source>` and the first work request in
 the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
-
-.. todo::
-
-    Actually use the pipeline instructions to configure various
-    sub-workflows.  This will be easier to do once its design is further
-    along.
-
-.. todo::
-
-    Should signing template names be controlled by pipeline instructions
-    instead?
 
 .. todo::
 

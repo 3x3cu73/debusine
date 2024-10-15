@@ -41,6 +41,8 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``backend`` (optional string): see :ref:`package-build-task`
   * ``architectures`` (required list of strings): list of architectures to
     build. It can include ``all`` to build a binary for ``Architecture: all``
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to build ``Architecture: all`` packages
   * ``build_logs_collection`` (:ref:`lookup-single` with default category
     ``debian:package-build-logs``, optional): collection where build logs
     should be retained; if unset, build logs are not added to any collection
@@ -60,8 +62,9 @@ This workflow takes a source package and creates sbuild work requests (see
     templates by the :ref:`task-extract-for-signing`
 
 The source package will be built on the intersection of the provided list of
-architectures and the architectures supported in the ``Architecture:`` field of
-the source package. The architecture ``all`` packages are built in an ``amd64`` environment.
+architectures and the architectures supported in the ``Architecture:`` field
+of the source package. Architecture ``all`` packages are built on
+``arch_all_host_architecture``.
 
 The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
@@ -182,6 +185,8 @@ architectures.
   * ``backend`` (string, optional): see :ref:`task-autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``include_tests``, ``exclude_tests``, ``debug_level``,
     ``extra_environment``, ``needs_internet``, ``fail_on``, ``timeout``: see
@@ -190,7 +195,7 @@ architectures.
 Tests will be run on the intersection of the provided list of architectures
 (if any) and the architectures provided in ``binary_artifacts``.  If only
 ``Architecture: all`` binary packages are provided in ``binary_artifacts``,
-then tests are run on ``amd64``.
+then tests are run on ``{arch_all_host_architecture}``.
 
 The workflow creates an :ref:`task-autopkgtest` for each concrete
 architecture, with task data:
@@ -219,10 +224,8 @@ the internal collection, using the item name
 
 .. todo::
 
-    The selection of the host architecture for architecture-independent
-    binary packages should be controlled by pipeline instructions.  A
-    similar mechanism might also control multiarch tests, such as testing
-    i386 packages on an amd64 testbed.
+    It would be useful to have a mechanism to control multiarch tests, such
+    as testing i386 packages on an amd64 testbed.
 
 
 .. _workflow-event-reactions:
