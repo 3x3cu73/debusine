@@ -745,7 +745,7 @@ class DebusineTests(TestCase):
         responses.assert_call_count(url, 1)
 
     def add_get_download_artifact_response(
-        self, files: int = 0, file_size: int = 10240
+        self, files: int = 0, file_size: int = 10240, directories: bool = False
     ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
@@ -758,15 +758,17 @@ class DebusineTests(TestCase):
         )
         url_download_artifact = f"{artifact_base_url}?archive=tar.gz"
 
+        directory = "directory/sub-directory/" if directories else ""
+
         response_files = {
-            f"file{i}": FileResponse(
+            f"{directory}file{i}": FileResponse(
                 size=file_size,
                 checksums={
                     "sha256": pydantic.parse_obj_as(StrMaxLength255, "abc123")
                 },
                 type="file",
                 url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, f"{artifact_base_url}file{i}"
+                    pydantic.AnyUrl, f"{artifact_base_url}{directory}file{i}"
                 ),
             )
             for i in range(files)
@@ -930,6 +932,31 @@ class DebusineTests(TestCase):
         self.assertEqual(
             file.read_bytes(),
             (downloaded_directory / file.name).read_bytes(),
+        )
+
+    @responses.activate
+    def test_download_artifact_single_file_with_parent_directory(self) -> None:
+        """download_artifact() handles directories in single-file downloads."""
+        contents = b"file contents"
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(
+            files=1, directories=True
+        )
+        destination = downloaded_directory / "directory/sub-directory/file0"
+
+        responses.add(
+            responses.GET,
+            artifact_response.files["directory/sub-directory/file0"].url,
+            contents,
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(destination.read_bytes(), contents)
+        self.logger.info.assert_called_with(
+            "Downloading artifact files into %s", downloaded_directory
         )
 
     def test_should_download_as_tarball_single_file(self) -> None:

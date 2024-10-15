@@ -55,6 +55,8 @@ Files in artifacts are content-addressed (stored by hash) in the
 database, so a single file can be referenced in multiple places without
 unnecessary data duplication.
 
+Files in artifacts have names that may include directories.
+
 .. _explanation-collections:
 
 Collections
