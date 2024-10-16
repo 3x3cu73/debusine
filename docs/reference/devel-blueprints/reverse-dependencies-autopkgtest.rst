@@ -30,6 +30,8 @@ package in a suite.
   * ``backend`` (string, optional): see :ref:`task-autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
   * ``packages_allowlist`` (list of strings, optional): restrict tests to
     packages from this list
   * ``packages_denylist`` (list of strings, optional): skip tests of
@@ -61,8 +63,9 @@ for each one, with task data as follows:
 * ``context_artifacts``: ``{binary_artifacts}`` (the binary packages whose
   reverse-dependencies are being tested) plus ``{context_artifacts}`` (any
   other binary packages used to satisfy dependencies of tests)
-* ``vendor``, ``codename``, ``backend``, ``architectures``, ``debug_level``:
-  copied from workflow task data parameters of the same names
+* ``vendor``, ``codename``, ``backend``, ``architectures``,
+  ``arch_all_host_architecture``, ``debug_level``: copied from workflow task
+  data parameters of the same names
 
 Any of the lookups in ``binary_artifacts`` or ``context_artifacts`` may
 result in :ref:`promises <bare-data-promise>`, and in that case the workflow
@@ -78,8 +81,7 @@ and arm64 will provide the items ``debusine_0.5.0/autopkgtest-amd64`` and
 
     We will probably need the ability to control parameters such as
     ``fail_on`` in sub-workflows, but these are often quite
-    package-specific.  This may need to be handled via pipeline instructions
-    rather than via this workflow's task data.
+    package-specific.
 
 .. todo::
 
