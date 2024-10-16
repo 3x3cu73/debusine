@@ -13,7 +13,7 @@ import re
 import sys
 import types
 from collections.abc import Callable, Generator
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import django.http
 from django.conf import settings
@@ -86,26 +86,54 @@ class ScopeMiddleware:
                 # /api/ gets special treatment, as scope can also be specified
                 # in a header
                 scope_name = request.META.get("HTTP_X_DEBUSINE_SCOPE")
-                if scope_name is None:
-                    scope_name = settings.DEBUSINE_DEFAULT_SCOPE
             elif is_valid_scope_name(mo.group(1)):
                 scope_name = mo.group(1)
 
-        if scope_name is not None:
-            scope = self.get_scope(scope_name)
-            context.scope = scope
-            if scope is not None:
-                setattr(request, "urlconf", get_scope_urlconf(scope.name))
-        else:
-            context.scope = None
+        if scope_name is None:
+            scope_name = settings.DEBUSINE_DEFAULT_SCOPE
+
+        context.set_scope(self.get_scope(scope_name))
+        setattr(request, "urlconf", get_scope_urlconf(scope_name))
 
         return self.get_response(request)
 
-    def get_scope(self, name: str) -> Optional["Scope"]:
+    def get_scope(self, name: str) -> "Scope":
         """Set the current scope to the given named one."""
+        from django.shortcuts import get_object_or_404
+
         from debusine.db.models import Scope
 
+        return get_object_or_404(Scope, name=name)
+
+
+class AuthorizationMiddleware:
+    """
+    Check user access to the current scope.
+
+    If used, it must be sequenced after
+    django.contrib.auth.middleware.AuthenticationMiddleware, since it needs the
+    current user, and after
+    debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware
+    to validate the access of the worker token.
+    """
+
+    def __init__(
+        self,
+        get_response: Callable[
+            [django.http.HttpRequest], django.http.HttpResponse
+        ],
+    ):
+        """Middleware API entry point."""
+        self.get_response = get_response
+
+    def __call__(
+        self, request: django.http.HttpRequest
+    ) -> django.http.HttpResponse:
+        """Middleware entry point."""
+        from debusine.db.context import ContextConsistencyError, context
+
         try:
-            return Scope.objects.get(name=name)
-        except Scope.DoesNotExist:
-            return None
+            context.set_user(request.user)
+        except ContextConsistencyError as e:
+            return django.http.HttpResponseForbidden(str(e))
+        return self.get_response(request)

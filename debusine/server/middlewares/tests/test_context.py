@@ -37,12 +37,12 @@ class ContextMiddlewareTests(TestCase):
             self.assertIsNone(context.scope)
 
             # It can be set inside the view
-            context.scope = mock_scope
+            context.set_scope(mock_scope)
             self.assertEqual(context.scope, mock_scope)
 
         with context.local():
             # Simulate a scope left around by a previous request
-            context.scope = mock_scope_old
+            context.set_scope(mock_scope_old)
 
             wrapped_view = ContextMiddleware(view)
             wrapped_view(cast(django.http.HttpRequest, None))
@@ -66,12 +66,12 @@ class ContextMiddlewareChannelsTests(IsolatedAsyncioTestCase):
             self.assertIsNone(context.scope)
 
             # It can be set inside the view
-            context.scope = mock_scope
+            context.set_scope(mock_scope)
             self.assertEqual(context.scope, mock_scope)
 
         with context.local():
             # Simulate a scope left around by a previous request
-            context.scope = mock_scope_old
+            context.set_scope(mock_scope_old)
 
             wrapped_view = ContextMiddlewareChannels(view)
             await wrapped_view(cast(dict[str, Any], None), None, None)
