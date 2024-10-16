@@ -455,7 +455,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         task.prepare_to_run(download_directory, execute_directory)
 
         with mock.patch.object(key, "sign", side_effect=Exception("Boom")):
-            self.assertTrue(task.run(execute_directory))
+            self.assertFalse(task.run(execute_directory))
 
         self.assertEqual(
             task._results, [SigningResult(file="image", error_message="Boom")]
@@ -496,6 +496,80 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
             SigningMode.ATTACHED,
             1,
             log_file=mock.ANY,
+        )
+
+    def test_run_uefi_on_kmod(self) -> None:
+        """run() skips kernel modules for UEFI signing."""
+        key = Key.objects.create(
+            purpose=Key.Purpose.UEFI,
+            fingerprint="0" * 64,
+            private_key={},
+            public_key=b"",
+        )
+        download_directory = self.create_temporary_directory()
+        execute_directory = self.create_temporary_directory()
+        (image := download_directory / "image").touch()
+        (foo_ko := download_directory / "foo.ko").touch()
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        task.work_request_id = 1
+        task._files = self.make_files_response(
+            {"image": image, "foo.ko": foo_ko}
+        )
+        task._key = key
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+        task.prepare_to_run(download_directory, execute_directory)
+
+        with mock.patch.object(key, "sign"):
+            self.assertTrue(task.run(execute_directory))
+
+        self.assertEqual(
+            task._results,
+            [
+                SigningResult(file="image", output_file="image.sig"),
+                SigningResult(
+                    file="foo.ko",
+                    error_message="Skipped kernel module (not yet supported)",
+                ),
+            ],
+        )
+
+    def test_run_uefi_on_only_kmod(self) -> None:
+        """run() fails if no files are signed."""
+        key = Key.objects.create(
+            purpose=Key.Purpose.UEFI,
+            fingerprint="0" * 64,
+            private_key={},
+            public_key=b"",
+        )
+        download_directory = self.create_temporary_directory()
+        execute_directory = self.create_temporary_directory()
+        (foo_ko := download_directory / "foo.ko").touch()
+        task = Sign(
+            task_data={"purpose": KeyPurpose.UEFI, "unsigned": 2, "key": 1}
+        )
+        task.work_request_id = 1
+        task._files = self.make_files_response({"foo.ko": foo_ko})
+        task._key = key
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+        task.prepare_to_run(download_directory, execute_directory)
+
+        with mock.patch.object(key, "sign"):
+            self.assertFalse(task.run(execute_directory))
+
+        self.assertEqual(
+            task._results,
+            [
+                SigningResult(
+                    file="foo.ko",
+                    error_message="Skipped kernel module (not yet supported)",
+                ),
+            ],
         )
 
 

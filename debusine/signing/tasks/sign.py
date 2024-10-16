@@ -147,11 +147,24 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self._key is not None
 
         with self.open_debug_log_file("cmd-output.log", mode="wb") as log_file:
+            signed_any = False
+            failed = False
             for file_path, file_response in self._files.items():
                 data_path = execute_directory / "input" / file_path
                 signature_path = (
                     execute_directory / "output" / f"{file_path}.sig"
                 )
+                # TODO: Implement kernel module signing with kmodsign (#939392)
+                if data_path.suffix == ".ko" and KeyPurpose.UEFI:
+                    self._results.append(
+                        SigningResult(
+                            file=file_path,
+                            error_message=(
+                                "Skipped kernel module (not yet supported)"
+                            ),
+                        )
+                    )
+                    continue
                 signature_path.parent.mkdir(parents=True, exist_ok=True)
                 # TODO: The signing mode could be specified in the task
                 # data.  For now we hardcode ones that make sense.
@@ -170,7 +183,9 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                         self.work_request_id,
                         log_file=log_file,
                     )
+                    signed_any = True
                 except Exception as e:
+                    failed = True
                     self._results.append(
                         SigningResult(file=file_path, error_message=str(e))
                     )
@@ -181,7 +196,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                         )
                     )
 
-        return True
+        return signed_any and not failed
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
