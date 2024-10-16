@@ -134,6 +134,8 @@ Workflow tasks
 ``Workflow`` tasks represent a collection of other tasks; see
 :ref:`explanation-workflows`.
 
+.. _task-type-signing:
+
 Signing tasks
 =============
 
