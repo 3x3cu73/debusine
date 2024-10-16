@@ -10,16 +10,17 @@
 """Data models for db scopes."""
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import UniqueConstraint
+from django.db.models import QuerySet, UniqueConstraint
 
 if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models.auth import Group
+    from debusine.db.models.auth import Group, User
 else:
     TypedModelMeta = object
 
@@ -61,12 +62,20 @@ def validate_scope_name(value: str) -> None:
         )
 
 
+class ScopeRoles(models.TextChoices):
+    """Available roles for a Scope."""
+
+    OWNER = "owner", "Owner"
+
+
 class Scope(models.Model):
     """
     Scope model.
 
     This is used to create different distinct sets of groups and workspaces
     """
+
+    Roles: TypeAlias = ScopeRoles
 
     name = models.CharField(
         max_length=255, unique=True, validators=[validate_scope_name]
@@ -87,14 +96,27 @@ class Scope(models.Model):
         )
         return scope_role
 
+    # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
+    def get_roles(
+        self, user: Union["User", "AnonymousUser"]
+    ) -> QuerySet["ScopeRole", "ScopeRoles"]:
+        """Get the roles of the user on this scope."""
+        if not user.is_authenticated:
+            result = ScopeRole.objects.none().values_list("role", flat=True)
+        else:
+            result = (
+                ScopeRole.objects.filter(scope=self, group__users=user)
+                .values_list("role", flat=True)
+                .distinct()
+            )
+        # QuerySet sees a CharField, but we know it's a ScopeRoles enum
+        return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
+
 
 class ScopeRole(models.Model):
     """Role assignments for scopes."""
 
-    class Roles(models.TextChoices):
-        """Available roles for a Scope."""
-
-        OWNER = "owner", "Owner"
+    Roles: TypeAlias = ScopeRoles
 
     scope = models.ForeignKey(
         Scope,
