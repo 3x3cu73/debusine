@@ -24,34 +24,54 @@ class CreateScopeCommandTests(TestCase):
     """Tests for scope create management command."""
 
     def assertHasScope(
-        self, name: str = "scope", users: list[User] | None = None
+        self,
+        name: str = "scope",
+        group_name: str | None = None,
+        users: list[User] | None = None,
     ) -> None:
         """Check that the given scope exists, with its Owners group."""
         if users is None:
             users = []
         scope = Scope.objects.get(name=name)
-        admin_group = Group.objects.get(scope=scope, name="Owners")
-        self.assertQuerysetEqual(admin_group.users.all(), users)
-        role = ScopeRole.objects.get(scope=scope, group=admin_group)
-        self.assertEqual(role.role, ScopeRole.Roles.OWNER)
+        if group_name is not None:
+            admin_group = Group.objects.get(scope=scope, name=group_name)
+            self.assertQuerysetEqual(admin_group.users.all(), users)
+            role = ScopeRole.objects.get(scope=scope, group=admin_group)
+            self.assertEqual(role.role, ScopeRole.Roles.OWNER)
 
     def test_create(self) -> None:
         """Test a successful create."""
-        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--with-owners-group"
+        )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
-        self.assertHasScope()
+        self.assertHasScope(group_name="Owners")
+
+    def test_create_custom_group_name(self) -> None:
+        """Test a successful create with specified group name."""
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--with-owners-group=Admin"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(group_name="Admin")
 
     def test_idempotent(self) -> None:
         """Test idempotence in creating twice."""
-        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--with-owners-group"
+        )
         scope = Scope.objects.get(name="scope")
         admin_group = Group.objects.get(scope=scope, name="Owners")
         admin_group.users.set([self.playground.get_default_user()])
 
         # Recreate: the existing database objects are maintained
-        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--with-owners-group"
+        )
         new_scope = Scope.objects.get(name="scope")
         self.assertEqual(new_scope.pk, scope.pk)
         new_group = Group.objects.get(scope=new_scope, name="Owners")
@@ -59,6 +79,15 @@ class CreateScopeCommandTests(TestCase):
 
         # The previous group membership is also maintained
         self.assertHasScope(users=[self.playground.get_default_user()])
+
+    def test_no_admin_group(self) -> None:
+        """Test a successful create with no admin group."""
+        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope()
+        self.assertFalse(Group.objects.filter(scope__name="scope").exists())
 
 
 class RenameScopeCommandTests(TestCase):

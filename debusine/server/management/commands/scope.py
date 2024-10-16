@@ -35,10 +35,19 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
-        create = subparsers.add_parser("create")
+        create = subparsers.add_parser("create", help="Ensure a scope exists")
         create.add_argument("name", help="Name for the new scope")
+        create.add_argument(
+            "--with-owners-group",
+            type=str,
+            nargs="?",
+            metavar="name",
+            const="Owners",
+            help="Ensure the scope has the named owners group"
+            " (name defaults to 'Owners')",
+        )
 
-        rename = subparsers.add_parser("rename")
+        rename = subparsers.add_parser("rename", help="Rename a scope")
         rename.add_argument("scope", help="Scope to rename")
         rename.add_argument("name", help="New name for the scope")
 
@@ -62,7 +71,9 @@ class Command(DebusineBaseCommand):
 
         func(*args, **options)
 
-    def handle_create(self, *, name: str, **options) -> NoReturn:
+    def handle_create(
+        self, *, name: str, with_owners_group: str | None = None, **options
+    ) -> NoReturn:
         """
         Create a scope, initialized with an Owners group.
 
@@ -71,11 +82,12 @@ class Command(DebusineBaseCommand):
         """
         with transaction.atomic():
             scope, _ = Scope.objects.get_or_create(name=name)
-            # Make sure the scope has an Owners group
-            admin_group, _ = Group.objects.get_or_create(
-                scope=scope, name="Owners"
-            )
-            scope.assign_role(ScopeRole.Roles.OWNER, admin_group)
+            if with_owners_group:
+                # Make sure the scope has an Owners group
+                admin_group, _ = Group.objects.get_or_create(
+                    scope=scope, name=with_owners_group
+                )
+                scope.assign_role(ScopeRole.Roles.OWNER, admin_group)
 
         raise SystemExit(0)
 
