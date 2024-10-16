@@ -1,4 +1,5 @@
 {% extends "web/_base.html" %}
+{% load debusine %}
 {% block title %}Welcome to debusine-server!{% endblock %}
 {% block content %}
     <h1 class="mb-3">Welcome to debusine!</h1>
@@ -49,4 +50,14 @@
             <p>No work requests created by {{ user.username }}.</p>
         {% endif %}
     {% endif %}
+    <h2>Scopes</h2>
+    <ul>
+        {% for scope in scopes %}
+            <li>
+                {% withscope scope %}
+                    <a href="{% url 'workspaces:list' %}">{{ scope }}</a>
+                {% endwithscope %}
+            </li>
+        {% endfor %}
+    </ul>
 {% endblock %}

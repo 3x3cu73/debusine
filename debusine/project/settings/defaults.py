@@ -170,6 +170,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'debusine.web.context_processors.server_info',
+                'debusine.web.context_processors.application_context',
             ]
         },
     }
@@ -180,6 +181,7 @@ MIDDLEWARE: list[str] = [
     'debusine.server.middlewares.context.ContextMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'debusine.server.scopes.ScopeMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',

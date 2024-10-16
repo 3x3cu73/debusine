@@ -13,6 +13,7 @@ from datetime import timedelta
 from typing import ClassVar
 from unittest import mock
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.test import override_settings
@@ -678,6 +679,68 @@ class WidgetTests(TestCase):
             with self.assertRaises(RuntimeError) as e:
                 template_debusine.widget(None, _TestWidget())
             self.assertEqual(str(e.exception), "ERROR")
+
+
+class LegacyRedirectTests(TestCase):
+    """Test the best effort redirects for unscoped URLs."""
+
+    def test_redirect_valid(self):
+        """Test redirection of a valid legacy URL."""
+        response = self.client.get("/accounts/foo/bar?baz=true")
+        self.assertEqual(
+            response.status_code, status.HTTP_301_MOVED_PERMANENTLY
+        )
+        self.assertEqual(
+            response.headers["Location"],
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/accounts/foo/bar?baz=true",
+        )
+
+    def test_redirect_invalid(self):
+        """Test redirection of an invalid legacy URL."""
+        # Misspelled url (misses trailing 's')
+        response = self.client.get("/account/foo/bar?baz=true")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_reproduce_redirect_loop(self):
+        """Reproduce a redirect loop."""
+        artifact, _ = self.playground.create_artifact()
+
+        response = self.client.get(f"/api/1.0/artifact/{artifact.pk}")
+        self.assertEqual(
+            response.status_code, status.HTTP_301_MOVED_PERMANENTLY
+        )
+        self.assertEqual(
+            response.headers["Location"], f"/api/1.0/artifact/{artifact.pk}/"
+        )
+
+        response = self.client.get(
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/artifact/{artifact.pk}"
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_301_MOVED_PERMANENTLY
+        )
+        self.assertEqual(
+            response.headers["Location"],
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/artifact/{artifact.pk}/",
+        )
+
+    # urlconfs are created at Django startup, so changing the setting
+    # afterwards has no effect: the redirect replacement pattern has already
+    # been created. This test would be pointless, but keeping it here as
+    # documentation. I would not subclass RedirectView only to have a more
+    # dynamic replacement pattern for use only in tests.
+    #
+    # @override_settings(DEBUSINE_DEFAULT_SCOPE="debian")
+    # def test_redirect_different_scope(self):
+    #     """Redirection uses DEBUSINE_DEFAULT_SCOPE."""
+    #     response = self.client.get("/accounts/foo/bar?baz=true")
+    #     self.assertEqual(
+    #         response.status_code, status.HTTP_301_MOVED_PERMANENTLY
+    #     )
+    #     self.assertEqual(
+    #         response.headers["Location"],
+    #         "/debian/accounts/foo/bar?baz=true",
+    #     )
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
