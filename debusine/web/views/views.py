@@ -54,7 +54,9 @@ class HomepageView(TemplateView):
             ).order_by("name")
             context["work_request_list"] = None
 
-        context["scopes"] = Scope.objects.all()
+        context["scopes"] = Scope.can_display(user=self.request.user).order_by(
+            "name"
+        )
 
         return context
 

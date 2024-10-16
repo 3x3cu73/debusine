@@ -140,6 +140,15 @@ class ViewTestMixin(unittest.TestCase):
 
         self.assertEqual(normalized_html_node, normalized_html_expected)
 
+    def get_node_text_normalized(
+        self, node: lxml.objectify.ObjectifiedElement
+    ) -> str:
+        """Get the node text contents, with spaces normalized."""
+        # itertext will iterate on whitespace-only blocks, so it needs two
+        # passes: one to reconstruct the text, and one to normalise whitespace
+        sample = "".join(node.itertext())
+        return " ".join(sample.strip().split())
+
     def assertTextContentEqual(
         self,
         node: lxml.objectify.ObjectifiedElement,
@@ -152,10 +161,7 @@ class ViewTestMixin(unittest.TestCase):
         whitespace and newlines become a single space, to simplify dealing with
         the way HTML collapses whitespace.
         """
-        # itertext will iterate on whitespace-only blocks, so it needs to
-        # passes: one to reconstruct the test, and one to normalise whitespace
-        sample = "".join(node.itertext())
-        sample = " ".join(sample.strip().split())
+        sample = self.get_node_text_normalized(node)
         text = " ".join(text.strip().split())
         self.assertEqual(sample, text)
 
