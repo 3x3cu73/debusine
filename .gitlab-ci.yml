@@ -188,6 +188,11 @@ piuparts:
   before_script:
     - ci/pin-django-from-bookworm-backports.sh
 
+aptly:
+  extends: .publish-aptly
+  variables:
+    RELEASE: 'bookworm'
+
 pages:
   stage: deploy
   dependencies:
