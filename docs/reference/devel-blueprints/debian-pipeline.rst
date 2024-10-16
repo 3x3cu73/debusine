@@ -557,6 +557,13 @@ the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
     uploads rather than just adding them to suites in an unconstrained way.
     This will probably involve a new workflow yet to be designed.
 
+.. todo::
+
+    The pipeline should also include the ability to schedule a `debdiff
+    against a baseline suite
+    <https://salsa.debian.org/freexian-team/debusine/-/issues/398>`_ (either
+    directly or in a sub-workflow).
+
 API changes
 ===========
 
