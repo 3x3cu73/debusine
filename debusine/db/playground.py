@@ -11,12 +11,15 @@
 
 import tempfile
 from datetime import timedelta
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
+from django.test import override_settings
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -37,6 +40,8 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     FileUpload,
+    Scope,
+    TaskDatabase,
     Token,
     User,
     WorkRequest,
@@ -47,7 +52,6 @@ from debusine.db.models import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
@@ -102,6 +106,15 @@ class Playground(ArtifactPlayground):
                 configuration={},
             )
 
+    @cached_property
+    def default_scope(self) -> Scope:
+        """Get the default workspace used by create methods."""
+        # TODO: when tests pass with scoped workspaces, switch to a differently
+        # named default scope for tests, to catch code possibly depending on
+        # the fallback scope introduced by the migration
+        # return self.get_or_create_scope(name="tests")
+        return self.get_or_create_scope(name=settings.DEBUSINE_DEFAULT_SCOPE)
+
     def get_default_workspace(self) -> Workspace:
         """Get the default workspace used by create methods."""
         return self.create_workspace()
@@ -116,6 +129,10 @@ class Playground(ArtifactPlayground):
                 content_type=ContentType.objects.get_for_model(model),
             )
         )
+
+    def get_or_create_scope(self, name: str) -> Scope:
+        """Create a scope, or return an existing scope."""
+        return Scope.objects.get_or_create(name=name)[0]
 
     def create_token_enabled(
         self, with_user: bool = False, **kwargs: Any
@@ -136,13 +153,20 @@ class Playground(ArtifactPlayground):
         return token
 
     def create_workspace(
-        self, *, file_store: FileStore | None = None, **kwargs: Any
+        self,
+        *,
+        file_store: FileStore | None = None,
+        scope: Scope | None = None,
+        **kwargs: Any,
     ) -> Workspace:
         """Create a Workspace and return it."""
         if file_store is None:
             file_store = self.get_default_file_store()
+        if scope is None:
+            scope = self.default_scope
         workspace_name = kwargs.pop("name", self.default_workspace_name)
         workspace, _ = Workspace.objects.get_or_create(
+            scope=scope,
             name=workspace_name,
             defaults={**{"default_file_store": file_store, **kwargs}},
         )
@@ -181,6 +205,30 @@ class Playground(ArtifactPlayground):
             task_name=task_name,
             task_data=task_data or {},
             **kwargs,
+        )
+
+    def create_workflow(
+        self,
+        task_name: str = "noop",
+        task_data: dict[str, Any] | None = None,
+        parent: WorkRequest | None = None,
+        status: WorkRequest.Statuses | None = None,
+    ) -> WorkRequest:
+        """Create a workflow."""
+        workflow_template_name = f"{task_name}-template"
+        try:
+            template = WorkflowTemplate.objects.get(name=workflow_template_name)
+        except WorkflowTemplate.DoesNotExist:
+            template = self.create_workflow_template(
+                name=workflow_template_name, task_name=task_name
+            )
+
+        return WorkRequest.objects.create_workflow(
+            template=template,
+            created_by=self.get_default_user(),
+            data=task_data or {},
+            parent=parent,
+            status=status,
         )
 
     def create_work_request(
@@ -393,7 +441,10 @@ class Playground(ArtifactPlayground):
                     )
 
                 FileInArtifact.objects.create(
-                    artifact=artifact, path=path, file=fileobj
+                    artifact=artifact,
+                    path=path,
+                    file=fileobj,
+                    complete=not skip_add_files_in_store,
                 )
 
         return artifact, files_contents
@@ -615,6 +666,7 @@ class Playground(ArtifactPlayground):
                     else SbuildBuildComponent.ANY
                 )
             ],
+            build_profiles=None,
         )
         if workflow:
             return workflow.create_child(
@@ -632,11 +684,17 @@ class Playground(ArtifactPlayground):
                 workspace=workspace or self.get_default_workspace(),
             )
 
-    def compute_dynamic_data(self, work_request: WorkRequest) -> None:
+    def compute_dynamic_data(
+        self, work_request: WorkRequest, worker: Worker | None = None
+    ) -> None:
         """Compute dynamic data for the work request, and save it."""
-        task = work_request.get_task()
-        if data := task.compute_dynamic_data(TaskDatabase(work_request)):
-            work_request.dynamic_task_data = data.dict()
+        task = work_request.get_task(worker=worker)
+        with override_settings(DEBUSINE_FQDN="debusine-playground.net"):
+            data = task.compute_dynamic_data(TaskDatabase(work_request))
+        if data:
+            work_request.dynamic_task_data = model_to_json_serializable_dict(
+                data
+            )
         else:
             work_request.dynamic_task_data = None
         work_request.save()
@@ -670,13 +728,13 @@ class Playground(ArtifactPlayground):
             workflow=workflow,
             workspace=workspace,
         )
-
-        # Resolve dynamic data
-        self.compute_dynamic_data(work_request)
-
-        # Assign a worker
         if worker is None:
             worker = self.create_worker()
+
+        # Resolve dynamic data
+        self.compute_dynamic_data(work_request, worker)
+
+        # Assign a worker
         work_request.assign_worker(worker)
         work_request.mark_running()
 

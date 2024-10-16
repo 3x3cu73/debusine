@@ -15,9 +15,8 @@ from pathlib import Path
 from typing import Generic, TypeVar, cast
 from urllib.parse import urljoin
 
-from debian.deb822 import Deb822, Release
-
 import requests
+from debian.deb822 import Deb822, Release
 
 from debusine.client.exceptions import ContentValidationError
 from debusine.client.utils import get_url_contents_sha256sum
@@ -29,7 +28,6 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
-
 
 TD = TypeVar("TD", bound=BaseTaskData)
 

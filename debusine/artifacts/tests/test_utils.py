@@ -12,7 +12,6 @@
 from unittest import TestCase
 
 from debian import deb822
-
 from debusine.artifacts import utils
 from debusine.test import TestHelpersMixin
 

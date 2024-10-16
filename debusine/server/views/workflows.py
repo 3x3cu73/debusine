@@ -12,16 +12,10 @@
 import logging
 
 from django.db.models import QuerySet
-from django.http import (
-    Http404,
-)
-
-
+from django.http import Http404
 from rest_framework import status, views
-from rest_framework.exceptions import (
-    NotFound,
-    PermissionDenied as DRFPermissionDenied,
-)
+from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response

@@ -20,10 +20,8 @@ from typing import Any
 
 import debusine.utils
 from debusine.artifacts.models import CollectionCategory
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -54,23 +52,25 @@ class Piuparts(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return PiupartsDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ),
-            base_tgz_id=task_database.lookup_single_artifact(
+            base_tgz_id=self.get_environment(
+                task_database,
                 self.data.base_tgz,
                 default_category=CollectionCategory.ENVIRONMENTS,
+                image_category=ExecutorImageCategory.TARBALL,
+                set_backend=False,
             ),
         )
 
     def fetch_input(self, destination: Path) -> bool:
-        # FetchBuildUploadMixin method
         """Populate work directory with user-specified binary artifact(s)."""
         assert self.dynamic_data
 
@@ -92,7 +92,7 @@ class Piuparts(
            debian:system-image (for piuparts --basetgz).
         :return: True if valid files were found
         """
-        # Find the files to test or early exit if not files
+        # Find the files to test or early exit if no files
         self._deb_files = debusine.utils.find_files_suffixes(
             download_directory, [".deb"]
         )
@@ -207,7 +207,6 @@ class Piuparts(
         self._base_tar = processed_tar
 
     def _cmdline(self):
-        # FetchBuildUploadMixin method
         """Build full piuparts command line."""
         cmdline = []
 
@@ -241,11 +240,9 @@ class Piuparts(
         return True
 
     def upload_artifacts(
-        self, build_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
-        # FetchBuildUploadMixin method
+        self, execute_directory: Path, *, execution_success: bool  # noqa: U100
+    ) -> None:
         """cmd-output.log is enough for now, upload nothing."""
-        return True
 
     def get_label(self) -> str:
         """Return the task label."""

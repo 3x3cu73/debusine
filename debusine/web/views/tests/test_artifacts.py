@@ -17,6 +17,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar, TYPE_CHECKING
 
+import lxml
+import yaml
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max
@@ -24,16 +26,12 @@ from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
 from django.urls import reverse
 from django.utils.http import http_date
-
-import lxml
-
 from rest_framework import status
-
-import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     FileInArtifact,
     Token,
     User,
@@ -213,6 +211,35 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 )
                 self.assertEqual(tr.td[1].get("title"), str(file.file.size))
 
+    def assertRelations(
+        self, tree: lxml.etree._Element, artifact: Artifact
+    ) -> None:
+        """Ensure that there is a relation list with all the relations."""
+        relations = artifact.relations.all()
+        targeted_by = artifact.targeted_by.filter(
+            type=ArtifactRelation.Relations.EXTENDS
+        )
+        num_relations = len(relations) + len(targeted_by)
+        tables = tree.xpath("//table[@id='relation-list']")
+        if num_relations == 0:
+            self.assertFalse(tables)
+            return
+
+        table = tables[0]
+        self.assertEqual(len(table.tbody.tr), num_relations)
+        for tr, relation in zip(table.tbody.tr, relations):
+            with self.subTest(str(tr)):
+                self.assertEqual(tr.td[0].text, relation.type)
+                self.assertEqual(
+                    tr.td[1].i.attrib["class"], "bi bi-arrow-right"
+                )
+                self.assertEqual(tr.td[3].a.text, relation.target.get_label())
+        for tr, relation in zip(table.tbody.tr[len(relations) :], targeted_by):
+            with self.subTest(str(tr)):
+                self.assertEqual(tr.td[0].text, relation.type)
+                self.assertEqual(tr.td[1].i.attrib["class"], "bi bi-arrow-left")
+                self.assertEqual(tr.td[3].a.text, relation.artifact.get_label())
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -234,6 +261,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
         tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
+        self.assertRelations(tree, self.artifact)
         self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
 
     def test_get_success_html_singlefile(self) -> None:
@@ -266,6 +294,27 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertArtifactSidebarMatches(response, self.artifact)
+
+    def test_get_success_html_fwd_relations(self) -> None:
+        """View shows a list of forward relations."""
+        other_artifact = self.playground.create_build_log_artifact()
+        self.playground.create_artifact_relation(self.artifact, other_artifact)
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
+
+    def test_get_success_html_rev_relations(self) -> None:
+        """View shows a list of reverse relations."""
+        other_artifact = self.playground.create_build_log_artifact()
+        self.playground.create_artifact_relation(other_artifact, self.artifact)
+        self.playground.create_artifact_relation(
+            other_artifact,
+            self.artifact,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
 
     def test_ui_shortcuts_source(self) -> None:
         """Check that UI shortcuts for source packages are as expected."""

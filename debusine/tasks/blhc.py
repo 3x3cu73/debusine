@@ -15,16 +15,9 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import BlhcArtifact
 from debusine.artifacts.models import CollectionCategory
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import BlhcData, BlhcDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
-
-
-class BlhcVersionParseError(Exception):
-    """The output of "blhc --version" cannot be parsed."""
 
 
 class Blhc(
@@ -48,27 +41,17 @@ class Blhc(
         # list of build logs to be checked
         self._blhc_target: Path | None = None
 
-        self._known_flags = [
-            "--all",
-            "--bindnow",
-            "--buildd",
-            "--color",
-            "--debian",
-            "--line-numbers",
-            "--pie",
-        ]
-
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> BlhcDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
         return BlhcDynamicData(
             environment_id=(
                 None
-                if environment is None
-                else task_database.lookup_single_artifact(
-                    environment,
+                if self.data.environment is None
+                else self.get_environment(
+                    task_database,
+                    self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
@@ -147,7 +130,7 @@ class Blhc(
 
     def upload_artifacts(
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload the BlhcArtifact with the files and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

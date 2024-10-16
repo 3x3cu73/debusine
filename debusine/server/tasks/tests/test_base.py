@@ -20,6 +20,7 @@ from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.tasks.tests.test_task import TestBaseTask2Data
 from debusine.test import TestHelpersMixin
+from debusine.worker.system_information import host_architecture
 
 
 class TestBaseServerTask(
@@ -65,6 +66,20 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["server:testbaseservertask:version"] = 1
         self.assertEqual(self.task.can_run_on(metadata), False)
+
+    def test_set_work_request(self) -> None:
+        """set_work_request sets appropriate attributes."""
+        work_request = self.create_work_request()
+
+        self.task.set_work_request(work_request)
+
+        self.assertEqual(self.task.work_request, work_request)
+        self.assertEqual(self.task.workspace, work_request.workspace)
+        self.assertEqual(self.task.work_request_id, work_request.id)
+        self.assertEqual(self.task.workspace_name, work_request.workspace.name)
+        self.assertEqual(
+            self.task.worker_host_architecture, host_architecture()
+        )
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts: list[Artifact] | None = None

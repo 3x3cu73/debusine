@@ -22,16 +22,15 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+from debusine.artifacts.models import ArtifactCategory
 from utils import common
 from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
 from utils.server import DebusineServer
 from utils.worker import Worker
-
-import yaml
-
-from debusine.artifacts.models import ArtifactCategory
 
 logger = logging.getLogger(__name__)
 

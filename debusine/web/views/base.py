@@ -26,7 +26,6 @@ from django.views.generic.edit import FormMixin
 
 from debusine.db.models import Workspace
 
-
 if TYPE_CHECKING:
     CreateViewBase = CreateView
     DeleteViewBase = DeleteView

@@ -76,6 +76,12 @@ class WorkRequestResponse(StrictBaseModel):
         return f'WorkRequest: {self.id}'
 
 
+class WorkRequestExternalDebsignRequest(StrictBaseModel):
+    """Client sends data from an external `debsign` run to the server."""
+
+    signed_artifact: int
+
+
 class OnWorkRequestCompleted(StrictBaseModel):
     """
     Server return an OnWorkRequestCompleted to the client.
@@ -294,5 +300,7 @@ def model_to_json_serializable_dict(
 
     For example, a datetime() is not JSON serializable. Using this method will
     return a dictionary with a string instead of a datetime object.
+
+    Replace with model_dump() in Pydantic 2.
     """
     return json.loads(model.json())

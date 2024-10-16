@@ -22,7 +22,6 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from debian.deb822 import Packages, Sources
-
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -48,7 +47,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
     def create_suite_collection(self, name: str) -> Collection:
         """Create a `debian:suite` collection."""
-        return self.create_collection(
+        return self.playground.create_collection(
             name=name, category=CollectionCategory.SUITE
         )
 
@@ -339,7 +338,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
     def test_collection_wrong_category(self) -> None:
         """`collection` raises exception: wrong category."""
-        self.create_collection(
+        self.playground.create_collection(
             name="bookworm", category=CollectionCategory.ENVIRONMENTS
         )
         task = self.create_apt_mirror_task("bookworm")

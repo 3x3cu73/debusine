@@ -15,7 +15,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Generic, IO, TypeVar
+from typing import Any, Generic, IO, TypeVar, cast
 
 import requests
 
@@ -89,6 +89,13 @@ class FileBackendInterface(Generic[FBC], ABC):
 
         The optional ``fileobj`` provides the File used to identify the content
         available in local_path.
+
+        The file may already exist in the store.  In that case the upload is
+        for the purpose of proving that the user has access to the file
+        contents and not merely its hash; this method must check whether the
+        file contents are the same as those already in the store, and
+        otherwise raise an exception rather than overwriting the existing
+        file.
         """
         raise NotImplementedError()
 
@@ -106,7 +113,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         elif (url := self.get_url(fileobj)) is not None:
             with requests.get(url, stream=True) as r:
                 r.raw.decode_content = True
-                yield r.raw
+                yield cast(IO[bytes], r.raw)
         else:
             raise NotSupportedError(
                 "This FileBackend doesn't support streaming"

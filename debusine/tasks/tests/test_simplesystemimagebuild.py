@@ -16,7 +16,6 @@ from unittest import TestCase
 from unittest.mock import call, patch
 
 import responses
-
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact

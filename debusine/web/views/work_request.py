@@ -20,17 +20,21 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic.base import View
-
 from rest_framework import status
 from rest_framework.permissions import DjangoModelPermissions
 
-from debusine.db.models import Artifact, User, WorkRequest, Workspace
+from debusine.db.models import (
+    Artifact,
+    TaskDatabase,
+    User,
+    WorkRequest,
+    Workspace,
+)
 from debusine.db.models.work_requests import (
     CannotRetry,
     CannotUnblock,
     InternalTaskError,
 )
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError

@@ -14,6 +14,7 @@ from datetime import timedelta
 from types import GeneratorType
 from typing import ClassVar
 
+import yaml
 from django.contrib.auth import get_user_model
 from django.contrib.messages import constants as messages_constants
 from django.contrib.messages import get_messages
@@ -22,37 +23,32 @@ from django.core.exceptions import ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
 from django.urls import reverse
 from django.utils import timezone
-
 from lxml import html
-
 from rest_framework import status
-
-import yaml
 
 from debusine.artifacts import LintianArtifact
 from debusine.db.models import (
     Artifact,
+    TaskDatabase,
     User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
 )
-from debusine.server.scheduler import TaskDatabase
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
     WorkRequestManualUnblockLog,
 )
 from debusine.tasks import Lintian
+from debusine.tasks.models import TaskTypes
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
 from debusine.test.django import TestCase
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
-from debusine.web.views.tests.test_views import (
-    _sort_table_handle,
-)
+from debusine.web.views.tests.test_views import _sort_table_handle
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.work_request import (
     WorkRequestDetailView,
@@ -450,10 +446,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
-        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        def wr_url(pk: int) -> str:
+            return reverse("work-requests:detail", kwargs={"pk": pk})
+
+        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
+        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
         grandchild_links = [
-            f'<a href="/work-request/{grandchild.id}/">'
+            f'<a href="{wr_url(grandchild.id)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
@@ -537,10 +536,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        root_link = f'<a href="/work-request/{root.id}/">noop</a>'
-        child_link = f'<a href="/work-request/{child.id}/">noop</a>'
+        def wr_url(pk: int) -> str:
+            return reverse("work-requests:detail", kwargs={"pk": pk})
+
+        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
+        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
         grandchild_links = [
-            f'<a href="/work-request/{grandchild.id}/">'
+            f'<a href="{wr_url(grandchild.id)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
@@ -573,7 +575,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A work request's manual unblock log is rendered if present."""
         user = self.get_test_user()
         self.add_user_permission(user, WorkRequest, "change_workrequest")
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         root = WorkRequest.objects.create_workflow(
             template=template,
             data={},
@@ -629,6 +631,55 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ["Accept", "Reject", "Record notes only"],
             [tag.get("value") for tag in submit_buttons],
         )
+
+    def test_external_debsign_requires_signature(self) -> None:
+        """A blocked `ExternalDebsign` work request shows a prompt."""
+        user = self.get_test_user()
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            created_by=user,
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        requires_signature = tree.xpath("//div[@id='requires-signature']")[0]
+        self.assertTextContentEqual(
+            requires_signature.div[0], "Waiting for signature"
+        )
+        self.assertHTMLContentsEquivalent(
+            requires_signature.div[1],
+            f'<div class="card-body">'
+            f"Run <code>debusine provide-signature {work_request.id}</code> "
+            f"to sign this request."
+            f"</div>",
+        )
+
+    def test_external_debsign_wrong_user(self) -> None:
+        """A blocked `ExternalDebsign` only shows a prompt to its creator."""
+        work_request = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+        other_user = get_user_model().objects.create_user(
+            username="another", email="another@example.org"
+        )
+
+        self.client.force_login(other_user)
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": work_request.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertEqual(tree.xpath("//div[@id='requires-signature']"), [])
 
 
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
@@ -1250,7 +1301,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """Initialize class data."""
         super().setUpTestData()
         cls.user = cls.get_test_user()
-        template = cls.create_workflow_template("test", "noop")
+        template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},

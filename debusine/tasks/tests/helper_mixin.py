@@ -9,6 +9,7 @@
 
 """Common test-helper code involving Tasks."""
 import datetime
+import hashlib
 import tarfile
 from io import BytesIO
 from pathlib import Path
@@ -37,7 +38,6 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
-
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
 ExternalTaskClass = TypeVar(
     "ExternalTaskClass", bound=BaseExternalTask[Any, Any]
@@ -63,10 +63,12 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         multiple_lookups: (
             dict[tuple[LookupMultiple, str | None], list[int]] | None
         ) = None,
+        settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
+        self.settings = settings or {}
 
     def lookup_single_artifact(
         self,
@@ -94,6 +96,10 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         """Pretend to look up a single collection."""
         return self.single_lookups[(lookup, default_category)]
 
+    def get_server_setting(self, setting: str) -> str:
+        """Look up a Django setting (strings only)."""
+        return self.settings[setting]
+
 
 class TaskHelperMixin(Generic[TaskClass]):
     """Helper mixin for Task tests."""
@@ -114,7 +120,7 @@ class TaskHelperMixin(Generic[TaskClass]):
         task_data: dict[str, Any] | None = None,
         override: dict[str, Any] | None = None,
         remove: list[str] | None = None,
-    ):
+    ) -> None:
         """
         Run self.task.configure(task_data) with different inputs.
 
@@ -400,6 +406,51 @@ class ExternalTaskHelperMixin(
                             "https://example.com/foo_1.0-1_all.deb",
                         ),
                     ),
+                }
+            ),
+            files_to_upload=[],
+        )
+
+    def fake_debian_upload_artifact(self) -> ArtifactResponse:
+        """Create a fake ArtifactResponse for a debian:upload."""
+        names = [
+            "foo_1.0.orig.tar.xz",
+            "foo_1.0-1.debian.tar.xz",
+            "foo_1.0-1.dsc",
+        ]
+        return ArtifactResponse(
+            id=8,
+            workspace="Testing",
+            category=ArtifactCategory.UPLOAD,
+            created_at=datetime.datetime(
+                2024, 1, 1, 0, 0, 0, tzinfo=datetime.UTC
+            ),
+            data={
+                "type": "dpkg",
+                "changes_fields": {
+                    "Architecture": "source",
+                    "Files": [{"name": name} for name in names],
+                },
+            },
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com/download-8/"
+            ),
+            files=FilesResponseType(
+                {
+                    name: FileResponse(
+                        size=len(name),
+                        checksums={
+                            "sha256": pydantic.parse_obj_as(
+                                StrMaxLength255,
+                                hashlib.sha256(name.encode()).hexdigest(),
+                            )
+                        },
+                        type="file",
+                        url=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, f"https://example.com/{name}"
+                        ),
+                    )
+                    for name in ["foo_1.0-1_source.changes", *names]
                 }
             ),
             files_to_upload=[],

@@ -46,7 +46,6 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.images import ImageCache
 
-
 # https://linuxcontainers.org/incus/docs/main/architectures/
 DEB_TO_INCUS_ARCH = {
     "amd64": "x86_64",

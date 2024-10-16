@@ -13,10 +13,12 @@ from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any, Optional, TYPE_CHECKING
 
+from django.conf import settings
 from django.db import models
 from django.db.models import UniqueConstraint
 
 from debusine.db.models.files import File, FileStore
+from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -30,10 +32,16 @@ class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod
-    def create_with_name(cls, name: str, **kwargs: Any) -> "Workspace":
-        """Return a new Workspace with name and the default FileStore."""
+    def create_on_default_scope(cls, name: str, **kwargs: Any) -> "Workspace":
+        """
+        Create a Workspace in the default scope with default FileStore.
+
+        This method is used during the transition to scoped workspaces, and is
+        intended to be deprecated and removed once scopes are in use.
+        """
+        scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
         kwargs.setdefault("default_file_store", FileStore.default())
-        return Workspace.objects.create(name=name, **kwargs)
+        return Workspace.objects.create(name=name, scope=scope, **kwargs)
 
 
 DEFAULT_WORKSPACE_NAME = "System"
@@ -49,7 +57,7 @@ class Workspace(models.Model):
 
     objects = WorkspaceManager()
 
-    name = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
     default_file_store = models.ForeignKey(
         FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
     )
@@ -70,15 +78,36 @@ class Workspace(models.Model):
         related_name="inherited_by",
     )
 
+    scope = models.ForeignKey(
+        Scope, on_delete=models.PROTECT, related_name="workspaces"
+    )
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["scope", "name"],
+                name="%(app_label)s_%(class)s_unique_scope_name",
+            ),
+        ]
+
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
+        from debusine.db.models import FileInArtifact
+
         file_stores = [self.default_file_store, *self.other_file_stores.all()]
 
-        for file_store in file_stores:
-            if file_store.fileinstore_set.filter(file=fileobj).exists():
-                return True
+        if not any(
+            file_store.fileinstore_set.filter(file=fileobj).exists()
+            for file_store in file_stores
+        ):
+            return False
 
-        return False
+        if not FileInArtifact.objects.filter(
+            artifact__workspace=self, file=fileobj, complete=True
+        ).exists():
+            return False
+
+        return True
 
     def set_inheritance(self, chain: Sequence["Workspace"]) -> None:
         """Set the inheritance chain for this workspace."""

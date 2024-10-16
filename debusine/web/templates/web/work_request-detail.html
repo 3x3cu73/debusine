@@ -58,6 +58,14 @@
             </div>
         {% endif %}
     {% endif %}
+    {% if work_request.requires_signature and user == work_request.created_by %}
+        <div id="requires-signature" class="card mb-2">
+            <div class="card-header">Waiting for signature</div>
+            <div class="card-body">
+                Run <code>debusine provide-signature {{ work_request.id }}</code> to sign this request.
+            </div>
+        </div>
+    {% endif %}
     {% if validation_error %}
         <h2>Validation error</h2>
         <pre><code>{{ validation_error }}</code></pre>

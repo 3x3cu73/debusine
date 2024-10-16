@@ -10,37 +10,40 @@
 """Tests for the management command create_workflow."""
 
 import io
-
-from django.core.management import CommandError
-from django.test import TestCase
+from typing import ClassVar
 
 import yaml
+from django.core.management import CommandError
 
 from debusine.db.models import (
+    Artifact,
     WorkRequest,
     WorkflowTemplate,
-    Workspace,
     default_workspace,
     system_user,
 )
 from debusine.django.management.tests import call_command
 from debusine.tasks.models import TaskTypes
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CreateWorkflowCommandTests(TestHelpersMixin, TestCase):
+class CreateWorkflowCommandTests(TestCase):
     """Tests for the create_workflow command."""
 
-    def setUp(self) -> None:
-        """Create common objects."""
-        super().setUp()
-        self.artifact, _ = self.create_artifact()
-        self.template = WorkflowTemplate.objects.create(
+    artifact: ClassVar[Artifact]
+    template: ClassVar[WorkflowTemplate]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up test fixture."""
+        super().setUpTestData()
+        cls.artifact, _ = cls.playground.create_artifact()
+        cls.template = WorkflowTemplate.objects.create(
             name="test",
-            workspace=default_workspace(),
+            workspace=cls.playground.get_default_workspace(),
             task_name="sbuild",
             task_data={
-                "input": {"source_artifact": self.artifact.id},
+                "input": {"source_artifact": cls.artifact.id},
                 "architectures": ["amd64", "arm64"],
             },
         )
@@ -131,7 +134,7 @@ class CreateWorkflowCommandTests(TestHelpersMixin, TestCase):
     def test_different_workspace(self):
         """`create_workflow` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        workspace = Workspace.objects.create_with_name(workspace_name)
+        workspace = self.playground.create_workspace(name=workspace_name)
         self.artifact.workspace = workspace
         self.artifact.save()
         self.template.workspace = workspace

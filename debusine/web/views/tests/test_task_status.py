@@ -15,9 +15,7 @@ from django.urls import reverse
 from debusine.db.models import WorkRequest
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
-from debusine.web.views.tests.utils import (
-    ViewTestMixin,
-)
+from debusine.web.views.tests.utils import ViewTestMixin
 
 
 class TaskStatusViewTests(ViewTestMixin, TestCase):

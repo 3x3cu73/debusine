@@ -9,85 +9,28 @@
 
 """Schedule WorkRequests to Workers."""
 
+import json
 import logging
-from typing import Any
 from uuid import uuid4
 
-from celery import shared_task
-
 import django.db
+from celery import shared_task
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import DateTimeField, Q
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Cast
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.utils import timezone
 
-from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import CollectionItem, WorkRequest, Worker
+from debusine.db.models import TaskDatabase, WorkRequest, Worker
 from debusine.server.celery import run_server_task
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.server.workflows import Workflow
+from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import LookupMultiple, LookupSingle, TaskTypes
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.models import TaskTypes
 
 logger = logging.getLogger(__name__)
-
-
-class TaskDatabase(TaskDatabaseInterface):
-    """Implementation of database interaction in worker tasks."""
-
-    def __init__(self, work_request: WorkRequest) -> None:
-        """Construct a :py:class:`TaskDatabase`."""
-        self.work_request = work_request
-
-    def lookup_single_artifact(
-        self,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-    ) -> int:
-        """Look up a single artifact using :ref:`lookup-single`."""
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ).artifact.id
-
-    def lookup_multiple_artifacts(
-        self,
-        lookup: LookupMultiple,
-        default_category: CollectionCategory | None = None,
-    ) -> list[int]:
-        """Look up multiple artifacts using :ref:`lookup-multiple`."""
-        return [
-            result.artifact.id
-            for result in lookup_multiple(
-                lookup=lookup,
-                workspace=self.work_request.workspace,
-                user=self.work_request.created_by,
-                default_category=default_category,
-                workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
-            )
-        ]
-
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-    ) -> int:
-        """Look up a single collection using :ref:`lookup-single`."""
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection.id
 
 
 def _possible_to_schedule_for_worker(worker):
@@ -123,7 +66,7 @@ def _assign_work_request_to_worker(
     :return: The assigned work request, or None if it could not be assigned.
     """
     try:
-        task = work_request.get_task()
+        task = work_request.get_task(worker=worker)
     except TaskConfigError as exc:
         logger.warning(  # noqa: G200
             "WorkRequest %s failed to configure, aborting it. "
@@ -169,17 +112,16 @@ def _assign_work_request_to_worker(
         work_request.mark_completed(WorkRequest.Results.ERROR)
         return None
 
-    try:
-        work_request._disable_signals = True  # type: ignore[attr-defined]
-
+    with work_request.scheduling_disabled():
         work_request.dynamic_task_data = (
-            None if dynamic_task_data is None else dynamic_task_data.dict()
+            None
+            if dynamic_task_data is None
+            # Replace with .model_dump() in Pydantic 2
+            else json.loads(dynamic_task_data.json())
         )
         work_request.save()
 
         work_request.assign_worker(worker)
-    finally:
-        del work_request._disable_signals  # type: ignore[attr-defined]
 
     if task.TASK_TYPE is TaskTypes.SERVER:
         # Use a slightly more informative task ID than the default.
@@ -234,103 +176,18 @@ def schedule_for_worker(worker: Worker) -> WorkRequest | None:
     return None
 
 
-def ensure_workflow_dynamic_data(
-    workflow: WorkRequest, orchestrator: Workflow[Any, Any]
-) -> bool:
-    """Ensure that a workflow's dynamic task data has been computed."""
-    if workflow.dynamic_task_data is None:
-        try:
-            dynamic_task_data = orchestrator.compute_dynamic_data(
-                TaskDatabase(workflow)
-            )
-        except Exception as exc:
-            logger.warning(  # noqa: G200
-                "Workflow orchestrator failed to pre-process task data for "
-                "WorkRequest %s. Task data: %s Error: %s",
-                workflow.id,
-                workflow.task_data,
-                exc,
-            )
-            return False
-
-        if dynamic_task_data is not None:
-            workflow.dynamic_task_data = dynamic_task_data.dict()
-            workflow.save()
-            orchestrator.dynamic_data = orchestrator.dynamic_task_data_type(
-                **workflow.dynamic_task_data
-            )
-
-    return True
-
-
-def populate_workflow(workflow: WorkRequest) -> bool:
-    """Populate a workflow with initial work requests."""
-    try:
-        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
-    except TaskConfigError as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed to configure for WorkRequest %s; "
-            "aborting it. Error: %s",
-            workflow.id,
-            exc,
+def run_workflow_task_via_celery(work_request: WorkRequest) -> None:
+    """Run a workflow callback or workflow via Celery."""
+    # Use a slightly more informative task ID than the default.
+    task_id = (
+        f"{work_request.task_type.lower()}_{work_request.task_name}_"
+        f"{work_request.id}_{uuid4()}"
+    )
+    transaction.on_commit(
+        lambda: run_workflow_task.apply_async(
+            args=(work_request.id,), task_id=task_id
         )
-        return False
-
-    if not ensure_workflow_dynamic_data(workflow, orchestrator):
-        return False
-
-    try:
-        orchestrator.populate()
-    except Exception as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
-            workflow.id,
-            exc,
-        )
-        return False
-
-    workflow.unblock_workflow_children()
-
-    return True
-
-
-def run_workflow_callback(work_request: WorkRequest) -> bool:
-    """Run a workflow callback."""
-    workflow: WorkRequest | None = work_request
-    while workflow is not None and workflow.task_type != TaskTypes.WORKFLOW:
-        workflow = workflow.parent
-    if workflow is None:
-        logger.warning(
-            "Workflow callback %s is not contained in a workflow; aborting it.",
-            work_request.id,
-        )
-        return False
-
-    try:
-        orchestrator = Workflow.from_name(workflow.task_name)(workflow)
-    except TaskConfigError as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed to configure for WorkRequest %s; "
-            "aborting it. Error: %s",
-            work_request.id,
-            exc,
-        )
-        return False
-
-    if not ensure_workflow_dynamic_data(workflow, orchestrator):
-        return False
-
-    try:
-        orchestrator.callback(work_request)
-    except Exception as exc:
-        logger.warning(  # noqa: G200
-            "Workflow orchestrator failed for WorkRequest %s. Error: %s",
-            work_request.id,
-            exc,
-        )
-        return False
-
-    return True
+    )
 
 
 @transaction.atomic
@@ -346,7 +203,7 @@ def schedule_internal() -> list[WorkRequest]:
             task_type=TaskTypes.INTERNAL,
             task_name__in={"synchronization_point", "workflow"},
         )
-        | Q(task_type=TaskTypes.WORKFLOW),
+        | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
     )
 
     result: list[WorkRequest] = []
@@ -361,27 +218,29 @@ def schedule_internal() -> list[WorkRequest]:
 
             case (TaskTypes.INTERNAL, "workflow"):
                 # Workflow callbacks are handled by the corresponding
-                # workflow orchestrator.  For now we just run this inline;
-                # if this becomes a performance problem then we can delegate
-                # it to a Celery task instead.
-                if run_workflow_callback(work_request):
-                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
-                    result.append(work_request)
-                else:
-                    work_request.mark_completed(WorkRequest.Results.ERROR)
+                # workflow orchestrator.  This may take a while, so we
+                # delegate it to a Celery task.
+                work_request.mark_running()
+                run_workflow_task_via_celery(work_request)
+                result.append(work_request)
 
             case (TaskTypes.WORKFLOW, _):
                 # Workflows are populated by the corresponding workflow
-                # orchestrator.  For now we just run this inline; if this
-                # becomes a performance problem then we can delegate it to a
-                # Celery task instead.
-                work_request.mark_running()
-                if populate_workflow(work_request):
-                    # The workflow is left running until all its children
-                    # have finished.
+                # orchestrator.  This may take a while, so we delegate it to
+                # a Celery task.
+                # Populate only root workflows. Sub-workflows are not populated
+                # directly from the scheduler.
+                if work_request.is_workflow_root:
+                    work_request.mark_running()
+                    run_workflow_task_via_celery(work_request)
                     result.append(work_request)
-                else:
-                    work_request.mark_completed(WorkRequest.Results.ERROR)
+
+            case (TaskTypes.WAIT, _):
+                # Wait tasks are marked running immediately, but otherwise
+                # we do nothing; some later event will mark them as
+                # completed.
+                work_request.mark_running()
+                result.append(work_request)
 
             case _ as unreachable:
                 raise AssertionError(
@@ -389,6 +248,23 @@ def schedule_internal() -> list[WorkRequest]:
                 )
 
     return result
+
+
+@transaction.atomic
+def complete_delay_tasks() -> None:
+    """Mark running delay tasks as completed once their delay has expired."""
+    for work_request in (
+        WorkRequest.objects.running()
+        .filter(task_type=TaskTypes.WAIT, task_name="delay")
+        .annotate(
+            delay_until=Cast(
+                KeyTextTransform("delay_until", "task_data"),
+                DateTimeField(blank=True, null=True),
+            )
+        )
+        .exclude(delay_until__gt=timezone.now())
+    ):
+        work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
 
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
@@ -424,6 +300,8 @@ def schedule() -> list[WorkRequest]:
         work_request = schedule_for_worker(available_worker)
         if work_request:
             result.append(work_request)
+
+    complete_delay_tasks()
 
     return result
 

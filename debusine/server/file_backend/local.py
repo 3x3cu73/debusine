@@ -9,6 +9,7 @@
 
 """Implementation of local file backend."""
 
+import filecmp
 import logging
 import os
 import shutil
@@ -21,7 +22,6 @@ from django.db import transaction
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.models import LocalFileBackendConfiguration
-
 
 logger = logging.getLogger(__name__)
 
@@ -117,9 +117,9 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         file_in_store, created = FileInStore.objects.get_or_create(
             store=self.db_store, file=fileobj, data={}
         )
+        destination_file = self.get_local_path(fileobj)
 
         if created:
-            destination_file = self.get_local_path(fileobj)
             destination_directory = destination_file.parent
 
             self._create_subdirectories(
@@ -138,6 +138,11 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
             os.rename(temporary_file.name, destination_file)
 
             self._sync_file(destination_file)
+        elif not filecmp.cmp(local_path, destination_file, shallow=False):
+            raise ValueError(
+                f"add_file contents mismatch when trying to add "
+                f"{fileobj.hash_digest.hex()}"
+            )
 
         return fileobj
 

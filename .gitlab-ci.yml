@@ -111,7 +111,7 @@ unit-tests-trixie:
     - apt-get -y install python3-django
     - NON_INTERACTIVE=1 bin/quick-setup.sh install_packages
     - *unit-tests-shared-prepare
-    - $DROP_PRIVS make coverage VERBOSE=1
+    - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1
     - *unit-tests-shared-cleanup
   allow_failure: true
 
@@ -122,7 +122,7 @@ unit-tests:
     - *before-test
     - apt-get -y install python3-hatchling
     - *unit-tests-shared-prepare
-    - $DROP_PRIVS make coverage VERBOSE=1
+    - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1
     - *unit-tests-shared-cleanup
     - "(python3 -m coverage report -m | grep --silent '^TOTAL.*100%$') || (echo 'ERROR: Coverage must be 100%' >&2 ; exit 1)"
     - hatchling metadata >/dev/null
@@ -131,7 +131,7 @@ unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev
+    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev devscripts
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,signing,tests] coverage
@@ -139,7 +139,7 @@ unit-tests-pip:
     # installing it from PyPI.
     - $DROP_PRIVS ln -s /usr/lib/python3/dist-packages/gpg venv/lib/python*/site-packages/
     - *unit-tests-shared-prepare
-    - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1"
+    - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1 TOTAL_COVERAGE=1"
     - *unit-tests-shared-cleanup
 
 autopkgtest:

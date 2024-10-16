@@ -11,9 +11,7 @@
 from django.test import TestCase
 
 from debusine.db.models import WorkRequest, default_workspace
-from debusine.server.workflows import (
-    NoopWorkflow,
-)
+from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import BaseWorkflowData
 
 

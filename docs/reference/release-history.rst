@@ -4,6 +4,109 @@
 Release history
 ===============
 
+0.6.0
+-----
+
+Server
+~~~~~~
+
+* Tighten up handling of creating artifacts with files that already exist.
+* Add ``Wait`` task type.
+* Add :ref:`task-delay`.
+* Add :ref:`task-external-debsign` and a corresponding API view to allow a
+  client to provide a signature to it.
+* Add a system for coordinating multiple sub-workflows within a higher-level
+  workflow.
+* Introduce :ref:`scopes <explanation-scopes>`.
+* Introduce a basic application context.
+* Run workflow orchestrators via Celery.
+* Add :ref:`autopkgtest workflow <workflow-autopkgtest>`.
+* Add ``debusine-admin scope`` command.
+* Add :ref:`action-retry-with-delays` action for use in ``on_failure`` event
+  reactions.
+* :ref:`sbuild workflow <workflow-sbuild>`:
+
+  * Support build profiles.
+  * Add ``retry_delays``, which can be used for simplistic retries of
+    dependency-wait failures.
+
+* Let ``nginx`` gzip-compress text responses.
+* Add :ref:`task-package-upload`.
+* Add :ref:`package_upload workflow <workflow-package-upload>`.
+
+Web UI
+~~~~~~
+
+* Improve label for :ref:`debian:binary-package artifacts
+  <artifact-binary-package>`.
+* Show "Waiting for signature" card on blocked :ref:`task-external-debsign`
+  requests.
+* Show forward and reverse-extends artifact relations.
+
+Client
+~~~~~~
+
+* Add ``debusine provide-signature`` command.
+* Allow ``debusine import-debian-artifact`` to upload individual ``.deb``
+  packages.
+* Correct imported package relations.
+* Don't download large artifacts as tarballs.
+
+Worker
+~~~~~~
+
+* Add :ref:`task-make-source-package-upload`.
+* Add :ref:`task-merge-uploads`.
+* :ref:`task-sbuild`:
+
+  * Support ``build_profiles``.
+  * Don't permit architecture-independent binary-only NMUs.
+  * Fix ``architecture`` field of created :ref:`debian:binary-packages
+    artifacts <artifact-binary-packages>`.
+  * Export ``DEB_BUILD_OPTIONS`` for ``nocheck`` and ``nodoc`` profiles.
+  * Set a default maintainer for binary-only NMUs.
+
+* Apply some environment constraints to the :ref:`task-piuparts`'s
+  ``base_tgz`` lookup.
+* Register :ref:`task-extract-for-signing`, which previously existed but was
+  unusable.
+* Fix ``unshare`` executor compatibility with Debian environments from
+  before the start of the ``/usr`` merge.
+* Fall back to the worker's host architecture for the purpose of environment
+  lookups if the task doesn't specify one.
+* Log progress through the main steps of each task.
+
+Signing
+~~~~~~~
+
+* Add :ref:`task-debsign`.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Document signing workers and tasks.
+* Add design for permission management.
+* Add design for reverse-dependencies-autopkgtest workflow.
+* Add design for task configuration, work request statistics, and other
+  build-related features.
+* Add short introduction to :ref:`debusine-concepts` tying everything
+  together.
+* Move explanation of expiration logic to a separate
+  :ref:`expiration-of-data` page.
+* Simplify :ref:`explanation of artifacts <explanation-artifacts>`.
+* Move information about :ref:`reference-task-types` to a separate page.
+* Move information about :ref:`collection data models
+  <reference-collections-data-models>` to a separate page.
+
+Quality
+~~~~~~~
+
+* Use `vulture <https://github.com/jendrikseipp/vulture>`__ to find dead
+  code.
+* Sort imports automatically using `isort
+  <https://github.com/PyCQA/isort>`__.
+* Make coverage reports briefer.
+
 0.5.0 (2024-09-03)
 ------------------
 

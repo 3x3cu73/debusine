@@ -14,7 +14,6 @@ import logging
 from unittest import mock
 
 from django.test import TestCase
-
 from rest_framework import status
 
 from debusine.server.exceptions import debusine_exception_handler

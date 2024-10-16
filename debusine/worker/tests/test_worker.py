@@ -24,17 +24,11 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 import aiohttp
+import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
 from aiohttp.web import json_response
-from aiohttp.web_exceptions import (
-    HTTPForbidden,
-    HTTPInternalServerError,
-)
-
+from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
 from multidict import CIMultiDict, CIMultiDictProxy
-
-import tenacity
-
 from yarl import URL
 
 import debusine.tasks.models as task_models
@@ -52,7 +46,10 @@ from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestCase
 from debusine.worker import Worker
 from debusine.worker.config import ConfigHandler
-from debusine.worker.system_information import system_metadata
+from debusine.worker.system_information import (
+    host_architecture,
+    system_metadata,
+)
 from debusine.worker.tests import server
 from debusine.worker.tests.server import ServerConfig
 
@@ -638,9 +635,14 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
 
-        # Check the workspace assigned in server.py
+        # Check the workspace and worker host architecture assigned to the
+        # task
         self.assertEqual(
             mocked_execute.call_args[0][0].workspace_name, "TestWorkspace"
+        )
+        self.assertEqual(
+            mocked_execute.call_args[0][0].worker_host_architecture,
+            host_architecture(),
         )
 
         # BaseTask.configure_server_access was called
@@ -696,7 +698,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         lock = threading.Lock()
         lock.acquire()
 
-        def wait(sbuild_self) -> None:  # noqa: U100
+        def wait(sbuild_self) -> None:
+            sbuild_self  # fake usage for vulture
             lock.acquire()
             lock.release()
 

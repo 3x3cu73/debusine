@@ -19,9 +19,8 @@ from tempfile import TemporaryDirectory
 from typing import TypeAlias, Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
-from debian.deb822 import Changes, Deb822, Dsc
-
 import requests
+from debian.deb822 import Changes, Deb822, Dsc
 
 from debusine.client import exceptions
 

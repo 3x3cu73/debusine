@@ -11,18 +11,20 @@
 import copy
 import shlex
 from pathlib import Path
+from typing import Any, cast
 from unittest import TestCase, mock
 from unittest.mock import call
 
+import responses
 from debian.deb822 import Deb822
 
-import responses
-
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.mmdebstrap import (
-    MmDebstrap,
+from debusine.tasks.mmdebstrap import MmDebstrap
+from debusine.tasks.models import (
+    MmDebstrapBootstrapOptions,
+    MmDebstrapData,
+    WorkerType,
 )
-from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -56,20 +58,20 @@ class MmDebstrapTests(
         ],
     }
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.configure_task()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete temporary directory if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_configure_task(self):
+    def test_configure_task(self) -> None:
         """self.configure_task() does not raise any exception."""
         self.configure_task(self.SAMPLE_TASK_DATA)
 
-    def test_configure_task_defaults(self):
+    def test_configure_task_defaults(self) -> None:
         """self.configure_task() set default values."""
         bootstrap_options = {
             "architecture": "amd64",
@@ -81,19 +83,19 @@ class MmDebstrapTests(
 
         self.assertTrue(self.task.data.bootstrap_options.use_signed_by)
 
-    def test_analyze_worker(self):
+    def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         self.mock_is_command_available({"mmdebstrap": True})
         metadata = self.task.analyze_worker()
         self.assertEqual(metadata["mmdebstrap:available"], True)
 
-    def test_analyze_worker_mmdebstrap_not_available(self):
+    def test_analyze_worker_mmdebstrap_not_available(self) -> None:
         """analyze_worker() handles mmdebstrap not being available."""
         self.mock_is_command_available({"mmdebstrap": False})
         metadata = self.task.analyze_worker()
         self.assertEqual(metadata["mmdebstrap:available"], False)
 
-    def test_can_run_on(self):
+    def test_can_run_on(self) -> None:
         """can_run_on returns True if mmdebstrap is available."""
         self.assertTrue(
             self.task.can_run_on(
@@ -106,7 +108,7 @@ class MmDebstrapTests(
             )
         )
 
-    def test_can_run_on_mismatched_task_version(self):
+    def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         self.assertFalse(
             self.task.can_run_on(
@@ -119,7 +121,7 @@ class MmDebstrapTests(
             )
         )
 
-    def test_can_run_on_missing_tool(self):
+    def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if mmdebstrap is not available."""
         self.assertFalse(
             self.task.can_run_on(
@@ -132,7 +134,7 @@ class MmDebstrapTests(
             )
         )
 
-    def test_can_run_on_wrong_architecture(self):
+    def test_can_run_on_wrong_architecture(self) -> None:
         """can_run_on returns False if the task is for a different arch."""
         self.assertFalse(
             self.task.can_run_on(
@@ -145,7 +147,7 @@ class MmDebstrapTests(
             )
         )
 
-    def test_cmdline_add_keyrings(self):
+    def test_cmdline_add_keyrings(self) -> None:
         """Command line has the keyring files."""
         self.task._host_sources_file = Path("/somewhere/some-file.sources")
         keyring_1 = self.create_temporary_file()
@@ -175,7 +177,7 @@ class MmDebstrapTests(
             cmdline,
         )
 
-    def test_cmdline_minimum_options(self):
+    def test_cmdline_minimum_options(self) -> None:
         """Command line has minimum options."""
         self.task._host_sources_file = Path("/somewhere/some-file.sources")
         self.task._chroot_sources_file = self.create_temporary_file()
@@ -220,7 +222,7 @@ class MmDebstrapTests(
         cmdline = self.task._cmdline()
         self.assertEqual(cmdline, expected)
 
-    def test_cmdline_variant(self):
+    def test_cmdline_variant(self) -> None:
         """_cmdline() include --variant=bootstrap_options['variant']."""
         bootstrap_options = {
             "architecture": "amd64",
@@ -232,7 +234,7 @@ class MmDebstrapTests(
         cmdline = self.task._cmdline()
         self.assertIn("--variant=essential", cmdline)
 
-    def test_cmdline_no_extra_packages(self):
+    def test_cmdline_no_extra_packages(self) -> None:
         """_cmdline() without extra_packages."""
         bootstrap_options = {
             "architecture": "amd64",
@@ -244,9 +246,9 @@ class MmDebstrapTests(
         self.task._host_sources_file = Path("some-file.sources")
         cmdline = self.task._cmdline()
         for arg in cmdline:
-            assert not arg.startswith("--include=")
+            self.assertFalse(arg.startswith("--include="))
 
-    def test_cmdline_extra_packages(self):
+    def test_cmdline_extra_packages(self) -> None:
         """_cmdline() include --include=extra_packages."""
         bootstrap_options = {
             "architecture": "amd64",
@@ -260,12 +262,15 @@ class MmDebstrapTests(
         cmdline = self.task._cmdline()
         self.assertIn("--include=hello,bye", cmdline)
 
-    def test_cmdline_keyring_package(self):
+    def test_cmdline_keyring_package(self) -> None:
         """_cmdline() include --include=keyring_0 --include=keyring_1."""
         task_data = copy.deepcopy(self.SAMPLE_TASK_DATA)
 
-        task_data["bootstrap_repositories"][0]["keyring_package"] = "keyring_0"
-        task_data["bootstrap_repositories"][1]["keyring_package"] = "keyring_1"
+        bootstrap_repos = cast(
+            list[dict[str, str]], task_data["bootstrap_repositories"]
+        )
+        bootstrap_repos[0]["keyring_package"] = "keyring_0"
+        bootstrap_repos[1]["keyring_package"] = "keyring_1"
 
         self.configure_task(task_data)
         self.task._host_sources_file = Path("some-file.sources")
@@ -274,7 +279,7 @@ class MmDebstrapTests(
         self.assertIn("--include=keyring_0", cmdline)
         self.assertIn("--include=keyring_1", cmdline)
 
-    def test_cmdline_customization_script(self):
+    def test_cmdline_customization_script(self) -> None:
         """_cmdline() include customization_script arguments."""
         self.task._customization_script = (
             self.create_temporary_directory() / "customization_script"
@@ -293,14 +298,14 @@ class MmDebstrapTests(
 
         self.assertIn("", cmdline)
 
-    def test_fetch_input(self):
+    def test_fetch_input(self) -> None:
         """Test fetch_input method."""
         # Directory does not need to exist: it is not used
         directory = Path()
         self.assertTrue(self.task.fetch_input(directory))
 
     @responses.activate
-    def test_configure_for_execution(self):
+    def test_configure_for_execution(self) -> None:
         """Test configure_for_execution(): call _generate_deb822_sources."""
         download_dir = self.create_temporary_directory()
 
@@ -311,7 +316,7 @@ class MmDebstrapTests(
         url_0 = "https://example.com/keyring1.asc"
         url_1 = "https://example.com/keyring2.asc"
 
-        repositories = [
+        repositories: list[dict[str, Any]] = [
             {
                 "mirror": "https://deb.debian.org/deb",
                 "suite": "bookworm",
@@ -365,6 +370,7 @@ class MmDebstrapTests(
         sources_files = list(download_dir.glob("*.sources"))
         self.assertEqual(len(sources_files), 2)
 
+        assert self.task._chroot_sources_file
         # Source file Signed-By changed to the correct chroot path
         with self.task._chroot_sources_file.open() as f:
             for actual, task_repository in zip(
@@ -405,6 +411,7 @@ class MmDebstrapTests(
             )
         append_to_log_file.assert_has_calls(expected_calls)
 
+        assert self.task._host_sources_file
         host_repositories = list(
             Deb822.iter_paragraphs(self.task._host_sources_file.read_text())
         )
@@ -461,7 +468,7 @@ class MmDebstrapTests(
         self.assertEqual(keyrings_dir.stat().st_mode & 0o755, 0o755)
 
     @responses.activate
-    def test_configure_for_execution_no_signed_by_in_repositories(self):
+    def test_configure_for_execution_no_signed_by_in_repositories(self) -> None:
         """Test configure_for_execution(): use_signed_by is False."""
         download_dir = self.create_temporary_directory()
 
@@ -492,6 +499,8 @@ class MmDebstrapTests(
         )
         self.task.configure_for_execution(download_dir)
 
+        assert self.task._chroot_sources_file
+        assert self.task._host_sources_file
         # Source file Signed-By changed to the correct chroot path
         with self.task._chroot_sources_file.open() as chroot_sources:
             with self.task._host_sources_file.open() as host_sources:
@@ -506,7 +515,7 @@ class MmDebstrapTests(
         self.assertEqual(len(self.task._keyrings), 1)
         self.assertEqual(len(self.task._upload_keyrings), 0)
 
-    def test_configure_for_execution_customization_script(self):
+    def test_configure_for_execution_customization_script(self) -> None:
         """Test configure_for_execution() write customization_script."""
         download_dir = self.create_temporary_directory()
 
@@ -519,6 +528,7 @@ class MmDebstrapTests(
 
         self.task.configure_for_execution(download_dir)
 
+        assert self.task._customization_script
         self.assertEqual(
             self.task._customization_script.name, "customization_script"
         )
@@ -552,7 +562,7 @@ class MmDebstrapTests(
         )
         return data
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """Test upload_artifacts()."""
         directory = self.create_temporary_directory()
 
@@ -567,7 +577,14 @@ class MmDebstrapTests(
 
         packages = self.patch_subprocess_run_pkglist()
 
-        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+        mirror = (
+            MmDebstrapData.parse_obj(self.SAMPLE_TASK_DATA)
+            .bootstrap_repositories[0]
+            .mirror
+        )
+        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+            self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
 
         self.task.upload_artifacts(directory, execution_success=True)
 
@@ -577,9 +594,7 @@ class MmDebstrapTests(
             system_tarball,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options.architecture,
                 "vendor": os_release_data["ID"],
                 "codename": os_release_data["VERSION_CODENAME"],
                 "pkglist": packages,
@@ -599,7 +614,7 @@ class MmDebstrapTests(
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_upload_artifacts_jessie(self):
+    def test_upload_artifacts_jessie(self) -> None:
         """Test upload_artifacts() for a jessie tarball."""
         directory = self.create_temporary_directory()
 
@@ -616,7 +631,14 @@ class MmDebstrapTests(
 
         packages = self.patch_subprocess_run_pkglist()
 
-        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+        mirror = (
+            MmDebstrapData.parse_obj(self.SAMPLE_TASK_DATA)
+            .bootstrap_repositories[0]
+            .mirror
+        )
+        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+            self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
         self.task.data.bootstrap_repositories[0].suite = "jessie"
 
         self.task.upload_artifacts(directory, execution_success=True)
@@ -627,9 +649,7 @@ class MmDebstrapTests(
             system_tarball,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options.architecture,
                 "vendor": os_release_data["ID"],
                 "codename": "jessie",
                 "pkglist": packages,
@@ -649,7 +669,7 @@ class MmDebstrapTests(
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_upload_artifacts_sid(self):
+    def test_upload_artifacts_sid(self) -> None:
         """Test upload_artifacts() for a sid tarball."""
         directory = self.create_temporary_directory()
 
@@ -666,7 +686,14 @@ class MmDebstrapTests(
 
         packages = self.patch_subprocess_run_pkglist()
 
-        mirror = self.SAMPLE_TASK_DATA["bootstrap_repositories"][0]["mirror"]
+        mirror = (
+            MmDebstrapData.parse_obj(self.SAMPLE_TASK_DATA)
+            .bootstrap_repositories[0]
+            .mirror
+        )
+        bootstrap_options = MmDebstrapBootstrapOptions.parse_obj(
+            self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
         self.task.data.bootstrap_repositories[0].suite = "unstable"
 
         self.task.upload_artifacts(directory, execution_success=True)
@@ -677,9 +704,7 @@ class MmDebstrapTests(
             system_tarball,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options.architecture,
                 "vendor": os_release_data["ID"],
                 "codename": "sid",
                 "pkglist": packages,
@@ -699,7 +724,7 @@ class MmDebstrapTests(
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_get_value_os_release(self):
+    def test_get_value_os_release(self) -> None:
         """get_value_os_release() get the correct value."""
         directory = self.create_temporary_directory()
         os_release_data = self.write_os_release(directory)
@@ -709,7 +734,7 @@ class MmDebstrapTests(
         )
         self.assertEqual(actual, os_release_data["PRETTY_NAME"])
 
-    def test_get_value_os_release_key_error(self):
+    def test_get_value_os_release_key_error(self) -> None:
         """get_value_os_release() raise KeyError."""
         os_release = self.create_temporary_file()
 
@@ -717,12 +742,12 @@ class MmDebstrapTests(
         with self.assertRaisesRegex(KeyError, key):
             MmDebstrap._get_value_os_release(os_release, key)
 
-    def test_upload_artifacts_do_nothing(self):
+    def test_upload_artifacts_do_nothing(self) -> None:
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()
         self.task.upload_artifacts(Path(), execution_success=False)
 
-    def test_variant_enums(self):
+    def test_variant_enums(self) -> None:
         """Check MmDebstrap variants enums."""
         systembootstrap_variants = ["buildd", "minbase"]
         mmdebstrap_variants = [
@@ -767,7 +792,7 @@ class MmDebstrapTests(
 
         return packages
 
-    def test_get_with_init(self):
+    def test_get_with_init(self) -> None:
         """Test _get_with_init()."""
         file = self.create_temporary_file(contents=b"0\n")
         self.assertTrue(self.task._get_with_init(file))

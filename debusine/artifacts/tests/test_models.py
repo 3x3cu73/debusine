@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """Unit tests for classes in models.py."""
-
 from typing import Any
 from unittest import TestCase
 
@@ -294,18 +293,14 @@ class DebianBinaryPackageTest(TestCase):
         data = data_models.DebianBinaryPackage(
             srcpkg_name="test",
             srcpkg_version="1.0-1",
-            deb_fields={},
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
             deb_control_files=[],
         )
-        self.assertEqual(data.get_label(), "test_1.0-1")
-
-        data = data_models.DebianBinaryPackage(
-            srcpkg_name="test",
-            srcpkg_version="1.0-1",
-            deb_fields={"Architecture": "amd64"},
-            deb_control_files=[],
-        )
-        self.assertEqual(data.get_label(), "test_1.0-1_amd64")
+        self.assertEqual(data.get_label(), "test-bin_1.0-1+b1_amd64")
 
 
 class DebianBinaryPackagesTest(TestCase):
@@ -440,6 +435,46 @@ class DebusineSigningInputTest(TestCase):
         data = data_models.DebusineSigningInput(trusted_certs=[])
         label = data.get_label()  # type: ignore[func-returns-value]
         self.assertIsNone(label)
+
+
+class DebusinePromiseTests(TestCase):
+    """Test the DebusinePromise."""
+
+    def test_construct(self) -> None:
+        """Test the model constructor with valid data."""
+        data = data_models.DebusinePromise(
+            promise_work_request_id=1,
+            promise_workflow_id=100,
+            promise_category="debian:binary-package",
+        )
+
+        self.assertEqual(data.promise_work_request_id, 1)
+        self.assertEqual(data.promise_workflow_id, 100)
+        self.assertEqual(data.promise_category, "debian:binary-package")
+
+    def test_extra_fields_allowed(self) -> None:
+        """Test that extra fields are allowed in the model."""
+        data = data_models.DebusinePromise(
+            promise_work_request_id=1,
+            promise_workflow_id=100,
+            promise_category="debian:binary-package",
+            extra_field="extra_value",  # type: ignore
+        )
+
+        self.assertEqual(data.extra_field, "extra_value")  # type: ignore
+
+    def test_forbidden_promise_prefix_in_extra_field(self) -> None:
+        r"""Test that extra fields with 'promise\\_' are not allowed."""
+        expected_msg = (
+            "Field name 'promise_extra' starting with 'promise_' is not allowed"
+        )
+        with self.assertRaisesRegex(ValueError, expected_msg):
+            data_models.DebusinePromise(
+                promise_work_request_id=1,
+                promise_workflow_id=100,
+                promise_category="debian:binary-package",
+                promise_extra="not_allowed",  # type: ignore
+            )
 
 
 class SigningResultTests(TestCase):

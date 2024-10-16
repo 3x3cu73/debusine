@@ -27,7 +27,6 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
-
 # https://www.debian.org/doc/debian-policy/ch-controlfields.html#s-f-source
 _re_package_name = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 
@@ -81,11 +80,11 @@ class ExtractForSigning(
         self, task_database: TaskDatabaseInterface
     ) -> ExtractForSigningDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return ExtractForSigningDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_template_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.template_artifact

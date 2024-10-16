@@ -11,12 +11,7 @@
 
 from typing import ClassVar
 
-from debusine.db.models import (
-    Artifact,
-    FileInArtifact,
-    FileStore,
-    Workspace,
-)
+from debusine.db.models import Artifact, FileInArtifact, FileStore, Workspace
 from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.playground import Playground
 
@@ -150,7 +145,7 @@ class PlaygroundTransactionalTestMixin(TestCase):
             contents=b"newfilecontents"
         )
         FileInArtifact.objects.create(
-            artifact=self.art1, path="newfile", file=fileobj
+            artifact=self.art1, path="newfile", file=fileobj, complete=True
         )
 
         # Remove a file

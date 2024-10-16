@@ -9,7 +9,6 @@
 """Sbuild Workflow."""
 
 from functools import cached_property
-from typing import assert_never
 
 from debian.debian_support import DpkgArchTable
 
@@ -19,7 +18,12 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    CollectionItem,
+    TaskDatabase,
+    WorkRequest,
+)
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -27,7 +31,9 @@ from debusine.server.workflows.models import (
     SbuildWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
+from debusine.tasks import get_environment
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BackendType,
@@ -124,20 +130,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
 
         return architectures_to_build
 
-    @cached_property
-    def environment_type(self) -> str:
-        """Return image or tarball based on backend."""
-        assert self.data.backend != BackendType.SCHROOT
-        assert self.data.backend != BackendType.AUTO
-
-        match self.data.backend:
-            case BackendType.QEMU | BackendType.INCUS_VM:
-                return "image"
-            case BackendType.UNSHARE | BackendType.INCUS_LXC:
-                return "tarball"
-            case _ as unreachable:
-                assert_never(unreachable)
-
     def _get_host_architecture(self, architecture: str) -> str:
         """
         Get the host architecture to build a given architecture.
@@ -148,49 +140,54 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         # possibly support XS-Build-Indep-Architecture
         return "amd64" if architecture == "all" else architecture
 
-    def _get_environment_lookup(self, architecture: str) -> str:
-        """Build the environment lookup for building on architecture."""
-        vendor, codename = self.data.target_distribution.split(":", 1)
-        host_architecture = self._get_host_architecture(architecture)
-        envtype = self.environment_type
+    def _get_environment_lookup(self) -> str:
+        """
+        Build the environment lookup.
 
-        lookup = (
-            f"{vendor}/match:format={envtype}"
-            f":codename={codename}:architecture={host_architecture}"
-            f":backend={self.data.backend}"
-        )
+        :py:func:`get_environment` will fill in additional constraints.
+        """
+        vendor, codename = self.data.target_distribution.split(":", 1)
+
+        lookup = f"{vendor}/match:codename={codename}"
         if self.data.environment_variant:
             lookup += f":variant={self.data.environment_variant}"
 
         return lookup
 
     def _get_environment(self, architecture: str) -> Artifact:
-        """Lookup an environment to build on the given architecture."""
-        lookup = self._get_environment_lookup(architecture)
-        envtype = self.environment_type
+        """
+        Lookup an environment to build on the given architecture.
+
+        This is only used for validation that we have all the environments
+        we need; the actual tasks will do their own lookups.
+        """
+        lookup = self._get_environment_lookup()
+        host_architecture = self._get_host_architecture(architecture)
 
         # set in BaseServerTask.__init__() along with work_request
         assert self.workspace is not None
         assert self.work_request is not None
         try:
-            env = lookup_single(
+            env_id = get_environment(
+                TaskDatabase(self.work_request),
                 lookup,
-                self.workspace,
-                user=self.work_request.created_by,
+                architecture=host_architecture,
+                # TODO: This duplicates logic from
+                # BaseTaskWithExecutor.backend.
+                backend=(
+                    "unshare"
+                    if self.data.backend == "auto"
+                    else self.data.backend
+                ),
                 default_category=CollectionCategory.ENVIRONMENTS,
-                expect_type=CollectionItem.Types.ARTIFACT,
-            ).artifact
+            )
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"
                 f" {self.data.target_distribution!r} {architecture!r}"
                 f" ({lookup!r})"
             )
-        # DebianEnvironmentsManager name artifacts based on their category,
-        # not mismatch possible when looking for 'envtype'
-        assert env.category == f"debian:system-{envtype}"
-
-        return env
+        return Artifact.objects.get(id=env_id)
 
     def validate_input(self) -> None:
         """Thorough validation of input data."""
@@ -258,8 +255,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         """Create WorkRequests using non-schroot backends."""
         for architecture in sorted(architectures):
             self._populate_single(
-                architecture,
-                environment=self._get_environment_lookup(architecture),
+                architecture, environment=self._get_environment_lookup()
             )
 
     def _populate_single(
@@ -286,6 +282,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                     else SbuildBuildComponent.ANY
                 )
             ],
+            build_profiles=self.data.build_profiles,
             binnmu=self.data.binnmu,
         )
         wr = self.work_request.create_child(
@@ -296,6 +293,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                 step=f"build-{architecture}",
             ),
         )
+
+        self.provides_artifact(
+            wr,
+            ArtifactCategory.UPLOAD,
+            f"build-{architecture}",
+            data={"architecture": architecture},
+        )
+
         if self.dynamic_data.build_logs_collection_id is not None:
             vendor, codename = self.data.target_distribution.split(":", 1)
             source_package_data = SourcePackage.create_data(
@@ -327,6 +332,14 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
                 )
+            )
+            wr.event_reactions = event_reactions
+            wr.save()
+
+        if self.data.retry_delays is not None:
+            event_reactions = wr.event_reactions
+            event_reactions.on_failure.append(
+                ActionRetryWithDelays(delays=self.data.retry_delays)
             )
             wr.event_reactions = event_reactions
             wr.save()

@@ -19,12 +19,13 @@ Debusine tasks such as sbuild become available
 import sys
 from typing import cast
 
-from debusine.tasks._task import (
+from debusine.tasks._task import (  # isort: split
     BaseExternalTask,
     BaseTask,
     BaseTaskWithExecutor,
     RunCommandTask,
     TaskConfigError,
+    get_environment,
 )
 
 # Sub-tasks need to be imported in order to be available to BaseTask
@@ -35,7 +36,14 @@ from debusine.tasks.assemble_signed_source import (  # noqa: F401, I202
 )
 from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
 from debusine.tasks.blhc import Blhc  # noqa: F401, I202
+from debusine.tasks.extract_for_signing import (  # noqa: F401, I202
+    ExtractForSigning,
+)
 from debusine.tasks.lintian import Lintian  # noqa: F401, I202
+from debusine.tasks.makesourcepackageupload import (  # noqa: F401, I202
+    MakeSourcePackageUpload,
+)
+from debusine.tasks.mergeuploads import MergeUploads  # noqa: F401, I202
 from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
 from debusine.tasks.noop import Noop  # noqa: F401, I202
 from debusine.tasks.piuparts import Piuparts  # noqa: F401
@@ -53,4 +61,5 @@ __all__ = [
     "BaseTaskWithExecutor",
     "RunCommandTask",
     "TaskConfigError",
+    "get_environment",
 ]

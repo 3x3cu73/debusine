@@ -285,7 +285,7 @@ class UnshareInstance(InstanceInterface):
         if not run_as_root:
             username = self.non_root_user
             self.create_user()
-            args = ["/usr/sbin/runuser", "-u", username, "--"] + args
+            args = ["/sbin/runuser", "-u", username, "--"] + args
 
         root = shlex.quote(str(self._root))
         args_quoted = shlex.join(args)
@@ -317,7 +317,6 @@ class UnshareInstance(InstanceInterface):
         cls,
         args: list[str],
         *,
-        stdin_path: Path | None = None,
         text: Literal[True],
         **kwargs,
     ) -> CompletedProcess[str]: ...
@@ -328,7 +327,6 @@ class UnshareInstance(InstanceInterface):
         cls,
         args: list[str],
         *,
-        stdin_path: Path | None = None,
         text: Literal[False] | None = None,
         **kwargs,
     ) -> CompletedProcess[bytes]: ...

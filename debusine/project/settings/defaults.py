@@ -176,6 +176,8 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE: list[str] = [
+    # Introduces correct scoping for contextvars
+    'debusine.server.middlewares.context.ContextMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -397,7 +399,7 @@ EMAIL_TIMEOUT = 5
 # === Debusine specific settings ===
 
 # The fully qualified domain name for the Debusine deployment
-DEBUSINE_FQDN = socket.getfqdn()
+DEBUSINE_FQDN: str = socket.getfqdn()
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
 CHANNEL_LAYERS = {
@@ -409,6 +411,10 @@ CHANNEL_LAYERS = {
 
 # A default contact email
 DEBUSINE_CONTACT_EMAIL = f'owner@{DEBUSINE_FQDN}'
+
+# Name of the default scope to use for legacy web requests and API calls that
+# are unaware of scopes
+DEBUSINE_DEFAULT_SCOPE = 'debusine'
 
 # Encryption keys used by the signing service to encrypt private keys; the
 # first in the list is used for newly-encrypted private keys, while the
@@ -500,8 +506,10 @@ def test_data_override(config: dict[str, Any]) -> None:
     .__init__.compute_default_settings()), right before the
     application starts.
     """
-    from django.conf import settings
     import logging.config
+
+    from django.conf import settings
+
     from debusine.server.management.commands import test
 
     test_mode = getattr(settings, 'TEST_MODE', False)

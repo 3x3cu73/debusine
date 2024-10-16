@@ -12,7 +12,6 @@ from typing import Any
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -24,6 +23,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     User,
+    WorkRequest,
     default_workspace,
 )
 from debusine.server.collections import (
@@ -31,7 +31,7 @@ from debusine.server.collections import (
     DebianSuiteManager,
     ItemAdditionError,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class TestInstance(CollectionManagerInterface):
@@ -44,6 +44,7 @@ class TestInstance(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         data: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -52,7 +53,11 @@ class TestInstance(CollectionManagerInterface):
         raise NotImplementedError()
 
     def do_remove_bare_data(
-        self, name: str, *, user: User | None = None
+        self,
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError()
@@ -62,6 +67,7 @@ class TestInstance(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -74,6 +80,7 @@ class TestInstance(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError()
@@ -94,18 +101,26 @@ class TestInstance(CollectionManagerInterface):
         collection: Collection,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Raise NotImplementedError."""
         raise NotImplementedError
 
 
-class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
+class CollectionManagerInterfaceTests(TestCase):
     """Tests for CollectionManagerInterface."""
 
     def setUp(self) -> None:
         """Set up tests."""
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
+        )
+        template = self.playground.create_workflow_template(
+            name="test",
+            task_name="noop",
+        )
+        self.workflow = WorkRequest.objects.create_workflow(
+            template=template, data={}, created_by=self.user
         )
 
         self.workspace = default_workspace()
@@ -126,7 +141,12 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_bare_data(category, user=self.user)
 
         mocked.assert_called_with(
-            category, user=self.user, data=None, name=None, replace=False
+            category,
+            user=self.user,
+            data=None,
+            workflow=None,
+            name=None,
+            replace=False,
         )
 
     def test_add_bare_data_invalid_category_raise_item_addition_error(
@@ -155,7 +175,12 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_bare_data(category, user=self.user)
 
         mocked.assert_called_with(
-            category, user=self.user, data=None, name=None, replace=False
+            category,
+            user=self.user,
+            workflow=None,
+            data=None,
+            name=None,
+            replace=False,
         )
 
     def test_add_artifact(self) -> None:
@@ -169,7 +194,12 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_artifact(artifact, user=self.user)
 
         mocked.assert_called_with(
-            artifact, user=self.user, variables=None, name=None, replace=False
+            artifact,
+            user=self.user,
+            workflow=None,
+            variables=None,
+            name=None,
+            replace=False,
         )
 
     def test_add_artifact_invalid_category_raise_item_addition_error(
@@ -203,7 +233,12 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
             self.manager.add_artifact(artifact, user=self.user)
 
         mocked.assert_called_with(
-            artifact, user=self.user, variables=None, name=None, replace=False
+            artifact,
+            user=self.user,
+            workflow=None,
+            variables=None,
+            name=None,
+            replace=False,
         )
 
     def test_add_collection(self) -> None:
@@ -261,21 +296,27 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
 
     def test_remove_bare_data(self) -> None:
         """Test remove_bare_data() call do_remove_bare_data()."""
-        self.create_bare_data_item(self.collection, "test")
+        self.playground.create_bare_data_item(self.collection, "test")
 
         with patch.object(self.manager, "do_remove_bare_data") as mocked:
-            self.manager.remove_bare_data("test", user=self.user)
+            self.manager.remove_bare_data(
+                "test", user=self.user, workflow=self.workflow
+            )
 
-        mocked.assert_called_with("test", user=self.user)
+        mocked.assert_called_with(
+            "test", user=self.user, workflow=self.workflow
+        )
 
     def test_remove_artifact(self) -> None:
         """Test remove_artifact() call do_remove_artifact()."""
         artifact, _ = self.create_artifact()
 
         with patch.object(self.manager, "do_remove_artifact") as mocked:
-            self.manager.remove_artifact(artifact, user=self.user)
+            self.manager.remove_artifact(
+                artifact, user=self.user, workflow=None
+            )
 
-        mocked.assert_called_with(artifact, user=self.user)
+        mocked.assert_called_with(artifact, user=self.user, workflow=None)
 
     def test_remove_collection(self) -> None:
         """Test remove_collection() call do_remove_collection()."""
@@ -284,9 +325,78 @@ class CollectionManagerInterfaceTests(TestHelpersMixin, TestCase):
         )
 
         with patch.object(self.manager, "do_remove_collection") as mocked:
-            self.manager.remove_collection(collection, user=self.user)
+            self.manager.remove_collection(
+                collection, user=self.user, workflow=self.workflow
+            )
 
-        mocked.assert_called_with(collection, user=self.user)
+        mocked.assert_called_with(
+            collection, user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_artifact(self) -> None:
+        """Test do_remove_child_types() call do_remove_artifact()."""
+        artifact, _ = self.create_artifact()
+        CollectionItem.objects.create(
+            name="test",
+            artifact=artifact,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.ARTIFACT,
+            created_by_user=self.user,
+        )
+
+        with patch.object(self.manager, "do_remove_artifact") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.ARTIFACT],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            artifact, user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_bare(self) -> None:
+        """Test do_remove_child_types() call do_remove_bar_data()."""
+        self.playground.create_bare_data_item(self.collection, "test")
+
+        with patch.object(self.manager, "do_remove_bare_data") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.BARE],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            "test", user=self.user, workflow=self.workflow
+        )
+
+    def test_do_remove_child_types_collection(self) -> None:
+        """Test do_remove_child_types() call do_remove_collection()."""
+        collection = self.playground.create_collection(
+            name="Collection Test", category=CollectionCategory.TEST
+        )
+
+        CollectionItem.objects.create(
+            name="test",
+            collection=collection,
+            parent_collection=self.collection,
+            child_type=CollectionItem.Types.COLLECTION,
+            created_by_user=self.user,
+        )
+
+        with patch.object(self.manager, "do_remove_collection") as mocked:
+            self.manager.do_remove_child_types(
+                [CollectionItem.Types.COLLECTION],
+                name="test",
+                user=self.user,
+                workflow=self.workflow,
+            )
+
+        mocked.assert_called_with(
+            collection, user=self.user, workflow=self.workflow
+        )
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """`lookup` raises `LookupError`: invalid format."""

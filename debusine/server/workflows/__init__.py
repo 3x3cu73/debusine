@@ -12,8 +12,10 @@
 import sys
 from typing import cast
 
+from debusine.server.workflows.autopkgtest import AutopkgtestWorkflow
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.noop import NoopWorkflow
+from debusine.server.workflows.package_upload import PackageUploadWorkflow
 from debusine.server.workflows.sbuild import SbuildWorkflow
 from debusine.server.workflows.update_environments import (
     UpdateEnvironmentsWorkflow,
@@ -23,9 +25,11 @@ from debusine.server.workflows.update_environments import (
 __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
 
 __all__ = [
-    "Workflow",
-    "WorkflowValidationError",
+    "AutopkgtestWorkflow",
     "NoopWorkflow",
+    "PackageUploadWorkflow",
     "SbuildWorkflow",
     "UpdateEnvironmentsWorkflow",
+    "Workflow",
+    "WorkflowValidationError",
 ]

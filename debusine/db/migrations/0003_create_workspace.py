@@ -2,7 +2,7 @@
 
 from django.db import migrations
 
-from debusine.db.models import default_file_store, DEFAULT_WORKSPACE_NAME
+from debusine.db.models import DEFAULT_WORKSPACE_NAME, default_file_store
 
 
 def create_system_workspace(apps, schema_editor):

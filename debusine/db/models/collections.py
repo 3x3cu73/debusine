@@ -11,24 +11,21 @@
 
 from datetime import datetime
 from functools import cached_property
-from typing import Any, TYPE_CHECKING, TypeAlias
+from typing import Any, Optional, TYPE_CHECKING, TypeAlias
 
+import jsonpath_rw
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
 from django.db import models
-from django.db.models import (
-    CheckConstraint,
-    F,
-    Q,
-    QuerySet,
-    UniqueConstraint,
-)
+from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
 
-import jsonpath_rw
-
-from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.artifacts.models import (
+    BareDataCategory,
+    CollectionCategory,
+    DebusinePromise,
+)
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
 
@@ -37,6 +34,7 @@ if TYPE_CHECKING:
 
     from debusine.db.models.artifacts import Artifact
     from debusine.db.models.auth import User
+    from debusine.db.models.work_requests import WorkRequest
     from debusine.server.collections import CollectionManagerInterface
 else:
     TypedModelMeta = object
@@ -132,8 +130,14 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         name: str,
         data: dict[str, Any],
         created_by_user: "User",
+        created_by_workflow: Optional["WorkRequest"],
     ) -> "CollectionItem":
         """Create a CollectionItem from bare data."""
+        match category:
+            case BareDataCategory.PROMISE:
+                # Raise ValueError if data is not valid
+                DebusinePromise(**data)
+
         return CollectionItem.objects.create(
             parent_collection=parent_collection,
             name=name,
@@ -141,6 +145,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             category=category,
             data=data,
             created_by_user=created_by_user,
+            created_by_workflow=created_by_workflow,
         )
 
     @staticmethod
@@ -151,6 +156,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         name: str,
         data: dict[str, Any],
         created_by_user: "User",
+        created_by_workflow: Optional["WorkRequest"],
     ) -> "CollectionItem":
         """Create a CollectionItem from the artifact."""
         return CollectionItem.objects.create(
@@ -161,6 +167,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             category=artifact.category,
             data=data,
             created_by_user=created_by_user,
+            created_by_workflow=created_by_workflow,
         )
 
     @staticmethod
@@ -273,8 +280,12 @@ class CollectionItem(models.Model):
         on_delete=models.PROTECT,
         related_name="user_created_%(class)s",
     )
-    # created_by_workflow = models.ForeignKey(Workflow,
-    # on_delete=models.PROTECT, null=True)
+    created_by_workflow = models.ForeignKey(
+        "WorkRequest",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="workflow_created_%(class)s",
+    )
 
     removed_at = models.DateTimeField(blank=True, null=True)
     removed_by_user = models.ForeignKey(
@@ -283,8 +294,12 @@ class CollectionItem(models.Model):
         null=True,
         related_name="user_removed_%(class)s",
     )
-    # removed_by_workflow = models.ForeignKey(Workflow,
-    # on_delete=models.PROTECT, null=True)
+    removed_by_workflow = models.ForeignKey(
+        "WorkRequest",
+        on_delete=models.PROTECT,
+        null=True,
+        related_name="workflow_removed_%(class)s",
+    )
 
     @staticmethod
     def expand_variables(

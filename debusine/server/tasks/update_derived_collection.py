@@ -30,7 +30,6 @@ from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import UpdateDerivedCollectionData
 from debusine.tasks.models import BaseDynamicTaskData
 
-
 TD = TypeVar("TD", bound=UpdateDerivedCollectionData)
 
 

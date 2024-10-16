@@ -18,7 +18,6 @@ from urllib.parse import parse_qsl
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
-
 from rest_framework.fields import DateTimeField
 from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer

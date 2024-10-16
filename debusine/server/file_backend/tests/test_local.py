@@ -279,6 +279,31 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
         )
         mocked_copy.assert_not_called()
 
+    def test_add_file_contents_mismatch(self) -> None:
+        """File exists in the backend with same hash but different contents."""
+        original_contents = b"This is a test"
+        new_contents = b"Hash collision"  # same length as original_contents
+        temp_file_path = self.create_temporary_file(contents=original_contents)
+        fileobj = File.from_local_path(temp_file_path)
+        self.file_backend.add_file(temp_file_path)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+        with open(temp_file_path, "wb") as f:
+            f.write(new_contents)
+
+        expected_message = (
+            f"add_file contents mismatch when trying to add "
+            f"{fileobj.hash_digest.hex()}"
+        )
+
+        with self.assertRaisesRegex(ValueError, expected_message):
+            self.file_backend.add_file(temp_file_path, fileobj=fileobj)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
     def test_directory_not_created_if_base_directory_do_not_exist(self) -> None:
         """
         A FileStore points to a base directory that does not exist.

@@ -17,9 +17,9 @@ from pathlib import Path
 from types import GenericAlias
 from typing import Any, TYPE_CHECKING, Union, get_args, get_origin
 
-from debian import deb822
-
 from requests.structures import CaseInsensitiveDict
+
+from debian import deb822
 
 if TYPE_CHECKING:
     from django.http.request import HttpHeaders

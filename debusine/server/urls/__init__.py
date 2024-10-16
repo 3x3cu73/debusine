@@ -16,11 +16,9 @@ from debusine.server.views.artifacts import (
     ArtifactView,
     UploadFileView,
 )
-from debusine.server.views.lookups import (
-    LookupMultipleView,
-    LookupSingleView,
-)
+from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.work_requests import (
+    WorkRequestExternalDebsignView,
     WorkRequestRetryView,
     WorkRequestUnblockView,
     WorkRequestView,
@@ -31,10 +29,7 @@ from debusine.server.views.workers import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
 )
-from debusine.server.views.workflows import (
-    WorkflowTemplateView,
-    WorkflowView,
-)
+from debusine.server.views.workflows import WorkflowTemplateView, WorkflowView
 
 app_name = 'server'
 
@@ -69,6 +64,11 @@ urlpatterns = [
         '1.0/work-request/<int:work_request_id>/unblock/',
         WorkRequestUnblockView.as_view(),
         name='work-request-unblock',
+    ),
+    path(
+        '1.0/work-request/<int:work_request_id>/external-debsign/',
+        WorkRequestExternalDebsignView.as_view(),
+        name='work-request-external-debsign',
     ),
     path(
         "1.0/artifact/",

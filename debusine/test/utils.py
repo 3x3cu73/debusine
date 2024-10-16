@@ -32,7 +32,6 @@ from debusine.client.models import (
 )
 from debusine.tasks import BaseTask
 
-
 _data_generator_counter = count(0)
 
 

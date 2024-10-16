@@ -15,7 +15,7 @@ from django.db import IntegrityError
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
-from debusine.db.models import Artifact, CollectionItem, User
+from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -41,6 +41,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
         category: BareDataCategory,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         data: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,
         replace: bool = False,
@@ -52,6 +53,15 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 f"an item name"
             )
 
+        if data is not None and category != BareDataCategory.PROMISE:
+            # Only PROMISE can have data keys starting with promise_
+            for key in data:
+                if key.startswith("promise_"):
+                    raise ItemAdditionError(
+                        f'Fields starting with "promise_" are not '
+                        f'allowed for category "{category}"'
+                    )
+
         if replace:
             self.remove_bare_data(name, user=user)
 
@@ -60,6 +70,7 @@ class WorkflowInternalManager(CollectionManagerInterface):
                 category,
                 parent_collection=self.collection,
                 created_by_user=user,
+                created_by_workflow=workflow,
                 name=name,
                 data=data or {},
             )
@@ -67,23 +78,36 @@ class WorkflowInternalManager(CollectionManagerInterface):
             raise ItemAdditionError(str(exc))
 
     def do_remove_bare_data(
-        self, name: str, *, user: User | None = None
+        self,
+        name: str,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove a bare data item from the collection."""
         CollectionItem.active_objects.filter(
             name=name, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
 
     def do_add_artifact(
         self,
         artifact: Artifact,
         *,
         user: User,
-        variables: dict[str, Any] | None = None,  # noqa: U100
+        workflow: WorkRequest | None = None,
+        variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
     ) -> CollectionItem:
-        """Add the artifact into the managed collection."""
+        """
+        Add the artifact into the managed collection.
+
+        If replace=True the artifact can replace an artifact or bare data.
+        """
         if name is None:
             raise ItemAdditionError(
                 f"Adding to {CollectionCategory.WORKFLOW_INTERNAL} requires "
@@ -91,37 +115,45 @@ class WorkflowInternalManager(CollectionManagerInterface):
             )
 
         if replace:
-            try:
-                old_artifact = (
-                    CollectionItem.active_objects.filter(
-                        parent_collection=self.collection,
-                        child_type=CollectionItem.Types.ARTIFACT,
-                        name=name,
-                    )
-                    .latest("created_at")
-                    .artifact
-                )
-            except CollectionItem.DoesNotExist:
-                pass
-            else:
-                assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+            self.do_remove_child_types(
+                [CollectionItem.Types.ARTIFACT, CollectionItem.Types.BARE],
+                name=name,
+                user=user,
+                workflow=workflow,
+            )
 
+        if variables is not None:
+            for key, value in variables.items():
+                # Forbid names starting with 'promise_'
+                if key.startswith("promise_"):
+                    raise ItemAdditionError(
+                        'Keys starting with "promise_" '
+                        'are not allowed in variables'
+                    )
         try:
             return CollectionItem.objects.create_from_artifact(
                 artifact,
                 parent_collection=self.collection,
                 created_by_user=user,
+                created_by_workflow=workflow,
                 name=name,
-                data={},
+                data=variables or {},
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: User | None = None
+        self,
+        artifact: Artifact,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         CollectionItem.active_objects.filter(
             artifact=artifact, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )

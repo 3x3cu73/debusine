@@ -16,11 +16,7 @@ from typing import Any
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
-from aiohttp.web_exceptions import (
-    HTTPCreated,
-    HTTPNoContent,
-)
-
+from aiohttp.web_exceptions import HTTPCreated, HTTPNoContent
 from multidict import MultiMapping
 
 from debusine.client.models import (

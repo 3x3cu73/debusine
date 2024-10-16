@@ -18,12 +18,10 @@ except ImportError:
 
 import requests
 from requests.compat import json  # type: ignore  # noqa: I202
-
 from urllib3.util import Retry
 
 from debusine.client import exceptions
 from debusine.client.models import PaginatedResponse
-
 
 ClientModel = TypeVar("ClientModel", bound=BaseModel)
 
@@ -65,6 +63,17 @@ class DebusineHttpClient:
                 break
             url = r.next
 
+    @overload
+    def post(
+        self,
+        path: str,
+        expected_class: None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> None: ...
+
+    @overload
     def post(
         self,
         path: str,
@@ -72,7 +81,16 @@ class DebusineHttpClient:
         data: dict[str, Any] | None,
         *,
         expected_statuses: list[int] | None = None,
-    ) -> ClientModel:
+    ) -> ClientModel: ...
+
+    def post(
+        self,
+        path: str,
+        expected_class: type[ClientModel] | None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel | None:
         """
         Make an HTTP POST request to path.
 

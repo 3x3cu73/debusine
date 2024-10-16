@@ -15,7 +15,7 @@ from io import TextIOWrapper
 
 import django
 from django.db import connection, transaction
-from django.db.models import ProtectedError, Q
+from django.db.models import Exists, OuterRef, ProtectedError, Q
 from django.utils import timezone
 
 from debusine.db.models import (
@@ -361,10 +361,32 @@ class DeleteExpiredWorkRequests:
 
     def scan_work_requests(self) -> None:
         """Look for work requests to delete, filling self.work_requests."""
+        # to_delete: expired work requests excluding the ones referenced
+        # by a CollectionItem.created_by_workflow/removed_by_workflow
+        # that are not in the CollectionItem.parent_collection
+        #
+        # In other words: if a WorkRequest is referenced by a
+        # CollectionItem.created_by_workflow/removed_by_workflow but the
+        # CollectionItem.parent_collection is WorkRequest.internal_collection
+        # the WorkRequest can be deleted.
         to_delete = {
             wr
             for wr in WorkRequest.objects.expired(
                 at=self.operation.initial_time
+            ).exclude(
+                Exists(
+                    CollectionItem.objects.filter(
+                        (
+                            Q(created_by_workflow_id=OuterRef("id"))
+                            | Q(removed_by_workflow_id=OuterRef("id"))
+                        )
+                        & ~Q(
+                            parent_collection_id=OuterRef(
+                                "internal_collection_id"
+                            )
+                        )
+                    )
+                )
             )
         }
 

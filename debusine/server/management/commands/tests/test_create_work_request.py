@@ -11,17 +11,10 @@
 
 import io
 
-from django.core.management import CommandError
-from django.test import TestCase
-
 import yaml
+from django.core.management import CommandError
 
-from debusine.db.models import (
-    WorkRequest,
-    Workspace,
-    default_workspace,
-    system_user,
-)
+from debusine.db.models import WorkRequest, default_workspace, system_user
 from debusine.django.management.tests import call_command
 from debusine.tasks.models import (
     ActionSendNotification,
@@ -29,10 +22,10 @@ from debusine.tasks.models import (
     EventReactions,
     TaskTypes,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
+class CreateWorkRequestCommandTests(TestCase):
     """Tests for the create_work_request command."""
 
     def test_data_from_file(self):
@@ -252,7 +245,7 @@ class CreateWorkRequestCommandTests(TestHelpersMixin, TestCase):
     def test_different_workspace(self):
         """`create_work_request` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        Workspace.objects.create_with_name(workspace_name)
+        self.playground.create_workspace(name=workspace_name)
         stdout, stderr, exit_code = call_command(
             "create_work_request",
             "worker",

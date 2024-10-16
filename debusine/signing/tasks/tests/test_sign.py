@@ -17,11 +17,9 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import mock, skipUnless
 
+import gpg
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-
-import gpg
-
 from nacl.public import PrivateKey
 
 try:
@@ -50,13 +48,14 @@ from debusine.client.models import (
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
+from debusine.signing.models import SigningMode
+from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
 from debusine.signing.tasks.sign import Sign
 from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestHelpersMixin
 from debusine.utils import calculate_hash, is_command_available
-
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
 # This is unlikely to work in any other context.
@@ -111,7 +110,7 @@ example_url = pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.org/")
 class SignTestMixin:
     """Helpers for signing tests."""
 
-    def mock_debusine(self, task: Sign) -> mock.MagicMock:
+    def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> mock.MagicMock:
         """Create a Debusine mock and configure a task for it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
         task.configure_server_access(debusine_mock)
@@ -494,6 +493,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         mock_sign.assert_called_once_with(
             execute_directory / "input" / "image",
             execute_directory / "output" / "image.sig",
+            SigningMode.ATTACHED,
             1,
             log_file=mock.ANY,
         )

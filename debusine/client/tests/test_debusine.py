@@ -35,7 +35,6 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 import requests
-
 import responses
 
 from debusine.artifacts import WorkRequestDebugLogs
@@ -58,6 +57,7 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
     StrMaxLength255,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
@@ -266,6 +266,64 @@ class DebusineTests(TestCase):
         default).
         """
         self.verify_work_request_create_success(workspace=None)
+
+    @responses.activate
+    def test_work_request_external_debsign_get(self) -> None:
+        """
+        Debusine.work_request_external_debsign_get returns the work request.
+
+        It uses a different endpoint from `Debusine.work_request_get` in
+        order to ensure that dynamic task data is resolved.
+        """
+        work_request_id = 10
+        work_request_response = create_work_request_response(
+            id=work_request_id,
+            task_type="Wait",
+            task_name="externaldebsign",
+            task_data={"unsigned": "lookup"},
+            dynamic_task_data={"unsigned_id": 1},
+        )
+
+        responses.add(
+            responses.GET,
+            f'{self.debusine.api_url}/work-request/{work_request_id}/'
+            f'external-debsign/',
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_external_debsign_get(work_request_id),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
+
+    @responses.activate
+    def test_work_request_external_debsign_complete(self) -> None:
+        """
+        Debusine.work_request_external_debsign_complete sends the request.
+
+        It provides external `debsign` data to the work request.
+        """
+        work_request_id = 10
+        external_debsign_request = WorkRequestExternalDebsignRequest(
+            signed_artifact=2
+        )
+        work_request_response = create_work_request_response(id=work_request_id)
+
+        responses.add(
+            responses.POST,
+            f'{self.debusine.api_url}/work-request/{work_request_id}/'
+            f'external-debsign/',
+            json=model_to_json_serializable_dict(work_request_response),
+        )
+
+        self.assertEqual(
+            self.debusine.work_request_external_debsign_complete(
+                work_request_id, external_debsign_request
+            ),
+            work_request_response,
+        )
+        self.assert_token_key_included_in_all_requests('token')
 
     def verify_workflow_template_create_success(
         self, workspace: str | None = None
@@ -686,23 +744,40 @@ class DebusineTests(TestCase):
 
         responses.assert_call_count(url, 1)
 
-    def add_get_download_artifact_response(self) -> ArtifactResponse:
+    def add_get_download_artifact_response(
+        self, files: int = 0, file_size: int = 10240
+    ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
 
         Return the ArtifactResponse that has been created.
         """
         artifact_id = 17
-        url_download_artifact = (
-            f"https://debusine.example.com/"
-            f"artifact/{artifact_id}/?archive=tar.gz"
+        artifact_base_url = (
+            f"https://debusine.example.com/artifact/{artifact_id}/"
         )
+        url_download_artifact = f"{artifact_base_url}?archive=tar.gz"
+
+        response_files = {
+            f"file{i}": FileResponse(
+                size=file_size,
+                checksums={
+                    "sha256": pydantic.parse_obj_as(StrMaxLength255, "abc123")
+                },
+                type="file",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, f"{artifact_base_url}file{i}"
+                ),
+            )
+            for i in range(files)
+        }
 
         # Set endpoint to download artifact's information
         url_artifact_information = self.api_url + f"/1.0/artifact/{artifact_id}"
         artifact_response = create_artifact_response(
             id=artifact_id,
             download_tar_gz_url=url_download_artifact,
+            files=response_files,
         )
         responses.add(
             "GET", url_artifact_information, body=artifact_response.json()
@@ -710,36 +785,20 @@ class DebusineTests(TestCase):
 
         return artifact_response
 
-    def download_artifact(
-        self,
-        server_body: io.BytesIO,
-        artifact_id: int,
-        destination: Path,
-        *,
-        tarball: bool,
-    ) -> ArtifactResponse:
-        """Mock _get_fileobj_streaming, call self.debusine.download_artifact."""
-        patcher = mock.patch.object(
-            self.debusine, "_get_fileobj_streaming", autospec=True
-        )
-        mocked = patcher.start()
-        mocked.return_value.raw = server_body
-        self.addCleanup(patcher.stop)
-
-        return self.debusine.download_artifact(
-            artifact_id, destination, tarball=tarball
-        )
-
     @responses.activate
     def test_download_artifact_failed(self) -> None:
         """download_artifact() download an invalid tar file Raise exception."""
         artifact_response = self.add_get_download_artifact_response()
+        responses.add(
+            responses.GET,
+            artifact_response.download_tar_gz_url,
+            b"Invalid tar",
+        )
 
         with self.assertRaisesRegex(
             RuntimeError, r"Error untarring https://.*\. Returncode: "
         ):
-            self.download_artifact(
-                io.BytesIO(b"Invalid tar"),
+            self.debusine.download_artifact(
                 artifact_response.id,
                 self.create_temporary_directory(),
                 tarball=False,
@@ -768,12 +827,16 @@ class DebusineTests(TestCase):
         compressed, file = self.create_tar()
         downloaded_directory = self.create_temporary_directory()
         expected_artifact_response = self.add_get_download_artifact_response()
+        responses.add(
+            responses.GET,
+            expected_artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
 
         stdout = io.StringIO()
 
         with contextlib.redirect_stdout(stdout):
-            actual_artifact_response = self.download_artifact(
-                compressed,
+            actual_artifact_response = self.debusine.download_artifact(
                 expected_artifact_response.id,
                 downloaded_directory,
                 tarball=False,
@@ -804,9 +867,13 @@ class DebusineTests(TestCase):
 
         expected_artifact_response = self.add_get_download_artifact_response()
         artifact_id = expected_artifact_response.id
+        responses.add(
+            responses.GET,
+            expected_artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
 
-        self.download_artifact(
-            compressed,
+        self.debusine.download_artifact(
             expected_artifact_response.id,
             downloaded_directory,
             tarball=True,
@@ -818,6 +885,82 @@ class DebusineTests(TestCase):
 
         self.logger.info.assert_called_with(
             "Artifact downloaded: %s", artifact_file
+        )
+
+    @responses.activate
+    def test_download_artifact_single_file_individually(self) -> None:
+        """download_artifact() downloads single-file artifacts individually."""
+        contents = b"file contents"
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(files=1)
+        destination = downloaded_directory / "file0"
+
+        responses.add(
+            responses.GET,
+            artifact_response.files["file0"].url,
+            contents,
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(destination.read_bytes(), contents)
+        self.logger.info.assert_called_with(
+            "Downloading artifact files into %s", downloaded_directory
+        )
+
+    @responses.activate
+    def test_download_artifact_small_files_as_tar(self) -> None:
+        """download_artifact() downloads many small files as a tar."""
+        compressed, file = self.create_tar()
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(files=3)
+
+        responses.add(
+            responses.GET,
+            artifact_response.download_tar_gz_url,
+            compressed.getvalue(),
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(
+            file.read_bytes(),
+            (downloaded_directory / file.name).read_bytes(),
+        )
+
+    def test_should_download_as_tarball_single_file(self) -> None:
+        """_should_download_as_tarball() single file artifact."""
+        artifact_response = self.add_get_download_artifact_response(files=1)
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_small_files(self) -> None:
+        """When artifact contains only small files, download tar."""
+        artifact_response = self.add_get_download_artifact_response(files=3)
+        self.assertTrue(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_large_files(self) -> None:
+        """When artifact contains a large file, download separately."""
+        artifact_response = self.add_get_download_artifact_response(files=2)
+        artifact_response.files["file1"].size = 30 * 1024 * 1024
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
+        )
+
+    def test_should_download_as_tarball_large_overall_size(self) -> None:
+        """When artifact would be a large tar, download separately."""
+        artifact_response = self.add_get_download_artifact_response(
+            files=20, file_size=5 * 1024 * 1024
+        )
+        self.assertFalse(
+            self.debusine._should_download_as_tarball(artifact_response)
         )
 
     def add_get_download_artifact_file_response(
@@ -862,36 +1005,15 @@ class DebusineTests(TestCase):
 
         return artifact_response
 
-    def download_artifact_file(
-        self,
-        server_body: io.BytesIO,
-        artifact_id: int,
-        path_in_artifact: str,
-        destination: Path,
-    ) -> ArtifactResponse:
-        """Mock _get_fileobj_streaming, call debusine.download_artifact_file."""
-        patcher = mock.patch.object(
-            self.debusine, "_get_fileobj_streaming", autospec=True
-        )
-        mocked = patcher.start()
-        mocked.return_value.iter_content.side_effect = [server_body]
-        self.addCleanup(patcher.stop)
-
-        return self.debusine.download_artifact_file(
-            artifact_id, path_in_artifact, destination
-        )
-
     @responses.activate
     def test_download_artifact_file_missing_path(self) -> None:
         """download_artifact_file() requires path_in_artifact to exist."""
         artifact_response = self.add_get_download_artifact_file_response(b"")
-
         with self.assertRaisesRegex(
             ValueError,
             f"No file 'nonexistent' in artifact {artifact_response.id}",
         ):
-            self.download_artifact_file(
-                io.BytesIO(),
+            self.debusine.download_artifact_file(
                 artifact_response.id,
                 "nonexistent",
                 self.create_temporary_directory() / "nonexistent",
@@ -900,18 +1022,47 @@ class DebusineTests(TestCase):
     @responses.activate
     def test_download_artifact_file(self) -> None:
         """download_artifact_file() downloads the requested file."""
-        file = io.BytesIO(b"File contents")
+        contents = b"File contents"
         downloaded_directory = self.create_temporary_directory()
         artifact_response = self.add_get_download_artifact_file_response(
-            file.getvalue()
+            contents
+        )
+        responses.add(
+            responses.GET,
+            artifact_response.files["system.tar.xz"].url,
+            contents,
         )
         destination = downloaded_directory / "system.tar.xz"
 
-        self.download_artifact_file(
-            file, artifact_response.id, "system.tar.xz", destination
+        self.debusine.download_artifact_file(
+            artifact_response.id, "system.tar.xz", destination
         )
 
-        self.assertEqual(destination.read_bytes(), file.getvalue())
+        self.assertEqual(destination.read_bytes(), contents)
+        self.logger.info.assert_called_with(
+            "Artifact file downloaded: %s", destination
+        )
+
+    @responses.activate
+    def test_download_artifact_file_with_artifact_response(self) -> None:
+        """download_artifact_file() accepts an existing ArtifactResponse."""
+        contents = b"File contents"
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_file_response(
+            contents
+        )
+        responses.add(
+            responses.GET,
+            artifact_response.files["system.tar.xz"].url,
+            contents,
+        )
+        destination = downloaded_directory / "system.tar.xz"
+
+        self.debusine.download_artifact_file(
+            artifact_response, "system.tar.xz", destination
+        )
+
+        self.assertEqual(destination.read_bytes(), contents)
         self.logger.info.assert_called_with(
             "Artifact file downloaded: %s", destination
         )
@@ -1011,25 +1162,16 @@ class DebusineTests(TestCase):
             },
         )
 
-    def test_get_fileobj_streaming(self) -> None:
-        """Test requests.get() is called as expected."""
-        patcher = mock.patch("requests.get", autospec=True)
-        mocker = patcher.start()
+    @responses.activate
+    def test_streaming_download(self) -> None:
+        """Test _streaming_download() sets headers and returns the response."""
+        url = "https://example.net/stream"
+        body = b"abc123"
+        responses.add(responses.GET, url, body)
+        r = self.debusine._streaming_download(url)
 
-        expected_raw = b"test"
-        mocker.return_value = mock.create_autospec(
-            spec=requests.models.Response, raw=expected_raw
-        )
-        self.addCleanup(patcher.stop)
-
-        url = "https://debian.org"
-        headers = {"User-Agent": "debusine"}
-
-        r = self.debusine._get_fileobj_streaming(url, headers=headers)
-
-        self.assertEqual(r.raw, expected_raw)
-
-        mocker.assert_called_with(url, headers=headers, stream=True)
+        self.assertEqual(r.content, body)
+        self.assertEqual(r.request.headers["Token"], self.debusine.token)
 
 
 class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):

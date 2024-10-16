@@ -10,14 +10,11 @@
 """Tests related to workers views."""
 from django.test import RequestFactory
 from django.urls import reverse
-
 from rest_framework import status
 
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
-from debusine.web.views.tests.utils import (
-    ViewTestMixin,
-)
+from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.workers import WorkersListView
 
 

@@ -14,7 +14,6 @@ from pathlib import Path
 from unittest import TestCase, mock
 
 from debian import deb822
-
 from debusine.test import TestHelpersMixin
 from debusine.utils import (
     CALCULATE_HASH_CHUNK_SIZE,

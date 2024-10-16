@@ -46,7 +46,9 @@ class Command(DebusineBaseCommand):
     def handle(self, *args, **options):
         """Create the workspace."""
         try:
-            workspace = Workspace.objects.create_with_name(options["name"])
+            workspace = Workspace.objects.create_on_default_scope(
+                name=options["name"]
+            )
             if options["public"]:
                 workspace.public = True
             if options["default_expiration_delay"]:

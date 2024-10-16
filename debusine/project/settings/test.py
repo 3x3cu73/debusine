@@ -26,3 +26,7 @@ DISABLE_AUTOMATIC_SCHEDULING = False
 
 # When running the test suite, enable all apps so that we have all the models
 INSTALLED_APPS.extend([])
+
+# Ensure FQDN is an FQDN for use in email addresses
+if "." not in defaults.DEBUSINE_FQDN:
+    DEBUSINE_FQDN = f"{defaults.DEBUSINE_FQDN}.example.net"

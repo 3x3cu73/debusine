@@ -17,12 +17,17 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
+from debusine.db.models import (
+    CollectionItem,
+    WorkRequest,
+    WorkflowTemplate,
+    default_workspace,
+)
 from debusine.server.collections.tests.utils import CollectionTestMixin
-from debusine.server.scheduler import schedule
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowDynamicData
-from debusine.tasks.models import BackendType, TaskTypes
+from debusine.tasks.models import ActionTypes, BackendType, TaskTypes
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 
 
@@ -151,7 +156,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         o = SbuildWorkflow(wr)
         self.assertEqual(o.source_package, source)
         self.assertEqual(o.architectures, {"all"})
-        self.assertEqual(o.environment_type, "tarball")
         self.assertEqual(o._get_environment("amd64"), tarball_item.artifact)
         o.validate_input()
 
@@ -257,20 +261,33 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         expected_children = [
             (
                 "all",
-                {"build_components": ["all"], "host_architecture": "amd64"},
+                {
+                    "build_components": ["all"],
+                    "build_profiles": None,
+                    "host_architecture": "amd64",
+                },
             ),
             (
                 "amd64",
-                {"build_components": ["any"], "host_architecture": "amd64"},
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "amd64",
+                },
             ),
             (
                 "s390x",
-                {"build_components": ["any"], "host_architecture": "s390x"},
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "s390x",
+                },
             ),
         ]
 
@@ -296,7 +313,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
-            self.assertEqual(child.event_reactions_json, {})
+            promise = CollectionItem.objects.get(
+                parent_collection=wr.internal_collection,
+                child_type=CollectionItem.Types.BARE,
+                category=BareDataCategory.PROMISE,
+                name=f"build-{expected_arch}",
+            )
+            self.assertEqual(
+                promise.data,
+                {
+                    "promise_work_request_id": child.id,
+                    "promise_workflow_id": wr.id,
+                    "promise_category": ArtifactCategory.UPLOAD,
+                    "architecture": expected_arch,
+                },
+            )
+            self.assert_work_request_event_reactions(
+                child,
+                on_success=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.UPLOAD
+                        },
+                        "collection": "internal@collections",
+                        "name_template": f"build-{expected_arch}",
+                        "variables": {"architecture": expected_arch},
+                    },
+                ],
+            )
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -353,19 +398,15 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
-
-        environment = (
-            "debian/match:format=tarball:codename=bookworm"
-            ":architecture={}:backend=unshare"
-        )
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         expected_children = [
             (
                 "all",
                 {
                     "build_components": ["all"],
-                    "environment": environment.format("amd64"),
+                    "build_profiles": None,
                     "host_architecture": "amd64",
                 },
             ),
@@ -373,7 +414,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "amd64",
                 {
                     "build_components": ["any"],
-                    "environment": environment.format("amd64"),
+                    "build_profiles": None,
                     "host_architecture": "amd64",
                 },
             ),
@@ -381,7 +422,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "s390x",
                 {
                     "build_components": ["any"],
-                    "environment": environment.format("s390x"),
+                    "build_profiles": None,
                     "host_architecture": "s390x",
                 },
             ),
@@ -399,6 +440,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 child.task_data,
                 {
                     'backend': 'unshare',
+                    'environment': 'debian/match:codename=bookworm',
                     'distribution': None,
                     'input': {
                         'extra_binary_artifacts': [],
@@ -408,7 +450,35 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **expected_data,
                 },
             )
-            self.assertEqual(child.event_reactions_json, {})
+            promise = CollectionItem.objects.get(
+                parent_collection=wr.internal_collection,
+                child_type=CollectionItem.Types.BARE,
+                category=BareDataCategory.PROMISE,
+                name=f"build-{expected_arch}",
+            )
+            self.assertEqual(
+                promise.data,
+                {
+                    "promise_work_request_id": child.id,
+                    "promise_workflow_id": wr.id,
+                    "promise_category": ArtifactCategory.UPLOAD,
+                    "architecture": expected_arch,
+                },
+            )
+            self.assert_work_request_event_reactions(
+                child,
+                on_success=[
+                    {
+                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                        "artifact_filters": {
+                            "category": ArtifactCategory.UPLOAD
+                        },
+                        "collection": "internal@collections",
+                        "name_template": f"build-{expected_arch}",
+                        "variables": {"architecture": expected_arch},
+                    }
+                ],
+            )
             self.assertQuerysetEqual(child.dependencies.all(), [])
             self.assertEqual(
                 child.workflow_data_json,
@@ -461,7 +531,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             created_by=self.get_test_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-        self.assertEqual(schedule(), [wr])
+        wr.mark_running()
+        orchestrate_workflow(wr)
 
         child = WorkRequest.objects.get(parent=wr)
         self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
@@ -477,19 +548,32 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "host_architecture": "amd64",
                 "distribution": None,
                 "build_components": ["any"],
+                "build_profiles": None,
                 "binnmu": None,
                 "backend": "unshare",
-                "environment": (
-                    "debian/match:format=tarball:codename=bookworm"
-                    ":architecture=amd64:backend=unshare"
-                ),
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
+        promise = CollectionItem.objects.get(
+            parent_collection=wr.internal_collection,
+            child_type=CollectionItem.Types.BARE,
+            category=BareDataCategory.PROMISE,
+            name="build-amd64",
+        )
+        self.assertEqual(
+            promise.data,
+            {
+                "promise_work_request_id": child.id,
+                "promise_workflow_id": wr.id,
+                "promise_category": ArtifactCategory.UPLOAD,
+                "architecture": "amd64",
             },
         )
         self.assert_work_request_event_reactions(
             child,
             on_creation=[
                 {
-                    "action": "update-collection-with-data",
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_DATA,
                     "collection": build_logs.id,
                     "category": BareDataCategory.PACKAGE_BUILD_LOG,
                     "name_template": None,
@@ -501,12 +585,19 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "srcpkg_name": "hello",
                         "srcpkg_version": "1.0",
                     },
-                }
+                },
             ],
             on_unblock=[],
             on_success=[
                 {
-                    "action": "update-collection-with-artifacts",
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                    "collection": "internal@collections",
+                    "name_template": "build-amd64",
+                    "variables": {"architecture": "amd64"},
+                },
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
                     "collection": build_logs.id,
                     "name_template": None,
                     "variables": {
@@ -520,7 +611,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "artifact_filters": {
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                }
+                },
             ],
             on_failure=[],
         )
@@ -528,6 +619,81 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             child.workflow_data_json,
             {"display_name": "Build amd64", "step": "build-amd64"},
+        )
+
+    def test_create_work_request_retry_delays(self) -> None:
+        """Test adding automatic retries with delays."""
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+        environments.manager.add_artifact(
+            tarball, user=self.get_test_user(), variables={"backend": "unshare"}
+        )
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+        )
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {"source_artifact": source.pk},
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "retry_delays": ["1h", "1d"],
+            },
+            created_by=self.get_test_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        wr.mark_running()
+        orchestrate_workflow(wr)
+
+        child = WorkRequest.objects.get(parent=wr)
+        self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(child.task_type, TaskTypes.WORKER)
+        self.assertEqual(child.task_name, "sbuild")
+        self.assertEqual(
+            child.task_data,
+            {
+                "input": {
+                    "extra_binary_artifacts": [],
+                    "source_artifact": source.pk,
+                },
+                "host_architecture": "amd64",
+                "distribution": None,
+                "build_components": ["any"],
+                "build_profiles": None,
+                "binnmu": None,
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
+        self.assert_work_request_event_reactions(
+            child,
+            on_creation=[],
+            on_unblock=[],
+            on_success=[
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                    "collection": "internal@collections",
+                    "name_template": "build-amd64",
+                    "variables": {"architecture": "amd64"},
+                }
+            ],
+            on_failure=[
+                {
+                    "action": ActionTypes.RETRY_WITH_DELAYS,
+                    "delays": ["1h", "1d"],
+                }
+            ],
         )
 
     def test_source_package_error_handling(self):
@@ -605,7 +771,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             orchestrator.architectures
 
         orchestrator = create_orchestrator(source, backend="qemu")
-        self.assertEqual(orchestrator.environment_type, "image")
 
         self.playground.create_debian_environments_collection()
         with self.assertRaisesRegex(

@@ -24,7 +24,6 @@ from unittest import mock
 from unittest.util import safe_repr
 
 import debian.deb822 as deb822
-
 import responses
 
 from debusine.artifacts.local_artifact import deb822dict_to_dict
@@ -303,7 +302,12 @@ class TestCase(unittest.TestCase):
     ) -> dict[str, Any]:
         """Write a debian .changes file."""
         return ArtifactPlayground.write_deb822_file(
-            deb822.Changes, path, files, version=version, binnmu=binnmu
+            deb822.Changes,
+            path,
+            files,
+            format_version="1.8",
+            version=version,
+            binnmu=binnmu,
         )
 
     def mock_is_command_available(self, commands: dict[str, bool]) -> None:

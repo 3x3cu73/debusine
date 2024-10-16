@@ -12,15 +12,34 @@ Base Workflow infrastructure.
 See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
+import logging
 from abc import ABCMeta, abstractmethod
-from typing import Any, TYPE_CHECKING, TypeVar, cast
+from typing import Any, TypeVar, TypedDict, cast
 
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.models import (
+    CollectionItem,
+    TaskDatabase,
+    User,
+    WorkRequest,
+    Workspace,
+)
+from debusine.db.models.work_requests import InternalTaskError
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks import TaskConfigError
+from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
+    ActionUpdateCollectionWithData,
+    BaseDynamicTaskData,
+    LookupMultiple,
+    LookupSingle,
+    TaskTypes,
+)
+from debusine.tasks.server import TaskDatabaseInterface
 
-if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
+logger = logging.getLogger(__name__)
 
 
 WD = TypeVar("WD", bound=BaseWorkflowData)
@@ -31,6 +50,15 @@ class WorkflowValidationError(Exception):
     """Raised if a workflow fails to validate its inputs."""
 
 
+class WorkflowRunError(Exception):
+    """Running a workflow orchestrator or callback failed."""
+
+    def __init__(self, work_request: WorkRequest, message: str) -> None:
+        """Construct the exception."""
+        self.work_request = work_request
+        self.message = message
+
+
 class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
     Base class for workflow orchestrators.
@@ -39,6 +67,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     """
 
     TASK_TYPE = TaskTypes.WORKFLOW
+
+    work_request: WorkRequest
+    workspace: Workspace
 
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
@@ -86,6 +117,30 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         # Do nothing by default
 
+    def ensure_dynamic_data(self, task_database: TaskDatabaseInterface) -> bool:
+        """Ensure that this workflow's dynamic task data has been computed."""
+        if self.work_request.dynamic_task_data is None:
+            try:
+                dynamic_task_data = self.compute_dynamic_data(task_database)
+            except Exception as exc:
+                self.logger.warning(  # noqa: G200
+                    "Workflow orchestrator failed to pre-process task data for "
+                    "WorkRequest %s. Task data: %s Error: %s",
+                    self.work_request.id,
+                    self.work_request.task_data,
+                    exc,
+                )
+                return False
+
+            if dynamic_task_data is not None:
+                self.work_request.dynamic_task_data = dynamic_task_data.dict()
+                self.work_request.save()
+                self.dynamic_data = self.dynamic_task_data_type(
+                    **self.work_request.dynamic_task_data
+                )
+
+        return True
+
     @abstractmethod
     def populate(self) -> None:
         """
@@ -103,8 +158,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         Perform an orchestration step.
 
-        Called with self.work_request when the workflow node becomes ready to
-        execute.
+        Called with the workflow callback work request (note that this is
+        not the same as `self.work_request`) when the workflow node becomes
+        ready to execute.
 
         Called with a WorkRequest of type internal/workflow to perform an
         orchestration step triggered by a workflow callback.
@@ -115,6 +171,197 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         """
         # Do nothing by default
 
+    @staticmethod
+    def provides_artifact(
+        work_request: WorkRequest,
+        category: ArtifactCategory,
+        name: str,
+        *,
+        data: dict[str, Any] | None = None,
+        artifact_filters: dict[str, Any] | None = None,  # noqa: U100
+    ) -> None:
+        r"""
+        Indicate work_request will provide an artifact.
+
+        :param work_request: work request that will provide the artifact
+        :param category: category of the artifact that will be provided
+        :param name: name of this item in the workflow’s internal collection
+        :param data: add it to the data dictionary for the event reaction
+        :param artifact_filters: for the ActionUpdateCollectionWithArtifacts to
+          allow workflows to add filtering
+        :raise LookupError: if a key in "data" starts with promise\_
+
+        Create an event reaction for on_creation adding a promise: this
+        work request will create an artifact.
+
+        Create an event reaction for on_success to update the collection
+        with the relevant artifact.
+        """
+        if data is not None:
+            for key, value in data.items():
+                if key.startswith("promise_"):
+                    raise ValueError(
+                        f'Field name "{key}" starting with '
+                        f'"promise_" is not allowed.'
+                    )
+
+        # work_request is part of a workflow
+        assert work_request.parent is not None
+
+        work_request.process_update_collection_with_data(
+            [
+                ActionUpdateCollectionWithData(
+                    collection="internal@collections",
+                    name_template=name,
+                    category=BareDataCategory.PROMISE,
+                    data={
+                        "promise_work_request_id": work_request.id,
+                        "promise_workflow_id": work_request.parent.id,
+                        "promise_category": category,
+                        **(data or {}),
+                    },
+                )
+            ]
+        )
+
+        event_reactions = work_request.event_reactions
+
+        artifact_filters = artifact_filters or {}
+
+        event_reactions.on_success.append(
+            ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=name,
+                variables=data,
+                artifact_filters={**artifact_filters, "category": category},
+            )
+        )
+
+        work_request.event_reactions = event_reactions
+        work_request.save()
+
+    @staticmethod
+    def requires_artifact(
+        work_request: WorkRequest, lookup: LookupSingle | LookupMultiple
+    ) -> None:
+        """
+        Indicate that work_request requires input (lookup).
+
+        :param work_request: for each lookup result call
+          work_request.add_dependency(promise["promise_work_request_id"])
+        :param lookup: resolve the lookup and iterate over the results
+          (for PROMISES only)
+        """
+
+        class LookupKwargs(TypedDict):
+            """Dictionary containing keyword arguments for lookup functions."""
+
+            workspace: Workspace
+            user: User | None
+            workflow_root: WorkRequest | None
+
+        lookup_kwargs: LookupKwargs = {
+            "workspace": work_request.workspace,
+            "user": work_request.created_by,
+            "workflow_root": work_request.get_workflow_root(),
+        }
+
+        if isinstance(lookup, LookupMultiple):
+            results = lookup_multiple(lookup, **lookup_kwargs)
+        else:
+            results = [lookup_single(lookup, **lookup_kwargs)]
+
+        for result in results:
+            collection_item = result.collection_item
+
+            if (
+                collection_item is not None
+                and collection_item.child_type == CollectionItem.Types.BARE
+                and collection_item.category == BareDataCategory.PROMISE
+            ):
+                work_request_dependency = WorkRequest.objects.get(
+                    id=collection_item.data["promise_work_request_id"]
+                )
+                work_request.add_dependency(work_request_dependency)
+
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
+
+
+def orchestrate_workflow(work_request: WorkRequest) -> None:
+    """
+    Orchestrate a workflow in whatever way is appropriate.
+
+    For a workflow callback, run `callback` and mark the work request as
+    completed.  For a workflow, run `populate` and unblock workflow
+    children, but leave the workflow running until all its children have
+    finished.  For any other work request, raise an error.
+    """
+    try:
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "workflow") | (TaskTypes.WORKFLOW, _):
+                try:
+                    orchestrator = work_request.get_task()
+                except InternalTaskError as exc:
+                    raise WorkflowRunError(work_request, str(exc)) from exc
+                except TaskConfigError as exc:
+                    raise WorkflowRunError(
+                        work_request, f"failed to configure: {exc}"
+                    ) from exc
+                else:
+                    assert isinstance(orchestrator, Workflow)
+
+            case _:
+                raise WorkflowRunError(
+                    work_request, "does not have a workflow orchestrator"
+                )
+
+        if not orchestrator.ensure_dynamic_data(
+            TaskDatabase(orchestrator.work_request)
+        ):
+            raise WorkflowRunError(
+                work_request, "failed to compute dynamic data"
+            )
+
+        match (work_request.task_type, work_request.task_name):
+            case (TaskTypes.INTERNAL, "workflow"):
+                try:
+                    orchestrator.callback(work_request)
+                except Exception as exc:
+                    raise WorkflowRunError(
+                        work_request, f"orchestrator failed: {exc}"
+                    ) from exc
+
+                work_request.mark_completed(WorkRequest.Results.SUCCESS)
+
+            case (TaskTypes.WORKFLOW, _):
+                try:
+                    orchestrator.populate()
+                except Exception as exc:
+                    raise WorkflowRunError(
+                        work_request, f"orchestrator failed: {exc}"
+                    ) from exc
+
+                orchestrator.work_request.unblock_workflow_children()
+
+                # The workflow is left running until all its children have
+                # finished.
+
+            case _:  # pragma: no cover
+                # Already checked above.
+                raise AssertionError(
+                    f"Unexpected work request: "
+                    f"{work_request.task_type}/{work_request.task_name}"
+                )
+
+    except WorkflowRunError as exc:
+        logger.warning(
+            "Error running work request %s/%s (%s): %s",
+            exc.work_request.task_type,
+            exc.work_request.task_name,
+            exc.work_request.id,
+            exc.message,
+        )
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        raise

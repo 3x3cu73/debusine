@@ -22,6 +22,10 @@ repos:
         args:
           - --keep-percent-format
           - --py311-plus
+  - repo: https://github.com/PyCQA/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
   - repo: https://github.com/psf/black-pre-commit-mirror
     rev: 24.4.2
     hooks:
@@ -42,16 +46,22 @@ repos:
           - flake8-absolute-import
           - flake8-builtins
           - flake8-docstrings
-          - flake8-import-order
           - flake8-logging-format
           - flake8-rst-docstrings
           - flake8-unused-arguments
+          # https://github.com/globality-corp/flake8-logging-format/issues/68
+          - setuptools
   - repo: https://github.com/codespell-project/codespell
     rev: v2.3.0
     hooks:
       - id: codespell
         args: ["-I", ".codespell-ignore"]
-        exclude: ^(data/|debusine/web/static/web/css/debusine-code-highlight.css)
+        exclude: |
+          (?x)^(
+            data/
+            |debian/po/
+            |debusine/web/static/web/css/debusine-code-highlight.css
+          )
   - repo: https://github.com/pre-commit/mirrors-mypy
     # Deliberately pinned to an old version for compatibility with Django
     # 3.2.
@@ -74,13 +84,16 @@ repos:
           - django-celery-results
           - djangorestframework
           - email_validator
+          - fabric
           - fasteners
           - jsonpath-rw
           - jwcrypto
           - lxml
+          - paramiko
           - psycopg2
           - psutil
           - pydantic
+          - pyftpdlib
           - PyNaCl
           - python-dateutil
           - python_debian
@@ -96,6 +109,7 @@ repos:
           - djangorestframework-stubs[compatible-mypy]
           - pydantic[email]
           - types-lxml
+          - types-paramiko
           - types-psutil
           - types-pygments
           - types-python-dateutil
@@ -106,3 +120,7 @@ repos:
     rev: v0.10.0.1
     hooks:
       - id: shellcheck
+  - repo: https://github.com/jendrikseipp/vulture
+    rev: v2.11
+    hooks:
+      - id: vulture

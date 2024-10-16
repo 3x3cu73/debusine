@@ -13,8 +13,6 @@ import base64
 from datetime import datetime
 from typing import Any
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -22,30 +20,23 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
-from debusine.db.models import (
-    Artifact,
-    Collection,
-    CollectionItem,
-    default_workspace,
-)
+from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.server.collections import (
     DebianSuiteSigningKeysManager,
     ItemAdditionError,
     ItemRemovalError,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DebianSuiteSigningKeysManagerTests(TestHelpersMixin, TestCase):
+class DebianSuiteSigningKeysManagerTests(TestCase):
     """Tests for DebianSuiteSigningKeysManager."""
 
     def setUp(self) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
+        self.user = self.playground.get_default_user()
 
-        self.workspace = default_workspace()
+        self.workspace = self.playground.get_default_workspace()
 
         self.collection = Collection.objects.create(
             name="Debian",
@@ -137,6 +128,7 @@ class DebianSuiteSigningKeysManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
+        workflow = self.playground.create_workflow()
         signing_key_artifact_1 = self.create_signing_key(
             KeyPurpose.UEFI, "0" * 64
         )
@@ -148,12 +140,16 @@ class DebianSuiteSigningKeysManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item_2 = self.manager.add_artifact(
-            signing_key_artifact_2, user=self.user, replace=True
+            signing_key_artifact_2,
+            user=self.user,
+            replace=True,
+            workflow=workflow,
         )
 
         collection_item_1.refresh_from_db()
         self.assertEqual(collection_item_1.artifact, signing_key_artifact_1)
         self.assertEqual(collection_item_1.removed_by_user, self.user)
+        self.assertEqual(collection_item_1.removed_by_workflow, workflow)
         self.assertIsNotNone(collection_item_1.removed_at)
         self.assertEqual(collection_item_2.name, "uefi")
         self.assertEqual(collection_item_2.artifact, signing_key_artifact_2)

@@ -10,35 +10,26 @@
 """Tests for generic notifications."""
 
 import logging
+from typing import ClassVar
 from unittest import mock
 
 from asgiref.sync import sync_to_async
-
 from django.core import mail
 from django.core.mail import EmailMessage
-from django.test import TestCase
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.db.models import (
-    FileStore,
-    NotificationChannel,
-    Token,
-    WorkRequest,
-    Worker,
-    Workspace,
-)
+from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
     ActionSendNotification,
     EventReactions,
     NotificationDataEmail,
 )
-from debusine.test import TestHelpersMixin
-from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.django import ChannelsHelpersMixin, TestCase
 
 
 class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
@@ -69,18 +60,18 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
         await self.assert_channel_received(channel, {"type": "worker.disabled"})
 
 
-class NotifyWorkRequestAssigned(
-    ChannelsHelpersMixin, TestHelpersMixin, TestCase
-):
+class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
     """Tests for notify_work_request_assigned."""
 
-    def setUp(self):
-        """Initialize test."""
-        workspace, _ = Workspace.objects.get_or_create(
-            name="Tests", default_file_store=FileStore.default()
-        )
-        token = self.create_token_enabled(with_user=True)
-        self.work_request = WorkRequest(
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls):
+        """Set up test fixture."""
+        super().setUpTestData()
+        workspace = cls.playground.create_workspace(name="Tests")
+        token = cls.playground.create_token_enabled(with_user=True)
+        cls.work_request = WorkRequest(
             workspace=workspace, created_by=token.user
         )
 
@@ -119,7 +110,7 @@ class NotifyWorkRequestAssigned(
         self.work_request.assign_worker(worker)
 
 
-class NotifyWorkRequestCompletedTests(TestHelpersMixin, TestCase):
+class NotifyWorkRequestCompletedTests(TestCase):
     """Test notify_work_request_completed function."""
 
     def assert_send_notification(

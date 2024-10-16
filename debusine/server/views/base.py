@@ -11,15 +11,9 @@
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
-from django.http import (
-    Http404,
-    JsonResponse,
-)
-
+from django.http import Http404, JsonResponse
 from rest_framework import status
-from rest_framework.exceptions import (
-    PermissionDenied as DRFPermissionDenied,
-)
+from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
@@ -30,10 +24,7 @@ from rest_framework.generics import (
 )
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 
-from debusine.db.models import (
-    Artifact,
-    Token,
-)
+from debusine.db.models import Artifact, Token
 
 if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView

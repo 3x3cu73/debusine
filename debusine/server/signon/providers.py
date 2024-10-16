@@ -51,6 +51,7 @@ from django.utils.crypto import constant_time_compare
 
 if TYPE_CHECKING:  # pragma: no cover
     import django.http
+
     from debusine.db.models import Identity
 
 # Note: this module is supposed to be imported from settings.py

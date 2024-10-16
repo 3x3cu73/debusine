@@ -17,7 +17,6 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
-
 from rest_framework import status
 
 from debusine.db.models import (
@@ -93,7 +92,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(response)
         ul = tree.xpath("//ul[@id='navbar-right']")[0]
         self.assertEqual(
-            ul.li.a.get("href"), reverse("accounts:login") + "?next=/"
+            ul.li.a.get("href"),
+            reverse("accounts:login") + f"?next={reverse('homepage:homepage')}",
         )
 
         self.assertNotContains(

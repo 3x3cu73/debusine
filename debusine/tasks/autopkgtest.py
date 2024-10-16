@@ -28,13 +28,9 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResultStatus,
     DebianAutopkgtestSource,
 )
-from debusine.tasks import (
-    BaseTaskWithExecutor,
-    RunCommandTask,
-)
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
-
 
 log = logging.getLogger(__name__)
 
@@ -93,11 +89,11 @@ class Autopkgtest(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
         """Resolve artifact lookups for this task."""
-        environment = self.get_environment_lookup()
-        assert environment is not None
         return AutopkgtestDynamicData(
-            environment_id=task_database.lookup_single_artifact(
-                environment, default_category=CollectionCategory.ENVIRONMENTS
+            environment_id=self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
@@ -333,7 +329,7 @@ class Autopkgtest(
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload AutopkgtestArtifact with the files, data and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

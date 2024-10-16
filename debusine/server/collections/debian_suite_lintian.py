@@ -18,7 +18,13 @@ from django.utils import timezone
 
 from debusine.artifacts.local_artifact import LintianArtifact, SourcePackage
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import Artifact, ArtifactRelation, CollectionItem, User
+from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    CollectionItem,
+    User,
+    WorkRequest,
+)
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -115,6 +121,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
         replace: bool = False,
@@ -164,7 +171,7 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
                 pass
             else:
                 assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+                self.remove_artifact(old_artifact, user=user, workflow=workflow)
 
         try:
             return CollectionItem.objects.create_from_artifact(
@@ -173,17 +180,26 @@ class DebianSuiteLintianManager(CollectionManagerInterface):
                 name=name,
                 data=data,
                 created_by_user=user,
+                created_by_workflow=workflow,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
 
     def do_remove_artifact(
-        self, artifact: Artifact, *, user: User | None = None
+        self,
+        artifact: Artifact,
+        *,
+        user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         CollectionItem.active_objects.filter(
             artifact=artifact, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
 
     def do_lookup(self, query: str) -> CollectionItem | None:
         """

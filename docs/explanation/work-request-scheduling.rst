@@ -4,12 +4,13 @@
 Work request scheduling
 =======================
 
-Lifecycle of a work request
-===========================
+Lifecycle of a user-submitted work request
+==========================================
 
-When a work request gets submitted, debusine records it with a ``pending``
-status and with no worker assigned. The list of pending work requests
-constitutes the queue of work requests that are waiting to be processed.
+When a work request gets submitted by a user, debusine records it with a
+``pending`` status and with no worker assigned. The list of pending work
+requests constitutes the queue of work requests that are waiting to be
+processed.
 
 When the debusine scheduler finds a suitable worker (it must be idle and
 must match the requirements defined by the planned task), the work
@@ -27,14 +28,27 @@ having sent back the results and uploaded generated artifacts, the status
 is updated to ``completed``.
 
 The ``aborted`` status is a special case, it can only be set by the
-submitter or by an administrator. It is the official way to cancel a work
-request.
+submitter, by an administrator or by the scheduler when the pre-requisites
+are not met. It is the official way to cancel a work request.
 
 A failed work request can be retried, in which case a new work request is
 created superseding the old one, its dynamic task data is recomputed with new
 lookups to update references to artifacts like build environments, and previous
 work request dependencies are updated to point to the new one, effectively
 replacing it. The superseded work request will be kept for inspection.
+
+Lifecycle of a work request inside a workflow
+=============================================
+
+When a workflow creates work requests, it will typically create
+dependencies between them. When a work request has a dependency
+against a work request that is not yet completed, it is put in the
+``blocked`` status.
+
+The scheduler will move the work request to the ``pending`` status
+only when all the dependent work requests have successfully completed
+their work. When a dependent work request has failed (and when it was not
+allowed to fail), the work request will be marked as ``aborted``.
 
 Priorities
 ==========

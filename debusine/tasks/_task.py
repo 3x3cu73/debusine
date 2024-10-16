@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors import (
@@ -225,6 +226,11 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         # self.workspace_name (see issue #186).
         self.workspace_name: str | None = None
 
+        # The worker's host architecture.  If set, this is used as a
+        # fallback for tasks that do not specify their own host
+        # architecture.
+        self.worker_host_architecture: str | None = None
+
         # fetch_input() add the downloaded artifacts. Used by
         # `BaseTask._upload_work_request_debug_logs()` and maybe by
         # required method `upload_artifacts()`.
@@ -343,7 +349,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         Tasks where host_architecture is not determined by
         self.data.host_architecture should re-implement this method.
         """
-        return getattr(self.data, "host_architecture", None)
+        task_architecture = getattr(self.data, "host_architecture", None)
+        if task_architecture is not None:
+            return task_architecture
+        return self.worker_host_architecture
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
         """
@@ -697,9 +706,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload the artifacts for the task."""
-        return True
+        # Do nothing by default.
 
     def cleanup(self) -> None:
         """Clean up after running the task."""
@@ -727,10 +736,17 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
             self._temporary_directory() as execute_directory,
             self._temporary_directory() as download_directory,
         ):
+            self.logger.info(
+                "Work request %s: Fetching input", self.work_request_id
+            )
             if not self.fetch_input(download_directory):
                 return False
 
             try:
+                self.logger.info(
+                    "Work request %s: Configuring for execution",
+                    self.work_request_id,
+                )
                 if not self.configure_for_execution(download_directory):
                     return False
             except Exception as exc:
@@ -739,7 +755,15 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
             try:
                 try:
+                    self.logger.info(
+                        "Work request %s: Preparing to run",
+                        self.work_request_id,
+                    )
                     self.prepare_to_run(download_directory, execute_directory)
+
+                    self.logger.info(
+                        "Work request %s: Running", self.work_request_id
+                    )
 
                     execution_succeeded = self.run(execute_directory)
                 except Exception as exc:
@@ -747,6 +771,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
 
                 try:
+                    self.logger.info(
+                        "Work request %s: Checking output", self.work_request_id
+                    )
                     if errors := self.check_directory_for_consistency_errors(
                         execute_directory
                     ):
@@ -755,6 +782,10 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                         )
                         return False
 
+                    self.logger.info(
+                        "Work request %s: Uploading artifacts",
+                        self.work_request_id,
+                    )
                     self.upload_artifacts(
                         execute_directory, execution_success=execution_succeeded
                     )
@@ -763,6 +794,9 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
             finally:
                 try:
+                    self.logger.info(
+                        "Work request %s: Cleaning up", self.work_request_id
+                    )
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
@@ -804,6 +838,74 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         self._debug_log_files_directory = None
 
 
+def get_environment(
+    task_database: TaskDatabaseInterface,
+    lookup: LookupSingle,
+    architecture: str | None,
+    backend: str | None,
+    default_category: CollectionCategory | None = None,
+    image_category: ExecutorImageCategory | None = None,
+) -> int:
+    """
+    Get an environment.
+
+    This automatically fills in some additional constraints if needed.
+
+    :param task_database: the :py:class:`TaskDatabaseInterface` used to
+      perform the lookup
+    :param lookup: the base lookup provided by the task data
+    :param architecture: the task's host architecture, if available
+    :param backend: the task's backend, or None if the environment lookup
+      does not need to be constrained to a particular backend
+    :param default_category: the default category to use for the first
+      segment of the lookup
+    :param image_category: try to use an environment with this image
+      category; defaults to the image category needed by the executor for
+      `self.backend`
+    :return: the ID of a suitable environment artifact
+    """
+    if (
+        isinstance(lookup, str)
+        and len(segments := parse_lookup_string_segments(lookup)) == 2
+        and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
+        == "match"
+    ):
+        # Supplement the environment lookup with the task architecture,
+        # if required.
+        lookup_type, filters = parsed
+        assert lookup_type == "match"
+
+        # TODO: If filters already have values for architecture/format, then
+        # check their consistency.
+
+        if architecture is not None:
+            filters.setdefault("architecture", architecture)
+
+        if image_category is None and backend is not None:
+            image_category = executor_class(backend).image_category
+        match image_category:
+            case ExecutorImageCategory.TARBALL:
+                filters.setdefault("format", "tarball")
+            case ExecutorImageCategory.IMAGE:
+                filters.setdefault("format", "image")
+            case _ as unreachable:
+                raise AssertionError(
+                    f"Unexpected image category: {unreachable}"
+                )
+
+        if backend is not None:
+            filters.setdefault("backend", backend)
+
+        lookup = build_lookup_string_segments(
+            segments[0],
+            build_key_value_lookup_segment(lookup_type, filters),
+        )
+
+    return task_database.lookup_single_artifact(
+        lookup, default_category=default_category
+    )
+
+
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
 DTDE = TypeVar("DTDE", bound=BaseDynamicTaskDataWithExecutor)
 
@@ -821,47 +923,40 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
 
     DEFAULT_BACKEND = BackendType.UNSHARE
 
-    def get_environment_lookup(self) -> LookupSingle | None:
+    def get_environment(
+        self,
+        task_database: TaskDatabaseInterface,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+        image_category: ExecutorImageCategory | None = None,
+        set_backend: bool = True,
+    ) -> int:
         """
-        Get the environment lookup for an executor-capable task.
+        Get an environment for an executor-capable task.
 
         This automatically fills in some additional constraints from the task
         data if needed.
+
+        :param task_database: the :py:class:`TaskDatabaseInterface` used to
+          perform the lookup
+        :param lookup: the base lookup provided by the task data
+        :param default_category: the default category to use for the first
+          segment of the lookup
+        :param image_category: try to use an environment with this image
+          category; defaults to the image category needed by the executor
+          for `self.backend`
+        :param set_backend: if True (default), try to use an environment
+          matching `self.backend`
+        :return: the ID of a suitable environment artifact
         """
-        environment = self.data.environment
-        if (
-            isinstance(environment, str)
-            and len(segments := parse_lookup_string_segments(environment)) == 2
-            and (parsed := parse_key_value_lookup_segment(segments[1]))[0]
-            == "match"
-        ):
-            # Supplement the environment lookup with the task architecture,
-            # if required.
-            lookup_type, filters = parsed
-            assert lookup_type == "match"
-
-            task_architecture = getattr(self.data, "host_architecture", None)
-            if task_architecture is not None:
-                filters.setdefault("architecture", task_architecture)
-
-            image_category = executor_class(self.backend).image_category
-            match image_category:
-                case ExecutorImageCategory.TARBALL:
-                    filters.setdefault("format", "tarball")
-                case ExecutorImageCategory.IMAGE:
-                    filters.setdefault("format", "image")
-                case _ as unreachable:
-                    raise AssertionError(
-                        f"Unexpected image category: {unreachable}"
-                    )
-            filters.setdefault("backend", self.backend)
-
-            environment = build_lookup_string_segments(
-                segments[0],
-                build_key_value_lookup_segment(lookup_type, filters),
-            )
-
-        return environment
+        return get_environment(
+            task_database=task_database,
+            lookup=lookup,
+            architecture=self.host_architecture(),
+            backend=self.backend if set_backend else None,
+            default_category=default_category,
+            image_category=image_category,
+        )
 
     def _prepare_executor(self):
         """
@@ -956,6 +1051,9 @@ class RunCommandTask(
     possible spawned commands are finished, and cancels the execution of the
     command if ``BaseTask.aborted()`` is True.
 
+    Optionally: _cmdline_as_root() and _cmd_env() may be implemented, to
+    customize behaviour.
+
     See the main entry point ``BaseTask._execute()`` for details of the
     flow.
     """
@@ -984,6 +1082,7 @@ class RunCommandTask(
         returncode = self.run_cmd(
             cmd,
             execute_directory,
+            env=self._cmd_env(),
             run_as_root=self._cmdline_as_root(),
             capture_stdout_filename=self.CAPTURE_OUTPUT_FILENAME,
         )
@@ -1012,6 +1111,10 @@ class RunCommandTask(
     def _cmdline(self) -> list[str]:
         """Return the command to execute, as a list of program arguments."""
 
+    def _cmd_env(self) -> dict[str, str] | None:
+        """Return the environment to execute the command under."""
+        return None
+
     @staticmethod
     def _cmdline_as_root() -> bool:
         """Run _cmdline() as root."""
@@ -1030,6 +1133,7 @@ class RunCommandTask(
         cmd: list[str],
         working_directory: Path,
         *,
+        env: dict[str, str] | None = None,
         run_as_root: bool = False,
         capture_stdout_filename: str | None = None,
     ) -> int | None:
@@ -1072,6 +1176,7 @@ class RunCommandTask(
                 return self._run_cmd(
                     cmd,
                     working_directory,
+                    env=env,
                     run_as_root=run_as_root,
                     cmd_log=cmd_log,
                     out_file=out_file,
@@ -1097,6 +1202,7 @@ class RunCommandTask(
         cmd: list[str],
         working_directory: Path,
         *,
+        env: dict[str, str] | None,
         run_as_root: bool,
         cmd_log: BinaryIO,
         out_file: BinaryIO,
@@ -1119,6 +1225,7 @@ class RunCommandTask(
 
         run_kwargs: dict[str, Any] = {
             "cwd": working_directory,
+            "env": env,
             "stderr": cmd_log.fileno(),
             "stdout": out_file.fileno(),
         }

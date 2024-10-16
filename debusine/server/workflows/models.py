@@ -18,13 +18,20 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.server.tasks.models import PackageUploadTarget
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
+    AutopkgtestFailOn,
+    AutopkgtestNeedsInternet,
+    AutopkgtestTimeout,
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
     SbuildInput,
+    empty_lookup_multiple,
 )
 
 
@@ -75,17 +82,21 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     allow_failure: bool = pydantic.Field(default=False, allow_mutation=False)
 
     #: name of the step in the visual representation of the workflow
-    display_name: str = pydantic.Field(allow_mutation=False)
+    display_name: str | None = pydantic.Field(
+        default=None, allow_mutation=False
+    )
 
     #: internal identifier used to differentiate multiple workflow callbacks
     #: inside a single workflow. It allows the orchestrator to encode the plan
     #: about what it is supposed to do at this point in the workflow.
-    step: str = pydantic.Field(allow_mutation=False)
+    step: str | None = pydantic.Field(default=None, allow_mutation=False)
 
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
 
     manual_unblock: WorkRequestManualUnblockData | None = None
+
+    retry_count: int = pydantic.Field(default=0)
 
 
 class SbuildWorkflowData(BaseWorkflowData):
@@ -101,7 +112,23 @@ class SbuildWorkflowData(BaseWorkflowData):
     )
     environment_variant: str | None = None
     binnmu: SbuildBinNMU | None = None
+    build_profiles: list[str] | None = None
     build_logs_collection: LookupSingle | None = None
+    retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
+
+    @pydantic.validator("retry_delays")
+    @classmethod
+    def validate_retry_delays(
+        cls, values: list[str] | None
+    ) -> list[str] | None:
+        """Check items in `retry_delays` field."""
+        for v in values or []:
+            if ActionRetryWithDelays._delay_re.match(v) is None:
+                raise ValueError(
+                    f"Item in retry_delays must be an integer followed by "
+                    f"m, h, d, or w; got {v!r}"
+                )
+        return values
 
 
 class SbuildWorkflowDynamicData(BaseDynamicTaskData):
@@ -132,3 +159,64 @@ class UpdateEnvironmentsWorkflowData(BaseWorkflowData):
     targets: list[UpdateEnvironmentsWorkflowTarget] = pydantic.Field(
         min_items=1
     )
+
+
+class PackageUploadWorkflowData(BaseWorkflowData):
+    """`package_upload` workflow data."""
+
+    prefix: str = ""
+
+    source_artifact: LookupSingle | None
+    binary_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    merge_uploads: bool = False
+    since_version: str | None = None
+    target_distribution: str | None = None
+    key: LookupSingle | None = None
+    require_signature: bool = True
+    target: PackageUploadTarget
+    vendor: str | None = None
+    codename: str | None = None
+
+
+class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `package_upload` workflow."""
+
+    source_artifact_id: int | None
+    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
+class AutopkgtestWorkflowData(BaseWorkflowData):
+    """`autopkgtest` workflow data."""
+
+    prefix: str = ""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = pydantic.Field(default_factory=list)
+
+    include_tests: list[str] = pydantic.Field(default_factory=list)
+    exclude_tests: list[str] = pydantic.Field(default_factory=list)
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+    extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
+    needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
+    fail_on: AutopkgtestFailOn = pydantic.Field(
+        default_factory=AutopkgtestFailOn
+    )
+    timeout: AutopkgtestTimeout | None
+
+
+class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `autopkgtest` workflow."""
+
+    source_artifact_id: int
+    binary_artifacts_ids: list[int]
+    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)

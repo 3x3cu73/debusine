@@ -14,7 +14,6 @@ from collections.abc import Callable
 from unittest import TestCase, mock
 
 import requests
-
 import responses
 
 from debusine.client import exceptions

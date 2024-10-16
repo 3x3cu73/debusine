@@ -23,7 +23,11 @@ from debusine.artifacts import (
     SigningInputArtifact,
     Upload,
 )
-from debusine.artifacts.models import CollectionCategory, DoseDistCheck
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DoseDistCheck,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import TaskConfigError
@@ -75,7 +79,10 @@ class SbuildTaskTests(
                 ): 1,
                 # input.source_artifact
                 (5, None): 5,
-            }
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
         )
 
         self.assertEqual(
@@ -84,6 +91,7 @@ class SbuildTaskTests(
                 environment_id=1,
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
+                binnmu_maintainer="Debusine <noreply@debusine.example.com>",
             ),
         )
 
@@ -93,12 +101,18 @@ class SbuildTaskTests(
             single_lookups={
                 # input.source_artifact
                 (5, None): 5
-            }
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
         )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            SbuildDynamicData(input_source_artifact_id=5),
+            SbuildDynamicData(
+                input_source_artifact_id=5,
+                binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+            ),
         )
 
     def setUp(self):
@@ -139,9 +153,11 @@ class SbuildTaskTests(
         super().configure_task(task_data, override, remove)
 
         self.task.dynamic_data = SbuildDynamicData(
-            input_source_artifact_id=int(self.task.data.input.source_artifact)
+            input_source_artifact_id=int(self.task.data.input.source_artifact),
+            binnmu_maintainer="Debusine <noreply@debusine.example.com>",
         )
         self.task.logger.disabled = True
+        self.addCleanup(setattr, self.task.logger, "disabled", False)
 
     def _cleanup_debug_log_files_directory(self):
         """Delete self.task._debug_log_files_directory."""
@@ -199,6 +215,17 @@ class SbuildTaskTests(
         """Configure fails with invalid build components."""
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"build_components": ["foo", "any"]})
+
+    def test_configure_fails_with_indep_binnmu(self):
+        """Configure fails with a binnmu and indep build."""
+        error_msg = "Cannot build architecture-independent packages in a binNMU"
+        with self.assertRaisesRegex(TaskConfigError, error_msg):
+            self.configure_task(
+                override={
+                    "build_components": ["any", "all"],
+                    "binnmu": {"suffix": "+1", "changelog": "foo"},
+                }
+            )
 
     def test_configure_fails_distribution_and_environment(self):
         """Configure fails: "distribution" and "environment" both set."""
@@ -499,11 +526,15 @@ class SbuildTaskTests(
                     "changelog": "Rebuild for 64bit time_t",
                     "suffix": "+b1",
                 },
+                "build_components": ["any"],
             }
         )
         cmdline = self.task._cmdline()
         self.assertIn("--make-binNMU=Rebuild for 64bit time_t", cmdline)
         self.assertIn("--append-to-version=+b1", cmdline)
+        self.assertIn(
+            "--maintainer=Debusine <noreply@debusine.example.com>", cmdline
+        )
 
         self.configure_task(
             override={
@@ -514,6 +545,7 @@ class SbuildTaskTests(
                     "timestamp": "2024-05-01T12:00:00Z",
                     "maintainer": "Foo Bar <foo@debian.org>",
                 },
+                "build_components": ["any"],
             }
         )
         cmdline = self.task._cmdline()
@@ -524,6 +556,76 @@ class SbuildTaskTests(
             "--binNMU-timestamp=Wed, 01 May 2024 12:00:00 +0000", cmdline
         )
         self.assertIn("--maintainer=Foo Bar <foo@debian.org>", cmdline)
+
+    def test_cmdline_no_build_profiles(self):
+        """Check that missing build_profiles key is handled."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+            }
+        )
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--profiles="))
+
+    def test_cmdline_empty_build_profiles(self):
+        """Check that empty build_profiles don't appear on the command line."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": [],
+            }
+        )
+        cmdline = self.task._cmdline()
+        for argument in cmdline:
+            self.assertFalse(argument.startswith("--profiles="))
+
+    def test_cmdline_build_profiles(self):
+        """Check that build_profiles make it onto the command line."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["nodoc", "nocheck"],
+            }
+        )
+        cmdline = self.task._cmdline()
+        self.assertIn("--profiles=nodoc,nocheck", cmdline)
+
+    def test_cmd_env_no_build_profiles(self):
+        """Check that environment isn't modified, without build_profiles."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["cross"],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+
+    def test_cmd_env_build_profiles(self):
+        """Check that build_profiles are specified in DEB_BUILD_OPTIONS."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "build_profiles": ["nodoc", "nocheck", "cross"],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsInstance(env, dict)
+        build_options = env["DEB_BUILD_OPTIONS"].split()
+        self.assertIn("nodoc", build_options)
+        self.assertIn("nocheck", build_options)
+        self.assertNotIn("cross", build_options)
 
     def test_cmdline_translation_of_build_components(self):
         """Test handling of build components."""
@@ -696,6 +798,7 @@ class SbuildTaskTests(
                 return next(self.paths)
 
             def __exit__(self, exc_type, exc_val, exc_tb):
+                exc_type, exc_val, exc_tb  # fake usage for vulture
                 pass
 
         patcher = mock.patch.object(
@@ -1931,7 +2034,7 @@ broken-packages: 4
             expected_upload_artifact_calls
         )
 
-        # Ensure that _upload_artifacts() tried to create relations
+        # Ensure that _upload_artifacts tried to create relations
         # (the exact creation of relations is tested in
         # test_create_relations).
         self.assertGreaterEqual(debusine_mock.relation_create.call_count, 1)
@@ -2108,6 +2211,26 @@ broken-packages: 4
             expected_filenames = {file.name for file in files}
             self.assertEqual(call_args[0][0].files.keys(), expected_filenames)
 
+    def assert_upload_binary_packages_architectures(
+        self, upload_artifact_mock: MagicMock, expected_architectures: list[str]
+    ):
+        """
+        Assert debusine.upload_artifact() was called with expected arches.
+
+        Assert that the debian:binary-packages artifacts uploaded via
+        upload_artifact_mock have the architecture data fields given in
+        expected_architectures.
+        """
+        artifacts = [
+            call_args[0][0]
+            for call_args in upload_artifact_mock.call_args_list
+            if call_args[0][0].category == ArtifactCategory.BINARY_PACKAGES
+        ]
+        self.assertEqual(
+            [artifact.data.architecture for artifact in artifacts],
+            expected_architectures,
+        )
+
     def test_upload_binary_packages_build_components_any(self):
         r"""
         upload_binary_packages() upload \*_host.deb packages.
@@ -2125,6 +2248,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64"]
         )
 
     def test_upload_binary_packages_build_components_all(self):
@@ -2146,6 +2272,9 @@ broken-packages: 4
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files]
         )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["all"]
+        )
 
     def test_upload_binary_packages_build_components_any_all(self):
         r"""upload_binary_packages() upload \*_host.deb and \*_all.deb files."""
@@ -2163,6 +2292,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64, expected_files_all]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64", "all"]
         )
 
     def test_upload_binary_packages_build_components_any_all_without_all(self):
@@ -2182,6 +2314,9 @@ broken-packages: 4
 
         self.assert_upload_binary_packages_with_files(
             upload_artifact_mock, [expected_files_amd64]
+        )
+        self.assert_upload_binary_packages_architectures(
+            upload_artifact_mock, ["amd64"]
         )
 
     def test_create_binary_package_local_artifacts(self):

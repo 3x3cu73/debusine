@@ -43,16 +43,12 @@ from typing import Any, NamedTuple, Self
 
 import gitlab
 import gitlab.v4.objects
-
 import hcloud
-
 import requests
-
 import rich
+import yaml
 from rich import box
 from rich.table import Table
-
-import yaml
 
 log = logging.getLogger("playground-vm")
 

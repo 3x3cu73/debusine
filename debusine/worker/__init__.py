@@ -14,7 +14,6 @@ from typing import cast
 
 from debusine.worker._worker import Worker
 
-
 # Import the documentation from where the code lives
 __doc__ = cast(str, sys.modules[Worker.__module__].__doc__)
 

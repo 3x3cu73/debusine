@@ -25,7 +25,6 @@ from django.forms import (
     ChoiceField,
     ClearableFileInput,
     DateTimeField,
-    DateTimeInput,
     Field,
     FileField,
     Form,
@@ -324,12 +323,6 @@ class MultipleFileField(FileField):
         return [single_file_clean(file, initial) for file in data]
 
 
-class DateTimeInputPicker(DateTimeInput):
-    """DateTimeInput with browser's native picker."""
-
-    input_type = "datetime-local"
-
-
 class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     """Form for creating artifacts."""
 
@@ -384,7 +377,10 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
                 # Add file to the artifact
                 FileInArtifact.objects.create(
-                    artifact=instance, path=file.name, file=file_obj
+                    artifact=instance,
+                    path=file.name,
+                    file=file_obj,
+                    complete=True,
                 )
                 instance.files.add(file_obj)
 

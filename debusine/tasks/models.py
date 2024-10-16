@@ -9,6 +9,7 @@
 
 """Models used by debusine tasks."""
 
+import re
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
@@ -50,6 +51,7 @@ class TaskTypes(StrEnum):
     INTERNAL = "Internal"
     WORKFLOW = "Workflow"
     SIGNING = "Signing"
+    WAIT = "Wait"
 
     @classproperty
     def choices(cls):
@@ -356,6 +358,7 @@ class ActionTypes(StrEnum):
     SEND_NOTIFICATION = "send-notification"
     UPDATE_COLLECTION_WITH_ARTIFACTS = "update-collection-with-artifacts"
     UPDATE_COLLECTION_WITH_DATA = "update-collection-with-data"
+    RETRY_WITH_DELAYS = "retry-with-delays"
 
 
 class ActionSendNotification(BaseTaskDataModel):
@@ -392,11 +395,35 @@ class ActionUpdateCollectionWithData(BaseTaskDataModel):
     data: dict[str, Any] | None = None
 
 
+class ActionRetryWithDelays(BaseTaskDataModel):
+    """Action for retrying a work request with delays."""
+
+    _delay_re = re.compile(r"^([0-9]+)([mhdw])$")
+
+    action: Literal[ActionTypes.RETRY_WITH_DELAYS] = (
+        ActionTypes.RETRY_WITH_DELAYS
+    )
+    delays: list[str] = pydantic.Field(min_items=1)
+
+    @pydantic.validator("delays")
+    @classmethod
+    def validate_delays(cls, values: list[str]) -> list[str]:
+        """Check items in `delays` field."""
+        for v in values:
+            if cls._delay_re.match(v) is None:
+                raise ValueError(
+                    f"Item in delays must be an integer followed by "
+                    f"m, h, d, or w; got {v!r}"
+                )
+        return values
+
+
 EventReaction = Annotated[
     Union[
         ActionSendNotification,
         ActionUpdateCollectionWithArtifacts,
         ActionUpdateCollectionWithData,
+        ActionRetryWithDelays,
     ],
     pydantic.Field(discriminator="action"),
 ]
@@ -578,12 +605,6 @@ class BlhcInput(BaseTaskDataModel):
     artifact: LookupSingle
 
 
-class BlhcOutput(BaseTaskDataModel):
-    """Output configuration for a blhc task."""
-
-    source_analysis: bool = True
-
-
 class BlhcFlags(StrEnum):
     """Possible values for extra_flags."""
 
@@ -600,7 +621,6 @@ class BlhcData(BaseTaskDataWithExecutor):
     """In memory task data for the Blhc task."""
 
     input: BlhcInput
-    output: BlhcOutput = pydantic.Field(default_factory=BlhcOutput)
     # Passed to blhc
     extra_flags: list[BlhcFlags] = pydantic.Field(default_factory=list)
 
@@ -831,6 +851,7 @@ class SbuildData(BaseTaskDataWithExecutor):
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
     binnmu: SbuildBinNMU | None = None
+    build_profiles: list[str] | None
 
     @pydantic.root_validator
     @classmethod
@@ -858,6 +879,17 @@ class SbuildData(BaseTaskDataWithExecutor):
                 )
         return values
 
+    @pydantic.root_validator
+    @classmethod
+    def check_binnmu_against_components(cls, values):
+        """Binnmus are incompatible with architecture-independent builds."""
+        if values.get("binnmu") is not None:
+            if SbuildBuildComponent.ALL in values.get("build_components"):
+                raise ValueError(
+                    "Cannot build architecture-independent packages in a binNMU"
+                )
+        return values
+
 
 class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
     """Dynamic data for the Sbuild task."""
@@ -866,6 +898,20 @@ class SbuildDynamicData(BaseDynamicTaskDataWithExecutor):
     input_extra_binary_artifacts_ids: list[int] = pydantic.Field(
         default_factory=list
     )
+    binnmu_maintainer: pydantic.NameEmail | None = None
+
+    def __init__(
+        self,
+        binnmu_maintainer: pydantic.NameEmail | str | None = None,
+        **kwargs,
+    ) -> None:
+        """Create a SbuildDynamicData, parsing complex types if necessary."""
+        if isinstance(binnmu_maintainer, str):
+            binnmu_maintainer = pydantic.parse_obj_as(
+                pydantic.NameEmail, binnmu_maintainer
+            )
+        kwargs["binnmu_maintainer"] = binnmu_maintainer
+        return super().__init__(**kwargs)
 
 
 class ImageCacheUsageLogEntry(BaseTaskDataModel):
@@ -971,6 +1017,60 @@ class AssembleSignedSourceDynamicData(BaseDynamicTaskDataWithExecutor):
 
     template_id: int
     signed_ids: list[int]
+
+
+class MakeSourcePackageUploadInput(BaseTaskDataModel):
+    """Input for a MakeSourcePackageUpload task."""
+
+    source_artifact: LookupSingle
+
+
+class MakeSourcePackageUploadData(BaseTaskDataWithExecutor):
+    """In memory task data for the MakeSourcePackageUpload task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    input: MakeSourcePackageUploadInput
+    since_version: str | None
+    target_distribution: str | None
+
+
+class MakeSourcePackageUploadDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Expanded dynamic data for the MakeSourcePackageUpload task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_source_artifact_id: int
+
+
+class MergeUploadsInput(BaseTaskDataModel):
+    """Input for a MergeUploads task."""
+
+    uploads: LookupMultiple
+
+
+class MergeUploadsData(BaseTaskDataWithExecutor):
+    """In memory task data for the MergeUploads task."""
+
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
+
+    input: MergeUploadsInput
+
+
+class MergeUploadsDynamicData(BaseDynamicTaskDataWithExecutor):
+    """Expanded dynamic data for the MergeUploads task."""
+
+    # BaseDynamicTaskDataWithExecutor declares this as optional, but it's
+    # required here.
+    environment_id: int
+
+    input_uploads_ids: list[int]
 
 
 # Workarounds for https://github.com/yaml/pyyaml/issues/722

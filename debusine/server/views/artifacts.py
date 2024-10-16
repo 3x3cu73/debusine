@@ -14,16 +14,13 @@ import copy
 import logging
 import tempfile
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Model
-from django.http import (
-    HttpResponse,
-)
+from django.http import HttpResponse
 from django.utils import timezone
-
 from rest_framework import status, views
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.request import Request
@@ -35,8 +32,6 @@ from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
-    FileInStore,
-    FileStore,
     FileUpload,
     Token,
     User,
@@ -82,6 +77,48 @@ class ArtifactView(views.APIView):
         )
 
         return Response(artifact_response.data, status=status.HTTP_200_OK)
+
+    def _create_file_in_artifact(
+        self, artifact: Artifact, path: str, file_deserialized: dict[str, Any]
+    ) -> None:
+        """Create a single file in an artifact."""
+        file_size = file_deserialized["size"]
+        hash_digest = binascii.unhexlify(
+            file_deserialized["checksums"]["sha256"]
+        )
+
+        fileobj, created = File.objects.get_or_create(
+            hash_digest=hash_digest,
+            size=file_size,
+        )
+
+        file_in_artifact = FileInArtifact.objects.create(
+            artifact=artifact, file=fileobj, path=path, complete=False
+        )
+
+        if created or not artifact.workspace.is_file_in_workspace(fileobj):
+            if file_size == 0:
+                # Create the file upload and add the file in the store
+                temp_empty_file = tempfile.NamedTemporaryFile(
+                    prefix="file-uploading-empty-",
+                    dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
+                    delete=False,
+                )
+                temp_empty_file.close()
+                file_upload = FileUpload.objects.create(
+                    file_in_artifact=file_in_artifact,
+                    path=Path(temp_empty_file.name).name,
+                )
+                UploadFileView.create_file_in_storage(file_upload)
+                file_in_artifact.complete = True
+                file_in_artifact.save()
+        else:
+            # The file already exists in the store and has a complete
+            # FileInArtifact in the same workspace, indicating that it is
+            # visible and we can safely copy a reference to it rather than
+            # requiring it to be reuploaded.
+            file_in_artifact.complete = True
+            file_in_artifact.save()
 
     @transaction.atomic
     def post(self, request: Request) -> HttpResponse:
@@ -156,35 +193,7 @@ class ArtifactView(views.APIView):
         for path, file_deserialized in artifact_deserialized[
             "files"
         ].value.items():
-            file_size = file_deserialized["size"]
-            hash_digest = binascii.unhexlify(
-                file_deserialized["checksums"]["sha256"]
-            )
-
-            fileobj, created = File.objects.get_or_create(
-                hash_digest=hash_digest,
-                size=file_size,
-            )
-
-            file_in_artifact = FileInArtifact.objects.create(
-                artifact=artifact, file=fileobj, path=path
-            )
-
-            if (
-                created or not artifact.workspace.is_file_in_workspace(fileobj)
-            ) and file_size == 0:
-                # Create the file upload and add the file in the store
-                temp_empty_file = tempfile.NamedTemporaryFile(
-                    prefix="file-uploading-empty-",
-                    dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
-                    delete=False,
-                )
-                temp_empty_file.close()
-                file_upload = FileUpload.objects.create(
-                    file_in_artifact=file_in_artifact,
-                    path=Path(temp_empty_file.name).name,
-                )
-                UploadFileView.create_file_in_storage(file_upload)
+            self._create_file_in_artifact(artifact, path, file_deserialized)
 
         artifact_response = ArtifactSerializerResponse.from_artifact(
             artifact, request
@@ -210,8 +219,9 @@ class FileUploadParser(BaseParser):
                 f"Please continue from {uploaded_size}"
             )
 
-    def parse(self, stream, media_type=None, parser_context=None):  # noqa: U100
+    def parse(self, stream, media_type=None, parser_context=None):
         """Upload a file to an artifact."""
+        media_type  # fake usage for vulture
         file_in_artifact = parser_context["request"].file_in_artifact
 
         range_start = 0
@@ -366,7 +376,8 @@ class UploadFileView(views.APIView):
                 file_in_artifact, content_range["size"]
             )
 
-        if self._file_already_uploaded(file_in_artifact.file):
+        if file_in_artifact.complete:
+            # File was already uploaded
             return Response(status=status.HTTP_201_CREATED)
 
         request.file_in_artifact = file_in_artifact
@@ -421,15 +432,10 @@ class UploadFileView(views.APIView):
         file_backend = workspace.default_file_store.get_backend_object()
 
         file_backend.add_file(file_path, fileobj=file_in_artifact.file)
+        file_in_artifact.complete = True
+        file_in_artifact.save()
 
         return Response(status=status.HTTP_201_CREATED)
-
-    @staticmethod
-    def _file_already_uploaded(file):
-        return FileInStore.objects.filter(
-            store=FileStore.default(),
-            file=file,
-        ).exists()
 
 
 def _get_file_in_artifact_or_raise_value_error(

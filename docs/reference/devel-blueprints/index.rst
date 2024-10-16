@@ -6,9 +6,11 @@ Development blueprints
 
 .. toctree::
 
-    debootstrap-task
-    acl
-    workflows
-    workflow-coordination
+    permissions
     ui-views
     package-upload
+    reverse-dependencies-autopkgtest
+    task-configuration
+    task-statistics
+    build-instructions
+    scoped-urls

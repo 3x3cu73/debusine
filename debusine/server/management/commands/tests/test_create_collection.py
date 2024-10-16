@@ -11,23 +11,20 @@
 
 import io
 
-from django.core.management import CommandError
-from django.test import TestCase
-
 import yaml
+from django.core.management import CommandError
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Collection,
     DEFAULT_WORKSPACE_NAME,
-    Workspace,
     default_workspace,
 )
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
+class CreateCollectionCommandTests(TestCase):
     """Tests for the create_collection command."""
 
     def test_create_collection_from_file(self):
@@ -90,7 +87,7 @@ class CreateCollectionCommandTests(TestHelpersMixin, TestCase):
         name = "test"
         category = CollectionCategory.ENVIRONMENTS
         workspace_name = "test-workspace"
-        Workspace.objects.create_with_name(workspace_name)
+        self.playground.create_workspace(name=workspace_name)
         stdout, stderr, exit_code = call_command(
             "create_collection",
             name,

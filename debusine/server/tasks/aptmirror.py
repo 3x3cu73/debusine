@@ -23,7 +23,6 @@ from textwrap import dedent
 from typing import Generic, TypeVar
 
 from debian.deb822 import Deb822, Packages, Sources
-
 from django.db import transaction
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
@@ -39,7 +38,6 @@ from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import APTMirrorData
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData
-
 
 T = TypeVar("T", bound=Deb822)
 

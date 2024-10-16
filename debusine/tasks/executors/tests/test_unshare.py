@@ -287,7 +287,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
                         "-c",
                         f"mount --rbind /dev {root}/dev && "
                         f"exec /usr/sbin/chroot {root} "
-                        f"/usr/sbin/runuser -u _debusine -- {' '.join(cmd)}",
+                        f"/sbin/runuser -u _debusine -- {' '.join(cmd)}",
                     ],
                     stderr=PIPE,
                     stdout=PIPE,

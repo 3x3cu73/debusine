@@ -12,7 +12,7 @@
 from datetime import datetime, timezone
 
 from django.test import RequestFactory, TestCase, override_settings
-
+from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.db.models import (
@@ -336,10 +336,10 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
             self.artifact, request
         )
 
-        download_url = (
-            f"http://{host}/artifact/{self.artifact.id}"
-            "/download/?archive=tar.gz"
+        download_path = reverse(
+            "artifacts:download", kwargs={"artifact_id": self.artifact.id}
         )
+        download_url = f"http://{host}{download_path}?archive=tar.gz"
         created_at = utils.date_time_to_isoformat_rest_framework(
             self.artifact.created_at
         )
@@ -352,12 +352,18 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
                     file_content
                 ).hex()
             }
+            path = reverse(
+                "artifacts:download-path",
+                kwargs={
+                    "artifact_id": self.artifact.id,
+                    "path": file_name,
+                },
+            )
             files[file_name] = {
                 "size": len(file_content),
                 "checksums": checksums,
                 "type": "file",
-                "url": f"http://{host}/artifact/{self.artifact.id}"
-                f"/download/{file_name}",
+                "url": f"http://{host}{path}",
             }
 
         self.assertEqual(
@@ -365,7 +371,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
             {
                 "id": self.artifact.id,
                 "workspace": self.artifact.workspace.name,
-                "category": self.artifact.category,
+                "category": str(self.artifact.category),
                 "data": self.artifact.data,
                 "created_at": created_at,
                 "expire_at": self.artifact.expire_at,
@@ -386,7 +392,10 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         actual = ArtifactSerializerResponse._build_absolute_download_url(
             artifact_id, request
         )
-        expected = f"{request.scheme}://{host}/artifact/{artifact_id}/download/"
+        path = reverse(
+            "artifacts:download", kwargs={"artifact_id": artifact_id}
+        )
+        expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
 

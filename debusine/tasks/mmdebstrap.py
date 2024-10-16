@@ -16,9 +16,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
 from debusine.tasks.models import MmDebstrapData
-from debusine.tasks.systembootstrap import (
-    SystemBootstrap,
-)
+from debusine.tasks.systembootstrap import SystemBootstrap
 
 
 class MmDebstrap(SystemBootstrap[MmDebstrapData]):
@@ -264,7 +262,9 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
 
         return True
 
-    def upload_artifacts(self, execute_dir: Path, *, execution_success: bool):
+    def upload_artifacts(
+        self, execute_dir: Path, *, execution_success: bool
+    ) -> None:
         """Upload generated artifacts."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")

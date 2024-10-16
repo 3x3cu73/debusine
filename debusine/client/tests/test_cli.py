@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import os
+import re
 import signal
 import stat
 import textwrap
@@ -27,6 +28,7 @@ from typing import Any, Literal
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
+import responses
 import yaml
 
 from debusine.artifacts import LocalArtifact
@@ -39,7 +41,10 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     ArtifactResponse,
     CreateWorkflowRequest,
+    RelationResponse,
+    RelationsResponse,
     RemoteArtifact,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
@@ -48,9 +53,11 @@ from debusine.client.models import (
 from debusine.test import TestHelpersMixin
 from debusine.test.utils import (
     create_artifact_response,
+    create_file_response,
     create_work_request_response,
     create_workflow_template_response,
 )
+from debusine.utils import calculate_hash
 
 
 class BaseCliTests(TestHelpersMixin, TestCase):
@@ -1234,7 +1241,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
         """Test import a source upload from a local path."""
         files = self.create_upload(source=True, binary=False)
         workspace = "test"
-        self.patch_relation_create()
+        mocked_relation_create = self.patch_relation_create()
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             upload=str(files[0]),
             workspace=workspace,
@@ -1253,12 +1260,28 @@ class CliImportDebianArtifactTests(BaseCliTests):
         )
         self.assertUpload(artifacts[0], {file.name for file in files})
         self.assertSourcePackage(artifacts[1])
+        mocked_relation_create.assert_has_calls(
+            [
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="relates-to",
+                ),
+            ]
+        )
 
     def test_import_debian_artifact_binary_changes(self) -> None:
         """Test import a binary upload from a local path."""
         files = self.create_upload(source=False, binary=True)
         workspace = "test"
-        self.patch_relation_create()
+        mocked_relation_create = self.patch_relation_create()
         stderr, stdout, mocked_upload_artifact = self.import_debian_artifact(
             upload=str(files[0]),
             workspace=workspace,
@@ -1278,6 +1301,34 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertUpload(artifacts[0], {file.name for file in files})
         self.assertBinaryPackage(artifacts[1])
         self.assertBinaryPackages(artifacts[2])
+        mocked_relation_create.assert_has_calls(
+            [
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=11,
+                    relation_type="relates-to",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=12,
+                    relation_type="extends",
+                ),
+                mock.call(
+                    mock.ANY,
+                    artifact_id=10,
+                    target_id=12,
+                    relation_type="relates-to",
+                ),
+            ]
+        )
 
     def test_import_debian_artifact_binnmu_changes(self) -> None:
         """Test import a binnmu binary upload from a local path."""
@@ -1332,6 +1383,27 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertBinaryPackages(artifacts[2])
         self.assertSourcePackage(artifacts[3])
 
+    def test_import_debian_artifact_deb(self) -> None:
+        """import-debian-artifact imports a .deb directly."""
+        directory = self.create_temporary_directory()
+        workspace = "test"
+        deb = directory / "pkg_1.0_all.deb"
+        self.write_deb_file(deb)
+        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
+            upload=deb,
+            workspace=workspace,
+        )
+        # Assert the call happened as expected
+        artifacts = self.assert_artifacts_are_uploaded(
+            mocked_create_artifact,
+            expected_workspace=workspace,
+            expected_artifacts=1,
+            expected_files=1,
+            stdout=stdout,
+            stderr=stderr,
+        )
+        self.assertBinaryPackage(artifacts[0])
+
     def test_import_debian_artifact_fails_to_connect(self) -> None:
         """Debusine.upload_artifact fails: cannot connect to the server."""
         files = self.create_dsc()
@@ -1384,23 +1456,6 @@ class CliImportDebianArtifactTests(BaseCliTests):
             r"^Expecting at least one \.deb per arch in binary packages$",
         )
 
-    def test_import_debian_artifact_deb_extension(self) -> None:
-        """import-debian-artifact fails when given a .deb file directly."""
-        file = self.create_temporary_file(suffix=".deb")
-        stderr, stdout, mocked_create_artifact = self.import_debian_artifact(
-            upload=file, assert_system_exit_code=3
-        )
-
-        self.assertEqual(
-            stdout,
-            (
-                "result: failure\n"
-                "error: Direct uploads of individual .deb files aren't yet "
-                "possible. However they can be uploaded by using a .changes "
-                "file.\n"
-            ),
-        )
-
     def test_import_debian_artifact_unknown_extension(self) -> None:
         """import-debian-artifact fails when given a .foo file."""
         file = self.create_temporary_file(suffix=".foo")
@@ -1412,9 +1467,9 @@ class CliImportDebianArtifactTests(BaseCliTests):
             stdout,
             (
                 "result: failure\n"
-                "error: Only source packages (.dsc) and source/binary uploads "
-                "(.changes) can be directly imported with this command. "
-                f"{file} is not supported.\n"
+                "error: Only source packages (.dsc), binary packages (.deb), "
+                "and source/binary uploads (.changes) can be directly "
+                f"imported with this command. {file} is not supported.\n"
             ),
         )
 
@@ -1891,6 +1946,152 @@ class CliWorkRequestStatusTests(BaseCliTests):
         self.assertEqual(stdout, expected)
 
 
+class CliProvideSignatureTests(BaseCliTests):
+    """Tests for the CLI `provide-signature` command."""
+
+    @contextlib.contextmanager
+    def patch_debusine_method(
+        self, name: str, **kwargs: Any
+    ) -> Generator[mock.MagicMock, None, None]:
+        """Patch a method on :py:class:`Debusine`."""
+        with mock.patch.object(
+            Debusine, name, autospec=True, **kwargs
+        ) as patcher:
+            yield patcher
+
+    @responses.activate
+    def verify_provide_signature_scenario(self, extra_args: list[str]) -> None:
+        """Test a provide-signature scenario."""
+        directory = self.create_temporary_directory()
+        (tar := directory / "foo_1.0.tar.xz").write_text("tar")
+        (dsc := directory / "foo_1.0.dsc").write_text("dsc")
+        (buildinfo := directory / "foo_1.0_source.buildinfo").write_text(
+            "buildinfo"
+        )
+        changes = directory / "foo_1.0_source.changes"
+        self.write_changes_file(changes, [tar, dsc, buildinfo])
+        bare_work_request_response = create_work_request_response(
+            id=1, task_type="Wait", task_name="externaldebsign"
+        )
+        full_work_request_response = create_work_request_response(
+            id=1,
+            task_type="Wait",
+            task_name="externaldebsign",
+            dynamic_task_data={"unsigned_id": 2},
+        )
+        unsigned_artifact_response = create_artifact_response(
+            id=2,
+            files={
+                path.name: create_file_response(
+                    size=path.stat().st_size,
+                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
+                    url=f"https://example.com/{path.name}",
+                )
+                for path in (tar, dsc, buildinfo, changes)
+            },
+        )
+        remote_signed_artifact = RemoteArtifact(id=3, workspace="Testing")
+        args = ["provide-signature", "1"]
+        if extra_args:
+            args.extend(["--", *extra_args])
+        cli = self.create_cli(args)
+
+        for path in (tar, dsc, buildinfo, changes):
+            responses.add(
+                responses.GET,
+                f"https://example.com/{path.name}",
+                body=path.read_bytes(),
+            )
+
+        with (
+            self.patch_debusine_method(
+                "work_request_get", return_value=bare_work_request_response
+            ) as mock_work_request_get,
+            self.patch_debusine_method(
+                "work_request_external_debsign_get",
+                return_value=full_work_request_response,
+            ) as mock_work_request_external_debsign_get,
+            self.patch_debusine_method(
+                "artifact_get", return_value=unsigned_artifact_response
+            ) as mock_artifact_get,
+            mock.patch("subprocess.run") as mock_run,
+            self.patch_debusine_method(
+                "upload_artifact", return_value=remote_signed_artifact
+            ) as mock_upload_artifact,
+            self.patch_debusine_method(
+                "work_request_external_debsign_complete"
+            ) as mock_work_request_external_debsign_complete,
+        ):
+            stderr, stdout = self.capture_output(cli.execute)
+
+            self.assertRegex(
+                stderr,
+                r"\A"
+                + "\n".join(
+                    [
+                        fr"Artifact file downloaded: .*/{re.escape(path.name)}"
+                        for path in (dsc, buildinfo, changes)
+                    ]
+                )
+                + r"\n\Z",
+            )
+            self.assertEqual(stdout, "")
+
+            # Ensure that the CLI called debusine in the right sequence.
+            # The mocks are arranged a bit awkwardly since we want to allow
+            # the unmocked Debusine.download_artifact_file to be called.
+            debusine_instance = mock_work_request_get.call_args[0][0]
+            self.assertIsInstance(debusine_instance, Debusine)
+            mock_work_request_get.assert_called_once_with(debusine_instance, 1)
+            mock_work_request_external_debsign_get.assert_called_once_with(
+                debusine_instance, 1
+            )
+            mock_artifact_get.assert_called_once_with(debusine_instance, 2)
+            mock_run.assert_called_once_with(
+                ["debsign", changes.name, *extra_args], cwd=mock.ANY, check=True
+            )
+            mock_upload_artifact.assert_called_once_with(
+                debusine_instance, mock.ANY, workspace="Testing"
+            )
+            signed_local = mock_upload_artifact.call_args[0][1]
+            self.assertEqual(signed_local.category, ArtifactCategory.UPLOAD)
+            self.assertCountEqual(
+                signed_local.files.keys(),
+                [changes.name, dsc.name, buildinfo.name],
+            )
+            self.assertCountEqual(signed_local.remote_files.keys(), [tar.name])
+            mock_work_request_external_debsign_complete.assert_called_once_with(
+                debusine_instance,
+                1,
+                WorkRequestExternalDebsignRequest(signed_artifact=3),
+            )
+
+    def test_debsign(self) -> None:
+        """provide-signature calls debsign and posts the output."""
+        self.verify_provide_signature_scenario([])
+
+    def test_debsign_with_args(self) -> None:
+        """provide-signature calls debsign with args and posts the output."""
+        self.verify_provide_signature_scenario(["-kKEYID"])
+
+    def test_wrong_work_request(self) -> None:
+        """provide-signature only works for Wait/externaldebsign requests."""
+        debusine = self.patch_build_debusine_object()
+        debusine.return_value.work_request_get.return_value = (
+            create_work_request_response(task_type="Wait", task_name="delay")
+        )
+        cli = self.create_cli(["provide-signature", "1"])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+
+        self.assertEqual(
+            stderr,
+            "Don't know how to provide signature for Wait/delay work request\n",
+        )
+
+
 class CliCreateWorkflowTemplateTests(BaseCliTests):
     """Tests for the CLI `create-workflow-template` command."""
 
@@ -2360,6 +2561,117 @@ class CliShowArtifactTests(BaseCliTests):
                 model_to_json_serializable_dict(
                     api_call_or_fail_mocked.return_value
                 )
+            ],
+        )
+
+        self.assertEqual(stdout, expected_output)
+
+
+class CliShowArtifactRelationsTests(BaseCliTests):
+    """Tests for Cli show-artifact-relations."""
+
+    def create_relation_response(self, **kwargs) -> RelationResponse:
+        """Return a RelationResponse. Use defaults for certain fields."""
+        defaults: dict[str, Any] = {
+            "id": 1,
+            "artifact": 10,
+            "target": 11,
+            "type": "relates-to",
+        }
+        defaults.update(kwargs)
+
+        return RelationResponse(**defaults)
+
+    def create_relations_response(
+        self, *args: RelationResponse
+    ) -> RelationsResponse:
+        """Return a RelationsResponse containing args."""
+        return RelationsResponse(__root__=args)
+
+    def test_show_artifact_relations(self) -> None:
+        """Test show-artifact-relations shows all relations."""
+        artifact_id = 11
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(["show-artifact-relations", str(artifact_id)])
+
+        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
+        api_call_or_fail_mocked.return_value = self.create_relations_response(
+            self.create_relation_response(
+                id=1, artifact=artifact_id, target=15
+            ),
+            self.create_relation_response(
+                id=2, artifact=artifact_id, target=16
+            ),
+        )
+        stderr, stdout = self.capture_output(cli.execute)
+
+        api_call_or_fail_mocked.assert_called_once_with(
+            debusine.return_value.relation_list, artifact_id=int(artifact_id)
+        )
+
+        self.assertEqual(stderr, "")
+
+        _, expected_output = self.capture_output(
+            Cli._print_yaml,
+            [
+                [
+                    {
+                        "artifact": 11,
+                        "target": 15,
+                        "type": "relates-to",
+                        "id": 1,
+                    },
+                    {
+                        "artifact": 11,
+                        "target": 16,
+                        "type": "relates-to",
+                        "id": 2,
+                    },
+                ]
+            ],
+        )
+
+        self.assertEqual(stdout, expected_output)
+
+    def test_show_artifact_relations_reverse(self) -> None:
+        """Test show-artifact-relations shows reverse relations."""
+        artifact_id = 11
+        debusine = self.patch_build_debusine_object()
+        cli = self.create_cli(
+            ["show-artifact-relations", str(artifact_id), "--reverse"]
+        )
+
+        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
+        api_call_or_fail_mocked.return_value = self.create_relations_response(
+            self.create_relation_response(id=3, artifact=8, target=artifact_id),
+            self.create_relation_response(id=4, artifact=9, target=artifact_id),
+        )
+        stderr, stdout = self.capture_output(cli.execute)
+
+        api_call_or_fail_mocked.assert_called_once_with(
+            debusine.return_value.relation_list,
+            target_id=int(artifact_id),
+        )
+
+        self.assertEqual(stderr, "")
+
+        _, expected_output = self.capture_output(
+            Cli._print_yaml,
+            [
+                [
+                    {
+                        "artifact": 8,
+                        "target": 11,
+                        "type": "relates-to",
+                        "id": 3,
+                    },
+                    {
+                        "artifact": 9,
+                        "target": 11,
+                        "type": "relates-to",
+                        "id": 4,
+                    },
+                ]
             ],
         )
 

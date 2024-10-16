@@ -39,7 +39,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         """Create an autopkgtest work request for some artifacts."""
         environment_lookup: int | str
         if "vendor" in environment_artifact.data:
-            environments_collection = self.create_collection(
+            environments_collection = self.playground.create_collection(
                 environment_artifact.data["vendor"],
                 CollectionCategory.ENVIRONMENTS,
             )

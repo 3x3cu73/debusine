@@ -10,34 +10,30 @@
 """Unit tests for the WorkflowInternalManager."""
 from unittest import mock
 
-from django.contrib.auth import get_user_model
 from django.db import IntegrityError
-from django.test import TestCase
 
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Collection, CollectionItem, default_workspace
+from debusine.db.models import Collection, CollectionItem
 from debusine.server.collections import (
     CollectionManagerInterface,
     ItemAdditionError,
     WorkflowInternalManager,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
-    """Tests for WorkflowInternalManager skeleton/placeholder."""
+class WorkflowInternalManagerTests(TestCase):
+    """Tests for WorkflowInternalManager."""
 
     def setUp(self) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
+        self.user = self.playground.get_default_user()
 
-        self.workspace = default_workspace()
+        self.workspace = self.playground.get_default_workspace()
 
         self.collection = Collection.objects.create(
             name="Test",
@@ -91,6 +87,20 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.data, {"foo": "bar"})
         self.assertIsNone(collection_item2.removed_at)
 
+    def test_do_add_bare_data_invalid_field_name(self) -> None:
+        r"""Only debusine:promise can have data keys starting with ^promise_."""
+        expected_message = (
+            'Fields starting with "promise_" are not allowed'
+            ' for category "debusine:test"'
+        )
+        with self.assertRaisesRegex(ItemAdditionError, expected_message):
+            self.manager.add_bare_data(
+                BareDataCategory.TEST,
+                user=self.user,
+                name="test",
+                data={"promise_id": 100},
+            )
+
     def test_do_add_bare_data_replace_nonexistent(self) -> None:
         """Replacing a nonexistent bare data item is allowed."""
         collection_item = self.manager.add_bare_data(
@@ -102,7 +112,7 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_no_name(self) -> None:
         """`do_add_artifact` requires an item name."""
-        artifact_1, _ = self.create_artifact(
+        artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST, data={}
         )
 
@@ -128,6 +138,8 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
     def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
+        workflow = self.playground.create_workflow()
+
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.TEST, data={}
         )
@@ -139,16 +151,64 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
         )
 
         collection_item2 = self.manager.add_artifact(
-            artifact_2, user=self.user, name="test", replace=True
+            artifact_2,
+            user=self.user,
+            workflow=workflow,
+            name="test",
+            replace=True,
         )
 
         collection_item.refresh_from_db()
         self.assertEqual(collection_item.artifact, artifact_1)
         self.assertEqual(collection_item.removed_by_user, self.user)
+        self.assertEqual(collection_item.removed_by_workflow, workflow)
         self.assertIsNotNone(collection_item.removed_at)
+
         self.assertEqual(collection_item2.name, "test")
         self.assertEqual(collection_item2.artifact, artifact_2)
         self.assertIsNone(collection_item2.removed_at)
+
+    def test_do_add_artifact_with_promise_variable_raises_error(self) -> None:
+        r"""
+        Test adding artifact raises ItemAdditionError.
+
+        The artifact's variables cannot contain keys starting with promise\\_.
+        """
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+
+        # Variables contain an invalid key starting with 'promise_'
+        variables = {
+            "promise_invalid_key": "some_value",
+            "valid_key": "another_value",
+        }
+
+        with self.assertRaisesRegex(
+            ItemAdditionError,
+            'Keys starting with "promise_" are not allowed in variables',
+        ):
+            self.manager.add_artifact(
+                artifact_1, user=self.user, variables=variables, name="test"
+            )
+
+    def test_do_add_artifact_with_variables_copied(self) -> None:
+        """Test adding artifact copies the variables into CollectionItem."""
+        artifact_1, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+
+        # Variables contain an invalid key starting with 'promise_'
+        variables = {
+            "valid_key_1": "value_1",
+            "valid_key_2": "value_2",
+        }
+
+        collection_item = self.manager.add_artifact(
+            artifact_1, user=self.user, variables=variables, name="test"
+        )
+
+        self.assertEqual(collection_item.data, variables)
 
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
@@ -162,6 +222,19 @@ class WorkflowInternalManagerTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(collection_item.name, "test")
         self.assertEqual(collection_item.artifact, artifact)
+
+    def test_do_add_artifact_replace_bare_data(self) -> None:
+        """Replacing bare data with an artifact is allowed."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.TEST, data={}
+        )
+        self.manager.add_bare_data(
+            category=BareDataCategory.TEST, user=self.user, name="test", data={}
+        )
+
+        self.manager.add_artifact(
+            artifact, user=self.user, name="test", replace=True
+        )
 
     def test_lookup_unexpected_format_raise_lookup_error(self) -> None:
         """Test lookup raise LookupError: invalid format."""

@@ -13,11 +13,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import ClassVar
 
-from asgiref.sync import sync_to_async
-
 import django.db.utils
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
@@ -32,11 +29,7 @@ from debusine.db.models import (
     FileInStore,
     FileStore,
     FileUpload,
-    Identity,
     NotificationChannel,
-    Token,
-    User,
-    Worker,
     Workspace,
     default_workspace,
 )
@@ -44,146 +37,8 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.external import ExternalDebianSuiteFileBackend
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.server.file_backend.memory import MemoryFileBackend
-from debusine.test.django import ChannelsHelpersMixin, TestCase
+from debusine.test.django import TestCase
 from debusine.test.utils import data_generator
-
-
-class TokenTests(ChannelsHelpersMixin, TestCase):
-    """Unit tests of the ``Token`` model."""
-
-    user: ClassVar[User]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        cls.user = get_user_model().objects.create_user(
-            username="john", email="john@example.com"
-        )
-
-    def test_save(self) -> None:
-        """The model creates a Token.key on save or keeps it if it existed."""
-        token = Token.objects.create(user=self.user)
-
-        self.assertIsNotNone(token.id)
-        self.assertEqual(len(token.key), 64)
-
-        key = token.key
-        token.save()
-        self.assertEqual(token.key, key)
-
-    def test_str(self) -> None:
-        """Test Token.__str__."""
-        token = Token.objects.create(user=self.user)
-        self.assertEqual(token.__str__(), token.hash)
-
-    def test_user_field(self) -> None:
-        """Test User field is None by default."""
-        token = Token.objects.create()
-        self.assertIsNone(token.user)
-
-    def test_get_token_or_none_found(self) -> None:
-        """get_token_or_none looks up a token and returns it."""
-        token_hash = Token._generate_hash('some_key')
-        token = Token.objects.create(hash=token_hash)
-
-        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
-
-    def test_get_token_or_none_not_found(self) -> None:
-        """get_token_or_none cannot find a token and returns None."""
-        self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
-
-    def test_enable(self) -> None:
-        """enable() enables the token."""
-        token = Token.objects.create()
-
-        # Assert the default is disabled tokens
-        self.assertFalse(token.enabled)
-
-        token.enable()
-        token.refresh_from_db()
-
-        self.assertTrue(token.enabled)
-
-    async def test_disable(self) -> None:
-        """disable() disables the token."""
-        token = await sync_to_async(Token.objects.create)(enabled=True)
-        await sync_to_async(Worker.objects.create)(
-            token=token, registered_at=timezone.now()
-        )
-
-        channel = await self.create_channel(token.hash)
-
-        await sync_to_async(token.disable)()
-
-        await self.assert_channel_received(channel, {"type": "worker.disabled"})
-        await sync_to_async(token.refresh_from_db)()
-
-        self.assertFalse(token.enabled)
-
-
-class TokenManagerTests(TestCase):
-    """Unit tests for the ``TokenManager`` class."""
-
-    user_john: ClassVar[User]
-    user_bev: ClassVar[User]
-    token_john: ClassVar[Token]
-    token_bev: ClassVar[Token]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Test data used by all the tests."""
-        cls.user_john = get_user_model().objects.create_user(
-            username="John", email="john@example.com"
-        )
-        cls.user_bev = get_user_model().objects.create_user(
-            username="Bev", email="bev@example.com"
-        )
-        cls.token_john = Token.objects.create(user=cls.user_john)
-        cls.token_bev = Token.objects.create(user=cls.user_bev)
-
-    def test_get_tokens_all(self) -> None:
-        """get_tokens returns all the tokens if no filter is applied."""
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(),
-            {self.token_bev, self.token_john},
-            ordered=False,
-        )
-
-    def test_get_tokens_by_owner(self) -> None:
-        """get_tokens returns the correct tokens when filtering by owner."""
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(username='John'), [self.token_john]
-        )
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(username='Bev'), [self.token_bev]
-        )
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(username='Someone'), []
-        )
-
-    def test_get_tokens_by_key(self) -> None:
-        """get_tokens returns the correct tokens when filtering by key."""
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(key=self.token_john.key),
-            [self.token_john],
-        )
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(key='non-existing-key'), []
-        )
-
-    def test_get_tokens_by_key_owner_empty(self) -> None:
-        """
-        get_tokens returns nothing if using a key and username without matches.
-
-        Key for the key parameter or username for the user parameter exist
-        but are for different tokens.
-        """
-        self.assertQuerysetEqual(
-            Token.objects.get_tokens(
-                key=self.token_john.key, username=self.user_bev.username
-            ),
-            [],
-        )
 
 
 class FileManagerTests(TestCase):
@@ -461,9 +316,13 @@ class FileInStoreTests(TestCase):
 class ArtifactManagerTests(TestCase):
     """Tests for the ArtifactManager class."""
 
-    def setUp(self) -> None:
-        """Set up test."""
-        self.workspace = Workspace.objects.create_with_name(name="test")
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(name="test")
 
     def test_create_from_local_artifact(self) -> None:
         """create_from_local_artifact() creates a matching Artifact."""
@@ -544,7 +403,7 @@ class ArtifactTests(TestCase):
 
         self.assertEqual(artifact.data, {})
 
-        artifact.workspace = Workspace.objects.create_with_name(name="test")
+        artifact.workspace = self.playground.create_workspace(name="test")
 
         artifact.clean_fields()
 
@@ -587,7 +446,7 @@ class ArtifactTests(TestCase):
         artifact = Artifact.objects.create(workspace=default_ws)
         self.assertIsNone(artifact.expiration_delay)
 
-        expiring_ws = Workspace.objects.create_with_name(name="test")
+        expiring_ws = self.playground.create_workspace(name="test")
         expiring_ws.default_expiration_delay = timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
@@ -600,7 +459,7 @@ class ArtifactTests(TestCase):
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
         artifact = Artifact.objects.create(
-            workspace=Workspace.objects.create_with_name(name="test")
+            workspace=self.playground.create_workspace(name="test")
         )
         self.assertEqual(
             artifact.__str__(),
@@ -612,7 +471,7 @@ class ArtifactTests(TestCase):
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
         artifact = Artifact.objects.create(
-            workspace=Workspace.objects.create_with_name(name="test")
+            workspace=self.playground.create_workspace(name="test")
         )
         self.assertEqual(
             artifact.get_absolute_url(),
@@ -947,12 +806,3 @@ class NotificationChannelTests(TestCase):
         )
 
         self.assertEqual(str(notification_channel), name)
-
-
-class IdentityTests(TestCase):
-    """Test for Identity class."""
-
-    def test_str(self) -> None:
-        """Stringification should show the unique key."""
-        ident = Identity(issuer="salsa", subject="test@debian.org")
-        self.assertEqual(str(ident), "salsa:test@debian.org")

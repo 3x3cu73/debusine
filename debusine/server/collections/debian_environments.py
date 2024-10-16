@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import Artifact, CollectionItem, User
+from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
@@ -40,6 +40,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,  # noqa: U100
         replace: bool = False,
@@ -49,6 +50,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
 
         :param artifact: artifact to add
         :param user: user adding the artifact to the collection
+        :param workflow: workflow adding the artifact to the collection
         :param variables: may include `codename` to set the codename of the
           distribution version, `variant` to indicate what kind of tarball
           or image this is, or `backend` to indicate which backend this is
@@ -105,7 +107,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
                 pass
             else:
                 assert old_artifact is not None
-                self.remove_artifact(old_artifact, user=user)
+                self.remove_artifact(old_artifact, user=user, workflow=workflow)
 
         try:
             return CollectionItem.objects.create_from_artifact(
@@ -114,6 +116,7 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
                 name=name,
                 data=data,
                 created_by_user=user,
+                created_by_workflow=workflow,
             )
         except IntegrityError as exc:
             raise ItemAdditionError(str(exc))
@@ -123,13 +126,18 @@ class DebianEnvironmentsManager(CollectionManagerInterface):
         artifact: Artifact,
         *,
         user: User | None = None,
+        workflow: WorkRequest | None = None,
     ) -> None:
         """Remove the artifact from the collection."""
         # Retention logic will remove the artifact, now only marked as
         # removed
         CollectionItem.objects.filter(
             artifact=artifact, parent_collection=self.collection
-        ).update(removed_by_user=user, removed_at=timezone.now())
+        ).update(
+            removed_by_user=user,
+            removed_by_workflow=workflow,
+            removed_at=timezone.now(),
+        )
 
     def do_lookup(self, query: str) -> CollectionItem | None:
         """

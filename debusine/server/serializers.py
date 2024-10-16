@@ -20,14 +20,17 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     Collection,
     CollectionItem,
     File,
+    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -154,6 +157,54 @@ class WorkRequestUnblockSerializer(serializers.Serializer[Never]):
             )
 
         return data
+
+
+class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
+    """
+    Serializer for an `ExternalDebsign` work request.
+
+    This is similar to normal work request serialization, except that we
+    make sure to return up-to-date dynamic task data so that it can be used
+    to get the unsigned artifact ID.
+    """
+
+    def to_representation(self, instance: WorkRequest) -> dict[str, Any]:
+        """Augment the representation with current dynamic task data."""
+        data = super().to_representation(instance)
+
+        try:
+            task = instance.get_task()
+            dynamic_task_data = task.compute_dynamic_data(
+                TaskDatabase(instance)
+            )
+            data["dynamic_task_data"] = (
+                None if dynamic_task_data is None else dynamic_task_data.dict()
+            )
+        except Exception as exc:
+            raise ValidationError(detail=f"Cannot process task data: {exc}")
+
+        return data
+
+
+class WorkRequestExternalDebsignRequestSerializer(
+    serializers.Serializer[Never]
+):
+    """Serializer for the data used to complete an `ExternalDebsign` task."""
+
+    signed_artifact = serializers.PrimaryKeyRelatedField(
+        queryset=Artifact.objects
+    )
+
+    def validate_signed_artifact(self, value: Any) -> Any:
+        """Check that the signed artifact has the correct category."""
+        if value.category != ArtifactCategory.UPLOAD:
+            raise ValidationError(
+                detail=(
+                    f"Expected signed artifact of category "
+                    f"{ArtifactCategory.UPLOAD}; got {value.category}"
+                )
+            )
+        return value
 
 
 class WorkerRegisterSerializer(serializers.Serializer[Never]):

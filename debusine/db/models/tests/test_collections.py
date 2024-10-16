@@ -13,7 +13,6 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.utils import IntegrityError
-from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,16 +21,12 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import (
-    Artifact,
-    Collection,
-    CollectionItem,
-)
+from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.server.collections import DebianSuiteManager
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CollectionTests(TestHelpersMixin, TestCase):
+class CollectionTests(TestCase):
     """Tests for Collection class."""
 
     def setUp(self) -> None:
@@ -235,7 +230,7 @@ class CollectionTests(TestHelpersMixin, TestCase):
         )
 
 
-class CollectionItemManagerTests(TestHelpersMixin, TestCase):
+class CollectionItemManagerTests(TestCase):
     """Tests for CollectionItemManager class."""
 
     def setUp(self) -> None:
@@ -249,6 +244,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
+        self.workflow = self.playground.create_work_request(task_name="noop")
 
     def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""
@@ -262,6 +258,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
             name=name,
             data=data,
             created_by_user=self.user,
+            created_by_workflow=self.workflow,
         )
 
         self.assertEqual(collection_item.parent_collection, self.collection)
@@ -270,6 +267,60 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.category, category)
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
+        self.assertEqual(collection_item.created_by_workflow, self.workflow)
+
+    def test_create_from_bare_data_debusine_promise(self) -> None:
+        """Verify create_from_bare_data with debusine:promise category."""
+        category = BareDataCategory.PROMISE
+        name = "valid-promise"
+        data = {
+            "promise_work_request_id": 1,
+            "promise_workflow_id": 100,
+            "promise_category": "debian:binary-package",
+        }
+
+        # Create a CollectionItem with valid DebusinePromiseData
+        collection_item = CollectionItem.objects.create_from_bare_data(
+            category,
+            parent_collection=self.collection,
+            name=name,
+            data=data,
+            created_by_user=self.user,
+            created_by_workflow=self.workflow,
+        )
+
+        # Assert that the collection item is created correctly
+        self.assertEqual(collection_item.parent_collection, self.collection)
+        self.assertEqual(collection_item.name, name)
+        self.assertEqual(collection_item.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(collection_item.category, category)
+        self.assertEqual(collection_item.data, data)
+        self.assertEqual(collection_item.created_by_user, self.user)
+
+    def test_create_from_bare_data_debusine_promise_invalid_data(self) -> None:
+        """
+        Verify create_from_bare_data raises ValueError.
+
+        Invalid debusine:promise data.
+        """
+        category = BareDataCategory.PROMISE
+        name = "invalid-promise"
+        # Invalid data (missing required fields like promise_work_request_id)
+        data = {
+            "promise_workflow_id": 100,
+            "promise_category": "debian:binary-package",
+        }
+
+        # Expect a ValueError due to missing promise_work_request_id in the data
+        with self.assertRaises(ValueError):
+            CollectionItem.objects.create_from_bare_data(
+                category,
+                parent_collection=self.collection,
+                name=name,
+                data=data,
+                created_by_user=self.user,
+                created_by_workflow=self.workflow,
+            )
 
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
@@ -283,6 +334,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
             name=name,
             data=data,
             created_by_user=self.user,
+            created_by_workflow=self.workflow,
         )
 
         self.assertEqual(collection_item.parent_collection, self.collection)
@@ -294,6 +346,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.category, artifact.category)
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
+        self.assertEqual(collection_item.created_by_workflow, self.workflow)
 
     def test_create_from_collection(self) -> None:
         """Verify create_from_collection method."""
@@ -523,7 +576,7 @@ class CollectionItemManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNotNone(collection_item_keep)
 
 
-class CollectionItemTests(TestHelpersMixin, TestCase):
+class CollectionItemTests(TestCase):
     """Tests for CollectionItem class."""
 
     def setUp(self) -> None:

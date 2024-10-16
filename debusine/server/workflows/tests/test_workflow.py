@@ -10,90 +10,293 @@
 """Unit tests for the base Workflow classes."""
 import abc
 
-from django.test import TestCase
-
-from debusine.db.models import WorkRequest, default_workspace
-from debusine.server.workflows import (
-    Workflow,
-)
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.models import CollectionItem, WorkRequest, default_workspace
+from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import BaseWorkflowData
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.tasks import BaseTask
-from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import (
+    ActionTypes,
+    BaseDynamicTaskData,
+    LookupChildType,
+    LookupMultiple,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
+from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
 
 class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
 
+    @preserve_task_registry()
     def test_create(self):
         """Test instantiating a Workflow."""
-        with preserve_task_registry():
 
-            class ExampleWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Concrete workflow instance to use for tests."""
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
 
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
 
-            wr = WorkRequest(task_data={}, workspace=default_workspace())
-            wf = ExampleWorkflow(wr)
-            self.assertEqual(wf.data, BaseWorkflowData())
-            self.assertEqual(wf.work_request, wr)
-            self.assertEqual(wf.workspace, default_workspace())
-            self.assertEqual(wf.work_request_id, wr.id)
-            self.assertEqual(wf.workspace_name, wr.workspace.name)
+        wr = WorkRequest(task_data={}, workspace=default_workspace())
+        wf = ExampleWorkflow(wr)
+        self.assertEqual(wf.data, BaseWorkflowData())
+        self.assertEqual(wf.work_request, wr)
+        self.assertEqual(wf.workspace, default_workspace())
+        self.assertEqual(wf.work_request_id, wr.id)
+        self.assertEqual(wf.workspace_name, wr.workspace.name)
 
+    @preserve_task_registry()
     def test_registration(self):
         """Test class subclass registry."""
-        with preserve_task_registry():
 
-            class ExampleWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Concrete workflow instance to use for tests."""
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
 
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
 
-            class ExampleWorkflowABC(
-                TestTaskMixin,
-                Workflow[BaseWorkflowData, BaseDynamicTaskData],
-                abc.ABC,
-            ):
-                """Abstract workflow subclass to use for tests."""
+        class ExampleWorkflowABC(
+            TestTaskMixin,
+            Workflow[BaseWorkflowData, BaseDynamicTaskData],
+            abc.ABC,
+        ):
+            """Abstract workflow subclass to use for tests."""
 
-            class ExampleWorkflowName(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Workflow subclass with a custom name."""
+        class ExampleWorkflowName(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Workflow subclass with a custom name."""
 
-                TASK_NAME = "examplename"
+            TASK_NAME = "examplename"
 
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
 
-            # name gets filled
-            self.assertEqual(ExampleWorkflow.name, "exampleworkflow")
-            self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
-            self.assertEqual(ExampleWorkflowName.name, "examplename")
+        # name gets filled
+        self.assertEqual(ExampleWorkflow.name, "exampleworkflow")
+        self.assertEqual(ExampleWorkflowABC.name, "exampleworkflowabc")
+        self.assertEqual(ExampleWorkflowName.name, "examplename")
 
-            # Subclasses that are not ABC get registered
-            self.assertIn(
-                "exampleworkflow", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+        # Subclasses that are not ABC get registered
+        self.assertIn(
+            "exampleworkflow", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+        )
+        self.assertNotIn(
+            "exampleworkflowabc", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
+        )
+        self.assertIn("examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW])
+
+    @preserve_task_registry()
+    def test_provides_artifact(self):
+        """Test provides_artifact() update event_reactions.on_creation."""
+
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
+
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
+
+        workflow_root = self.playground.create_workflow()
+
+        child = workflow_root.create_child("testing")
+
+        workflow = ExampleWorkflow(child)
+
+        self.assert_work_request_event_reactions(child, on_creation=[])
+
+        name = "testing"
+        data = {"architecture": "amd64"}
+        category = ArtifactCategory.TEST
+        artifact_filters = {"xxx": "yyy"}
+
+        workflow.provides_artifact(
+            child, category, name, data=data, artifact_filters=artifact_filters
+        )
+
+        promise = CollectionItem.objects.get(
+            parent_collection=workflow_root.internal_collection,
+            child_type=CollectionItem.Types.BARE,
+            category=BareDataCategory.PROMISE,
+            name=name,
+        )
+        self.assertEqual(
+            promise.data,
+            {
+                "promise_work_request_id": child.id,
+                "promise_workflow_id": workflow_root.id,
+                "promise_category": category,
+                **data,
+            },
+        )
+        self.assert_work_request_event_reactions(
+            child,
+            on_success=[
+                {
+                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                    "collection": "internal@collections",
+                    "name_template": name,
+                    "variables": data,
+                    "artifact_filters": {
+                        **artifact_filters,
+                        "category": category,
+                    },
+                }
+            ],
+        )
+
+    @preserve_task_registry()
+    def test_provides_artifact_raise_value_error(self):
+        r"""Test requires_artifact() LookupError: key starts with promise\_."""
+
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
+
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
+
+        workflow_root = self.playground.create_workflow()
+
+        child = workflow_root.create_child("testing")
+
+        workflow = ExampleWorkflow(child)
+
+        key = "promise_key"
+        msg = f'Field name "{key}" starting with "promise_" is not allowed.'
+        with self.assertRaisesRegex(ValueError, msg):
+            workflow.provides_artifact(
+                child, ArtifactCategory.TEST, "testing", data={key: "value"}
             )
-            self.assertNotIn(
-                "exampleworkflowabc", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
-            )
-            self.assertIn(
-                "examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW]
-            )
+
+    @preserve_task_registry()
+    def test_requires_artifact_lookup_single(self):
+        """Test requires_artifact() call work_request.add_dependency()."""
+
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
+
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
+
+        workflow_root = self.playground.create_workflow()
+
+        # Provides the relevant artifact
+        child_provides_1 = workflow_root.create_child("provider")
+
+        # Provides a non-relevant artifact (for the Lookup query of
+        # the requires_artifact()
+        child_provides_2 = workflow_root.create_child("provider")
+
+        child_requires = workflow_root.create_child("requirer")
+
+        workflow = ExampleWorkflow(child_provides_1)
+
+        self.assertEqual(child_requires.dependencies.count(), 0)
+
+        workflow.provides_artifact(
+            child_provides_1, ArtifactCategory.TEST, "build-amd64"
+        )
+        workflow.provides_artifact(
+            child_provides_2, ArtifactCategory.TEST, "build-i386"
+        )
+        child_provides_1.process_event_reactions("on_creation")
+        child_provides_2.process_event_reactions("on_creation")
+
+        workflow.requires_artifact(
+            child_requires, "internal@collections/name:build-amd64"
+        )
+
+        self.assertEqual(child_requires.dependencies.count(), 1)
+        self.assertQuerysetEqual(
+            child_requires.dependencies.all(), [child_provides_1]
+        )
+
+        # Calling requires_artifact() if it was already required: is a noop
+        workflow.requires_artifact(
+            child_requires, "internal@collections/name:build-amd64"
+        )
+        self.assertEqual(child_requires.dependencies.count(), 1)
+
+    @preserve_task_registry()
+    def test_requires_artifact_lookup_multiple(self):
+        """Test requires_artifact() call work_request.add_dependency()."""
+
+        class ExampleWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Concrete workflow instance to use for tests."""
+
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
+
+        workflow_root = self.playground.create_workflow()
+
+        # Providers that will match
+        child_provides_1 = workflow_root.create_child("provider")
+        child_provides_2 = workflow_root.create_child("provider")
+
+        # Requirer
+        child_requires = workflow_root.create_child("requirer")
+
+        workflow = ExampleWorkflow(child_provides_1)
+
+        self.assertEqual(child_requires.dependencies.count(), 0)
+
+        workflow.provides_artifact(
+            child_provides_1, ArtifactCategory.TEST, "build-amd64"
+        )
+        workflow.provides_artifact(
+            child_provides_2, ArtifactCategory.TEST, "build-i386"
+        )
+        child_provides_1.process_event_reactions("on_creation")
+        child_provides_2.process_event_reactions("on_creation")
+
+        # Add manually CollectionItem with a category != PROMISE for
+        # unit testing coverage
+        CollectionItem.objects.create_from_bare_data(
+            BareDataCategory.PACKAGE_BUILD_LOG,
+            parent_collection=workflow_root.internal_collection,
+            name="not-relevant",
+            data={},
+            created_by_user=workflow_root.created_by,
+            created_by_workflow=workflow_root,
+        )
+
+        workflow.requires_artifact(
+            child_requires,
+            LookupMultiple.parse_obj(
+                {
+                    "collection": "internal@collections",
+                    "child_type": LookupChildType.BARE,
+                }
+            ),
+        )
+
+        self.assertEqual(child_requires.dependencies.count(), 2)
+        self.assertQuerysetEqual(
+            child_requires.dependencies.all(),
+            [child_provides_1, child_provides_2],
+        )
 
     def test_lookup(self):
         """Test lookup of Workflow orchestrators."""

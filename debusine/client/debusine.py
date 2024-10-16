@@ -25,18 +25,15 @@ import shutil
 import subprocess
 import tempfile
 import urllib
-from collections.abc import Coroutine, Iterable, Mapping
+from collections.abc import Coroutine, Iterable
 from pathlib import Path
 from typing import Any, Literal, Protocol, TYPE_CHECKING, overload
 from urllib.parse import urlencode
 
 import aiohttp
-
 import requests
-
-from requests_toolbelt.downloadutils.stream import stream_response_to_file
-
 import tenacity
+from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import CollectionCategory
@@ -59,6 +56,7 @@ from debusine.client.models import (
     RelationResponse,
     RelationsResponse,
     RemoteArtifact,
+    WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
     WorkflowTemplateRequest,
@@ -181,6 +179,29 @@ class Debusine:
             "/work-request/",
             WorkRequestResponse,
             data=data,
+        )
+
+    def work_request_external_debsign_get(
+        self, work_request_id: int
+    ) -> WorkRequestResponse:
+        """Get data about work request waiting for an external `debsign`."""
+        return self._debusine_http_client.get(
+            f"/work-request/{work_request_id}/external-debsign/",
+            WorkRequestResponse,
+        )
+
+    def work_request_external_debsign_complete(
+        self,
+        work_request_id: int,
+        external_debsign_request: WorkRequestExternalDebsignRequest,
+    ) -> WorkRequestResponse:
+        """Provide external `debsign` data to a work request."""
+        data = external_debsign_request.dict()
+
+        return self._debusine_http_client.post(
+            f"/work-request/{work_request_id}/external-debsign/",
+            WorkRequestResponse,
+            data,
         )
 
     def workflow_template_create(
@@ -389,10 +410,31 @@ class Debusine:
         )
 
     @staticmethod
-    def _get_fileobj_streaming(url: str, *, headers: Mapping[str, str | None]):
-        # Implemented to mock it in unit tests (since responses does not support
-        # mocking when stream=True)
-        return requests.get(url, headers=headers, stream=True)
+    def _should_download_as_tarball(artifact: ArtifactResponse) -> bool:
+        """
+        Decide whether to download artifact as a tarball or individually.
+
+        Apply some heuristics to decide whether it's worth having the server
+        build a tarball or not.
+        """
+        if len(artifact.files) == 1:
+            return False
+        total_size = 0
+        for file in artifact.files.values():
+            total_size += file.size
+            if file.size > 20 * 1024 * 1024:
+                return False
+        return total_size < 100 * 1024 * 1024
+
+    def _streaming_download(
+        self,
+        url: str,
+    ) -> requests.Response:
+        """Streaming download of url."""
+        headers = {"Token": self.token}
+        response = requests.get(url, headers=headers, stream=True)
+        response.raise_for_status()
+        return response
 
     def download_artifact(
         self,
@@ -414,35 +456,38 @@ class Debusine:
             ArtifactResponse,
         )
 
+        if not tarball and not self._should_download_as_tarball(artifact):
+            self._logger.info("Downloading artifact files into %s", destination)
+            for name, file in artifact.files.items():
+                if "/" in name:
+                    raise AssertionError(f"Invalid filename {name}")
+                stream_response_to_file(
+                    self._streaming_download(file.url), destination / name
+                )
+            return artifact
+
         url = artifact.download_tar_gz_url
-
-        # Accept-Encoding: None: debusine is downloading a .tar.gz: no need
-        # to gzip/deflate before sending it. Also: the implementation is
-        # using request's response.raw which does not transparently
-        # inflate/gunzip.
-        headers = {"Token": self.token, "Accept-Encoding": None}
-
-        raw_response = self._get_fileobj_streaming(url, headers=headers).raw
-
         if tarball:
             destination_file = destination / f"artifact-{artifact_id}.tar.gz"
-            with open(destination_file, "wb") as fileobj:
-                shutil.copyfileobj(raw_response, fileobj)
-
-            self._logger.info("Artifact downloaded: %s", destination_file)
-
-        else:
-            self._logger.info(
-                "Downloading artifact and uncompressing into %s", destination
+            stream_response_to_file(
+                self._streaming_download(url),
+                destination_file,
             )
+            self._logger.info("Artifact downloaded: %s", destination_file)
+            return artifact
 
-            self._uncompress(raw_response, destination, url)
+        self._logger.info(
+            "Downloading artifact and uncompressing into %s", destination
+        )
+        raw_response = self._streaming_download(url).raw
+        raw_response.decode_content = True
+        self._uncompress(raw_response, destination, url)
 
         return artifact
 
     def _uncompress(
         self,
-        raw_response: io.BytesIO,
+        raw_response: io.IOBase,
         destination: Path,
         url: str,
     ) -> None:
@@ -481,30 +526,33 @@ class Debusine:
 
     def download_artifact_file(
         self,
-        artifact_id: int,
+        artifact_id: int | ArtifactResponse,
         path_in_artifact: str,
         destination: Path,
     ) -> ArtifactResponse:
         """
-        Download artifact_id into destination directory.
+        Download a single file from artifact into destination directory.
 
-        :param artifact_id: artifact id to download
+        :param artifact_id: artifact id to download, or an
+          :py:class:`ArtifactResponse` representing the artifact
         :param path_in_artifact: download the file from the artifact with
           this name
         :param destination: destination file to download to
         """
-        artifact = self._debusine_http_client.get(
-            f"/artifact/{artifact_id}",
-            ArtifactResponse,
-        )
+        if isinstance(artifact_id, ArtifactResponse):
+            artifact = artifact_id
+        else:
+            artifact = self._debusine_http_client.get(
+                f"/artifact/{artifact_id}",
+                ArtifactResponse,
+            )
 
         if path_in_artifact not in artifact.files:
             raise ValueError(
-                f"No file '{path_in_artifact}' in artifact {artifact_id}"
+                f"No file '{path_in_artifact}' in artifact {artifact.id}"
             )
         url = artifact.files[path_in_artifact].url
-        headers = {"Token": self.token}
-        response = self._get_fileobj_streaming(url, headers=headers)
+        response = self._streaming_download(url)
         stream_response_to_file(response, destination)
         self._logger.info("Artifact file downloaded: %s", destination)
 

@@ -91,6 +91,18 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertTrue(user.has_usable_password())
         self.assertTrue(check_password("test", user.password))
 
+    def test_create_workspace_scope(self) -> None:
+        """Test setting scope on created workspaces."""
+        playground = Playground()
+        testscope = playground.get_or_create_scope("testscope")
+
+        ws1 = playground.create_workspace()
+        self.assertEqual(playground.create_workspace(), ws1)
+
+        ws2 = playground.create_workspace(scope=testscope)
+        self.assertEqual(playground.create_workspace(scope=testscope), ws2)
+        self.assertNotEqual(ws1, ws2)
+
     def test_create_workspace_file_store(self) -> None:
         """Test setting file store on created workspaces."""
         playground = Playground()
@@ -141,6 +153,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 "environment_id": environment.pk,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": source.pk,
+                "binnmu_maintainer": (
+                    "Debusine <noreply@debusine-playground.net>"
+                ),
             },
         )
 
@@ -424,6 +439,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'backend': BackendType.UNSHARE,
                 'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
+                'build_profiles': None,
                 'distribution': None,
                 'environment': environment_item.artifact.pk,
                 'host_architecture': 'all',
@@ -477,6 +493,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'backend': BackendType.UNSHARE,
                 'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
+                'build_profiles': None,
                 'distribution': None,
                 'environment': environment.pk,
                 'host_architecture': 'all',
@@ -487,10 +504,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
         self.assertEqual(
-            wr.dynamic_task_data,
+            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
+                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -608,6 +626,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'backend': BackendType.UNSHARE,
                 'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
+                'build_profiles': None,
                 'distribution': None,
                 'environment': environment.pk,
                 'host_architecture': 'all',
@@ -618,10 +637,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
         self.assertEqual(
-            wr.dynamic_task_data,
+            SbuildDynamicData.parse_obj(wr.dynamic_task_data),
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
+                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -691,3 +711,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 step="build-all",
             ),
         )
+
+    def test_create_workflow(self) -> None:
+        """Test create_workflow."""
+        playground = Playground()
+        workflow = playground.create_workflow()
+
+        self.assertTrue(workflow.is_workflow)

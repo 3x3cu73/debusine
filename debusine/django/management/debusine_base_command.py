@@ -12,10 +12,9 @@
 import signal
 from typing import Any
 
+import yaml
 from django.core.management import BaseCommand, CommandError
 from django.db.utils import DatabaseError
-
-import yaml
 from yaml import YAMLError
 
 
@@ -23,7 +22,7 @@ class DebusineBaseCommand(BaseCommand):
     """Extend Django Base Command with functionality used by Debusine."""
 
     @staticmethod
-    def _exit_handler(signum, frame):  # noqa: U100
+    def _exit_handler(signum, frame):
         """
         Exit without printing Python's default stack trace.
 
@@ -32,6 +31,7 @@ class DebusineBaseCommand(BaseCommand):
         on the interactive commands (such as `remove_tokens` when it asks for
         confirmation)
         """
+        signum, frame  # fake usage for vulture
         raise SystemExit(3)
 
     def cleanup_arguments(self, *args, **options):  # noqa: U100

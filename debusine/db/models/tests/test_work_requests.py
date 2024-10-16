@@ -16,8 +16,8 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from asgiref.sync import sync_to_async
-
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
@@ -40,7 +40,6 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     WorkflowTemplate,
-    Workspace,
     default_workspace,
 )
 from debusine.db.models.work_requests import (
@@ -48,14 +47,13 @@ from debusine.db.models.work_requests import (
     InternalTaskError,
     WorkersPendingWorkRequests,
 )
-from debusine.server.collections import (
-    CollectionManagerInterface,
-)
+from debusine.server.collections import CollectionManagerInterface
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
+from debusine.server.tasks.wait.delay import Delay
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -65,6 +63,7 @@ from debusine.server.workflows.noop import NoopWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
+    ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
@@ -262,7 +261,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -330,7 +329,7 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -534,7 +533,7 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.expired(timezone.now()), []
         )
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
         workspace.default_expiration_delay = timedelta(days=2)
         workspace.save()
         wr.workspace = workspace
@@ -1163,6 +1162,7 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
+    @preserve_task_registry()
     def test_cant_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
         wr = self.workflow.create_child("noop")
@@ -1170,45 +1170,43 @@ class WorkRequestTests(TestCase):
         wr.result = WorkRequest.Results.NONE
         wr.save()
 
-        collection = self.create_collection(
+        collection = self.playground.create_collection(
             name="debian",
             category=CollectionCategory.ENVIRONMENTS,
         )
 
-        with preserve_task_registry():
+        class LookupTask(Noop):
+            """Test task that performs a lookup."""
 
-            class LookupTask(Noop):
-                """Test task that performs a lookup."""
+            def compute_dynamic_data(
+                self, task_database: TaskDatabaseInterface
+            ) -> BaseDynamicTaskData | None:
+                """Perform a lookup."""
+                task_database.lookup_single_artifact(
+                    "debian@debian:environments/match:codename=bookworm"
+                )
+                return None
 
-                def compute_dynamic_data(
-                    self, task_database: TaskDatabaseInterface
-                ) -> BaseDynamicTaskData | None:
-                    """Perform a lookup."""
-                    task_database.lookup_single_artifact(
-                        "debian@debian:environments/match:codename=bookworm"
-                    )
-                    return None
+        wr = self.create_work_request(
+            task_name="lookuptask",
+            task_data={},
+            status=WorkRequest.Statuses.ABORTED,
+        )
 
-            wr = self.create_work_request(
-                task_name="lookuptask",
-                task_data={},
-                status=WorkRequest.Statuses.ABORTED,
-            )
-
-            self.assertFalse(wr.can_retry())
-            msg = r"^Task dependencies cannot be satisfied$"
-            with self.assertRaisesRegex(CannotRetry, msg):
-                wr.retry()
-
-            # Create the looked up artifact
-            tarball, _ = self.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"architecture": "amd64", "codename": "bookworm"},
-            )
-            collection.manager.add_artifact(tarball, user=self.user)
-
-            self.assertTrue(wr.can_retry())
+        self.assertFalse(wr.can_retry())
+        msg = r"^Task dependencies cannot be satisfied$"
+        with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
+
+        # Create the looked up artifact
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={"architecture": "amd64", "codename": "bookworm"},
+        )
+        collection.manager.add_artifact(tarball, user=self.user)
+
+        self.assertTrue(wr.can_retry())
+        wr.retry()
 
     def test_retry_supersede(self) -> None:
         """Test behaviour of retry, superseding work requests."""
@@ -1261,7 +1259,8 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
         self.assertEqual(wr_new.parent, self.workflow)
         self.assertEqual(
-            wr_new.workflow_data_json, wr_failed.workflow_data_json
+            wr_new.workflow_data_json,
+            {**wr_failed.workflow_data_json, "retry_count": 1},
         )
         self.assertEqual(
             wr_new.event_reactions_json, wr_failed.event_reactions_json
@@ -1326,6 +1325,22 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.unblock_strategy, wr.unblock_strategy)
         self.assertEqual(wr_new.supersedes, wr)
         self.assertEqual(wr.superseded, wr_new)
+
+    def test_retry_supersede_increments_retry_count(self) -> None:
+        """Retrying a task increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.result = WorkRequest.Results.FAILURE
+        self.workflow.completed_at = timezone.now()
+        self.workflow.save()
+        wr = self.workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.ABORTED,
+            workflow_data=WorkRequestWorkflowData(retry_count=1),
+        )
+
+        wr_new = wr.retry()
+
+        self.assertEqual(wr_new.workflow_data_json, {"retry_count": 2})
 
     def test_retry_in_running_workflow(self) -> None:
         """Test retrying a task in a running workflow."""
@@ -1431,6 +1446,7 @@ class WorkRequestTests(TestCase):
         # The workflow is running
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
+        self.assertEqual(self.workflow.workflow_data_json, {"retry_count": 1})
         self.assertEqual(wr_completed.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr_completed.result, WorkRequest.Results.SUCCESS)
         # Successful work requests did not get restarted
@@ -1466,8 +1482,8 @@ class WorkRequestTests(TestCase):
 
         with (
             mock.patch(
-                "debusine.server.scheduler.populate_workflow"
-            ) as populate_workflow,
+                "debusine.server.workflows.base.orchestrate_workflow"
+            ) as orchestrate_workflow,
             mock.patch(
                 "debusine.db.models.work_requests.WorkRequest"
                 ".maybe_finish_workflow"
@@ -1475,7 +1491,7 @@ class WorkRequestTests(TestCase):
         ):
             self.workflow.retry()
 
-        populate_workflow.assert_called_with(self.workflow)
+        orchestrate_workflow.assert_called_with(self.workflow)
         maybe_finish_workflow.assert_called()
 
     def test_retry_workflow_child_fails(self) -> None:
@@ -1560,6 +1576,78 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
+    def test_retry_workflow_increments_retry_count(self) -> None:
+        """Retrying a workflow increments its retry count."""
+        self.workflow.status = WorkRequest.Statuses.ABORTED
+        self.workflow.workflow_data = WorkRequestWorkflowData(retry_count=1)
+        self.workflow.save()
+
+        wr = self.workflow.retry()
+        self.assertEqual(wr.pk, self.workflow.pk)
+        self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
+
+    def test_retry_update_debusine_promise_work_request_id(self):
+        """Test retrying updates promise of the expected work request id."""
+        user = self.get_test_user()
+
+        template = WorkflowTemplate.objects.create(
+            name="retry-update-debusine-promise-work-request-id",
+            workspace=default_workspace(),
+            task_name="noop",
+        )
+
+        workflow = WorkRequest.objects.create_workflow(
+            template=template, created_by=user, data={}
+        )
+
+        collection = workflow.internal_collection
+
+        wr_to_retry = self.create_work_request(
+            parent=workflow,
+            task_name="noop",
+        )
+        wr_aborted = self.create_work_request(
+            parent=workflow,
+            task_name="noop",
+        )
+
+        wr_to_retry.mark_aborted()
+        wr_aborted.mark_aborted()
+
+        data = {
+            "promise_workflow_id": wr_to_retry.parent.id,
+            "promise_category": "something",
+        }
+        debusine_promise_updated = collection.manager.add_bare_data(
+            category=BareDataCategory.PROMISE,
+            name="test-1",
+            data={**data, "promise_work_request_id": wr_to_retry.id},
+            user=user,
+        )
+        debusine_promise_not_updated = collection.manager.add_bare_data(
+            category=BareDataCategory.PROMISE,
+            name="test-2",
+            data={**data, "promise_work_request_id": wr_aborted.id},
+            user=user,
+        )
+
+        wr_supersedes = wr_to_retry.retry()
+
+        debusine_promise_updated.refresh_from_db()
+        debusine_promise_not_updated.refresh_from_db()
+
+        # Updated to the new promise_work_request_id
+        self.assertEqual(
+            debusine_promise_updated.data["promise_work_request_id"],
+            wr_supersedes.id,
+        )
+
+        # Still the old promise_work_request_id
+        self.assertEqual(
+            debusine_promise_not_updated.data["promise_work_request_id"],
+            wr_aborted.id,
+        )
+
     def test_is_workflow_task_type_workflow(self) -> None:
         """A WORKFLOW work request is a workflow."""
         self.assertTrue(self.workflow.is_workflow)
@@ -1621,6 +1709,21 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.get_workflow_root(), root)
 
+    def test_is_workflow_root(self):
+        """Tests for is_workflow_root()."""
+        # Standalone work request is not a workflow
+        self.assertFalse(self.playground.create_work_request().is_workflow_root)
+
+        root_workflow = self.playground.create_workflow()
+        self.assertTrue(root_workflow.is_workflow_root)
+
+        sub_workflow = self.playground.create_workflow()
+        sub_workflow.parent = root_workflow
+        sub_workflow.save()
+
+        # A workflow in a workflow is not a root workflow
+        self.assertFalse(sub_workflow.is_workflow_root)
+
     def test_workflow_display_name_explicit(self) -> None:
         """`workflow_display_name` returns an explicitly-set display name."""
         wr = self.create_work_request(
@@ -1635,6 +1738,32 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.workflow_display_name, "noop")
 
+    def test_requires_signature_blocked_external_debsign(self) -> None:
+        """A blocked `Wait/ExternalDebsign` task requires a signature."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+
+        self.assertTrue(wr.requires_signature)
+
+    def test_requires_signature_completed_external_debsign(self) -> None:
+        """A completed `Wait/ExternalDebsign` task requires no signature."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WAIT,
+            task_name="externaldebsign",
+            status=WorkRequest.Statuses.COMPLETED,
+        )
+
+        self.assertFalse(wr.requires_signature)
+
+    def test_requires_signature_other_task(self) -> None:
+        """A non-`Wait/ExternalDebsign` task requires no signature."""
+        wr = self.create_work_request(task_name="noop")
+
+        self.assertFalse(wr.requires_signature)
+
     def test_effective_expiration_delay(self) -> None:
         """Test WorkRequest.effective_expiration_delay() method."""
         wr = self.create_work_request(task_name="noop")
@@ -1645,7 +1774,7 @@ class WorkRequestTests(TestCase):
         wr.expiration_delay = timedelta(days=0)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
 
-        workspace = Workspace.objects.create_with_name(name="test")
+        workspace = self.playground.create_workspace(name="test")
         workspace.default_expiration_delay = timedelta(days=2)
         wr.workspace = workspace
 
@@ -1662,28 +1791,82 @@ class WorkRequestTests(TestCase):
     def test_get_task(self) -> None:
         """Test get_task with various task types."""
         workspace = self.playground.get_default_workspace()
-        kwargs = {"workspace": workspace, "task_data": {}}
-        for task_type, task_name, expected_class in (
-            (TaskTypes.WORKER, "noop", Noop),
-            (TaskTypes.SERVER, "servernoop", ServerNoop),
-            (TaskTypes.SIGNING, "noop", SigningNoop),
-            (TaskTypes.WORKFLOW, "noop", NoopWorkflow),
+        for task_type, task_name, expected_class, task_data in (
+            (TaskTypes.WORKER, "noop", Noop, {}),
+            (TaskTypes.SERVER, "servernoop", ServerNoop, {}),
+            (TaskTypes.SIGNING, "noop", SigningNoop, {}),
+            (TaskTypes.WORKFLOW, "noop", NoopWorkflow, {}),
+            (
+                TaskTypes.WAIT,
+                "delay",
+                Delay,
+                {"delay_until": timezone.now().isoformat()},
+            ),
         ):
             with self.subTest(task_type=task_type):
                 wr = WorkRequest(
-                    task_type=task_type, task_name=task_name, **kwargs
+                    workspace=workspace,
+                    task_type=task_type,
+                    task_name=task_name,
+                    task_data=task_data,
                 )
                 task = wr.get_task()
                 self.assertIsInstance(task, expected_class)
 
-        with self.subTest(task_type=TaskTypes.INTERNAL):
-            wr = WorkRequest(
-                task_type=TaskTypes.INTERNAL, task_name="workflow", **kwargs
-            )
-            with self.assertRaisesRegex(
-                InternalTaskError, "Internal tasks cannot be instantiated"
-            ):
-                wr.get_task()
+    def test_get_task_internal_workflow_callback(self) -> None:
+        """A workflow callback is instantiated as its workflow."""
+        parent = self.playground.create_workflow(task_name="noop")
+        wr = WorkRequest.objects.create_workflow_callback(
+            parent=parent, step="test"
+        )
+        task = wr.get_task()
+        self.assertIsInstance(task, NoopWorkflow)
+
+    def test_get_task_internal_workflow_callback_outside_workflow(self) -> None:
+        """A workflow callback outside a workflow cannot be instantiated."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.INTERNAL, task_name="workflow"
+        )
+        with self.assertRaisesRegex(
+            InternalTaskError,
+            "Workflow callback is not contained in a workflow",
+        ):
+            wr.get_task()
+
+    def test_get_task_internal_not_workflow_callback(self) -> None:
+        """A non-workflow-callback internal task cannot be instantiated."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
+        )
+        with self.assertRaisesRegex(
+            InternalTaskError,
+            "Internal tasks other than workflow callbacks cannot be "
+            "instantiated",
+        ):
+            wr.get_task()
+
+    def test_get_task_worker_host_architecture(self) -> None:
+        """get_task() sets worker_host_architecture if it has a worker."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:host_architecture": "i386"}
+        )
+
+        task = wr.get_task(worker=worker)
+
+        self.assertEqual(task.worker_host_architecture, "i386")
+
+    def test_get_task_no_worker_host_architecture(self) -> None:
+        """get_task() skips worker_host_architecture if it has no worker."""
+        wr = self.create_work_request(
+            task_type=TaskTypes.WORKER, task_name="noop"
+        )
+
+        task = wr.get_task()
+
+        self.assertIsNone(task.worker_host_architecture)
 
     def test_get_label_from_data(self) -> None:
         """Test getting label from data."""
@@ -1855,7 +2038,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_already_aborted(self) -> None:
         """`maybe_finish_workflow` does nothing if it was already aborted."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1869,7 +2052,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_has_children_in_progress(self) -> None:
         """`maybe_finish_workflow` does nothing if a child is in progress."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1886,7 +2069,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_all_succeeded(self) -> None:
         """All children succeeded: COMPLETED/SUCCESS."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1906,7 +2089,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_allow_failure(self) -> None:
         """Some children failed but are allowed to fail: COMPLETED/SUCCESS."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1935,7 +2118,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_some_failed(self) -> None:
         """Some children failed: COMPLETED/FAILURE."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1956,7 +2139,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_some_aborted(self) -> None:
         """Some children were aborted: `maybe_finish_workflow` sets ABORTED."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -1976,7 +2159,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_maybe_finish_workflow_superseded_aborted(self) -> None:
         """Some aborted children were superseded: ignores them."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2263,7 +2446,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_dependencies_in_pending_workflow(self) -> None:
         """Parent workflow that isn't running yet keeps rdep blocked."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2277,7 +2460,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_dependencies_in_running_workflow(self) -> None:
         """Parent workflow in running status gets rdep pending."""
-        template = self.create_workflow_template("test", "noop")
+        template = self.playground.create_workflow_template("test", "noop")
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=self.get_test_user()
         )
@@ -2305,7 +2488,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2448,7 +2631,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2477,7 +2660,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2503,7 +2686,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        self.create_collection(
+        self.playground.create_collection(
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2532,7 +2715,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = Workspace.objects.create_with_name(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -2569,7 +2752,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2598,7 +2781,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2634,7 +2817,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        c = self.create_collection(
+        c = self.playground.create_collection(
             name=f"workflow-{workflow.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
@@ -2667,7 +2850,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = Workspace.objects.create_with_name(name="test")
+        different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -2690,6 +2873,70 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             workflow.create_child(
                 "noop", event_reactions=EventReactions(on_creation=[action])
             )
+
+    def test_retry_with_delays(self) -> None:
+        """Automatically retry a work request on failure, with a delay."""
+        workflow = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
+        )
+        action = ActionRetryWithDelays(delays=["30m", "1h", "2d", "1w"])
+        wr = workflow.create_child(
+            "noop",
+            status=WorkRequest.Statuses.PENDING,
+            event_reactions=EventReactions(on_failure=[action]),
+        )
+
+        for retry_count, delay in (
+            (1, timedelta(minutes=30)),
+            (2, timedelta(hours=1)),
+            (3, timedelta(days=2)),
+            (4, timedelta(weeks=1)),
+        ):
+            now = timezone.now()
+
+            with mock.patch("django.utils.timezone.now", return_value=now):
+                wr.mark_completed(WorkRequest.Results.FAILURE)
+
+            self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+            self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
+            wr_new = wr.superseded
+            assert wr_new.workflow_data is not None
+            self.assertEqual(wr_new.workflow_data.retry_count, retry_count)
+            self.assertEqual(wr_new.dependencies.count(), retry_count)
+            wr_delay = wr_new.dependencies.latest("created_at")
+            self.assertEqual(wr_delay.status, WorkRequest.Statuses.PENDING)
+            self.assertEqual(
+                wr_delay.task_data["delay_until"],
+                DjangoJSONEncoder().default(now + delay),
+            )
+
+            # Pretend that the delay task has expired.
+            wr_delay.mark_completed(WorkRequest.Results.SUCCESS)
+            wr_new.refresh_from_db()
+
+            wr = wr_new
+
+        # Failing once more does not retry again, since the delays list has
+        # been exhausted.
+        wr.mark_completed(WorkRequest.Results.FAILURE)
+
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.FAILURE)
+        self.assertFalse(hasattr(wr, "superseded"))
+
+    def test_retry_with_delays_outside_workflow(self) -> None:
+        """The retry-with-delays action may only be used in a workflow."""
+        wr = self.playground.create_work_request(
+            event_reactions=EventReactions(
+                on_failure=[ActionRetryWithDelays(delays=["1m"])]
+            )
+        )
+
+        with self.assertRaisesRegex(
+            CannotRetry,
+            "retry-with-delays action may only be used in a workflow",
+        ):
+            wr.mark_completed(WorkRequest.Results.FAILURE)
 
 
 class WorkflowTemplateTests(TestCase):
@@ -2739,37 +2986,37 @@ class WorkflowTemplateTests(TestCase):
             ],
         )
 
+    @preserve_task_registry()
     def test_validate_task_data(self) -> None:
         """Test orchestrator validation of task data."""
-        with preserve_task_registry():
 
-            class ValidatingWorkflow(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
-            ):
-                """Workflow used to test validation of template data."""
+        class ValidatingWorkflow(
+            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+        ):
+            """Workflow used to test validation of template data."""
 
-                @classmethod
-                def validate_template_data(cls, data: dict[str, Any]) -> None:
-                    """data-controlled validation."""
-                    if msg := data.get("error"):
-                        raise ValueError(msg)
+            @classmethod
+            def validate_template_data(cls, data: dict[str, Any]) -> None:
+                """data-controlled validation."""
+                if msg := data.get("error"):
+                    raise ValueError(msg)
 
-                def populate(self) -> None:
-                    """Unused abstract method from Workflow."""
-                    raise NotImplementedError()
+            def populate(self) -> None:
+                """Unused abstract method from Workflow."""
+                raise NotImplementedError()
 
-            wt = WorkflowTemplate.objects.create(
-                name="test",
-                workspace=default_workspace(),
-                task_name="validatingworkflow",
-                task_data={},
-            )
+        wt = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name="validatingworkflow",
+            task_data={},
+        )
+        wt.full_clean()
+
+        wt.task_data = {"error": "example message"}
+        with self.assertRaises(ValidationError) as raised:
             wt.full_clean()
-
-            wt.task_data = {"error": "example message"}
-            with self.assertRaises(ValidationError) as raised:
-                wt.full_clean()
-            self.assertEqual(
-                raised.exception.message_dict,
-                {"task_data": ["example message"]},
-            )
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_data": ["example message"]},
+        )

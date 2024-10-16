@@ -11,6 +11,7 @@
 
 import asyncio
 import unittest
+from datetime import timedelta
 from typing import (
     Any,
     ClassVar,
@@ -21,30 +22,22 @@ from typing import (
 )
 from unittest.util import safe_repr
 
-from channels.layers import get_channel_layer
-
 import django.test
+import requests
+from channels.layers import get_channel_layer
 from django.db.models import Model
 from django.http.response import HttpResponseBase
+from django.utils import timezone
 
-import requests
-
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-)
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    Collection,
-    CollectionItem,
     File,
     FileUpload,
     Token,
     User,
     WorkRequest,
-    WorkflowTemplate,
     Workspace,
 )
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -319,6 +312,7 @@ class TestCase(
         mark_running: bool = False,
         assign_new_worker: bool = False,
         result: WorkRequest.Results | None = None,
+        expired: bool = False,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -327,71 +321,33 @@ class TestCase(
         :param mark_running: if True call mark_running() method
         :param assign_new_worker: if not None assign worker to the work request
         :param result: if not None call mark_completed(result)
+        :param expired: True to create it expired
+          (created_at: 1 year, expiration_delay: 1 day)
         :param kwargs: use them when creating the WorkRequest model
         """
-        return cls.playground.create_work_request(
-            mark_running=mark_running,
-            assign_new_worker=assign_new_worker,
-            result=result,
-            **kwargs,
-        )
+        extra_kwargs: dict[str, Any] = {
+            "mark_running": mark_running,
+            "assign_new_worker": assign_new_worker,
+            "result": result,
+        }
+
+        if expired:
+            extra_kwargs.update(
+                created_at=timezone.now() - timedelta(days=365),
+                expiration_delay=timedelta(days=1),
+            )
+
+        return cls.playground.create_work_request(**{**extra_kwargs, **kwargs})
 
     @classmethod
     def create_workspace(cls, **kwargs) -> Workspace:
         """Create a Workspace and return it."""
         return cls.playground.create_workspace(**kwargs)
 
-    @classmethod
-    def create_collection(
-        cls,
-        name: str,
-        category: CollectionCategory,
-        *,
-        workspace: Workspace | None = None,
-        data: dict[str, Any] | None = None,
-    ) -> Collection:
-        """Create a collection."""
-        return cls.playground.create_collection(
-            name, category, workspace=workspace, data=data
-        )
-
-    @classmethod
-    def create_workflow_template(
-        cls,
-        name: str,
-        task_name: str,
-        *,
-        workspace: Workspace | None = None,
-        task_data: dict[str, Any] | None = None,
-        **kwargs: Any,
-    ) -> WorkflowTemplate:
-        """Create a workflow template."""
-        return cls.playground.create_workflow_template(
-            name, task_name, workspace=workspace, task_data=task_data
-        )
-
-    @classmethod
-    def create_bare_data_item(
-        cls,
-        parent_collection: Collection,
-        name: str,
-        *,
-        category: BareDataCategory = BareDataCategory.TEST,
-        data: dict[str, Any] | None = None,
-        created_by_user: User | None = None,
-    ) -> CollectionItem:
-        """Create a collection item holding bare data."""
-        return cls.playground.create_bare_data_item(
-            parent_collection,
-            name,
-            category=category,
-            data=data,
-            created_by_user=created_by_user,
-        )
-
     def assert_work_request_event_reactions(
         self,
         work_request: WorkRequest,
+        *,
         on_creation: list[dict[str, Any]] | None = None,
         on_unblock: list[dict[str, Any]] | None = None,
         on_success: list[dict[str, Any]] | None = None,

@@ -2,135 +2,6 @@
 Uploading packages
 ==================
 
-Task type changes
-=================
-
-There is a new ``Wait`` :ref:`task type <explanation-tasks>`.  This
-represents a step in a workflow where debusine needs to wait until something
-else (user interaction or some other part of debusine).  The task name
-determines what debusine is waiting for.
-
-Wait tasks may involve running some code in debusine to perform additional
-checks or process input provided by the user; this is handled inline in the
-scheduler, in the same way as workflow orchestrators.  (If this becomes a
-performance limitation then it may be moved into a Celery worker instead.)
-
-.. _task-make-source-package-upload:
-
-MakeSourcePackageUpload task
-============================
-
-This worker task makes a ``debian:upload`` artifact from a
-``debian:source-package`` artifact.  This involves unpacking the source
-package and running ``dpkg-genchanges`` on it.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``input`` (required): a dictionary describing the input data:
-
-  * ``source_artifact`` (:ref:`lookup-single`, required): a
-    ``debian:source-package`` artifact
-
-* ``since_version`` (string, optional): include changelog information from
-  all versions strictly later than this version in the ``.changes`` file;
-  the default is to include only the topmost changelog entry
-* ``target_distribution`` (string, optional): override the target
-  ``Distribution`` field in the ``.changes`` file to this value; the default
-  is to use the distribution from the topmost changelog entry
-
-The output is a ``debian:upload`` artifact with ``extends`` and
-``relates-to`` relationships to the input source package artifact (to match
-the behaviour of ``debusine import-debian-artifact``).
-
-.. _task-merge-uploads:
-
-MergeUploads task
-=================
-
-This worker task combines multiple ``debian:upload`` artifacts into a single
-one, in preparation for uploading them together.  This involves running
-``mergechanges`` on them, or the equivalent.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``input`` (required): a dictionary describing the input data:
-
-  * ``uploads`` (:ref:`lookup-multiple`, required): a list of
-    ``debian:upload`` artifacts
-
-The output is a ``debian:upload`` artifact with ``extends`` relationships to
-each of the input upload artifacts.
-
-.. _task-debsign:
-
-Debsign task
-============
-
-This is a :ref:`signing task <signing-app>` that signs a :ref:`debian:upload
-<artifact-upload>` artifact on a signing worker.  It is separate from the
-:ref:`task-sign` because signing uploads is a customized operation involving
-signing multiple files and possibly updating checksums in the ``.changes``
-file to match the signed versions of other files.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``unsigned`` (:ref:`lookup-single`, required): the ``debian:upload``
-  artifact whose contents should be signed
-* ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
-  artifact to sign the upload with, which must have purpose ``openpgp``
-
-The output will be provided as a :ref:`debian:upload <artifact-upload>`
-artifact.
-
-.. _task-external-debsign:
-
-ExternalDebsign task
-====================
-
-This wait task blocks until a user provides a signature for an upload.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``unsigned`` (:ref:`lookup-single`, required): the ``debian:upload``
-  artifact whose contents should be signed
-
-Running this task does not do anything, but the task data informs the client
-that it needs to use the
-``/api/1.0/work-request/<int:work_request_id>/external-debsign/`` view below
-to record a ``debian:upload`` artifact as an output of the task.  The
-containing workflow should normally then use an event reaction to add that
-output to a suitable collection (usually the workflow's internal
-collection).
-
-The task does not verify the signature, since it doesn't necessarily have
-the public key available.  It remains the responsibility of whatever would
-normally verify the signature (e.g. an external upload queue) to do so.
-
-.. _task-package-upload:
-
-PackageUpload task
-==================
-
-This server-side task uploads Debian packages to an upload queue.
-
-It is the equivalent of running ``dput``, but since other parts of debusine
-ensure that the upload is well-formed, there's no need for most of the
-complexity of ``dput`` and we can avoid needing a worker environment for it.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``input`` (required): a dictionary describing the input data:
-
-  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
-    artifact
-
-* ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
-  URL
-
-The implementation should take care to use a suitable connection timeout.
-An SSH private key should be provided in the ``~/.ssh/`` directory of the
-user running debusine.
-
 .. _workflow-package-upload:
 
 Workflow ``package_upload``
@@ -163,6 +34,10 @@ queue.  It is normally expected to be used as a sub-workflow.
     must be signed
   * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
     URL
+  * ``vendor`` (string, optional): the distribution vendor to use for running
+    :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+  * ``codename`` (string, optional): the distribution codename to use for
+    running :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
 
@@ -173,9 +48,10 @@ workflow's internal collection for use by later tasks:
 * if ``source_artifact`` is a ``debian:source-package`` artifact: a
   :ref:`task-make-source-package-upload` (with ``since_version`` and
   ``target_distribution``) to build a corresponding ``.changes`` file
+  Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * if ``merge_uploads`` is True and there is more than one source and/or
   binary artifact: a :ref:`task-merge-uploads` to combine them into a single
-  upload
+  upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
 * for each upload (or for the single merged upload, if merging):
 
   * if ``key`` is provided: a :ref:`task-debsign` to have debusine sign the
@@ -185,38 +61,6 @@ workflow's internal collection for use by later tasks:
     which debusine will then include with the upload
   * a :ref:`task-package-upload`, to upload the result to the given upload
     queue
-
-API changes
-===========
-
-A new ``/api/1.0/work-request/<int:work_request_id>/external-debsign/`` view
-allows handling the new ``ExternalDebsign`` wait task.
-
-On ``GET``, the view returns a response including the unsigned
-``debian:upload`` artifact ID.  The client downloads the files from this
-artifact that need to be signed (``.changes``, plus whichever of ``.dsc``
-and ``.buildinfo`` exist), runs ``debsign`` on them, creates a new
-``debian:upload`` artifact, and uploads the files to it.  (This relies on
-`some changes to avoid needing to reupload unchanged files
-<https://salsa.debian.org/freexian-team/debusine/-/merge_requests/1081>`__.)
-It then sends a ``POST`` request back to the view, including the signed
-artifact ID.
-
-On ``POST``, the view works as follows, in a transaction:
-
-* check that the work request is ``WAIT/ExternalDebsign`` and is running,
-  and otherwise return HTTP 400
-* check that the signed files only include files with permitted suffixes
-  (``.changes``, ``.dsc``, and ``.buildinfo``), and otherwise return HTTP
-  400
-* inspect the work request's task data to find the unsigned artifact, and
-  look up the signed artifact from the request data, returning HTTP 400 if
-  either of these fails
-* add a ``relates-to`` relation from the signed artifact to the unsigned
-  artifact
-* link the signed artifact to the work request
-* mark the work request completed
-* return HTTP 200
 
 UI changes
 ==========

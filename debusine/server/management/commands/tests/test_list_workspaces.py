@@ -12,14 +12,9 @@
 import re
 from datetime import timedelta
 
-from django.test import TestCase
-
-from debusine.db.models import (
-    FileStore,
-    Workspace,
-    default_workspace,
-)
+from debusine.db.models import FileStore, Workspace, default_workspace
 from debusine.django.management.tests import call_command
+from debusine.test.django import TestCase
 
 
 class ListWorkspacesCommandTests(TestCase):
@@ -29,12 +24,14 @@ class ListWorkspacesCommandTests(TestCase):
         """List workspace command prints workspace information."""
         # workspace_1 is the pre-created default_workspace()
 
-        workspace_2 = Workspace.objects.create_with_name("TestWorkspace2Public")
+        workspace_2 = self.playground.create_workspace(
+            name="TestWorkspace2Public"
+        )
         workspace_2.public = True
         workspace_2.save()
 
-        workspace_3 = Workspace.objects.create_with_name(
-            "TestWorkspace3WithOtherWorkspaces"
+        workspace_3 = self.playground.create_workspace(
+            name="TestWorkspace3WithOtherWorkspaces"
         )
         filestore = FileStore.objects.create(
             name="secondary",
@@ -43,8 +40,8 @@ class ListWorkspacesCommandTests(TestCase):
         )
         workspace_3.other_file_stores.add(filestore)
 
-        workspace_4 = Workspace.objects.create_with_name(
-            "TestWorkspace4WithExpiration"
+        workspace_4 = self.playground.create_workspace(
+            name="TestWorkspace4WithExpiration"
         )
         workspace_4.default_expiration_delay = timedelta(days=400)
         workspace_4.save()

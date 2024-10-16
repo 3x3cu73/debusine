@@ -12,10 +12,7 @@
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import (
-    Artifact,
-    CollectionItem,
-)
+from debusine.db.models import Artifact, CollectionItem
 from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,

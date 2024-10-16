@@ -10,34 +10,50 @@
 """Unit tests for the workspace models."""
 from typing import ClassVar
 
-from django.test import TestCase
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.test import override_settings
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
     Collection,
+    FileInArtifact,
     FileInStore,
     FileStore,
+    Scope,
     Workspace,
     default_workspace,
 )
 from debusine.db.models.auth import User
 from debusine.db.models.workspaces import WorkspaceChain
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class WorkspaceManagerTests(TestCase):
     """Tests for the WorkspaceManager class."""
 
-    def test_create_with_name(self) -> None:
-        """Test create_with_name return Workspace with default's FileStore."""
+    def test_create_on_default_scope(self) -> None:
+        """Test create_on_default_scope uses default FileStore."""
         name = "nas-01"
-        created = Workspace.objects.create_with_name(name)
+        created = Workspace.objects.create_on_default_scope(name=name)
         created.refresh_from_db()
         self.assertEqual(created.name, name)
+        self.assertEqual(created.scope.name, settings.DEBUSINE_DEFAULT_SCOPE)
+        self.assertEqual(created.default_file_store, FileStore.default())
+
+    @override_settings(DEBUSINE_DEFAULT_SCOPE="testscope")
+    def test_create_on_different_default_scope(self) -> None:
+        """Test create_on_default_scope uses default FileStore."""
+        test_scope = Scope.objects.create(name="testscope")
+        name = "nas-01"
+        created = Workspace.objects.create_on_default_scope(name=name)
+        created.refresh_from_db()
+        self.assertEqual(created.name, name)
+        self.assertEqual(created.scope, test_scope)
         self.assertEqual(created.default_file_store, FileStore.default())
 
 
-class WorkspaceTests(TestHelpersMixin, TestCase):
+class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
 
     a: ClassVar[Workspace]
@@ -60,11 +76,11 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.a = cls.create_workspace(name="a", public=True)
-        cls.b = cls.create_workspace(name="b", public=True)
-        cls.c = cls.create_workspace(name="c", public=True)
-        cls.d = cls.create_workspace(name="d", public=True)
-        cls.user = cls.get_test_user()
+        cls.a = cls.playground.create_workspace(name="a", public=True)
+        cls.b = cls.playground.create_workspace(name="b", public=True)
+        cls.c = cls.playground.create_workspace(name="c", public=True)
+        cls.d = cls.playground.create_workspace(name="d", public=True)
+        cls.user = cls.playground.get_default_user()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -115,13 +131,36 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
     def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
-        workspace = Workspace(name=name, default_file_store=FileStore.default())
+        workspace = Workspace(
+            name=name,
+            default_file_store=FileStore.default(),
+            scope=self.playground.default_scope,
+        )
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
 
         workspace.clean_fields()
         workspace.save()
+
+    def test_scoping(self) -> None:
+        """Test scoping."""
+        kwargs = {
+            "default_file_store": self.playground.get_default_file_store()
+        }
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        Workspace.objects.create(name="test", scope=scope1, **kwargs)
+        Workspace.objects.create(name="test", scope=scope2, **kwargs)
+        with (
+            transaction.atomic(),
+            self.assertRaisesRegex(
+                IntegrityError,
+                "duplicate key value violates unique constraint"
+                ' "db_workspace_unique_scope_name"',
+            ),
+        ):
+            Workspace.objects.create(name="test", scope=scope1, **kwargs)
 
     def test_is_file_in_workspace_default_file_store(self) -> None:
         """
@@ -137,6 +176,39 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         FileInStore.objects.create(
             file=fileobj, store=workspace.default_file_store
         )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add file to an artifact in another workspace
+        other_workspace = self.create_workspace(name="other")
+        other_artifact, _ = self.create_artifact(workspace=other_workspace)
+        FileInArtifact.objects.create(
+            artifact=other_artifact, path="test", file=fileobj
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add different but complete file to an artifact in this workspace
+        artifact, _ = self.create_artifact(workspace=workspace)
+        FileInArtifact.objects.create(
+            artifact=artifact,
+            path="other",
+            file=self.create_file(b"other"),
+            complete=True,
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Add incomplete file to an artifact in this workspace
+        file_in_artifact = FileInArtifact.objects.create(
+            artifact=artifact, path="test", file=fileobj, complete=False
+        )
+
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
+        # Mark the previous file as complete
+        file_in_artifact.complete = True
+        file_in_artifact.save()
 
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
@@ -159,6 +231,12 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
+
+        # Add file to an artifact in this workspace
+        artifact, _ = self.create_artifact(workspace=workspace)
+        FileInArtifact.objects.create(
+            artifact=artifact, path="test", file=fileobj, complete=True
+        )
 
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
@@ -214,7 +292,7 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         """Test collection lookup."""
         a, b, c = self.a, self.b, self.c
 
-        a1 = self.create_collection(
+        a1 = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=a
         )
 
@@ -240,10 +318,10 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
         """Test collection lookup graph."""
         a, b, c, d = self.a, self.b, self.c, self.d
 
-        cb = self.create_collection(
+        cb = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=b
         )
-        cc = self.create_collection(
+        cc = self.playground.create_collection(
             name="a", category=CollectionCategory.SUITE, workspace=c
         )
 
@@ -262,15 +340,15 @@ class WorkspaceTests(TestHelpersMixin, TestCase):
 
     def test_user_restrictions(self) -> None:
         """Test user restriction enforcement."""
-        wpub = self.create_workspace(name="public", public=True)
-        cpub = self.create_collection(
+        wpub = self.playground.create_workspace(name="public", public=True)
+        cpub = self.playground.create_collection(
             "test", CollectionCategory.SUITE, workspace=wpub
         )
-        wpriv = self.create_workspace(name="private", public=False)
-        cpriv = self.create_collection(
+        wpriv = self.playground.create_workspace(name="private", public=False)
+        cpriv = self.playground.create_collection(
             "test", CollectionCategory.SUITE, workspace=wpriv
         )
-        wstart = self.create_workspace(name="start", public=True)
+        wstart = self.playground.create_workspace(name="start", public=True)
 
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=self.user)

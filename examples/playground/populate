@@ -28,7 +28,6 @@ from pathlib import Path
 from typing import Any
 
 import django
-
 import yaml
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
@@ -116,7 +115,7 @@ class Populate(Playground):
     @cached_property
     def suite_collection(self) -> Collection:
         """Return a debian:suite collection."""
-        return self.create_collection(
+        return self.playground.create_collection(
             workspace=self.workspace,
             name="play_bookworm",
             category=CollectionCategory.SUITE,
@@ -135,7 +134,7 @@ class Populate(Playground):
     @cached_property
     def archive_collection(self) -> Collection:
         """Return a debian:archive collection."""
-        return self.create_collection(
+        return self.playground.create_collection(
             name="play_debian",
             category="debian:archive",
             workspace=self.workspace,

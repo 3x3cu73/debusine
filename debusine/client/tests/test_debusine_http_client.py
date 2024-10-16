@@ -17,7 +17,6 @@ from typing import Any
 from unittest import TestCase, mock, skipIf
 
 import requests
-
 import responses
 
 from debusine.client import exceptions
@@ -114,7 +113,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             if pageno > 1:
                 body["previous"] = base_url + f"?page={pageno - 1}"
 
-            from responses.matchers import query_string_matcher  # type: ignore # noqa: E501
+            from responses.matchers import query_string_matcher  # type: ignore
 
             url_without_query_string, _, query_string = url.partition("?")
 

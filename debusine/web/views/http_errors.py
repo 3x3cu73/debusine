@@ -15,7 +15,6 @@ from functools import wraps
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.template.response import TemplateResponse
-
 from rest_framework import status
 
 
