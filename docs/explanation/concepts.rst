@@ -39,23 +39,14 @@ tasks). They are created and stored in a workspace and can have an
 expiration delay controlling their lifetime. Artifacts are (mostly)
 immutable, they should never be modified after creation.
 
-Artifacts can have relations with other artifacts:
-
-* *built-using*: indicates that the build of the artifact used the target
-  artifact (ex: "binary-packages" artifacts are built using
-  "source-package" artifacts)
-* *extends*: indicates that the artifact is extending the target artifact
-  in some way (ex: a "source-upload" artifact extends a "source-package"
-  artifact with target distribution information)
-* *relates-to*: indicates that the artifact relates to another one in
-  some way (ex: a "binary-upload" artifact relates-to a "binary-package",
-  or a "package-build-log" artifact relates to a "binary-package").
-
 Files in artifacts are content-addressed (stored by hash) in the
 database, so a single file can be referenced in multiple places without
 unnecessary data duplication.
 
 Files in artifacts have names that may include directories.
+
+Artifacts can have relations with other artifacts, see :ref:`artifact
+relationships <artifact-relationships>`.
 
 .. _explanation-collections:
 
