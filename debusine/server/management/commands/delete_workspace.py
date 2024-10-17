@@ -19,6 +19,7 @@ from debusine.db.models import (
     Collection,
     CollectionItem,
     FileInArtifact,
+    Scope,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -38,6 +39,11 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser):
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument(
+            "scope_workspace",
+            metavar="scope/name",
+            help="scope/name of workspace to delete",
+        )
+        parser.add_argument(
             '--yes', action='store_true', help='Skips confirmation of deletion'
         )
         parser.add_argument(
@@ -45,25 +51,35 @@ class Command(DebusineBaseCommand):
             action='store_true',
             help='Does not fail if trying to delete nonexistent workspaces',
         )
-        parser.add_argument("name", help="Workspace name")
 
-    def handle(self, *, name: str, yes: bool, force: bool, **options):
+    def handle(
+        self, *, scope_workspace: str, yes: bool, force: bool, **options
+    ):
         """Delete the workspace."""
+        scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
-            workspace = Workspace.objects.get(name=name)
+            scope = Scope.objects.get(name=scope_name)
+        except Scope.DoesNotExist:
+            raise CommandError(
+                f'Scope "{scope_name}" not found',
+                returncode=3,
+            )
+        try:
+            workspace = Workspace.objects.get(name=workspace_name, scope=scope)
         except Workspace.DoesNotExist:
             if force:
                 return
             else:
                 raise CommandError(
-                    f"Workspace {name} does not exist",
+                    f"Workspace {workspace_name} does not exist"
+                    f" in scope {scope_name}",
                     returncode=3,
                 )
 
         # Prevent deletion of default workspace
         if workspace == default_workspace():
             raise CommandError(
-                f"Workspace {name} cannot be deleted",
+                f"Workspace {workspace_name} cannot be deleted",
                 returncode=3,
             )
 
@@ -72,7 +88,7 @@ class Command(DebusineBaseCommand):
             deletion_confirmed = True
         else:
             deletion_answer = input(
-                f"Would you like to delete workspace {name}? [yN] "
+                f"Would you like to delete workspace {workspace_name}? [yN] "
             )
             deletion_confirmed = deletion_answer.strip() in ('y', 'Y')
 
