@@ -12,7 +12,7 @@
 from django.core.management import CommandError
 from django.db import IntegrityError
 
-from debusine.db.models import FileStore, Workspace
+from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -23,7 +23,11 @@ class Command(DebusineBaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the create_workspace command."""
-        parser.add_argument("name", help="Name")
+        parser.add_argument(
+            "scope_workspace",
+            metavar="scope/name",
+            help="scope/name for new workspace",
+        )
         parser.add_argument(
             "--public",
             action="store_true",
@@ -43,11 +47,15 @@ class Command(DebusineBaseCommand):
             help="Name of the default file store to use for this workspace",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, scope_workspace: str, *args, **options):
         """Create the workspace."""
+        scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
-            workspace = Workspace.objects.create_on_default_scope(
-                name=options["name"]
+            scope = Scope.objects.get(name=scope_name)
+            workspace = Workspace.objects.create(
+                name=workspace_name,
+                default_file_store=FileStore.default(),
+                scope=scope,
             )
             if options["public"]:
                 workspace.public = True
@@ -68,6 +76,11 @@ class Command(DebusineBaseCommand):
         except FileStore.DoesNotExist:
             raise CommandError(
                 f'File store "{options["default_file_store"]}" not found',
+                returncode=3,
+            )
+        except Scope.DoesNotExist:
+            raise CommandError(
+                f'Scope "{scope_name}" not found',
                 returncode=3,
             )
 
