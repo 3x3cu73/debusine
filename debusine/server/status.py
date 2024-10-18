@@ -16,7 +16,7 @@ from django.db.models import Count
 
 from debusine.db.models import WorkRequest
 from debusine.tasks import TaskConfigError
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import TaskTypes, WorkerType
 
 
 @dataclass
@@ -40,7 +40,7 @@ class WorkerStatus:
         """
         result = {}
 
-        workers_per_arch = cls._count_workers_per_architecture()
+        workers_per_arch = cls._count_external_workers_per_architecture()
 
         # Add architectures with pending work requests
         for (
@@ -126,9 +126,9 @@ class WorkerStatus:
         return dict(result)
 
     @staticmethod
-    def _count_workers_per_architecture() -> dict[str, int]:
+    def _count_external_workers_per_architecture() -> dict[str, int]:
         """
-        Return number of connected workers per architecture.
+        Return number of connected external workers per architecture.
 
         The same worker might be able to execute tasks for multiple
         architectures.
@@ -137,7 +137,9 @@ class WorkerStatus:
 
         result: defaultdict[str, int] = defaultdict(int)
 
-        for worker in Worker.objects.filter(token__enabled=True):
+        for worker in Worker.objects.filter(
+            token__enabled=True, worker_type=WorkerType.EXTERNAL
+        ):
             for arch in worker.metadata().get("system:architectures", []):
                 if worker.connected():
                     result[arch] += 1
