@@ -778,8 +778,8 @@ that point in time.
 GenerateKey task
 ----------------
 
-This is a :ref:`signing task <signing-app>` that generates a new key on a
-signing worker and stores it for later use.
+This is a :ref:`signing task <task-type-signing>` that generates a new key
+on a signing worker and stores it for later use.
 
 The ``task_data`` for this task may contain the following keys:
 
@@ -858,9 +858,9 @@ extracted.
 Sign task
 ---------
 
-This is a :ref:`signing task <signing-app>` that signs the contents of a
-:ref:`debusine:signing-input <artifact-signing-input>` artifact on a signing
-worker.
+This is a :ref:`signing task <task-type-signing>` that signs the contents of
+a :ref:`debusine:signing-input <artifact-signing-input>` artifact on a
+signing worker.
 
 The ``task_data`` for this task may contain the following keys:
 
@@ -1011,11 +1011,11 @@ Used by the :ref:`package_upload workflow <workflow-package-upload>`.
 Debsign task
 ------------
 
-This is a :ref:`signing task <signing-app>` that signs a :ref:`debian:upload
-<artifact-upload>` artifact on a signing worker.  It is separate from the
-:ref:`task-sign` because signing uploads is a customized operation involving
-signing multiple files and possibly updating checksums in the ``.changes``
-file to match the signed versions of other files.
+This is a :ref:`signing task <task-type-signing>` that signs a
+:ref:`debian:upload <artifact-upload>` artifact on a signing worker.  It is
+separate from the :ref:`task-sign` because signing uploads is a customized
+operation involving signing multiple files and possibly updating checksums
+in the ``.changes`` file to match the signed versions of other files.
 
 The ``task_data`` for this task may contain the following keys:
 
