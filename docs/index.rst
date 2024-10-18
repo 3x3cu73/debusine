@@ -28,6 +28,7 @@ If you are new to debusine, you will want to read
    explanation/introduction
    explanation/why
    explanation/concepts
+   explanation/lookups
    explanation/work-request-scheduling
    explanation/expiration-of-data
    explanation/signing-service
