@@ -17,6 +17,7 @@ interface that is implemented by server code.
 """
 
 from abc import ABC, abstractmethod
+from typing import overload
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.tasks.models import LookupMultiple, LookupSingle
@@ -25,28 +26,60 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 class TaskDatabaseInterface(ABC):
     """Interface for interacting with the database from worker tasks."""
 
+    @overload
     @abstractmethod
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    @abstractmethod
+    def lookup_single_artifact(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    @abstractmethod
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
         """Look up a single artifact using :ref:`lookup-single`."""
 
     @abstractmethod
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple,
+        lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
 
+    @overload
     @abstractmethod
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    @abstractmethod
+    def lookup_single_collection(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    @abstractmethod
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
         """Look up a single collection using :ref:`lookup-single`."""
 
     @abstractmethod

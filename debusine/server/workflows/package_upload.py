@@ -106,19 +106,11 @@ class PackageUploadWorkflow(
     ) -> PackageUploadWorkflowDynamicData:
         """Resolve lookups for this workflow."""
         return PackageUploadWorkflowDynamicData(
-            source_artifact_id=(
-                None
-                if self.data.source_artifact is None
-                else task_database.lookup_single_artifact(
-                    self.data.source_artifact
-                )
+            source_artifact_id=task_database.lookup_single_artifact(
+                self.data.source_artifact
             ),
-            binary_artifacts_ids=(
-                None
-                if self.data.binary_artifacts is None
-                else task_database.lookup_multiple_artifacts(
-                    self.data.binary_artifacts
-                )
+            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.binary_artifacts
             ),
         )
 
