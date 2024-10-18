@@ -6,9 +6,16 @@
         <table class="table table-sm" id="build-queue">
             <thead>
                 <tr>
-                    <th>Architecture</th>
-                    <th>Number of workers</th>
-                    <th>Pending work requests</th>
+                    <th rowspan=2>Architecture</th>
+                    <th colspan=2>Workers</th>
+                    <th>Work Requests</th>
+                </tr>
+                <tr>
+                    <!-- Workers -->
+                    <th>Registered</th>
+                    <th>Connected</th>
+                    <!-- Work Requests -->
+                    <th>Pending</th>
                 </tr>
             </thead>
             <tbody>
@@ -17,6 +24,7 @@
                         <td>
                             <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
                         </td>
+                        <td>{{ status.external_workers_arch.registered }}</td>
                         <td>{{ status.external_workers_arch.connected }}</td>
                         <td>{{ status.worker_tasks_arch.pending }}</td>
                     </tr>

@@ -37,6 +37,7 @@ class PydanticBase(pydantic.BaseModel, abc.ABC):
 class WorkerSummary(PydanticBase):
     """Worker pool count."""
 
+    registered: int = 0
     connected: int = 0
 
 
@@ -159,7 +160,7 @@ class WorkerStatus:
             token__enabled=True, worker_type=WorkerType.EXTERNAL
         ):
             for arch in worker.metadata().get("system:architectures", []):
-                result[arch]
+                result[arch].registered += 1
                 if worker.connected():
                     result[arch].connected += 1
 

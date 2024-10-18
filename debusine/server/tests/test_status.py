@@ -165,6 +165,25 @@ class WorkerStatusTests(TestCase):
             WorkerStatus.get_architecture_status().external_workers_arch,
         )
 
+    def test_count_registered_workers(self) -> None:
+        """Registered and connected workers are counted."""
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}
+        )
+        worker.mark_connected()
+
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch3"]}
+        )
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertExternalWorkersArch(status, "arch1", "registered", 1)
+        self.assertExternalWorkersArch(status, "arch2", "registered", 1)
+        self.assertExternalWorkersArch(status, "arch3", "registered", 1)
+        self.assertExternalWorkersArch(status, "arch1", "connected", 1)
+        self.assertExternalWorkersArch(status, "arch2", "connected", 1)
+        self.assertExternalWorkersArch(status, "arch3", "connected", 0)
+
     def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
         """We populate external_workers_arch for all queued architectures."""
         self.playground.create_work_request(
@@ -240,9 +259,9 @@ class WorkerStatusTests(TestCase):
 
         expected = ArchitectureStatus(
             external_workers_arch={
-                "amd64": WorkerSummary(connected=1),
-                "arm64": WorkerSummary(connected=2),
-                "i386": WorkerSummary(connected=1),
+                "amd64": WorkerSummary(registered=1, connected=1),
+                "arm64": WorkerSummary(registered=3, connected=2),
+                "i386": WorkerSummary(registered=1, connected=1),
             },
             worker_tasks_arch={
                 "amd64": TaskQueueSummary(pending=2),

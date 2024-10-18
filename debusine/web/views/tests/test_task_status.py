@@ -69,6 +69,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         )
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = table.tbody.tr[1]
@@ -79,7 +80,8 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             row.td[0], f'<td><a href="{work_request_list_i386}">i386</a></td>'
         )
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
-        self.assertHTMLContentsEquivalent(row.td[2], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>0</td>")
 
         # Two rows for two architectures: amd64 and i386
         self.assertEqual(len(table.tbody.tr), 2)
