@@ -16,6 +16,7 @@ from django.db.models import Count
 
 from debusine.db.models import WorkRequest
 from debusine.tasks import TaskConfigError
+from debusine.tasks.models import TaskTypes
 
 
 @dataclass
@@ -45,7 +46,7 @@ class WorkerStatus:
         for (
             arch,
             pending_work_requests,
-        ) in cls._count_pending_work_requests_per_architecture().items():
+        ) in cls._count_pending_worker_work_requests_per_architecture().items():
             result[arch] = WorkersPendingWorkRequests(
                 workers=workers_per_arch.get(arch, 0),
                 work_requests_pending=pending_work_requests,
@@ -64,11 +65,16 @@ class WorkerStatus:
         return result
 
     @staticmethod
-    def _count_pending_work_requests_per_architecture() -> (dict[str, int]):
-        """Return summary of pending work requests per architecture."""
+    def _count_pending_worker_work_requests_per_architecture() -> (
+        dict[str, int]
+    ):
+        """Return summary of pending WORKER work requests per architecture."""
         pending_work_requests = (
             WorkRequest.objects.pending()
-            .filter(task_data__host_architecture__isnull=False)
+            .filter(
+                task_data__host_architecture__isnull=False,
+                task_type=TaskTypes.WORKER,
+            )
             .values("task_data__host_architecture")
             .annotate(count=Count("id"))
             .order_by()
@@ -93,7 +99,10 @@ class WorkerStatus:
         # "task_data" does not contain "host_architecture".
         pending_work_requests_no_host_architecture = (
             WorkRequest.objects.pending()
-            .filter(task_data__host_architecture__isnull=True)
+            .filter(
+                task_data__host_architecture__isnull=True,
+                task_type=TaskTypes.WORKER,
+            )
             .order_by()
         )
 
