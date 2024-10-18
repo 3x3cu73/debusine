@@ -175,13 +175,12 @@ autopkgtest-simplesystemimagebuild:
         - debian/tests/integration-tests-task-simplesystemimagebuild.py
         - debusine/tasks/simplesystemimagebuild.py
         - debusine/tasks/systemimagebuild.py
-  variables:
-    SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
   parallel:
     matrix:
-      - RELEASE:
-          - "bookworm-backports"
-          - "trixie"
+      - RELEASE: "bookworm-backports"
+        SALSA_CI_AUTOPKGTEST_ARGS: "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
+      - RELEASE: "trixie"
+        SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
 
 piuparts:
   extends: .test-piuparts
