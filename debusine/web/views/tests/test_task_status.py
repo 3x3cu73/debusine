@@ -13,6 +13,7 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
 from debusine.db.models import WorkRequest
+from debusine.server.status import TaskQueueSummary, WorkerSummary
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -34,7 +35,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    def test_template(self):
+    def test_template(self) -> None:
         """Test template contains expected output."""
         worker = self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
@@ -83,15 +84,21 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         # Two rows for two architectures: amd64 and i386
         self.assertEqual(len(table.tbody.tr), 2)
 
-    def test_task_queue_sorted_in_template(self):
+    def test_task_queue_sorted_in_template(self) -> None:
         """task_queue is sorted by architecture in the template."""
-        # Create an unsorted task_queue dictionary
-        task_queue = {
-            "i386": {"workers": 3, "work_requests_pending": 5},
-            "amd64": {"workers": 2, "work_requests_pending": 3},
+        # Create an unsorted arch_status dictionary
+        arch_status = {
+            "i386": {
+                "external_workers_arch": WorkerSummary(connected=3),
+                "worker_tasks_arch": TaskQueueSummary(pending=5),
+            },
+            "amd64": {
+                "external_workers_arch": WorkerSummary(connected=2),
+                "worker_tasks_arch": TaskQueueSummary(pending=3),
+            },
         }
         template = get_template("web/task_status.html")
-        rendered_html = template.render({"task_queue": task_queue})
+        rendered_html = template.render({"arch_status": arch_status})
 
         i386_index = rendered_html.find("i386")
         amd64_index = rendered_html.find("amd64")

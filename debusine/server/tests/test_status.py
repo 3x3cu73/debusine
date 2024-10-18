@@ -9,28 +9,182 @@
 
 """Tests for queue and worker pool summaries."""
 
+from typing import cast
+
 from django.test import override_settings
 
 from debusine.db.models import WorkRequest
-from debusine.server.status import WorkerStatus, WorkersPendingWorkRequests
+from debusine.server.status import (
+    ArchitectureStatus,
+    TaskQueueSummary,
+    WorkerStatus,
+    WorkerSummary,
+)
+from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
 from debusine.test.django import TestCase
 
 
+# We want to be in control of the scheduling status of tasks, for these tests
+@override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
 class WorkerStatusTests(TestCase):
     """Tests for WorkerStatus."""
 
-    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    # no scheduling: created work requests stay in "pending" instead of
-    # being configured (and potentially failed depending on the task_data)
-    def test_get_architecture_status_host_architecture_in_task_data(self):
-        """
-        get_architecture_status with work requests with "host_architecture".
+    def assertExternalWorkersArch(
+        self, status: ArchitectureStatus, arch: str, state: str, value: int
+    ) -> None:
+        """Assert external_workers_arch for arch have state == value."""
+        arch_status = status.external_workers_arch.get(arch, WorkerSummary())
+        self.assertEqual(getattr(arch_status, state), value)
 
-        Test that connected workers are counted as available.
+    def assertWorkerTasksArch(
+        self, status: ArchitectureStatus, arch: str, state: str, value: int
+    ) -> None:
+        """Assert worker_tasks_arch in status for arch have state == value."""
+        arch_tasks = status.worker_tasks_arch.get(arch, TaskQueueSummary())
+        self.assertEqual(getattr(arch_tasks, state), value)
+
+    def test_worker_counts_against_all_archs(self) -> None:
+        """Test that a worker counts against all architectures it supports."""
+        worker = self.playground.create_worker(
+            worker_type=WorkerType.EXTERNAL,
+            extra_dynamic_metadata={
+                "system:host_architecture": "amd64",
+                "system:architectures": ["amd64", "i386"],
+            },
+        )
+        worker.mark_connected()
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertExternalWorkersArch(status, "amd64", "connected", 1)
+        self.assertExternalWorkersArch(status, "i386", "connected", 1)
+
+    def test_work_request_counts_host_architecture_data(self) -> None:
         """
+        Test that a work request is counted against its host_architecture.
+
+        For a WorkRequest with host_architecture specified in task_data.
+        """
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "amd64"},
+            status=WorkRequest.Statuses.PENDING,
+        )
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertWorkerTasksArch(status, "amd64", "pending", 1)
+
+    def test_work_request_counts_host_architecture_method(self) -> None:
+        """
+        Test that a work request is counted against its host_architecture.
+
+        For a WorkRequest with host_architecture not specified in task_data.
+        Instead the Tasks's .host_architecture() method is called to determine
+        the architecture.
+        """
+        expected_architecture = cast(
+            dict[str, str],
+            SimpleSystemImageBuildTests.SAMPLE_TASK_DATA["bootstrap_options"],
+        )["architecture"]
+
+        self.playground.create_work_request(
+            task_name="simplesystemimagebuild",
+            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+            status=WorkRequest.Statuses.PENDING,
+        )
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertWorkerTasksArch(status, expected_architecture, "pending", 1)
+
+    def test_work_request_ignores_non_architecture_constrained_task(
+        self,
+    ) -> None:
+        """
+        Test that a work request is not counted without an architecture.
+
+        Work request without "host_architecture" in task_data and
+        host_architecture() returns None.
+        """
+        self.playground.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.PENDING,
+        )
+
+        actual = WorkerStatus.get_architecture_status().worker_tasks_arch
+        expected: dict[str, WorkerSummary] = {}
+        self.assertEqual(actual, expected)
+
+    def test_work_request_ignores_task_that_fails_to_configure(self) -> None:
+        """
+        Test that a work request is not counted if it fails to configure.
+
+        Work request without "host_architecture" in task_data and fails to
+        configure. Will immediately fail, without even getting scheduled.
+        """
+        self.playground.create_work_request(
+            task_name="sbuild",
+            task_data={"foo": "bar"},
+            status=WorkRequest.Statuses.PENDING,
+        )
+
+        actual = WorkerStatus.get_architecture_status().worker_tasks_arch
+        expected: dict[str, WorkerSummary] = {}
+        self.assertEqual(actual, expected)
+
+    def test_get_architecture_status_no_pending_work_requests(self) -> None:
+        """
+        get_architecture_status: no pending work requests.
+
+        Empty dictionary because no pending work requests and no workers.
+        """
+        self.playground.create_work_request(
+            task_name="sbuild",
+            task_data={"host_architecture": "amd64"},
+            status=WorkRequest.Statuses.RUNNING,
+        )
+
+        self.assertEqual(
+            WorkerStatus.get_architecture_status(), ArchitectureStatus()
+        )
+
+    def test_disabled_workers_ignored(self) -> None:
+        """Workers are not counted if they are disabled."""
+        self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}
+        )
+
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch3"]}
+        )
+        worker.token.disable()
+
+        self.assertNotIn(
+            "arch3",
+            WorkerStatus.get_architecture_status().external_workers_arch,
+        )
+
+    def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
+        """We populate external_workers_arch for all queued architectures."""
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "arch1"},
+            status=WorkRequest.Statuses.PENDING,
+        )
+        status = WorkerStatus.get_architecture_status()
+        self.assertIn("arch1", status.external_workers_arch)
+
+    def test_worker_tasks_populated_for_all_worker_archs(self) -> None:
+        """We populate worker_tasks_arch for all known worker architectures."""
+        self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1"]}
+        )
+        status = WorkerStatus.get_architecture_status()
+        self.assertIn("arch1", status.worker_tasks_arch)
+
+    def test_full_example(self) -> None:
+        """Test the full data output of a non-trivial example state."""
         # Create three work requests of type sbuild
         self.playground.create_work_request(
             task_name="sbuild",
@@ -48,7 +202,7 @@ class WorkerStatusTests(TestCase):
             status=WorkRequest.Statuses.PENDING,
         )
 
-        # Create two connected workers
+        # Create three connected workers
         worker_amd64_1 = self.playground.create_worker(
             extra_dynamic_metadata={
                 "system:architecture": "amd64",
@@ -84,108 +238,17 @@ class WorkerStatusTests(TestCase):
 
         actual = WorkerStatus.get_architecture_status()
 
-        expected = {
-            "amd64": WorkersPendingWorkRequests(
-                workers=1, work_requests_pending=2
-            ),
-            "arm64": WorkersPendingWorkRequests(
-                workers=2, work_requests_pending=1
-            ),
-            "i386": WorkersPendingWorkRequests(
-                workers=1, work_requests_pending=0
-            ),
-        }
-
-        self.assertEqual(actual, expected)
-
-    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
-    # no scheduling: created work requests stay in "pending" instead of
-    # being configured (and potentially failed depending on the task_data)
-    def test_get_architecture_status_host_architecture_not_in_task_data(
-        self,
-    ):
-        """
-        get_architecture_status work requests without "host_architecture".
-
-        Work requests without system_architecture. Internally the
-        Task.host_architecture() method is used.
-        """
-        # Create one work request of type simplesystemimagebuild
-        expected_architecture = SimpleSystemImageBuildTests.SAMPLE_TASK_DATA[
-            "bootstrap_options"
-        ]["architecture"]
-
-        self.playground.create_work_request(
-            task_name="simplesystemimagebuild",
-            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
-            status=WorkRequest.Statuses.PENDING,
-        )
-
-        actual = WorkerStatus.get_architecture_status()
-
-        expected = {
-            expected_architecture: WorkersPendingWorkRequests(
-                workers=0, work_requests_pending=1
-            ),
-        }
-
-        self.assertEqual(actual, expected)
-
-    def test_get_architecture_status_no_host_architecture(self):
-        """
-        get_architecture_status: work request without architecture.
-
-        Work request without "host_architecture" and host_architecture()"
-        returns None.
-        """
-        self.playground.create_work_request(
-            task_name="noop",
-            status=WorkRequest.Statuses.PENDING,
-        )
-
-        actual = WorkerStatus.get_architecture_status()
-
-        self.assertEqual(actual, {})
-
-    def test_get_architecture_status_no_pending_work_requests(self):
-        """
-        get_architecture_status: no pending work requests.
-
-        Empty dictionary because no pending work requests and no workers.
-        """
-        self.playground.create_work_request(
-            task_name="sbuild",
-            task_data={"host_architecture": "amd64"},
-            status=WorkRequest.Statuses.RUNNING,
-        )
-
-        self.assertEqual(WorkerStatus.get_architecture_status(), {})
-
-    def test_get_architecture_status_without_work_requests_connected_workers(
-        self,
-    ):
-        """
-        Architectures without work requests neither connected worker.
-
-        Those architectures are listed with workers=0 work_requests_pending=0
-        """
-        self.playground.create_worker(
-            extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}
-        )
-
-        worker = self.playground.create_worker(
-            extra_dynamic_metadata={"system:architectures": ["arch3"]}
-        )
-        worker.token.disable()
-
-        self.assertEqual(
-            WorkerStatus.get_architecture_status(),
-            {
-                "arch1": WorkersPendingWorkRequests(
-                    workers=0, work_requests_pending=0
-                ),
-                "arch2": WorkersPendingWorkRequests(
-                    workers=0, work_requests_pending=0
-                ),
+        expected = ArchitectureStatus(
+            external_workers_arch={
+                "amd64": WorkerSummary(connected=1),
+                "arm64": WorkerSummary(connected=2),
+                "i386": WorkerSummary(connected=1),
+            },
+            worker_tasks_arch={
+                "amd64": TaskQueueSummary(pending=2),
+                "arm64": TaskQueueSummary(pending=1),
+                "i386": TaskQueueSummary(pending=0),
             },
         )
+
+        self.assertEqual(actual, expected)

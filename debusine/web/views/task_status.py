@@ -21,9 +21,17 @@ class TaskStatusView(TemplateView):
     template_name = "web/task_status.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Return context_data with task_queue."""
+        """Return context_data with arch_status."""
         context = super().get_context_data(**kwargs)
 
-        context["task_queue"] = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_architecture_status()
+        arch_status: dict[str, dict[str, Any]] = {}
+        # Re-organize status by architecture for table
+        for arch, worker_summary in status.external_workers_arch.items():
+            arch_status[arch] = {
+                "worker_tasks_arch": status.worker_tasks_arch[arch],
+                "external_workers_arch": worker_summary,
+            }
+        context["arch_status"] = arch_status
 
         return context

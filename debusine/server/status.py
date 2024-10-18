@@ -9,64 +9,82 @@
 
 """Queue and worker pool summaries."""
 
+import abc
 from collections import defaultdict
-from dataclasses import dataclass
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
 
 from django.db.models import Count
 
-from debusine.db.models import WorkRequest
+from debusine.db.models import WorkRequest, Worker
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes, WorkerType
 
 
-@dataclass
-class WorkersPendingWorkRequests:
-    """Number of workers and pending work requests."""
+class PydanticBase(pydantic.BaseModel, abc.ABC):
+    """Stricter BaseModel."""
 
-    workers: int = 0
-    work_requests_pending: int = 0
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+
+class WorkerSummary(PydanticBase):
+    """Worker pool count."""
+
+    connected: int = 0
+
+
+class TaskQueueSummary(PydanticBase):
+    """Work Request queue length."""
+
+    pending: int = 0
+
+
+class ArchitectureStatus(PydanticBase):
+    """Worker queue lengths and pool sizes."""
+
+    external_workers_arch: dict[str, WorkerSummary] = {}
+    worker_tasks_arch: dict[str, TaskQueueSummary] = {}
 
 
 class WorkerStatus:
     """Calculate the size of queues and the worker pool."""
 
     @classmethod
-    def get_architecture_status(cls) -> dict[str, WorkersPendingWorkRequests]:
-        """
-        Count number of work requests and workers per architecture.
+    def get_architecture_status(cls) -> ArchitectureStatus:
+        """Count number of work requests and workers per architecture."""
+        result = ArchitectureStatus()
 
-        :return: dictionary with the architectures and number of work requests
-          and workers
-        """
-        result = {}
-
-        workers_per_arch = cls._count_external_workers_per_architecture()
+        result.external_workers_arch = (
+            cls._count_external_workers_per_architecture()
+        )
 
         # Add architectures with pending work requests
         for (
             arch,
             pending_work_requests,
         ) in cls._count_pending_worker_work_requests_per_architecture().items():
-            result[arch] = WorkersPendingWorkRequests(
-                workers=workers_per_arch.get(arch, 0),
-                work_requests_pending=pending_work_requests,
-            )
+            if arch not in result.external_workers_arch:
+                result.external_workers_arch[arch] = WorkerSummary()
+            result.worker_tasks_arch[arch] = pending_work_requests
 
-        # Add architectures with online workers, and no pending
-        # work requests (those with pending work requests were already added)
-        listed_archs = result.keys()
-        available_archs = workers_per_arch.keys()
-
-        for arch in available_archs - listed_archs:
-            result[arch] = WorkersPendingWorkRequests(
-                workers=workers_per_arch[arch], work_requests_pending=0
-            )
+        # Add architectures with online workers, and no pending work requests
+        # (those with pending work requests were already added)
+        for arch in result.external_workers_arch.keys():
+            if arch not in result.worker_tasks_arch:
+                result.worker_tasks_arch[arch] = TaskQueueSummary()
 
         return result
 
     @staticmethod
     def _count_pending_worker_work_requests_per_architecture() -> (
-        dict[str, int]
+        dict[str, TaskQueueSummary]
     ):
         """Return summary of pending WORKER work requests per architecture."""
         pending_work_requests = (
@@ -80,7 +98,9 @@ class WorkerStatus:
             .order_by()
         )
 
-        result: defaultdict[str, int] = defaultdict(int)
+        result: defaultdict[str, TaskQueueSummary] = defaultdict(
+            TaskQueueSummary
+        )
 
         # Add architectures with pending work requests if their
         # "task_data" contains "host_architecture"
@@ -93,7 +113,7 @@ class WorkerStatus:
         for pending_host_architecture in pending_work_requests:
             result[
                 pending_host_architecture["task_data__host_architecture"]
-            ] = pending_host_architecture["count"]
+            ].pending = pending_host_architecture["count"]
 
         # Add architectures with pending work requests if their
         # "task_data" does not contain "host_architecture".
@@ -121,29 +141,26 @@ class WorkerStatus:
             if host_architecture is None:
                 continue
 
-            result[host_architecture] += 1
+            result[host_architecture].pending += 1
 
         return dict(result)
 
     @staticmethod
-    def _count_external_workers_per_architecture() -> dict[str, int]:
+    def _count_external_workers_per_architecture() -> dict[str, WorkerSummary]:
         """
         Return number of connected external workers per architecture.
 
         The same worker might be able to execute tasks for multiple
         architectures.
         """
-        from debusine.db.models.workers import Worker
-
-        result: defaultdict[str, int] = defaultdict(int)
+        result: defaultdict[str, WorkerSummary] = defaultdict(WorkerSummary)
 
         for worker in Worker.objects.filter(
             token__enabled=True, worker_type=WorkerType.EXTERNAL
         ):
             for arch in worker.metadata().get("system:architectures", []):
+                result[arch]
                 if worker.connected():
-                    result[arch] += 1
-                else:
-                    result.setdefault(arch, 0)
+                    result[arch].connected += 1
 
         return dict(result)
