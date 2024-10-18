@@ -80,7 +80,7 @@ Section: python
 Depends:
  python3-debusine (= ${source:Version}),
  python3-debusine-signing (= ${source:Version}),
- python3-django (>= 2:3.2),
+ python3-django (>= 3:4.2),
  ${misc:Depends},
  ${python3:Depends},
 Description: Server part of the Python library for debusine
