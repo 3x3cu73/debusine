@@ -8,9 +8,11 @@
 # contained in the LICENSE file.
 
 """Compute task status (workers, queue, etc.)."""
+from typing import Any
+
 from django.views.generic import TemplateView
 
-from debusine.db.models import WorkRequest
+from debusine.server.status import WorkerStatus
 
 
 class TaskStatusView(TemplateView):
@@ -18,10 +20,10 @@ class TaskStatusView(TemplateView):
 
     template_name = "web/task_status.html"
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with task_queue."""
         context = super().get_context_data(**kwargs)
 
-        context["task_queue"] = WorkRequest.objects.get_architecture_status()
+        context["task_queue"] = WorkerStatus.get_architecture_status()
 
         return context
