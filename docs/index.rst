@@ -62,8 +62,7 @@ If you are new to debusine, you will want to read
    reference/faq
    reference/runtime-environment
    reference/package-repositories
-   reference/debusine-admin-cli
-   reference/debusine-cli
+   reference/index-cli
    reference/api/python-client
    reference/index-contributors
    reference/devel-blueprints/index
