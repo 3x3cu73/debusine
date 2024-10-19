@@ -47,6 +47,7 @@ class TaskQueueSummary(PydanticBase):
     """Work Request queue length."""
 
     pending: int = 0
+    running: int = 0
 
 
 class ArchitectureStatus(PydanticBase):
@@ -68,28 +69,28 @@ class WorkerStatus:
             cls._count_external_workers_per_architecture()
         )
 
-        # Add architectures with pending work requests
+        # Add architectures with queued work requests
         for (
             arch,
-            pending_work_requests,
-        ) in cls._count_pending_worker_work_requests_per_architecture().items():
+            queued_work_requests,
+        ) in cls._count_queued_worker_work_requests_per_architecture().items():
             if arch not in result.external_workers_arch:
                 result.external_workers_arch[arch] = WorkerSummary()
-            result.worker_tasks_arch[arch] = pending_work_requests
+            result.worker_tasks_arch[arch] = queued_work_requests
 
-        # Add architectures with online workers, and no pending work requests
-        # (those with pending work requests were already added)
+        # Add architectures with online workers, and no queued work requests
+        # (those with queued work requests were already added)
         for arch in result.external_workers_arch.keys():
             if arch not in result.worker_tasks_arch:
                 result.worker_tasks_arch[arch] = TaskQueueSummary()
 
         return result
 
-    @staticmethod
-    def _count_pending_worker_work_requests_per_architecture() -> (
-        dict[str, TaskQueueSummary]
-    ):
-        """Return summary of pending WORKER work requests per architecture."""
+    @classmethod
+    def _count_queued_worker_work_requests_per_architecture(
+        cls,
+    ) -> dict[str, TaskQueueSummary]:
+        """Return summary of queued WORKER work requests per architecture."""
         pending_work_requests = (
             WorkRequest.objects.pending()
             .filter(
@@ -129,24 +130,32 @@ class WorkerStatus:
             .order_by()
         )
 
-        for (
-            pending_no_host_architecture
-        ) in pending_work_requests_no_host_architecture:
-            try:
-                task = pending_no_host_architecture.get_task()
-            except TaskConfigError:
-                # When the scheduler picks this work request: will mark it
-                # as aborted
+        for work_request in pending_work_requests_no_host_architecture:
+            host_architecture = cls._task_host_architecture(work_request)
+            if host_architecture:
+                result[host_architecture].pending += 1
                 continue
 
-            host_architecture = task.host_architecture()
-
-            if host_architecture is None:
+        for work_request in WorkRequest.objects.running():
+            host_architecture = cls._task_host_architecture(work_request)
+            if host_architecture:
+                result[host_architecture].running += 1
                 continue
-
-            result[host_architecture].pending += 1
 
         return dict(result)
+
+    @staticmethod
+    def _task_host_architecture(work_request: WorkRequest) -> str | None:
+        """Determine the host_architecture of work_request."""
+        if "host_architecture" in work_request.task_data:
+            return work_request.task_data["host_architecture"]
+        try:
+            task = work_request.get_task()
+        except TaskConfigError:
+            # When the scheduler picks this work request: will mark it
+            # as aborted
+            return None
+        return task.host_architecture()
 
     @staticmethod
     def _count_external_workers_per_architecture() -> dict[str, WorkerSummary]:

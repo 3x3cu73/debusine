@@ -50,6 +50,12 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
+            worker=worker,
+        )
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "i386"},
+            status=WorkRequest.Statuses.RUNNING,
         )
         self.playground.create_work_request(task_name="sbuild")
 
@@ -67,12 +73,13 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(
             row.td[0], f'<td><a href="{work_request_list_amd64}">amd64</a></td>'
         )
-        # Columns: registered, connected, busy, idle, pending
+        # Columns: registered, connected, busy, idle, running, pending
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
-        self.assertHTMLContentsEquivalent(row.td[3], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[4], "<td>1</td>")
-        self.assertHTMLContentsEquivalent(row.td[5], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = table.tbody.tr[1]
@@ -84,9 +91,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         )
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
-        self.assertHTMLContentsEquivalent(row.td[3], "<td>0</td>")
-        self.assertHTMLContentsEquivalent(row.td[4], "<td>1</td>")
-        self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[5], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>0</td>")
 
         # Two rows for two architectures: amd64 and i386
         self.assertEqual(len(table.tbody.tr), 2)

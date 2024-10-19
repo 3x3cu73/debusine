@@ -72,9 +72,15 @@ class WorkerStatusTests(TestCase):
             task_data={"host_architecture": "amd64"},
             status=WorkRequest.Statuses.PENDING,
         )
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "amd64"},
+            status=WorkRequest.Statuses.RUNNING,
+        )
 
         status = WorkerStatus.get_architecture_status()
         self.assertWorkerTasksArch(status, "amd64", "pending", 1)
+        self.assertWorkerTasksArch(status, "amd64", "running", 1)
 
     def test_work_request_counts_host_architecture_method(self) -> None:
         """
@@ -94,9 +100,15 @@ class WorkerStatusTests(TestCase):
             task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
             status=WorkRequest.Statuses.PENDING,
         )
+        self.playground.create_work_request(
+            task_name="simplesystemimagebuild",
+            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+            status=WorkRequest.Statuses.RUNNING,
+        )
 
         status = WorkerStatus.get_architecture_status()
         self.assertWorkerTasksArch(status, expected_architecture, "pending", 1)
+        self.assertWorkerTasksArch(status, expected_architecture, "running", 1)
 
     def test_work_request_ignores_non_architecture_constrained_task(
         self,
@@ -110,6 +122,10 @@ class WorkerStatusTests(TestCase):
         self.playground.create_work_request(
             task_name="noop",
             status=WorkRequest.Statuses.PENDING,
+        )
+        self.playground.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.RUNNING,
         )
 
         actual = WorkerStatus.get_architecture_status().worker_tasks_arch
@@ -139,12 +155,6 @@ class WorkerStatusTests(TestCase):
 
         Empty dictionary because no pending work requests and no workers.
         """
-        self.playground.create_work_request(
-            task_name="sbuild",
-            task_data={"host_architecture": "amd64"},
-            status=WorkRequest.Statuses.RUNNING,
-        )
-
         self.assertEqual(
             WorkerStatus.get_architecture_status(), ArchitectureStatus()
         )
@@ -329,9 +339,9 @@ class WorkerStatusTests(TestCase):
                 ),
             },
             worker_tasks_arch={
-                "amd64": TaskQueueSummary(pending=2),
-                "arm64": TaskQueueSummary(pending=1),
-                "i386": TaskQueueSummary(pending=0),
+                "amd64": TaskQueueSummary(pending=2, running=0),
+                "arm64": TaskQueueSummary(pending=1, running=1),
+                "i386": TaskQueueSummary(pending=0, running=0),
             },
         )
 
