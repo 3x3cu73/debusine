@@ -73,6 +73,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
     def verify_uefi_signature(
         cls,
         signing_key_artifact: ArtifactResponse,
+        image_data: bytes,
         signed_file: FileResponse,
     ):
         """Verify a signed file against its UEFI signing key."""
@@ -82,11 +83,20 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     signing_key_artifact["data"]["public_key"].encode()
                 )
             )
+            (image := temp_path / "image").write_bytes(image_data)
             (signature := temp_path / "image.sig").write_bytes(
                 requests.get(signed_file["url"]).content
             )
             subprocess.check_call(
-                ["sbverify", "--cert", certificate, signature], cwd=temp_path
+                [
+                    "sbverify",
+                    "--cert",
+                    certificate,
+                    "--detached",
+                    signature,
+                    image,
+                ],
+                cwd=temp_path,
             )
 
     def test_generate_and_sign(self) -> None:
@@ -131,6 +141,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             == "amd64"
         ):
             template_package_name = "grub-efi-amd64-signed-template"
+            signing_input_files: dict[str, bytes] = {}
             with self._temporary_directory() as temp_path:
                 extracted_template = self.download_and_extract_binary(
                     template_package_name, temp_path
@@ -144,7 +155,6 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     ).read_text()
                 )["packages"]
 
-                signing_input_files: dict[str, bytes] = {}
                 for package_name, metadata in packages.items():
                     extracted_package = self.download_and_extract_binary(
                         package_name, temp_path
@@ -215,6 +225,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             for name in signing_input_files:
                 self.verify_uefi_signature(
                     signing_key_artifact,
+                    signing_input_files[name],
                     signing_output_artifact["files"][f"{name}.sig"],
                 )
 

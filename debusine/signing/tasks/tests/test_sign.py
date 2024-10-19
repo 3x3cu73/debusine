@@ -493,7 +493,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         mock_sign.assert_called_once_with(
             execute_directory / "input" / "image",
             execute_directory / "output" / "image.sig",
-            SigningMode.ATTACHED,
+            SigningMode.DETACHED,
             1,
             log_file=mock.ANY,
         )
@@ -704,7 +704,14 @@ class SignIntegrationTests(
         # The file was properly signed.
         (certificate := temp_path / "tmp.crt").write_bytes(key.public_key)
         subprocess.run(
-            ["sbverify", "--cert", certificate, output_path / "image.sig"],
+            [
+                "sbverify",
+                "--cert",
+                certificate,
+                "--detached",
+                output_path / "image.sig",
+                minimal_pecoff_path,
+            ],
             check=True,
             stdout=subprocess.DEVNULL,
         )

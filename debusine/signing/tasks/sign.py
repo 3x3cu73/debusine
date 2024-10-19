@@ -170,7 +170,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 # data.  For now we hardcode ones that make sense.
                 match self.data.purpose:
                     case KeyPurpose.UEFI:
-                        mode = SigningMode.ATTACHED
+                        mode = SigningMode.DETACHED
                     case KeyPurpose.OPENPGP:
                         mode = SigningMode.CLEAR
                     case _ as unreachable:
