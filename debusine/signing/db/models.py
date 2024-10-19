@@ -205,12 +205,13 @@ class Key(models.Model):
         `signature_path` will be overwritten with the resulting signature.
         """
         match (self.purpose, mode):
-            case _KeyPurpose.UEFI, SigningMode.ATTACHED:
+            case _KeyPurpose.UEFI, SigningMode.ATTACHED | SigningMode.DETACHED:
                 sbsign(
                     self.stored_private_key,
                     self.public_key,
                     data_path=data_path,
                     signature_path=signature_path,
+                    detached=(mode == SigningMode.DETACHED),
                     log_file=log_file,
                 )
             case _KeyPurpose.OPENPGP, SigningMode.CLEAR:

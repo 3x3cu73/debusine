@@ -367,6 +367,61 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
         self.assertEqual(certificate_bytes, key.public_key)
         self.assertEqual(signature_path.read_bytes(), signature_bytes)
 
+    def test_sign_uefi_detached(self) -> None:
+        """Sign data using a UEFI key, returning a detached signature."""
+        # Signing data is slow, so we just test that the correct
+        # subprocesses are executed.
+        storage_private_key = PrivateKey.generate()
+        key, private_key = self.create_nacl_key(
+            storage_private_key=storage_private_key, purpose=Key.Purpose.UEFI
+        )
+        temp_path = self.create_temporary_directory()
+        (data_path := temp_path / "data").write_bytes(b"data to sign")
+        signature_path = temp_path / "signed"
+        signature_bytes = random.randbytes(64)
+        log_file = io.BytesIO()
+        key_bytes: bytes | None = None
+        certificate_bytes: bytes | None = None
+
+        def run(
+            args: list[str | os.PathLike[str]], **kwargs: Any
+        ) -> subprocess.CompletedProcess[Any]:
+            nonlocal key_bytes, certificate_bytes
+            key_bytes = Path(args[args.index("--key") + 1]).read_bytes()
+            certificate_bytes = Path(
+                args[args.index("--cert") + 1]
+            ).read_bytes()
+            Path(args[args.index("--output") + 1]).write_bytes(signature_bytes)
+            return subprocess.CompletedProcess(args=args, returncode=0)
+
+        with (
+            mock.patch("subprocess.run", side_effect=run) as mock_run,
+            self.settings(DEBUSINE_SIGNING_PRIVATE_KEYS=[storage_private_key]),
+        ):
+            key.sign(
+                data_path, signature_path, SigningMode.DETACHED, 123, log_file
+            )
+
+        mock_run.assert_called_once_with(
+            [
+                "sbsign",
+                "--key",
+                mock.ANY,
+                "--cert",
+                mock.ANY,
+                "--detached",
+                "--output",
+                signature_path,
+                data_path,
+            ],
+            check=True,
+            stdout=log_file,
+            stderr=log_file,
+        )
+        self.assertEqual(key_bytes, private_key)
+        self.assertEqual(certificate_bytes, key.public_key)
+        self.assertEqual(signature_path.read_bytes(), signature_bytes)
+
     def test_sign_openpgp(self) -> None:
         """Sign data using an OpenPGP key."""
         # Signing data is slow, so we mock most of this and just test the
