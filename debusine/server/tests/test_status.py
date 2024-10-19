@@ -39,6 +39,17 @@ class WorkerStatusTests(TestCase):
         type_tasks = status.tasks.get(task_type, TaskQueueSummary())
         self.assertEqual(getattr(type_tasks, state), value)
 
+    def assertWorkers(
+        self,
+        status: QueueStatus,
+        worker_type: WorkerType,
+        state: str,
+        value: int,
+    ) -> None:
+        """Assert workers in status for worker_type have state == value."""
+        type_status = status.workers.get(worker_type, WorkerSummary())
+        self.assertEqual(getattr(type_status, state), value)
+
     def assertExternalWorkersArch(
         self, status: QueueStatus, arch: str, state: str, value: int
     ) -> None:
@@ -85,6 +96,8 @@ class WorkerStatusTests(TestCase):
         status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "amd64", "connected", 1)
         self.assertExternalWorkersArch(status, "i386", "connected", 1)
+        # and by type:
+        self.assertWorkers(status, WorkerType.EXTERNAL, "connected", 1)
 
     def test_work_request_counts_host_architecture_data(self) -> None:
         """
@@ -201,6 +214,8 @@ class WorkerStatusTests(TestCase):
         self.assertEqual(status.worker_tasks_arch, {})
         for task_type in TaskTypes:
             self.assertEqual(status.tasks[task_type], TaskQueueSummary())
+        for worker_type in WorkerType:
+            self.assertEqual(status.workers[worker_type], WorkerSummary())
 
     def test_disabled_workers_ignored(self) -> None:
         """Workers are not counted if they are disabled."""
@@ -213,9 +228,9 @@ class WorkerStatusTests(TestCase):
         )
         worker.token.disable()
 
-        self.assertNotIn(
-            "arch3", WorkerStatus.get_status().external_workers_arch
-        )
+        status = WorkerStatus.get_status()
+        self.assertNotIn("arch3", status.external_workers_arch)
+        self.assertWorkers(status, WorkerType.EXTERNAL, "registered", 1)
 
     def test_count_registered_workers(self) -> None:
         """Registered and connected workers are counted."""
@@ -235,6 +250,30 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch1", "connected", 1)
         self.assertExternalWorkersArch(status, "arch2", "connected", 1)
         self.assertExternalWorkersArch(status, "arch3", "connected", 0)
+        # and by type:
+        self.assertWorkers(status, WorkerType.EXTERNAL, "registered", 2)
+        self.assertWorkers(status, WorkerType.EXTERNAL, "connected", 1)
+
+    def test_count_registered_workers_by_type(self) -> None:
+        """Registered workers are counted by type."""
+        self.playground.create_worker(
+            worker_type=WorkerType.EXTERNAL
+        ).mark_connected()
+        self.playground.create_worker(worker_type=WorkerType.EXTERNAL)
+        self.playground.create_worker(
+            worker_type=WorkerType.SIGNING
+        ).mark_connected()
+        self.playground.create_worker(
+            worker_type=WorkerType.CELERY
+        ).mark_connected()
+
+        status = WorkerStatus.get_status()
+        self.assertWorkers(status, WorkerType.EXTERNAL, "registered", 2)
+        self.assertWorkers(status, WorkerType.SIGNING, "registered", 1)
+        self.assertWorkers(status, WorkerType.CELERY, "registered", 1)
+        self.assertWorkers(status, WorkerType.EXTERNAL, "connected", 1)
+        self.assertWorkers(status, WorkerType.SIGNING, "connected", 1)
+        self.assertWorkers(status, WorkerType.CELERY, "connected", 1)
 
     def test_count_busy_workers_running(self) -> None:
         """Assigned RUNNING tasks count as a busy worker."""
@@ -254,6 +293,8 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
         # the arch2 slot is also busy:
         self.assertExternalWorkersArch(status, "arch2", "busy", 1)
+        # and by type:
+        self.assertWorkers(status, WorkerType.EXTERNAL, "busy", 1)
 
     def test_count_busy_workers_pending(self) -> None:
         """Assigned PENDING tasks count as a busy worker."""
@@ -273,6 +314,8 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
         # the arch2 slot is also busy:
         self.assertExternalWorkersArch(status, "arch2", "busy", 1)
+        # and by type:
+        self.assertWorkers(status, WorkerType.EXTERNAL, "busy", 1)
 
     def test_count_idle_workers(self) -> None:
         """Connected workers without assigned tasks are idle."""
@@ -285,7 +328,11 @@ class WorkerStatusTests(TestCase):
         )
         status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "idle", 1)
+        self.assertExternalWorkersArch(status, "arch2", "registered", 1)
         self.assertExternalWorkersArch(status, "arch2", "idle", 0)
+        # and by type:
+        self.assertWorkers(status, WorkerType.EXTERNAL, "registered", 2)
+        self.assertWorkers(status, WorkerType.EXTERNAL, "idle", 1)
 
     def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
         """We populate external_workers_arch for all queued architectures."""
@@ -357,6 +404,10 @@ class WorkerStatusTests(TestCase):
                 "system:architectures": ["arm64"],
             }
         )
+        # And a celery worker
+        self.playground.create_worker(
+            worker_type=WorkerType.CELERY,
+        ).mark_connected()
 
         # Create a running task
         self.playground.create_work_request(
@@ -376,6 +427,15 @@ class WorkerStatusTests(TestCase):
                 TaskTypes.WORKFLOW: TaskQueueSummary(),
                 TaskTypes.SIGNING: TaskQueueSummary(),
                 TaskTypes.WAIT: TaskQueueSummary(),
+            },
+            workers={
+                WorkerType.CELERY: WorkerSummary(
+                    registered=1, connected=1, idle=1
+                ),
+                WorkerType.EXTERNAL: WorkerSummary(
+                    registered=4, connected=3, idle=2, busy=1
+                ),
+                WorkerType.SIGNING: WorkerSummary(),
             },
             external_workers_arch={
                 "amd64": WorkerSummary(

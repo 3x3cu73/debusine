@@ -55,6 +55,9 @@ class QueueStatus(PydanticBase):
 
     tasks: dict[TaskTypes, TaskQueueSummary] = {}
 
+    # by worker type
+    workers: dict[WorkerType, WorkerSummary] = {}
+
     # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
     worker_tasks_arch: dict[str, TaskQueueSummary] = {}
@@ -69,6 +72,7 @@ class WorkerStatus:
         result = QueueStatus()
 
         result.tasks = cls._count_queued_tasks_by_type()
+        result.workers = cls._count_workers_by_type()
         result.external_workers_arch = (
             cls._count_external_workers_by_architecture()
         )
@@ -183,6 +187,25 @@ class WorkerStatus:
             # as aborted
             return None
         return task.host_architecture()
+
+    @staticmethod
+    def _count_workers_by_type() -> dict[WorkerType, WorkerSummary]:
+        """Return number of connected external workers by type."""
+        result: dict[WorkerType, WorkerSummary] = {
+            worker_type: WorkerSummary() for worker_type in WorkerType
+        }
+
+        for worker in Worker.objects.filter(token__enabled=True):
+            worker_type = WorkerType[worker.worker_type.upper()]
+            result[worker_type].registered += 1
+            if worker.connected():
+                result[worker_type].connected += 1
+                if worker.is_busy():
+                    result[worker_type].busy += 1
+                else:
+                    result[worker_type].idle += 1
+
+        return result
 
     @staticmethod
     def _count_external_workers_by_architecture() -> dict[str, WorkerSummary]:
