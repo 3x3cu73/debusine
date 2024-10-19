@@ -7,13 +7,15 @@
             <thead>
                 <tr>
                     <th rowspan=2>Architecture</th>
-                    <th colspan=2>Workers</th>
+                    <th colspan=4>Workers</th>
                     <th>Work Requests</th>
                 </tr>
                 <tr>
                     <!-- Workers -->
                     <th>Registered</th>
                     <th>Connected</th>
+                    <th>Busy</th>
+                    <th>Idle</th>
                     <!-- Work Requests -->
                     <th>Pending</th>
                 </tr>
@@ -26,6 +28,8 @@
                         </td>
                         <td>{{ status.external_workers_arch.registered }}</td>
                         <td>{{ status.external_workers_arch.connected }}</td>
+                        <td>{{ status.external_workers_arch.busy }}</td>
+                        <td>{{ status.external_workers_arch.idle }}</td>
                         <td>{{ status.worker_tasks_arch.pending }}</td>
                     </tr>
                 {% endfor %}

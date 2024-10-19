@@ -39,6 +39,8 @@ class WorkerSummary(PydanticBase):
 
     registered: int = 0
     connected: int = 0
+    idle: int = 0
+    busy: int = 0
 
 
 class TaskQueueSummary(PydanticBase):
@@ -163,5 +165,9 @@ class WorkerStatus:
                 result[arch].registered += 1
                 if worker.connected():
                     result[arch].connected += 1
+                    if worker.is_busy():
+                        result[arch].busy += 1
+                    else:
+                        result[arch].idle += 1
 
         return dict(result)

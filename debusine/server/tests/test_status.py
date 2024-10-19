@@ -184,6 +184,57 @@ class WorkerStatusTests(TestCase):
         self.assertExternalWorkersArch(status, "arch2", "connected", 1)
         self.assertExternalWorkersArch(status, "arch3", "connected", 0)
 
+    def test_count_busy_workers_running(self) -> None:
+        """Assigned RUNNING tasks count as a busy worker."""
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}
+        )
+        worker.mark_connected()
+
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "arch1"},
+            status=WorkRequest.Statuses.RUNNING,
+            worker=worker,
+        )
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertExternalWorkersArch(status, "arch1", "busy", 1)
+        # the arch2 slot is also busy:
+        self.assertExternalWorkersArch(status, "arch2", "busy", 1)
+
+    def test_count_busy_workers_pending(self) -> None:
+        """Assigned PENDING tasks count as a busy worker."""
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1", "arch2"]}
+        )
+        worker.mark_connected()
+
+        self.playground.create_work_request(
+            task_name="noop",
+            task_data={"host_architecture": "arch1"},
+            status=WorkRequest.Statuses.PENDING,
+            worker=worker,
+        )
+
+        status = WorkerStatus.get_architecture_status()
+        self.assertExternalWorkersArch(status, "arch1", "busy", 1)
+        # the arch2 slot is also busy:
+        self.assertExternalWorkersArch(status, "arch2", "busy", 1)
+
+    def test_count_idle_workers(self) -> None:
+        """Connected workers without assigned tasks are idle."""
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch1"]}
+        )
+        worker.mark_connected()
+        worker = self.playground.create_worker(
+            extra_dynamic_metadata={"system:architectures": ["arch2"]}
+        )
+        status = WorkerStatus.get_architecture_status()
+        self.assertExternalWorkersArch(status, "arch1", "idle", 1)
+        self.assertExternalWorkersArch(status, "arch2", "idle", 0)
+
     def test_external_workers_arch_populated_for_all_task_archs(self) -> None:
         """We populate external_workers_arch for all queued architectures."""
         self.playground.create_work_request(
@@ -255,13 +306,27 @@ class WorkerStatusTests(TestCase):
             }
         )
 
+        # Create a running task
+        self.playground.create_work_request(
+            task_name="sbuild",
+            task_data={"host_architecture": "arm64"},
+            status=WorkRequest.Statuses.RUNNING,
+            worker=worker_arm64_1,
+        )
+
         actual = WorkerStatus.get_architecture_status()
 
         expected = ArchitectureStatus(
             external_workers_arch={
-                "amd64": WorkerSummary(registered=1, connected=1),
-                "arm64": WorkerSummary(registered=3, connected=2),
-                "i386": WorkerSummary(registered=1, connected=1),
+                "amd64": WorkerSummary(
+                    registered=1, connected=1, idle=1, busy=0
+                ),
+                "arm64": WorkerSummary(
+                    registered=3, connected=2, idle=1, busy=1
+                ),
+                "i386": WorkerSummary(
+                    registered=1, connected=1, idle=1, busy=0
+                ),
             },
             worker_tasks_arch={
                 "amd64": TaskQueueSummary(pending=2),
