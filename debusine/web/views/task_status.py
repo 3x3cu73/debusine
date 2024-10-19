@@ -24,7 +24,7 @@ class TaskStatusView(TemplateView):
         """Return context_data with arch_status."""
         context = super().get_context_data(**kwargs)
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         arch_status: dict[str, dict[str, Any]] = {}
         # Re-organize status by architecture for table
         for arch, worker_summary in status.external_workers_arch.items():

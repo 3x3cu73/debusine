@@ -50,9 +50,12 @@ class TaskQueueSummary(PydanticBase):
     running: int = 0
 
 
-class ArchitectureStatus(PydanticBase):
+class QueueStatus(PydanticBase):
     """Worker queue lengths and pool sizes."""
 
+    tasks: dict[TaskTypes, TaskQueueSummary] = {}
+
+    # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
     worker_tasks_arch: dict[str, TaskQueueSummary] = {}
 
@@ -61,19 +64,20 @@ class WorkerStatus:
     """Calculate the size of queues and the worker pool."""
 
     @classmethod
-    def get_architecture_status(cls) -> ArchitectureStatus:
-        """Count number of work requests and workers per architecture."""
-        result = ArchitectureStatus()
+    def get_status(cls) -> QueueStatus:
+        """Count number of tasks and workers by type and architecture."""
+        result = QueueStatus()
 
+        result.tasks = cls._count_queued_tasks_by_type()
         result.external_workers_arch = (
-            cls._count_external_workers_per_architecture()
+            cls._count_external_workers_by_architecture()
         )
 
         # Add architectures with queued work requests
         for (
             arch,
             queued_work_requests,
-        ) in cls._count_queued_worker_work_requests_per_architecture().items():
+        ) in cls._count_queued_worker_work_requests_by_architecture().items():
             if arch not in result.external_workers_arch:
                 result.external_workers_arch[arch] = WorkerSummary()
             result.worker_tasks_arch[arch] = queued_work_requests
@@ -87,10 +91,33 @@ class WorkerStatus:
         return result
 
     @classmethod
-    def _count_queued_worker_work_requests_per_architecture(
+    def _count_queued_tasks_by_type(cls) -> dict[TaskTypes, TaskQueueSummary]:
+        """Return summary of queued tasks by task type."""
+        result: dict[TaskTypes, TaskQueueSummary] = {
+            task_type: TaskQueueSummary() for task_type in TaskTypes
+        }
+
+        for row in (
+            WorkRequest.objects.pending()
+            .values("task_type")
+            .annotate(count=Count("id"))
+        ):
+            result[row["task_type"]].pending = row["count"]
+
+        for row in (
+            WorkRequest.objects.running()
+            .values("task_type")
+            .annotate(count=Count("id"))
+        ):
+            result[row["task_type"]].running = row["count"]
+
+        return result
+
+    @classmethod
+    def _count_queued_worker_work_requests_by_architecture(
         cls,
     ) -> dict[str, TaskQueueSummary]:
-        """Return summary of queued WORKER work requests per architecture."""
+        """Return summary of queued WORKER work requests by architecture."""
         pending_work_requests = (
             WorkRequest.objects.pending()
             .filter(
@@ -109,7 +136,7 @@ class WorkerStatus:
         # Add architectures with pending work requests if their
         # "task_data" contains "host_architecture"
 
-        # TODO: count work requests per architecture using WorkRequest tags
+        # TODO: count work requests by architecture using WorkRequest tags
         # (when tags are implemented in Debusine) instead of using
         # task_data__host_architecture or instantiating Tasks and calling
         # host_architecture() method
@@ -158,9 +185,9 @@ class WorkerStatus:
         return task.host_architecture()
 
     @staticmethod
-    def _count_external_workers_per_architecture() -> dict[str, WorkerSummary]:
+    def _count_external_workers_by_architecture() -> dict[str, WorkerSummary]:
         """
-        Return number of connected external workers per architecture.
+        Return number of connected external workers by architecture.
 
         The same worker might be able to execute tasks for multiple
         architectures.

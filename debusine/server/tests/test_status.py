@@ -15,12 +15,12 @@ from django.test import override_settings
 
 from debusine.db.models import WorkRequest
 from debusine.server.status import (
-    ArchitectureStatus,
+    QueueStatus,
     TaskQueueSummary,
     WorkerStatus,
     WorkerSummary,
 )
-from debusine.tasks.models import WorkerType
+from debusine.tasks.models import TaskTypes, WorkerType
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
@@ -32,19 +32,44 @@ from debusine.test.django import TestCase
 class WorkerStatusTests(TestCase):
     """Tests for WorkerStatus."""
 
+    def assertTasks(
+        self, status: QueueStatus, task_type: TaskTypes, state: str, value: int
+    ) -> None:
+        """Assert tasks in status for task_type have state == value."""
+        type_tasks = status.tasks.get(task_type, TaskQueueSummary())
+        self.assertEqual(getattr(type_tasks, state), value)
+
     def assertExternalWorkersArch(
-        self, status: ArchitectureStatus, arch: str, state: str, value: int
+        self, status: QueueStatus, arch: str, state: str, value: int
     ) -> None:
         """Assert external_workers_arch for arch have state == value."""
         arch_status = status.external_workers_arch.get(arch, WorkerSummary())
         self.assertEqual(getattr(arch_status, state), value)
 
     def assertWorkerTasksArch(
-        self, status: ArchitectureStatus, arch: str, state: str, value: int
+        self, status: QueueStatus, arch: str, state: str, value: int
     ) -> None:
         """Assert worker_tasks_arch in status for arch have state == value."""
         arch_tasks = status.worker_tasks_arch.get(arch, TaskQueueSummary())
         self.assertEqual(getattr(arch_tasks, state), value)
+
+    def test_counts_tasks_by_type(self) -> None:
+        """Test that a tasks counts tasks by type."""
+        self.playground.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.PENDING,
+        )
+        self.playground.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.RUNNING,
+            task_type=TaskTypes.SIGNING,
+        )
+
+        status = WorkerStatus.get_status()
+        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "running", 0)
+        self.assertTasks(status, TaskTypes.SIGNING, "pending", 0)
+        self.assertTasks(status, TaskTypes.SIGNING, "running", 1)
 
     def test_worker_counts_against_all_archs(self) -> None:
         """Test that a worker counts against all architectures it supports."""
@@ -57,7 +82,7 @@ class WorkerStatusTests(TestCase):
         )
         worker.mark_connected()
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "amd64", "connected", 1)
         self.assertExternalWorkersArch(status, "i386", "connected", 1)
 
@@ -78,9 +103,11 @@ class WorkerStatusTests(TestCase):
             status=WorkRequest.Statuses.RUNNING,
         )
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertWorkerTasksArch(status, "amd64", "pending", 1)
         self.assertWorkerTasksArch(status, "amd64", "running", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "running", 1)
 
     def test_work_request_counts_host_architecture_method(self) -> None:
         """
@@ -106,9 +133,11 @@ class WorkerStatusTests(TestCase):
             status=WorkRequest.Statuses.RUNNING,
         )
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertWorkerTasksArch(status, expected_architecture, "pending", 1)
         self.assertWorkerTasksArch(status, expected_architecture, "running", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "running", 1)
 
     def test_work_request_ignores_non_architecture_constrained_task(
         self,
@@ -128,9 +157,15 @@ class WorkerStatusTests(TestCase):
             status=WorkRequest.Statuses.RUNNING,
         )
 
-        actual = WorkerStatus.get_architecture_status().worker_tasks_arch
+        status = WorkerStatus.get_status()
+
+        actual = status.worker_tasks_arch
         expected: dict[str, WorkerSummary] = {}
         self.assertEqual(actual, expected)
+
+        # But they count by type:
+        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "running", 1)
 
     def test_work_request_ignores_task_that_fails_to_configure(self) -> None:
         """
@@ -145,19 +180,27 @@ class WorkerStatusTests(TestCase):
             status=WorkRequest.Statuses.PENDING,
         )
 
-        actual = WorkerStatus.get_architecture_status().worker_tasks_arch
+        status = WorkerStatus.get_status()
+
+        actual = status.worker_tasks_arch
         expected: dict[str, WorkerSummary] = {}
         self.assertEqual(actual, expected)
 
-    def test_get_architecture_status_no_pending_work_requests(self) -> None:
+        # But they count by type:
+        self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
+        self.assertTasks(status, TaskTypes.WORKER, "running", 0)
+
+    def test_get_status_no_pending_work_requests(self) -> None:
         """
-        get_architecture_status: no pending work requests.
+        get_status: no pending work requests.
 
         Empty dictionary because no pending work requests and no workers.
         """
-        self.assertEqual(
-            WorkerStatus.get_architecture_status(), ArchitectureStatus()
-        )
+        status = WorkerStatus.get_status()
+        self.assertEqual(status.external_workers_arch, {})
+        self.assertEqual(status.worker_tasks_arch, {})
+        for task_type in TaskTypes:
+            self.assertEqual(status.tasks[task_type], TaskQueueSummary())
 
     def test_disabled_workers_ignored(self) -> None:
         """Workers are not counted if they are disabled."""
@@ -171,8 +214,7 @@ class WorkerStatusTests(TestCase):
         worker.token.disable()
 
         self.assertNotIn(
-            "arch3",
-            WorkerStatus.get_architecture_status().external_workers_arch,
+            "arch3", WorkerStatus.get_status().external_workers_arch
         )
 
     def test_count_registered_workers(self) -> None:
@@ -186,7 +228,7 @@ class WorkerStatusTests(TestCase):
             extra_dynamic_metadata={"system:architectures": ["arch3"]}
         )
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "registered", 1)
         self.assertExternalWorkersArch(status, "arch2", "registered", 1)
         self.assertExternalWorkersArch(status, "arch3", "registered", 1)
@@ -208,7 +250,7 @@ class WorkerStatusTests(TestCase):
             worker=worker,
         )
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
         # the arch2 slot is also busy:
         self.assertExternalWorkersArch(status, "arch2", "busy", 1)
@@ -227,7 +269,7 @@ class WorkerStatusTests(TestCase):
             worker=worker,
         )
 
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "busy", 1)
         # the arch2 slot is also busy:
         self.assertExternalWorkersArch(status, "arch2", "busy", 1)
@@ -241,7 +283,7 @@ class WorkerStatusTests(TestCase):
         worker = self.playground.create_worker(
             extra_dynamic_metadata={"system:architectures": ["arch2"]}
         )
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertExternalWorkersArch(status, "arch1", "idle", 1)
         self.assertExternalWorkersArch(status, "arch2", "idle", 0)
 
@@ -252,7 +294,7 @@ class WorkerStatusTests(TestCase):
             task_data={"host_architecture": "arch1"},
             status=WorkRequest.Statuses.PENDING,
         )
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertIn("arch1", status.external_workers_arch)
 
     def test_worker_tasks_populated_for_all_worker_archs(self) -> None:
@@ -260,7 +302,7 @@ class WorkerStatusTests(TestCase):
         self.playground.create_worker(
             extra_dynamic_metadata={"system:architectures": ["arch1"]}
         )
-        status = WorkerStatus.get_architecture_status()
+        status = WorkerStatus.get_status()
         self.assertIn("arch1", status.worker_tasks_arch)
 
     def test_full_example(self) -> None:
@@ -324,9 +366,17 @@ class WorkerStatusTests(TestCase):
             worker=worker_arm64_1,
         )
 
-        actual = WorkerStatus.get_architecture_status()
+        actual = WorkerStatus.get_status()
 
-        expected = ArchitectureStatus(
+        expected = QueueStatus(
+            tasks={
+                TaskTypes.WORKER: TaskQueueSummary(pending=1, running=1),
+                TaskTypes.SERVER: TaskQueueSummary(),
+                TaskTypes.INTERNAL: TaskQueueSummary(),
+                TaskTypes.WORKFLOW: TaskQueueSummary(),
+                TaskTypes.SIGNING: TaskQueueSummary(),
+                TaskTypes.WAIT: TaskQueueSummary(),
+            },
             external_workers_arch={
                 "amd64": WorkerSummary(
                     registered=1, connected=1, idle=1, busy=0
