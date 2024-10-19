@@ -156,8 +156,9 @@ class WorkspaceTests(TestCase):
             transaction.atomic(),
             self.assertRaisesRegex(
                 IntegrityError,
-                "duplicate key value violates unique constraint"
-                ' "db_workspace_unique_scope_name"',
+                # Only match constraint name to support non-english locales
+                # "duplicate key value violates unique constraint"
+                "db_workspace_unique_scope_name",
             ),
         ):
             Workspace.objects.create(name="test", scope=scope1, **kwargs)
