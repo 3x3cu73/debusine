@@ -13,6 +13,7 @@ from typing import Any
 from django.views.generic import TemplateView
 
 from debusine.server.status import WorkerStatus
+from debusine.tasks.models import WorkerType
 
 
 class TaskStatusView(TemplateView):
@@ -25,8 +26,18 @@ class TaskStatusView(TemplateView):
         context = super().get_context_data(**kwargs)
 
         status = WorkerStatus.get_status()
-        arch_status: dict[str, dict[str, Any]] = {}
+
+        # Re-oragnize status by worker type for table
+        worker_status: dict[WorkerType, dict[str, Any]] = {}
+        for worker_type, worker_summary in status.workers.items():
+            worker_status[worker_type] = {
+                "worker_tasks": status.worker_tasks[worker_type],
+                "workers": worker_summary,
+            }
+        context["worker_status"] = worker_status
+
         # Re-organize status by architecture for table
+        arch_status: dict[str, dict[str, Any]] = {}
         for arch, worker_summary in status.external_workers_arch.items():
             arch_status[arch] = {
                 "worker_tasks_arch": status.worker_tasks_arch[arch],

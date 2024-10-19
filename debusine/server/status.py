@@ -57,6 +57,7 @@ class QueueStatus(PydanticBase):
 
     # by worker type
     workers: dict[WorkerType, WorkerSummary] = {}
+    worker_tasks: dict[WorkerType, TaskQueueSummary] = {}
 
     # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
@@ -76,6 +77,7 @@ class WorkerStatus:
         result.external_workers_arch = (
             cls._count_external_workers_by_architecture()
         )
+        result.worker_tasks = cls._count_task_by_worker_type(result.tasks)
 
         # Add architectures with queued work requests
         for (
@@ -115,6 +117,28 @@ class WorkerStatus:
         ):
             result[row["task_type"]].running = row["count"]
 
+        return result
+
+    @staticmethod
+    def _count_task_by_worker_type(
+        tasks: dict[TaskTypes, TaskQueueSummary]
+    ) -> dict[WorkerType, TaskQueueSummary]:
+        """Re-count queued tasks by worker type."""
+        result: dict[WorkerType, TaskQueueSummary] = {
+            worker_type: TaskQueueSummary() for worker_type in WorkerType
+        }
+        for task_type, worker_type in (
+            (TaskTypes.WORKER, WorkerType.EXTERNAL),
+            (TaskTypes.SERVER, WorkerType.CELERY),
+            (TaskTypes.SIGNING, WorkerType.SIGNING),
+        ):
+            for field_name in TaskQueueSummary.__fields__.keys():
+                setattr(
+                    result[worker_type],
+                    field_name,
+                    getattr(result[worker_type], field_name)
+                    + getattr(tasks[task_type], field_name),
+                )
         return result
 
     @classmethod

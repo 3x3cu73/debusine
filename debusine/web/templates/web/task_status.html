@@ -2,8 +2,41 @@
 {% block title %}Task status{% endblock %}
 {% block content %}
     <h1>Task queue</h1>
+    <table class="table table-sm" id="task-queue">
+        <thead>
+            <tr>
+                <th rowspan=2>Type</th>
+                <th colspan=4>Workers</th>
+                <th colspan=2>Work Requests</th>
+            </tr>
+            <tr>
+                <!-- Workers -->
+                <th>Registered</th>
+                <th>Connected</th>
+                <th>Busy</th>
+                <th>Idle</th>
+                <!-- Work Requests -->
+                <th>Running</th>
+                <th>Pending</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for worker_type, status in worker_status.items|dictsort:0 %}
+                <tr id="worker_type-{{ worker_type.value }}">
+                    <td>{{ worker_type.name|title }}</td>
+                    <td>{{ status.workers.registered }}</td>
+                    <td>{{ status.workers.connected }}</td>
+                    <td>{{ status.workers.busy }}</td>
+                    <td>{{ status.workers.idle }}</td>
+                    <td>{{ status.worker_tasks.running }}</td>
+                    <td>{{ status.worker_tasks.pending }}</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
     {% if arch_status %}
-        <table class="table table-sm" id="build-queue">
+        <h2>External tasks by architecture</h2>
+        <table class="table table-sm" id="task-arch-queue">
             <thead>
                 <tr>
                     <th rowspan=2>Architecture</th>
@@ -23,7 +56,7 @@
             </thead>
             <tbody>
                 {% for arch, status in arch_status.items|dictsort:0 %}
-                    <tr>
+                    <tr id="arch-{{ arch }}">
                         <td>
                             <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
                         </td>

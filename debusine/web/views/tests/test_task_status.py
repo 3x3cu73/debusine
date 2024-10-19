@@ -63,10 +63,21 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         tree = self.assertHTMLValid(response)
 
-        table = tree.xpath("//table[@id='build-queue']")[0]
+        type_table = tree.xpath("//table[@id='task-queue']")[0]
+        row = type_table.tbody.xpath("tr[@id='worker_type-external']")[0]
+        # Columns: type, registered, connected, busy, idle, running, pending
+        self.assertHTMLContentsEquivalent(row.td[0], "<td>External</td>")
+        self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[5], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
+
+        arch_table = tree.xpath("//table[@id='task-arch-queue']")[0]
 
         # First row: architecture amd64, 1 connected worker, 1 work request
-        row = table.tbody.tr[0]
+        row = arch_table.tbody.xpath("tr[@id='arch-amd64']")[0]
         work_request_list_amd64 = (
             reverse("work_requests:list") + "?status=pending&amp;arch=amd64"
         )
@@ -82,7 +93,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
-        row = table.tbody.tr[1]
+        row = arch_table.tbody.xpath("tr[@id='arch-i386']")[0]
         work_request_list_i386 = (
             reverse("work_requests:list") + "?status=pending&amp;arch=i386"
         )
@@ -97,10 +108,16 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[6], "<td>0</td>")
 
         # Two rows for two architectures: amd64 and i386
-        self.assertEqual(len(table.tbody.tr), 2)
+        self.assertEqual(len(arch_table.tbody.tr), 2)
 
     def test_task_queue_sorted_in_template(self) -> None:
         """task_queue is sorted by architecture in the template."""
+        worker_status = {
+            WorkerType.EXTERNAL: {
+                "worker_tasks": TaskQueueSummary(),
+                "workers": WorkerSummary(),
+            },
+        }
         # Create an unsorted arch_status dictionary
         arch_status = {
             "i386": {
@@ -113,7 +130,9 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             },
         }
         template = get_template("web/task_status.html")
-        rendered_html = template.render({"arch_status": arch_status})
+        rendered_html = template.render(
+            {"arch_status": arch_status, "worker_status": worker_status}
+        )
 
         i386_index = rendered_html.find("i386")
         amd64_index = rendered_html.find("amd64")

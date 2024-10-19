@@ -50,6 +50,17 @@ class WorkerStatusTests(TestCase):
         type_status = status.workers.get(worker_type, WorkerSummary())
         self.assertEqual(getattr(type_status, state), value)
 
+    def assertWorkerTasks(
+        self,
+        status: QueueStatus,
+        worker_type: WorkerType,
+        state: str,
+        value: int,
+    ) -> None:
+        """Assert worker_tasks in status for worker_type have state == value."""
+        type_tasks = status.worker_tasks.get(worker_type, TaskQueueSummary())
+        self.assertEqual(getattr(type_tasks, state), value)
+
     def assertExternalWorkersArch(
         self, status: QueueStatus, arch: str, state: str, value: int
     ) -> None:
@@ -81,6 +92,14 @@ class WorkerStatusTests(TestCase):
         self.assertTasks(status, TaskTypes.WORKER, "running", 0)
         self.assertTasks(status, TaskTypes.SIGNING, "pending", 0)
         self.assertTasks(status, TaskTypes.SIGNING, "running", 1)
+        self.assertTasks(status, TaskTypes.INTERNAL, "pending", 0)
+        self.assertTasks(status, TaskTypes.INTERNAL, "running", 0)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 0)
+        self.assertWorkerTasks(status, WorkerType.SIGNING, "pending", 0)
+        self.assertWorkerTasks(status, WorkerType.SIGNING, "running", 1)
+        self.assertWorkerTasks(status, WorkerType.CELERY, "pending", 0)
+        self.assertWorkerTasks(status, WorkerType.CELERY, "running", 0)
 
     def test_worker_counts_against_all_archs(self) -> None:
         """Test that a worker counts against all architectures it supports."""
@@ -121,6 +140,8 @@ class WorkerStatusTests(TestCase):
         self.assertWorkerTasksArch(status, "amd64", "running", 1)
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
     def test_work_request_counts_host_architecture_method(self) -> None:
         """
@@ -151,6 +172,8 @@ class WorkerStatusTests(TestCase):
         self.assertWorkerTasksArch(status, expected_architecture, "running", 1)
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
     def test_work_request_ignores_non_architecture_constrained_task(
         self,
@@ -179,6 +202,8 @@ class WorkerStatusTests(TestCase):
         # But they count by type:
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
     def test_work_request_ignores_task_that_fails_to_configure(self) -> None:
         """
@@ -202,6 +227,8 @@ class WorkerStatusTests(TestCase):
         # But they count by type:
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 0)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
+        self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 0)
 
     def test_get_status_no_pending_work_requests(self) -> None:
         """
@@ -216,6 +243,9 @@ class WorkerStatusTests(TestCase):
             self.assertEqual(status.tasks[task_type], TaskQueueSummary())
         for worker_type in WorkerType:
             self.assertEqual(status.workers[worker_type], WorkerSummary())
+            self.assertEqual(
+                status.worker_tasks[worker_type], TaskQueueSummary()
+            )
 
     def test_disabled_workers_ignored(self) -> None:
         """Workers are not counted if they are disabled."""
@@ -436,6 +466,11 @@ class WorkerStatusTests(TestCase):
                     registered=4, connected=3, idle=2, busy=1
                 ),
                 WorkerType.SIGNING: WorkerSummary(),
+            },
+            worker_tasks={
+                WorkerType.CELERY: TaskQueueSummary(),
+                WorkerType.EXTERNAL: TaskQueueSummary(pending=1, running=1),
+                WorkerType.SIGNING: TaskQueueSummary(),
             },
             external_workers_arch={
                 "amd64": WorkerSummary(
