@@ -10,7 +10,9 @@
 """Common test-helper code involving django usage."""
 
 import asyncio
+import contextlib
 import unittest
+from collections.abc import Generator
 from datetime import timedelta
 from typing import (
     Any,
@@ -41,6 +43,7 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.permissions import ModelPredicate
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
@@ -49,6 +52,32 @@ from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
+
+
+@contextlib.contextmanager
+def override_permission(
+    what: str, pred: type[ModelPredicate[Any]], **kwargs: Any
+) -> Generator["ModelPredicate[Any]", None, None]:
+    """
+    Override a permission.
+
+    Example usage::
+
+        with override_permission(
+            "debusine.db.models.Workspace.can_display", AllowAll
+        ):
+            ...
+
+    Or also::
+
+        @override_permission(
+            "debusine.db.models.Workspace.can_display", AllowAll
+        )
+        def test_method(self) -> None:
+            ...
+    """
+    with pred.mock_patch(what, **kwargs) as p:
+        yield p
 
 
 @runtime_checkable

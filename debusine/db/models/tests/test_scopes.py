@@ -140,6 +140,17 @@ class ScopeTests(TestCase):
         group2.users.add(user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
+    def test_can_display(self) -> None:
+        """Test the can_display predicate."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+        self.assertQuerySetEqual(Scope.can_display(user=user), [scope])
+        self.assertEqual(
+            Scope.can_display.bulk_test([scope], user=user),
+            {scope: True},
+        )
+        self.assertTrue(Scope.can_display.test(scope, user=user))
+
 
 class ScopeRoleTests(TestCase):
     """Tests for the ScopeRole class."""
