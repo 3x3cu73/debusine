@@ -284,6 +284,9 @@ class SigningMode(StrEnum):
     # Return the original data with an attached signature.
     ATTACHED = "attached"
 
+    # Return a detached signature.
+    DETACHED = "detached"
+
     # Return the original data with an attached signature, encapsulated as
     # plain text.  This is only valid for OpenPGP.
     CLEAR = "clear"
