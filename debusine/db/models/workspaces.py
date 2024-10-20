@@ -11,16 +11,18 @@
 
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.conf import settings
 from django.db import models
-from django.db.models import UniqueConstraint
+from django.db.models import QuerySet, UniqueConstraint
 
+from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
@@ -52,8 +54,16 @@ def default_workspace() -> "Workspace":
     return Workspace.objects.get(name=DEFAULT_WORKSPACE_NAME)
 
 
+class WorkspaceRoles(models.TextChoices):
+    """Available roles for a Workspace."""
+
+    OWNER = "owner", "Owner"
+
+
 class Workspace(models.Model):
     """Workspace model."""
+
+    Roles: TypeAlias = WorkspaceRoles
 
     objects = WorkspaceManager()
 
@@ -89,6 +99,32 @@ class Workspace(models.Model):
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    def assign_role(
+        self, role: "WorkspaceRole.Roles", group: "Group"
+    ) -> "WorkspaceRole":
+        """Assign a role to a group."""
+        if group.scope != self.scope:
+            raise ValueError(f"group {group} is not in scope {self.scope}")
+        workspace_role, _ = WorkspaceRole.objects.get_or_create(
+            resource=self, group=group, role=role
+        )
+        return workspace_role
+
+    # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
+    def get_roles(
+        self, user: Union["User", "AnonymousUser"]
+    ) -> QuerySet["WorkspaceRole", "WorkspaceRoles"]:
+        """Get the roles of the user on this workspace."""
+        if not user.is_authenticated:
+            result = WorkspaceRole.objects.none().values_list("role", flat=True)
+        else:
+            result = (
+                self.roles.filter(group__users=user)
+                .values_list("role", flat=True)
+                .distinct()
+            )
+        return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
 
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """Return True if fileobj is in any store available for Workspace."""
@@ -223,3 +259,35 @@ class WorkspaceChain(models.Model):
     def __str__(self) -> str:
         """Return basic information of Workspace."""
         return f"{self.order}:{self.child.name}→{self.parent.name}"
+
+
+class WorkspaceRole(models.Model):
+    """Role assignments for workspaces."""
+
+    Roles: TypeAlias = WorkspaceRoles
+
+    resource = models.ForeignKey(
+        Workspace,
+        on_delete=models.PROTECT,
+        related_name="roles",
+    )
+
+    group = models.ForeignKey(
+        "Group",
+        on_delete=models.PROTECT,
+        related_name="workspace_roles",
+    )
+
+    role = models.CharField(max_length=16, choices=Roles.choices)
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["resource", "group", "role"],
+                name="%(app_label)s_%(class)s_unique_resource_group_role",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a description of the role assignment."""
+        return f"{self.group.name}─{self.role}⟶{self.resource}"

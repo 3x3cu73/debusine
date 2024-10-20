@@ -11,6 +11,7 @@
 from typing import ClassVar
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 
@@ -20,12 +21,13 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    Group,
     Scope,
     Workspace,
     default_workspace,
 )
 from debusine.db.models.auth import User
-from debusine.db.models.workspaces import WorkspaceChain
+from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
 from debusine.test.django import TestCase
 
 
@@ -371,3 +373,115 @@ class WorkspaceTests(TestCase):
         wstart.set_inheritance([wpriv, wpub])
         self.assertGetCollectionEqual(wstart, "test", cpub, user=None)
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=self.user)
+
+    def test_assign_role(self) -> None:
+        """Test assigning roles."""
+        group = Group.objects.create(
+            name="Group", scope=self.playground.default_scope
+        )
+        sr = self.a.assign_role(Workspace.Roles.OWNER, group)
+        self.assertEqual(sr.resource, self.a)
+        self.assertEqual(sr.group, group)
+        self.assertEqual(sr.role, Workspace.Roles.OWNER)
+
+        scope1 = Scope.objects.create(name="Scope1")
+        group1 = Group.objects.create(name="Group", scope=scope1)
+        with self.assertRaisesRegex(
+            ValueError, r"group Scope1:Group is not in scope debusine"
+        ):
+            self.a.assign_role(Workspace.Roles.OWNER, group1)
+
+    def test_get_roles_not_authenticated(self) -> None:
+        """Test Workspace.get_roles when not authenticated."""
+        user = AnonymousUser()
+        self.assertQuerySetEqual(self.a.get_roles(user), [])
+
+    def test_get_roles(self) -> None:
+        """Test Workspace.get_roles."""
+        group = Group.objects.create(
+            name="Group", scope=self.playground.default_scope
+        )
+        self.a.assign_role(Workspace.Roles.OWNER, group)
+
+        user = self.playground.get_default_user()
+        self.assertQuerySetEqual(self.a.get_roles(user), [])
+
+        group.users.add(user)
+        self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+    def test_get_roles_multiple_groups(self) -> None:
+        """Test Workspace.get_roles with the user in multiple groups."""
+        group1 = Group.objects.create(
+            name="Group1", scope=self.playground.default_scope
+        )
+        group2 = Group.objects.create(
+            name="Group2", scope=self.playground.default_scope
+        )
+        self.a.assign_role(Workspace.Roles.OWNER, group1)
+        self.a.assign_role(Workspace.Roles.OWNER, group2)
+
+        user = self.playground.get_default_user()
+        self.assertQuerySetEqual(self.a.get_roles(user), [])
+
+        group1.users.add(user)
+        self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+        group2.users.add(user)
+        self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+
+class WorkspaceRoleTests(TestCase):
+    """Tests for the WorkspaceRole class."""
+
+    workspace1: ClassVar[Workspace]
+    workspace2: ClassVar[Workspace]
+    group1: ClassVar[Group]
+    group2: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
+        cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
+        cls.group1 = Group.objects.create(
+            name="Group1", scope=cls.playground.default_scope
+        )
+        cls.group2 = Group.objects.create(
+            name="Group2", scope=cls.playground.default_scope
+        )
+
+    def test_str(self) -> None:
+        """Test stringification."""
+        sr = WorkspaceRole(
+            group=self.group1,
+            resource=self.workspace1,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+        self.assertEqual(str(sr), "Group1─owner⟶debusine/Workspace1")
+
+    def test_assign_multiple_groups(self) -> None:
+        """Multiple group can share a role on a workspace."""
+        WorkspaceRole.objects.create(
+            group=self.group1,
+            resource=self.workspace1,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+        WorkspaceRole.objects.create(
+            group=self.group2,
+            resource=self.workspace1,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+
+    def test_assign_multiple_scopes(self) -> None:
+        """A group can be given a role in different workspaces."""
+        WorkspaceRole.objects.create(
+            group=self.group1,
+            resource=self.workspace1,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+        WorkspaceRole.objects.create(
+            group=self.group1,
+            resource=self.workspace2,
+            role=WorkspaceRole.Roles.OWNER,
+        )
