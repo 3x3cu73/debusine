@@ -24,6 +24,7 @@ from typing import (
     TYPE_CHECKING,
     TypeAlias,
     assert_never,
+    overload,
 )
 
 from django.conf import settings
@@ -1698,62 +1699,102 @@ class TaskDatabase(TaskDatabaseInterface):
         """Construct a :py:class:`TaskDatabase`."""
         self.work_request = work_request
 
+    @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    def lookup_single_artifact(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
         """Look up a single artifact using :ref:`lookup-single`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
 
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ).artifact.id
-
-    def lookup_multiple_artifacts(
-        self,
-        lookup: LookupMultiple,
-        default_category: CollectionCategory | None = None,
-    ) -> list[int]:
-        """Look up multiple artifacts using :ref:`lookup-multiple`."""
-        # Import here to prevent circular imports
-        from debusine.server.collections.lookup import lookup_multiple
-
-        return [
-            result.artifact.id
-            for result in lookup_multiple(
+        return (
+            None
+            if lookup is None
+            else lookup_single(
                 lookup=lookup,
                 workspace=self.work_request.workspace,
                 user=self.work_request.created_by,
                 default_category=default_category,
                 workflow_root=self.work_request.get_workflow_root(),
                 expect_type=CollectionItem.Types.ARTIFACT,
-            )
-        ]
+            ).artifact.id
+        )
 
+    def lookup_multiple_artifacts(
+        self,
+        lookup: LookupMultiple | None,
+        default_category: CollectionCategory | None = None,
+    ) -> list[int]:
+        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_multiple
+
+        return (
+            []
+            if lookup is None
+            else [
+                result.artifact.id
+                for result in lookup_multiple(
+                    lookup=lookup,
+                    workspace=self.work_request.workspace,
+                    user=self.work_request.created_by,
+                    default_category=default_category,
+                    workflow_root=self.work_request.get_workflow_root(),
+                    expect_type=CollectionItem.Types.ARTIFACT,
+                )
+            ]
+        )
+
+    @overload
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    def lookup_single_collection(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
         """Look up a single collection using :ref:`lookup-single`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
 
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection.id
+        return (
+            None
+            if lookup is None
+            else lookup_single(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
+                default_category=default_category,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=CollectionItem.Types.COLLECTION,
+            ).collection.id
+        )
 
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
