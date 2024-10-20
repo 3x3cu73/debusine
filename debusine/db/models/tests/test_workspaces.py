@@ -242,12 +242,9 @@ class WorkspaceTests(TestCase):
 
     def test_str(self) -> None:
         """Test __str__ method."""
-        workspace = Workspace(name="test")
+        workspace = Workspace(name="test", scope=self.playground.default_scope)
 
-        self.assertEqual(
-            workspace.__str__(),
-            f"Id: {workspace.id} Name: {workspace.name}",
-        )
+        self.assertEqual(workspace.__str__(), "debusine/test")
 
     def test_workspacechain_str(self) -> None:
         """Test WorkspaceChain.__str__ method."""
