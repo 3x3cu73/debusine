@@ -262,4 +262,4 @@ class Group(models.Model):
 
     def __str__(self) -> str:
         """Return the scoped group name."""
-        return f"{self.scope.name}:{self.name}"
+        return f"{self.scope.name}/{self.name}"
