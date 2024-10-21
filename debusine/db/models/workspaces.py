@@ -186,7 +186,7 @@ class Workspace(models.Model):
 
     def __str__(self) -> str:
         """Return basic information of Workspace."""
-        return f"Id: {self.id} Name: {self.name}"
+        return f"{self.scope.name}/{self.name}"
 
 
 class WorkspaceChain(models.Model):
