@@ -14,3 +14,4 @@ Tasks for administrators
    enable-logins-with-gitlab
    enable-notifications
    set-up-apt-mirroring
+   configure-hsm
