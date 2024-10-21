@@ -293,7 +293,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         self.provides_artifact(
             wr,
             ArtifactCategory.UPLOAD,
-            f"build-{architecture}",
+            f"{self.data.prefix}build-{architecture}",
             data={"architecture": architecture},
         )
 
@@ -344,4 +344,4 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
         """Return the task label."""
         # TODO: copy the source package information in dynamic task data and
         # use them here if available
-        return "build a package"
+        return f"{self.data.prefix}build a package"

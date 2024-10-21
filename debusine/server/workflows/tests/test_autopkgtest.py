@@ -9,17 +9,11 @@
 
 """Unit tests for the autopkgtest workflow."""
 
-import re
 from collections.abc import Iterable
 from typing import Any
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-)
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import LookupResult
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
     Workflow,
@@ -63,26 +57,6 @@ class AutopkgtestWorkflowTests(TestCase):
             task_name="autopkgtest", task_data=task_data, parent=parent
         )
         return AutopkgtestWorkflow(wr)
-
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -193,109 +167,6 @@ class AutopkgtestWorkflowTests(TestCase):
                 context_artifacts_ids=[45],
             ),
         )
-
-    def test_lookup_result_architecture_promise_with_architecture(self) -> None:
-        """Workflow uses the architecture from a binary-artifact promise."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection,
-            "test",
-            category=BareDataCategory.PROMISE,
-            data={"architecture": "amd64"},
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "amd64")
-
-    def test_lookup_result_architecture_other_promise(self) -> None:
-        """Workflow rejects promises with no architecture."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection, "test", category=BareDataCategory.PROMISE
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-        w = self.create_autopkgtest_workflow()
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
-
-    def test_lookup_result_binary_packages_artifact(self) -> None:
-        """Workflow uses the architecture from a binary-packages artifact."""
-        artifact = self.create_binary_packages(
-            "hello", "1.0-1", "1.0-1", "i386"
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "i386")
-
-    def test_lookup_result_upload_artifact(self) -> None:
-        """Workflow uses the architecture from an upload artifact."""
-        artifact = self.create_binary_upload("s390x", ["hello_1.0-1_s390x.deb"])
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "s390x")
-
-    def test_lookup_result_other_artifacts(self) -> None:
-        """Workflow rejects lookup results for other artifact categories."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": "hello",
-                "version": "1.0-1",
-                "type": "dpkg",
-                "dsc_fields": {"Architecture": "any"},
-            },
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
-
-    def test_lookup_result_collection(self) -> None:
-        """Workflow rejects lookup results for collections."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        w = self.create_autopkgtest_workflow()
-        result = LookupResult(
-            result_type=CollectionItem.Types.COLLECTION, collection=collection
-        )
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
 
     def test_architectures(self) -> None:
         """Workflow uses architectures from binary_artifacts."""

@@ -11,30 +11,16 @@
 
 from functools import cached_property
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    DebianBinaryPackages,
-    DebianUpload,
-)
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest
-from debusine.server.collections.lookup import (
-    LookupResult,
-    lookup_multiple,
-    reconstruct_lookup,
-)
+from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     AutopkgtestWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import (
-    AutopkgtestData,
-    AutopkgtestInput,
-    BackendType,
-    LookupMultiple,
-    LookupSingle,
-)
+from debusine.tasks.models import AutopkgtestData, AutopkgtestInput, BackendType
 from debusine.tasks.server import TaskDatabaseInterface
 
 
@@ -71,33 +57,6 @@ class AutopkgtestWorkflow(
             ),
         )
 
-    def lookup_result_architecture(self, result: LookupResult) -> str:
-        """Get architecture from result of looking up a binary artifact."""
-        # This workflow is normally used with lookups in the internal
-        # collection that may result in promises or real artifacts, and in
-        # those cases there should be an "architecture" per-item data field.
-        # However, it may be convenient to use it with other kinds of
-        # lookups, so do our best to figure out what the user meant in those
-        # cases.
-        if result.collection_item is not None:
-            architecture = result.collection_item.data.get("architecture")
-            if isinstance(architecture, str):
-                return architecture
-        elif result.artifact is not None:
-            artifact_data = result.artifact.create_data()
-            match artifact_data:
-                case DebianBinaryPackages():
-                    return artifact_data.architecture
-                case DebianUpload():
-                    architecture = artifact_data.changes_fields.get(
-                        "Architecture"
-                    )
-                    assert isinstance(architecture, str)
-                    return architecture
-        raise WorkflowValidationError(
-            f"Cannot determine architecture for lookup result: {result}"
-        )
-
     @cached_property
     def architectures(self) -> set[str]:
         """Concrete architectures to run tests on."""
@@ -112,10 +71,13 @@ class AutopkgtestWorkflow(
             workflow_root=workflow_root,
         )
 
-        architectures = {
-            self.lookup_result_architecture(result)
-            for result in binary_artifacts_results
-        }
+        try:
+            architectures = {
+                self.lookup_result_architecture(result)
+                for result in binary_artifacts_results
+            }
+        except ValueError as e:
+            raise WorkflowValidationError(str(e)) from e
 
         # If the input only contains architecture-independent binary
         # packages, then run tests on amd64 (hardcoded for now).  If it
@@ -136,40 +98,15 @@ class AutopkgtestWorkflow(
         # binary_artifacts is validated by accessing self.architectures.
         self.architectures
 
-    def _filter_artifact_lookup(
-        self, lookup: LookupMultiple, architecture: str
-    ) -> LookupMultiple:
-        """
-        Filter an artifact lookup by architecture.
-
-        Results that do not have an `architecture` field in their per-item
-        data are assumed to be relevant to all architectures.
-        """
-        results = lookup_multiple(
-            lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-        )
-        relevant: list[LookupSingle] = []
-        for result in results:
-            item = result.collection_item
-            if item is None or item.data.get("architecture", architecture) in {
-                architecture,
-                "all",
-            }:
-                relevant.append(reconstruct_lookup(result))
-        return LookupMultiple.parse_obj(sorted(relevant))
-
     def _populate_single(self, architecture: str) -> None:
         """Create an autopkgtest work request for a single architecture."""
         assert self.work_request is not None
 
-        filtered_binary_artifacts = self._filter_artifact_lookup(
-            self.data.binary_artifacts, architecture
+        filtered_binary_artifacts = self.filter_artifact_lookup(
+            self.data.binary_artifacts, (architecture, "all")
         )
-        filtered_context_artifacts = self._filter_artifact_lookup(
-            self.data.context_artifacts, architecture
+        filtered_context_artifacts = self.filter_artifact_lookup(
+            self.data.context_artifacts, (architecture, "all")
         )
         task_data = AutopkgtestData(
             input=AutopkgtestInput(
