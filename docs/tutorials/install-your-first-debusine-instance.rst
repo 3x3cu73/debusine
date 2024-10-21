@@ -72,15 +72,15 @@ command:
    Starting debusine
 
 From there, you can execute any command within the virtual machine
-with ``incus execute debusine -- $COMMAND`` (replacing ``$COMMAND`` with
-the command of your choice). You can thus easily start a shell inside the
+with ``incus exec debusine -- $COMMAND`` (replacing ``$COMMAND`` with
+the command of your choice). You can also easily start a shell inside the
 virtual machine:
 
 .. code-block:: console
 
-   $ incus exec debusine -- bash
+   $ incus shell debusine
    root@debusine:~# cat /etc/debian_version
-   12.4
+   12.7
 
 .. warning::
 
@@ -106,13 +106,12 @@ plain unqualified hostname (``debusine``):
 Install the packages
 --------------------
 
-First you want to configure APT with debusine's upstream package
-repository:
+First you want to configure APT with the bookworm-backports repository:
 
 .. code-block:: console
 
-   root@debusine:~# cat >/etc/apt/sources.list.d/debusine.list <<END
-   deb [trusted=yes] https://deb.freexian.com/packages/debusine/ ./
+   root@debusine:~# cat >/etc/apt/sources.list.d/bookworm-backports.list <<END
+   deb http://deb.debian.org/debian bookworm-backports main
    END
    root@debusine:~# apt update
    […]
