@@ -11,7 +11,7 @@
 
 from datetime import datetime
 from functools import cached_property
-from typing import Any, Optional, TYPE_CHECKING, TypeAlias
+from typing import Any, ClassVar, Optional, TYPE_CHECKING, TypeAlias
 
 import jsonpath_rw
 from django.conf import settings
@@ -455,7 +455,9 @@ class CollectionItemMatchConstraint(models.Model):
     :py:attr:`value`.
     """
 
-    objects = models.Manager["CollectionItemMatchConstraint"]()
+    objects: ClassVar[models.Manager["CollectionItemMatchConstraint"]] = (
+        models.Manager["CollectionItemMatchConstraint"]()
+    )
 
     collection = models.ForeignKey(
         Collection,

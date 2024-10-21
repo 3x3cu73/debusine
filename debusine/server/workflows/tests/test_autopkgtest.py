@@ -493,10 +493,15 @@ class AutopkgtestWorkflowTests(TestCase):
                 )
                 self.assertQuerySetEqual(
                     child.dependencies.all(),
-                    WorkRequest.objects.filter(
-                        task_type=TaskTypes.WORKER,
-                        task_name="sbuild",
-                        task_data__host_architecture__in={architecture, "all"},
+                    list(
+                        WorkRequest.objects.filter(
+                            task_type=TaskTypes.WORKER,
+                            task_name="sbuild",
+                            task_data__host_architecture__in={
+                                architecture,
+                                "all",
+                            },
+                        )
                     ),
                 )
                 self.assertEqual(

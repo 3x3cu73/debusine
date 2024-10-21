@@ -10,7 +10,7 @@
 """Database models for the Debusine signing service."""
 
 from pathlib import Path
-from typing import BinaryIO, TYPE_CHECKING, TypeAlias
+from typing import BinaryIO, ClassVar, TYPE_CHECKING, TypeAlias
 
 from django.conf import settings
 from django.db import models
@@ -41,7 +41,7 @@ class _KeyPurpose(models.TextChoices):
 class AuditLog(models.Model):
     """An audit log entry."""
 
-    objects = models.Manager["AuditLog"]()
+    objects: ClassVar[models.Manager["AuditLog"]] = models.Manager["AuditLog"]()
 
     class Event(models.TextChoices):
         GENERATE = "generate", "Generate"

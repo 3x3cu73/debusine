@@ -15,7 +15,7 @@ from datetime import datetime
 from django import template
 from django.conf import settings
 from django.db.models import Model
-from django.template import Node, TemplateSyntaxError
+from django.template import Context, Node, TemplateSyntaxError
 from django.utils.html import format_html
 
 from debusine.server.scopes import urlconf_scope
@@ -64,7 +64,7 @@ class WithScopeNode(Node):
         self.value = value
         self.nodelist = nodelist
 
-    def render(self, context):
+    def render(self, context: Context) -> str:
         """Render the template node."""
         from debusine.db.context import context as appcontext
         from debusine.db.models import Scope

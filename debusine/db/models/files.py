@@ -11,7 +11,7 @@
 
 import hashlib
 import os
-from collections.abc import MutableMapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
@@ -39,7 +39,7 @@ class FileManager(models.Manager["File"]):
 
     def get_or_create(
         self,
-        defaults: MutableMapping[str, Any] | None = None,
+        defaults: Mapping[str, Any] | None = None,
         hash_digest: bytes | None = None,
         **kwargs: Any,
     ) -> "tuple[File, bool]":
