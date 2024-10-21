@@ -30,6 +30,7 @@ from django.http.response import HttpResponseBase
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -89,6 +90,12 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     This is the common base class for TestCase and TransactionTestCase, for
     tests that do depend on Django code.
     """
+
+    def setUp(self):
+        """Ensure test methods do not change the global scope."""
+        super().setUp()
+        self.enterContext(context.local())
+        context.reset()
 
     def assertResponse400(
         self, response: "_MonkeyPatchedWSGIResponse", error: str
