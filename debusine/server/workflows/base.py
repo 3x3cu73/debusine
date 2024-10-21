@@ -14,9 +14,16 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
+from collections.abc import Sequence
 from typing import Any, TypeVar, TypedDict, cast
 
-from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianUpload,
+)
 from debusine.db.models import (
     CollectionItem,
     TaskDatabase,
@@ -25,9 +32,17 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.work_requests import InternalTaskError
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.collections.lookup import (
+    LookupResult,
+    lookup_multiple,
+    lookup_single,
+    reconstruct_lookup,
+)
 from debusine.server.tasks.base import BaseServerTask
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    WorkRequestWorkflowData,
+)
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
@@ -57,6 +72,10 @@ class WorkflowRunError(Exception):
         """Construct the exception."""
         self.work_request = work_request
         self.message = message
+
+
+class ArtifactHasNoArchitecture(Exception):
+    """Raised if it's not possible to determine the artifact's architecture."""
 
 
 class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
@@ -283,6 +302,93 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                     id=collection_item.data["promise_work_request_id"]
                 )
                 work_request.add_dependency(work_request_dependency)
+
+    def work_request_ensure_child(
+        self,
+        task_name: str,
+        task_data: dict[str, Any],
+        workflow_data: WorkRequestWorkflowData,
+        task_type: TaskTypes = TaskTypes.WORKER,
+    ) -> WorkRequest:
+        """
+        Create the child if one does not already exist.
+
+        :return: new WorkRequest or existing work request.
+        """
+        try:
+            return self.work_request.children.get(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data_json=(
+                    workflow_data.dict(exclude_unset=True)
+                    if workflow_data
+                    else {}
+                ),
+                task_type=task_type,
+            )
+        except WorkRequest.DoesNotExist:
+            return self.work_request.create_child(
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data=workflow_data,
+                task_type=task_type,
+            )
+
+    @staticmethod
+    def lookup_result_architecture(result: LookupResult) -> str:
+        """Get architecture from result of looking up an artifact."""
+        if result.collection_item is not None:
+            architecture = result.collection_item.data.get("architecture")
+            if isinstance(architecture, str):
+                return architecture
+        elif result.artifact is not None:
+            artifact_data = result.artifact.create_data()
+            match artifact_data:
+                case DebianBinaryPackages():
+                    architecture = artifact_data.architecture
+                case DebianBinaryPackage():
+                    architecture = artifact_data.deb_fields.get("Architecture")
+                case DebianUpload():
+                    architecture = artifact_data.changes_fields.get(
+                        "Architecture"
+                    )
+                case _:
+                    raise ArtifactHasNoArchitecture(f"{type(artifact_data)}")
+
+            assert isinstance(architecture, str)
+            return architecture
+
+        else:
+            raise ValueError(
+                "Unexpected result: must have collection_item or artifact"
+            )
+
+        raise ValueError(
+            f"Cannot determine architecture for lookup result: {result}"
+        )
+
+    def filter_artifact_lookup(
+        self, lookup: LookupMultiple, architectures: Sequence[str]
+    ) -> LookupMultiple:
+        """
+        Filter an artifact lookup by architecture.
+
+        Results that do not have an `architecture` field in their per-item
+        data are assumed to be relevant to all architectures.
+        """
+        results = lookup_multiple(
+            lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+        )
+        relevant: list[LookupSingle] = []
+        for result in results:
+            arch_in_lookup = self.lookup_result_architecture(result)
+            if arch_in_lookup in architectures:
+                relevant.append(reconstruct_lookup(result))
+
+        return LookupMultiple.parse_obj(sorted(relevant))
 
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""

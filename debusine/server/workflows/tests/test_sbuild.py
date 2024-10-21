@@ -251,6 +251,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         wr = WorkRequest.objects.create_workflow(
             template=template,
             data={
+                "prefix": "signed-source/",
                 "input": {
                     "source_artifact": source.pk,
                 },
@@ -317,7 +318,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 parent_collection=wr.internal_collection,
                 child_type=CollectionItem.Types.BARE,
                 category=BareDataCategory.PROMISE,
-                name=f"build-{expected_arch}",
+                name=f"signed-source/build-{expected_arch}",
             )
             self.assertEqual(
                 promise.data,
@@ -337,7 +338,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                             "category": ArtifactCategory.UPLOAD
                         },
                         "collection": "internal@collections",
-                        "name_template": f"build-{expected_arch}",
+                        "name_template": f"signed-source/build-{expected_arch}",
                         "variables": {"architecture": expected_arch},
                     },
                 ],
@@ -789,6 +790,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         """Test get_label."""
         wr = WorkRequest(
             task_data={
+                "prefix": "signed-source/",
                 "input": {
                     "source_artifact": 42,
                 },
@@ -798,4 +800,4 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
-        self.assertEqual(w.get_label(), "build a package")
+        self.assertEqual(w.get_label(), "signed-source/build a package")

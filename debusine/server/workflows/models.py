@@ -13,6 +13,8 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from debusine.artifacts.models import KeyPurpose
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -102,6 +104,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
 
+    prefix: str = ""
     input: SbuildInput
     target_distribution: str
     # If AUTO is used, default to BackendType.UNSHARE
@@ -185,6 +188,34 @@ class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
 
     source_artifact_id: int | None
     binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
+class MakeSignedSourceWorkflowData(BaseWorkflowData):
+    """`make_signed_source` workflow data."""
+
+    prefix: str = ""
+
+    binary_artifacts: LookupMultiple
+    signing_template_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str]
+    purpose: KeyPurpose
+    key: LookupSingle
+    sbuild_backend: BackendType = BackendType.AUTO
+
+    # sbuild_build_logs_collection lookup default category
+    # debian:package-build-logs
+    sbuild_build_logs_collection: LookupSingle | None = None
+
+
+class MakeSignedSourceWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `make_signed_source` workflow."""
+
+    binary_artifacts_ids: list[int]
+    signing_template_artifacts_ids: list[int]
+    sbuild_build_logs_collection_id: int | None = None
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):

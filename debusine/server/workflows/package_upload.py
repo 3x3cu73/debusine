@@ -8,8 +8,6 @@
 # contained in the LICENSE file.
 
 """Package upload workflow."""
-from typing import Any
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -166,7 +164,7 @@ class PackageUploadWorkflow(
 
         :returns: Lookup of the signed artifact in the collection
         """
-        wr = self.work_request_create_child_if_needed(
+        wr = self.work_request_ensure_child(
             task_name="makesourcepackageupload",
             task_data=MakeSourcePackageUploadData(
                 input=MakeSourcePackageUploadInput(source_artifact=lookup),
@@ -204,7 +202,7 @@ class PackageUploadWorkflow(
         :returns: lookup of the signed artifact
         """
         if key is not None:
-            signer = self.work_request_create_child_if_needed(
+            signer = self.work_request_ensure_child(
                 task_name="debsign",
                 task_data=DebsignData(unsigned=unsigned_artifact, key=key).dict(
                     exclude_unset=True
@@ -217,7 +215,7 @@ class PackageUploadWorkflow(
             self.requires_artifact(signer, unsigned_artifact)
 
         else:
-            signer = self.work_request_create_child_if_needed(
+            signer = self.work_request_ensure_child(
                 task_name="externaldebsign",
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact).dict(
                     exclude_unset=True
@@ -254,7 +252,7 @@ class PackageUploadWorkflow(
         -Create a single work request of type MergeUpload
         """
         if self.data.merge_uploads:
-            wr = self.work_request_create_child_if_needed(
+            wr = self.work_request_ensure_child(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
                     environment=(
@@ -294,7 +292,7 @@ class PackageUploadWorkflow(
                     identifier, upload, key=self.data.key
                 )
 
-            uploader = self.work_request_create_child_if_needed(
+            uploader = self.work_request_ensure_child(
                 task_name="packageupload",
                 task_data=PackageUploadData(
                     input=PackageUploadInput(upload=upload),
@@ -310,39 +308,6 @@ class PackageUploadWorkflow(
             )
 
             self.requires_artifact(uploader, upload)
-
-    def work_request_create_child_if_needed(
-        self,
-        task_name: str,
-        task_data: dict[str, Any],
-        workflow_data: WorkRequestWorkflowData,
-        task_type: TaskTypes = TaskTypes.WORKER,
-    ) -> WorkRequest:
-        """
-        Create the child if one does not already exist.
-
-        :return: new WorkRequest or existing work request.
-        """
-        try:
-            # If there is more than one children that matches filter:
-            # raise MultipleObjectsReturned
-            return self.work_request.children.get(
-                task_name=task_name,
-                task_data=task_data,
-                workflow_data_json=(
-                    workflow_data.dict(exclude_unset=True)
-                    if workflow_data
-                    else {}
-                ),
-                task_type=task_type,
-            )
-        except WorkRequest.DoesNotExist:
-            return self.work_request.create_child(
-                task_name=task_name,
-                task_data=task_data,
-                workflow_data=workflow_data,
-                task_type=task_type,
-            )
 
     def get_label(self) -> str:
         """Return the task label."""

@@ -23,11 +23,7 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import (
-    PackageUploadWorkflowDynamicData,
-    WorkRequestWorkflowData,
-)
-from debusine.signing.tasks.models import DebsignData
+from debusine.server.workflows.models import PackageUploadWorkflowDynamicData
 from debusine.tasks.models import LookupMultiple, TaskTypes
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
@@ -589,49 +585,6 @@ class PackageUploadWorkflowTests(TestCase):
         PackageUploadWorkflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
-
-    def test_work_request_create_child_if_needed(self):
-        """Test work_request_create_child_if_needed."""
-        source = self.create_source_package()
-
-        w = self.create_package_upload_workflow(
-            extra_task_data={
-                "source_artifact": source.id,
-            }
-        )
-
-        self.assertEqual(w.work_request.children.count(), 0)
-
-        wr_created = w.work_request_create_child_if_needed(
-            task_name="debsign",
-            task_data=DebsignData(unsigned=source.id, key="test").dict(
-                exclude_unset=True
-            ),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
-        )
-
-        # One work_request got created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        wr_returned = w.work_request_create_child_if_needed(
-            task_name="debsign",
-            task_data=DebsignData(unsigned=source.id, key="test").dict(
-                exclude_unset=True
-            ),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
-        )
-
-        # No new work request created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        # Returned the same as had been created
-        self.assertEqual(wr_created, wr_returned)
 
     def test_get_label(self):
         """Test get_label()."""
