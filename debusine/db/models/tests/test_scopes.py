@@ -10,6 +10,7 @@
 """Unit tests for the scopes models."""
 from typing import ClassVar
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
@@ -88,7 +89,7 @@ class ScopeTests(TestCase):
             {'name': ["'_foo' is not a valid scope name"]},
         )
 
-    def test_assign_role(self):
+    def test_assign_role(self) -> None:
         """Test assigning roles."""
         scope = Scope.objects.create(name="Scope")
         group = Group.objects.create(name="Group", scope=scope)
@@ -103,6 +104,41 @@ class ScopeTests(TestCase):
             ValueError, r"group Scope1:Group is not in scope Scope"
         ):
             scope.assign_role(ScopeRole.Roles.OWNER, group1)
+
+    def test_get_roles_not_authenticated(self) -> None:
+        """Test Scope.get_roles when not authenticated."""
+        scope = Scope.objects.create(name="Scope")
+        user = AnonymousUser()
+        self.assertQuerySetEqual(scope.get_roles(user), [])
+
+    def test_get_roles(self) -> None:
+        """Test Scope.get_roles."""
+        scope = Scope.objects.create(name="Scope")
+        group = Group.objects.create(name="Group", scope=scope)
+        scope.assign_role(ScopeRole.Roles.OWNER, group)
+
+        user = self.playground.get_default_user()
+        self.assertQuerySetEqual(scope.get_roles(user), [])
+
+        group.users.add(user)
+        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
+
+    def test_get_roles_multiple_groups(self) -> None:
+        """Test Scope.get_roles."""
+        scope = Scope.objects.create(name="Scope")
+        group1 = Group.objects.create(name="Group1", scope=scope)
+        group2 = Group.objects.create(name="Group2", scope=scope)
+        scope.assign_role(ScopeRole.Roles.OWNER, group1)
+        scope.assign_role(ScopeRole.Roles.OWNER, group2)
+
+        user = self.playground.get_default_user()
+        self.assertQuerySetEqual(scope.get_roles(user), [])
+
+        group1.users.add(user)
+        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
+
+        group2.users.add(user)
+        self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
 
 class ScopeRoleTests(TestCase):
