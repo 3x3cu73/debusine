@@ -67,7 +67,8 @@ command:
 
 .. code-block:: console
 
-   $ incus launch images:debian/bookworm/cloud debusine --vm --device root,size=50GiB
+   $ incus launch images:debian/bookworm/cloud debusine --vm \
+       -c limits.memory=2GiB --device root,size=50GiB
    Creating debusine
    Starting debusine
 
@@ -118,23 +119,27 @@ First you want to configure APT with the bookworm-backports repository:
 
 Then you install a bunch of packages:
 
-* the two packages for the debusine server and the worker
+* the three packages for the debusine server, the worker, and the signing
+  worker
 * some Debian tools that are required for the worker to be able to perform
   some useful tasks
 * the postgresql database server
 * the redis database server
 * the nginx webserver
 
+This will prompt for database configuration for ``debusine-signing`` and
+``debusine-server``; you can press Enter at each prompt to accept the
+defaults.
+
 .. code-block:: console
 
-   root@debusine:~# apt install debusine-server debusine-worker \
+   root@debusine:~# apt install \
+    debusine-server debusine-worker debusine-signing \
     postgresql redis nginx \
-    sbuild uidmap autopkgtest lintian piuparts mmdebstrap qemu-system
+    sbuild uidmap autopkgtest lintian piuparts mmdebstrap qemu-system \
+    sbsigntool
    […]
-   0 upgraded, 673 newly installed, 0 to remove and 0 not upgraded.
-   Need to get 470 MB of archives.
-   After this operation, 2232 MB of additional disk space will be used.
-   Do you want to continue? [Y/n]
+   root@debusine:~# apt install --no-install-recommends devscripts
    […]
 
 .. note::
@@ -173,9 +178,9 @@ The default configuration of the debusine server assumes that you will
 access it through the fully qualified name obtained with ``hostname -f``
 in the virtual machine.
 
-On your machine, you can lookup the IPv4 address assigned to your virtual
-machine and then associate it with the same hostname by creating an entry
-in ``/etc/hosts`` and open your web browser on the corresponding URL:
+On your machine, you can look up the IPv4 address assigned to your virtual
+machine, associate it with the same hostname by creating an entry in
+``/etc/hosts``, and open your web browser on the corresponding URL:
 
 .. code-block:: console
 
@@ -184,6 +189,19 @@ in ``/etc/hosts`` and open your web browser on the corresponding URL:
    $ echo "$IPV4 $DEBUSINE_HOSTNAME" | sudo tee -a /etc/hosts
    10.178.127.31 debusine.internal
    $ xdg-open http://$DEBUSINE_HOSTNAME/
+
+If you want to be able to connect to debusine over HTTPS (optional), extract
+the virtual machine's self-signed certificate and add it to your machine's
+certificate collection.  You can then open your web browser on the
+corresponding HTTPS URL, although you'll have to accept a security warning
+about the self-signed certificate:
+
+.. code-block:: console
+
+   $ incus exec debusine -- cat /etc/ssl/certs/ssl-cert-snakeoil.pem | \
+       sudo tee "/usr/local/share/ca-certificates/$DEBUSINE_HOSTNAME.crt" >/dev/null
+   $ sudo update-ca-certificates
+   $ xdg-open https://$DEBUSINE_HOSTNAME/
 
 The debusine server is running:
 
@@ -227,12 +245,14 @@ Finally, you approve the worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin list_workers
-   Name               Registered                        Connected    Token hash                                                        Enabled
-   -----------------  --------------------------------  -----------  ----------------------------------------------------------------  ---------
-   debusine-internal  2024-01-24T15:40:44.703488+00:00  -            6a37e2b73500ff1ac0dfad0c4ea462a72f19b69abe1338da188773aa83351b80  False
+   Name               Type      Registered                        Connected                         Token hash                                                        Enabled
+   -----------------  --------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
+   celery             celery    2024-10-21T16:35:51.794049+00:00  2024-10-21T16:35:57.421756+00:00  -                                                                 True
+   debusine-internal  external  2024-10-21T16:38:35.055060+00:00  -                                 f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad  False
 
-   Number of workers: 1
-   root@debusine:~# sudo -u debusine-server debusine-admin manage_worker enable debusine-internal
+   Number of workers: 2
+   root@debusine:~# sudo -u debusine-server \
+        debusine-admin manage_worker enable debusine-internal
 
 The recommended worker backend for debusine is Incus. To use this,
 install Incus on your debusine worker. For more details, see
@@ -243,6 +263,41 @@ install Incus on your debusine worker. For more details, see
    root@debusine:~# apt install incus
    root@debusine:~# /usr/share/doc/debusine-worker/examples/configure-worker-incus.sh
 
-The worker is now ready to process work requests. You can start to
-experiment with debusine's features. For this, you can follow the
-tutorial :ref:`tutorial-getting-started`.
+The worker is now ready to process work requests.
+
+Configure the signing worker
+----------------------------
+
+There is a separate signing worker that needs to be configured in a similar
+way to the ordinary (external) worker:
+
+.. code-block:: console
+
+   root@debusine:~# cp /usr/share/doc/debusine-signing/examples/config.ini \
+        /etc/debusine/signing/
+   root@debusine:~# sed -i -e "s/localhost/debusine.internal/" \
+        /etc/debusine/signing/config.ini
+   root@debusine:~# sudo -u debusine-signing \
+        debusine-signing generate_service_key /etc/debusine/signing/0.key
+   root@debusine:~# systemctl restart debusine-signing
+
+Approve the signing worker on the server side:
+
+.. code-block:: console
+
+   root@debusine:~# sudo -u debusine-server debusine-admin list_workers
+   Name                 Type      Registered                        Connected                         Token hash                                                        Enabled
+   -------------------  --------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
+   celery               celery    2024-10-21T16:35:51.794049+00:00  2024-10-21T16:35:57.421756+00:00  -                                                                 True
+   debusine-internal    external  2024-10-21T16:38:35.055060+00:00  2024-10-21T16:39:31.317862+00:00  f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad  True
+   debusine-internal-2  signing   2024-10-21T16:39:57.351233+00:00  -                                 568cd68b5834da9bf223c7760226ff739caf2a461dbff2b524c35da26db2f280  False
+
+   Number of workers: 3
+   root@debusine:~# sudo -u debusine-server \
+        debusine-admin manage_worker --worker-type signing enable debusine-internal-2
+
+Next steps
+----------
+
+You can start to experiment with debusine's features. For this, you can
+follow the tutorial :ref:`tutorial-getting-started`.
