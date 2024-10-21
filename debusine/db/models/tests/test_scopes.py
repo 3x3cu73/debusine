@@ -33,8 +33,9 @@ class ScopeTests(TestCase):
         with transaction.atomic():
             with self.assertRaisesRegex(
                 IntegrityError,
-                "duplicate key value violates unique constraint"
-                ' "db_scope_name_key"',
+                # Only match constraint name to support non-english locales
+                # "duplicate key value violates unique constraint"
+                "db_scope_name_key",
             ):
                 Scope.objects.create(name="test")
         Scope.objects.create(name="test1")

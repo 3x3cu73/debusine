@@ -192,8 +192,9 @@ class GroupTests(TestCase):
 
         with self.assertRaisesRegex(
             IntegrityError,
-            r"duplicate key value violates unique constraint"
-            r' "db_group_unique_name_scope"',
+            # Only match constraint name to support non-english locales
+            # r"duplicate key value violates unique constraint"
+            r"db_group_unique_name_scope",
         ):
             Group.objects.create(name="group", scope=self.scope1)
 
