@@ -26,8 +26,12 @@ from debusine.server import notifications
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+
+    # https://github.com/typeddjango/django-stubs/issues/2112
+    AbstractUserMeta = TypedModelMeta
 else:
     TypedModelMeta = object
+    AbstractUserMeta = AbstractUser.Meta
 
 
 class TokenManager(models.Manager["Token"]):
@@ -159,7 +163,7 @@ class User(AbstractUser):
 
     is_system = models.BooleanField(default=False)
 
-    class Meta(AbstractUser.Meta):
+    class Meta(AbstractUserMeta):
         constraints = [
             # System users must not have an email address.
             CheckConstraint(

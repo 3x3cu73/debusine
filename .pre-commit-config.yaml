@@ -63,9 +63,9 @@ repos:
             |debusine/web/static/web/css/debusine-code-highlight.css
           )
   - repo: https://github.com/pre-commit/mirrors-mypy
-    # Deliberately pinned to an old version for compatibility with Django
-    # 3.2.
-    rev: v1.7.1
+    # Deliberately pinned to an old version for compatibility with
+    # django-stubs 5.1.0.
+    rev: v1.11.2
     hooks:
       - id: mypy
         args: []
@@ -105,8 +105,8 @@ repos:
           - tabulate
           - tenacity
           # Dependencies specific to mypy.
-          - django-stubs[compatible-mypy]<5
-          - djangorestframework-stubs[compatible-mypy]
+          - django-stubs[compatible-mypy]
+          - djangorestframework-stubs
           - pydantic[email]
           - types-lxml
           - types-paramiko

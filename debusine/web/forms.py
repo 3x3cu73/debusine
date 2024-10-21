@@ -17,7 +17,6 @@ from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Model
 from django.forms import (
     BaseForm,
     BooleanField,
@@ -59,13 +58,20 @@ from debusine.web.utils import ui_prototype
 
 if TYPE_CHECKING:
     ModelFormBase = ModelForm
+    ModelChoiceFieldBase = ModelChoiceField
 else:
-    # Django's ModelForm doesn't support generic types at run-time yet.
+    # Django's ModelForm and ModelChoiceField don't support generic types at
+    # run-time yet.
     class _ModelFormBase:
         def __class_getitem__(*args):
             return ModelForm
 
+    class _ModelChoiceFieldBase:
+        def __class_getitem__(*args):
+            return ModelChoiceField
+
     ModelFormBase = _ModelFormBase
+    ModelChoiceFieldBase = _ModelChoiceFieldBase
 
 
 _KT = TypeVar("_KT")
@@ -175,7 +181,7 @@ class TokenForm(BootstrapMixin, ModelFormBase[Token]):
         }
 
 
-class WorkspaceChoiceField(ModelChoiceField):
+class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
     """ChoiceField for the workspaces: set the label and order by name."""
 
     def __init__(self, user, *args, **kwargs):
@@ -188,12 +194,8 @@ class WorkspaceChoiceField(ModelChoiceField):
 
         super().__init__(*args, **kwargs)
 
-    # TODO: Once https://github.com/typeddjango/django-stubs/pull/1889 is in
-    # a released version, we can improve this by changing the base class to
-    # ModelChoiceField[Workspace].
-    def label_from_instance(self, obj: Model) -> str:
+    def label_from_instance(self, obj: Workspace) -> str:
         """Return name of the workspace."""
-        assert isinstance(obj, Workspace)
         return obj.name
 
 

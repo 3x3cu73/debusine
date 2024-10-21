@@ -311,7 +311,9 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             package_upload.dependencies.all(),
-            WorkRequest.objects.filter(task_name="makesourcepackageupload"),
+            list(
+                WorkRequest.objects.filter(task_name="makesourcepackageupload")
+            ),
         )
 
     def test_populate_source_is_package_upload(self):
