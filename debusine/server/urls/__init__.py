@@ -17,6 +17,7 @@ from debusine.server.views.artifacts import (
     UploadFileView,
 )
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
+from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
     WorkRequestExternalDebsignView,
     WorkRequestRetryView,
@@ -120,4 +121,9 @@ urlpatterns = [
         name="workflow-template-detail",
     ),
     path("1.0/workflow/", WorkflowView.as_view(), name="workflows"),
+    path(
+        "1.0/service-status/",
+        ServiceStatusView.as_view(),
+        name="service-status",
+    ),
 ]
