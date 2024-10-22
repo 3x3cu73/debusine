@@ -182,7 +182,7 @@ class GroupTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         group = Group.objects.create(name="group", scope=self.scope1)
-        self.assertEqual(str(group), f"{self.scope1.name}:group")
+        self.assertEqual(str(group), f"{self.scope1.name}/group")
 
     def test_unique(self) -> None:
         """Test scoped uniqueness."""

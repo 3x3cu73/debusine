@@ -50,28 +50,28 @@ class Command(DebusineBaseCommand):
         create = subparsers.add_parser("create")
         create.add_argument(
             "scope_group",
-            metavar="scope:name",
-            help="scope:name for the new group",
+            metavar="scope/name",
+            help="scope/name for the new group",
         )
 
         rename = subparsers.add_parser("rename")
         rename.add_argument(
             "scope_group",
-            metavar="scope:name",
-            help="scope:name of the group to rename",
+            metavar="scope/name",
+            help="scope/name of the group to rename",
         )
         rename.add_argument("name", help="New name for the group")
 
         delete = subparsers.add_parser("delete")
         delete.add_argument(
             "scope_group",
-            metavar="scope:name",
-            help="scope:name of the group to delete",
+            metavar="scope/name",
+            help="scope/name of the group to delete",
         )
 
         members = subparsers.add_parser("members")
         members.add_argument(
-            "scope_group", metavar="scope:name", help="scope:name for the group"
+            "scope_group", metavar="scope/name", help="scope/name for the group"
         )
         members_actions = members.add_mutually_exclusive_group()
         members_actions.add_argument(
@@ -89,7 +89,7 @@ class Command(DebusineBaseCommand):
 
     def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
         """Lookup a scopename:groupname string."""
-        scope_name, group_name = scope_group.split(":", 1)
+        scope_name, group_name = scope_group.split("/", 1)
 
         try:
             scope = Scope.objects.get(name=scope_name)
@@ -147,7 +147,7 @@ class Command(DebusineBaseCommand):
 
     def handle_create(self, *, scope_group: str, **options) -> NoReturn:
         """
-        Create a group, specified as scope:name.
+        Create a group, specified as scope/name.
 
         This is idempotent, and it makes sure the named group exists/
         """

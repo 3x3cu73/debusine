@@ -101,7 +101,7 @@ class ScopeTests(TestCase):
         scope1 = Scope.objects.create(name="Scope1")
         group1 = Group.objects.create(name="Group", scope=scope1)
         with self.assertRaisesRegex(
-            ValueError, r"group Scope1:Group is not in scope Scope"
+            ValueError, r"group Scope1/Group is not in scope Scope"
         ):
             scope.assign_role(ScopeRole.Roles.OWNER, group1)
 
