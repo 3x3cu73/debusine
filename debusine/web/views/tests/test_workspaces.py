@@ -18,7 +18,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import Collection, Workspace
+from debusine.db.models import Collection, Scope, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.views.tests.utils import ViewTestMixin
 
@@ -115,6 +115,21 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(len(rows), 1)
         self.assertContains(response, self.only_public_workspaces_message)
 
+    def test_list_only_scope_workspaces(self):
+        """Only Workspaces from current scope are listed."""
+        scope = Scope.objects.create(name="tests")
+        self.playground.create_workspace(
+            name="WorkspaceFromAnotherScope",
+            public=True,
+            scope=scope,
+        )
+        response = self.client.get(reverse("workspaces:list"))
+        tree = self.assertHTMLValid(response)
+        rows = self.workspace_list_table_rows(tree)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertEqual(len(rows), 1)
+        self.assertContains(response, self.only_public_workspaces_message)
+
     def test_detail(self):
         """Test workspace detail view."""
         response = self.client.get(
@@ -135,3 +150,17 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             reverse("workspaces:detail", kwargs={"wname": "Private"})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_name_duplicate(self):
+        """Homonymous workspace in different scope does not trigger a dup."""
+        scope = Scope.objects.create(name="tests")
+        self.playground.create_workspace(
+            name="Public",
+            public=True,
+            scope=scope,
+        )
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertHTMLValid(response)
