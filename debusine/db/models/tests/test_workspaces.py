@@ -387,7 +387,7 @@ class WorkspaceTests(TestCase):
         scope1 = Scope.objects.create(name="Scope1")
         group1 = Group.objects.create(name="Group", scope=scope1)
         with self.assertRaisesRegex(
-            ValueError, r"group Scope1:Group is not in scope debusine"
+            ValueError, r"group Scope1/Group is not in scope debusine"
         ):
             self.a.assign_role(Workspace.Roles.OWNER, group1)
 
