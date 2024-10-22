@@ -366,6 +366,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_debian_env_reuse(self) -> None:
         """Test object reuse of create_debian_environment."""
         playground = Playground()
+        workspace = playground.get_default_workspace()
+        workspace.public = True
+        workspace.save()
         env_item1 = playground.create_debian_environment()
         env_item2 = playground.create_debian_environment()
         self.assertEqual(env_item1, env_item2)

@@ -10,17 +10,15 @@
 """Unit tests for the task to update a debian:suite-lintian collection."""
 
 import re
-from typing import cast
-
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+from typing import ClassVar, cast
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
+    User,
     WorkRequest,
-    default_workspace,
+    Workspace,
 )
 from debusine.server.collections import (
     DebianSuiteLintianManager,
@@ -34,39 +32,49 @@ from debusine.server.tasks.update_derived_collection import (
 from debusine.server.tasks.update_suite_lintian_collection import (
     UpdateSuiteLintianCollection,
 )
+from debusine.test.django import TestCase
 
 
 class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
     """Test the `updatesuitelintiancollection` task."""
 
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    work_request: ClassVar[WorkRequest]
+    base_collection: ClassVar[Collection]
+    base_manager: ClassVar[DebianSuiteManager]
+    derived_collection: ClassVar[Collection]
+    derived_manager: ClassVar[DebianSuiteLintianManager]
+    task: ClassVar[UpdateSuiteLintianCollection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
+        cls.workspace = cls.playground.get_default_workspace()
+        cls.workspace.public = True
+        cls.workspace.save()
+        cls.work_request = cls.playground.create_work_request(
+            workspace=cls.workspace, created_by=cls.user
         )
-        self.workspace = default_workspace()
-        self.work_request = self.create_work_request(
-            workspace=self.workspace, created_by=self.user
-        )
-        self.base_collection = Collection.objects.create(
+        cls.base_collection = Collection.objects.create(
             name="bookworm",
             category=CollectionCategory.SUITE,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.base_collection.data["may_reuse_versions"] = True
-        self.base_collection.save()
-        self.base_manager = cast(
-            DebianSuiteManager, self.base_collection.manager
-        )
-        self.derived_collection = Collection.objects.create(
+        cls.base_collection.data["may_reuse_versions"] = True
+        cls.base_collection.save()
+        cls.base_manager = cast(DebianSuiteManager, cls.base_collection.manager)
+        cls.derived_collection = Collection.objects.create(
             name="bookworm",
             category=CollectionCategory.SUITE_LINTIAN,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.derived_manager = cast(
-            DebianSuiteLintianManager, self.derived_collection.manager
+        cls.derived_manager = cast(
+            DebianSuiteLintianManager, cls.derived_collection.manager
         )
-        self.task = UpdateSuiteLintianCollection(
+        cls.task = UpdateSuiteLintianCollection(
             {
                 "base_collection": f"bookworm@{CollectionCategory.SUITE}",
                 "derived_collection": (
@@ -74,7 +82,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 ),
             }
         )
-        self.task.set_work_request(self.work_request)
+        cls.task.set_work_request(cls.work_request)
 
     def test_base_collection_uses_default_category(self) -> None:
         """`base_collection` uses a reasonable default category."""

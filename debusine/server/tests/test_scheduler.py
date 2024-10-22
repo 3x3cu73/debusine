@@ -144,7 +144,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_single_artifact(self) -> None:
         """Look up a single artifact."""
-        workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test", public=True)
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
@@ -180,7 +180,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_multiple_artifacts(self) -> None:
         """Look up multiple artifacts."""
-        workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test", public=True)
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
@@ -223,7 +223,7 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_single_collection(self) -> None:
         """Look up a single collection."""
-        workspace = self.playground.create_workspace(name="test")
+        workspace = self.playground.create_workspace(name="test", public=True)
         work_request = self.create_work_request(
             task_name="noop", workspace=workspace
         )
