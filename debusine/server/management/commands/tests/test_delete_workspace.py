@@ -11,7 +11,6 @@
 
 import io
 
-from django.conf import settings
 from django.core.management import CommandError
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -214,7 +213,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         ) as exc:
             call_command(
                 "delete_workspace",
-                settings.DEBUSINE_DEFAULT_SCOPE + "/" + workspace.name,
+                str(workspace),
                 "--yes",
                 "--force",
             )

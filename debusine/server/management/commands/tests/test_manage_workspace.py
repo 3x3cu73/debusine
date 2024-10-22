@@ -38,14 +38,14 @@ class ManageWorkspaceCommandTests(TestCase):
         default_expiration_delay = 7
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
             "--public",
             f"--default-expiration-delay={default_expiration_delay}",
         )
 
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
         )
 
         self.workspace.refresh_from_db()
@@ -61,7 +61,7 @@ class ManageWorkspaceCommandTests(TestCase):
             stdout, stderr, exit_code = call_command(
                 "manage_workspace",
                 "--public" if public else "--private",
-                self.scope.name + "/" + self.workspace.name,
+                str(self.workspace),
             )
 
             self.assertEqual(stdout, "")
@@ -94,14 +94,14 @@ class ManageWorkspaceCommandTests(TestCase):
                 "manage_workspace",
                 "--default-expiration-delay",
                 "letters",
-                self.scope.name + "/" + self.workspace.name,
+                str(self.workspace),
             )
 
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
             "--default-expiration-delay",
             default_expiration_delay,
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
@@ -121,7 +121,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "manage_workspace",
             "--default-expiration-delay",
             default_expiration_delay,
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
         )
 
         self.workspace.refresh_from_db()
@@ -140,7 +140,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "manage_workspace",
             "--default-file-store",
             "test",
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
@@ -159,7 +159,7 @@ class ManageWorkspaceCommandTests(TestCase):
                 "manage_workspace",
                 "--default-file-store",
                 "nonexistent",
-                self.scope.name + "/" + self.workspace.name,
+                str(self.workspace),
             )
 
         self.assertEqual(exc.exception.returncode, 3)
@@ -176,7 +176,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "--public",
             f"--default-expiration-delay={default_expiration_delay}",
             "--default-file-store=test",
-            self.scope.name + "/" + self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
