@@ -24,14 +24,15 @@ class ListWorkspacesCommandTests(TestCase):
         """List workspace command prints workspace information."""
         # workspace_1 is the pre-created default_workspace()
 
+        scope2 = self.playground.get_or_create_scope("scope2")
         workspace_2 = self.playground.create_workspace(
-            name="TestWorkspace2Public"
+            scope=scope2, name="TestWorkspace2Public"
         )
         workspace_2.public = True
         workspace_2.save()
 
         workspace_3 = self.playground.create_workspace(
-            name="TestWorkspace3WithOtherWorkspaces"
+            scope=scope2, name="TestWorkspace3WithOtherWorkspaces"
         )
         filestore = FileStore.objects.create(
             name="secondary",
@@ -41,16 +42,16 @@ class ListWorkspacesCommandTests(TestCase):
         workspace_3.other_file_stores.add(filestore)
 
         workspace_4 = self.playground.create_workspace(
-            name="TestWorkspace4WithExpiration"
+            scope=scope2, name="TestWorkspace4WithExpiration"
         )
         workspace_4.default_expiration_delay = timedelta(days=400)
         workspace_4.save()
 
         stdout, stderr, _ = call_command('list_workspaces')
 
-        self.assertIn(default_workspace().name, stdout)
-        self.assertIn(workspace_2.name, stdout)
-        self.assertIn(workspace_3.name, stdout)
+        self.assertIn("debusine/" + default_workspace().name, stdout)
+        self.assertIn("scope2/" + workspace_2.name, stdout)
+        self.assertIn("scope2/" + workspace_3.name, stdout)
 
         public_regex = re.compile(
             f"{default_workspace().public}"
