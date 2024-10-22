@@ -1,3 +1,5 @@
+.. _configure-hsm:
+
 ======================================
 Configure an HSM for use with debusine
 ======================================
