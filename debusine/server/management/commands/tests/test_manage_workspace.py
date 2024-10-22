@@ -27,7 +27,10 @@ class ManageWorkspaceCommandTests(TestCase):
     def setUpTestData(cls):
         """Set up test fixture."""
         super().setUpTestData()
-        cls.workspace = cls.playground.create_workspace(name="test")
+        cls.scope = cls.playground.get_or_create_scope(name="scope")
+        cls.workspace = cls.playground.create_workspace(
+            scope=cls.scope, name="test"
+        )
 
     def test_no_default_reset(self):
         """Don't confuse no-option with reset-to-default."""
@@ -35,14 +38,14 @@ class ManageWorkspaceCommandTests(TestCase):
         default_expiration_delay = 7
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
-            self.workspace.name,
+            str(self.workspace),
             "--public",
             f"--default-expiration-delay={default_expiration_delay}",
         )
 
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
-            self.workspace.name,
+            str(self.workspace),
         )
 
         self.workspace.refresh_from_db()
@@ -58,7 +61,7 @@ class ManageWorkspaceCommandTests(TestCase):
             stdout, stderr, exit_code = call_command(
                 "manage_workspace",
                 "--public" if public else "--private",
-                self.workspace.name,
+                str(self.workspace),
             )
 
             self.assertEqual(stdout, "")
@@ -77,7 +80,7 @@ class ManageWorkspaceCommandTests(TestCase):
             call_command(
                 "manage_workspace",
                 "--public",
-                name,
+                self.scope.name + "/" + name,
             )
 
         self.assertEqual(exc.exception.returncode, 3)
@@ -91,14 +94,14 @@ class ManageWorkspaceCommandTests(TestCase):
                 "manage_workspace",
                 "--default-expiration-delay",
                 "letters",
-                self.workspace.name,
+                str(self.workspace),
             )
 
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
             "--default-expiration-delay",
             default_expiration_delay,
-            self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
@@ -118,7 +121,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "manage_workspace",
             "--default-expiration-delay",
             default_expiration_delay,
-            self.workspace.name,
+            str(self.workspace),
         )
 
         self.workspace.refresh_from_db()
@@ -137,7 +140,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "manage_workspace",
             "--default-file-store",
             "test",
-            self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
@@ -156,7 +159,7 @@ class ManageWorkspaceCommandTests(TestCase):
                 "manage_workspace",
                 "--default-file-store",
                 "nonexistent",
-                self.workspace.name,
+                str(self.workspace),
             )
 
         self.assertEqual(exc.exception.returncode, 3)
@@ -173,7 +176,7 @@ class ManageWorkspaceCommandTests(TestCase):
             "--public",
             f"--default-expiration-delay={default_expiration_delay}",
             "--default-file-store=test",
-            self.workspace.name,
+            str(self.workspace),
         )
 
         self.assertEqual(stdout, "")
@@ -187,3 +190,12 @@ class ManageWorkspaceCommandTests(TestCase):
             timedelta(default_expiration_delay),
         )
         self.assertEqual(self.workspace.default_file_store, default_file_store)
+
+    def test_delete_workspace_with_scope_not_found(self):
+        """manage_workspace: scope not found."""
+        with self.assertRaisesRegex(
+            CommandError, 'Scope "nonexistent" not found'
+        ) as exc:
+            call_command("manage_workspace", "nonexistent/test")
+
+        self.assertEqual(exc.exception.returncode, 3)

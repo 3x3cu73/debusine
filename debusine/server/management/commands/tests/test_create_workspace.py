@@ -8,25 +8,35 @@
 # contained in the LICENSE file.
 
 """Tests for the management command create_workspace."""
-
 from datetime import timedelta
+from typing import ClassVar
 
 from django.core.management import CommandError
-from django.test import TestCase
 
-from debusine.db.models import DEFAULT_WORKSPACE_NAME, FileStore, Workspace
+from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.tests import call_command
+from debusine.test.django import TestCase
 
 
 class CreateWorkspaceCommandTests(TestCase):
     """Tests for the create_workspace command."""
 
+    scope: ClassVar[Scope]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope = cls.playground.get_or_create_scope(name="scope")
+
     def test_create_workspace(self):
         """create_workspace creates a new workspace."""
         name = "test"
-        stdout, stderr, exit_code = call_command('create_workspace', name)
+        stdout, stderr, exit_code = call_command(
+            'create_workspace', self.scope.name + "/" + name
+        )
 
-        workspace = Workspace.objects.get(name=name)
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
 
         self.assertFalse(workspace.public)
         self.assertEqual(stderr, "")
@@ -36,10 +46,10 @@ class CreateWorkspaceCommandTests(TestCase):
         """create_workspace creates a new public workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
-            'create_workspace', name, public=True
+            'create_workspace', self.scope.name + "/" + name, public=True
         )
 
-        workspace = Workspace.objects.get(name=name)
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
 
         self.assertTrue(workspace.public)
         self.assertEqual(workspace.default_expiration_delay, timedelta(0))
@@ -52,11 +62,11 @@ class CreateWorkspaceCommandTests(TestCase):
         default_expiration_delay = timedelta(days=7)
         stdout, stderr, exit_code = call_command(
             'create_workspace',
-            name,
+            self.scope.name + "/" + name,
             default_expiration_delay=default_expiration_delay,
         )
 
-        workspace = Workspace.objects.get(name=name)
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
 
         self.assertFalse(workspace.public)
         self.assertEqual(
@@ -72,10 +82,12 @@ class CreateWorkspaceCommandTests(TestCase):
             name="different", backend=FileStore.BackendChoices.LOCAL
         )
         stdout, stderr, exit_code = call_command(
-            "create_workspace", name, default_file_store="different"
+            "create_workspace",
+            self.scope.name + "/" + name,
+            default_file_store="different",
         )
 
-        workspace = Workspace.objects.get(name=name)
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
 
         self.assertFalse(workspace.public)
         self.assertEqual(workspace.default_file_store, default_file_store)
@@ -88,15 +100,43 @@ class CreateWorkspaceCommandTests(TestCase):
             CommandError, 'File store "nonexistent" not found'
         ) as exc:
             call_command(
-                "create_workspace", "test", default_file_store="nonexistent"
+                "create_workspace",
+                self.scope.name + "/test",
+                default_file_store="nonexistent",
             )
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_workspace_duplicated_name(self):
-        """create_workspace raise CommandError."""
+    def test_create_workspace_with_different_scopes(self):
+        """Create a workspace with a different scopes."""
+        name = "test"
+        stdout, stderr, exit_code = call_command(
+            'create_workspace', self.scope.name + "/" + name
+        )
+
+        scope = Scope.objects.create(name="different")
+        stdout, stderr, exit_code = call_command(
+            "create_workspace", "different/" + name
+        )
+
+        workspace = Workspace.objects.get(scope=scope, name=name)
+
+        self.assertFalse(workspace.public)
+        self.assertEqual(workspace.scope, scope)
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
         expected_error = "A workspace with this name already exists"
         with self.assertRaisesRegex(CommandError, expected_error) as exc:
-            call_command("create_workspace", DEFAULT_WORKSPACE_NAME)
+            call_command("create_workspace", "different/" + name)
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_workspace_with_scope_not_found(self):
+        """create_workspace: scope not found."""
+        with self.assertRaisesRegex(
+            CommandError, 'Scope "nonexistent" not found'
+        ) as exc:
+            call_command("create_workspace", "nonexistent/test")
 
         self.assertEqual(exc.exception.returncode, 3)

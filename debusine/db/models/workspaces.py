@@ -51,7 +51,9 @@ DEFAULT_WORKSPACE_NAME = "System"
 
 def default_workspace() -> "Workspace":
     """Return the default Workspace."""
-    return Workspace.objects.get(name=DEFAULT_WORKSPACE_NAME)
+    return Workspace.objects.get(
+        scope__name=settings.DEBUSINE_DEFAULT_SCOPE, name=DEFAULT_WORKSPACE_NAME
+    )
 
 
 class WorkspaceRoles(models.TextChoices):
