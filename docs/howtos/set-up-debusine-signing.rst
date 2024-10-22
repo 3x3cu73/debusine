@@ -93,9 +93,9 @@ the steps below to finalize the set-up.
   #. Following the restart, the token will appear in
      ``/etc/debusine/signing/token`` and in the log file
      ``/var/log/debusine/signing/signing.log``.
-     The debusine admin should approve the tokens pending for approval, using
-     ``debusine-admin manage_worker --worker-type signing ...``.
-     Nothing needs to be done from the side of debusine-signing.
+     The debusine admin should :ref:`approve the tokens pending for approval
+     <enable-signing-worker>`.  Nothing needs to be done from the side of
+     debusine-signing.
 
 Managing ``debusine-signing``
 -----------------------------
