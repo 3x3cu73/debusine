@@ -6,4 +6,5 @@ Command line tools
 
    debusine-admin-cli
    debusine-cli
+   debusine-signing-cli
    debusine-worker-cli

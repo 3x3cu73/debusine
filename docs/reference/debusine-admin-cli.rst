@@ -5,9 +5,9 @@ The debusine-admin command
 ==========================
 
 The ``debusine-admin`` command is the usual `django-admin
-<https://docs.djangoproject.com/en/3.2/ref/django-admin/>`_ command
-of a Django project. But debusine adds many `custom management commands
-<https://docs.djangoproject.com/en/3.2/howto/custom-management-commands/>`_
+<https://docs.djangoproject.com/en/4.2/ref/django-admin/>`_ command
+of a Django project, but debusine adds many `custom management commands
+<https://docs.djangoproject.com/en/4.2/howto/custom-management-commands/>`_
 that are documented on this page.
 
 This command must be executed on the server while connected as the

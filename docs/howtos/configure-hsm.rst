@@ -137,6 +137,8 @@ Configure ``debusine-signing`` to use the HSM
       # systemd-ask-password -n | systemd-creds encrypt --name=yubihsm-pin -p - - \
           >>/etc/systemd/system/debusine-signing.service.d/override.conf
 
+.. _register-uefi-hsm-key:
+
 Register a UEFI signing key stored in the HSM
 =============================================
 
