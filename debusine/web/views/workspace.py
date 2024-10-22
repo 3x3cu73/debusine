@@ -12,6 +12,7 @@
 from django.db.models import Count
 from django.http import Http404
 
+from debusine.db.context import context
 from debusine.db.models import Collection, Workspace
 from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
 
@@ -26,7 +27,7 @@ class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
 
     def get_queryset(self):
         """All workspaces for authenticated users or only public ones."""
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().filter(scope=context.scope)
         if not self.request.user.is_authenticated:
             queryset = queryset.filter(public=True)
         return queryset
@@ -51,9 +52,9 @@ class WorkspaceDetailView(BaseUIView, DetailViewBase[Workspace]):
     def get_queryset(self):
         """All workspaces for authenticated users or only public ones."""
         if self.request.user.is_authenticated:
-            return Workspace.objects.all()
+            return Workspace.objects.filter(scope=context.scope)
         else:
-            return Workspace.objects.filter(public=True)
+            return Workspace.objects.filter(scope=context.scope, public=True)
 
     def get_workspace(self) -> Workspace:
         """Return the current workspace."""
