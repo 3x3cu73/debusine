@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, assert_never, overload
 
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
 
@@ -94,6 +95,8 @@ def _lookup_single_first(
     """
     try:
         if m := re.match(r"^([0-9]+)@artifacts$", lookup):
+            # TODO: use visible instead of public?
+            # TODO: filter using the current scope?
             workspace_filter = Q(workspace=workspace) | Q(
                 workspace__public=True
             )
@@ -103,6 +106,8 @@ def _lookup_single_first(
                 artifact=visible_artifacts.get(id=int(m.group(1))),
             )
         elif m := re.match(r"^([0-9]+)@collections$", lookup):
+            # TODO: use visible instead of public?
+            # TODO: filter using the current scope?
             workspace_filter = Q(workspace=workspace) | Q(
                 workspace__public=True
             )
@@ -133,7 +138,7 @@ def _lookup_single_first(
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
                 collection=workspace.get_collection(
-                    user=user, category=category, name=name
+                    user=user or AnonymousUser(), category=category, name=name
                 ),
             )
     except (Artifact.DoesNotExist, Collection.DoesNotExist):

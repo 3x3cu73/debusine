@@ -1004,15 +1004,17 @@ class LookupMultipleTests(LookupMixin, TestCase):
             for i in range(10)
         ]
 
-        # Each of these makes three queries: one for the workspace (in
-        # assert_lookup_equal), one for the containing collection, and one
-        # for the set of collection items.
-        with self.assertNumQueries(3):
+        # Each of these makes 4 queries:
+        # 1. look up the workspace (in assert_lookup_equal)
+        # 2. check if the workspace is accessible
+        # 3. find the containing collection
+        # 4. list the set of collection items.
+        with self.assertNumQueries(4):
             self.assert_lookup_equal(
                 {"collection": f"collection@{CollectionCategory.TEST}"},
                 artifact_items,
             )
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             self.assert_lookup_equal(
                 {
                     "collection": f"collection@{CollectionCategory.TEST}",
