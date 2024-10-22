@@ -15,3 +15,4 @@ Development blueprints
     build-instructions
     scoped-urls
     debian-pipeline
+    monitor-workflows
