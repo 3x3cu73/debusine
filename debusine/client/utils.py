@@ -21,6 +21,7 @@ from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
 from debian.deb822 import Changes, Deb822, Dsc
+from requests_file import FileAdapter
 
 from debusine.client import exceptions
 
@@ -74,10 +75,17 @@ def download_file(
     return stats
 
 
-def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
+def get_url_contents_sha256sum(
+    url: str, max_size: int, allow_file: bool = False
+) -> tuple[bytes, str]:
     """
     Fetch URL, return contents and sha256sum.
 
+    :param url: the URL to fetch.
+    :param max_size: the maximum number of bytes to read from the URL.
+    :param allow_file: if True, allow reading `file://` URLs; the caller
+      must previously have checked the URL path to ensure that it is in an
+      allowed part of the file system.
     :raise exceptions.ClientContentTooLargeError: content is bigger than
       max_size.
 
@@ -86,7 +94,10 @@ def get_url_contents_sha256sum(url: str, max_size: int) -> tuple[bytes, str]:
     sha256sum = hashlib.sha256()
     contents: list[bytes] = []
     size = 0
-    with requests.get(url, stream=True) as r:
+    with requests.Session() as session:
+        if allow_file:
+            session.mount("file://", FileAdapter())
+        r = session.get(url, stream=True)
         r.raise_for_status()
         for chunk in r.iter_content(chunk_size=min(1024 * 1024, max_size)):
             sha256sum.update(chunk)

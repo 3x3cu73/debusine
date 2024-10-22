@@ -55,7 +55,7 @@ class SystemBootstrap(
             SystemBootstrapRepositoryKeyring, repository.keyring
         )
         keyring, actual_sha256sum = get_url_contents_sha256sum(
-            repo_keyring.url, 100 * 1024 * 1024
+            repo_keyring.url, 100 * 1024 * 1024, allow_file=True
         )
 
         if expected := repo_keyring.sha256sum:

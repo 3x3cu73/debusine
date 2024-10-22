@@ -438,6 +438,55 @@ class SystemBootstrapDataTests(TestCase):
                 dict(components=["main", "main"], **common_kwargs)
             )
 
+    def test_keyring_file_url_under_usr_share_keyrings(self) -> None:
+        """Keyring file:// URLs under /usr/share/keyrings/ are allowed."""
+        task_models.SystemBootstrapRepository.parse_obj(
+            {
+                "mirror": "https://deb.debian.org/deb",
+                "suite": "bookworm",
+                "check_signature_with": "external",
+                "keyring": {
+                    "url": (
+                        "file:///usr/share/keyrings/debian-archive-keyring.gpg"
+                    )
+                },
+            }
+        )
+
+    def test_keyring_file_url_not_under_usr_share_keyrings(self) -> None:
+        """Keyring file:// URLs not under /usr/share/keyrings/ are rejected."""
+        common_kwargs = {
+            "mirror": "https://deb.debian.org/deb",
+            "suite": "bookworm",
+            "check_signature_with": "external",
+        }
+
+        error_msg = (
+            "file:// URLs for keyrings must be under /usr/share/keyrings/"
+        )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.SystemBootstrapRepository.parse_obj(
+                {"keyring": {"url": "file:///etc/passwd", **common_kwargs}}
+            )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.SystemBootstrapRepository.parse_obj(
+                {
+                    "keyring": {
+                        "url": "file:///usr/share/keyringssuffix",
+                        **common_kwargs,
+                    }
+                }
+            )
+        with self.assertRaisesRegex(ValueError, error_msg):
+            task_models.SystemBootstrapRepository.parse_obj(
+                {
+                    "keyring": {
+                        "url": "file:///usr/share/keyrings/../escape",
+                        **common_kwargs,
+                    }
+                }
+            )
+
 
 class AutopkgtestDataTests(TestCase):
     """Tests for Autopkgtest task data."""

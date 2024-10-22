@@ -99,6 +99,7 @@ repos:
           - python_debian
           - PyYAML
           - requests
+          - requests-file
           - requests-oauthlib
           - requests-toolbelt
           - responses

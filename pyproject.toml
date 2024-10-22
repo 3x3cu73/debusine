@@ -32,6 +32,7 @@ dependencies = [
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
   "PyYAML >= 6.0",                  # deb: python3-yaml (>= 6.0)
   "requests >= 2.28.1",             # deb: python3-requests (>= 2.28.1)
+  "requests-file",                  # deb: python3-requests-file
   "requests-toolbelt",              # deb: python3-requests-toolbelt
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
   "tenacity >= 8.2.1",              # deb: python3-tenacity (>= 8.2.1)
@@ -173,6 +174,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "pyftpdlib.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "requests_file"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

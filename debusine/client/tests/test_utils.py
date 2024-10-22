@@ -12,7 +12,7 @@ import hashlib
 import logging
 from textwrap import dedent
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 
 import requests
 import responses
@@ -31,7 +31,7 @@ from debusine.client.utils import (
     get_url_contents_sha256sum,
     requests_put_or_connection_error,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase, TestHelpersMixin
 
 
 class RequestsPutOrConnectionErrorTests(TestCase):
@@ -418,3 +418,24 @@ class GetUrlContentsSha256sumTests(TestCase):
         message = "Content size exceeds maximum allowed size of 10 bytes."
         with self.assertRaisesRegex(ContentTooLargeError, message):
             get_url_contents_sha256sum(url, max_size)
+
+    def test_file_url_without_allow_file(self) -> None:
+        """Without allow_file=True, file:// URLs are rejected."""
+        path = self.create_temporary_file()
+
+        with self.assertRaises(requests.exceptions.InvalidSchema):
+            get_url_contents_sha256sum(f"file://{path}", 10)
+
+    def test_file_url_with_allow_file(self) -> None:
+        """With allow_file=True, file:// URLs work."""
+        max_size = 100
+        content = b"Test content"
+        sha256sum = hashlib.sha256(content).hexdigest()
+        path = self.create_temporary_file(contents=content)
+
+        returned_content, returned_sha256sum = get_url_contents_sha256sum(
+            f"file://{path}", max_size, allow_file=True
+        )
+
+        self.assertEqual(returned_content, content)
+        self.assertEqual(returned_sha256sum, sha256sum)

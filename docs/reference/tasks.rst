@@ -177,7 +177,9 @@ The ``task_data`` associated to this task can contain the following keys:
     the bootstrapped system
   * ``keyring`` (optional): provide an external keyring for the bootstrap
 
-    * ``url`` (required): URL of the external keyring to download
+    * ``url`` (required): URL of the external keyring to download (must
+      either have a host or be a ``file://`` URL under
+      ``/usr/share/keyrings/``)
     * ``sha256sum`` (optional): SHA256 checksum of the keyring to validate
       the downloaded file
     * ``install`` (boolean, defaults to False): if True, the downloaded
