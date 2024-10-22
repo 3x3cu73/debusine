@@ -17,6 +17,8 @@ from abc import ABCMeta, abstractmethod
 from collections.abc import Sequence
 from typing import Any, TypeVar, TypedDict, cast
 
+from django.contrib.auth.models import AnonymousUser
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -276,12 +278,12 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             """Dictionary containing keyword arguments for lookup functions."""
 
             workspace: Workspace
-            user: User | None
+            user: User | AnonymousUser
             workflow_root: WorkRequest | None
 
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
-            "user": work_request.created_by,
+            "user": work_request.created_by or AnonymousUser(),
             "workflow_root": work_request.get_workflow_root(),
         }
 
