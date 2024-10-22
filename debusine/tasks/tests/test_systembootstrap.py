@@ -10,6 +10,7 @@
 """Unit tests for SystemBootstrap class."""
 import copy
 import hashlib
+import io
 import textwrap
 from pathlib import Path
 from typing import Any, cast
@@ -20,6 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+import requests
 import responses
 
 from debusine.client.exceptions import ContentValidationError
@@ -130,7 +132,9 @@ class SystemBootstrapTests(
         keyring: SystemBootstrapRepositoryKeyring | None = None
         if keyring_url is not None:
             keyring = SystemBootstrapRepositoryKeyring(
-                url=pydantic.parse_obj_as(pydantic.AnyUrl, keyring_url),
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl | pydantic.FileUrl, keyring_url
+                ),
                 sha256sum=keyring_sha256sum,
             )
         repository = SystemBootstrapRepository(
@@ -270,7 +274,6 @@ class SystemBootstrapTests(
     @responses.activate
     def test_deb822_source_keyring_hash_correct(self) -> None:
         """Keyring sha256 is correct."""
-        """Method raise ValueError: keyring sha256 mismatch."""
         keyring_contents = b"some-keyring"
         keyring_url = "https://example.com/keyring_file.txt"
         keyring_directory = self.create_temporary_directory()
@@ -293,6 +296,39 @@ class SystemBootstrapTests(
         self.task._deb822_source(
             repository, keyring_directory=keyring_directory, use_signed_by=True
         )
+
+    def test_deb822_source_keyring_file(self) -> None:
+        """The keyring may be read from a file in /usr/share/keyrings/."""
+        keyring_contents = b"some-keyring"
+        keyring_url = "file:///usr/share/keyrings/debian-archive-keyring.gpg"
+        keyring_directory = self.create_temporary_directory()
+
+        repository = self.create_and_validate_repo(
+            SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL,
+            keyring_url=keyring_url,
+        )
+
+        self.assertIsNotNone(repository.keyring)
+        assert repository.keyring
+
+        response = requests.Response()
+        response.raw = io.BytesIO(keyring_contents)
+        response.status_code = requests.codes.ok
+        response.url = keyring_url
+        with mock.patch(
+            "requests_file.FileAdapter.send", return_value=response
+        ):
+            actual = self.task._deb822_source(
+                repository,
+                keyring_directory=keyring_directory,
+                use_signed_by=True,
+            )
+
+        signed_by_keyring = Path(actual["Signed-By"])
+        self.assertEqual(signed_by_keyring.read_bytes(), keyring_contents)
+
+        # It was created in the correct directory
+        self.assertTrue(signed_by_keyring.is_relative_to(keyring_directory))
 
     @responses.activate
     def test_generate_deb822_sources_file(self) -> None:

@@ -13,6 +13,7 @@ import re
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
+from pathlib import Path
 from typing import Annotated, Any, Literal, TypeAlias, Union
 
 try:
@@ -680,9 +681,31 @@ class SystemBootstrapRepositoryCheckSignatureWith(StrEnum):
 class SystemBootstrapRepositoryKeyring(BaseTaskDataModel):
     """Description of a repository keyring."""
 
-    url: pydantic.AnyUrl
+    url: pydantic.AnyUrl | pydantic.FileUrl
     sha256sum: str = ""
     install: bool = False
+
+    @pydantic.validator("url")
+    @classmethod
+    def validate_url(
+        cls, url: pydantic.AnyUrl | pydantic.FileUrl
+    ) -> pydantic.AnyUrl | pydantic.FileUrl:
+        """
+        Reject file:// URLs outside /usr/share/keyrings/.
+
+        We don't want to allow reading arbitrary paths.
+        """
+        if (
+            url.scheme == "file"
+            and url.path is not None
+            and not (
+                Path(url.path).resolve().is_relative_to("/usr/share/keyrings")
+            )
+        ):
+            raise ValueError(
+                "file:// URLs for keyrings must be under /usr/share/keyrings/"
+            )
+        return url
 
 
 class SystemBootstrapRepository(BaseTaskDataModel):
