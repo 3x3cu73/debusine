@@ -88,7 +88,7 @@
                                    role="button"
                                    data-bs-toggle="dropdown"
                                    aria-expanded="false"><span class="bi bi-person-circle"></span> {{ user.username }}</a>
-                                <ul class="dropdown-menu">
+                                <ul class="dropdown-menu" id="navbar-user-actions">
                                     <li>
                                         <a class="dropdown-item" href="{% url "user:token-list" %}">Tokens</a>
                                     </li>

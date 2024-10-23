@@ -86,7 +86,8 @@ class WithScopeNode(Node):
 
         with urlconf_scope(value.name), appcontext.local():
             # Render the contained template using a different current scope
-            appcontext.scope = value
+            appcontext.reset()
+            appcontext.set_scope(value)
             return self.nodelist.render(context)
 
 

@@ -20,8 +20,16 @@ from django.urls import reverse
 
 from debusine.db.context import context
 from debusine.db.models import Scope
-from debusine.server.scopes import ScopeMiddleware, urlconf_scope
-from debusine.test.django import TestCase
+from debusine.db.models.permissions import AllowAll, DenyAll
+from debusine.server.scopes import (
+    AuthorizationMiddleware,
+    ScopeMiddleware,
+    urlconf_scope,
+)
+from debusine.test.django import TestCase, override_permission
+
+#: Singleton response used to check if a middleware called get_response()
+MOCK_RESPONSE = django.http.HttpResponse()
 
 
 class URLScopeTests(unittest.TestCase):
@@ -59,8 +67,10 @@ class URLScopeTests(unittest.TestCase):
         self.assertReverses(settings.DEBUSINE_DEFAULT_SCOPE)
 
 
-class ScopeMiddlewareTests(TestCase):
-    """Test ScopeMiddleware."""
+class MiddlewareTestMixin(TestCase):
+    """Common functions to test middlewares."""
+
+    middleware_class: type
 
     scope: ClassVar[Scope]
 
@@ -72,10 +82,10 @@ class ScopeMiddlewareTests(TestCase):
 
     def get_middleware(self) -> ScopeMiddleware:
         """Instantiate a test ScopeMiddleware."""
-        return ScopeMiddleware(
+        return self.middleware_class(
             cast(
                 Callable[[django.http.HttpRequest], django.http.HttpResponse],
-                lambda x: x,
+                lambda x: MOCK_RESPONSE,  # noqa: U100
             )
         )
 
@@ -87,58 +97,86 @@ class ScopeMiddlewareTests(TestCase):
         self.get_middleware()(request)
         return request
 
+
+class ScopeMiddlewareTests(MiddlewareTestMixin):
+    """Test ScopeMiddleware."""
+
+    middleware_class = ScopeMiddleware
+
     def test_get_scope(self) -> None:
         """Test get_scope."""
         default = self.playground.default_scope
         mw = self.get_middleware()
         self.assertEqual(mw.get_scope(settings.DEBUSINE_DEFAULT_SCOPE), default)
         self.assertEqual(mw.get_scope("scope"), self.scope)
-        self.assertIsNone(mw.get_scope("nonexistent"))
+        with self.assertRaises(django.http.Http404):
+            mw.get_scope("nonexistent")
 
     def test_request_setup_debusine(self) -> None:
         """Test request setup with the fallback scope."""
-        with context.local():
-            request = self.request_for_path(
-                f"/{settings.DEBUSINE_DEFAULT_SCOPE}/"
-            )
-            self.assertEqual(
-                getattr(request, "urlconf"), "debusine.project.urls"
-            )
-            self.assertEqual(context.scope, self.playground.default_scope)
+        request = self.request_for_path(f"/{settings.DEBUSINE_DEFAULT_SCOPE}/")
+        self.assertEqual(getattr(request, "urlconf"), "debusine.project.urls")
+        self.assertEqual(context.scope, self.playground.default_scope)
 
     def test_request_setup_api(self) -> None:
         """Test request setup for API calls."""
-        with context.local():
-            request = self.request_for_path("/api")
-            self.assertEqual(
-                getattr(request, "urlconf"), "debusine.project.urls"
-            )
-            self.assertEqual(context.scope, self.playground.default_scope)
+        request = self.request_for_path("/api")
+        self.assertEqual(getattr(request, "urlconf"), "debusine.project.urls")
+        self.assertEqual(context.scope, self.playground.default_scope)
 
     def test_request_setup_api_scope_in_header(self) -> None:
         """Test request setup for API calls with scope in header."""
-        with context.local():
-            # TODO: use headers={"X-Debusine-Scope": "scope"} from Django 4.2+
-            request = self.request_for_path(
-                "/api", HTTP_X_DEBUSINE_SCOPE="scope"
-            )
-            self.assertEqual(
-                getattr(request, "urlconf"), "debusine.server._urlconfs.scope"
-            )
-            self.assertEqual(context.scope, self.scope)
+        # TODO: use headers={"X-Debusine-Scope": "scope"} from Django 4.2+
+        request = self.request_for_path("/api", HTTP_X_DEBUSINE_SCOPE="scope")
+        self.assertEqual(
+            getattr(request, "urlconf"), "debusine.server._urlconfs.scope"
+        )
+        self.assertEqual(context.scope, self.scope)
 
     def test_request_setup_scope(self) -> None:
         """Test request setup with a valid scope."""
-        with context.local():
-            request = self.request_for_path("/scope/")
-            self.assertEqual(
-                getattr(request, "urlconf"), "debusine.server._urlconfs.scope"
-            )
-            self.assertEqual(context.scope, self.scope)
+        request = self.request_for_path("/scope/")
+        self.assertEqual(
+            getattr(request, "urlconf"), "debusine.server._urlconfs.scope"
+        )
+        self.assertEqual(context.scope, self.scope)
 
     def test_request_setup_wrong_scope(self) -> None:
         """Test request setup with an invalid scope."""
-        with context.local():
-            request = self.request_for_path("/wrongscope/")
-            self.assertFalse(hasattr(request, "urlconf"))
-            self.assertIsNone(context.scope)
+        with self.assertRaises(django.http.Http404):
+            self.request_for_path("/wrongscope/")
+
+
+class AuthorizationMiddlewareTests(MiddlewareTestMixin):
+    """Test AuthorizationMiddleware."""
+
+    middleware_class = AuthorizationMiddleware
+
+    def test_allowed(self) -> None:
+        """Test the allowed case."""
+        context.set_scope(self.scope)
+        mw = self.get_middleware()
+        request = RequestFactory().get("/")
+        request.user = self.playground.get_default_user()
+        with override_permission(
+            "debusine.db.models.Scope.can_display", AllowAll
+        ):
+            self.assertIs(mw(request), MOCK_RESPONSE)
+        self.assertEqual(context.user, self.playground.get_default_user())
+
+    def test_forbidden(self) -> None:
+        """Test the forbidden case."""
+        context.set_scope(self.scope)
+        mw = self.get_middleware()
+        request = RequestFactory().get("/")
+        request.user = self.playground.get_default_user()
+        with override_permission(
+            "debusine.db.models.Scope.can_display", DenyAll
+        ):
+            response = mw(request)
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.content, b"User playground cannot access scope scope"
+        )
+        self.assertIsNone(context.user)

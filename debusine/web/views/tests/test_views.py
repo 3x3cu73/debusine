@@ -27,7 +27,8 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
-from debusine.test.django import TestCase
+from debusine.db.models.permissions import ListFilter
+from debusine.test.django import TestCase, override_permission
 from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import UserTokenDeleteView
 from debusine.web.views.base import Widget
@@ -61,14 +62,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         "Create artifact</a>"
     )
 
-    def _get_logged_in_user_element(self, username: str) -> str:
-        return (
-            '<a class="nav-link dropdown-toggle" href="#" role="button"'
-            ' data-bs-toggle="dropdown" aria-expanded="false">'
-            + username
-            + '</a>'
-        )
-
     def test_html_check_icon(self) -> None:
         """Test that html_check_icon returns the right results."""
         self.assertIn("green", html_check_icon(True))
@@ -87,19 +80,20 @@ class HomepageViewTests(ViewTestMixin, TestCase):
     def test_homepage(self):
         """Homepage view loads."""
         response = self.client.get(reverse("homepage:homepage"))
-
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "Welcome to debusine!")
         tree = self.assertHTMLValid(response)
+
+        self.assertTextContentEqual(
+            tree.xpath("//h1")[0], "Welcome to debusine!"
+        )
+
         ul = tree.xpath("//ul[@id='navbar-right']")[0]
         self.assertEqual(
             ul.li.a.get("href"),
             reverse("accounts:login") + f"?next={reverse('homepage:homepage')}",
         )
 
-        self.assertNotContains(
-            response, self._get_logged_in_user_element("testuser"), html=True
-        )
+        self.assertFalse(tree.xpath("//ul[@id='navbar-user-actions']"))
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
         self.assertNotContains(response, self.create_work_request_html)
@@ -109,6 +103,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertContains(
             response, self.no_workspaces_not_authenticated, html=True
         )
+
+        ul = tree.xpath("//ul[@id='scope-list']")[0]
+        self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
+        self.assertTextContentEqual(ul.li.a, "debusine")
 
     def test_homepage_logged_in(self):
         """User is logged in: contains "You are authenticated as: username"."""
@@ -124,9 +122,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         ul = tree.xpath("//ul[@id='navbar-right']")[0]
         self.assertTextContentEqual(ul.li.a, username)
-        self.assertEqual(
-            ul.li.ul.li[-1].a.get("href"), reverse("accounts:logout")
-        )
+        ul = tree.xpath("//ul[@id='navbar-user-actions']")[0]
+        self.assertEqual(ul.li[-1].a.get("href"), reverse("accounts:logout"))
 
         self.assertContains(response, self.list_your_tokens_html, html=True)
         self.assertContains(response, self.create_work_request_html, html=True)
@@ -223,6 +220,24 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertEqual(msgdiv.get("class"), "toast")
         self.assertEqual(msgdiv.get("role"), "alert")
         self.assertEqual(msgdiv.div[1].text.strip(), "Error message")
+
+    def test_homepage_scope_list(self):
+        """Homepage lists visible scopes."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        self.playground.get_or_create_scope("scope2")
+
+        with override_permission(
+            "debusine.db.models.Scope.can_display", ListFilter, exclude=[scope1]
+        ):
+            response = self.client.get(reverse("homepage:homepage"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        ul = tree.xpath("//ul[@id='scope-list']")[0]
+        self.assertEqual(
+            [self.get_node_text_normalized(li) for li in ul.li],
+            ["debusine", "scope2"],
+        )
 
 
 class LoginViewTests(TestCase):

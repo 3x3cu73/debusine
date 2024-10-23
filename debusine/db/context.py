@@ -34,7 +34,9 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from debusine.db.models import Scope, Workspace
+from django.contrib.auth.models import AnonymousUser
+
+from debusine.db.models import Scope, User, Workspace
 
 
 class ContextConsistencyError(Exception):
@@ -42,18 +44,33 @@ class ContextConsistencyError(Exception):
 
 
 class Context:
-    """Storage for Debusine application context."""
+    """
+    Storage for Debusine application context.
+
+    Setting the application context needs to be done in a specific order:
+
+    1. ``context.set_scope()``
+    2. ``context.set_user()``
+    3. ``context.set_workspace()``
+
+    This reflects the order in which information is available in the middleware
+    chain, where scope is needed first in order to activate URL resolution,
+    which is a prerequisite of the auth layer which will then populate the user.
+    """
 
     # https://github.com/django/asgiref/issues/473
 
     # Use slots to catch typos in functions that set context variables
-    __slots__ = ["_scope", "_workspace"]
+    __slots__ = ["_scope", "_user", "_workspace"]
 
     def __init__(self) -> None:
         """Initialize the default values."""
         super().__init__()
         self._scope: ContextVar[Scope | None] = ContextVar(
             "scope", default=None
+        )
+        self._user: ContextVar[User | AnonymousUser | None] = ContextVar(
+            "user", default=None
         )
         self._workspace: ContextVar[Workspace | None] = ContextVar(
             "workspace", default=None
@@ -64,70 +81,101 @@ class Context:
         """Get the current scope."""
         return self._scope.get()
 
-    @scope.setter
-    def scope(self, new_scope: Scope | None) -> None:
+    def set_scope(self, new_scope: Scope) -> None:
         """
         Set the current scope.
 
-        If a workspace is currently set for a different scope, it will be set to
-        None.
+        This needs to be called *before* ``set_user``.
+
+        :raises ContextConsistencyError: if the scope had already been set
         """
-        if new_scope is None:
-            self._scope.set(None)
-            self._workspace.set(None)
-            return
+        if (scope := self.scope) is not None:
+            raise ContextConsistencyError(f"Scope was already set to {scope}")
 
         self._scope.set(new_scope)
+        self._user.set(None)
+        self._workspace.set(None)
 
-        if (
-            current_workspace := self.workspace
-        ) is not None and current_workspace.scope != new_scope:
-            self._workspace.set(None)
+    @property
+    def user(self) -> User | AnonymousUser | None:
+        """
+        Get the current user.
+
+        :return: the current user, or None if it has not been initialized yet
+                 from the request
+        """
+        return self._user.get()
+
+    def set_user(self, new_user: User | AnonymousUser) -> None:
+        """
+        Set the current user.
+
+        This needs to be set *after* ``set_scope``.
+        """
+        if (scope := self.scope) is None:
+            raise ContextConsistencyError("Cannot set user before scope")
+
+        if (user := self.user) is not None:
+            raise ContextConsistencyError(f"User was already set to {user}")
+
+        if not Scope.can_display.test(scope, user=new_user):
+            raise ContextConsistencyError(
+                f"User {new_user} cannot access scope {scope}"
+            )
+
+        self._user.set(new_user)
 
     @property
     def workspace(self) -> Workspace | None:
         """Get the current workspace."""
         return self._workspace.get()
 
-    @workspace.setter
-    def workspace(self, new_workspace: Workspace | None) -> None:
+    def set_workspace(self, new_workspace: Workspace) -> None:
         """
         Set the current workspace.
 
-        If the scope is not set, the scope will also be set using the
-        workspace's scope.
-
-        If the workspace belongs to a scope that is not the current scope,
-        ContextConsistencyError is raised.
+        This needs to be called after ``set_scope`` and ``set_user``.
         """
-        if new_workspace is None:
-            self._workspace.set(None)
-            return
+        if (scope := self.scope) is None:
+            raise ContextConsistencyError("Cannot set workspace before scope")
 
-        if (current_scope := self.scope) is None:
-            self._scope.set(new_workspace.scope)
-            self._workspace.set(new_workspace)
-        elif current_scope == new_workspace.scope:
-            self._workspace.set(new_workspace)
-        else:
+        if (user := self.user) is None:
+            raise ContextConsistencyError("Cannot set workspace before user")
+
+        if (workspace := self.workspace) is not None:
+            raise ContextConsistencyError(
+                f"Workspace was already set to {workspace}"
+            )
+
+        if new_workspace.scope != scope:
             raise ContextConsistencyError(
                 f"workspace scope {new_workspace.scope.name!r}"
-                f" does not match current scope {current_scope.name!r}"
+                f" does not match current scope {scope.name!r}"
             )
+
+        if not Workspace.can_display.test(new_workspace, user=user):
+            raise ContextConsistencyError(
+                f"User {user} cannot access workspace {new_workspace}"
+            )
+
+        self._workspace.set(new_workspace)
 
     def reset(self) -> None:
         """Reset the application context to default values."""
+        self._user.set(None)
         self._scope.set(None)
         self._workspace.set(None)
 
     @contextmanager
     def local(self) -> Generator[None, None, None]:
         """Restore application context when the context manager ends."""
+        orig_user = self.user
         orig_scope = self.scope
         orig_workspace = self.workspace
         try:
             yield
         finally:
+            self._user.set(orig_user)
             self._scope.set(orig_scope)
             self._workspace.set(orig_workspace)
 
