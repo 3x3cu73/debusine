@@ -196,7 +196,7 @@ Artifacts belong to workspaces. To create a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin create_workspace Debian
+  $ sudo -u debusine-server debusine-admin create_workspace debian/Debian
 
 Workspaces are created ``Private`` by default (only registered users
 can access its resources) and without a default expiration delay. Use
@@ -215,7 +215,7 @@ To change the permissions of the workspace `Debian` to `public`:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin manage_workspace Debian --public
+  $ sudo -u debusine-server debusine-admin manage_workspace debian/Debian --public
 
 ``list_workspaces``
 ~~~~~~~~~~~~~~~~~~~
@@ -225,10 +225,10 @@ List the workspaces with information:
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin list_workspaces
-  Name    Public    Default Expiration Delay (days)    Default File Store      # Other File Stores
-  ------  --------  ---------------------------------  --------------------  ---------------------
-  System  True      Never                              Default (Local)                           0
-  Debian  False     Never                              Default (Local)                           0
+  Name             Public    Default Expiration Delay (days)    Default File Store      # Other File Stores
+  ---------------  --------  ---------------------------------  --------------------  ---------------------
+  debusine/System  True      Never                              Default (Local)                           0
+  debian/Debian    False     Never                              Default (Local)                           0
 
   Number of workspaces: 2
 
