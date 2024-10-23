@@ -50,6 +50,15 @@ page.
 Clicking on the name of the workflow brings you to the detailed work
 request view showing the progress of the workflow.
 
+Clicking on the total number of work requests inside the workflow brings
+you to the list of work-requests with a filter restricting work requests
+to said workflow. Clicking on the number of
+failed/successful/not-completed work requests brings you to the same list
+with an extra filter to restrict to the corresponding subset.
+
+If the runtime status is "Needs input", then this label links to the
+(first) work-request that actually needs input.
+
 Runtime status of the workflow 
 ------------------------------
 
@@ -74,6 +83,12 @@ here, first match defines the status):
 
 Expected changes
 ================
+
+* Add new filters to the list of work-requests:
+  * workflow: restrict to work-requests part of the given workflow
+  * status: restrict to work requests having one of the listed "status"
+  * result: restrict to work requests having one of the listed "result"
+  * task_type: restrict to work requests having one of the listed "task_type"
 
 * Modify all WAIT tasks to explicicitly set the ``needs_input`` key in
   their ``workflow_data`` field of created work requests. This is probably
