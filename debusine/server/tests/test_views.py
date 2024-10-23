@@ -15,7 +15,7 @@ import shutil
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, ClassVar, TYPE_CHECKING
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -49,6 +49,7 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     WorkflowTemplate,
+    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -2545,16 +2546,22 @@ class LookupSingleViewTests(TestCase):
 class LookupMultipleViewTests(TestCase):
     """Tests for LookupMultipleView."""
 
-    def setUp(self):
-        """Set up common objects."""
-        self.workspace = self.playground.create_workspace(
+    workspace: ClassVar[Workspace]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(
             name="public", public=True
         )
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+        cls.worker = Worker.objects.create_with_fqdn(
+            "worker-test", cls.playground.create_token_enabled()
         )
-        self.work_request = self.create_work_request(
-            worker=self.worker, task_name="noop", workspace=self.workspace
+        cls.work_request = cls.playground.create_work_request(
+            worker=cls.worker, task_name="noop", workspace=cls.workspace
         )
 
     def test_unauthenticated(self):
@@ -2639,6 +2646,7 @@ class LookupMultipleViewTests(TestCase):
             "expect_type": expect_type,
             "default_category": default_category,
         }
+        assert self.worker.token
         return self.client.post(
             reverse("api:lookup-multiple"),
             data=data,

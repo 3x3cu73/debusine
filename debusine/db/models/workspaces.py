@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, Optional, TYPE_CHECKING, TypeAlias, Union, cast
+from typing import Any, TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.conf import settings
 from django.db import models
@@ -177,7 +177,7 @@ class Workspace(models.Model):
     def get_collection(
         self,
         *,
-        user: Optional["User"],
+        user: Union["User", "AnonymousUser"],
         category: str,
         name: str,
         visited: set[int] | None = None,
@@ -198,7 +198,7 @@ class Workspace(models.Model):
         from debusine.db.models import Collection
 
         # Ensure that the user can access this workspace
-        if not self.public and user is None:
+        if not Workspace.can_display.test(self, user=user):
             raise Collection.DoesNotExist
 
         # Lookup in this workspace

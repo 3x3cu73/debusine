@@ -39,6 +39,14 @@ from debusine.test.utils import preserve_task_registry
 class AutopkgtestWorkflowTests(TestCase):
     """Unit tests for :py:class:`AutopkgtestWorkflow`."""
 
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        workspace = cls.playground.get_default_workspace()
+        workspace.public = True
+        workspace.save()
+
     def create_autopkgtest_workflow(
         self,
         extra_task_data: dict[str, Any] | None = None,

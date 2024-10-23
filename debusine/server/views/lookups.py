@@ -43,7 +43,7 @@ class LookupSingleView(views.APIView):
         lookup_deserialized = LookupSingleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
-        lookup_user = request.user if request.user.is_authenticated else None
+        lookup_user = request.user
 
         if work_request.worker != getattr(request.token, "worker", None):
             return ProblemResponse(
@@ -99,7 +99,7 @@ class LookupMultipleView(views.APIView):
         lookup_deserialized = LookupMultipleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
-        lookup_user = request.user if request.user.is_authenticated else None
+        lookup_user = request.user
 
         if work_request.worker != worker:
             return ProblemResponse(

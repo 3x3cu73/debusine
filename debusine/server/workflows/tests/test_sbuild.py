@@ -34,6 +34,14 @@ from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
     """Unit tests for SbuildWorkflow class."""
 
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        workspace = cls.playground.get_default_workspace()
+        workspace.public = True
+        workspace.save()
+
     def create_sbuild_template(
         self, name: str = "sbuild", task_data: dict[str, Any] | None = None
     ):

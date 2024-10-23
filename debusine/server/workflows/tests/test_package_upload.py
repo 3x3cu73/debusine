@@ -32,6 +32,14 @@ from debusine.test.django import TestCase
 class PackageUploadWorkflowTests(TestCase):
     """Unit tests for :py:class:`PackageUploadWorkflow`."""
 
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        workspace = cls.playground.get_default_workspace()
+        workspace.public = True
+        workspace.save()
+
     def create_package_upload_workflow(
         self,
         *,

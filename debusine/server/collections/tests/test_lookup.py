@@ -12,13 +12,14 @@
 from collections.abc import Iterable, Sequence
 from typing import Any, ClassVar, assert_never
 
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    Group,
     User,
     WorkRequest,
     WorkflowTemplate,
@@ -33,19 +34,27 @@ from debusine.server.collections.lookup import (
     reconstruct_lookup,
 )
 from debusine.tasks.models import LookupMultiple
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class LookupMixin(TestHelpersMixin):
+class LookupMixin(TestCase):
     """Helpers for lookup tests."""
 
     user: ClassVar[User]
+    owners: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
+        workspace = cls.playground.get_default_workspace()
+        workspace.public = True
+        workspace.save()
+        cls.owners = Group.objects.create(
+            scope=cls.playground.default_scope, name="Owners"
+        )
+        cls.owners.users.add(cls.user)
 
     def create_artifact_item(
         self,
@@ -154,7 +163,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
-        user: User | bool | None = True,
+        user: User | bool | AnonymousUser = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -162,7 +171,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         if user is True:
             user = self.user
         elif user is False:
-            user = None
+            user = AnonymousUser()
 
         self.assertEqual(
             lookup_single(
@@ -175,7 +184,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         self,
         lookup: int | str,
         *,
-        user: User | bool | None = True,
+        user: User | bool | AnonymousUser = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -183,7 +192,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         if user is True:
             user = self.user
         elif user is False:
-            user = None
+            user = AnonymousUser()
 
         with self.assertRaisesRegex(
             KeyError, f"'{lookup}' does not exist or is hidden"
@@ -195,7 +204,7 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_empty_lookup(self) -> None:
         """An empty lookup raises LookupError."""
         with self.assertRaisesRegex(LookupError, "Empty lookup"):
-            lookup_single("", default_workspace(), user=None)
+            lookup_single("", default_workspace(), user=AnonymousUser())
 
     def test_specific_artifact(self) -> None:
         """`nnn@artifacts` finds a specific artifact."""
@@ -222,7 +231,9 @@ class LookupSingleTests(LookupMixin, TestCase):
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
                 ):
-                    lookup_single(artifact.id, default_workspace(), user=None)
+                    lookup_single(
+                        artifact.id, default_workspace(), user=AnonymousUser()
+                    )
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
@@ -259,7 +270,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_specific_collection(self) -> None:
         """`nnn@collections` finds a specific collection."""
@@ -292,7 +303,9 @@ class LookupSingleTests(LookupMixin, TestCase):
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
                 ):
-                    lookup_single(collection.id, default_workspace(), user=None)
+                    lookup_single(
+                        collection.id, default_workspace(), user=AnonymousUser()
+                    )
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
@@ -333,7 +346,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
@@ -344,6 +357,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         wprivate = self.playground.create_workspace(
             name="private", public=False
         )
+        wprivate.assign_role(Workspace.Roles.OWNER, self.owners)
         cprivate = self.playground.create_collection(
             "test", CollectionCategory.TEST, workspace=wprivate
         )
@@ -365,21 +379,25 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         # Inheritance chain is always followed for public datasets
         wstart.set_inheritance([wpublic])
-        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=AnonymousUser(), workspace=wstart
+        )
         self.assert_lookup_equal(
             lookup, cpublic, user=self.user, workspace=wstart
         )
 
         # Inheritance chain on private datasets is followed only if logged in
         wstart.set_inheritance([wprivate])
-        self.assert_lookup_fails(lookup, user=None, workspace=wstart)
+        self.assert_lookup_fails(lookup, user=AnonymousUser(), workspace=wstart)
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wstart
         )
 
         # Inheritance chain skips private datasets but can see public ones
         wstart.set_inheritance([wprivate, wpublic])
-        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=AnonymousUser(), workspace=wstart
+        )
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wstart
         )
@@ -391,7 +409,9 @@ class LookupSingleTests(LookupMixin, TestCase):
             "internal@collections is only valid in the context of a workflow",
         ):
             lookup_single(
-                "internal@collections", default_workspace(), user=None
+                "internal@collections",
+                default_workspace(),
+                user=AnonymousUser(),
             )
 
     def test_internal_collection(self) -> None:
@@ -425,10 +445,11 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_explicit_category_restricts_workspace(self) -> None:
         """Collection lookups require the given workspace or a public one."""
-        private_workspaces = [
-            self.playground.create_workspace(name=f"private{i}")
-            for i in range(2)
-        ]
+        private_workspaces: list[Workspace] = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+            private_workspaces.append(workspace)
         public_workspace = self.playground.create_workspace(
             name="public", public=True
         )
@@ -462,7 +483,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_implicit_category(self) -> None:
         """Collections can be looked up using an implicit category."""
@@ -629,7 +650,9 @@ class LookupMultipleTests(LookupMixin, TestCase):
             f"'{artifact.id}@artifacts' is not of type 'collection'",
         ):
             lookup_multiple(
-                self.parse_lookup(lookup), default_workspace(), user=None
+                self.parse_lookup(lookup),
+                default_workspace(),
+                user=AnonymousUser(),
             )
 
     def test_child_type_bare(self) -> None:
@@ -1004,15 +1027,17 @@ class LookupMultipleTests(LookupMixin, TestCase):
             for i in range(10)
         ]
 
-        # Each of these makes three queries: one for the workspace (in
-        # assert_lookup_equal), one for the containing collection, and one
-        # for the set of collection items.
-        with self.assertNumQueries(3):
+        # Each of these makes 4 queries:
+        # 1. look up the workspace (in assert_lookup_equal)
+        # 2. check if the workspace is accessible
+        # 3. find the containing collection
+        # 4. list the set of collection items.
+        with self.assertNumQueries(4):
             self.assert_lookup_equal(
                 {"collection": f"collection@{CollectionCategory.TEST}"},
                 artifact_items,
             )
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             self.assert_lookup_equal(
                 {
                     "collection": f"collection@{CollectionCategory.TEST}",

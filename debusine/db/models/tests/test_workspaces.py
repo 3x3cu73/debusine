@@ -69,9 +69,11 @@ class WorkspaceTests(TestCase):
         workspace: Workspace,
         name: str,
         category: CollectionCategory = CollectionCategory.SUITE,
-        user: User | None = None,
+        user: User | AnonymousUser | None = None,
     ) -> Collection:
         """Shortcut to lookup a collection from a workspace."""
+        if user is None:
+            user = AnonymousUser()
         return workspace.get_collection(name=name, category=category, user=user)
 
     @classmethod
@@ -350,29 +352,43 @@ class WorkspaceTests(TestCase):
         )
         wstart = self.playground.create_workspace(name="start", public=True)
 
+        group = Group.objects.create(scope=wpriv.scope, name="Owners")
+        group.users.add(self.user)
+        wpriv.assign_role(Workspace.Roles.OWNER, group)
+
+        other_user = User.objects.create_user(
+            username="other", email="other@example.org"
+        )
+
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=self.user)
+        self.assertGetCollectionFails(wstart, "test", user=other_user)
 
         # Lookups in the workspace itself do check restrictions
         self.assertGetCollectionEqual(wpub, "test", cpub, user=None)
         self.assertGetCollectionEqual(wpub, "test", cpub, user=self.user)
+        self.assertGetCollectionEqual(wpub, "test", cpub, user=other_user)
         self.assertGetCollectionFails(wpriv, "test", user=None)
         self.assertGetCollectionEqual(wpriv, "test", cpriv, user=self.user)
+        self.assertGetCollectionFails(wpriv, "test", user=other_user)
 
         # Inheritance chain is always followed for public datasets
         wstart.set_inheritance([wpub])
         self.assertGetCollectionEqual(wstart, "test", cpub, user=None)
         self.assertGetCollectionEqual(wstart, "test", cpub, user=self.user)
+        self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
         # Inheritance chain on private datasets is followed only if logged in
         wstart.set_inheritance([wpriv])
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=self.user)
+        self.assertGetCollectionFails(wstart, "test", user=other_user)
 
         # Inheritance chain skips private datasets but can see public ones
         wstart.set_inheritance([wpriv, wpub])
         self.assertGetCollectionEqual(wstart, "test", cpub, user=None)
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=self.user)
+        self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
     def test_assign_role(self) -> None:
         """Test assigning roles."""
