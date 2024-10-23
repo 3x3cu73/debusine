@@ -15,10 +15,12 @@ from typing import Any, Optional, TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.conf import settings
 from django.db import models
-from django.db.models import QuerySet, UniqueConstraint
+from django.db.models import Q, QuerySet, UniqueConstraint
 
+from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
+from debusine.db.models.permissions import RequireRole
 from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
@@ -45,6 +47,10 @@ class WorkspaceManager(models.Manager["Workspace"]):
         kwargs.setdefault("default_file_store", FileStore.default())
         return Workspace.objects.create(name=name, scope=scope, **kwargs)
 
+    def get_roles_model(self) -> type["WorkspaceRole"]:
+        """Get the model used for role assignment."""
+        return WorkspaceRole
+
 
 DEFAULT_WORKSPACE_NAME = "System"
 
@@ -56,7 +62,7 @@ def default_workspace() -> "Workspace":
     )
 
 
-class WorkspaceRoles(models.TextChoices):
+class WorkspaceRoles(permissions.Roles):
     """Available roles for a Workspace."""
 
     OWNER = "owner", "Owner"
@@ -93,6 +99,9 @@ class Workspace(models.Model):
     scope = models.ForeignKey(
         Scope, on_delete=models.PROTECT, related_name="workspaces"
     )
+
+    can_display = RequireRole(role=Roles.OWNER, or_q=Q(public=True))
+    can_write = RequireRole(role=Roles.OWNER, or_q=Q(public=True))
 
     class Meta(TypedModelMeta):
         constraints = [

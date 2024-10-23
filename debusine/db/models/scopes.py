@@ -16,6 +16,9 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
+from debusine.db.models import permissions
+from debusine.db.models.permissions import AllowAll
+
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
@@ -62,7 +65,11 @@ def validate_scope_name(value: str) -> None:
         )
 
 
-class ScopeRoles(models.TextChoices):
+class ScopeManager(models.Manager["Scope"]):
+    """Manager for Scope model."""
+
+
+class ScopeRoles(permissions.Roles):
     """Available roles for a Scope."""
 
     OWNER = "owner", "Owner"
@@ -111,6 +118,9 @@ class Scope(models.Model):
             )
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
+
+    objects = ScopeManager()
+    can_display = AllowAll["Scope"]()
 
 
 class ScopeRole(models.Model):
