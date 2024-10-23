@@ -1069,7 +1069,9 @@ class SimpleSystemImageBuildTests(
             },
         ]
 
-        keyring_contents_0 = b"The contents of the keyring 0"
+        keyring_contents_0 = (
+            b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nASCII-armored keyring"
+        )
 
         responses.add(
             responses.GET,

@@ -71,7 +71,9 @@ class SystemBootstrap(
         file = tempfile.NamedTemporaryFile(
             dir=keyring_directory,
             prefix="keyring-repo-",
-            suffix=".asc",
+            # Detect ASCII armoring:
+            # https://www.rfc-editor.org/rfc/rfc4880#section-6.2
+            suffix=".asc" if keyring.startswith(b"-----BEGIN") else ".gpg",
             delete=False,
         )
         Path(file.name).write_bytes(keyring)
