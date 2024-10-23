@@ -121,6 +121,8 @@ repos:
     rev: v0.10.0.1
     hooks:
       - id: shellcheck
+        # Always pass this as input, since it's sourced by other scripts.
+        args: [debian/tests/utils/add-debusine-log-files-to-artifacts.sh]
   - repo: https://github.com/jendrikseipp/vulture
     rev: v2.11
     hooks:
