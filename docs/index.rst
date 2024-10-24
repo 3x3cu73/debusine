@@ -52,11 +52,8 @@ If you are new to debusine, you will want to read
    :caption: Reference
    :maxdepth: 2
 
-   reference/tasks
-   reference/artifacts
-   reference/collections
+   reference/index-building-blocks
    reference/work-requests
-   reference/workflows
    reference/lookup-syntax
    reference/signing-service
    reference/faq
