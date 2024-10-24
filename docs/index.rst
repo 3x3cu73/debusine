@@ -53,14 +53,13 @@ If you are new to debusine, you will want to read
    :maxdepth: 2
 
    reference/index-building-blocks
-   reference/work-requests
    reference/lookup-syntax
-   reference/signing-service
    reference/faq
    reference/runtime-environment
    reference/package-repositories
    reference/index-cli
    reference/api/python-client
+   reference/internals/index
    reference/index-contributors
    reference/devel-blueprints/index
    reference/release-history
