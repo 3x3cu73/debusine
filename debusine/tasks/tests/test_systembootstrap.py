@@ -208,10 +208,10 @@ class SystemBootstrapTests(
         self.assertEqual(actual["Trusted"], "yes")
 
     @responses.activate
-    def test_deb822_source_file_download_signature(self) -> None:
-        """Generate Deb822 and downloads a signature file."""
-        keyring_contents = b"some-keyring"
-        keyring_url = "https://example.com/keyring_file.txt"
+    def test_deb822_source_file_download_keyring_binary(self) -> None:
+        """Generate Deb822 and downloads a binary keyring file."""
+        keyring_contents = b"\x99\x02"
+        keyring_url = "https://example.com/keyring_file.gpg"
         keyring_directory = self.create_temporary_directory()
 
         repository = self.create_and_validate_repo(
@@ -230,6 +230,36 @@ class SystemBootstrapTests(
         )
 
         signed_by_keyring = Path(actual["Signed-By"])
+        self.assertTrue(signed_by_keyring.name.endswith(".gpg"))
+        self.assertEqual(signed_by_keyring.read_bytes(), keyring_contents)
+
+        # It was created in the correct directory
+        self.assertTrue(signed_by_keyring.is_relative_to(keyring_directory))
+
+    @responses.activate
+    def test_deb822_source_file_download_keyring_ascii(self) -> None:
+        """Generate Deb822 and downloads an ASCII-armored keyring file."""
+        keyring_contents = b"-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
+        keyring_url = "https://example.com/keyring_file.asc"
+        keyring_directory = self.create_temporary_directory()
+
+        repository = self.create_and_validate_repo(
+            SystemBootstrapRepositoryCheckSignatureWith.EXTERNAL,
+            keyring_url=keyring_url,
+        )
+
+        self.assertIsNotNone(repository.keyring)
+        assert repository.keyring
+        responses.add(
+            responses.GET, repository.keyring.url, body=keyring_contents
+        )
+
+        actual = self.task._deb822_source(
+            repository, keyring_directory=keyring_directory, use_signed_by=True
+        )
+
+        signed_by_keyring = Path(actual["Signed-By"])
+        self.assertTrue(signed_by_keyring.name.endswith(".asc"))
         self.assertEqual(signed_by_keyring.read_bytes(), keyring_contents)
 
         # It was created in the correct directory

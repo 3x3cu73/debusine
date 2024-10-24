@@ -345,8 +345,10 @@ class MmDebstrapTests(
             },
         ]
 
-        keyring_contents_0 = b"The contents of the keyring 0"
-        keyring_contents_1 = b"The contents of the keyring 1"
+        keyring_contents_0 = (
+            b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nASCII-armored keyring"
+        )
+        keyring_contents_1 = b"Binary keyring"
 
         responses.add(
             responses.GET,
@@ -435,9 +437,9 @@ class MmDebstrapTests(
             Path(host_repositories[3]["Signed-By"]), self.task._keyrings
         )
 
-        # With .asc names
-        self.assertEqual(self.task._keyrings[0].suffix, ".asc")
-        self.assertEqual(self.task._keyrings[1].suffix, ".asc")
+        # With appropriate extensions
+        self.assertEqual(Path(host_repositories[2]["Signed-By"]).suffix, ".asc")
+        self.assertEqual(Path(host_repositories[3]["Signed-By"]).suffix, ".gpg")
 
         # Two keyrings added
         self.assertEqual(len(self.task._keyrings), 2)
