@@ -132,6 +132,12 @@ class AuthorizationMiddleware:
         """Middleware entry point."""
         from debusine.db.context import ContextConsistencyError, context
 
+        # request.user may be a lazy object, e.g. as set up by
+        # AuthenticationMiddleware.  In that case we must force it to be
+        # evaluated here, as otherwise asgiref.sync.AsyncToSync may try to
+        # evaluate it when restoring context and will raise a
+        # SynchronousOnlyOperation exception.
+        request.user.username
         try:
             context.set_user(request.user)
         except ContextConsistencyError as e:

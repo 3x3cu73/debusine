@@ -12,14 +12,16 @@
 import unittest
 from collections.abc import Callable
 from typing import Any, ClassVar, cast
+from unittest import mock
 
 import django.http
 from django.conf import settings
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils.functional import SimpleLazyObject
 
 from debusine.db.context import context
-from debusine.db.models import Scope
+from debusine.db.models import Scope, User
 from debusine.db.models.permissions import AllowAll, DenyAll
 from debusine.server.scopes import (
     AuthorizationMiddleware,
@@ -180,3 +182,19 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
             response.content, b"User playground cannot access scope scope"
         )
         self.assertIsNone(context.user)
+
+    def test_evaluates_lazy_object(self) -> None:
+        """Lazy objects are evaluated before storing them in the context."""
+        context.set_scope(self.scope)
+        mw = self.get_middleware()
+        request = RequestFactory().get("/")
+        request.user = SimpleLazyObject(
+            self.playground.get_default_user
+        )  # type: ignore[assignment]
+        with override_permission(
+            "debusine.db.models.Scope.can_display", AllowAll
+        ):
+            self.assertIs(mw(request), MOCK_RESPONSE)
+        default_user = self.playground.get_default_user()
+        with mock.patch.object(User.objects, "get", side_effect=RuntimeError):
+            self.assertEqual(context.user, default_user)
