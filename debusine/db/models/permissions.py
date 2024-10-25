@@ -12,24 +12,36 @@
 import abc
 from collections.abc import Collection, Generator
 from contextlib import contextmanager
-from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
+from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
-from django.db.models import Manager, Model, Q, QuerySet, TextChoices
+from django.db import models
+from django.db.models import (
+    Manager,
+    Model,
+    Q,
+    QuerySet,
+    TextChoices,
+    UniqueConstraint,
+)
 
 from debusine.db.context import context
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
+    from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models import User
+    from debusine.db.models import Group, User
+else:
+    TypedModelMeta = object
 
 
-class Roles(TextChoices):
+class RolesBase(TextChoices):
     """TextChoices used as roles."""
 
 
 M = TypeVar("M", bound=Model)
-R = TypeVar("R", bound=Roles)
+MR = TypeVar("MR", bound=Model)
+R = TypeVar("R", bound=RolesBase)
 
 
 class ResourceManager(abc.ABC, Manager[M]):
@@ -38,6 +50,68 @@ class ResourceManager(abc.ABC, Manager[M]):
     @abc.abstractmethod
     def get_roles_model(self) -> type["Model"]:
         """Get the model used for role assignment."""
+
+
+# FIXME: I'm not sure this helps much besides providing a common assign_role, and maybe get_roles.
+# FIXME: I'm not sure if get_roles is very significant in the future given !1231
+class Resource(Model, Generic[MR, R]):
+    """Common methods for Models with roles."""
+
+    class Meta:
+        abstract = True
+
+    def assign_role(self, role: R, group: "Group") -> MR:
+        """Assign a role to a group."""
+        (
+            assignment,
+            _,
+        ) = self.__class__.objects.get_roles_model().objects.get_or_create(
+            resource=self, group=group, role=role
+        )
+        return assignment
+
+
+# FIXME: this looks nice in principle, but mypy doesn't support dynamically
+# generated base classes:
+# debusine/db/models/scopes.py:…: error: Unsupported dynamic base class "resource_role_class"
+def resource_role_class(model_class: type[M]):
+    """Create a base class for role assignments."""
+
+    roles_class: type[RolesBase] = cast(type[RolesBase], model_class.Roles)
+
+    class ResourceRoleBase(Model):
+        """Gives roles to groups on a resource model."""
+
+        Roles: TypeAlias = roles_class
+
+        resource = models.ForeignKey(
+            model_class,
+            on_delete=models.PROTECT,
+            related_name="roles",
+        )
+
+        group = models.ForeignKey(
+            "Group",
+            on_delete=models.PROTECT,
+            related_name="scope_roles",
+        )
+
+        role = models.CharField(max_length=16, choices=roles_class.choices)
+
+        class Meta(TypedModelMeta):
+            abstract = True
+            constraints = [
+                UniqueConstraint(
+                    fields=["resource", "group", "role"],
+                    name="%(app_label)s_%(class)s_unique_resource_group_role",
+                ),
+            ]
+
+        def __str__(self) -> str:
+            """Return a description of the role assignment."""
+            return f"{self.group}─{self.role}⟶{self.resource}"
+
+    return ResourceRoleBase
 
 
 class ModelPredicate(abc.ABC, Manager[M]):

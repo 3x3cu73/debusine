@@ -17,7 +17,12 @@ from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
 from debusine.db.models import permissions
-from debusine.db.models.permissions import AllowAll, ResourceManager
+from debusine.db.models.permissions import (
+    AllowAll,
+    Resource,
+    ResourceManager,
+    resource_role_class,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -73,13 +78,13 @@ class ScopeManager(ResourceManager["Scope"]):
         return ScopeRole
 
 
-class ScopeRoles(permissions.Roles):
+class ScopeRoles(permissions.RolesBase):
     """Available roles for a Scope."""
 
     OWNER = "owner", "Owner"
 
 
-class Scope(models.Model):
+class Scope(Resource["ScopeRole", "ScopeRoles"]):
     """
     Scope model.
 
@@ -102,10 +107,7 @@ class Scope(models.Model):
         """Assign a role to a group."""
         if group.scope != self:
             raise ValueError(f"group {group} is not in scope {self}")
-        scope_role, _ = ScopeRole.objects.get_or_create(
-            scope=self, group=group, role=role
-        )
-        return scope_role
+        return super().assign_role(role, group)
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(
@@ -127,33 +129,5 @@ class Scope(models.Model):
     can_display = AllowAll["Scope"]()
 
 
-class ScopeRole(models.Model):
+class ScopeRole(resource_role_class(Scope)):
     """Role assignments for scopes."""
-
-    Roles: TypeAlias = ScopeRoles
-
-    resource = models.ForeignKey(
-        Scope,
-        on_delete=models.PROTECT,
-        related_name="roles",
-    )
-
-    group = models.ForeignKey(
-        "Group",
-        on_delete=models.PROTECT,
-        related_name="scope_roles",
-    )
-
-    role = models.CharField(max_length=16, choices=Roles.choices)
-
-    class Meta(TypedModelMeta):
-        constraints = [
-            UniqueConstraint(
-                fields=["resource", "group", "role"],
-                name="%(app_label)s_%(class)s_unique_resource_group_role",
-            ),
-        ]
-
-    def __str__(self) -> str:
-        """Return a description of the role assignment."""
-        return f"{self.group}─{self.role}⟶{self.resource}"

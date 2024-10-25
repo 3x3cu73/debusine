@@ -20,7 +20,11 @@ from django.db.models import Q, QuerySet, UniqueConstraint
 from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
-from debusine.db.models.permissions import RequireRole, ResourceManager
+from debusine.db.models.permissions import (
+    RequireRole,
+    Resource,
+    ResourceManager,
+)
 from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
@@ -62,13 +66,13 @@ def default_workspace() -> "Workspace":
     )
 
 
-class WorkspaceRoles(permissions.Roles):
+class WorkspaceRoles(permissions.RolesBase):
     """Available roles for a Workspace."""
 
     OWNER = "owner", "Owner"
 
 
-class Workspace(models.Model):
+class Workspace(Resource["WorkspaceRole", WorkspaceRoles]):
     """Workspace model."""
 
     Roles: TypeAlias = WorkspaceRoles
@@ -117,10 +121,7 @@ class Workspace(models.Model):
         """Assign a role to a group."""
         if group.scope != self.scope:
             raise ValueError(f"group {group} is not in scope {self.scope}")
-        workspace_role, _ = WorkspaceRole.objects.get_or_create(
-            resource=self, group=group, role=role
-        )
-        return workspace_role
+        return super().assign_role(role, group)
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(
