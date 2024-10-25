@@ -11,14 +11,12 @@
 
 from unittest import mock
 
-from django.test import TestCase
-
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.memory import MemoryFileBackend
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class MemoryFileBackendTests(TestHelpersMixin, TestCase):
+class MemoryFileBackendTests(TestCase):
     """Tests for MemoryFileBackend."""
 
     playground_needed = False
