@@ -13,11 +13,13 @@ from typing import ClassVar
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 
+from debusine.db.context import context
 from debusine.db.models import Group, Scope, User, Workspace
 from debusine.db.models.permissions import (
     AllowAll,
     DenyAll,
     ListFilter,
+    ModelPredicate,
     RequireRole,
     make_mock_predicate,
 )
@@ -39,11 +41,10 @@ class PermissionTests(TestCase):
         cls.scope1 = cls.playground.get_or_create_scope("scope")
         cls.user = cls.playground.get_default_user()
 
-    def test_allow_all_anonymous(self) -> None:
-        """Test AllowAll predicate on the anonymous user."""
-        user = AnonymousUser()
-        pred = make_mock_predicate(Scope, AllowAll)
-
+    def assert_all_allowed(
+        self, pred: ModelPredicate[Scope], user: User | AnonymousUser
+    ) -> None:
+        """Check that all scopes test as allowed."""
         self.assertQuerySetEqual(
             pred(user=user), [self.scope, self.scope1], ordered=False
         )
@@ -53,75 +54,96 @@ class PermissionTests(TestCase):
         )
         self.assertTrue(pred.test(self.scope, user=user))
         self.assertTrue(pred.test(self.scope1, user=user))
+
+    def assert_allowed(
+        self,
+        pred: ModelPredicate[Scope],
+        user: User | AnonymousUser,
+        scopes: list[Scope],
+    ) -> None:
+        """Check that all scopes test as allowed."""
+        self.assertQuerySetEqual(pred(user=user), scopes, ordered=False)
+        self.assertEqual(
+            pred.bulk_test([self.scope, self.scope1], user=user),
+            {
+                self.scope: self.scope in scopes,
+                self.scope1: self.scope1 in scopes,
+            },
+        )
+        self.assertEqual(pred.test(self.scope, user=user), self.scope in scopes)
+        self.assertEqual(
+            pred.test(self.scope1, user=user), self.scope1 in scopes
+        )
+
+    def test_allow_all_anonymous(self) -> None:
+        """Test AllowAll predicate on the anonymous user."""
+        pred = make_mock_predicate(Scope, AllowAll)
+        self.assert_all_allowed(pred, AnonymousUser())
 
     def test_allow_all_user(self) -> None:
         """Test AllowAll predicate on a real user."""
-        user = self.user
         pred = make_mock_predicate(Scope, AllowAll)
+        self.assert_all_allowed(pred, self.user)
 
-        self.assertQuerySetEqual(
-            pred(user=user), [self.scope, self.scope1], ordered=False
-        )
-        self.assertEqual(
-            pred.bulk_test([self.scope, self.scope1], user=user),
-            {self.scope: True, self.scope1: True},
-        )
-        self.assertTrue(pred.test(self.scope, user=user))
-        self.assertTrue(pred.test(self.scope1, user=user))
+    def test_allow_all_permission_checks_disabled(self) -> None:
+        """Test AllowAll in admin mode."""
+        pred = make_mock_predicate(Scope, AllowAll)
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.disable_permission_checks():
+                    self.assert_all_allowed(pred, user)
 
     def test_deny_all(self) -> None:
-        """Test AllowAll predicate on the anonymous user."""
-        user = AnonymousUser()
+        """Test DenyAll predicate."""
         pred = make_mock_predicate(Scope, DenyAll)
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(pred, user, [])
 
-        self.assertQuerySetEqual(pred(user=user), [])
-        self.assertEqual(
-            pred.bulk_test([self.scope, self.scope1], user=user),
-            {self.scope: False, self.scope1: False},
-        )
-        self.assertFalse(pred.test(self.scope, user=user))
-        self.assertFalse(pred.test(self.scope1, user=user))
+    def test_deny_all_permission_checks_disabled(self) -> None:
+        """Test AllowAll predicate on the anonymous user."""
+        pred = make_mock_predicate(Scope, DenyAll)
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.disable_permission_checks():
+                    self.assert_all_allowed(pred, user)
 
     def test_list_noop(self) -> None:
         """Test ListFilter predicate with no arguments: allows all."""
-        user = self.user
         pred = make_mock_predicate(Scope, ListFilter)
-
-        self.assertQuerySetEqual(
-            pred(user=user), [self.scope, self.scope1], ordered=False
-        )
-        self.assertEqual(
-            pred.bulk_test([self.scope, self.scope1], user=user),
-            {self.scope: True, self.scope1: True},
-        )
-        self.assertTrue(pred.test(self.scope, user=user))
-        self.assertTrue(pred.test(self.scope1, user=user))
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_all_allowed(pred, user)
 
     def test_list_include(self) -> None:
         """Test ListFilter with include."""
-        user = self.user
         pred = make_mock_predicate(Scope, ListFilter, include=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(pred, user, [self.scope])
 
-        self.assertQuerySetEqual(pred(user=user), [self.scope])
-        self.assertEqual(
-            pred.bulk_test([self.scope, self.scope1], user=user),
-            {self.scope: True, self.scope1: False},
-        )
-        self.assertTrue(pred.test(self.scope, user=user))
-        self.assertFalse(pred.test(self.scope1, user=user))
+    def test_list_include_permission_checks_disabled(self) -> None:
+        """Test ListFilter with include in admin mode."""
+        pred = make_mock_predicate(Scope, ListFilter, include=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.disable_permission_checks():
+                    self.assert_all_allowed(pred, user)
 
     def test_list_exclude(self) -> None:
         """Test ListFilter with exclude."""
-        user = self.user
         pred = make_mock_predicate(Scope, ListFilter, exclude=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(pred, user, [self.scope1])
 
-        self.assertQuerySetEqual(pred(user=user), [self.scope1])
-        self.assertEqual(
-            pred.bulk_test([self.scope, self.scope1], user=user),
-            {self.scope: False, self.scope1: True},
-        )
-        self.assertFalse(pred.test(self.scope, user=user))
-        self.assertTrue(pred.test(self.scope1, user=user))
+    def test_list_exclude_permission_checks_disabled(self) -> None:
+        """Test ListFilter with exclude in admin mide."""
+        pred = make_mock_predicate(Scope, ListFilter, exclude=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.disable_permission_checks():
+                    self.assert_all_allowed(pred, user)
 
     def test_override_permission_with(self) -> None:
         """Test ModelPredicate.mock_patch."""
@@ -154,88 +176,112 @@ class RequireRolePermissionTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
-        cls.public = cls.playground.create_workspace(
-            name="public", scope=cls.scope, public=True
+        with context.disable_permission_checks():
+            cls.scope = cls.playground.default_scope
+            cls.public = cls.playground.create_workspace(
+                name="public", scope=cls.scope, public=True
+            )
+            cls.owned = cls.playground.create_workspace(
+                name="owned", scope=cls.scope
+            )
+            cls.private = cls.playground.create_workspace(
+                name="private", scope=cls.scope
+            )
+            cls.user = cls.playground.get_default_user()
+            cls.owners, _ = Group.objects.get_or_create(
+                scope=cls.scope, name="Owners"
+            )
+            cls.owners.users.add(cls.user)
+            cls.owned.assign_role(Workspace.Roles.OWNER, cls.owners)
+
+    def assert_all_allowed(
+        self, pred: ModelPredicate[Workspace], user: User | AnonymousUser
+    ) -> None:
+        """Check that all scopes test as allowed."""
+        self.assertQuerySetEqual(
+            pred(user=user),
+            [
+                self.playground.get_default_workspace(),
+                self.public,
+                self.owned,
+                self.private,
+            ],
+            ordered=False,
         )
-        cls.owned = cls.playground.create_workspace(
-            name="owned", scope=cls.scope
+        self.assertEqual(
+            pred.bulk_test([self.public, self.owned, self.private], user=user),
+            {self.public: True, self.owned: True, self.private: True},
         )
-        cls.private = cls.playground.create_workspace(
-            name="private", scope=cls.scope
+        self.assertTrue(pred.test(self.public, user=user))
+        self.assertTrue(pred.test(self.owned, user=user))
+        self.assertTrue(pred.test(self.private, user=user))
+
+    def assert_allowed(
+        self,
+        pred: ModelPredicate[Workspace],
+        user: User | AnonymousUser,
+        workspaces: list[Workspace],
+    ) -> None:
+        """Check that all scopes test as allowed."""
+        self.assertQuerySetEqual(pred(user=user), workspaces, ordered=False)
+        self.assertEqual(
+            pred.bulk_test([self.public, self.owned, self.private], user=user),
+            {
+                self.public: self.public in workspaces,
+                self.owned: self.owned in workspaces,
+                self.private: self.private in workspaces,
+            },
         )
-        cls.user = cls.playground.get_default_user()
-        cls.owners = Group.objects.create(scope=cls.scope, name="Owners")
-        cls.owners.users.add(cls.user)
-        cls.owned.assign_role(Workspace.Roles.OWNER, cls.owners)
+        self.assertEqual(
+            pred.test(self.public, user=user), self.public in workspaces
+        )
+        self.assertEqual(
+            pred.test(self.owned, user=user), self.owned in workspaces
+        )
+        self.assertEqual(
+            pred.test(self.private, user=user), self.private in workspaces
+        )
 
     def test_anonymous(self) -> None:
         """Test RequireRole predicate on the anonymous user."""
-        user = AnonymousUser()
         pred = make_mock_predicate(
             Workspace, RequireRole, role=Workspace.Roles.OWNER
         )
+        self.assert_allowed(pred, AnonymousUser(), [])
 
-        self.assertQuerySetEqual(pred(user=user), [])
-        self.assertEqual(
-            pred.bulk_test([self.public, self.owned, self.private], user=user),
-            {self.public: False, self.owned: False, self.private: False},
+    def test_permission_checks_disabled(self) -> None:
+        """Test RequireRole predicate on the anonymous user in admin mode."""
+        pred = make_mock_predicate(
+            Workspace, RequireRole, role=Workspace.Roles.OWNER
         )
-        self.assertFalse(pred.test(self.public, user=user))
-        self.assertFalse(pred.test(self.owned, user=user))
-        self.assertFalse(pred.test(self.private, user=user))
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.disable_permission_checks():
+                    self.assert_all_allowed(pred, user)
 
     def test_anonymous_or_q(self) -> None:
         """Test RequireRole predicate on the anonymous user, with or_q."""
-        user = AnonymousUser()
         pred = make_mock_predicate(
             Workspace,
             RequireRole,
             role=Workspace.Roles.OWNER,
             or_q=Q(public=True),
         )
-
-        self.assertQuerySetEqual(pred(user=user), [self.public])
-        self.assertEqual(
-            pred.bulk_test([self.public, self.owned, self.private], user=user),
-            {self.public: True, self.owned: False, self.private: False},
-        )
-        self.assertTrue(pred.test(self.public, user=user))
-        self.assertFalse(pred.test(self.owned, user=user))
-        self.assertFalse(pred.test(self.private, user=user))
+        self.assert_allowed(pred, AnonymousUser(), [self.public])
 
     def test_owner(self) -> None:
         """Test RequireRole a user."""
-        user = self.user
         pred = make_mock_predicate(
             Workspace, RequireRole, role=Workspace.Roles.OWNER
         )
-
-        self.assertQuerySetEqual(pred(user=user), [self.owned], ordered=False)
-        self.assertEqual(
-            pred.bulk_test([self.public, self.owned, self.private], user=user),
-            {self.public: False, self.owned: True, self.private: False},
-        )
-        self.assertFalse(pred.test(self.public, user=user))
-        self.assertTrue(pred.test(self.owned, user=user))
-        self.assertFalse(pred.test(self.private, user=user))
+        self.assert_allowed(pred, self.user, [self.owned])
 
     def test_owner_or_q(self) -> None:
         """Test RequireRole with or_q."""
-        user = self.user
         pred = make_mock_predicate(
             Workspace,
             RequireRole,
             role=Workspace.Roles.OWNER,
             or_q=Q(public=True),
         )
-        self.assertQuerySetEqual(
-            pred(user=user), [self.owned, self.public], ordered=False
-        )
-        self.assertEqual(
-            pred.bulk_test([self.public, self.owned, self.private], user=user),
-            {self.public: True, self.owned: True, self.private: False},
-        )
-        self.assertTrue(pred.test(self.public, user=user))
-        self.assertTrue(pred.test(self.owned, user=user))
-        self.assertFalse(pred.test(self.private, user=user))
+        self.assert_allowed(pred, self.user, [self.public, self.owned])
