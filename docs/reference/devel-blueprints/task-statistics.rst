@@ -64,6 +64,8 @@ provide reference data in the case of missing runtime data:
 * ``cpu_count`` (optional, integer): the number of CPU cores on the worker that ran
   the task
 
+.. _collection-task-history:
+
 Collection ``debusine:task-history``
 ====================================
 
