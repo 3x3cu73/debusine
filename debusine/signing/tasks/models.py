@@ -13,6 +13,7 @@ from debusine.artifacts.models import KeyPurpose
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
+    LookupMultiple,
     LookupSingle,
 )
 
@@ -34,14 +35,14 @@ class SignData(BaseTaskData):
     """In-memory task data for the Sign task."""
 
     purpose: KeyPurpose
-    unsigned: LookupSingle
+    unsigned: LookupMultiple
     key: LookupSingle
 
 
 class SignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Sign task."""
 
-    unsigned_id: int
+    unsigned_ids: list[int]
     key_id: int
 
 

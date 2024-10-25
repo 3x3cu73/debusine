@@ -24,10 +24,12 @@ from debusine.server.workflows.models import (
 )
 from debusine.signing.tasks.models import SignData
 from debusine.tasks.models import (
+    ActionUpdateCollectionWithArtifacts,
     AssembleSignedSourceData,
     BackendType,
     ExtractForSigningData,
     ExtractForSigningInput,
+    LookupChildType,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
@@ -88,18 +90,20 @@ class MakeSignedSourceWorkflow(
             )
 
             for signing_template_lookup in signing_templates_lookup:
-                extracted = self._populate_extract_for_signing(
-                    template_artifact=signing_template_lookup,
-                    binary_artifacts=binary_artifacts_lookups,
-                    environment=environment,
-                    architecture=arch,
+                extracted_work_request, extracted_lookup = (
+                    self._populate_extract_for_signing(
+                        template_artifact=signing_template_lookup,
+                        binary_artifacts=binary_artifacts_lookups,
+                        environment=environment,
+                        architecture=arch,
+                    )
                 )
 
                 signed = self._populate_sign(
                     purpose=self.data.purpose,
-                    unsigned=extracted,
+                    unsigned=extracted_lookup,
                     key=self.data.key,
-                    extracted=extracted,
+                    extracted=extracted_work_request,
                     architecture=arch,
                 )
 
@@ -150,11 +154,12 @@ class MakeSignedSourceWorkflow(
         binary_artifacts: LookupMultiple,
         environment: str,
         architecture: str,
-    ) -> LookupSingle:
+    ) -> tuple[WorkRequest, LookupMultiple]:
         """
         Create work request for ExtractForSigning.
 
-        :returns: Lookup of the extracted artifact in the collection.
+        :returns: A tuple of the ExtractForSigning work request and a lookup
+          of the extracted artifacts in the collection.
         """
         wr = self.work_request_ensure_child(
             task_name="extractforsigning",
@@ -173,19 +178,42 @@ class MakeSignedSourceWorkflow(
         self.requires_artifact(wr, template_artifact)
         self.requires_artifact(wr, binary_artifacts)
 
-        artifact_name = f"extracted-for-signing-{architecture}"
-        self.provides_artifact(
-            wr, ArtifactCategory.SIGNING_INPUT, artifact_name
+        event_reactions = wr.event_reactions
+        event_reactions.on_success.append(
+            ActionUpdateCollectionWithArtifacts(
+                collection="internal@collections",
+                name_template=(
+                    "extracted-for-signing-{architecture}-{binary_package_name}"
+                ),
+                variables={
+                    # Extract the binary package name from the artifact
+                    # data, since the workflow doesn't know it up-front.
+                    "$binary_package_name": "binary_package_name",
+                    "architecture": architecture,
+                },
+                artifact_filters={"category": ArtifactCategory.SIGNING_INPUT},
+            )
         )
-        return f"internal@collections/name:{artifact_name}"
+        wr.event_reactions = event_reactions
+        wr.save()
+        lookup = LookupMultiple.parse_obj(
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT,
+                "category": ArtifactCategory.SIGNING_INPUT,
+                "name__startswith": "extracted-for-signing-",
+                "data__architecture": architecture,
+            }
+        )
+        return wr, lookup
 
     def _populate_sign(
         self,
         *,
         purpose: KeyPurpose,
-        unsigned: LookupSingle,
+        unsigned: LookupMultiple,
         key: LookupSingle,
-        extracted: LookupSingle,
+        extracted: WorkRequest,
         architecture: str,
     ) -> LookupSingle:
         """
@@ -204,7 +232,7 @@ class MakeSignedSourceWorkflow(
             ),
         )
 
-        self.requires_artifact(wr, extracted)
+        wr.add_dependency(extracted)
 
         artifact_name = f"signed-{architecture}"
         self.provides_artifact(

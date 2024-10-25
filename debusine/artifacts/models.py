@@ -513,6 +513,7 @@ class DebusineSigningInput(ArtifactData):
     """Input to a Sign task."""
 
     trusted_certs: list[str] | None = None
+    binary_package_name: str | None = None
 
     def get_label(self) -> None:
         """Return a short human-readable label for the artifact."""

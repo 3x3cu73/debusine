@@ -1442,7 +1442,9 @@ class SigningInputArtifactTests(TestCase):
         artifact = SigningInputArtifact.create([unsigned], base_dir)
 
         artifact.validate_model()
-        self.assertEqual(artifact.data, {"trusted_certs": None})
+        self.assertEqual(
+            artifact.data, {"trusted_certs": None, "binary_package_name": None}
+        )
         self.assertEqual(artifact.files, {"package/dir/file": unsigned})
 
     def test_create_trusted_certs(self) -> None:
@@ -1460,7 +1462,10 @@ class SigningInputArtifactTests(TestCase):
         )
 
         artifact.validate_model()
-        self.assertEqual(artifact.data, {"trusted_certs": ["0" * 64]})
+        self.assertEqual(
+            artifact.data,
+            {"trusted_certs": ["0" * 64], "binary_package_name": None},
+        )
         self.assertEqual(
             artifact.files,
             {
@@ -1468,6 +1473,24 @@ class SigningInputArtifactTests(TestCase):
                 "package/another-dir/another-file": unsigned_2,
             },
         )
+
+    def test_create_binary_package_name(self) -> None:
+        """Create a valid SigningInputArtifact with a binary package name."""
+        base_dir = self.create_temporary_directory()
+        unsigned = base_dir / "package" / "dir" / "file"
+        unsigned.parent.mkdir(parents=True)
+        unsigned.write_text("contents")
+
+        artifact = SigningInputArtifact.create(
+            [unsigned], base_dir, binary_package_name="hello"
+        )
+
+        artifact.validate_model()
+        self.assertEqual(
+            artifact.data,
+            {"trusted_certs": None, "binary_package_name": "hello"},
+        )
+        self.assertEqual(artifact.files, {"package/dir/file": unsigned})
 
     def test_create_no_files(self) -> None:
         """A SigningInputArtifact must have at least one file."""

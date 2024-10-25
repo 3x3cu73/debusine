@@ -177,7 +177,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                 stdin=yaml.safe_dump(
                     {
                         "purpose": "uefi",
-                        "unsigned": signing_input_id,
+                        "unsigned": [signing_input_id],
                         "key": signing_key_artifact["id"],
                     }
                 ),

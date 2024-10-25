@@ -24,6 +24,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    KeyPurpose,
 )
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
@@ -38,7 +39,7 @@ from debusine.db.models.collections import (
     _CollectionRetainsArtifacts,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.tasks.models import TaskTypes, WorkerType
+from debusine.tasks.models import LookupChildType, TaskTypes, WorkerType
 
 
 def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:
@@ -1199,3 +1200,160 @@ class MigrationTests(TestCase):
         ):
             executor.loader.build_graph()
             executor.migrate(migrate_from)
+
+    def test_sign_multiple_unsigned(self) -> None:
+        """Single unsigned lookups in Sign are migrated to multiple lookups."""
+        migrate_from = [("db", "0090_workspacerole_and_more")]
+        migrate_to = [("db", "0091_sign_multiple_unsigned")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        old_work_request_model = old_apps.get_model("db", "WorkRequest")
+        default_workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        test_user = self.get_test_user_for_apps(old_apps)
+        old_unsigned = [2, "internal@collections/name:unsigned"]
+        old_dynamic_task_data = [{"unsigned_id": 2, "key_id": 1}, None]
+        new_unsigned = [[2], ["internal@collections/name:unsigned"]]
+        new_dynamic_task_data = [{"unsigned_ids": [2], "key_id": 1}, None]
+        for unsigned, dynamic_task_data in zip(
+            old_unsigned, old_dynamic_task_data
+        ):
+            old_work_request_model.objects.create(
+                task_type=TaskTypes.SIGNING,
+                task_name="sign",
+                created_by_id=test_user.id,
+                workspace=default_workspace,
+                task_data={
+                    "purpose": KeyPurpose.UEFI,
+                    "unsigned": unsigned,
+                    "key": 1,
+                },
+                dynamic_task_data=dynamic_task_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        new_work_requests = new_apps.get_model(
+            "db", "WorkRequest"
+        ).objects.order_by("id")
+        self.assertEqual(
+            [
+                work_request.task_data["unsigned"]
+                for work_request in new_work_requests
+            ],
+            new_unsigned,
+        )
+        self.assertEqual(
+            [
+                work_request.dynamic_task_data
+                for work_request in new_work_requests
+            ],
+            new_dynamic_task_data,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        old_work_requests = old_apps.get_model(
+            "db", "WorkRequest"
+        ).objects.order_by("id")
+        self.assertEqual(
+            [
+                work_request.task_data["unsigned"]
+                for work_request in old_work_requests
+            ],
+            old_unsigned,
+        )
+        self.assertEqual(
+            [
+                work_request.dynamic_task_data
+                for work_request in old_work_requests
+            ],
+            old_dynamic_task_data,
+        )
+
+    def test_sign_multiple_unsigned_unsigned_too_complex(self) -> None:
+        """Migration is irreversible if task_data.unsigned is too complex."""
+        migrate_from = [("db", "0091_sign_multiple_unsigned")]
+        migrate_to = [("db", "0090_workspacerole_and_more")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        default_workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        test_user = self.get_test_user_for_apps(old_apps)
+        work_request = old_apps.get_model("db", "WorkRequest").objects.create(
+            task_type=TaskTypes.SIGNING,
+            task_name="sign",
+            created_by_id=test_user.id,
+            workspace=default_workspace,
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": {
+                    "collection": "internal@collections",
+                    "child_type": LookupChildType.ARTIFACT,
+                    "category": ArtifactCategory.SIGNING_INPUT,
+                },
+                "key": 1,
+            },
+        )
+
+        with self.assertRaisesRegex(
+            IrreversibleError,
+            f"Work request {work_request.id}: {{.*}} cannot be converted to a "
+            f"single lookup",
+        ):
+            executor.loader.build_graph()
+            executor.migrate(migrate_to)
+
+    def test_sign_multiple_unsigned_unsigned_ids_too_complex(self) -> None:
+        """Migration is irreversible with multiple unsigned_ids."""
+        migrate_from = [("db", "0091_sign_multiple_unsigned")]
+        migrate_to = [("db", "0090_workspacerole_and_more")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        default_workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        test_user = self.get_test_user_for_apps(old_apps)
+        work_request = old_apps.get_model("db", "WorkRequest").objects.create(
+            task_type=TaskTypes.SIGNING,
+            task_name="sign",
+            created_by_id=test_user.id,
+            workspace=default_workspace,
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": 1,
+            },
+            dynamic_task_data={
+                # This should be impossible since task_data.unsigned has
+                # exactly one lookup, but it's here for the sake of test
+                # coverage.
+                "unsigned_ids": [2, 3],
+                "key_id": 1,
+            },
+        )
+
+        with self.assertRaisesRegex(
+            IrreversibleError,
+            fr"Work request {work_request.id}: \[2, 3\] does not have exactly "
+            fr"one element",
+        ):
+            executor.loader.build_graph()
+            executor.migrate(migrate_to)

@@ -21,7 +21,12 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowDynamicData,
 )
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupChildType,
+    LookupMultiple,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -300,29 +305,37 @@ class MakeSignedSourceWorkflowTests(TestCase):
                                 "category": "debusine:signing-input"
                             },
                             "collection": "internal@collections",
-                            "name_template": f"extracted-for-signing-{arch}",
-                            "variables": None,
+                            "name_template": (
+                                "extracted-for-signing-{architecture}-"
+                                "{binary_package_name}"
+                            ),
+                            "variables": {
+                                "$binary_package_name": "binary_package_name",
+                                "architecture": arch,
+                            },
                         }
                     ],
                     "on_unblock": [],
                 },
             )
 
-            sign = signs.get(
-                task_data__unsigned=(
-                    f"internal@collections/name:extracted-for-signing-{arch}"
-                )
-            )
-            self.assertEqual(
-                sign.task_data,
+            unsigned = LookupMultiple.parse_obj(
                 {
-                    "key": 80,
-                    "purpose": "uefi",
-                    "unsigned": (
-                        "internal@collections/"
-                        f"name:extracted-for-signing-{arch}"
-                    ),
+                    "collection": "internal@collections",
+                    "child_type": LookupChildType.ARTIFACT,
+                    "category": ArtifactCategory.SIGNING_INPUT,
+                    "name__startswith": "extracted-for-signing-",
+                    "data__architecture": arch,
+                }
+            ).dict(exclude_unset=True)["__root__"]
+            sign = signs.get(task_data__unsigned=unsigned)
+            self.assertEqual(
+                {
+                    key: value
+                    for key, value in sign.task_data.items()
+                    if key != "unsigned"
                 },
+                {"key": 80, "purpose": "uefi"},
             )
             self.assertEqual(
                 sign.workflow_data_json,
