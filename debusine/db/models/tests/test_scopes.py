@@ -94,7 +94,7 @@ class ScopeTests(TestCase):
         scope = Scope.objects.create(name="Scope")
         group = Group.objects.create(name="Group", scope=scope)
         sr = scope.assign_role(ScopeRole.Roles.OWNER, group)
-        self.assertEqual(sr.scope, scope)
+        self.assertEqual(sr.resource, scope)
         self.assertEqual(sr.group, group)
         self.assertEqual(sr.role, ScopeRole.Roles.OWNER)
 
@@ -172,24 +172,24 @@ class ScopeRoleTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         sr = ScopeRole(
-            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+            group=self.group1, resource=self.scope1, role=ScopeRole.Roles.OWNER
         )
         self.assertEqual(str(sr), "Group1─owner⟶Scope1")
 
     def test_assign_multiple_groups(self) -> None:
         """Multiple group can share a role on a scope."""
         ScopeRole.objects.create(
-            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+            group=self.group1, resource=self.scope1, role=ScopeRole.Roles.OWNER
         )
         ScopeRole.objects.create(
-            group=self.group2, scope=self.scope1, role=ScopeRole.Roles.OWNER
+            group=self.group2, resource=self.scope1, role=ScopeRole.Roles.OWNER
         )
 
     def test_assign_multiple_scopes(self) -> None:
         """A group can be given a role in different scopes."""
         ScopeRole.objects.create(
-            group=self.group1, scope=self.scope1, role=ScopeRole.Roles.OWNER
+            group=self.group1, resource=self.scope1, role=ScopeRole.Roles.OWNER
         )
         ScopeRole.objects.create(
-            group=self.group1, scope=self.scope2, role=ScopeRole.Roles.OWNER
+            group=self.group1, resource=self.scope2, role=ScopeRole.Roles.OWNER
         )
