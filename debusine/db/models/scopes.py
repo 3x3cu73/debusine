@@ -99,7 +99,7 @@ class Scope(models.Model):
         if group.scope != self:
             raise ValueError(f"group {group} is not in scope {self}")
         scope_role, _ = ScopeRole.objects.get_or_create(
-            scope=self, group=group, role=role
+            resource=self, group=group, role=role
         )
         return scope_role
 
@@ -112,7 +112,7 @@ class Scope(models.Model):
             result = ScopeRole.objects.none().values_list("role", flat=True)
         else:
             result = (
-                ScopeRole.objects.filter(scope=self, group__users=user)
+                ScopeRole.objects.filter(resource=self, group__users=user)
                 .values_list("role", flat=True)
                 .distinct()
             )
@@ -128,7 +128,7 @@ class ScopeRole(models.Model):
 
     Roles: TypeAlias = ScopeRoles
 
-    scope = models.ForeignKey(
+    resource = models.ForeignKey(
         Scope,
         on_delete=models.PROTECT,
         related_name="roles",
@@ -145,11 +145,11 @@ class ScopeRole(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
-                fields=["scope", "group", "role"],
-                name="%(app_label)s_%(class)s_unique_scope_group_role",
+                fields=["resource", "group", "role"],
+                name="%(app_label)s_%(class)s_unique_resource_group_role",
             ),
         ]
 
     def __str__(self) -> str:
         """Return a description of the role assignment."""
-        return f"{self.group.name}─{self.role}⟶{self.scope.name}"
+        return f"{self.group}─{self.role}⟶{self.resource}"
