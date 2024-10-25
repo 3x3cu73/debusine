@@ -14,10 +14,13 @@ import logging
 import os
 from configparser import ConfigParser
 from datetime import timedelta
+from typing import ClassVar
 
 import requests
 import responses
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.http.response import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
@@ -27,6 +30,7 @@ from rest_framework.response import Response
 from debusine.db.models import (
     ArtifactRelation,
     FileStore,
+    Scope,
     Token,
     User,
     WorkRequest,
@@ -34,7 +38,14 @@ from debusine.db.models import (
 )
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
-from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.django import (
+    AllowAll,
+    ChannelsHelpersMixin,
+    DenyAll,
+    ListFilter,
+    PermissionOverride,
+    override_permission,
+)
 
 
 # TODO: coverage is confused by something here, possibly
@@ -561,9 +572,121 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         If response.content_type exist assign it to
         response.headers["Content-Type"].
         """
-        response.json = (  # type: ignore[attr-defined]
-            lambda: json.loads(response.content)
+        response.json = lambda: json.loads(  # type: ignore[attr-defined]
+            response.content
         )
 
         if content_type := getattr(response, "content_type", False):
             response.headers["Content-Type"] = content_type
+
+
+class PermissionOverrideTests(TestCase):
+    """Test permission overrides."""
+
+    user: ClassVar[User]
+    scope: ClassVar[Scope]
+    scope1: ClassVar[Scope]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
+        cls.scope1 = Scope.objects.create(name="scope1")
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
+        )
+
+    def assert_all_allowed(
+        self, obj: PermissionOverride[Scope], user: User | AnonymousUser
+    ) -> None:
+        """Check that all scopes test as allowed."""
+        # Test allowed on permission check
+        for scope in (self.scope, self.scope1):
+            self.assertTrue(obj.check(scope))
+
+        # Test allowed on permission filter
+        self.assertQuerysetEqual(
+            obj.filter(Scope.objects.all(), user),
+            [self.scope, self.scope1],
+            ordered=False,
+        )
+
+    def assert_allowed(
+        self,
+        obj: PermissionOverride[Scope],
+        user: User | AnonymousUser,
+        scopes: list[Scope],
+    ) -> None:
+        """Check that all the given scopes test as allowed."""
+        # Test allowed on permission check
+        for scope in scopes:
+            self.assertTrue(obj.check(scope))
+        for scope in {self.scope, self.scope1} - set(scopes):
+            self.assertFalse(obj.check(scope))
+
+        # Test allowed on permission filter
+        self.assertQuerysetEqual(
+            obj.filter(Scope.objects.all(), user),
+            scopes,
+            ordered=False,
+        )
+
+    def test_allow_all(self) -> None:
+        """Test AllowAll.check."""
+        obj = AllowAll[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_all_allowed(obj, user)
+
+    def test_deny_all_check(self) -> None:
+        """Test DenyAll.check."""
+        obj = DenyAll[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [])
+
+    def test_list_noop(self) -> None:
+        """Test ListFilter predicate with no arguments: allows all."""
+        obj = ListFilter[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_all_allowed(obj, user)
+
+    def test_list_include(self) -> None:
+        """Test ListFilter with include."""
+        obj = ListFilter[Scope](include=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [self.scope])
+
+    def test_list_exclude(self) -> None:
+        """Test ListFilter with exclude."""
+        obj = ListFilter[Scope](exclude=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [self.scope1])
+
+    def test_override_permission(self) -> None:
+        """Test override_permission as context manager."""
+        with override_permission(Scope, "can_display", AllowAll):
+            self.assertTrue(self.scope.can_display())
+            self.assertQuerysetEqual(
+                Scope.objects.can_display(),
+                [self.scope, self.scope1],
+                ordered=False,
+            )
+            self.assertQuerysetEqual(
+                Scope.objects.all().can_display(),
+                [self.scope, self.scope1],
+                ordered=False,
+            )
+        with override_permission(Scope, "can_display", DenyAll):
+            self.assertFalse(self.scope.can_display())
+            self.assertQuerysetEqual(Scope.objects.can_display(), [])
+            self.assertQuerysetEqual(Scope.objects.all().can_display(), [])
+
+    @override_permission(Scope, "can_display", DenyAll)
+    def test_override_permission_decorator(self) -> None:
+        """Test override_permission as decorator."""
+        self.assertFalse(self.scope.can_display())

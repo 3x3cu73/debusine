@@ -21,14 +21,14 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.models import (
+    Scope,
     Token,
     User,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
 )
-from debusine.db.models.permissions import ListFilter
-from debusine.test.django import TestCase, override_permission
+from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import UserTokenDeleteView
 from debusine.web.views.base import Widget
@@ -227,7 +227,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.playground.get_or_create_scope("scope2")
 
         with override_permission(
-            "debusine.db.models.Scope.can_display", ListFilter, exclude=[scope1]
+            Scope, "can_display", ListFilter, exclude=[scope1]
         ):
             response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)

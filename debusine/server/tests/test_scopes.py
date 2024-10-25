@@ -22,13 +22,17 @@ from django.utils.functional import SimpleLazyObject
 
 from debusine.db.context import context
 from debusine.db.models import Scope, User
-from debusine.db.models.permissions import AllowAll, DenyAll
 from debusine.server.scopes import (
     AuthorizationMiddleware,
     ScopeMiddleware,
     urlconf_scope,
 )
-from debusine.test.django import TestCase, override_permission
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 #: Singleton response used to check if a middleware called get_response()
 MOCK_RESPONSE = django.http.HttpResponse()
@@ -160,9 +164,7 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
         mw = self.get_middleware()
         request = RequestFactory().get("/")
         request.user = self.playground.get_default_user()
-        with override_permission(
-            "debusine.db.models.Scope.can_display", AllowAll
-        ):
+        with override_permission(Scope, "can_display", AllowAll):
             self.assertIs(mw(request), MOCK_RESPONSE)
         self.assertEqual(context.user, self.playground.get_default_user())
 
@@ -172,9 +174,7 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
         mw = self.get_middleware()
         request = RequestFactory().get("/")
         request.user = self.playground.get_default_user()
-        with override_permission(
-            "debusine.db.models.Scope.can_display", DenyAll
-        ):
+        with override_permission(Scope, "can_display", DenyAll):
             response = mw(request)
 
         self.assertEqual(response.status_code, 403)
@@ -191,9 +191,7 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
         request.user = SimpleLazyObject(
             self.playground.get_default_user
         )  # type: ignore[assignment]
-        with override_permission(
-            "debusine.db.models.Scope.can_display", AllowAll
-        ):
+        with override_permission(Scope, "can_display", AllowAll):
             self.assertIs(mw(request), MOCK_RESPONSE)
         default_user = self.playground.get_default_user()
         with mock.patch.object(User.objects, "get", side_effect=RuntimeError):

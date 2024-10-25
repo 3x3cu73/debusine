@@ -10,14 +10,19 @@
 """Data models for db scopes."""
 
 import re
-from typing import TYPE_CHECKING, TypeAlias, Union, cast
+from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
+from debusine.db.context import context
 from debusine.db.models import permissions
-from debusine.db.models.permissions import AllowAll, ResourceManager
+from debusine.db.models.permissions import (
+    ResourceManager,
+    permission_check,
+    permission_filter,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -65,8 +70,33 @@ def validate_scope_name(value: str) -> None:
         )
 
 
+A = TypeVar("A")
+
+
+class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
+    """Custom QuerySet for Scope."""
+
+    def current(self) -> "ScopeQuerySet[A]":
+        """Keep only the current scope."""
+        if context.scope is None:
+            return self
+        return self.filter(pk=context.scope.pk)
+
+    @permission_filter
+    def can_display(
+        self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
+    ) -> "ScopeQuerySet[A]":
+        """Keep only Scopes that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        return self
+
+
 class ScopeManager(ResourceManager["Scope"]):
     """Manager for Scope model."""
+
+    def get_queryset(self) -> ScopeQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return ScopeQuerySet(self.model, using=self._db)
 
     def get_roles_model(self) -> type["ScopeRole"]:
         """Get the model used for role assignment."""
@@ -86,7 +116,11 @@ class Scope(models.Model):
     This is used to create different distinct sets of groups and workspaces
     """
 
+    Manager: TypeAlias = ScopeManager
+    QuerySet: TypeAlias = ScopeQuerySet
     Roles: TypeAlias = ScopeRoles
+
+    objects = ScopeManager.from_queryset(ScopeQuerySet)()
 
     name = models.CharField(
         max_length=255, unique=True, validators=[validate_scope_name]
@@ -95,6 +129,11 @@ class Scope(models.Model):
     def __str__(self) -> str:
         """Return basic information of Scope."""
         return self.name
+
+    @permission_check
+    def can_display(self) -> bool:
+        """Check if the scope can be displayed."""
+        return True
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"
@@ -110,7 +149,7 @@ class Scope(models.Model):
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(
         self, user: Union["User", "AnonymousUser"]
-    ) -> QuerySet["ScopeRole", "ScopeRoles"]:
+    ) -> ScopeQuerySet["ScopeRoles"]:
         """Get the roles of the user on this scope."""
         if not user.is_authenticated:
             result = ScopeRole.objects.none().values_list("role", flat=True)
@@ -121,10 +160,7 @@ class Scope(models.Model):
                 .distinct()
             )
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
-        return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
-
-    objects = ScopeManager()
-    can_display = AllowAll["Scope"]()
+        return cast(ScopeQuerySet["ScopeRoles"], result)
 
 
 class ScopeRole(models.Model):

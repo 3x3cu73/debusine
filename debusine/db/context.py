@@ -140,20 +140,22 @@ class Context:
 
         This needs to be set *after* ``set_scope``.
         """
-        from debusine.db.models import Scope
-
         if (scope := self.scope) is None:
             raise ContextConsistencyError("Cannot set user before scope")
 
         if (user := self.user) is not None:
             raise ContextConsistencyError(f"User was already set to {user}")
 
-        if not Scope.can_display.test(scope, user=new_user):
-            raise ContextConsistencyError(
-                f"User {new_user} cannot access scope {scope}"
-            )
-
-        self._user.set(new_user)
+        user_valid: bool = False
+        try:
+            self._user.set(new_user)
+            user_valid = scope.can_display()
+        finally:
+            if not user_valid:
+                self._user.set(None)
+                raise ContextConsistencyError(
+                    f"User {new_user} cannot access scope {scope}"
+                )
 
     @property
     def workspace(self) -> Optional["Workspace"]:
@@ -166,8 +168,6 @@ class Context:
 
         This needs to be called after ``set_scope`` and ``set_user``.
         """
-        from debusine.db.models import Workspace
-
         if (scope := self.scope) is None:
             raise ContextConsistencyError("Cannot set workspace before scope")
 
@@ -185,7 +185,7 @@ class Context:
                 f" does not match current scope {scope.name!r}"
             )
 
-        if not Workspace.can_display.test(new_workspace, user=user):
+        if not new_workspace.can_display():
             raise ContextConsistencyError(
                 f"User {user} cannot access workspace {new_workspace}"
             )

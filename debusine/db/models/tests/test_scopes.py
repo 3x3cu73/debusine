@@ -14,9 +14,18 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from debusine.db.context import context
 from debusine.db.models import Group, Scope
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.test.django import TestCase
+
+
+class ScopeManagerTests(TestCase):
+    """Tests for the ScopeManager class."""
+
+    def test_get_roles_model(self) -> None:
+        """Test the get_roles_model method."""
+        self.assertIs(Scope.objects.get_roles_model(), ScopeRole)
 
 
 class ScopeTests(TestCase):
@@ -140,16 +149,40 @@ class ScopeTests(TestCase):
         group2.users.add(user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
+    def test_current(self) -> None:
+        """Test the current() QuerySet filter."""
+        scope1 = self.playground.default_scope
+        scope2 = Scope.objects.create(name="Scope2")
+        for scope in (scope1, scope2):
+            with self.subTest(scope=scope), context.local():
+                context.reset()
+                context.set_scope(scope)
+                self.assertQuerySetEqual(Scope.objects.current(), [scope])
+
+    def test_current_without_context_scope(self) -> None:
+        """Test the current() QuerySet filter without scope set."""
+        scope1 = self.playground.default_scope
+        scope2 = Scope.objects.create(name="Scope2")
+        self.assertQuerySetEqual(
+            Scope.objects.current(), [scope1, scope2], ordered=False
+        )
+
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
         scope = self.playground.default_scope
-        user = self.playground.get_default_user()
-        self.assertQuerySetEqual(Scope.can_display(user=user), [scope])
-        self.assertEqual(
-            Scope.can_display.bulk_test([scope], user=user),
-            {scope: True},
-        )
-        self.assertTrue(Scope.can_display.test(scope, user=user))
+        for user in (AnonymousUser(), self.playground.get_default_user()):
+            with self.subTest(user=user):
+                with context.local():
+                    context.reset()
+                    context.set_scope(scope)
+                    context.set_user(user)
+                    self.assertTrue(scope.can_display())
+                    self.assertQuerySetEqual(
+                        Scope.objects.can_display(), [scope]
+                    )
+                self.assertQuerySetEqual(
+                    Scope.objects.can_display(user=user), [scope]
+                )
 
 
 class ScopeRoleTests(TestCase):

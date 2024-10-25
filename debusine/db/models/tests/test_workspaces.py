@@ -16,6 +16,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 
 from debusine.artifacts.models import CollectionCategory
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
     FileInArtifact,
@@ -63,6 +64,7 @@ class WorkspaceTests(TestCase):
     c: ClassVar[Workspace]
     d: ClassVar[Workspace]
     user: ClassVar[User]
+    scope: ClassVar[Scope]
 
     @staticmethod
     def _get_collection(
@@ -80,11 +82,12 @@ class WorkspaceTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
+        cls.scope = cls.playground.default_scope
+        cls.user = cls.playground.get_default_user()
         cls.a = cls.playground.create_workspace(name="a", public=True)
         cls.b = cls.playground.create_workspace(name="b", public=True)
         cls.c = cls.playground.create_workspace(name="c", public=True)
         cls.d = cls.playground.create_workspace(name="d", public=True)
-        cls.user = cls.playground.get_default_user()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -138,7 +141,7 @@ class WorkspaceTests(TestCase):
         workspace = Workspace(
             name=name,
             default_file_store=FileStore.default(),
-            scope=self.playground.default_scope,
+            scope=self.scope,
         )
 
         self.assertEqual(workspace.name, name)
@@ -247,7 +250,7 @@ class WorkspaceTests(TestCase):
 
     def test_str(self) -> None:
         """Test __str__ method."""
-        workspace = Workspace(name="test", scope=self.playground.default_scope)
+        workspace = Workspace(name="test", scope=self.scope)
 
         self.assertEqual(workspace.__str__(), "debusine/test")
 
@@ -392,9 +395,7 @@ class WorkspaceTests(TestCase):
 
     def test_assign_role(self) -> None:
         """Test assigning roles."""
-        group = Group.objects.create(
-            name="Group", scope=self.playground.default_scope
-        )
+        group = Group.objects.create(name="Group", scope=self.scope)
         sr = self.a.assign_role(Workspace.Roles.OWNER, group)
         self.assertEqual(sr.resource, self.a)
         self.assertEqual(sr.group, group)
@@ -414,9 +415,7 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles(self) -> None:
         """Test Workspace.get_roles."""
-        group = Group.objects.create(
-            name="Group", scope=self.playground.default_scope
-        )
+        group = Group.objects.create(name="Group", scope=self.scope)
         self.a.assign_role(Workspace.Roles.OWNER, group)
 
         user = self.playground.get_default_user()
@@ -427,12 +426,8 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles_multiple_groups(self) -> None:
         """Test Workspace.get_roles with the user in multiple groups."""
-        group1 = Group.objects.create(
-            name="Group1", scope=self.playground.default_scope
-        )
-        group2 = Group.objects.create(
-            name="Group2", scope=self.playground.default_scope
-        )
+        group1 = Group.objects.create(name="Group1", scope=self.scope)
+        group2 = Group.objects.create(name="Group2", scope=self.scope)
         self.a.assign_role(Workspace.Roles.OWNER, group1)
         self.a.assign_role(Workspace.Roles.OWNER, group2)
 
@@ -444,6 +439,172 @@ class WorkspaceTests(TestCase):
 
         group2.users.add(user)
         self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+    def test_current(self) -> None:
+        """Test the current() QuerySet filter."""
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        context.set_workspace(self.a)
+        self.assertQuerysetEqual(Workspace.objects.current(), [self.a])
+
+    def test_current_no_workspace(self) -> None:
+        """Test the current() QuerySet filter with no workspace set."""
+        scope1 = Scope.objects.create(name="Scope1")
+        self.c.scope = scope1
+        self.c.save()
+        self.d.scope = scope1
+        self.d.save()
+
+        context.set_scope(scope1)
+        self.assertQuerysetEqual(
+            Workspace.objects.current(), [self.c, self.d], ordered=False
+        )
+
+    def test_can_display_public(self) -> None:
+        """Test the can_display predicate on a public workspace."""
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scope)
+                    context.set_user(user)
+                    # Testing the check predicate is done here
+                    context.set_workspace(self.a)
+                self.assertQuerysetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.a, self.b, self.c, self.d],
+                    ordered=False,
+                )
+
+    def test_can_display_delegate_to_scope(self) -> None:
+        """Test can_display delegating to scope ownership."""
+        self.a.public = False
+        self.a.save()
+
+        scope_owners, _ = Group.objects.get_or_create(
+            scope=self.scope, name="Owners"
+        )
+        self.scope.assign_role(Scope.Roles.OWNER, scope_owners)
+
+        # Initially, workspace is not accessible
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scope)
+                    context.set_user(user)
+                    # Testing the check predicate is done here
+                    with self.assertRaisesRegex(
+                        ContextConsistencyError,
+                        fr"User {user} cannot access workspace debusine/a",
+                    ):
+                        context.set_workspace(self.a)
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.b, self.c, self.d],
+                    ordered=False,
+                )
+
+        # User becomes an owner of the /scope/
+        scope_owners.users.add(self.user)
+
+        # User can now display all the workspaces in the scope
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            # Testing the check predicate is done here
+            context.set_workspace(self.a)
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=self.user),
+            [
+                self.a,
+                self.b,
+                self.c,
+                self.d,
+                self.playground.get_default_workspace(),
+            ],
+            ordered=False,
+        )
+
+        # AnonymousUser still cannot access
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            # Testing the check predicate is done here
+            with self.assertRaisesRegex(
+                ContextConsistencyError,
+                r"User AnonymousUser cannot access workspace debusine/a",
+            ):
+                context.set_workspace(self.a)
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=AnonymousUser()),
+            [self.b, self.c, self.d],
+            ordered=False,
+        )
+
+    def test_can_display_owned(self) -> None:
+        """Test can_display owned workspace."""
+        self.a.public = False
+        self.a.save()
+
+        workspace_owners, _ = Group.objects.get_or_create(
+            scope=self.scope, name="A Owners"
+        )
+        self.a.assign_role(Workspace.Roles.OWNER, workspace_owners)
+
+        # Initially, workspace is not accessible
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scope)
+                    context.set_user(user)
+                    # Testing the check predicate is done here
+                    with self.assertRaisesRegex(
+                        ContextConsistencyError,
+                        fr"User {user} cannot access workspace debusine/a",
+                    ):
+                        context.set_workspace(self.a)
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.b, self.c, self.d],
+                    ordered=False,
+                )
+
+        # User becomes an owner of the /scope/
+        workspace_owners.users.add(self.user)
+
+        # User can now display the workspace
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            # Testing the check predicate is done here
+            context.set_workspace(self.a)
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=self.user),
+            [self.a, self.b, self.c, self.d],
+            ordered=False,
+        )
+
+        # AnonymousUser still cannot access
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            # Testing the check predicate is done here
+            with self.assertRaisesRegex(
+                ContextConsistencyError,
+                r"User AnonymousUser cannot access workspace debusine/a",
+            ):
+                context.set_workspace(self.a)
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=AnonymousUser()),
+            [self.b, self.c, self.d],
+            ordered=False,
+        )
 
 
 class WorkspaceRoleTests(TestCase):
