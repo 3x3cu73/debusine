@@ -33,10 +33,12 @@ See also https://code.djangoproject.com/ticket/35807
 from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import Optional, TYPE_CHECKING, Union
 
 from django.contrib.auth.models import AnonymousUser
 
-from debusine.db.models import Scope, User, Workspace
+if TYPE_CHECKING:
+    from debusine.db.models import Scope, User, Workspace
 
 
 class ContextConsistencyError(Exception):
@@ -61,27 +63,53 @@ class Context:
     # https://github.com/django/asgiref/issues/473
 
     # Use slots to catch typos in functions that set context variables
-    __slots__ = ["_scope", "_user", "_workspace"]
+    __slots__ = ["_permission_checks_disabled", "_scope", "_user", "_workspace"]
 
     def __init__(self) -> None:
         """Initialize the default values."""
         super().__init__()
-        self._scope: ContextVar[Scope | None] = ContextVar(
+        self._permission_checks_disabled: ContextVar[bool] = ContextVar(
+            "permission_checks_disabled", default=False
+        )
+
+        self._scope: ContextVar[Optional["Scope"]] = ContextVar(
             "scope", default=None
         )
-        self._user: ContextVar[User | AnonymousUser | None] = ContextVar(
-            "user", default=None
+
+        self._user: ContextVar[Union["User", "AnonymousUser", None]] = (
+            ContextVar("user", default=None)
         )
-        self._workspace: ContextVar[Workspace | None] = ContextVar(
+
+        self._workspace: ContextVar[Optional["Workspace"]] = ContextVar(
             "workspace", default=None
         )
 
     @property
-    def scope(self) -> Scope | None:
+    def permission_checks_disabled(self) -> bool:
+        """
+        Return True if in a management command.
+
+        This is used to skip permission checks in situations like management
+        commands or test fixture setup.
+        """
+        return self._permission_checks_disabled.get()
+
+    @contextmanager
+    def disable_permission_checks(self) -> Generator[None, None, None]:
+        """Set admin mode for the duration of the context manager."""
+        orig = self.permission_checks_disabled
+        self._permission_checks_disabled.set(True)
+        try:
+            yield
+        finally:
+            self._permission_checks_disabled.set(orig)
+
+    @property
+    def scope(self) -> Optional["Scope"]:
         """Get the current scope."""
         return self._scope.get()
 
-    def set_scope(self, new_scope: Scope) -> None:
+    def set_scope(self, new_scope: "Scope") -> None:
         """
         Set the current scope.
 
@@ -97,7 +125,7 @@ class Context:
         self._workspace.set(None)
 
     @property
-    def user(self) -> User | AnonymousUser | None:
+    def user(self) -> Union["User", "AnonymousUser", None]:
         """
         Get the current user.
 
@@ -106,12 +134,14 @@ class Context:
         """
         return self._user.get()
 
-    def set_user(self, new_user: User | AnonymousUser) -> None:
+    def set_user(self, new_user: Union["User", "AnonymousUser"]) -> None:
         """
         Set the current user.
 
         This needs to be set *after* ``set_scope``.
         """
+        from debusine.db.models import Scope
+
         if (scope := self.scope) is None:
             raise ContextConsistencyError("Cannot set user before scope")
 
@@ -126,16 +156,18 @@ class Context:
         self._user.set(new_user)
 
     @property
-    def workspace(self) -> Workspace | None:
+    def workspace(self) -> Optional["Workspace"]:
         """Get the current workspace."""
         return self._workspace.get()
 
-    def set_workspace(self, new_workspace: Workspace) -> None:
+    def set_workspace(self, new_workspace: "Workspace") -> None:
         """
         Set the current workspace.
 
         This needs to be called after ``set_scope`` and ``set_user``.
         """
+        from debusine.db.models import Workspace
+
         if (scope := self.scope) is None:
             raise ContextConsistencyError("Cannot set workspace before scope")
 
@@ -165,6 +197,7 @@ class Context:
         self._user.set(None)
         self._scope.set(None)
         self._workspace.set(None)
+        self._permission_checks_disabled.set(False)
 
     @contextmanager
     def local(self) -> Generator[None, None, None]:
@@ -172,12 +205,16 @@ class Context:
         orig_user = self.user
         orig_scope = self.scope
         orig_workspace = self.workspace
+        orig_permission_checks_disabled = self.permission_checks_disabled
         try:
             yield
         finally:
             self._user.set(orig_user)
             self._scope.set(orig_scope)
             self._workspace.set(orig_workspace)
+            self._permission_checks_disabled.set(
+                orig_permission_checks_disabled
+            )
 
 
 context = Context()

@@ -16,6 +16,8 @@ from typing import Any, Generic, TYPE_CHECKING, TypeVar, Union
 
 from django.db.models import Manager, Model, Q, QuerySet, TextChoices
 
+from debusine.db.context import context
+
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
 
@@ -113,7 +115,10 @@ class DenyAll(ModelPredicate[M]):
         self, *, user: Union["User", "AnonymousUser"]  # noqa: U100
     ) -> QuerySet[M]:
         """Return a QuerySet of objects matching the predicate."""
-        return self.get_queryset().none()
+        if context.permission_checks_disabled:
+            return self.get_queryset()
+        else:
+            return self.get_queryset().none()
 
     def bulk_test(
         self,
@@ -122,7 +127,8 @@ class DenyAll(ModelPredicate[M]):
         user: Union["User", "AnonymousUser"],  # noqa: U100
     ) -> dict[M, bool]:
         """Annotate a collection of objects with the predicate value."""
-        return {obj: False for obj in collection}
+        allowed = context.permission_checks_disabled
+        return {obj: allowed for obj in collection}
 
     def test(
         self,
@@ -131,7 +137,7 @@ class DenyAll(ModelPredicate[M]):
         user: Union["User", "AnonymousUser"],  # noqa: U100
     ) -> bool:
         """Test the predicate on one object."""
-        return False
+        return context.permission_checks_disabled
 
 
 class RequireRole(ModelPredicate[M], Generic[M, R]):
@@ -163,6 +169,9 @@ class RequireRole(ModelPredicate[M], Generic[M, R]):
         self, *, user: Union["User", "AnonymousUser"]  # noqa: U100
     ) -> QuerySet[M]:
         """Return a QuerySet of objects matching the predicate."""
+        if context.permission_checks_disabled:
+            return self.get_queryset()
+
         constraints = Q()
 
         if user.is_authenticated:
@@ -201,6 +210,9 @@ class ListFilter(ModelPredicate[M]):
         self, *, user: Union["User", "AnonymousUser"]  # noqa: U100
     ) -> QuerySet[M]:
         """Return a QuerySet of objects matching the predicate."""
+        if context.permission_checks_disabled:
+            return self.get_queryset()
+
         res = self.get_queryset()
         if self._include is not None:
             res = res.filter(pk__in=[x.pk for x in self._include])
