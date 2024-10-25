@@ -20,7 +20,7 @@ from django.db.models import Q, QuerySet, UniqueConstraint
 from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
-from debusine.db.models.permissions import RequireRole
+from debusine.db.models.permissions import RequireRole, ResourceManager
 from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ else:
     TypedModelMeta = object
 
 
-class WorkspaceManager(models.Manager["Workspace"]):
+class WorkspaceManager(ResourceManager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod

@@ -17,7 +17,7 @@ from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
 from debusine.db.models import permissions
-from debusine.db.models.permissions import AllowAll
+from debusine.db.models.permissions import AllowAll, ResourceManager
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -65,8 +65,12 @@ def validate_scope_name(value: str) -> None:
         )
 
 
-class ScopeManager(models.Manager["Scope"]):
+class ScopeManager(ResourceManager["Scope"]):
     """Manager for Scope model."""
+
+    def get_roles_model(self) -> type["ScopeRole"]:
+        """Get the model used for role assignment."""
+        return ScopeRole
 
 
 class ScopeRoles(permissions.Roles):
