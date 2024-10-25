@@ -289,4 +289,4 @@ class WorkspaceRole(models.Model):
 
     def __str__(self) -> str:
         """Return a description of the role assignment."""
-        return f"{self.group.name}─{self.role}⟶{self.resource}"
+        return f"{self.group}─{self.role}⟶{self.resource}"
