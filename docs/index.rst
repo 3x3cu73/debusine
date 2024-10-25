@@ -52,18 +52,12 @@ If you are new to debusine, you will want to read
    :caption: Reference
    :maxdepth: 2
 
-   reference/tasks
-   reference/artifacts
-   reference/collections
-   reference/work-requests
-   reference/workflows
-   reference/lookup-syntax
-   reference/signing-service
-   reference/faq
-   reference/runtime-environment
-   reference/package-repositories
+   reference/index-building-blocks
+   reference/deployment/index
+   reference/index-misc
    reference/index-cli
    reference/api/python-client
+   reference/internals/index
    reference/index-contributors
    reference/devel-blueprints/index
    reference/release-history
