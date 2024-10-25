@@ -151,13 +151,16 @@ class ScopeTests(TestCase):
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
         scope = self.playground.default_scope
-        user = self.playground.get_default_user()
-        self.assertQuerySetEqual(Scope.can_display(user=user), [scope])
-        self.assertEqual(
-            Scope.can_display.bulk_test([scope], user=user),
-            {scope: True},
-        )
-        self.assertTrue(Scope.can_display.test(scope, user=user))
+        scope2 = Scope.objects.create(name="Scope2")
+        for user in (AnonymousUser(), self.playground.get_default_user()):
+            with self.subTest(user=user):
+                self.assertTrue(scope.can_display(user))
+                self.assertTrue(scope2.can_display(user))
+                self.assertQuerySetEqual(
+                    Scope.objects.can_display(user),
+                    [scope, scope2],
+                    ordered=False,
+                )
 
 
 class ScopeRoleTests(TestCase):

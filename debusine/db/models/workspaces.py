@@ -21,7 +21,12 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
-from debusine.db.models.permissions import RequireRole
+from debusine.db.models.permissions import (
+    PermissionUser,
+    ROLES,
+    permission_check,
+    permission_filter,
+)
 from debusine.db.models.scopes import Scope
 
 if TYPE_CHECKING:
@@ -43,6 +48,21 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         if context.scope is None:
             raise ContextConsistencyError("scope is not set")
         return self.filter(scope=context.scope)
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
+        """Keep only Scopes that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        constraints = Q(public=True)
+        # This is the same check done in Workspace.set_current, and if changed
+        # they need to be kept in sync
+        if user.is_authenticated:
+            # Delegate to scope ownership
+            owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
+            constraints |= Q(scope__in=owned_scopes)
+            # Add owned workspaces
+            constraints |= ROLES(user, Workspace.Roles.OWNER)
+        return self.filter(constraints)
 
 
 class WorkspaceManager(models.Manager["Workspace"]):
@@ -105,9 +125,6 @@ class Workspace(models.Model):
         Scope, on_delete=models.PROTECT, related_name="workspaces"
     )
 
-    can_display = RequireRole(role=Roles.OWNER, or_q=Q(public=True))
-    can_write = RequireRole(role=Roles.OWNER, or_q=Q(public=True))
-
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
@@ -154,6 +171,25 @@ class Workspace(models.Model):
             raise ContextConsistencyError(
                 f"User {user} cannot access workspace {self}"
             )
+
+    @permission_check
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the workspace can be displayed."""
+        assert user is not None  # enforced by decorator
+        # Shortcuts to avoid hitting the database for common cases
+        if self.public:
+            return True
+        if user == context.user:
+            if self == context.workspace:
+                # Already checked in set_current
+                return True
+            elif (
+                self.scope == context.scope
+                and Scope.Roles.OWNER in context.scope_roles
+            ):
+                # We can delegate to roles for current scope
+                return True
+        return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"
@@ -221,6 +257,7 @@ class Workspace(models.Model):
     def get_collection(
         self,
         *,
+        # TODO: allow user to be None to mean take it from context?
         user: Union["User", "AnonymousUser"],
         category: str,
         name: str,
@@ -242,7 +279,7 @@ class Workspace(models.Model):
         from debusine.db.models import Collection
 
         # Ensure that the user can access this workspace
-        if not Workspace.can_display.test(self, user=user):
+        if not self.can_display(user):
             raise Collection.DoesNotExist
 
         # Lookup in this workspace

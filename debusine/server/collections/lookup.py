@@ -95,22 +95,22 @@ def _lookup_single_first(
     """
     try:
         if m := re.match(r"^([0-9]+)@artifacts$", lookup):
-            # TODO: use visible instead of public?
             # TODO: filter using the current scope?
-            workspace_filter = Q(workspace=workspace) | Q(
-                workspace__public=True
-            )
+            # TODO: support user is None to mean the user in the current
+            #       context?
+            workspaces = Workspace.objects.can_display(user)
+            workspace_filter = Q(workspace__in=workspaces)
             visible_artifacts = Artifact.objects.filter(workspace_filter)
             return LookupResult(
                 result_type=CollectionItem.Types.ARTIFACT,
                 artifact=visible_artifacts.get(id=int(m.group(1))),
             )
         elif m := re.match(r"^([0-9]+)@collections$", lookup):
-            # TODO: use visible instead of public?
             # TODO: filter using the current scope?
-            workspace_filter = Q(workspace=workspace) | Q(
-                workspace__public=True
-            )
+            # TODO: support user is None to mean the user in the current
+            #       context?
+            workspaces = Workspace.objects.can_display(user)
+            workspace_filter = Q(workspace__in=workspaces)
             visible_collections = Collection.objects.filter(workspace_filter)
             return LookupResult(
                 result_type=CollectionItem.Types.COLLECTION,
