@@ -516,6 +516,17 @@ class AutopkgtestDataTests(TestCase):
                     )
 
 
+class SbuildDynamicDataTests(TestCase):
+    """Tests for SbuildDynamicData."""
+
+    def test_binnmu_maintainer_not_strict(self) -> None:
+        """binnmu_maintainer does not have to be a deliverable email address."""
+        task_models.SbuildDynamicData(
+            input_source_artifact_id=1,
+            binnmu_maintainer="Debusine <noreply@debusine-dev>",
+        )
+
+
 class ImageCacheUsageLogEntryTests(TestCase):
     """Tests for ImageCacheUsageLogEntry."""
 

@@ -332,8 +332,10 @@ class Sbuild(
                     self.data.binnmu.timestamp
                 )
                 cmd.append(f"--binNMU-timestamp={rfc5322date}")
-            maintainer = self.data.binnmu.maintainer
-            if not maintainer:
+            maintainer: str | None
+            if self.data.binnmu.maintainer is not None:
+                maintainer = str(self.data.binnmu.maintainer)
+            else:
                 assert self.dynamic_data
                 maintainer = self.dynamic_data.binnmu_maintainer
             cmd.append(f"--maintainer={maintainer}")
