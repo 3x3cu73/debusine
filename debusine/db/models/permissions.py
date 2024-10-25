@@ -32,6 +32,14 @@ M = TypeVar("M", bound=Model)
 R = TypeVar("R", bound=Roles)
 
 
+class ResourceManager(abc.ABC, Manager[M]):
+    """Common methods for Managers of models with roles."""
+
+    @abc.abstractmethod
+    def get_roles_model(self) -> type["Model"]:
+        """Get the model used for role assignment."""
+
+
 class ModelPredicate(abc.ABC, Manager[M]):
     """Permission predicate for a model."""
 
