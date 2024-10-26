@@ -39,6 +39,8 @@ from django.contrib.auth.models import AnonymousUser
 
 if TYPE_CHECKING:
     from debusine.db.models import Scope, User, Workspace
+    from debusine.db.models.scopes import ScopeRoles
+    from debusine.db.models.workspaces import WorkspaceRoles
 
 
 class ContextConsistencyError(Exception):
@@ -63,7 +65,14 @@ class Context:
     # https://github.com/django/asgiref/issues/473
 
     # Use slots to catch typos in functions that set context variables
-    __slots__ = ["_permission_checks_disabled", "_scope", "_user", "_workspace"]
+    __slots__ = [
+        "_permission_checks_disabled",
+        "_scope",
+        "_scope_roles",
+        "_user",
+        "_workspace",
+        "_workspace_roles",
+    ]
 
     def __init__(self) -> None:
         """Initialize the default values."""
@@ -76,6 +85,10 @@ class Context:
             "scope", default=None
         )
 
+        self._scope_roles: ContextVar[frozenset["ScopeRoles"] | None] = (
+            ContextVar("scope_roles", default=None)
+        )
+
         self._user: ContextVar[Union["User", "AnonymousUser", None]] = (
             ContextVar("user", default=None)
         )
@@ -83,6 +96,9 @@ class Context:
         self._workspace: ContextVar[Optional["Workspace"]] = ContextVar(
             "workspace", default=None
         )
+        self._workspace_roles: ContextVar[
+            frozenset["WorkspaceRoles"] | None
+        ] = ContextVar("workspace_roles", default=None)
 
     @property
     def permission_checks_disabled(self) -> bool:
@@ -149,10 +165,14 @@ class Context:
         user_valid: bool = False
         try:
             self._user.set(new_user)
+            # Lookup and store scope roles immediately: they are used by
+            # can_display, so this avoids the complexities of lazy loading
+            self._scope_roles.set(frozenset(scope.get_roles(new_user)))
             user_valid = scope.can_display()
         finally:
             if not user_valid:
                 self._user.set(None)
+                self._scope_roles.set(None)
                 raise ContextConsistencyError(
                     f"User {new_user} cannot access scope {scope}"
                 )
@@ -185,18 +205,42 @@ class Context:
                 f" does not match current scope {scope.name!r}"
             )
 
-        if not new_workspace.can_display():
-            raise ContextConsistencyError(
-                f"User {user} cannot access workspace {new_workspace}"
-            )
+        workspace_valid = False
+        try:
+            # Lookup and store workspace roles immediately: they are used by
+            # can_display, so this avoids the complexities of lazy loading
+            self._workspace.set(new_workspace)
+            self._workspace_roles.set(frozenset(new_workspace.get_roles(user)))
+            workspace_valid = new_workspace.can_display()
+        finally:
+            if not workspace_valid:
+                self._workspace.set(None)
+                self._workspace_roles.set(None)
+                raise ContextConsistencyError(
+                    f"User {user} cannot access workspace {new_workspace}"
+                )
 
-        self._workspace.set(new_workspace)
+    @property
+    def scope_roles(self) -> frozenset["ScopeRoles"]:
+        """Get the roles the current user has on the current Scope."""
+        if (roles := self._scope_roles.get()) is not None:
+            return roles
+        raise ContextConsistencyError("user is not set")
+
+    @property
+    def workspace_roles(self) -> frozenset["WorkspaceRoles"]:
+        """Get the roles the current user has on the current Workspace."""
+        if (roles := self._workspace_roles.get()) is not None:
+            return roles
+        raise ContextConsistencyError("workspace is not set")
 
     def reset(self) -> None:
         """Reset the application context to default values."""
         self._user.set(None)
         self._scope.set(None)
+        self._scope_roles.set(None)
         self._workspace.set(None)
+        self._workspace_roles.set(None)
         self._permission_checks_disabled.set(False)
 
     @contextmanager
@@ -204,14 +248,18 @@ class Context:
         """Restore application context when the context manager ends."""
         orig_user = self.user
         orig_scope = self.scope
+        orig_scope_roles = self._scope_roles.get()
         orig_workspace = self.workspace
+        orig_workspace_roles = self._workspace_roles.get()
         orig_permission_checks_disabled = self.permission_checks_disabled
         try:
             yield
         finally:
             self._user.set(orig_user)
             self._scope.set(orig_scope)
+            self._scope_roles.set(orig_scope_roles)
             self._workspace.set(orig_workspace)
+            self._workspace_roles.set(orig_workspace_roles)
             self._permission_checks_disabled.set(
                 orig_permission_checks_disabled
             )

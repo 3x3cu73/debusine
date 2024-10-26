@@ -49,14 +49,18 @@ class TestAppContext(TestCase):
         """Check that the context has initial values."""
         self.assertIsNone(context.user)
         self.assertIsNone(context.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
     def assert_context_all_set(self) -> None:
         """Check that the context has been set to default test values."""
         self.assertEqual(context.user, self.user)
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.workspace, self.workspace)
+        self.assertIsNotNone(context._workspace_roles.get())
         self.assertTrue(context.permission_checks_disabled)
 
     def run_in_task(
@@ -137,8 +141,10 @@ class TestAppContext(TestCase):
         self.assertIsNone(context.scope)
         context.set_scope(self.scope)
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
     def test_cannot_change_scope(self) -> None:
@@ -151,8 +157,10 @@ class TestAppContext(TestCase):
             context.set_scope(Scope(name="scope1"))
 
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_set_user_without_scope(self) -> None:
         """Test setting user without scope."""
@@ -161,8 +169,10 @@ class TestAppContext(TestCase):
         ):
             context.set_user(self.user)
         self.assertIsNone(context.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_cannot_change_user(self) -> None:
         """Changing user is not allowed."""
@@ -177,8 +187,10 @@ class TestAppContext(TestCase):
             context.set_user(user1)
 
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_set_workspace_without_scope(self) -> None:
         """Test setting workspace without scope."""
@@ -186,6 +198,8 @@ class TestAppContext(TestCase):
             ContextConsistencyError, "Cannot set workspace before scope"
         ):
             context.set_workspace(self.workspace)
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_set_workspace_without_user(self) -> None:
         """Test setting workspace without user."""
@@ -194,6 +208,8 @@ class TestAppContext(TestCase):
             ContextConsistencyError, "Cannot set workspace before user"
         ):
             context.set_workspace(self.workspace)
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_cannot_change_workspace(self) -> None:
         """Changing workspace is not allowed."""
@@ -229,6 +245,7 @@ class TestAppContext(TestCase):
         self.assertEqual(context.scope, self.scope)
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_set_forbidden_workspace(self) -> None:
         """Test scope/workspace.scope consistency checks."""
@@ -245,6 +262,7 @@ class TestAppContext(TestCase):
         self.assertEqual(context.scope, self.scope)
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
 
 class TestThread(TransactionTestCase):
@@ -273,7 +291,9 @@ class TestThread(TransactionTestCase):
         """Check visibility with subthreads."""
         self.assertIsNone(context.scope)
         self.assertIsNone(context.user)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
         with context.disable_permission_checks():
@@ -296,8 +316,10 @@ class TestThread(TransactionTestCase):
         def _test():
             # Application context is cleared when changing Thread
             self.assertIsNone(context.scope)
+            self.assertIsNone(context._scope_roles.get())
             self.assertIsNone(context.user)
             self.assertIsNone(context.workspace)
+            self.assertIsNone(context._workspace_roles.get())
             self.assertFalse(context.permission_checks_disabled)
 
             context.set_scope(scope1)
@@ -306,13 +328,17 @@ class TestThread(TransactionTestCase):
             context._permission_checks_disabled.set(True)
 
             self.assertEqual(context.scope, scope1)
+            self.assertIsNotNone(context._scope_roles.get())
             self.assertEqual(context.user, user1)
             self.assertEqual(context.workspace, workspace1)
+            self.assertIsNotNone(context._workspace_roles.get())
             self.assertTrue(context.permission_checks_disabled)
 
         self.run_in_thread(_test)
 
         self.assertEqual(context.scope, scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.user, user)
         self.assertEqual(context.workspace, workspace)
+        self.assertIsNotNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)

@@ -156,11 +156,11 @@ class Workspace(models.Model):
         if self.public:
             return True
 
-        scope_roles = context.current_scope_roles
+        scope_roles = context.scope_roles
         if Scope.Roles.OWNER in scope_roles:
             return True
 
-        roles = context.current_workspace_roles
+        roles = context.workspace_roles
         return Workspace.Roles.OWNER in roles
 
     def assign_role(
