@@ -30,10 +30,8 @@ def perm_filter(
 ) -> ScopeQuerySet[Any]:
     """Payload for testing the permission_filter decorator."""
     assert user is not None
-    if user.is_authenticated:
-        return queryset.filter(ROLES(user, Scope.Roles.OWNER))
-    else:
-        return queryset.none()
+    assert user.is_authenticated
+    return queryset.filter(ROLES(user, Scope.Roles.OWNER))
 
 
 class PermissionsTests(TestCase):

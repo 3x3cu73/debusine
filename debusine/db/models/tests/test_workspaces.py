@@ -55,6 +55,10 @@ class WorkspaceManagerTests(TestCase):
         self.assertEqual(created.scope, test_scope)
         self.assertEqual(created.default_file_store, FileStore.default())
 
+    def test_get_roles_model(self) -> None:
+        """Test the get_roles_model method."""
+        self.assertIs(Scope.objects.get_roles_model(), WorkspaceRole)
+
 
 class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
