@@ -23,7 +23,6 @@ from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
     ROLES,
-    ResourceManager,
     permission_check,
     permission_filter,
 )
@@ -65,7 +64,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         return self.filter(constraints)
 
 
-class WorkspaceManager(ResourceManager["Workspace"]):
+class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
     @classmethod

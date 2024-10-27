@@ -9,12 +9,11 @@
 
 """Basic permission check infrastructure."""
 
-import abc
 import functools
 from collections.abc import Callable
 from typing import TYPE_CHECKING, TypeVar, Union
 
-from django.db.models import Manager, Model, Q, QuerySet, TextChoices
+from django.db.models import Model, Q, TextChoices
 
 from debusine.db.context import ContextConsistencyError, context
 
@@ -70,11 +69,3 @@ def permission_filter(
         return f(self, user)
 
     return wrapper
-
-
-class ResourceManager(abc.ABC, Manager[M]):
-    """Common methods for Managers of models with roles."""
-
-    @abc.abstractmethod
-    def get_roles_model(self) -> type["Model"]:
-        """Get the model used for role assignment."""

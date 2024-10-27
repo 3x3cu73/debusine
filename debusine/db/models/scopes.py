@@ -18,11 +18,7 @@ from django.db.models import QuerySet, UniqueConstraint
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
-from debusine.db.models.permissions import (
-    ResourceManager,
-    permission_check,
-    permission_filter,
-)
+from debusine.db.models.permissions import permission_check, permission_filter
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -91,7 +87,7 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         return self
 
 
-class ScopeManager(ResourceManager["Scope"]):
+class ScopeManager(models.Manager["Scope"]):
     """Manager for Scope model."""
 
     def get_queryset(self) -> ScopeQuerySet[Any]:
