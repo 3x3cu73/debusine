@@ -148,20 +148,15 @@ class Workspace(models.Model):
     @permission_check
     def can_display(self) -> bool:
         """Check if the workspace can be displayed."""
-        if self.scope != context.scope:
+        # Model.can_<predicate> are only defined relative to the current
+        # context. can_display degenerates into a no-op Workspace, which is
+        # part of the context, since the actual check happens in
+        # context.set_workspace
+        if self != context.workspace:
             raise ContextConsistencyError(
-                "workspace is not in the current scope"
+                f"{self} is not the current workspace"
             )
-
-        if self.public:
-            return True
-
-        scope_roles = context.scope_roles
-        if Scope.Roles.OWNER in scope_roles:
-            return True
-
-        roles = context.workspace_roles
-        return Workspace.Roles.OWNER in roles
+        return True
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"

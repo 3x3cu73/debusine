@@ -14,7 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Group, Scope
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.test.django import TestCase
@@ -170,6 +170,7 @@ class ScopeTests(TestCase):
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
         scope = self.playground.default_scope
+        scope2 = Scope.objects.create(name="Scope2")
         for user in (AnonymousUser(), self.playground.get_default_user()):
             with self.subTest(user=user):
                 with context.local():
@@ -178,10 +179,29 @@ class ScopeTests(TestCase):
                     context.set_user(user)
                     self.assertTrue(scope.can_display())
                     self.assertQuerySetEqual(
-                        Scope.objects.can_display(), [scope]
+                        Scope.objects.can_display(),
+                        [scope, scope2],
+                        ordered=False,
+                    )
+
+                with context.local():
+                    context.reset()
+                    context.set_scope(scope2)
+                    context.set_user(user)
+                    with self.assertRaisesRegex(
+                        ContextConsistencyError,
+                        "debusine is not the current scope",
+                    ):
+                        scope.can_display()
+                    self.assertQuerySetEqual(
+                        Scope.objects.can_display(),
+                        [scope, scope2],
+                        ordered=False,
                     )
                 self.assertQuerySetEqual(
-                    Scope.objects.can_display(user=user), [scope]
+                    Scope.objects.can_display(user=user),
+                    [scope, scope2],
+                    ordered=False,
                 )
 
 

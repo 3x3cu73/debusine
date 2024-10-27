@@ -57,7 +57,7 @@ class WorkspaceManagerTests(TestCase):
 
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
-        self.assertIs(Scope.objects.get_roles_model(), WorkspaceRole)
+        self.assertIs(Workspace.objects.get_roles_model(), WorkspaceRole)
 
 
 class WorkspaceTests(TestCase):
@@ -463,6 +463,21 @@ class WorkspaceTests(TestCase):
         self.assertQuerysetEqual(
             Workspace.objects.current(), [self.c, self.d], ordered=False
         )
+
+    def test_can_display_method(self) -> None:
+        """Test the can_display method."""
+        for user in (AnonymousUser(), self.user):
+            with context.local():
+                context.reset()
+                context.set_scope(self.scope)
+                context.set_user(user)
+                context.set_workspace(self.a)
+                self.assertTrue(self.a.can_display())
+                with self.assertRaisesRegex(
+                    ContextConsistencyError,
+                    "debusine/b is not the current workspace",
+                ):
+                    self.b.can_display()
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate on a public workspace."""

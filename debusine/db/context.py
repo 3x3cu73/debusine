@@ -162,20 +162,12 @@ class Context:
         if (user := self.user) is not None:
             raise ContextConsistencyError(f"User was already set to {user}")
 
-        user_valid: bool = False
-        try:
-            self._user.set(new_user)
-            # Lookup and store scope roles immediately: they are used by
-            # can_display, so this avoids the complexities of lazy loading
-            self._scope_roles.set(frozenset(scope.get_roles(new_user)))
-            user_valid = scope.can_display()
-        finally:
-            if not user_valid:
-                self._user.set(None)
-                self._scope_roles.set(None)
-                raise ContextConsistencyError(
-                    f"User {new_user} cannot access scope {scope}"
-                )
+        # TODO: Scope visibility checks should happen here. Currently scopes
+        # are always visible, so the only thing needed is this comment as a
+        # placeholder
+
+        self._user.set(new_user)
+        self._scope_roles.set(frozenset(scope.get_roles(new_user)))
 
     @property
     def workspace(self) -> Optional["Workspace"]:
@@ -188,6 +180,8 @@ class Context:
 
         This needs to be called after ``set_scope`` and ``set_user``.
         """
+        from debusine.db.models import Scope, Workspace
+
         if (scope := self.scope) is None:
             raise ContextConsistencyError("Cannot set workspace before scope")
 
@@ -205,20 +199,18 @@ class Context:
                 f" does not match current scope {scope.name!r}"
             )
 
-        workspace_valid = False
-        try:
-            # Lookup and store workspace roles immediately: they are used by
-            # can_display, so this avoids the complexities of lazy loading
+        workspace_roles = frozenset(new_workspace.get_roles(user))
+        if (
+            new_workspace.public
+            or Scope.Roles.OWNER in self.scope_roles
+            or Workspace.Roles.OWNER in workspace_roles
+        ):
             self._workspace.set(new_workspace)
-            self._workspace_roles.set(frozenset(new_workspace.get_roles(user)))
-            workspace_valid = new_workspace.can_display()
-        finally:
-            if not workspace_valid:
-                self._workspace.set(None)
-                self._workspace_roles.set(None)
-                raise ContextConsistencyError(
-                    f"User {user} cannot access workspace {new_workspace}"
-                )
+            self._workspace_roles.set(workspace_roles)
+        else:
+            raise ContextConsistencyError(
+                f"User {user} cannot access workspace {new_workspace}"
+            )
 
     @property
     def scope_roles(self) -> frozenset["ScopeRoles"]:

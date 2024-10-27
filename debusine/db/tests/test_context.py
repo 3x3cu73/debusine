@@ -249,7 +249,9 @@ class TestAppContext(TestCase):
 
     def test_set_forbidden_workspace(self) -> None:
         """Test scope/workspace.scope consistency checks."""
-        workspace1 = Workspace(scope=self.scope, name="workspace1")
+        workspace1 = self.playground.create_workspace(
+            scope=self.scope, name="workspace1"
+        )
 
         context.set_scope(self.scope)
         context.set_user(self.user)
