@@ -391,6 +391,17 @@ class ExtractForSigningTests(
         ):
             self.task.compute_dynamic_data(task_db)
 
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+
+        self.task.dynamic_data = ExtractForSigningDynamicData(
+            environment_id=1,
+            input_template_artifact_id=2,
+            input_binary_artifacts_ids=[3, 4],
+        )
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1, 2, 3, 4])
+
     def test_fetch_input_template_wrong_category(self) -> None:
         """fetch_input checks the category of the template artifact."""
         self.task.work_request_id = 147

@@ -88,6 +88,12 @@ class MergeUploads(BaseExternalTask[MergeUploadsData, MergeUploadsDynamicData]):
             input_uploads_ids=upload_artifacts.get_ids(), subject=subject
         )
 
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return self.dynamic_data.input_uploads_ids
+
     def fetch_input(self, destination: Path) -> bool:
         """Populate work directory with user-specified binary artifact(s)."""
         if not self.debusine:

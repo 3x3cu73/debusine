@@ -176,6 +176,17 @@ class Autopkgtest(
             configuration_context=environment.data.codename,
         )
 
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [
+            self.dynamic_data.environment_id,
+            self.dynamic_data.input_source_artifact_id,
+            *self.dynamic_data.input_binary_artifacts_ids,
+            *self.dynamic_data.input_context_artifacts_ids,
+        ]
+
     def check_directory_for_consistency_errors(
         self, build_directory: Path  # noqa: U100
     ) -> list[str]:

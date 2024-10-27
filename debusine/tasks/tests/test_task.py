@@ -2296,11 +2296,6 @@ class DefaultDynamicDataTest(TestCase):
             task.compute_dynamic_data(FakeTaskDatabase()), BaseDynamicTaskData()
         )
 
-    def test_get_source_artifacts_ids(self) -> None:
-        """Test get_source_artifacts_ids."""
-        task = TestDefaultDynamicData({})
-        self.assertEqual(task.get_source_artifacts_ids(), [])
-
 
 class ExtraRepositoryMixinTests(TestCase):
     """Unit tests for BaseTaskWithExecutor class."""
@@ -2504,3 +2499,7 @@ class ExtraRepositoryMixinTests(TestCase):
                 ),
             ],
         )
+
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        self.assertEqual(self.task.get_source_artifacts_ids(), [])

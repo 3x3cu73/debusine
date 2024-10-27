@@ -2494,6 +2494,9 @@ broken-packages: 4
 
     def test_get_source_artifacts_ids(self) -> None:
         """Test get_source_artifacts_ids."""
+        self.task.dynamic_data = None
+        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=1,
             environment_id=2,

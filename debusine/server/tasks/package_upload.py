@@ -57,6 +57,12 @@ class PackageUpload(
             ).id,
         )
 
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return [self.dynamic_data.input_upload_id]
+
     def fetch_upload(self, destination: Path) -> list[Path] | None:
         """Download the required artifacts."""
         assert self.dynamic_data

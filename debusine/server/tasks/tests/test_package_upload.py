@@ -107,6 +107,13 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             PackageUploadDynamicData(input_upload_id=10),
         )
 
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        self.assertEqual(self.task.get_source_artifacts_ids(), [])
+
+        self.task.dynamic_data = PackageUploadDynamicData(input_upload_id=1)
+        self.assertEqual(self.task.get_source_artifacts_ids(), [1])
+
     @context.disable_permission_checks()
     def test_fetch_upload_wrong_category(self) -> None:
         """fetch_upload checks the category of the input.upload artifact."""
