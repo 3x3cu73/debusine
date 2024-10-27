@@ -178,3 +178,124 @@ def permission_filter(
         return f(self, user)
 
     return cast(PermissionFilter[A], wrapper)
+
+
+# New implementation attempt
+
+
+class CheckProtocol(Protocol):
+    """Signature for permission checks."""
+
+    def __call__(_, user: Union["User", "AnonymousUser", None] = None) -> bool:
+        """Permission check signature."""
+
+
+class FilterProtocol(Protocol, Generic[A1]):
+    """Signature for permission filters."""
+
+    def __call__(_, user: Union["User", "AnonymousUser", None] = None) -> A1:
+        """Permission filter signature."""
+
+
+class CheckMethod(Generic[M, A]):
+    def __init__(self, pred: type["Predicate[M, A]"]) -> None:
+        self.pred = pred
+        self.name: str
+
+    def __set_name__(self, owner: type[M], name: str) -> None:
+        self.name = name
+
+    def __get__(self, obj: M, objtype=None) -> CheckProtocol:
+        f = functools.partial(self.pred.check_method, obj)
+        setattr(obj, self.name, f)
+        return f
+
+
+class FilterMethod(Generic[M, A]):
+    def __init__(self, pred: type["Predicate[M, A]"]) -> None:
+        self.pred = pred
+        self.name: str
+
+    def __set_name__(self, owner: type[M], name: str) -> None:
+        self.name = name
+
+    def __get__(self, obj: A, objtype=None) -> FilterProtocol[A]:
+        f = functools.partial(self.pred.filter_method, obj)
+        setattr(obj, self.name, f)
+        return f
+
+
+class ManagerFilterMethod(Generic[M, A]):
+    def __init__(self, pred: type["Predicate[M, A]"]) -> None:
+        self.pred = pred
+        self.name: str
+
+    def __set_name__(self, owner: type[M], name: str) -> None:
+        self.name = name
+
+    def __get__(self, obj, objtype=None) -> FilterProtocol[A]:
+        def f(user: Union["User", "AnonymousUser", None] = None) -> A:
+            return self.pred.filter_method(obj.get_queryset(), user)
+
+        setattr(obj, self.name, f)
+        return f
+
+
+# TODO: turning this into an ABC making mypy happy is an interesting task for
+#       another time
+class Predicate(Generic[M, A]):
+    @classmethod
+    def do_check(
+        cls,
+        obj: M,
+        user: Union["User", "AnonymousUser"],
+    ) -> bool:
+        """Check permissions on a model."""
+        raise NotImplementedError(f"{cls.__name__}.do_check")
+
+    @classmethod
+    def do_filter(
+        cls,
+        queryset: A,
+        user: Union["User", "AnonymousUser"],
+    ) -> A:
+        """Filter model objects."""
+        raise NotImplementedError(f"{cls.__name__}.do_filter")
+
+    @classmethod
+    def check_method(
+        cls, obj: M, user: Union["User", "AnonymousUser", None] = None
+    ) -> bool:
+        if user is None and (user := context.user) is None:
+            # User has not been set in the context
+            if context.permission_checks_disabled:
+                return True
+            raise ContextConsistencyError("user was not set in context")
+        if user == context.user and context.permission_checks_disabled:
+            return True
+        return cls.do_check(obj, user)
+
+    @classmethod
+    def filter_method(
+        cls, queryset: A, user: Union["User", "AnonymousUser", None] = None
+    ) -> A:
+        if user is None and (user := context.user) is None:
+            # User has not been set in the context
+            if context.permission_checks_disabled:
+                return queryset
+            raise ContextConsistencyError("user was not set in context")
+        if user == context.user and context.permission_checks_disabled:
+            return queryset
+        return cls.do_filter(queryset, user)
+
+    @classmethod
+    def check(cls) -> CheckMethod[M, A]:
+        return CheckMethod(cls)
+
+    @classmethod
+    def filter(cls) -> FilterMethod[M, A]:
+        return FilterMethod(cls)
+
+    @classmethod
+    def manager_filter(cls) -> ManagerFilterMethod[M, A]:
+        return ManagerFilterMethod(cls)

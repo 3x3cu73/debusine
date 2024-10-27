@@ -18,7 +18,11 @@ from django.db.models import QuerySet, UniqueConstraint
 
 from debusine.db.context import context
 from debusine.db.models import permissions
-from debusine.db.models.permissions import permission_check, permission_filter
+from debusine.db.models.permissions import (
+    Predicate,
+    permission_check,
+    permission_filter,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -66,6 +70,26 @@ def validate_scope_name(value: str) -> None:
         )
 
 
+class CanDisplay(Predicate["Scope", "ScopeQuerySet[Any]"]):
+    @classmethod
+    def do_check(
+        cls,
+        obj: "Scope",
+        user: Union["User", "AnonymousUser"],
+    ) -> bool:
+        """Check permissions on a model."""
+        return True
+
+    @classmethod
+    def do_filter(
+        cls,
+        queryset: "ScopeQuerySet[Any]",
+        user: Union["User", "AnonymousUser"],
+    ) -> "ScopeQuerySet[Any]":
+        """Filter model objects."""
+        return queryset
+
+
 A = TypeVar("A")
 
 
@@ -78,17 +102,20 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
             return self
         return self.filter(pk=context.scope.pk)
 
-    @permission_filter
-    def can_display(
-        self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
-    ) -> "ScopeQuerySet[A]":
-        """Keep only Scopes that can be displayed."""
-        assert user is not None  # Enforced by decorator
-        return self
+    can_display = CanDisplay.filter()
+    # @permission_filter
+    # def can_display(
+    #     self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
+    # ) -> "ScopeQuerySet[A]":
+    #     """Keep only Scopes that can be displayed."""
+    #     assert user is not None  # Enforced by decorator
+    #     return self
 
 
 class ScopeManager(models.Manager["Scope"]):
     """Manager for Scope model."""
+
+    can_display = CanDisplay.manager_filter()
 
     def get_queryset(self) -> ScopeQuerySet[Any]:
         """Use the custom QuerySet."""
@@ -126,15 +153,16 @@ class Scope(models.Model):
         """Return basic information of Scope."""
         return self.name
 
-    @permission_check
-    def can_display(
-        self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
-    ) -> bool:
-        """Check if the scope can be displayed."""
-        assert user is not None  # enforced by decorator
-        if user == context.user and self == context.scope:
-            return True
-        return Scope.objects.can_display(user).filter(pk=self.pk).exists()
+    can_display = CanDisplay.check()
+    # @permission_check
+    # def can_display(
+    #    self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
+    # ) -> bool:
+    #    """Check if the scope can be displayed."""
+    #    assert user is not None  # enforced by decorator
+    #    if user == context.user and self == context.scope:
+    #        return True
+    #    return Scope.objects.can_display(user).filter(pk=self.pk).exists()
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"
