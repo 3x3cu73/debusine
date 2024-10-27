@@ -11,7 +11,15 @@
 
 import functools
 from collections.abc import Callable
-from typing import TYPE_CHECKING, TypeVar, Union
+from typing import (
+    Generic,
+    Protocol,
+    TYPE_CHECKING,
+    TypeVar,
+    Union,
+    cast,
+    overload,
+)
 
 from django.db.models import Model, Q, TextChoices
 
@@ -49,9 +57,61 @@ def permission_check(f: Callable[[M], bool]) -> Callable[[M], bool]:
     return wrapper
 
 
+# In order to type annotate a decorator to be used for class methods with
+# optional arguments, we cannot use Callable as it does not support optional
+# arguments. We can use Protocol, but then we need to respecify the whole
+# protocol for functions, which includes the descriptor protocol used to create
+# bound methods (!!)
+#
+# See https://github.com/python/typing/discussions/1040
+# See https://www.enricozini.org/blog/2024/python/typing-decorators-for-class-members-with-optional-arguments/  # noqa: #501
+A1 = TypeVar("A1", covariant=True)
+
+
+class BoundPermissionFilter(Protocol, Generic[A1]):
+    """Protocol typing for bound permission filters."""
+
+    def __call__(_, user: Union["User", "AnonymousUser", None] = None) -> A1:
+        """Bound permission filter signature."""
+
+
+class PermissionFilter(Protocol, Generic[A]):
+    """Protocol typing for decorated permission filter functions."""
+
+    # noqa annotations are overrides for flake8 being confused:
+    # debusine/db/models/permissions.py:84:1: D418
+    #   Function/ Method decorated with @overload shouldn't contain a docstring
+    # debusine/db/models/permissions.py:81:1: D105
+    #   Missing docstring in magic method
+
+    # As well as vulture:
+    # debusine/db/models/permissions.py:82:
+    #   unused variable 'objtype' (100% confidence)
+
+    @overload
+    def __get__(  # noqa: D105
+        self, obj: A, objtype: type[A] | None = None  # noqa: F841
+    ) -> BoundPermissionFilter[A]: ...
+
+    @overload
+    def __get__(  # noqa: D105
+        self, obj: None, objtype: type[A] | None = None  # noqa: F841
+    ) -> "PermissionFilter[A]": ...
+
+    def __get__(
+        self, obj: A | None, objtype: type[A] | None = None  # noqa: F841
+    ) -> BoundPermissionFilter[A] | "PermissionFilter[A]":
+        """Implement function descriptor protocol for class methods."""
+
+    def __call__(
+        _, self: A, user: Union["User", "AnonymousUser", None] = None
+    ) -> A:
+        """Unbound permission filter signature."""
+
+
 def permission_filter(
     f: Callable[[A, Union["User", "AnonymousUser", None]], A]
-) -> Callable[[A, Union["User", "AnonymousUser", None]], A]:
+) -> PermissionFilter[A]:
     """Implement common elements of permission filtering predicates."""
 
     @functools.wraps(f)
@@ -68,4 +128,4 @@ def permission_filter(
             return self
         return f(self, user)
 
-    return wrapper
+    return cast(PermissionFilter[A], wrapper)

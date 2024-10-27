@@ -8,9 +8,10 @@
 # contained in the LICENSE file.
 
 """Unit tests for model permissions."""
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.contrib.auth.models import AnonymousUser
+from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Group, Scope, User
@@ -19,19 +20,20 @@ from debusine.db.models.permissions import (
     permission_check,
     permission_filter,
 )
-from debusine.db.models.scopes import ScopeQuerySet
 from debusine.test.django import TestCase
 
 
 @permission_filter
 def perm_filter(
-    queryset: ScopeQuerySet[Any],
-    user: User | AnonymousUser | None,  # noqa: U100
-) -> ScopeQuerySet[Any]:
+    queryset: models.QuerySet[User],
+    user: User | AnonymousUser | None = None,
+) -> models.QuerySet[User]:
     """Payload for testing the permission_filter decorator."""
     assert user is not None
-    assert user.is_authenticated
-    return queryset.filter(ROLES(user, Scope.Roles.OWNER))
+    if user.is_authenticated:
+        return queryset.filter(pk=user.pk)
+    else:
+        return queryset.none()
 
 
 class PermissionsTests(TestCase):
@@ -70,7 +72,10 @@ class PermissionsTests(TestCase):
     def test_permission_check(self) -> None:
         """Test the permission_check decorator."""
 
-        class _Resource:
+        class _Resource(models.Model):
+            class Meta:
+                managed = False
+
             @permission_check
             def _pred(self) -> bool:
                 return False
@@ -83,35 +88,42 @@ class PermissionsTests(TestCase):
 
     def test_permission_filter_explicit_user(self) -> None:
         """Test permission_filter with an explicit user."""
-        self.assertQuerysetEqual(
-            perm_filter(Scope.objects.all(), self.user), []
-        )
+        for user, expected in (
+            (self.user, [self.user]),
+            (AnonymousUser(), []),
+            (self.user1, [self.user1]),
+        ):
+            with self.subTest(user=user):
+                self.assertQuerysetEqual(
+                    perm_filter(User.objects.all(), user),
+                    expected,
+                    ordered=False,
+                )
 
     def test_permission_filter_default_user(self) -> None:
         """Test permission_filter with the context user."""
         context.set_scope(self.scope)
         context.set_user(self.user)
-        self.group.users.add(self.user)
 
         self.assertQuerysetEqual(
-            perm_filter(Scope.objects.all(), self.user), [self.scope]
+            perm_filter(User.objects.all(), self.user), [self.user]
         )
 
-        # If user is not passes, take it from context
-        self.assertQuerysetEqual(perm_filter(Scope.objects.all()), [self.scope])
+        # If user is not passed, take it from context
+        self.assertQuerysetEqual(perm_filter(User.objects.all()), [self.user])
 
         # Disabling permission checks works for the current user
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
-                perm_filter(Scope.objects.all(), self.user),
-                [self.scope, self.scope1],
+                perm_filter(User.objects.all(), self.user),
+                [self.user, self.user1],
                 ordered=False,
             )
 
         # Disabling permission checks does not work for another user
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
-                perm_filter(Scope.objects.all(), self.user1), []
+                perm_filter(User.objects.all(), self.user1), []
             )
 
     def test_permission_filter_default_without_context(self) -> None:
@@ -120,12 +132,12 @@ class PermissionsTests(TestCase):
         with self.assertRaisesRegex(
             ContextConsistencyError, r"user was not set in context"
         ):
-            perm_filter(Scope.objects.all())
+            perm_filter(User.objects.all())
 
         # But it works if permission checks are disabled
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
-                perm_filter(Scope.objects.all()),
-                [self.scope, self.scope1],
+                perm_filter(User.objects.all()),
+                [self.user, self.user1],
                 ordered=False,
             )
