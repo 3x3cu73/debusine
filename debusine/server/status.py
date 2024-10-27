@@ -10,6 +10,7 @@
 """Queue and worker pool summaries."""
 
 import abc
+import logging
 from collections import defaultdict
 
 try:
@@ -22,6 +23,8 @@ from django.db.models import Count
 from debusine.db.models import WorkRequest, Worker
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes, WorkerType
+
+log = logging.getLogger(__name__)
 
 
 class PydanticBase(pydantic.BaseModel, abc.ABC):
@@ -61,6 +64,7 @@ class QueueStatus(PydanticBase):
 
     # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
+    external_workers_host_arch: dict[str, WorkerSummary] = {}
     worker_tasks_arch: dict[str | None, TaskQueueSummary] = {}
 
 
@@ -76,6 +80,9 @@ class WorkerStatus:
         result.workers = cls._count_workers_by_type()
         result.external_workers_arch = (
             cls._count_external_workers_by_architecture()
+        )
+        result.external_workers_host_arch = (
+            cls._count_external_workers_by_host_architecture()
         )
         result.worker_tasks = cls._count_task_by_worker_type(result.tasks)
 
@@ -148,7 +155,7 @@ class WorkerStatus:
         """
         Return summary of queued WORKER work requests by architecture.
 
-        Categorieze all WORKER tasks that don't have a specified archiceture as
+        Categorize all WORKER tasks that don't have a specified archiceture as
         None.
         """
         pending_work_requests = (
@@ -253,5 +260,37 @@ class WorkerStatus:
                         result[arch].busy += 1
                     else:
                         result[arch].idle += 1
+
+        return dict(result)
+
+    @staticmethod
+    def _count_external_workers_by_host_architecture() -> (
+        dict[str, WorkerSummary]
+    ):
+        """
+        Return number of connected external workers by system:host_architecture.
+
+        The same worker might be able to execute tasks for multiple
+        architectures, but this only returns the host's architecture.
+        """
+        result: defaultdict[str, WorkerSummary] = defaultdict(WorkerSummary)
+
+        for worker in Worker.objects.filter(
+            token__enabled=True,
+            worker_type=WorkerType.EXTERNAL,
+        ):
+            arch = worker.metadata().get("system:host_architecture")
+            if not arch:
+                log.warning(
+                    "Worker %s missing system:host_architecture", worker.name
+                )
+                continue
+            result[arch].registered += 1
+            if worker.connected():
+                result[arch].connected += 1
+                if worker.is_busy():
+                    result[arch].busy += 1
+                else:
+                    result[arch].idle += 1
 
         return dict(result)
