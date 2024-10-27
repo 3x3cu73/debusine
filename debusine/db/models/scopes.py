@@ -16,7 +16,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
-from debusine.db.context import ContextConsistencyError, context
+from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import permission_check, permission_filter
 
@@ -127,15 +127,14 @@ class Scope(models.Model):
         return self.name
 
     @permission_check
-    def can_display(self) -> bool:
+    def can_display(
+        self, user: Union["User", "AnonymousUser", None] = None  # noqa: U100
+    ) -> bool:
         """Check if the scope can be displayed."""
-        # Model.can_<predicate> are only defined relative to the current
-        # context. can_display degenerates into a no-op Scope, which is
-        # part of the context, since the actual check happens in
-        # context.set_user
-        if self != context.scope:
-            raise ContextConsistencyError(f"{self} is not the current scope")
-        return True
+        assert user is not None  # enforced by decorator
+        if user == context.user and self == context.scope:
+            return True
+        return Scope.objects.can_display(user).filter(pk=self.pk).exists()
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"

@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q, QuerySet, UniqueConstraint
 
-from debusine.db.context import ContextConsistencyError, context
+from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
@@ -145,17 +145,23 @@ class Workspace(models.Model):
         ]
 
     @permission_check
-    def can_display(self) -> bool:
+    def can_display(
+        self, user: Union["User", "AnonymousUser", None] = None
+    ) -> bool:
         """Check if the workspace can be displayed."""
-        # Model.can_<predicate> are only defined relative to the current
-        # context. can_display degenerates into a no-op Workspace, which is
-        # part of the context, since the actual check happens in
-        # context.set_workspace
-        if self != context.workspace:
-            raise ContextConsistencyError(
-                f"{self} is not the current workspace"
-            )
-        return True
+        assert user is not None  # enforced by decorator
+        # Shortcuts to avoid hitting the database for common cases
+        if self.public:
+            return True
+        if user == context.user:
+            if self == context.workspace:
+                return True
+            elif (
+                self.scope == context.scope
+                and Scope.Roles.OWNER in context.scope_roles
+            ):
+                return True
+        return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"
@@ -245,9 +251,7 @@ class Workspace(models.Model):
         from debusine.db.models import Collection
 
         # Ensure that the user can access this workspace
-        # TODO: this can be moved to @permission_check, making it take an
-        #       optional user
-        if not Workspace.objects.filter(pk=self.pk).can_display(user).exists():
+        if not self.can_display(user):
             raise Collection.DoesNotExist
 
         # Lookup in this workspace

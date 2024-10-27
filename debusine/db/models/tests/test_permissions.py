@@ -77,7 +77,9 @@ class PermissionsTests(TestCase):
                 managed = False
 
             @permission_check
-            def _pred(self) -> bool:
+            def _pred(
+                self, user: User | AnonymousUser | None  # noqa: U100
+            ) -> bool:
                 return False
 
         res = _Resource()

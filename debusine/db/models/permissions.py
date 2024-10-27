@@ -38,6 +38,7 @@ class Roles(TextChoices):
 M = TypeVar("M", bound=Model)
 R = TypeVar("R", bound=Roles)
 A = TypeVar("A")
+A1 = TypeVar("A1", covariant=True)
 
 
 def ROLES(user: "User", *roles: "Roles") -> Q:
@@ -45,16 +46,66 @@ def ROLES(user: "User", *roles: "Roles") -> Q:
     return Q(roles__group__users=user, roles__role__in=roles)
 
 
-def permission_check(f: Callable[[M], bool]) -> Callable[[M], bool]:
+class BoundPermissionCheck(Protocol):
+    """Protocol typing for bound permission checks."""
+
+    def __call__(_, user: Union["User", "AnonymousUser", None] = None) -> bool:
+        """Bound permission check signature."""
+
+
+class PermissionCheck(Protocol, Generic[A]):
+    """Protocol typing for decorated permission check functions."""
+
+    # noqa annotations are overrides for flake8 being confused:
+    # debusine/db/models/permissions.py:84:1: D418
+    #   Function/ Method decorated with @overload shouldn't contain a docstring
+    # debusine/db/models/permissions.py:81:1: D105
+    #   Missing docstring in magic method
+
+    # As well as vulture:
+    # debusine/db/models/permissions.py:82:
+    #   unused variable 'objtype' (100% confidence)
+
+    @overload
+    def __get__(  # noqa: D105
+        self, obj: A, objtype: type[A] | None = None  # noqa: F841
+    ) -> BoundPermissionCheck: ...
+
+    @overload
+    def __get__(  # noqa: D105
+        self, obj: None, objtype: type[A] | None = None  # noqa: F841
+    ) -> "PermissionCheck[A]": ...
+
+    def __get__(
+        self, obj: A | None, objtype: type[A] | None = None  # noqa: F841
+    ) -> Union[BoundPermissionCheck, "PermissionCheck[A]"]:
+        """Implement function descriptor protocol for class methods."""
+
+    def __call__(
+        _, self, user: Union["User", "AnonymousUser", None] = None
+    ) -> bool:
+        """Unbound permission check signature."""
+
+
+def permission_check(
+    f: Callable[[M, Union["User", "AnonymousUser", None]], bool]
+) -> PermissionCheck[M]:
     """Implement common elements of permission checking predicates."""
 
     @functools.wraps(f)
-    def wrapper(self: M) -> bool:
-        if context.permission_checks_disabled:
+    def wrapper(
+        self: M, user: Union["User", "AnonymousUser", None] = None
+    ) -> bool:
+        if user is None and (user := context.user) is None:
+            # User has not been set in the context
+            if context.permission_checks_disabled:
+                return True
+            raise ContextConsistencyError("user was not set in context")
+        if user == context.user and context.permission_checks_disabled:
             return True
-        return f(self)
+        return f(self, user)
 
-    return wrapper
+    return cast(PermissionCheck[M], wrapper)
 
 
 # In order to type annotate a decorator to be used for class methods with
@@ -65,7 +116,6 @@ def permission_check(f: Callable[[M], bool]) -> Callable[[M], bool]:
 #
 # See https://github.com/python/typing/discussions/1040
 # See https://www.enricozini.org/blog/2024/python/typing-decorators-for-class-members-with-optional-arguments/  # noqa: #501
-A1 = TypeVar("A1", covariant=True)
 
 
 class BoundPermissionFilter(Protocol, Generic[A1]):
@@ -100,7 +150,7 @@ class PermissionFilter(Protocol, Generic[A]):
 
     def __get__(
         self, obj: A | None, objtype: type[A] | None = None  # noqa: F841
-    ) -> BoundPermissionFilter[A] | "PermissionFilter[A]":
+    ) -> Union[BoundPermissionFilter[A], "PermissionFilter[A]"]:
         """Implement function descriptor protocol for class methods."""
 
     def __call__(
@@ -118,12 +168,11 @@ def permission_filter(
     def wrapper(
         self: A, user: Union["User", "AnonymousUser", None] = None
     ) -> A:
-        if user is None:
-            if (user := context.user) is None:
-                # User has not been set in the context
-                if context.permission_checks_disabled:
-                    return self
-                raise ContextConsistencyError("user was not set in context")
+        if user is None and (user := context.user) is None:
+            # User has not been set in the context
+            if context.permission_checks_disabled:
+                return self
+            raise ContextConsistencyError("user was not set in context")
         if user == context.user and context.permission_checks_disabled:
             return self
         return f(self, user)
