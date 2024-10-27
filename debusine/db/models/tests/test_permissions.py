@@ -14,7 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Group, Scope, User
+from debusine.db.models import Group, Scope, User, system_user
 from debusine.db.models.permissions import (
     ROLES,
     permission_check,
@@ -116,14 +116,14 @@ class PermissionsTests(TestCase):
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
                 perm_filter(User.objects.all(), self.user),
-                [self.user, self.user1],
+                [system_user(), self.user, self.user1],
                 ordered=False,
             )
 
         # Disabling permission checks does not work for another user
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
-                perm_filter(User.objects.all(), self.user1), []
+                perm_filter(User.objects.all(), self.user1), [self.user1]
             )
 
     def test_permission_filter_default_without_context(self) -> None:
@@ -138,6 +138,6 @@ class PermissionsTests(TestCase):
         with context.disable_permission_checks():
             self.assertQuerysetEqual(
                 perm_filter(User.objects.all()),
-                [self.user, self.user1],
+                [system_user(), self.user, self.user1],
                 ordered=False,
             )

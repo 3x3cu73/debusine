@@ -27,12 +27,7 @@ from debusine.server.scopes import (
     ScopeMiddleware,
     urlconf_scope,
 )
-from debusine.test.django import (
-    AllowAll,
-    DenyAll,
-    TestCase,
-    override_permission,
-)
+from debusine.test.django import AllowAll, TestCase, override_permission
 
 #: Singleton response used to check if a middleware called get_response()
 MOCK_RESPONSE = django.http.HttpResponse()
@@ -168,20 +163,24 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
             self.assertIs(mw(request), MOCK_RESPONSE)
         self.assertEqual(context.user, self.playground.get_default_user())
 
-    def test_forbidden(self) -> None:
-        """Test the forbidden case."""
-        context.set_scope(self.scope)
-        mw = self.get_middleware()
-        request = RequestFactory().get("/")
-        request.user = self.playground.get_default_user()
-        with override_permission(Scope, "can_display", DenyAll):
-            response = mw(request)
+    # Scope visibility is checked in context.set_user. Since every scope is
+    # currently visible, no check is actually performed so there is currently
+    # nothing we can mock to simulate lack of permissions
+    #
+    # def test_forbidden(self) -> None:
+    #     """Test the forbidden case."""
+    #     context.set_scope(self.scope)
+    #     mw = self.get_middleware()
+    #     request = RequestFactory().get("/")
+    #     request.user = self.playground.get_default_user()
+    #     with override_permission(Scope, "can_display", DenyAll):
+    #         response = mw(request)
 
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(
-            response.content, b"User playground cannot access scope scope"
-        )
-        self.assertIsNone(context.user)
+    #     self.assertEqual(response.status_code, 403)
+    #     self.assertEqual(
+    #         response.content, b"User playground cannot access scope scope"
+    #     )
+    #     self.assertIsNone(context.user)
 
     def test_evaluates_lazy_object(self) -> None:
         """Lazy objects are evaluated before storing them in the context."""

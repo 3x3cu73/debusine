@@ -247,16 +247,8 @@ class Workspace(models.Model):
         # Ensure that the user can access this workspace
         # TODO: this can be moved to @permission_check, making it take an
         #       optional user
-        if user == context.user:
-            if not self.can_display():
-                raise Collection.DoesNotExist
-        else:
-            if (
-                not Workspace.objects.filter(pk=self.pk)
-                .can_display(user)
-                .exists()
-            ):
-                raise Collection.DoesNotExist
+        if not Workspace.objects.filter(pk=self.pk).can_display(user).exists():
+            raise Collection.DoesNotExist
 
         # Lookup in this workspace
         try:
