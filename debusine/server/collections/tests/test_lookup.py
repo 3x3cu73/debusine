@@ -640,6 +640,23 @@ class LookupMultipleTests(LookupMixin, TestCase):
             [self.make_result(item) for item in expected],
         )
 
+    def assert_lookup_fails(
+        self,
+        lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
+        expected_message: str,
+        *,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Assert that a lookup fails."""
+        with self.assertRaisesRegex(KeyError, expected_message):
+            lookup_multiple(
+                self.parse_lookup(lookup),
+                workspace or default_workspace(),
+                user=self.user,
+                **kwargs,
+            )
+
     def test_not_collection(self) -> None:
         """The `collection` key does not identify a collection."""
         artifact = self.create_artifact()[0]
@@ -976,19 +993,19 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
 
     def test_artifact_expired(self) -> None:
-        """If one artifact has expired, `lookup_multiple` returns others."""
+        """If one artifact has expired, `lookup_multiple` raises LookupError."""
         artifacts = [self.create_artifact()[0] for _ in range(3)]
         artifact_ids = [artifact.id for artifact in artifacts]
         artifacts[0].delete()
 
-        self.assert_lookup_equal(
+        self.assert_lookup_fails(
             artifact_ids,
-            artifacts[1:],
+            f"'{artifact_ids[0]}@artifacts' does not exist or is hidden",
             expect_type=CollectionItem.Types.ARTIFACT,
         )
 
     def test_collection_removed(self) -> None:
-        """If one collection is gone, `lookup_multiple` handles others."""
+        """If one collection is gone, `lookup_multiple` raises LookupError."""
         collections = [
             self.playground.create_collection(
                 f"collection{i}", CollectionCategory.TEST
@@ -1002,7 +1019,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         items[0].delete()
         collections[0].delete()
 
-        self.assert_lookup_equal(
+        self.assert_lookup_fails(
             [
                 {
                     "collection": f"collection{i}@{CollectionCategory.TEST}",
@@ -1010,7 +1027,8 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 }
                 for i in range(3)
             ],
-            items[1:],
+            f"'collection0@{CollectionCategory.TEST}' does not exist or is "
+            f"hidden",
         )
 
     def test_query_count(self) -> None:

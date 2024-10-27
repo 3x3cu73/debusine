@@ -266,17 +266,14 @@ def _lookup_dict(
     See :ref:`lookup-dict`.
     """
     # Find the containing collection.
-    try:
-        collection = lookup_single(
-            lookup.collection,
-            workspace,
-            user=user,
-            default_category=default_category,
-            workflow_root=workflow_root,
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection
-    except KeyError:
-        return []
+    collection = lookup_single(
+        lookup.collection,
+        workspace,
+        user=user,
+        default_category=default_category,
+        workflow_root=workflow_root,
+        expect_type=CollectionItem.Types.COLLECTION,
+    ).collection
     objects = CollectionItem.active_objects.filter(parent_collection=collection)
 
     # Prepare query conditions.  We don't need to check the workspace here;
@@ -371,25 +368,23 @@ def lookup_multiple(
 
     See :ref:`lookup-multiple`.
 
+    :raises KeyError: if any of the lookups does not resolve to an item.
     :raises LookupError: if the lookup is invalid in some way.
     """
     results: list[LookupResult] = []
     for alternative in lookup.__root__:
         match alternative:
             case int() | str():
-                try:
-                    results.append(
-                        lookup_single(
-                            alternative,
-                            workspace,
-                            user=user,
-                            default_category=default_category,
-                            workflow_root=workflow_root,
-                            expect_type=expect_type,
-                        )
+                results.append(
+                    lookup_single(
+                        alternative,
+                        workspace,
+                        user=user,
+                        default_category=default_category,
+                        workflow_root=workflow_root,
+                        expect_type=expect_type,
                     )
-                except KeyError:
-                    pass
+                )
             case LookupDict():
                 results.extend(
                     _lookup_dict(

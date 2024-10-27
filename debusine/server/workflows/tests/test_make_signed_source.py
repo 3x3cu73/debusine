@@ -9,6 +9,7 @@
 
 """Unit tests for the make_signed_source workflow."""
 from collections.abc import Sequence
+from itertools import chain
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -157,6 +158,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
         task_data: dict[str, Any],
         architectures: Sequence[str],
         create_sbuild_promises: bool,
+        extra_sbuild_architectures: Sequence[str] | None = None,
     ) -> WorkRequest:
         """
         Create and orchestrate a MakeSignedSourceWorkflow.
@@ -182,7 +184,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     sbuild = self.work_request.create_child(
                         task_type=TaskTypes.WORKFLOW, task_name="sbuild"
                     )
-                    for arch in architectures:
+                    for arch in chain(
+                        architectures, extra_sbuild_architectures or []
+                    ):
                         child = sbuild.create_child(
                             task_name="sbuild",
                             task_data={"host_architecture": arch},
@@ -241,6 +245,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             },
             architectures=architectures,
             create_sbuild_promises=True,
+            extra_sbuild_architectures=("arm64",),
         )
 
         make_signed_source = WorkRequest.objects.get(

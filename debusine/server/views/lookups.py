@@ -129,6 +129,12 @@ class LookupMultipleView(views.APIView):
                 workflow_root=work_request.get_workflow_root(),
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
+        except KeyError as e:
+            return ProblemResponse(
+                "One of the lookups returned no matches",
+                detail=str(e),
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
         except LookupError as e:
             return ProblemResponse(
                 "Lookup error",

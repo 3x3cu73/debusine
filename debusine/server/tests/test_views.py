@@ -2760,14 +2760,18 @@ class LookupMultipleViewTests(TestCase):
             r"^1 validation error for LookupMultiple",
         )
 
-    def test_no_items(self):
+    def test_key_error(self):
         """The view returns an empty list if the lookup returns no items."""
         response = self.post_lookup(
             {"collection": "nonexistent@test"}, CollectionItem.Types.ARTIFACT
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), [])
+        self.assertResponseProblem(
+            response,
+            "One of the lookups returned no matches",
+            detail_pattern="'nonexistent@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
 
     def test_lookup_error(self):
         """The view returns an error if the lookup is invalid."""
@@ -2797,8 +2801,12 @@ class LookupMultipleViewTests(TestCase):
             [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), [])
+        self.assertResponseProblem(
+            response,
+            "One of the lookups returned no matches",
+            detail_pattern="'collection@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
 
     def test_wrong_type(self):
         """The lookup must be of the correct type."""
