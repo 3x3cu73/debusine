@@ -10,6 +10,7 @@
 """Signing task to sign the contents of an artifact."""
 
 import shutil
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, assert_never
 
@@ -39,9 +40,9 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         """Initialize object."""
         super().__init__(task_data, dynamic_task_data)
 
-        self._files: FilesResponseType | None = None
+        self._files: dict[int, FilesResponseType] | None = None
         self._key: Key | None = None
-        self._results: list[SigningResult] = []
+        self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
     @classmethod
     def analyze_worker(cls):
@@ -75,7 +76,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
     ) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
         return SignDynamicData(
-            unsigned_id=task_database.lookup_single_artifact(
+            unsigned_ids=task_database.lookup_multiple_artifacts(
                 self.data.unsigned
             ),
             key_id=task_database.lookup_single_artifact(self.data.key),
@@ -85,20 +86,20 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         """Fetch artifacts and database objects needed by the task."""
         assert self.dynamic_data is not None
 
-        unsigned = self.fetch_artifact(
-            self.dynamic_data.unsigned_id, destination
-        )
-        for trusted_cert in unsigned.data.get("trusted_certs") or []:
-            if trusted_cert not in settings.DEBUSINE_SIGNING_TRUSTED_CERTS:
-                self.append_to_log_file(
-                    "fetch_input.log",
-                    [
-                        f"This installation cannot sign objects that trust "
-                        f"certificate '{trusted_cert}'"
-                    ],
-                )
-                return False
-        self._files = unsigned.files
+        self._files = {}
+        for unsigned_id in self.dynamic_data.unsigned_ids:
+            unsigned = self.fetch_artifact(unsigned_id, destination)
+            for trusted_cert in unsigned.data.get("trusted_certs") or []:
+                if trusted_cert not in settings.DEBUSINE_SIGNING_TRUSTED_CERTS:
+                    self.append_to_log_file(
+                        "fetch_input.log",
+                        [
+                            f"This installation cannot sign objects that trust "
+                            f"certificate '{trusted_cert}'"
+                        ],
+                    )
+                    return False
+            self._files[unsigned_id] = unsigned.files
 
         key_artifact = self.fetch_artifact(
             self.dynamic_data.key_id, destination
@@ -149,52 +150,54 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         with self.open_debug_log_file("cmd-output.log", mode="wb") as log_file:
             signed_any = False
             failed = False
-            for file_path, file_response in self._files.items():
-                data_path = execute_directory / "input" / file_path
-                signature_path = (
-                    execute_directory / "output" / f"{file_path}.sig"
-                )
-                # TODO: Implement kernel module signing with kmodsign (#939392)
-                if data_path.suffix == ".ko" and KeyPurpose.UEFI:
-                    self._results.append(
-                        SigningResult(
-                            file=file_path,
-                            error_message=(
-                                "Skipped kernel module (not yet supported)"
-                            ),
+            for unsigned_id, files in self._files.items():
+                for file_path, file_response in files.items():
+                    data_path = execute_directory / "input" / file_path
+                    signature_path = (
+                        execute_directory / "output" / f"{file_path}.sig"
+                    )
+                    # TODO: Implement kernel module signing with kmodsign
+                    # (#939392)
+                    if data_path.suffix == ".ko" and KeyPurpose.UEFI:
+                        self._results[unsigned_id].append(
+                            SigningResult(
+                                file=file_path,
+                                error_message=(
+                                    "Skipped kernel module (not yet supported)"
+                                ),
+                            )
                         )
-                    )
-                    continue
-                signature_path.parent.mkdir(parents=True, exist_ok=True)
-                # TODO: The signing mode could be specified in the task
-                # data.  For now we hardcode ones that make sense.
-                match self.data.purpose:
-                    case KeyPurpose.UEFI:
-                        mode = SigningMode.DETACHED
-                    case KeyPurpose.OPENPGP:
-                        mode = SigningMode.CLEAR
-                    case _ as unreachable:
-                        assert_never(unreachable)
-                try:
-                    self._key.sign(
-                        data_path,
-                        signature_path,
-                        mode,
-                        self.work_request_id,
-                        log_file=log_file,
-                    )
-                    signed_any = True
-                except Exception as e:
-                    failed = True
-                    self._results.append(
-                        SigningResult(file=file_path, error_message=str(e))
-                    )
-                else:
-                    self._results.append(
-                        SigningResult(
-                            file=file_path, output_file=f"{file_path}.sig"
+                        continue
+                    signature_path.parent.mkdir(parents=True, exist_ok=True)
+                    # TODO: The signing mode could be specified in the task
+                    # data.  For now we hardcode ones that make sense.
+                    match self.data.purpose:
+                        case KeyPurpose.UEFI:
+                            mode = SigningMode.DETACHED
+                        case KeyPurpose.OPENPGP:
+                            mode = SigningMode.CLEAR
+                        case _ as unreachable:
+                            assert_never(unreachable)
+                    try:
+                        self._key.sign(
+                            data_path,
+                            signature_path,
+                            mode,
+                            self.work_request_id,
+                            log_file=log_file,
                         )
-                    )
+                        signed_any = True
+                    except Exception as e:
+                        failed = True
+                        self._results[unsigned_id].append(
+                            SigningResult(file=file_path, error_message=str(e))
+                        )
+                    else:
+                        self._results[unsigned_id].append(
+                            SigningResult(
+                                file=file_path, output_file=f"{file_path}.sig"
+                            )
+                        )
 
         return signed_any and not failed
 
@@ -207,32 +210,31 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self.debusine is not None
         assert self._key is not None
 
-        signing_output_artifact = SigningOutputArtifact.create(
-            KeyPurpose(self._key.purpose),
-            self._key.fingerprint,
-            self._results,
-            [
-                execute_directory / "output" / result.output_file
-                for result in self._results
-                if result.output_file is not None
-            ],
-            execute_directory / "output",
-        )
-        uploaded_signing_output_artifact = self.debusine.upload_artifact(
-            signing_output_artifact,
-            workspace=self.workspace_name,
-            work_request=self.work_request_id,
-        )
-        self.debusine.relation_create(
-            uploaded_signing_output_artifact.id,
-            self.dynamic_data.unsigned_id,
-            "relates-to",
-        )
-        self.debusine.relation_create(
-            uploaded_signing_output_artifact.id,
-            self.dynamic_data.key_id,
-            "relates-to",
-        )
+        for unsigned_id in self.dynamic_data.unsigned_ids:
+            signing_output_artifact = SigningOutputArtifact.create(
+                KeyPurpose(self._key.purpose),
+                self._key.fingerprint,
+                self._results[unsigned_id],
+                [
+                    execute_directory / "output" / result.output_file
+                    for result in self._results[unsigned_id]
+                    if result.output_file is not None
+                ],
+                execute_directory / "output",
+            )
+            uploaded_signing_output_artifact = self.debusine.upload_artifact(
+                signing_output_artifact,
+                workspace=self.workspace_name,
+                work_request=self.work_request_id,
+            )
+            self.debusine.relation_create(
+                uploaded_signing_output_artifact.id, unsigned_id, "relates-to"
+            )
+            self.debusine.relation_create(
+                uploaded_signing_output_artifact.id,
+                self.dynamic_data.key_id,
+                "relates-to",
+            )
 
     def get_label(self) -> str:
         """Return the task label."""

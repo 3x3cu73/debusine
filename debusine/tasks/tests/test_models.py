@@ -646,8 +646,8 @@ class EventReactionsTests(TestCase):
                         },
                         "name_template": "{package}_{version}",
                         "variables": {
-                            "package": "deb_fields.Package",
-                            "version": "deb_fields.Version"
+                            "$package": "deb_fields.Package",
+                            "$version": "deb_fields.Version"
                         }
                     }
                 ],

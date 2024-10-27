@@ -861,7 +861,7 @@ Sign task
 ---------
 
 This is a :ref:`signing task <task-type-signing>` that signs the contents of
-a :ref:`debusine:signing-input <artifact-signing-input>` artifact on a
+:ref:`debusine:signing-input <artifact-signing-input>` artifacts on a
 signing worker.
 
 The ``task_data`` for this task may contain the following keys:
@@ -869,13 +869,14 @@ The ``task_data`` for this task may contain the following keys:
 * ``purpose`` (required): the purpose of the key to sign with: ``uefi``
   or ``openpgp`` (needed separately from ``key`` so that the
   scheduler can check whether the worker has the necessary tools available)
-* ``unsigned`` (:ref:`lookup-single`, required): the
-  ``debusine:signing-input`` artifact whose contents should be signed
+* ``unsigned`` (:ref:`lookup-multiple`, required): the
+  ``debusine:signing-input`` artifacts whose contents should be signed
 * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
   artifact to sign with; must match ``purpose``
 
-The output will be provided as a :ref:`debusine:signing-output
-<artifact-signing-output>` artifact.
+The output will be provided as :ref:`debusine:signing-output
+<artifact-signing-output>` artifacts, each of which is related to the
+corresponding ``debusine:signing-input`` artifact.
 
 .. _task-assemble-signed-source:
 

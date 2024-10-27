@@ -500,6 +500,8 @@ typically be created by the :ref:`ExtractForSigning task
     ``DEBUSINE_SIGNING_TRUSTED_CERTS`` Django setting.  This is used to
     avoid accidentally creating trust chains from production to test signing
     certificates.
+  * ``binary_package_name``: the name of the binary package that this
+    artifact was extracted from, if any
 
 * Files: one or more files to be signed
 

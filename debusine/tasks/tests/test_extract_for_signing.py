@@ -523,6 +523,7 @@ class ExtractForSigningTests(
             SigningInputArtifact.create(
                 [self.task._local_execute_directory / "hello/boot/vmlinuz"],
                 self.task._local_execute_directory,
+                binary_package_name="hello",
             ),
         )
 
@@ -558,6 +559,7 @@ class ExtractForSigningTests(
                 [self.task._local_execute_directory / "hello/boot/vmlinuz"],
                 self.task._local_execute_directory,
                 trusted_certs=["0" * 64],
+                binary_package_name="hello",
             ),
         )
 

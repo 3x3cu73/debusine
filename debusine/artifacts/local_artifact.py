@@ -849,10 +849,14 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
         files: Iterable[Path],
         base_dir: Path,
         trusted_certs: list[str] | None = None,
+        binary_package_name: str | None = None,
     ) -> Self:
         """Return a new SigningInputArtifact."""
         data = data_models.DebusineSigningInput(
-            trusted_certs=None if trusted_certs is None else list(trusted_certs)
+            trusted_certs=(
+                None if trusted_certs is None else list(trusted_certs)
+            ),
+            binary_package_name=binary_package_name,
         )
         artifact = cls(category=cls._category, data=data)
         for file in files:

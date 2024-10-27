@@ -468,8 +468,8 @@ task with names like ``$PACKAGE_$VERSION`` by using this action::
     collection: 'internal@collections'
     name_template: '{package}_{version}'
     variables:
-      package: 'deb_fields.Package'
-      version: 'deb_fields.Version'
+      '$package': 'deb_fields.Package'
+      '$version': 'deb_fields.Version'
 
 .. _action-update-collection-with-data:
 
