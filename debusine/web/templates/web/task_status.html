@@ -74,6 +74,13 @@
                 {% endfor %}
             </tbody>
         </table>
+        <div>
+            Note: Workers may be able to execute tasks for multiple
+            architectures, so they may appear in multiple rows. e.g. 32-bit and
+            64-bit versions of the same architecture.
+            Tasks without a specified architecture can execute on all external
+            workers.
+        </div>
     {% else %}
         <p>There are no pending work requests.</p>
     {% endif %}
