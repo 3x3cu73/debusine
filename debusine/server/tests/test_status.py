@@ -175,11 +175,9 @@ class WorkerStatusTests(TestCase):
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
-    def test_work_request_ignores_non_architecture_constrained_task(
-        self,
-    ) -> None:
+    def test_work_request_non_architecture_constrained(self) -> None:
         """
-        Test that a work request is not counted without an architecture.
+        Test that a work request without an architecture counts as arch:None.
 
         Work request without "host_architecture" in task_data and
         host_architecture() returns None.
@@ -196,18 +194,18 @@ class WorkerStatusTests(TestCase):
         status = WorkerStatus.get_status()
 
         actual = status.worker_tasks_arch
-        expected: dict[str, WorkerSummary] = {}
+        expected = {None: TaskQueueSummary(pending=1, running=1)}
         self.assertEqual(actual, expected)
 
-        # But they count by type:
+        # Counts by type too:
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 1)
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "running", 1)
 
-    def test_work_request_ignores_task_that_fails_to_configure(self) -> None:
+    def test_work_request_fails_to_configure(self) -> None:
         """
-        Test that a work request is not counted if it fails to configure.
+        Test that a work request that fails to configure counts as arch:None.
 
         Work request without "host_architecture" in task_data and fails to
         configure. Will immediately fail, without even getting scheduled.
@@ -221,10 +219,10 @@ class WorkerStatusTests(TestCase):
         status = WorkerStatus.get_status()
 
         actual = status.worker_tasks_arch
-        expected: dict[str, WorkerSummary] = {}
+        expected = {None: TaskQueueSummary(pending=1, running=0)}
         self.assertEqual(actual, expected)
 
-        # But they count by type:
+        # Counts by type too:
         self.assertTasks(status, TaskTypes.WORKER, "pending", 1)
         self.assertTasks(status, TaskTypes.WORKER, "running", 0)
         self.assertWorkerTasks(status, WorkerType.EXTERNAL, "pending", 1)

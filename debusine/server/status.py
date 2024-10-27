@@ -61,7 +61,7 @@ class QueueStatus(PydanticBase):
 
     # by architecture
     external_workers_arch: dict[str, WorkerSummary] = {}
-    worker_tasks_arch: dict[str, TaskQueueSummary] = {}
+    worker_tasks_arch: dict[str | None, TaskQueueSummary] = {}
 
 
 class WorkerStatus:
@@ -84,7 +84,7 @@ class WorkerStatus:
             arch,
             queued_work_requests,
         ) in cls._count_queued_worker_work_requests_by_architecture().items():
-            if arch not in result.external_workers_arch:
+            if arch and arch not in result.external_workers_arch:
                 result.external_workers_arch[arch] = WorkerSummary()
             result.worker_tasks_arch[arch] = queued_work_requests
 
@@ -144,8 +144,13 @@ class WorkerStatus:
     @classmethod
     def _count_queued_worker_work_requests_by_architecture(
         cls,
-    ) -> dict[str, TaskQueueSummary]:
-        """Return summary of queued WORKER work requests by architecture."""
+    ) -> dict[str | None, TaskQueueSummary]:
+        """
+        Return summary of queued WORKER work requests by architecture.
+
+        Categorieze all WORKER tasks that don't have a specified archiceture as
+        None.
+        """
         pending_work_requests = (
             WorkRequest.objects.pending()
             .filter(
@@ -157,7 +162,7 @@ class WorkerStatus:
             .order_by()
         )
 
-        result: defaultdict[str, TaskQueueSummary] = defaultdict(
+        result: defaultdict[str | None, TaskQueueSummary] = defaultdict(
             TaskQueueSummary
         )
 
@@ -187,15 +192,11 @@ class WorkerStatus:
 
         for work_request in pending_work_requests_no_host_architecture:
             host_architecture = cls._task_host_architecture(work_request)
-            if host_architecture:
-                result[host_architecture].pending += 1
-                continue
+            result[host_architecture].pending += 1
 
         for work_request in WorkRequest.objects.running():
             host_architecture = cls._task_host_architecture(work_request)
-            if host_architecture:
-                result[host_architecture].running += 1
-                continue
+            result[host_architecture].running += 1
 
         return dict(result)
 
