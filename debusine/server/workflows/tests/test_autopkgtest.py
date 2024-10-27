@@ -236,6 +236,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
         w = self.create_autopkgtest_workflow()
+        self.add_uploads(w.work_request, ("amd64",))
 
         w.validate_input()
 
