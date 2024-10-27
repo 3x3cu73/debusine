@@ -142,9 +142,6 @@ class Sbuild(
             chroots_key = cls.prefix_with_task_name("chroots")
             metadata[chroots_key] = cls._list_chroots()
 
-        host_arch_key = cls.prefix_with_task_name("host_architecture")
-        metadata[host_arch_key] = cls._call_dpkg_architecture()
-
         return metadata
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:

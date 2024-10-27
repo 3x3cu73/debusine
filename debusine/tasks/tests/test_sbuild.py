@@ -1108,7 +1108,6 @@ class SbuildTaskTests(
 
         self.assertEqual(metadata["sbuild:available"], True)
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
-        self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
     def test_analyze_worker_sbuild_not_available(self) -> None:
         """analyze_worker() handles sbuild not being available."""
@@ -1120,7 +1119,6 @@ class SbuildTaskTests(
 
         self.assertEqual(metadata["sbuild:available"], False)
         self.assertEqual(metadata["sbuild:chroots"], ["jessie-arm64"])
-        self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
     def test_analyze_worker_schroot_not_available(self) -> None:
         """analyze_worker() handles schroot not being available."""
@@ -1132,17 +1130,16 @@ class SbuildTaskTests(
 
         self.assertEqual(metadata["sbuild:available"], True)
         self.assertNotIn("sbuild:chroots", metadata)
-        self.assertEqual(metadata["sbuild:host_architecture"], "mipsel")
 
     def worker_metadata(self) -> dict[str, Any]:
         """Return worker_metadata with sbuild:version=self.task.TASK_VERSION."""
         return {
             "system:worker_type": WorkerType.EXTERNAL,
             "system:architectures": ["amd64"],
+            "system:host_architecture": "amd64",
             "sbuild:version": self.task.TASK_VERSION,
             "sbuild:available": True,
             "sbuild:chroots": ["bullseye-amd64"],
-            "sbuild:host_architecture": "amd64",
         }
 
     def test_can_run_schroot_exists(self) -> None:
