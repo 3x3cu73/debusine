@@ -281,6 +281,15 @@ way to the ordinary (external) worker:
         debusine-signing generate_service_key /etc/debusine/signing/0.key
    root@debusine:~# systemctl restart debusine-signing
 
+For the signing worker to be able to fetch artifacts from the server, it
+needs to trust the server's HTTPS certificate:
+
+.. code-block:: console
+
+   root@debusine:~# cp /etc/ssl/certs/ssl-cert-snakeoil.pem \
+        "/usr/local/share/ca-certificates/$(hostname -f).crt"
+   root@debusine:~# update-ca-certificates
+
 Approve the signing worker on the server side:
 
 .. code-block:: console
