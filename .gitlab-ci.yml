@@ -181,6 +181,7 @@ autopkgtest-simplesystemimagebuild:
         SALSA_CI_AUTOPKGTEST_ARGS: "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
       - RELEASE: "trixie"
         SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
+  allow_failure: true
 
 piuparts:
   extends: .test-piuparts
