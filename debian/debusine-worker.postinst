@@ -18,6 +18,7 @@ case "$1" in
 		fi
 		user="debusine-worker"
 		group="$user"
+		home="/var/lib/debusine/worker"
 
 		# Create debusine-worker user
 		if ! getent passwd "$user" > /dev/null 2>&1
@@ -25,13 +26,13 @@ case "$1" in
 			useradd --system \
 				$add_subids \
 				--comment "Debusine Worker System user" \
-				--home-dir "/var/lib/debusine/worker" \
+				--home-dir "$home" \
 				--create-home \
 				"$user"
 		fi
     
 		# Create directories
-		directories="/etc/debusine/worker /var/log/debusine/worker"
+		directories="/etc/debusine/worker $home /var/log/debusine/worker"
 
 		# shellcheck disable=SC2086
 		mkdir -p $directories
