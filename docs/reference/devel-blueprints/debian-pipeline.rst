@@ -377,10 +377,25 @@ typically run to build and test an upload to Debian.
   * ``make_signed_source_key`` (:ref:`lookup-single`, required): the
     ``debusine:signing-key`` artifact to sign with; must match ``purpose``
 
+  * ``enable_confirmation`` (boolean, defaults to False): whether the
+    generated workflow includes a confirmation step asking the user to
+    double check what was built before the upload
+
   * ``enable_upload`` (boolean, defaults to False): whether to upload to an
     upload queue
-  * ``upload_include_binaries`` (boolean, defaults to False): include
+  * ``upload_key`` (:ref:`lookup-single`, optional): key used to sign the
+    uploads. If not set and if ``upload_require_signature`` is True, then
+    the user will have to remotely sign the files.
+  * ``upload_require_signature`` (boolean, defaults to True): whether the
+    uploads must be signed
+  * ``upload_include_source`` (boolean, defaults to True): include
+    source with the upload
+  * ``upload_include_binaries`` (boolean, defaults to True): include
     binaries with the upload
+  * ``upload_merge_uploads`` (boolean, defaults to True): if True, merge
+    the uploads and create a single PackageUpload task to upload them all
+    together; if False, create a separate PackageUpload task for each
+    upload
   * ``upload_since_version`` (string, optional): if ``source_artifact`` is a
     ``debian:source-package``, include changelog information from all
     versions strictly later than this version in the ``.changes`` file; the
@@ -423,7 +438,7 @@ based on its own task data:
     architecture
   * ``architectures``: the effective set of architectures
 
-* a :ref:`task-confirm`
+* if ``enable_confirmation`` is set, a :ref:`task-confirm`
 
 * if ``enable_make_signed_source`` and ``signing_template_names`` are set, a
   :ref:`make_signed_source sub-workflow <workflow-make-signed-source>`, with
@@ -448,12 +463,14 @@ based on its own task data:
   <workflow-package-upload>` configured to require a signature from the
   developer, with task data:
 
-  * ``source_artifact``: ``{source_artifact}``
-  * ``include_binaries``: ``{upload_include_binaries}``
-  * ``merge_uploads``: ``True``
+  * ``source_artifact``: ``{source_artifact}`` (left unset if ``upload_include_source`` is False)
+  * ``binary_artifacts``:: ``internal@collections/name:build-{architecture}``,
+    for each available architecture
+  * ``merge_uploads``: ``{upload_merge_uploads}``
   * ``since_version``: ``{upload_since_version}``
   * ``target_distribution``: ``{upload_target_distribution}``
-  * ``require_signature``: ``True``
+  * ``key``: ``{upload_key}``
+  * ``require_signature``: ``{upload_require_signature}``
   * ``target``: ``{upload_target}``
 
 The first work request for each architecture in the :ref:`make_signed_source
