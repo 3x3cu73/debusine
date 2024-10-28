@@ -53,8 +53,6 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
         cls.workspace = cls.playground.get_default_workspace()
-        cls.workspace.public = True
-        cls.workspace.save()
         cls.work_request = cls.playground.create_work_request(
             workspace=cls.workspace, created_by=cls.user
         )

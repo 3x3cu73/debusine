@@ -119,10 +119,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -436,10 +436,10 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -561,10 +561,10 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -695,10 +695,10 @@ class DownloadPathViewTests(PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
