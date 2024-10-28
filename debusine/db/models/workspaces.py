@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, TYPE_CHECKING, TypeAlias, Union, cast
+from typing import TYPE_CHECKING, TypeAlias, Union, cast
 
 from django.conf import settings
 from django.db import models
@@ -34,18 +34,6 @@ else:
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
-
-    @classmethod
-    def create_on_default_scope(cls, name: str, **kwargs: Any) -> "Workspace":
-        """
-        Create a Workspace in the default scope with default FileStore.
-
-        This method is used during the transition to scoped workspaces, and is
-        intended to be deprecated and removed once scopes are in use.
-        """
-        scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
-        kwargs.setdefault("default_file_store", FileStore.default())
-        return Workspace.objects.create(name=name, scope=scope, **kwargs)
 
     def get_roles_model(self) -> type["WorkspaceRole"]:
         """Get the model used for role assignment."""

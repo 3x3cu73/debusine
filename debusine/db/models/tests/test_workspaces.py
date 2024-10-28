@@ -10,10 +10,8 @@
 """Unit tests for the workspace models."""
 from typing import ClassVar
 
-from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
-from django.test import override_settings
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
@@ -29,30 +27,6 @@ from debusine.db.models import (
 from debusine.db.models.auth import User
 from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
 from debusine.test.django import TestCase
-
-
-class WorkspaceManagerTests(TestCase):
-    """Tests for the WorkspaceManager class."""
-
-    def test_create_on_default_scope(self) -> None:
-        """Test create_on_default_scope uses default FileStore."""
-        name = "nas-01"
-        created = Workspace.objects.create_on_default_scope(name=name)
-        created.refresh_from_db()
-        self.assertEqual(created.name, name)
-        self.assertEqual(created.scope.name, settings.DEBUSINE_DEFAULT_SCOPE)
-        self.assertEqual(created.default_file_store, FileStore.default())
-
-    @override_settings(DEBUSINE_DEFAULT_SCOPE="testscope")
-    def test_create_on_different_default_scope(self) -> None:
-        """Test create_on_default_scope uses default FileStore."""
-        test_scope = Scope.objects.create(name="testscope")
-        name = "nas-01"
-        created = Workspace.objects.create_on_default_scope(name=name)
-        created.refresh_from_db()
-        self.assertEqual(created.name, name)
-        self.assertEqual(created.scope, test_scope)
-        self.assertEqual(created.default_file_store, FileStore.default())
 
 
 class WorkspaceTests(TestCase):
