@@ -75,6 +75,14 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
     permission_denied_message = "You need to be authenticated to list tokens"
     permission_classes = [IsUserAuthenticated]
 
+    def get_context_data(self, *args, **kwargs):
+        """Return context_data with work_request_list and workspace_list."""
+        context = super().get_context_data(**kwargs)
+        context["scopes"] = Scope.objects.can_display(
+            user=self.request.user
+        ).order_by("name")
+        return context
+
     def get_queryset(self):
         """All tokens for the authenticated user."""
         return Token.objects.filter(user=self.request.user).order_by(
