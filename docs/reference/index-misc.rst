@@ -1,5 +1,5 @@
 =============
-Misceallenous
+Miscellaneous
 =============
 
 This section collects reference documentation that has no better place in
