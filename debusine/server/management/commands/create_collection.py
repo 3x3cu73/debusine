@@ -12,8 +12,8 @@
 import argparse
 import sys
 
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError
-from django.db import IntegrityError
 
 from debusine.db.models import Collection, DEFAULT_WORKSPACE_NAME, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -61,12 +61,14 @@ class Command(DebusineBaseCommand):
             )
 
         try:
-            Collection.objects.create(
+            collection = Collection(
                 name=name, category=category, workspace=workspace, data=data
             )
-        except IntegrityError:
+            collection.full_clean()
+            collection.save()
+        except ValidationError as exc:
             raise CommandError(
-                "A collection with this name and category already exists",
+                "Error creating collection: " + "\n".join(exc.messages),
                 returncode=3,
             )
 

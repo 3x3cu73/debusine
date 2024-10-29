@@ -13,6 +13,7 @@ import io
 
 import yaml
 from django.core.management import CommandError
+from django.test import override_settings
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.models import (
@@ -24,6 +25,7 @@ from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class CreateCollectionCommandTests(TestCase):
     """Tests for the create_collection command."""
 
@@ -144,7 +146,9 @@ class CreateCollectionCommandTests(TestCase):
         )
         with self.assertRaisesRegex(
             CommandError,
-            r"^A collection with this name and category already exists$",
+            r"^Error creating collection: "
+            r"Collection with this Name, Category and Workspace already "
+            r"exists\.$",
         ) as exc:
             call_command(
                 "create_collection",

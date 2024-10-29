@@ -15,12 +15,7 @@ from typing import BinaryIO, ClassVar, TYPE_CHECKING, TypeAlias
 from django.conf import settings
 from django.db import models
 
-from debusine.signing.models import (
-    BaseProtectedKey,
-    ProtectedKey,
-    ProtectedKeyNaCl,
-    SigningMode,
-)
+from debusine.signing.models import ProtectedKey, ProtectedKeyNaCl, SigningMode
 from debusine.signing.openssl import openssl_generate, x509_fingerprint
 from debusine.signing.sbsign import sbsign
 from debusine.utils import calculate_hash
@@ -93,33 +88,6 @@ class KeyManager(models.Manager["Key"]):
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 
-    def create_key(
-        self,
-        *,
-        purpose: _KeyPurpose,
-        fingerprint: str,
-        private_key: BaseProtectedKey,
-        public_key: bytes,
-        description: str,
-        event: AuditLog.Event = AuditLog.Event.GENERATE,
-        created_by_work_request_id: int | None = None,
-    ) -> "Key":
-        """Create a new key and add an audit log entry for it."""
-        key = self.create(
-            purpose=purpose,
-            fingerprint=fingerprint,
-            private_key=private_key.dict(),
-            public_key=public_key,
-        )
-        AuditLog.objects.create(
-            event=event,
-            purpose=purpose,
-            fingerprint=fingerprint,
-            data={"description": description},
-            created_by_work_request_id=created_by_work_request_id,
-        )
-        return key
-
     def generate(
         self,
         purpose: _KeyPurpose,
@@ -150,17 +118,23 @@ class KeyManager(models.Manager["Key"]):
         fingerprint = self.get_fingerprint(
             purpose=purpose, public_key=public_key, log_file=log_file
         )
-        return self.create_key(
+        key = self.create(
             purpose=purpose,
             fingerprint=fingerprint,
             private_key=ProtectedKeyNaCl.encrypt(
                 settings.DEBUSINE_SIGNING_PRIVATE_KEYS[0].public_key,
                 private_key,
-            ),
+            ).dict(),
             public_key=public_key,
-            description=description,
+        )
+        AuditLog.objects.create(
+            event=AuditLog.Event.GENERATE,
+            purpose=purpose,
+            fingerprint=fingerprint,
+            data={"description": description},
             created_by_work_request_id=created_by_work_request_id,
         )
+        return key
 
 
 class Key(models.Model):

@@ -12,12 +12,14 @@ from datetime import timedelta
 from typing import ClassVar
 
 from django.core.management import CommandError
+from django.test import override_settings
 
 from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class CreateWorkspaceCommandTests(TestCase):
     """Tests for the create_workspace command."""
 
@@ -126,8 +128,11 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        expected_error = "A workspace with this name already exists"
-        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Error creating workspace: "
+            r"Workspace with this Scope and Name already exists\.$",
+        ) as exc:
             call_command("create_workspace", "different/" + name)
 
         self.assertEqual(exc.exception.returncode, 3)

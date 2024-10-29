@@ -16,7 +16,9 @@ import subprocess
 from typing import Any
 from unittest import mock
 
+import django.test
 from django.core.management import CommandError
+from django.test import override_settings
 
 from debusine.django.management.tests import call_command
 from debusine.signing.db.models import AuditLog, Key
@@ -25,7 +27,8 @@ from debusine.signing.tests import make_fake_fingerprint
 from debusine.test import TestCase
 
 
-class RegisterPKCS11StaticKeyCommandTests(TestCase):
+@override_settings(LANGUAGE_CODE="en-us")
+class RegisterPKCS11StaticKeyCommandTests(TestCase, django.test.TestCase):
     """Tests for the register_pkcs11_static_key command."""
 
     def test_register(self) -> None:
@@ -110,7 +113,8 @@ class RegisterPKCS11StaticKeyCommandTests(TestCase):
         with (
             self.assertRaisesRegex(
                 CommandError,
-                r"^A key with this purpose and fingerprint already exists$",
+                r"^Error creating key: "
+                r"Key with this Purpose and Fingerprint already exists\.$",
             ) as exc,
             mock.patch("subprocess.run", side_effect=run),
         ):

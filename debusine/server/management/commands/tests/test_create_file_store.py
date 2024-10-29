@@ -13,13 +13,14 @@ import io
 
 import yaml
 from django.core.management import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from debusine.db.models import FileStore
 from debusine.django.management.tests import call_command
 from debusine.test import TestHelpersMixin
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
     """Tests for the create_file_store command."""
 
@@ -128,7 +129,9 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
             configuration={},
         )
         with self.assertRaisesRegex(
-            CommandError, r"^A file store with this name already exists$"
+            CommandError,
+            r"^Error creating file store: "
+            r"File store with this Name already exists\.$",
         ) as exc:
             call_command(
                 "create_file_store",

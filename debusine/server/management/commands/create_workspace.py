@@ -9,8 +9,8 @@
 
 """debusine-admin command to create workspaces."""
 
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError
-from django.db import IntegrityError
 
 from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -52,7 +52,7 @@ class Command(DebusineBaseCommand):
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
             scope = Scope.objects.get(name=scope_name)
-            workspace = Workspace.objects.create(
+            workspace = Workspace(
                 name=workspace_name,
                 default_file_store=FileStore.default(),
                 scope=scope,
@@ -67,10 +67,11 @@ class Command(DebusineBaseCommand):
                 workspace.default_file_store = FileStore.objects.get(
                     name=options["default_file_store"]
                 )
+            workspace.full_clean()
             workspace.save()
-        except IntegrityError:
+        except ValidationError as exc:
             raise CommandError(
-                "A workspace with this name already exists",
+                "Error creating workspace: " + "\n".join(exc.messages),
                 returncode=3,
             )
         except FileStore.DoesNotExist:
