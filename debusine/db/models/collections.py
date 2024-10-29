@@ -25,6 +25,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusinePromise,
+    SINGLETON_COLLECTION_CATEGORIES,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
@@ -88,6 +89,16 @@ class Collection(models.Model):
             ),
             CheckConstraint(
                 check=~Q(name=""), name="%(app_label)s_%(class)s_name_not_empty"
+            ),
+            CheckConstraint(
+                check=(
+                    (
+                        ~Q(category__in=SINGLETON_COLLECTION_CATEGORIES)
+                        & ~Q(name__startswith="_")
+                    )
+                    | Q(category__in=SINGLETON_COLLECTION_CATEGORIES, name="_")
+                ),
+                name="%(app_label)s_%(class)s_name_not_reserved",
             ),
             CheckConstraint(
                 check=~Q(category=""),

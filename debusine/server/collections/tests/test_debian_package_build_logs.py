@@ -31,7 +31,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.workflow = self.playground.create_work_request(task_name="noop")
         self.workspace = default_workspace()
         self.collection = Collection.objects.create(
-            name="debian",
+            name="_",
             category=CollectionCategory.PACKAGE_BUILD_LOGS,
             workspace=self.workspace,
         )

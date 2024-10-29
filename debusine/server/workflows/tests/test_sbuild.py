@@ -83,7 +83,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 # input.source_artifact
                 (42, None): 42,
                 # build_logs_collection
-                ("debian", CollectionCategory.PACKAGE_BUILD_LOGS): 1,
+                ("_", CollectionCategory.PACKAGE_BUILD_LOGS): 1,
             }
         )
         wr = WorkRequest(
@@ -91,7 +91,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "input": {"source_artifact": 42},
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all"],
-                "build_logs_collection": "debian",
+                "build_logs_collection": "_",
             },
             workspace=default_workspace(),
         )
@@ -511,7 +511,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             tarball, user=self.get_test_user(), variables={"backend": "unshare"}
         )
         build_logs = self.playground.create_collection(
-            name="debian", category=CollectionCategory.PACKAGE_BUILD_LOGS
+            name="_", category=CollectionCategory.PACKAGE_BUILD_LOGS
         )
 
         # Create a source package
@@ -527,7 +527,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "backend": "unshare",
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
-                "build_logs_collection": "debian",
+                "build_logs_collection": "_",
             },
             created_by=self.get_test_user(),
         )
