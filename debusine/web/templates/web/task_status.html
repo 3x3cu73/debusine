@@ -58,7 +58,11 @@
                 {% for arch, status in arch_status.items|dictsort:0 %}
                     <tr id="arch-{{ arch }}">
                         <td>
-                            <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
+                            {% if arch == "_none_" %}
+                                Not Specified
+                            {% else %}
+                                <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
+                            {% endif %}
                         </td>
                         <td>{{ status.external_workers_arch.registered }}</td>
                         <td>{{ status.external_workers_arch.connected }}</td>
@@ -70,6 +74,13 @@
                 {% endfor %}
             </tbody>
         </table>
+        <div>
+            Note: Workers may be able to execute tasks for multiple
+            architectures, so they may appear in multiple rows. e.g. 32-bit and
+            64-bit versions of the same architecture.
+            Tasks without a specified architecture can execute on all external
+            workers.
+        </div>
     {% else %}
         <p>There are no pending work requests.</p>
     {% endif %}

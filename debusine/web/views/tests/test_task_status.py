@@ -57,6 +57,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             task_data={"host_architecture": "i386"},
             status=WorkRequest.Statuses.RUNNING,
         )
+        self.playground.create_work_request(
+            task_name="noop",
+            status=WorkRequest.Statuses.PENDING,
+        )
         self.playground.create_work_request(task_name="sbuild")
 
         response = self.client.get(reverse("task-status"))
@@ -107,8 +111,18 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[5], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[6], "<td>0</td>")
 
-        # Two rows for two architectures: amd64 and i386
-        self.assertEqual(len(arch_table.tbody.tr), 2)
+        # Third row: arch unspecified, 1 connected worker, 2 work requests
+        row = arch_table.tbody.xpath("tr[@id='arch-_none_']")[0]
+        self.assertHTMLContentsEquivalent(row.td[0], "<td>Not Specified</td>")
+        self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
+        self.assertHTMLContentsEquivalent(row.td[4], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[5], "<td>0</td>")
+        self.assertHTMLContentsEquivalent(row.td[6], "<td>2</td>")
+
+        # Three rows for two architectures: amd64 and i386, then None
+        self.assertEqual(len(arch_table.tbody.tr), 3)
 
     def test_task_queue_sorted_in_template(self) -> None:
         """task_queue is sorted by architecture in the template."""

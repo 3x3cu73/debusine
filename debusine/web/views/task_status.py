@@ -43,6 +43,12 @@ class TaskStatusView(TemplateView):
                 "worker_tasks_arch": status.worker_tasks_arch[arch],
                 "external_workers_arch": worker_summary,
             }
+        if status.worker_tasks_arch:
+            # Sorts last
+            arch_status["_none_"] = {
+                "worker_tasks_arch": status.worker_tasks_arch[None],
+                "external_workers_arch": status.workers[WorkerType.EXTERNAL],
+            }
         context["arch_status"] = arch_status
 
         return context
