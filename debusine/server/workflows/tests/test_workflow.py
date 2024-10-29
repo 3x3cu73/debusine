@@ -48,14 +48,6 @@ from debusine.test.utils import preserve_task_registry
 class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
 
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
-        super().setUpTestData()
-        workspace = cls.playground.get_default_workspace()
-        workspace.public = True
-        workspace.save()
-
     def create_binary_packages(
         self,
         srcpkg_name: str,

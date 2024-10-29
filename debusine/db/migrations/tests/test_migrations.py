@@ -12,6 +12,7 @@
 import hashlib
 from typing import Any
 
+from django.conf import settings
 from django.contrib.auth.hashers import is_password_usable
 from django.db import connection
 from django.db.migrations.exceptions import IrreversibleError
@@ -1357,3 +1358,34 @@ class MigrationTests(TestCase):
         ):
             executor.loader.build_graph()
             executor.migrate(migrate_to)
+
+    def test_default_workspace_public(self) -> None:
+        """The default workspace is made public."""
+        migrate_from = [("db", "0091_sign_multiple_unsigned")]
+        migrate_to = [("db", "0092_default_workspace_public")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        self.assertFalse(
+            old_apps.get_model("db", "Workspace")
+            .objects.get(
+                scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                name=DEFAULT_WORKSPACE_NAME,
+            )
+            .public
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        self.assertTrue(
+            new_apps.get_model("db", "Workspace")
+            .objects.get(
+                scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                name=DEFAULT_WORKSPACE_NAME,
+            )
+            .public
+        )

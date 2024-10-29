@@ -569,9 +569,6 @@ class WorkRequestTests(TestCase):
         cls.workflow = WorkRequest.objects.create_workflow(
             template=cls.template, data={}, created_by=cls.user
         )
-        workspace = cls.playground.get_default_workspace()
-        workspace.public = True
-        workspace.save()
 
     def assert_data_must_be_dictionary(
         self, wr: WorkRequest, messages: list[str] | None = None
@@ -1749,9 +1746,6 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        workspace = cls.playground.get_default_workspace()
-        workspace.public = True
-        workspace.save()
 
         cls.worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()

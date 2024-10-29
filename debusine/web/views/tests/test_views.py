@@ -79,6 +79,12 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
     def test_homepage(self):
         """Homepage view loads."""
+        # Mark the default workspace as private in order to test the "No
+        # workspaces" message.
+        default_workspace = self.playground.get_default_workspace()
+        default_workspace.public = False
+        default_workspace.save()
+
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)

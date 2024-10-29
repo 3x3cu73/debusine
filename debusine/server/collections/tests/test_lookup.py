@@ -48,9 +48,6 @@ class LookupMixin(TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
-        workspace = cls.playground.get_default_workspace()
-        workspace.public = True
-        workspace.save()
         cls.owners = Group.objects.create(
             scope=cls.playground.default_scope, name="Owners"
         )

@@ -28,6 +28,10 @@ class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_list_no_workspaces(self):
         """No workspaces: 'No workspaces' in response."""
+        default_workspace = self.playground.get_default_workspace()
+        default_workspace.public = False
+        default_workspace.save()
+
         response = self.client.get(reverse("workspaces:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "No workspaces.", html=True)
@@ -112,7 +116,8 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
         self.assertWorkspaceRow(rows[0], "Public")
-        self.assertEqual(len(rows), 1)
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
         self.assertContains(response, self.only_public_workspaces_message)
 
     def test_list_only_scope_workspaces(self):
@@ -127,7 +132,8 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
         self.assertWorkspaceRow(rows[0], "Public")
-        self.assertEqual(len(rows), 1)
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
         self.assertContains(response, self.only_public_workspaces_message)
 
     def test_detail(self):

@@ -34,8 +34,6 @@ class TestAppContext(TestCase):
         super().setUpTestData()
         cls.scope = cls.playground.default_scope
         cls.workspace = cls.playground.get_default_workspace()
-        cls.workspace.public = True
-        cls.workspace.save()
         cls.user = cls.playground.get_default_user()
 
     def setUp(self):

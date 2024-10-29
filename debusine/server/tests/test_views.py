@@ -1235,12 +1235,11 @@ class ArtifactInPublicWorkspaceTests(TestCase):
 
     def test_permission_granted_public_workspace(self):
         """Permission granted: artifact is in a public workspace."""
+        self.assertTrue(self.artifact.workspace.public)
+
         self.request.resolver_match = ResolverMatch(
             func=None, args=[], kwargs={"artifact_id": self.artifact.id}
         )
-        workspace = self.artifact.workspace
-        workspace.public = True
-        workspace.save()
 
         self.assertTrue(
             self.artifact_in_public_workspace.has_permission(self.request, None)
@@ -1259,11 +1258,13 @@ class ArtifactInPublicWorkspaceTests(TestCase):
 
     def test_permission_denied_private_workspace(self):
         """Permission denied: artifact's workspace is private."""
-        self.assertFalse(self.artifact.workspace.public)
-
         self.request.resolver_match = ResolverMatch(
             func=None, args=[], kwargs={"artifact_id": self.artifact.id}
         )
+        workspace = self.artifact.workspace
+        workspace.public = False
+        workspace.save()
+
         self.assertFalse(
             self.artifact_in_public_workspace.has_permission(self.request, None)
         )

@@ -267,7 +267,11 @@ class RequireRolePermissionTests(TestCase):
             role=Workspace.Roles.OWNER,
             or_q=Q(public=True),
         )
-        self.assert_allowed(pred, AnonymousUser(), [self.public])
+        self.assert_allowed(
+            pred,
+            AnonymousUser(),
+            [self.playground.get_default_workspace(), self.public],
+        )
 
     def test_owner(self) -> None:
         """Test RequireRole a user."""
@@ -284,4 +288,8 @@ class RequireRolePermissionTests(TestCase):
             role=Workspace.Roles.OWNER,
             or_q=Q(public=True),
         )
-        self.assert_allowed(pred, self.user, [self.public, self.owned])
+        self.assert_allowed(
+            pred,
+            self.user,
+            [self.playground.get_default_workspace(), self.public, self.owned],
+        )

@@ -99,8 +99,6 @@ class Populate(Playground):
             default_user_password="playground",
             default_workspace_name="Playground",
         )
-        self.workspace.public = True
-        self.workspace.save()
 
     @cached_property
     def workspace(self) -> Workspace:

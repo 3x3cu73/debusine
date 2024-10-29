@@ -24,14 +24,6 @@ from debusine.tasks.models import TaskTypes
 class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
     """Unit tests for UpdateEnvironmentsWorkflow."""
 
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
-        super().setUpTestData()
-        workspace = cls.playground.get_default_workspace()
-        workspace.public = True
-        workspace.save()
-
     def create_update_environments_template(
         self,
         name: str = "update_environments",
