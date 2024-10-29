@@ -49,8 +49,30 @@ class _CollectionRetainsArtifacts(models.TextChoices):
     ALWAYS = "always", "Always"
 
 
+class CollectionManager(models.Manager["Collection"]):
+    """Manager for Collection model."""
+
+    @staticmethod
+    def create_singleton(
+        category: CollectionCategory,
+        workspace: Workspace,
+        *,
+        data: dict[str, Any] | None = None,
+    ) -> "Collection":
+        """Create a singleton collection."""
+        if category not in SINGLETON_COLLECTION_CATEGORIES:
+            raise ValueError(
+                f"'{category}' is not a singleton collection category"
+            )
+        return Collection.objects.create(
+            name="_", category=category, workspace=workspace, data=data or {}
+        )
+
+
 class Collection(models.Model):
     """Model representing a collection."""
+
+    objects = CollectionManager()
 
     RetainsArtifacts: TypeAlias = _CollectionRetainsArtifacts
 

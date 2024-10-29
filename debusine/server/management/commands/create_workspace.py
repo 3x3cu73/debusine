@@ -12,7 +12,8 @@
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
-from debusine.db.models import FileStore, Scope, Workspace
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.db.models import Collection, FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -46,6 +47,15 @@ class Command(DebusineBaseCommand):
             metavar="NAME",
             help="Name of the default file store to use for this workspace",
         )
+        parser.add_argument(
+            "--no-singleton-collections",
+            dest="singleton_collections",
+            action="store_false",
+            help=(
+                "Don't create the usual singleton collections for this "
+                "workspace (default: create singleton collections)"
+            ),
+        )
 
     def handle(self, scope_workspace: str, *args, **options):
         """Create the workspace."""
@@ -69,6 +79,9 @@ class Command(DebusineBaseCommand):
                 )
             workspace.full_clean()
             workspace.save()
+            if options["singleton_collections"]:
+                for category in SINGLETON_COLLECTION_CATEGORIES:
+                    Collection.objects.create_singleton(category, workspace)
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),
