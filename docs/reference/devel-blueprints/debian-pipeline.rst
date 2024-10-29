@@ -335,9 +335,6 @@ typically run to build and test an upload to Debian.
     <workflow-make-signed-source>`
 
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
-  * ``sbuild_build_logs_collection`` (:ref:`lookup-single` with default
-    category ``debian:package-build-logs``, optional): collection where
-    build logs should be retained
   * ``sbuild_environment_variant`` (string, optional): variant of the
     environment to build on, e.g. ``buildd``
 
@@ -424,7 +421,6 @@ based on its own task data:
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``, if set
-  * ``build_logs_collection``: ``{sbuild_build_logs_collection}``, if set
   * ``environment_variant``: ``{sbuild_environment_variant}``, if set
   * ``signing_template_names``: ``{signing_template_names}``, if set
 
@@ -457,7 +453,6 @@ based on its own task data:
   * ``purpose``: ``{make_signed_source_purpose}``
   * ``key``: ``{make_signed_source_key}``
   * ``sbuild_backend``: ``{sbuild_backend}``
-  * ``sbuild_build_logs_collection``: ``{sbuild_build_logs_collection}``
 
 * if ``enable_upload`` is set, a :ref:`package_upload sub-workflow
   <workflow-package-upload>` configured to require a signature from the

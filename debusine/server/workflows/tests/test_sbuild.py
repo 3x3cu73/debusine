@@ -82,8 +82,8 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             single_lookups={
                 # input.source_artifact
                 (42, None): 42,
-                # build_logs_collection
-                ("_", CollectionCategory.PACKAGE_BUILD_LOGS): 1,
+                # build logs singleton collection
+                (f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}", None): 1,
             }
         )
         wr = WorkRequest(
@@ -91,7 +91,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "input": {"source_artifact": 42},
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all"],
-                "build_logs_collection": "_",
             },
             workspace=default_workspace(),
         )
@@ -105,11 +104,13 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
 
     def test_compute_dynamic_data_no_build_logs_collection(self) -> None:
-        """`compute_dynamic_data` tolerates an unset build_logs_collection."""
+        """`compute_dynamic_data` tolerates a missing build logs collection."""
         task_db = FakeTaskDatabase(
             single_lookups={
                 # input.source_artifact
                 (42, None): 42,
+                # build logs singleton collection
+                (f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}", None): None,
             }
         )
         wr = WorkRequest(
@@ -242,6 +243,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_work_request_schroot(self) -> None:
         """Test creating a Sbuild workflow workrequest with schroot."""
+        default_workspace().collection_set.filter(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS
+        ).delete()
+
         # Create a source package
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
@@ -379,6 +384,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 user=self.get_test_user(),
                 variables={"backend": "unshare"},
             )
+        default_workspace().collection_set.filter(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS
+        ).delete()
 
         # Create a source package
         source = self.create_source_package(
@@ -528,7 +536,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "backend": "unshare",
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
-                "build_logs_collection": "_",
             },
             created_by=self.get_test_user(),
         )
@@ -677,25 +684,22 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "environment": "debian/match:codename=bookworm",
             },
         )
-        self.assert_work_request_event_reactions(
-            child,
-            on_creation=[],
-            on_unblock=[],
-            on_success=[
-                {
-                    "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                    "artifact_filters": {"category": ArtifactCategory.UPLOAD},
-                    "collection": "internal@collections",
-                    "name_template": "build-amd64",
-                    "variables": {"architecture": "amd64"},
-                }
-            ],
-            on_failure=[
-                {
-                    "action": ActionTypes.RETRY_WITH_DELAYS,
-                    "delays": ["1h", "1d"],
-                }
-            ],
+        self.assertIn(
+            {
+                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                "collection": "internal@collections",
+                "name_template": "build-amd64",
+                "variables": {"architecture": "amd64"},
+            },
+            child.event_reactions_json["on_success"],
+        )
+        self.assertIn(
+            {
+                "action": ActionTypes.RETRY_WITH_DELAYS,
+                "delays": ["1h", "1d"],
+            },
+            child.event_reactions_json["on_failure"],
         )
 
     def test_source_package_error_handling(self):

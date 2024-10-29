@@ -82,6 +82,15 @@ class TaskDatabaseInterface(ABC):
     ) -> int | None:
         """Look up a single collection using :ref:`lookup-single`."""
 
+    def lookup_singleton_collection(
+        self, category: CollectionCategory
+    ) -> int | None:
+        """Look up a singleton collection for `category`, if it exists."""
+        try:
+            return self.lookup_single_collection(f"_@{category}")
+        except KeyError:
+            return None
+
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""

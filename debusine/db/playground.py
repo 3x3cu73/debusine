@@ -201,6 +201,20 @@ class Playground(ArtifactPlayground):
             data=data or {},
         )
 
+    def create_singleton_collection(
+        self,
+        category: CollectionCategory,
+        *,
+        workspace: Workspace | None = None,
+        data: dict[str, Any] | None = None,
+    ) -> Collection:
+        """Create a singleton collection."""
+        return Collection.objects.create_singleton(
+            category=category,
+            workspace=workspace or self.get_default_workspace(),
+            data=data or {},
+        )
+
     def create_workflow_template(
         self,
         name: str,

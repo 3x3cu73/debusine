@@ -11,6 +11,7 @@
 import datetime
 import hashlib
 import tarfile
+from collections.abc import Mapping
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
@@ -58,10 +59,10 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def __init__(
         self,
         single_lookups: (
-            dict[tuple[LookupSingle, str | None], int] | None
+            Mapping[tuple[LookupSingle, str | None], int | None] | None
         ) = None,
         multiple_lookups: (
-            dict[tuple[LookupMultiple, str | None], list[int]] | None
+            Mapping[tuple[LookupMultiple, str | None], list[int]] | None
         ) = None,
         settings: dict[str, str] | None = None,
     ) -> None:
