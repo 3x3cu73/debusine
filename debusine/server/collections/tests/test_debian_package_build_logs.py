@@ -14,7 +14,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Collection, CollectionItem, default_workspace
+from debusine.db.models import CollectionItem, default_workspace
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
     ItemAdditionError,
@@ -30,10 +30,8 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.user = self.get_test_user()
         self.workflow = self.playground.create_work_request(task_name="noop")
         self.workspace = default_workspace()
-        self.collection = Collection.objects.create(
-            name="_",
-            category=CollectionCategory.PACKAGE_BUILD_LOGS,
-            workspace=self.workspace,
+        self.collection = self.workspace.get_singleton_collection(
+            user=self.user, category=CollectionCategory.PACKAGE_BUILD_LOGS
         )
         self.manager = DebianPackageBuildLogsManager(collection=self.collection)
 

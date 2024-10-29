@@ -510,8 +510,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         environments.manager.add_artifact(
             tarball, user=self.get_test_user(), variables={"backend": "unshare"}
         )
-        build_logs = self.playground.create_collection(
-            name="_", category=CollectionCategory.PACKAGE_BUILD_LOGS
+        build_logs = default_workspace().get_singleton_collection(
+            user=self.get_test_user(),
+            category=CollectionCategory.PACKAGE_BUILD_LOGS,
         )
 
         # Create a source package

@@ -1389,3 +1389,47 @@ class MigrationTests(TestCase):
             )
             .public
         )
+
+    def test_create_singleton_collections(self) -> None:
+        """Singleton collections are created in the default workspace."""
+        migrate_from = [
+            ("db", "0094_collection_db_collection_name_not_reserved")
+        ]
+        migrate_to = [("db", "0095_create_singleton_collections")]
+        singleton_collection_categories = (
+            CollectionCategory.PACKAGE_BUILD_LOGS,
+            CollectionCategory.TASK_HISTORY,
+        )
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        self.assertQuerySetEqual(
+            old_apps.get_model("db", "Collection")
+            .objects.filter(
+                name="_",
+                category__in=singleton_collection_categories,
+                workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                workspace__name=DEFAULT_WORKSPACE_NAME,
+            )
+            .values_list("category", flat=True),
+            [],
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        self.assertQuerySetEqual(
+            new_apps.get_model("db", "Collection")
+            .objects.filter(
+                name="_",
+                category__in=singleton_collection_categories,
+                workspace__scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+                workspace__name=DEFAULT_WORKSPACE_NAME,
+            )
+            .values_list("category", flat=True),
+            singleton_collection_categories,
+            ordered=False,
+        )
