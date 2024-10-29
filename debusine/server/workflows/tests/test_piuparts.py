@@ -10,8 +10,7 @@
 """Unit tests for the piuparts workflow."""
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import WorkRequest
 from debusine.server.workflows.models import PiupartsWorkflowDynamicData
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.tasks.models import LookupMultiple, TaskTypes
@@ -39,27 +38,6 @@ class PiupartsWorkflowTests(TestCase):
             task_name="piuparts", task_data=task_data
         )
         return PiupartsWorkflow(wr)
-
-    # TODO: factor me out in artifact.playground
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data resolves relevant artifact IDs."""
@@ -102,13 +80,15 @@ class PiupartsWorkflowTests(TestCase):
         """Test populate."""
         # Expected architectures as per intersection of architectures
         # of binary_artifacts and requested architectures
-        binaries_all = self.create_binary_packages(
+        binaries_all = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0.0", "1.0.0", "all"
         )
-        binaries_amd64 = self.create_binary_packages(
-            "hello", "1.0.0", "1.0.0", "amd64"
+        binaries_amd64 = (
+            self.playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0.0", "1.0.0", "amd64"
+            )
         )
-        binaries_i386 = self.create_binary_packages(
+        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0.0", "1.0.0", "i386"
         )
 

@@ -56,26 +56,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
         )
         return MakeSignedSourceWorkflow(wr)
 
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
-
     def create_signing_template_artifact(self, architecture: str) -> Artifact:
         """
         Create a signing template artifact.
@@ -435,12 +415,16 @@ class MakeSignedSourceWorkflowTests(TestCase):
         """
         architectures = ("amd64",)
 
-        binary_artifact = self.create_binary_packages(
-            "hello", "1.0.0", "1.0.0", "amd64"
+        binary_artifact = (
+            self.playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0.0", "1.0.0", "amd64"
+            )
         )
         signing_artifact = self.create_signing_template_artifact("amd64")
 
-        self.create_binary_packages("hello2", "1.0.0", "1.0.0", "i386")
+        self.playground.create_minimal_binary_packages_artifact(
+            "hello2", "1.0.0", "1.0.0", "i386"
+        )
         self.create_signing_template_artifact("i386")
 
         root = self.orchestrate(

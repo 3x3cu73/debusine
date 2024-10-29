@@ -16,6 +16,7 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
 )
@@ -175,6 +176,25 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         artifact = DebianSourcePackage(**source.data)
         self.assert_source_artifact_equal(artifact, "hello", "1.0-1")
+
+    def test_create_minimal_binary_packages_artifact(self) -> None:
+        """Test creating a binary_packages artifact."""
+        playground = Playground()
+        bp = playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0-1", "1.0-1", "amd64"
+        )
+        self.assertEqual(bp.category, ArtifactCategory.BINARY_PACKAGES)
+        self.assertEqual(bp.workspace, playground.get_default_workspace())
+        self.assertEqual(bp.files.count(), 0)
+        self.assertEqual(bp.created_by, None)
+        self.assertIsNone(bp.created_by_work_request)
+
+        artifact = DebianBinaryPackages(**bp.data)
+        self.assertEqual(artifact.srcpkg_name, "hello")
+        self.assertEqual(artifact.srcpkg_version, "1.0-1")
+        self.assertEqual(artifact.version, "1.0-1")
+        self.assertEqual(artifact.architecture, "amd64")
+        self.assertEqual(artifact.packages, [])
 
     def test_create_source_artifact_with_files(self) -> None:
         """Test creating a source artifact with its files."""

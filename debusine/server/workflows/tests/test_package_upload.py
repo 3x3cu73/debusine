@@ -55,26 +55,6 @@ class PackageUploadWorkflowTests(TestCase):
         )
         return artifact
 
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
-
     def create_source_binary_artifacts(self) -> tuple[Artifact, Artifact]:
         """Return one source and one binary package."""
         collection = self.playground.create_collection(
@@ -82,7 +62,9 @@ class PackageUploadWorkflowTests(TestCase):
         )
 
         source = self.create_source_package()
-        binary = self.create_binary_packages("hello", "1.0-1", "1.0-1", "amd64")
+        binary = self.playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0-1", "1.0-1", "amd64"
+        )
         CollectionItem.objects.create_from_artifact(
             binary,
             parent_collection=collection,
@@ -368,7 +350,7 @@ class PackageUploadWorkflowTests(TestCase):
         """Test mergeuploads task is created (merge_uploads=True)."""
         (source, binary_1) = self.create_source_binary_artifacts()
 
-        binary_2 = self.create_binary_packages(
+        binary_2 = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0-1", "1.0-1", "amd64"
         )
 
