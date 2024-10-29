@@ -7,19 +7,20 @@ case "$1" in
 	configure)
 		user="debusine-signing"
 		group="$user"
+		home="/var/lib/debusine/signing"
 
 		# Create debusine-signing user
 		if ! getent passwd "$user" > /dev/null 2>&1
 		then
 			useradd --system \
 				--comment "Debusine Signing System user" \
-				--home-dir "/var/lib/debusine/signing" \
+				--home-dir "$home" \
 				--create-home \
 				"$user"
 		fi
     
 		# Create directories
-		directories="/etc/debusine/signing /var/log/debusine/signing"
+		directories="/etc/debusine/signing $home /var/log/debusine/signing"
 
 		# shellcheck disable=SC2086
 		mkdir -p $directories

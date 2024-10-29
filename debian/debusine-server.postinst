@@ -18,7 +18,7 @@ case "$1" in
 		"$user"
 
 	# Create directories
-	directories="/var/log/debusine/server /var/cache/debusine/server $home/uploads $home/store"
+	directories="/var/log/debusine/server /var/cache/debusine/server $home $home/uploads $home/store"
 
 	# shellcheck disable=SC2086
 	mkdir -p $directories
