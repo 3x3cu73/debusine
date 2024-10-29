@@ -415,6 +415,29 @@ Follow the `Code Review Doctor model method order <https://codereview.doctor/fea
 
 The Code Review Doctor method order is compatible with order in the `Django documentation <https://docs.djangoproject.com/en/dev/internals/contributing/writing-code/coding-style/#model-style>`_ making the choice tuples and delete order explicit.
 
+Error handling
+**************
+
+Management commands that create model instances should show helpful error
+messages for any resulting constraint violations.  PostgreSQL's error
+messages are informative but can be difficult for non-experts to read.
+Since management commands aren't very performance-sensitive, it is usually
+best to ask Django to perform its own constraint validation before inserting
+data into the database so that it can produce better error messages.  For
+example:
+
+.. code-block:: python3
+
+    try:
+    	collection = Collection(...)
+        collection.full_clean()
+        collection.save()
+    except ValidationError as exc:
+        raise CommandError(
+            "Error creating collection: " + "\n".join(exc.messages),
+            returncode=3,
+        )
+
 Templates
 ~~~~~~~~~
 

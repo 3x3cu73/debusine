@@ -15,8 +15,8 @@ This registers a static key stored on a PKCS#11 token.
 
 from pathlib import Path
 
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError
-from django.db import IntegrityError
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.signing.db.models import AuditLog, Key
@@ -49,24 +49,30 @@ class Command(DebusineBaseCommand):
         pkcs11_uri = options["pkcs11_uri"]
         public_key = options["certificate_file"].read_bytes()
         description = options["description"]
+        fingerprint = Key.objects.get_fingerprint(
+            purpose=purpose, public_key=public_key
+        )
 
         try:
-            Key.objects.create_key(
+            key = Key(
                 purpose=purpose,
-                fingerprint=Key.objects.get_fingerprint(
-                    purpose=purpose, public_key=public_key
-                ),
+                fingerprint=fingerprint,
                 private_key=ProtectedKeyPKCS11Static.create(
                     pkcs11_uri=pkcs11_uri
-                ),
+                ).dict(),
                 public_key=public_key,
-                description=description,
-                event=AuditLog.Event.REGISTER,
             )
-        except IntegrityError:
+            key.full_clean()
+            key.save()
+            AuditLog.objects.create(
+                event=AuditLog.Event.REGISTER,
+                purpose=purpose,
+                fingerprint=fingerprint,
+                data={"description": description},
+            )
+        except ValidationError as exc:
             raise CommandError(
-                "A key with this purpose and fingerprint already exists",
-                returncode=3,
+                "Error creating key: " + "\n".join(exc.messages), returncode=3
             )
 
         raise SystemExit(0)

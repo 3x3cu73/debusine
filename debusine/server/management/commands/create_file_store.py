@@ -14,7 +14,7 @@ import sys
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 
 from debusine.db.models import FileStore
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -58,17 +58,15 @@ class Command(DebusineBaseCommand):
 
         with transaction.atomic():
             try:
-                file_store = FileStore.objects.create(
+                file_store = FileStore(
                     name=name, backend=backend, configuration=configuration
                 )
                 file_store.full_clean()
+                file_store.save()
             except ValidationError as exc:
                 raise CommandError(
-                    f"Error creating file store: {exc}", returncode=3
-                )
-            except IntegrityError:
-                raise CommandError(
-                    "A file store with this name already exists", returncode=3
+                    "Error creating file store: " + "\n".join(exc.messages),
+                    returncode=3,
                 )
 
         raise SystemExit(0)
