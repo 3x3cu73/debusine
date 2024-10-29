@@ -566,7 +566,8 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            "'bookworm@debian:suite/src1_1.0' is not of type 'collection'",
+            "'bookworm@debian:suite/src1_1.0' is of type 'artifact'"
+            " instead of expected 'collection'",
         ):
             lookup_single(
                 "bookworm@debian:suite/src1_1.0/foo",
@@ -608,8 +609,8 @@ class LookupSingleTests(LookupMixin, TestCase):
                 else:
                     with self.assertRaisesRegex(
                         LookupError,
-                        f"{lookup!r} is not of type "
-                        f"{expect_type.name.lower()!r}",
+                        f"{lookup!r} is of type '.*'"
+                        f" instead of expected {expect_type.name.lower()!r}",
                     ):
                         lookup_single(
                             lookup,
@@ -671,7 +672,8 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            f"'{artifact.id}@artifacts' is not of type 'collection'",
+            f"'{artifact.id}@artifacts' is of type 'artifact'"
+            f" instead of expected 'collection'",
         ):
             lookup_multiple(
                 self.parse_lookup(lookup),

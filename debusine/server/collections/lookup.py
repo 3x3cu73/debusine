@@ -228,7 +228,11 @@ def lookup_single(
     for i, segment in enumerate(segments[1:], start=1):
         container_name = "/".join(segments[:i])
         if result.result_type != CollectionItem.Types.COLLECTION:
-            raise LookupError(f"{container_name!r} is not of type 'collection'")
+            raise LookupError(
+                f"{container_name!r} is of type"
+                f" {result.result_type.name.lower()!r}"
+                " instead of expected 'collection'"
+            )
         container = result.collection
         assert container is not None
         if ":" not in segment:
@@ -251,8 +255,8 @@ def lookup_single(
         }[expect_type]
         if result.result_type != expected_result_type:
             raise LookupError(
-                f"{lookup!r} is not of type "
-                f"{expected_result_type.name.lower()!r}"
+                f"{lookup!r} is of type {result.result_type.name.lower()!r}"
+                f" instead of expected {expect_type.name.lower()!r}"
             )
 
     return result

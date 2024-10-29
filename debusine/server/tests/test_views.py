@@ -2533,7 +2533,8 @@ class LookupSingleViewTests(TestCase):
         self.assertResponseProblem(
             response,
             "Lookup error",
-            detail_pattern=f"{lookup!r} is not of type 'collection'",
+            detail_pattern=f"{lookup!r} is of type 'artifact'"
+            " instead of expected 'collection'",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
