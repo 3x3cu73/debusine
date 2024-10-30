@@ -56,11 +56,12 @@ We do not only check roles
 
 On top of roles, we also check:
 
-* ``User.is_superuser`` and ``context.admin_mode``, which disable permission
-  checks. Note that we may not want to use ``is_superuser`` directly, and only
-  treat ``is_superuser`` as a "sudoer" marker that allows the user to activate
-  superuser powers only when needed: that way an admin can use the same account
-  for ordinary use, without fears of accidental exercise of powers.
+* ``User.is_superuser`` and ``context.disable_permission_checks``, which
+  disable permission checks. Note that we may not want to use ``is_superuser``
+  directly, and only treat ``is_superuser`` as a "sudoer" marker that allows
+  the user to activate superuser powers only when needed: that way an admin can
+  use the same account for ordinary use, without fears of accidental exercise
+  of powers.
 * ``Workspace.public``, which gives permissions on a workspace which may be
   different from the one given by roles, and the visibility of collections,
   artifacts, workflows, and so on may delegate to it.
@@ -75,7 +76,7 @@ to it?
 We list resources for which we have permissions
 -----------------------------------------------
 
-Predicates can be used to list resources to display for UI navigation or
+Predicates can be used to filter resources to display for UI navigation or
 selection lists in forms. For example:
 
 * list visible workspaces
@@ -83,8 +84,8 @@ selection lists in forms. For example:
 * list writable collections as targets for a workflow
 * list groups of the current users
 
-Testing individual resources mainly uses the current context
-------------------------------------------------------------
+Testing individual resources
+----------------------------
 
 Most per-resource permission checking will happen based on the current
 application context: "can the current user, in the current scope and workspace,
@@ -95,54 +96,28 @@ benefit from caching to avoid hitting the database on each resource to be
 checked, especially since permissions on containing resources are likely to be
 sufficient to grant permissions in most cases via delegation.
 
-For client commands such as
-``debusine copy-artifact --target-workspace SCOPE/WORKSPACE``
-one can use queryset filtering to check permissions on individual elements not
-related to the current context: ``instance.can_display()`` can be performed on
-an arbitrary object for an arbitrary user with
-``Model.objects.can_display(user).exists(id=obj.id)``: it does not use caching,
-but it is not performed often enough to significantly benefit from it.
+This means that permission checking on single instances can use shortcuts to
+avoid hitting the database when the current user, scope and so on match the
+current context, and use the filtering code to hit the database otherwise.
 
+Filtering code can be turned into checking code by concatenating with
+``exists``::
 
-Testing individual resources on different scopes/workspaces?
-------------------------------------------------------------
+    if Model.objects.can_display(user).filter(pk=obj.pk).exists():
+        ..
 
-I cannot think of any case for testing predicates on individual resources which
-do not use the current application context.
+Filtering resources
+-------------------
 
-Tasks such as choosing writable target for copying a resource to a different
-workspaces tend to be satisfied with listing, rather than testing individual
-cases.
+Filtering resources needs to hit the database in any case, so it is less likely
+to benefit from shortcuts based on cached data for the current context.
 
-Note also that listing resources can be used to test individual cases
-relatively efficiently, while using testing of individual cases to filter a
-long list of resources is likely to be inefficient.
+Depending on use cases, one may or may not need to restrict results to the
+current scope, workspaces and so on.
 
-Listing resources mainly uses the current context
--------------------------------------------------
-
-Most cases of listing visible resources are likely to be constrained by the
-current scope, to keep UI contents focused on what the user is working on.
-
-So in the common case, using permission predicates for listing resources will
-use the current scope, workspace and user.
-
-Listing resources may use arbitrary scope, workspace and user
--------------------------------------------------------------
-
-There are cases when listing visible resources needs to happen with
-arbitrary scopes, workspaces and users:
-
-* list all writable workspaces/collections to use as targets to publish an
-  artifact
-
-.. todo::
-
-   are there other listing user cases that do not use the current scope,
-   workspace, and user?
-
-   Do we need, for example, to list resources for which an arbitrary
-   group has a given permission? Other similar things?
+Resource querysets can have ``in_current_*()`` methods, like
+``in_current_scope()`` and ``in_current_workspace()``, that filter results
+using different aspects of the current application context.
 
 Caching and invalidation
 ------------------------
@@ -152,237 +127,55 @@ the end of the request, and therefore group role or membership changes only
 come into action on the next request.
 
 
-Implementation options
-======================
-
-Regardless of how testing and filtering are implemented, it is desirable to
-keep the implementation of the various flavours of a predicate as close as
-possible, to make testing and updating easier, and avoiding as much as possible
-that testing and listing go out of sync as code evolves.
-
-Testing individual resources
-----------------------------
-
-* ``Model.can_<predicate>(self) -> bool``
-* ``@classmethod Model.can_<predicate>(cls, instance) -> bool``
-* ``@classmethod Model.<predicate>.test(cls, instance) -> bool``
-* ``ModelManager.can_<predicate>(self, instance) -> bool``
-* ``ModelManager.<predicate>.test(self, instance) -> bool``
-* ``debusine.db.models.<module>.can_<predicate>(instance) -> bool``
-* ``debusine.db.models.<module>.<predicate>.test(instance) -> bool``
-* ``context.can_<predicate>_<model>(instance) -> bool``
-
-.. todo::
-
-   More options worth considering? Options not worth considering?
-
-Listing resources
------------------
-
-With explicit context:
-
-* ``@classmethod ModelManager.list_<predicate>(self, parent_resource, user) -> QuerySet``
-* ``@classmethod ModelManager.<predicate>(self, parent_resource, user) -> QuerySet``
-* ``QuerySet[Model].<predicate>(parent_resource, user) -> QuerySet``
-
-Using current application context:
-
-* ``@classmethod ModelManager.list_<predicate>(self) -> QuerySet``
-* ``@classmethod ModelManager.<predicate>(self) -> QuerySet``
-* ``QuerySet[Model].<predicate>() -> QuerySet``
-
-Mixed (with the methods without ``_on`` being simple wrappers calling the other
-method using the current context):
-
-* ``@classmethod ModelManager.list_<predicate>_on(self, parent_resource, user) -> QuerySet``
-* ``@classmethod ModelManager.list_<predicate>(self) -> QuerySet``
-* ``@classmethod ModelManager.<predicate>_on(self, parent_resource, user) -> QuerySet``
-* ``@classmethod ModelManager.<predicate>(self) -> QuerySet``
-* ``QuerySet[Model].<predicate>_on(parent_resource, user) -> QuerySet``
-* ``QuerySet[Model].<predicate>() -> QuerySet``
-* ``context.<model>_<predicate>() -> QuerySet`` (possibly called on an
-  ephemerally set up context)
-
-.. todo::
-
-   More options worth considering? Options not worth considering?
-
-
 Implementation proposal
 =======================
 
-.. note::
+Predicate API
+-------------
 
-   This is a strawman implementation proposal, intended to kickstart a discussion.
+Checking individual resources
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
+::
 
-Testing of individual resources
--------------------------------
+    instance.can_<predicate>(self, user: User | AnonymousUser) -> bool
 
-Predicates can only be tested on individual resources using the current
-application context.
+Test the predicate on a model instance. Some examples: ``can_display``,
+``can_create_workspace``, ``can_add_artifact``.
 
-The application context can be used to cache previous or intermediate data,
-such as the roles of the current user in the current scope and workspace, for
-the duration of the whole request.
-
-Predicates are tested on the model instances::
-
-    def permission_check(f):
-        def wrapper(self) -> bool:
-            if context.should_allow_all():
-                return True
-            return f(self)
-        return wrapper
+To test the predicate on the current context, one passes ``context.user`` as
+the user, and predicate code can check if ``user == context.user`` to apply
+shortcuts if needed.
 
 
-    class Scope(models.Model):
-        @permission_check
-        def can_display(self) -> bool:
-            return True
-
-        @permission_check
-        def can_create_workspace(self) -> bool:
-            if self != context.scope:
-                raise PredicateConsistencyError("scope mismatch")
-
-            scope_roles = self.context.current_scope_roles
-            return roles & (self.Roles.OWNER, self.Roles.ADMIN)
+Filtering resources
+~~~~~~~~~~~~~~~~~~~
 
 
-    class Workspace(models.Model):
-        @permission_check
-        def can_display(self) -> bool:
-            if self.scope != context.scope:
-                raise PredicateConsistencyError("scope mismatch")
+::
 
-            if self.public:
-                return True
+    Model.objects.can_<predicate>(user: User | AnonymousUser) -> QuerySet[Model]
 
-            scope_roles = self.context.current_scope_roles
-            if scope_roles & (Scope.Roles.OWNER, scope.Roles.ADMIN):
-                return True
-
-            roles = self.context.current_workspace_roles
-            return roles & (
-                self.Roles.OWNER,
-                self.Roles.ADMIN,
-                self.Roles.MAINTAINER,
-                self.Roles.DEVELOPER)
+This manipulates a queryset, and so can be further refined with other methods
+like ``in_current_scope()``, ``.filter(pk=obj.pk).exists()`` (to test on single
+instances), and so on.
 
 
-    class WorkflowTemplate(models.Model):
-        @permission_check
-        def can_start(self) -> bool:
-            if self.workspace != context.workspace:
-                raise PredicateConsistencyError("workspace mismatch")
-
-            scope_roles = self.context.current_scope_roles
-            if scope_roles & (Scope.Roles.OWNER, scope.Roles.ADMIN):
-                return True
-
-            workspace_roles = self.context.current_workspace_roles
-            if roles & (
-                    self.Roles.OWNER,
-                    self.Roles.ADMIN,
-                    self.Roles.MAINTAINER,
-                    self.Roles.DEVELOPER):
-                return True
-
-            roles = self.get_roles(context.user)
-            return roles & (self.Roles.CONTRIBUTOR, self.Roles.ADMIN)
-
-
-This way the roles of the current user for scope and workspace can be cached on
-first access and reused through the request.
-
-
-Listing resources
+Behind the scenes
 -----------------
 
-Listing resources is done through custom QuerySet methods::
-    
-    def ROLES(user: User, roles: Collection["M.Roles"]) -> Q:
-        return Q(roles__users=user, roles__role__in=roles)
+Predicate functions are implemented in a custom ``QuerySet``, and use the
+``.as_manager()`` method to propagate them to a model's manager::
 
-    def permission_filter(f):
-        def wrapper(self: QuerySet, user: User | None) -> QuerySet:
-            if user is None:
-                user = context.user
-            if user == context.user and context.should_allow_all():
-                return self
-            return f(self, user)
-        return wrapper
-
-    class ScopeQuerySet(models.QuerySet["Scope"]):
-        @permission_filter
-        def can_display(self) -> "ScopeQuerySet":
-            return self
-
-        @permission_filter
-        def can_create_workspace(self, user: User) -> "ScopeQuerySet":
-            return self.filter(ROLES(user, (self.Roles.OWNER, self.Roles.ADMIN)))
-
-
-    class ScopeManager(models.Manager["Scope"]):
-        def get_queryset(self) -> ScopeQuerySet:
-            return ScopeQuerySet(self.model, using=self._db)
-
-
-    class WorkspaceQuerySet(models.QuerySet["Workspace"]):
-        @permission_filter
-        def can_display(self, user: User) -> "WorkspaceQuerySet":
-            scopes = Scope.objects.filter(ROLES(user, (self.Roles.OWNER, self.Roles.ADMIN)))
-            return self.filter(
-                Q(scope__in=scopes) |
-                Q(public=True) |
-                ROLES(user, (
-                    self.Roles.OWNER,
-                    self.Roles.ADMIN,
-                    self.Roles.MAINTAINER,
-                    self.Roles.DEVELOPER)))
-
-
-    class WorkflowTemplateQuerySet(models.QuerySet["WorkflowTemplate"]):
-        @permission_filter
-        def can_start(self, user: User) -> "WorkflowTemplateQuerySet":
-            scopes = Scope.objects.filter(ROLES(user, (self.Roles.OWNER, self.Roles.ADMIN)))
-            workspaces = Workspace.objects.filter(ROLES(user, (
-                    self.Roles.OWNER,
-                    self.Roles.ADMIN,
-                    self.Roles.MAINTAINER,
-                    self.Roles.DEVELOPER)))
-            return self.filter(
-                Q(workspace__scope__in=scopes) |
-                Q(workspace__in=workspaces) |
-                Q(ROLES(user, (self.Roles.CONTRIBUTOR, self.Roles.ADMIN))))
-
-These methods, when used, most of the time will require extra filtering, such as::
-
-    visible_workflows = (
-        Workflow.objects.can_display(context.user).filter(scope=context.scope))
-
-    runnable_workflow_templates = (
-        WorkflowTemplate.objects.can_start(context.user)
-        .filter(workspace=context.workspace))
-
-This can be streamlined with a ``Manager`` method::
-
-    class WorkspaceManager(models.Manager["Workspace"]):
-        @property
-        def current_objects(self) -> WorkspaceQuerySet:
-            return self.get_queryset().filter(scope=context.scope)
-
-or a ``QuerySet`` method::
-
-    class WorkspaceQuerySet(models.QuerySet["Workspace"]):
-        def current(self) -> "WorkspaceQuerySet":
-            return self.filter(scope=context.scope)
-
-So that the common case becomes::
-
-    visible_workflows = Workflow.current_objects.can_display(context.user)
+    objects = ResourceQuerySet.as_manager()
 
 or::
 
-    visible_workflows = Workflow.objects.current().can_display(context.user)
+    objects = ResourceManager.from_queryset(ResourceQuerySet)
+
+Predicate functions are decorated with ``@permission_check`` or
+``@permission_filter`` decorators, which provide common behaviour such as
+handling ``context.disable_permission_checks`` and active superuser privileges.
+
+The test suite infrastructure provides an ``@override_permissions`` decorator,
+similar to Django's ``@override_settings``, to mock permission checks.
