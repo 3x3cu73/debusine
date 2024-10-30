@@ -339,7 +339,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        self.work_request = self.create_work_request(
+        self.work_request = self.playground.create_work_request(
             worker=self.worker,
             task_name='sbuild',
             task_data=task_data,
@@ -432,7 +432,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,
@@ -770,7 +770,7 @@ class ArtifactTests(TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
     def test_create_artifact_created_by_work_request(self):
         """Request include a work request id. Artifact get created with it."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
 
         token = self.create_token_worker()
 
@@ -790,7 +790,7 @@ class ArtifactTests(TestCase):
 
         Only workers can set the Artifact.created_by_work_request().
         """
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
 
         response = self.post_artifact_create(
             token_key=self.create_token_user().key,
@@ -2317,7 +2317,7 @@ class LookupSingleViewTests(TestCase):
         self.worker = Worker.objects.create_with_fqdn(
             "worker-test", self.create_token_enabled()
         )
-        self.work_request = self.create_work_request(
+        self.work_request = self.playground.create_work_request(
             worker=self.worker,
             task_name="noop",
             workspace=self.workspace,
@@ -2370,7 +2370,7 @@ class LookupSingleViewTests(TestCase):
         another_worker = Worker.objects.create_with_fqdn(
             "another-worker-test", self.create_token_enabled()
         )
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
         )
 
@@ -2612,7 +2612,7 @@ class LookupMultipleViewTests(TestCase):
         another_worker = Worker.objects.create_with_fqdn(
             "another-worker-test", self.create_token_enabled()
         )
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
         )
 

@@ -122,7 +122,7 @@ class DeleteExpiredCommandTests(TestCase):
         collection_1 = self.playground.create_collection(
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
@@ -179,7 +179,7 @@ class DeleteExpiredCommandTests(TestCase):
         collection_1.manager.add_artifact(
             artifact_id_2, user=self.get_test_user(), name="artifact2"
         )
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
@@ -932,7 +932,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_one_expired(self) -> None:
         """One expired work request."""
-        wr1 = self.create_work_request(expired=True)
+        wr1 = self.playground.create_work_request(expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -949,9 +949,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_multiple_expired(self) -> None:
         """Multiple expired work requests."""
-        wr1 = self.create_work_request(expired=True)
-        wr2 = self.create_work_request(expired=True)
-        wr3 = self.create_work_request(parent=wr2, expired=True)
+        wr1 = self.playground.create_work_request(expired=True)
+        wr2 = self.playground.create_work_request(expired=True)
+        wr3 = self.playground.create_work_request(parent=wr2, expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -982,13 +982,13 @@ class DeleteExpiredWorkRequestsTests(TestCase):
             "internal-2", CollectionCategory.WORKFLOW_INTERNAL
         )
 
-        work_request_keep = self.create_work_request(
+        work_request_keep = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_2,
         )
 
-        work_request_delete = self.create_work_request(
+        work_request_delete = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
@@ -1057,9 +1057,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_expired_but_valid_parent(self) -> None:
         """Keep work requests with non-expired parent."""
-        wr1 = self.create_work_request()
-        self.create_work_request(parent=wr1, expired=True)
-        wr3 = self.create_work_request(expired=True)
+        wr1 = self.playground.create_work_request()
+        self.playground.create_work_request(parent=wr1, expired=True)
+        wr3 = self.playground.create_work_request(expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -1079,7 +1079,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         c1 = self.playground.create_collection(
             "Collection-1", CollectionCategory.TEST
         )
-        wr1 = self.create_work_request(internal_collection=c1, expired=True)
+        wr1 = self.playground.create_work_request(
+            internal_collection=c1, expired=True
+        )
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,

@@ -340,33 +340,6 @@ class TestCase(
         """
         return cls.playground.create_file(contents)
 
-    @classmethod
-    def create_work_request(
-        cls,
-        mark_running: bool = False,
-        assign_new_worker: bool = False,
-        result: WorkRequest.Results | None = None,
-        expired: bool = False,
-        **kwargs: Any,
-    ) -> WorkRequest:
-        """
-        Return a new instance of WorkRequest.
-
-        :param mark_running: if True call mark_running() method
-        :param assign_new_worker: if not None assign worker to the work request
-        :param result: if not None call mark_completed(result)
-        :param expired: True to create it expired
-          (created_at: 1 year, expiration_delay: 1 day)
-        :param kwargs: use them when creating the WorkRequest model
-        """
-        return cls.playground.create_work_request(
-            mark_running=mark_running,
-            assign_new_worker=assign_new_worker,
-            result=result,
-            expired=expired,
-            **kwargs,
-        )
-
     def assert_work_request_event_reactions(
         self,
         work_request: WorkRequest,

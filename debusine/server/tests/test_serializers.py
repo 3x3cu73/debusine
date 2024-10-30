@@ -46,7 +46,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'worker.lan', self.create_token_enabled()
         )
 
-        self.work_request = self.create_work_request(
+        self.work_request = self.playground.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,

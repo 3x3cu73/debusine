@@ -207,7 +207,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises an error for duplicate names."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -243,7 +243,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         This isn't very useful in practice, but it allows its interface to
         be more like `do_add_bare_data`.
         """
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -268,12 +268,12 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_different_work_request_ids(self) -> None:
         """Adding artifacts with different work request IDs is OK."""
-        work_request_1 = self.create_work_request()
+        work_request_1 = self.playground.create_work_request()
         artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
         )
-        work_request_2 = self.create_work_request()
+        work_request_2 = self.playground.create_work_request()
         artifact_2, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG,
             data={"source": "hello", "version": "1.0-1"},
@@ -307,7 +307,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_replace_bare_data(self) -> None:
         """`do_add_artifact` can replace an existing bare data item."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         data = {
             "work_request_id": work_request.id,
             "vendor": "debian",
@@ -357,7 +357,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         """`do_add_artifact` can replace an existing artifact."""
         worker_1 = self.playground.create_worker()
         worker_2 = self.playground.create_worker()
-        work_request = self.create_work_request(worker=worker_1)
+        work_request = self.playground.create_work_request(worker=worker_1)
         artifact_old, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -405,7 +405,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )
@@ -434,7 +434,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
 
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the item."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.PACKAGE_BUILD_LOG, data={}
         )

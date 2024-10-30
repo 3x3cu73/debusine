@@ -58,13 +58,13 @@ class RunServerTaskTests(TestCase):
 
     def create_assigned_work_request(self, **kwargs):
         """Create a work request and assign it to self.worker."""
-        work_request = self.create_work_request(**kwargs)
+        work_request = self.playground.create_work_request(**kwargs)
         work_request.assign_worker(self.worker)
         return work_request
 
     def test_no_work_request(self):
         """The Celery task fails if the work request does not exist."""
-        work_request_id = self.create_work_request().id + 1
+        work_request_id = self.playground.create_work_request().id + 1
         with self.assertLogsContains(
             f"Work request {work_request_id} does not exist",
             logger="debusine.server.celery",

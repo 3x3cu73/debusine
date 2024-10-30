@@ -250,7 +250,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -297,7 +297,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
             for package in ("liba1", "liba-dev")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -345,7 +345,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
             for package in ("liba1", "liba-dev")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -384,7 +384,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
 
     def test_make_child_work_request_with_no_packages(self) -> None:
         """`make_child_work_request` raises ValueError: no packages."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -402,7 +402,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             self.create_source_package_item(self.base_manager, package, "1.0")
             for package in ("a", "b")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -424,7 +424,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
         child_task_data = {
             "environment": "debian/match:codename=bookworm:architecture=amd64"
@@ -464,9 +464,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="lintian",
             task_data={
                 "input": {
@@ -532,7 +532,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.child_task_data = {
             "environment": "debian/match:codename=bookworm:architecture=amd64"
         }
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         self.assertTrue(self.task.execute())
@@ -598,7 +598,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.base_collection = (
             f"bookworm@{CollectionCategory.ENVIRONMENTS}"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -618,7 +618,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.derived_collection = (
             f"bookworm@{CollectionCategory.ENVIRONMENTS}"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(

@@ -215,7 +215,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def create_test_work_request(self):
         """Create a work request for testing."""
-        self.work_request_01 = self.create_work_request(
+        self.work_request_01 = self.playground.create_work_request(
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
@@ -560,7 +560,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Return a single page if there are only a few work requests."""
         work_requests = []
         for _ in range(3):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 worker=self.worker_01,
                 task_name='sbuild',
                 task_data={'architecture': 'amd64'},
@@ -582,7 +582,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Return multiple pages if there are many work requests."""
         work_requests = []
         for _ in range(10):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 worker=self.worker_01,
                 task_name='sbuild',
                 task_data={'architecture': 'amd64'},
@@ -780,7 +780,7 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls):
         """Set up common data."""
         super().setUpTestData()
-        cls.work_request = cls.create_work_request(task_name="noop")
+        cls.work_request = cls.playground.create_work_request(task_name="noop")
         # This token would be used by a debusine client using the API
         cls.token = cls.create_token_enabled(with_user=True)
 
@@ -999,7 +999,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         self.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop",
             status=WorkRequest.Statuses.BLOCKED,
             unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
@@ -1311,7 +1311,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_get_wrong_work_request(self) -> None:
         """A `GET` request requires the right kind of work request."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
 
@@ -1416,7 +1416,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_wrong_work_request(self) -> None:
         """A `POST` request requires the right kind of work request."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
 
