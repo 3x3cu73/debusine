@@ -11,7 +11,7 @@
 
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING, TypeAlias, Union, cast
+from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
 from django.db import models
@@ -32,6 +32,18 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
+A = TypeVar("A")
+
+
+class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
+    """Custom QuerySet for Workspace."""
+
+    def in_current_scope(self) -> "WorkspaceQuerySet[A]":
+        """Filter to workspaces in the current scope."""
+        if context.scope is None:
+            raise ContextConsistencyError("scope is not set")
+        return self.filter(scope=context.scope)
+
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
@@ -39,6 +51,10 @@ class WorkspaceManager(models.Manager["Workspace"]):
     def get_roles_model(self) -> type["WorkspaceRole"]:
         """Get the model used for role assignment."""
         return WorkspaceRole
+
+    def get_queryset(self) -> WorkspaceQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkspaceQuerySet(self.model, using=self._db)
 
 
 DEFAULT_WORKSPACE_NAME = "System"
@@ -62,7 +78,7 @@ class Workspace(models.Model):
 
     Roles: TypeAlias = WorkspaceRoles
 
-    objects = WorkspaceManager()
+    objects = WorkspaceManager.from_queryset(WorkspaceQuerySet)()
 
     name = models.CharField(max_length=255)
     default_file_store = models.ForeignKey(
