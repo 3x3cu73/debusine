@@ -14,6 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
     FileInArtifact,
@@ -37,6 +38,7 @@ class WorkspaceTests(TestCase):
     c: ClassVar[Workspace]
     d: ClassVar[Workspace]
     user: ClassVar[User]
+    scope: ClassVar[Scope]
 
     @staticmethod
     def _get_collection(
@@ -54,11 +56,12 @@ class WorkspaceTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
+        cls.scope = cls.playground.default_scope
+        cls.user = cls.playground.get_default_user()
         cls.a = cls.playground.create_workspace(name="a", public=True)
         cls.b = cls.playground.create_workspace(name="b", public=True)
         cls.c = cls.playground.create_workspace(name="c", public=True)
         cls.d = cls.playground.create_workspace(name="d", public=True)
-        cls.user = cls.playground.get_default_user()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -112,7 +115,7 @@ class WorkspaceTests(TestCase):
         workspace = Workspace(
             name=name,
             default_file_store=FileStore.default(),
-            scope=self.playground.default_scope,
+            scope=self.scope,
         )
 
         self.assertEqual(workspace.name, name)
@@ -221,7 +224,7 @@ class WorkspaceTests(TestCase):
 
     def test_str(self) -> None:
         """Test __str__ method."""
-        workspace = Workspace(name="test", scope=self.playground.default_scope)
+        workspace = Workspace(name="test", scope=self.scope)
 
         self.assertEqual(workspace.__str__(), "debusine/test")
 
@@ -366,9 +369,7 @@ class WorkspaceTests(TestCase):
 
     def test_assign_role(self) -> None:
         """Test assigning roles."""
-        group = Group.objects.create(
-            name="Group", scope=self.playground.default_scope
-        )
+        group = Group.objects.create(name="Group", scope=self.scope)
         sr = self.a.assign_role(Workspace.Roles.OWNER, group)
         self.assertEqual(sr.resource, self.a)
         self.assertEqual(sr.group, group)
@@ -388,9 +389,7 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles(self) -> None:
         """Test Workspace.get_roles."""
-        group = Group.objects.create(
-            name="Group", scope=self.playground.default_scope
-        )
+        group = Group.objects.create(name="Group", scope=self.scope)
         self.a.assign_role(Workspace.Roles.OWNER, group)
 
         user = self.playground.get_default_user()
@@ -401,12 +400,8 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles_multiple_groups(self) -> None:
         """Test Workspace.get_roles with the user in multiple groups."""
-        group1 = Group.objects.create(
-            name="Group1", scope=self.playground.default_scope
-        )
-        group2 = Group.objects.create(
-            name="Group2", scope=self.playground.default_scope
-        )
+        group1 = Group.objects.create(name="Group1", scope=self.scope)
+        group2 = Group.objects.create(name="Group2", scope=self.scope)
         self.a.assign_role(Workspace.Roles.OWNER, group1)
         self.a.assign_role(Workspace.Roles.OWNER, group2)
 
@@ -418,6 +413,78 @@ class WorkspaceTests(TestCase):
 
         group2.users.add(user)
         self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+    def test_set_current_without_scope(self) -> None:
+        """Test set_current without scope."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "Cannot set workspace before scope"
+        ):
+            self.a.set_current()
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
+
+    def test_set_current_without_user(self) -> None:
+        """Test set_current without user."""
+        context.set_scope(self.scope)
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "Cannot set workspace before user"
+        ):
+            self.a.set_current()
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
+
+    def test_context_cannot_change_workspace(self) -> None:
+        """Changing workspace in context is not allowed."""
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        self.a.set_current()
+
+        with self.assertRaisesRegex(
+            ContextConsistencyError,
+            "Workspace was already set to debusine/a",
+        ):
+            self.b.set_current()
+
+        self.assertEqual(context.scope, self.scope)
+        self.assertEqual(context.user, self.user)
+        self.assertEqual(context.workspace, self.a)
+
+    def test_set_current_wrong_scope(self) -> None:
+        """Test scope/workspace.scope consistency checks."""
+        scope1 = Scope.objects.create(name="scope1")
+        self.a.scope = scope1
+        self.a.save()
+
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        with self.assertRaisesRegex(
+            ContextConsistencyError,
+            "workspace scope 'scope1' does not match current scope 'debusine'",
+        ):
+            self.a.set_current()
+
+        self.assertEqual(context.scope, self.scope)
+        self.assertEqual(context.user, self.user)
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
+
+    def test_set_current_forbidden_workspace(self) -> None:
+        """Test set_current with an inaccessible workspace."""
+        self.a.public = False
+        self.a.save()
+
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        with self.assertRaisesRegex(
+            ContextConsistencyError,
+            "User playground cannot access workspace debusine/a",
+        ):
+            self.a.set_current()
+
+        self.assertEqual(context.scope, self.scope)
+        self.assertEqual(context.user, self.user)
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
 
 class WorkspaceRoleTests(TestCase):

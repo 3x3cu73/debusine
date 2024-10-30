@@ -17,6 +17,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q, QuerySet, UniqueConstraint
 
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
@@ -98,6 +99,45 @@ class Workspace(models.Model):
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    def set_current(self) -> None:
+        """
+        Set this as the current workspace.
+
+        This needs to be called after ``context.set_scope`` and
+        ``context.set_user``.
+        """
+        if (scope := context.scope) is None:
+            raise ContextConsistencyError("Cannot set workspace before scope")
+
+        if (user := context.user) is None:
+            raise ContextConsistencyError("Cannot set workspace before user")
+
+        if (old_workspace := context.workspace) is not None:
+            raise ContextConsistencyError(
+                f"Workspace was already set to {old_workspace}"
+            )
+
+        if self.scope != scope:
+            raise ContextConsistencyError(
+                f"workspace scope {self.scope.name!r}"
+                f" does not match current scope {scope.name!r}"
+            )
+
+        workspace_roles = frozenset(self.get_roles(user))
+        # Check workspace visibility. This is the same as the can_display
+        # predicate, and if changed they need to be kept in sync
+        if (
+            self.public
+            or Scope.Roles.OWNER in context.scope_roles
+            or Workspace.Roles.OWNER in workspace_roles
+        ):
+            context._workspace.set(self)
+            context._workspace_roles.set(workspace_roles)
+        else:
+            raise ContextConsistencyError(
+                f"User {user} cannot access workspace {self}"
+            )
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"
