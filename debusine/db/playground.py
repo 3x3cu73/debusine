@@ -20,6 +20,7 @@ from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Model
 from django.test import override_settings
+from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -248,6 +249,7 @@ class Playground(ArtifactPlayground):
         mark_running: bool = False,
         assign_new_worker: bool = False,
         result: WorkRequest.Results | None = None,
+        expired: bool = False,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -256,6 +258,8 @@ class Playground(ArtifactPlayground):
         :param mark_running: if True call mark_running() method
         :param assign_new_worker: if not None assign worker to the work request
         :param result: if not None call mark_completed(result)
+        :param expired: True to create an expired work request
+          (created_at: 1 year ago, expiration_delay: 1 day)
         :param kwargs: use them when creating the WorkRequest model
         """
         # FileStore and Workspace are usually created by the migrations
@@ -270,10 +274,15 @@ class Playground(ArtifactPlayground):
         if "created_by" not in kwargs:
             token = self.create_token_enabled(with_user=True)
             defaults["created_by"] = token.user
+        if expired:
+            defaults.update(
+                created_at=timezone.now() - timedelta(days=365),
+                expiration_delay=timedelta(days=1),
+            )
 
         defaults.update(kwargs)
 
-        created_at = kwargs.pop("created_at", None)
+        created_at = defaults.pop("created_at", None)
 
         work_request = WorkRequest.objects.create(**defaults)
 

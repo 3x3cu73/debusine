@@ -13,7 +13,6 @@ import asyncio
 import contextlib
 import unittest
 from collections.abc import Generator
-from datetime import timedelta
 from typing import (
     Any,
     ClassVar,
@@ -29,7 +28,6 @@ import requests
 from channels.layers import get_channel_layer
 from django.db.models import Model
 from django.http.response import HttpResponseBase
-from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
@@ -361,19 +359,13 @@ class TestCase(
           (created_at: 1 year, expiration_delay: 1 day)
         :param kwargs: use them when creating the WorkRequest model
         """
-        extra_kwargs: dict[str, Any] = {
-            "mark_running": mark_running,
-            "assign_new_worker": assign_new_worker,
-            "result": result,
-        }
-
-        if expired:
-            extra_kwargs.update(
-                created_at=timezone.now() - timedelta(days=365),
-                expiration_delay=timedelta(days=1),
-            )
-
-        return cls.playground.create_work_request(**{**extra_kwargs, **kwargs})
+        return cls.playground.create_work_request(
+            mark_running=mark_running,
+            assign_new_worker=assign_new_worker,
+            result=result,
+            expired=expired,
+            **kwargs,
+        )
 
     def assert_work_request_event_reactions(
         self,
