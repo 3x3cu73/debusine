@@ -609,7 +609,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def test_workflow_manual_unblock_log(self) -> None:
         """A work request's manual unblock log is rendered if present."""
         user = self.get_test_user()
-        self.add_user_permission(user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            user, WorkRequest, "change_workrequest"
+        )
         template = self.playground.create_workflow_template("test", "noop")
         root = WorkRequest.objects.create_workflow(
             template=template,
@@ -1393,7 +1395,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """Try unblocking a nonexistent work request."""
         pk = self.work_request.pk
         self.work_request.delete()
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1410,7 +1414,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_form(self) -> None:
         """The view returns 400 if the form is invalid."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1428,7 +1434,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_action(self) -> None:
         """The view returns 400 if the action parameter is invalid."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1449,7 +1457,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """The view returns 400 if the work request cannot be unblocked."""
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
         self.work_request.save()
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1469,7 +1479,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_accept(self) -> None:
         """Accept a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1500,7 +1512,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_reject(self) -> None:
         """Reject a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1531,7 +1545,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
