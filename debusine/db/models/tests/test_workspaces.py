@@ -30,6 +30,14 @@ from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
 from debusine.test.django import TestCase
 
 
+class WorkspaceManagerTests(TestCase):
+    """Tests for the WorkspaceManager class."""
+
+    def test_get_roles_model(self) -> None:
+        """Test the get_roles_model method."""
+        self.assertIs(Workspace.objects.get_roles_model(), WorkspaceRole)
+
+
 class WorkspaceTests(TestCase):
     """Tests for the Workspace class."""
 
@@ -413,6 +421,28 @@ class WorkspaceTests(TestCase):
 
         group2.users.add(user)
         self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        scope1 = Scope.objects.create(name="Scope1")
+        self.a.scope = scope1
+        self.a.save()
+        self.b.scope = scope1
+        self.b.save()
+
+        context.set_scope(scope1)
+        self.assertQuerySetEqual(
+            Workspace.objects.in_current_scope(),
+            [self.a, self.b],
+            ordered=False,
+        )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            Workspace.objects.in_current_scope()
 
     def test_set_current_without_scope(self) -> None:
         """Test set_current without scope."""
