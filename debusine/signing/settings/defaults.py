@@ -48,8 +48,8 @@ from django.core.exceptions import ImproperlyConfigured
 
 from debusine.signing.utils import read_private_key
 
-if django.VERSION < (3, 2):
-    raise ImproperlyConfigured("Debusine needs Django >= 3.2")
+if django.VERSION < (4, 2):
+    raise ImproperlyConfigured("Debusine needs Django >= 4.2")
 
 # Django's debug mode, never enable this in production
 DEBUG = False
