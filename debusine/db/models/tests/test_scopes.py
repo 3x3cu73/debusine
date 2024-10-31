@@ -14,6 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from debusine.db.context import context
 from debusine.db.models import Group, Scope
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.test.django import TestCase
@@ -162,6 +163,38 @@ class ScopeTests(TestCase):
                     [scope, scope2],
                     ordered=False,
                 )
+
+    def test_can_create_workspace_not_owner(self) -> None:
+        """Test can_create_workspace with user not owner."""
+        scope = self.playground.default_scope
+        for user in (AnonymousUser(), self.playground.get_default_user()):
+            with self.subTest(user=user):
+                self.assertFalse(scope.can_create_workspace(user))
+                self.assertQuerySetEqual(
+                    Scope.objects.can_create_workspace(user), []
+                )
+
+    def test_can_create_workspace_owner(self) -> None:
+        """Test can_create_workspace with user owner of the scope."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        with self.assertNumQueries(1):
+            self.assertTrue(scope.can_create_workspace(user))
+        self.assertQuerySetEqual(
+            Scope.objects.can_create_workspace(user), [scope]
+        )
+
+    def test_can_create_workspace_owner_in_context(self) -> None:
+        """Test can_create_workspace with current user owner of the scope."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        context.set_scope(scope)
+        context.set_user(user)
+        # Testing the current user can shortcut checking the current roles
+        with self.assertNumQueries(0):
+            self.assertTrue(scope.can_create_workspace(user))
 
 
 class ScopeRoleTests(TestCase):
