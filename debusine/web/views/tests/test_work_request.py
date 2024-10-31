@@ -1219,7 +1219,9 @@ class WorkRequestCreateViewTests(TestCase):
         except Exception as exc:
             error_message = f"Invalid task data: {exc}"
 
-        self.assertFormError(response, "form", "task_data", error_message)
+        self.assertFormError(
+            response.context["form"], "task_data", error_message
+        )
 
 
 class WorkRequestRetryViewTests(TestCase):
