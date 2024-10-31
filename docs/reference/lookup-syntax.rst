@@ -84,6 +84,10 @@ collection.  Only certain keys are allowed:
 * ``name``: match items with the given name.
 * ``data__KEY``: match items whose per-item data has a field called ``KEY``
   with the given value.  ``KEY`` may not contain ``__``.
+* ``lookup__KEY``: match items using a collection-specific mechanism, by
+  passing ``KEY`` and the corresponding value to the ``lookup_filter``
+  method on the appropriate collection manager, which returns conditions
+  that are ANDed with the other filters here.
 
 In addition, some Django-style suffixes may be added to ``name`` or
 ``data__KEY`` to request different matching strategies, as follows:
