@@ -9,8 +9,10 @@
 
 """Unit tests for the workspace models."""
 from typing import ClassVar
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
@@ -27,7 +29,12 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import User
 from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 
 class WorkspaceManagerTests(TestCase):
@@ -649,6 +656,34 @@ class WorkspaceTests(TestCase):
             [self.b, self.c, self.d, self.system],
             ordered=False,
         )
+
+    def test_create_checks(self) -> None:
+        """Test can_create_workspace hook in save."""
+        kwargs = {"default_file_store": FileStore.default()}
+
+        with mock.patch(
+            "debusine.db.models.Scope.can_create_workspace"
+        ) as pred:
+            test1 = Workspace.objects.create(
+                name="test1", scope=self.scope, **kwargs
+            )
+        pred.assert_called_once_with(None)
+        self.assertIsNotNone(test1.pk)
+
+        with override_permission(Scope, "can_create_workspace", AllowAll):
+            test2 = Workspace.objects.create(
+                name="test2", scope=self.scope, **kwargs
+            )
+        self.assertIsNotNone(test2.pk)
+
+        with override_permission(Scope, "can_create_workspace", DenyAll):
+            with self.assertRaisesRegexp(
+                PermissionDenied, r"None cannot create workspaces in debusine"
+            ):
+                Workspace.objects.create(
+                    name="test3", scope=self.scope, **kwargs
+                )
+        self.assertQuerySetEqual(Workspace.objects.filter(name="test3"), [])
 
 
 class WorkspaceRoleTests(TestCase):
