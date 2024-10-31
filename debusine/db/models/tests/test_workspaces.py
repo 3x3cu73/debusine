@@ -448,7 +448,7 @@ class WorkspaceRoleTests(TestCase):
             resource=self.workspace1,
             role=WorkspaceRole.Roles.OWNER,
         )
-        self.assertEqual(str(sr), "Group1─owner⟶debusine/Workspace1")
+        self.assertEqual(str(sr), "debusine/Group1─owner⟶debusine/Workspace1")
 
     def test_assign_multiple_groups(self) -> None:
         """Multiple group can share a role on a workspace."""
