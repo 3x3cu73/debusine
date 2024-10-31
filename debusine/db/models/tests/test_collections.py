@@ -31,6 +31,7 @@ class CollectionTests(TestCase):
 
     def setUp(self) -> None:
         """Set up tests."""
+        super().setUp()
         self.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
