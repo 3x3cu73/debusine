@@ -70,6 +70,7 @@ class ArtifactCategory(enum.StrEnum):
     AUTOPKGTEST = "debian:autopkgtest"
     SYSTEM_TARBALL = "debian:system-tarball"
     BLHC = "debian:blhc"
+    DEBDIFF = "debian:debdiff"
     SYSTEM_IMAGE = "debian:system-image"
     SIGNING_KEY = "debusine:signing-key"
     SIGNING_INPUT = "debusine:signing-input"
@@ -557,3 +558,14 @@ class DebusineSigningOutput(ArtifactData):
     def get_label(self) -> None:
         """Return a short human-readable label for the artifact."""
         return None
+
+
+class DebDiff(ArtifactData):
+    """Data for debian:debdiff artifacts."""
+
+    original: str
+    new: str
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return f"debdiff {self.original} {self.new}"

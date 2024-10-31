@@ -33,7 +33,7 @@ Depends:
  python3-cryptography,
 Restrictions: allow-stderr, needs-root
 
-Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc
+Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff
 Depends:
  autopkgtest,
  ca-certificates,
