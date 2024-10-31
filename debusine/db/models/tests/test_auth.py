@@ -103,6 +103,7 @@ class TokenManagerTests(TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Test data used by all the tests."""
+        super().setUpTestData()
         cls.user_john = get_user_model().objects.create_user(
             username="John", email="john@example.com"
         )
