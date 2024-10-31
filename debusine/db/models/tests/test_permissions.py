@@ -65,10 +65,9 @@ class PermissionsTests(TestCase):
         cls.scope1 = cls.playground.get_or_create_scope("scope")
         cls.user = cls.playground.get_default_user()
         cls.user1 = cls.playground.create_user("user1")
-        cls.group, _ = Group.objects.get_or_create(
-            name="Owners", scope=cls.scope
+        cls.group = cls.playground.create_group_role(
+            cls.scope, Scope.Roles.OWNER
         )
-        cls.scope.assign_role(Scope.Roles.OWNER, cls.group)
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""

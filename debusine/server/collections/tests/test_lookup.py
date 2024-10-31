@@ -237,11 +237,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         private_workspaces = []
         for i in range(2):
             workspace = self.playground.create_workspace(name=f"private{i}")
-            owners = Group.objects.create(
-                scope=workspace.scope, name=f"{workspace.name} owners"
-            )
-            owners.users.add(self.user)
-            workspace.assign_role(Workspace.Roles.OWNER, owners)
+            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
             private_workspaces.append(workspace)
         public_workspace = self.playground.create_workspace(
             name="public", public=True
@@ -314,11 +310,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         private_workspaces = []
         for i in range(2):
             workspace = self.playground.create_workspace(name=f"private{i}")
-            owners = Group.objects.create(
-                scope=workspace.scope, name=f"{workspace.name} owners"
-            )
-            owners.users.add(self.user)
-            workspace.assign_role(Workspace.Roles.OWNER, owners)
+            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
             private_workspaces.append(workspace)
         public_workspace = self.playground.create_workspace(
             name="public", public=True

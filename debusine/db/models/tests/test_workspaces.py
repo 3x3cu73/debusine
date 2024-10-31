@@ -339,9 +339,9 @@ class WorkspaceTests(TestCase):
         )
         wstart = self.playground.create_workspace(name="start", public=True)
 
-        group = Group.objects.create(scope=wpriv.scope, name="Owners")
-        group.users.add(self.user)
-        wpriv.assign_role(Workspace.Roles.OWNER, group)
+        self.playground.create_group_role(
+            wpriv, Workspace.Roles.OWNER, self.user
+        )
 
         other_user = User.objects.create_user(
             username="other", email="other@example.org"
@@ -399,9 +399,7 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles(self) -> None:
         """Test Workspace.get_roles."""
-        group = Group.objects.create(name="Group", scope=self.scope)
-        self.a.assign_role(Workspace.Roles.OWNER, group)
-
+        group = self.playground.create_group_role(self.a, Workspace.Roles.OWNER)
         user = self.playground.get_default_user()
         self.assertQuerySetEqual(self.a.get_roles(user), [])
 
@@ -410,10 +408,12 @@ class WorkspaceTests(TestCase):
 
     def test_get_roles_multiple_groups(self) -> None:
         """Test Workspace.get_roles with the user in multiple groups."""
-        group1 = Group.objects.create(name="Group1", scope=self.scope)
-        group2 = Group.objects.create(name="Group2", scope=self.scope)
-        self.a.assign_role(Workspace.Roles.OWNER, group1)
-        self.a.assign_role(Workspace.Roles.OWNER, group2)
+        group1 = self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER, name="Group1"
+        )
+        group2 = self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER, name="Group2"
+        )
 
         user = self.playground.get_default_user()
         self.assertQuerySetEqual(self.a.get_roles(user), [])
@@ -535,10 +535,9 @@ class WorkspaceTests(TestCase):
         user1 = self.playground.create_user("test1")
         self.a.public = False
         self.a.save()
-        owners = Group.objects.create(scope=self.a.scope, name="a owners")
-        owners.users.add(self.user)
-        owners.users.add(user1)
-        self.a.assign_role(Workspace.Roles.OWNER, owners)
+        self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER, self.user, user1
+        )
 
         context.set_scope(self.scope)
         context.set_user(self.user)
@@ -556,10 +555,9 @@ class WorkspaceTests(TestCase):
         # Make a private, with an owners group on its scope
         self.a.public = False
         self.a.save()
-        scope_owners, _ = Group.objects.get_or_create(
-            scope=self.scope, name="Owners"
+        scope_owners = self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER
         )
-        self.scope.assign_role(Scope.Roles.OWNER, scope_owners)
 
         # Initially, workspace is not accessible
         for user in (AnonymousUser(), self.user):
@@ -607,10 +605,9 @@ class WorkspaceTests(TestCase):
         # Make a private, with an owners group
         self.a.public = False
         self.a.save()
-        workspace_owners, _ = Group.objects.get_or_create(
-            scope=self.scope, name="A Owners"
+        workspace_owners = self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER
         )
-        self.a.assign_role(Workspace.Roles.OWNER, workspace_owners)
 
         # Initially, workspace is not accessible
         for user in (AnonymousUser(), self.user):

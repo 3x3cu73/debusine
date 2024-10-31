@@ -17,7 +17,7 @@ from typing import Any, ClassVar
 from django.db import connection
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Group, Scope, User, Workspace
+from debusine.db.models import Scope, User, Workspace
 from debusine.test.django import TestCase, TransactionTestCase
 
 
@@ -203,8 +203,7 @@ class TestAppContext(TestCase):
 
     def test_scope_roles(self) -> None:
         """Test scope_roles accessor."""
-        group, _ = Group.objects.get_or_create(scope=self.scope, name="Owners")
-        self.scope.assign_role(Scope.Roles.OWNER, group)
+        group = self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
         group.users.add(self.user)
 
         context.set_scope(self.scope)
@@ -227,10 +226,9 @@ class TestAppContext(TestCase):
 
     def test_workspace_roles(self) -> None:
         """Test workspace_roles accessor."""
-        group, _ = Group.objects.get_or_create(
-            scope=self.scope, name="Workspace Owners"
+        group = self.playground.create_group_role(
+            self.workspace, Workspace.Roles.OWNER
         )
-        self.workspace.assign_role(Workspace.Roles.OWNER, group)
         group.users.add(self.user)
 
         context.set_scope(self.scope)
