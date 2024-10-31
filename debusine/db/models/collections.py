@@ -25,6 +25,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusinePromise,
+    SINGLETON_COLLECTION_CATEGORIES,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models.workspaces import Workspace
@@ -48,8 +49,30 @@ class _CollectionRetainsArtifacts(models.TextChoices):
     ALWAYS = "always", "Always"
 
 
+class CollectionManager(models.Manager["Collection"]):
+    """Manager for Collection model."""
+
+    @staticmethod
+    def create_singleton(
+        category: CollectionCategory,
+        workspace: Workspace,
+        *,
+        data: dict[str, Any] | None = None,
+    ) -> "Collection":
+        """Create a singleton collection."""
+        if category not in SINGLETON_COLLECTION_CATEGORIES:
+            raise ValueError(
+                f"'{category}' is not a singleton collection category"
+            )
+        return Collection.objects.create(
+            name="_", category=category, workspace=workspace, data=data or {}
+        )
+
+
 class Collection(models.Model):
     """Model representing a collection."""
+
+    objects = CollectionManager()
 
     RetainsArtifacts: TypeAlias = _CollectionRetainsArtifacts
 
@@ -88,6 +111,16 @@ class Collection(models.Model):
             ),
             CheckConstraint(
                 check=~Q(name=""), name="%(app_label)s_%(class)s_name_not_empty"
+            ),
+            CheckConstraint(
+                check=(
+                    (
+                        ~Q(category__in=SINGLETON_COLLECTION_CATEGORIES)
+                        & ~Q(name__startswith="_")
+                    )
+                    | Q(category__in=SINGLETON_COLLECTION_CATEGORIES, name="_")
+                ),
+                name="%(app_label)s_%(class)s_name_not_reserved",
             ),
             CheckConstraint(
                 check=~Q(category=""),

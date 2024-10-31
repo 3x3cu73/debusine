@@ -275,6 +275,21 @@ class Workspace(models.Model):
 
         raise Collection.DoesNotExist
 
+    def get_singleton_collection(
+        self, *, user: Union["User", "AnonymousUser"], category: str
+    ) -> "Collection":
+        """
+        Lookup a singleton collection by category.
+
+        If the collection is not found in this workspace, it follows the
+        workspace inheritance chain using a depth-first search.
+
+        :param user: user to use for permission checking
+        :param category: collection category
+        :raises Collection.DoesNotExist: if the collection was not found
+        """
+        return self.get_collection(user=user, category=category, name="_")
+
     def __str__(self) -> str:
         """Return basic information of Workspace."""
         return f"{self.scope.name}/{self.name}"

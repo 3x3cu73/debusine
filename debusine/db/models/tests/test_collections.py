@@ -26,6 +26,35 @@ from debusine.server.collections import DebianSuiteManager
 from debusine.test.django import TestCase
 
 
+class CollectionManagerTests(TestCase):
+    """Tests for CollectionManager class."""
+
+    def test_create_singleton(self) -> None:
+        """Create a singleton collection."""
+        workspace = self.playground.create_workspace(name="test")
+        collection = Collection.objects.create_singleton(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS, workspace=workspace
+        )
+        self.assertEqual(collection.name, "_")
+        self.assertEqual(
+            collection.category, CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        self.assertEqual(collection.workspace, workspace)
+        self.assertEqual(collection.data, {})
+
+    def test_create_singleton_bad_category(self) -> None:
+        """Singleton collections may only be of certain categories."""
+        workspace = self.playground.create_workspace(name="test")
+        with self.assertRaisesRegex(
+            ValueError,
+            f"'{CollectionCategory.TEST}' is not a singleton collection "
+            f"category",
+        ):
+            Collection.objects.create_singleton(
+                category=CollectionCategory.TEST, workspace=workspace
+            )
+
+
 class CollectionTests(TestCase):
     """Tests for Collection class."""
 

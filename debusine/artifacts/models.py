@@ -88,9 +88,16 @@ class CollectionCategory(enum.StrEnum):
     SUITE_SIGNING_KEYS = "debian:suite-signing-keys"
     PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
+    TASK_HISTORY = "debusine:task-history"
 
     # Only implemented in tests.
     TEST = "debusine:test"
+
+
+SINGLETON_COLLECTION_CATEGORIES = {
+    CollectionCategory.PACKAGE_BUILD_LOGS,
+    CollectionCategory.TASK_HISTORY,
+}
 
 
 class BaseArtifactDataModel(pydantic.BaseModel):

@@ -48,7 +48,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 "internal@collections/name:build-i386",
             ],
             "signing_template_artifacts": [200, 201],
-            "sbuild_build_logs_collection": None,
             "architectures": ["amd64", "i386"],
             "vendor": "debian",
             "codename": "bookworm",
@@ -131,7 +130,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 ],
                 "architectures": ["amd64"],
                 "signing_template_artifacts": [200, 201],
-                "sbuild_build_logs_collection": 300,
                 "vendor": "debian",
                 "codename": "bookworm",
                 "purpose": "uefi",
@@ -146,7 +144,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
             MakeSignedSourceWorkflowDynamicData(
                 binary_artifacts_ids=[100, 101],
                 signing_template_artifacts_ids=[200, 201],
-                sbuild_build_logs_collection_id=300,
             ),
         )
 
@@ -234,7 +231,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     f"internal@collections/name:signing-{arch}"
                     for arch in architectures
                 ],
-                "sbuild_build_logs_collection": None,
                 "vendor": "debian",
                 "codename": "bookworm",
                 "purpose": "uefi",
@@ -420,7 +416,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     "prefix": "signed-source/",
                     "architectures": ["all", "amd64", "i386"],
                     "backend": "auto",
-                    "build_logs_collection": None,
                     "input": {
                         "source_artifact": (
                             f"internal@collections/name:signed-source-{arch}"
@@ -458,7 +453,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 "signing_template_artifacts": [
                     f"{signing_artifact.id}@artifacts"
                 ],
-                "sbuild_build_logs_collection": None,
                 "vendor": "debian",
                 "codename": "bookworm",
                 "purpose": "uefi",

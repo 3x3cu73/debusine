@@ -16,4 +16,3 @@ Development blueprints
     scoped-urls
     debian-pipeline
     monitor-workflows
-    singleton-collections

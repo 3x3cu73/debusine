@@ -128,11 +128,11 @@ class DeleteExpiredCommandTests(TestCase):
             internal_collection=collection_1,
         )
 
-        self.assertEqual(Artifact.objects.count(), 3)
-        self.assertEqual(ArtifactRelation.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(WorkRequest.objects.all().count(), 1)
-        self.assertEqual(Collection.objects.all().count(), 1)
+        num_artifacts = Artifact.objects.count()
+        num_artifact_relations = ArtifactRelation.objects.count()
+        num_files_in_store = FileInStore.objects.all().count()
+        num_work_requests = WorkRequest.objects.all().count()
+        num_collections = Collection.objects.all().count()
 
         stdout, stderr, retval = call_command(
             "delete_expired", "--dry-run", verbosity=2
@@ -149,15 +149,17 @@ class DeleteExpiredCommandTests(TestCase):
         )
 
         # Artifacts, ArtifactRelation didn't get deleted
-        self.assertEqual(Artifact.objects.count(), 3)
-        self.assertEqual(ArtifactRelation.objects.count(), 1)
+        self.assertEqual(Artifact.objects.count(), num_artifacts)
+        self.assertEqual(
+            ArtifactRelation.objects.count(), num_artifact_relations
+        )
 
         # Files didn't get deleted
-        self.assertEqual(FileInStore.objects.all().count(), 1)
+        self.assertEqual(FileInStore.objects.all().count(), num_files_in_store)
 
         # Work requests and their internal collections didn't get deleted
-        self.assertEqual(WorkRequest.objects.all().count(), 1)
-        self.assertEqual(Collection.objects.all().count(), 1)
+        self.assertEqual(WorkRequest.objects.all().count(), num_work_requests)
+        self.assertEqual(Collection.objects.all().count(), num_collections)
 
     def test_delete_expired_dry_run(self):
         """Test --dry-run without verbose does not write to stdout."""
@@ -185,7 +187,7 @@ class DeleteExpiredCommandTests(TestCase):
             internal_collection=collection_1,
         )
         self.assertEqual(WorkRequest.objects.count(), 1)
-        self.assertEqual(Collection.objects.count(), 1)
+        num_collections = Collection.objects.count()
 
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
@@ -197,7 +199,7 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
         self.assertEqual(WorkRequest.objects.count(), 0)
-        self.assertEqual(Collection.objects.count(), 0)
+        self.assertEqual(Collection.objects.count(), num_collections - 1)
 
     def test_delete_expired_verbose_nothing_deleted(self):
         """Test delete_expired verbose: print no artifact expired."""

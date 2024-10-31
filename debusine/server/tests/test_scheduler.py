@@ -250,6 +250,27 @@ class TaskDatabaseTests(TestCase):
         ):
             task_db.lookup_single_collection("debian")
 
+    def test_lookup_singleton_collection(self) -> None:
+        """Look up a singleton collection."""
+        workspace = self.playground.create_workspace(name="test", public=True)
+        work_request = self.create_work_request(
+            task_name="noop", workspace=workspace
+        )
+        collection = self.playground.create_singleton_collection(
+            CollectionCategory.PACKAGE_BUILD_LOGS, workspace=workspace
+        )
+        task_db = TaskDatabase(work_request)
+
+        self.assertEqual(
+            task_db.lookup_singleton_collection(
+                CollectionCategory.PACKAGE_BUILD_LOGS
+            ),
+            collection.id,
+        )
+        self.assertIsNone(
+            task_db.lookup_singleton_collection(CollectionCategory.TASK_HISTORY)
+        )
+
 
 class SchedulerTests(HelperMixin, TestCase):
     """Test schedule() function."""

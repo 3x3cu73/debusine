@@ -14,6 +14,7 @@ from typing import ClassVar
 from django.core.management import CommandError
 from django.test import override_settings
 
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
@@ -41,6 +42,11 @@ class CreateWorkspaceCommandTests(TestCase):
         workspace = Workspace.objects.get(scope=self.scope, name=name)
 
         self.assertFalse(workspace.public)
+        self.assertQuerySetEqual(
+            workspace.collection_set.values_list("category", flat=True),
+            SINGLETON_COLLECTION_CATEGORIES,
+            ordered=False,
+        )
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
@@ -145,3 +151,21 @@ class CreateWorkspaceCommandTests(TestCase):
             call_command("create_workspace", "nonexistent/test")
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_workspace_no_singleton_collections(self) -> None:
+        """Create a workspace with no singleton collections."""
+        name = "test"
+        stdout, stderr, exit_code = call_command(
+            "create_workspace",
+            self.scope.name + "/" + name,
+            singleton_collections=False,
+        )
+
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
+
+        self.assertFalse(workspace.public)
+        self.assertQuerySetEqual(
+            workspace.collection_set.values_list("category", flat=True), []
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)

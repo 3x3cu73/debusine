@@ -62,9 +62,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
             ),
-            build_logs_collection_id=task_database.lookup_single_collection(
-                self.data.build_logs_collection,
-                default_category=CollectionCategory.PACKAGE_BUILD_LOGS,
+            build_logs_collection_id=task_database.lookup_singleton_collection(
+                CollectionCategory.PACKAGE_BUILD_LOGS,
             ),
         )
 

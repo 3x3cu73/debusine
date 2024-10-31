@@ -118,6 +118,47 @@ active item whose ``name`` is equal to ``NAME``.
 Data and per-item data key names are used in ``pydantic`` models, and must
 therefore be valid Python identifiers.
 
+.. _collection-singleton:
+
+Singleton collections
+=====================
+
+Some collections are tightly associated with workspaces in such a way that
+it makes sense to have exactly one of them per workspace.  For example,
+:ref:`debusine:task-history <collection-task-history>` retains information
+about old work requests, and is more likely to provide useful statistical
+information if it's used consistently and automatically rather than needing
+to be referenced manually.  Such collections are referred to as
+"singletons": each workspace has at most one of each of them, normally
+created when the workspace is created, and tasks can look them up implicitly
+rather than needing them to be specified explicitly in task data.
+
+Collections gain a constraint that their names may not normally begin with
+an underscore (``_``).  Singleton collections are an exception to this.
+Instead, collections of these categories must have a name consisting only of
+a single underscore.  The existing constraint requiring collections to be
+unique by name, category, and workspace then ensures that at most one such
+collection may exist in any given workspace.
+
+It is possible to refer to singleton collections using the existing
+:ref:`lookup syntax <explanation-lookups>`, e.g.
+``_@debusine:task-history``; this is useful in contexts such as :ref:`event
+reactions <workflow-event-reactions>`.  A single underscore is valid as a
+URL segment without being intrusive, so this works well when browsing
+collections through the web interface.  Tasks should normally look up these
+collections implicitly rather than having task data items for them.  The
+existing inheritance logic falls back to parent workspaces if a singleton
+collection does not exist in a given workspace.
+
+The default ``System`` workspace has singleton collections.  Any new
+workspace has them by default too, but there are options to disable their
+creation.
+
+The following collection categories are singletons:
+
+* :ref:`debian:package-build-logs <collection-package-build-logs>`
+* :ref:`debusine:task-history <collection-task-history>`
+
 .. _collection-derived:
 
 Derived collections
@@ -514,14 +555,14 @@ Items are normally added to this collection using the
 Category ``debian:package-build-logs``
 --------------------------------------
 
-This collection is used to ensure that build logs are retained even when
-other corresponding artifacts from the same work request have been expired.
-Build logs are typically small and compress well compared to other
-artifacts, and if the artifact ended up being distributed to users (for
-example, a binary package in a distribution) then its build logs are often
-useful when figuring out what happened in the past.  Furthermore, if a task
-that previously succeeded now fails, then comparing build logs often quickly
-helps to narrow down the problem.
+This :ref:`singleton collection <collection-singleton>` is used to ensure
+that build logs are retained even when other corresponding artifacts from
+the same work request have been expired.  Build logs are typically small and
+compress well compared to other artifacts, and if the artifact ended up
+being distributed to users (for example, a binary package in a distribution)
+then its build logs are often useful when figuring out what happened in the
+past.  Furthermore, if a task that previously succeeded now fails, then
+comparing build logs often quickly helps to narrow down the problem.
 
 When a work request that is expected to produce a build log is created, it
 should use an :ref:`action-update-collection-with-data` event reaction to

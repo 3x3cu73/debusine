@@ -8,11 +8,8 @@
 # contained in the LICENSE file.
 
 """Make signed source workflow."""
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    KeyPurpose,
-)
+
+from debusine.artifacts.models import ArtifactCategory, KeyPurpose
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import Workflow
@@ -59,12 +56,6 @@ class MakeSignedSourceWorkflow(
             signing_template_artifacts_ids=(
                 task_database.lookup_multiple_artifacts(
                     self.data.signing_template_artifacts
-                )
-            ),
-            sbuild_build_logs_collection_id=(
-                task_database.lookup_single_collection(
-                    self.data.sbuild_build_logs_collection,
-                    CollectionCategory.PACKAGE_BUILD_LOGS,
                 )
             ),
         )
@@ -122,9 +113,6 @@ class MakeSignedSourceWorkflow(
                     target_distribution=target_distribution,
                     backend=self.data.sbuild_backend,
                     architectures=sbuild_architectures,
-                    build_logs_collection=(
-                        self.data.sbuild_build_logs_collection
-                    ),
                     architecture=arch,
                 )
 
@@ -280,7 +268,6 @@ class MakeSignedSourceWorkflow(
         target_distribution: str,
         backend: BackendType,
         architectures: list[str],
-        build_logs_collection: LookupSingle | None,
         architecture: str,
     ) -> None:
         """Populate SbuildWorkflow."""
@@ -292,7 +279,6 @@ class MakeSignedSourceWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
-                build_logs_collection=build_logs_collection,
             ).dict(exclude_unset=True),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Sbuild {architecture}",

@@ -45,9 +45,6 @@ This workflow takes a source package and creates sbuild work requests (see
     build. It can include ``all`` to build a binary for ``Architecture: all``
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to build ``Architecture: all`` packages
-  * ``build_logs_collection`` (:ref:`lookup-single` with default category
-    ``debian:package-build-logs``, optional): collection where build logs
-    should be retained; if unset, build logs are not added to any collection
   * ``environment_variant`` (optional string): variant of the
     environment we want to build on, e.g. ``buildd``; appended during
     environment :ref:`lookup <lookup-syntax>` for
@@ -76,11 +73,11 @@ The workflow adds event reactions that cause the ``debian:upload`` artifact
 in the output for each architecture to be provided as
 ``{prefix}build-{architecture}`` in the workflow's internal collection.
 
-If ``build_logs_collection`` exists, then the workflow adds
+If the workspace has a :ref:`debian:package-build-logs collection
+<collection-package-build-logs>`, then the workflow adds
 :ref:`action-update-collection-with-data` and
 :ref:`action-update-collection-with-artifacts` event reactions to each
-sbuild work request to record their build logs there.  See
-:ref:`collection-package-build-logs`.
+sbuild work request to record their build logs there.
 
 If ``retry_delays`` is set, then the workflow adds a corresponding
 ``on_failure`` :ref:`action-retry-with-delays` action to each of the sbuild
@@ -320,9 +317,6 @@ and some binary packages.
   * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
     artifact to sign with; must match ``purpose``
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
-  * ``sbuild_build_logs_collection`` (:ref:`lookup-single` with default
-    category ``debian:package-build-logs``, optional): collection where
-    build logs should be retained
 
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
 may result in :ref:`promises <bare-data-promise>`, and in that case the
@@ -371,7 +365,6 @@ output in the workflow's internal collection for use by later tasks:
   * ``backend``: ``{sbuild_backend}``
   * ``architectures``: if ``{architectures}`` is set, then
     ``{architectures}`` plus ``all``
-  * ``build_logs_collection``: ``{sbuild_build_logs_collection}``, if set
 
 .. todo::
 

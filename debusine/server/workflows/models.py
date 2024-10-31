@@ -116,7 +116,6 @@ class SbuildWorkflowData(BaseWorkflowData):
     environment_variant: str | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
-    build_logs_collection: LookupSingle | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
 
     @pydantic.validator("retry_delays")
@@ -205,17 +204,12 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     key: LookupSingle
     sbuild_backend: BackendType = BackendType.AUTO
 
-    # sbuild_build_logs_collection lookup default category
-    # debian:package-build-logs
-    sbuild_build_logs_collection: LookupSingle | None = None
-
 
 class MakeSignedSourceWorkflowDynamicData(BaseDynamicTaskData):
     """Dynamic data for the `make_signed_source` workflow."""
 
     binary_artifacts_ids: list[int]
     signing_template_artifacts_ids: list[int]
-    sbuild_build_logs_collection_id: int | None = None
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
