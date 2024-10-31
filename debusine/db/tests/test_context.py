@@ -17,7 +17,7 @@ from typing import Any, ClassVar
 from django.db import connection
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Scope, User, Workspace
+from debusine.db.models import Group, Scope, User, Workspace
 from debusine.test.django import TestCase, TransactionTestCase
 
 
@@ -47,14 +47,18 @@ class TestAppContext(TestCase):
         """Check that the context has initial values."""
         self.assertIsNone(context.user)
         self.assertIsNone(context.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
     def assert_context_all_set(self) -> None:
         """Check that the context has been set to default test values."""
         self.assertEqual(context.user, self.user)
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.workspace, self.workspace)
+        self.assertIsNotNone(context._workspace_roles.get())
         self.assertTrue(context.permission_checks_disabled)
 
     def run_in_task(
@@ -79,7 +83,7 @@ class TestAppContext(TestCase):
         with context.local():
             context.set_scope(self.scope)
             context.set_user(self.user)
-            context.set_workspace(self.workspace)
+            self.workspace.set_current()
             context._permission_checks_disabled.set(True)
             self.assert_context_all_set()
 
@@ -90,7 +94,7 @@ class TestAppContext(TestCase):
         try:
             context.set_scope(self.scope)
             context.set_user(self.user)
-            context.set_workspace(self.workspace)
+            self.workspace.set_current()
             context._permission_checks_disabled.set(True)
 
             with context.local():
@@ -105,7 +109,7 @@ class TestAppContext(TestCase):
         """Calling reset() sets context to its initial values."""
         context.set_scope(self.scope)
         context.set_user(self.user)
-        context.set_workspace(self.workspace)
+        self.workspace.set_current()
         context._permission_checks_disabled.set(True)
         self.assert_context_all_set()
 
@@ -116,7 +120,7 @@ class TestAppContext(TestCase):
         """Check visibility with asyncio tasks."""
         context.set_scope(self.scope)
         context.set_user(self.user)
-        context.set_workspace(self.workspace)
+        self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
         def _test():
@@ -135,8 +139,10 @@ class TestAppContext(TestCase):
         self.assertIsNone(context.scope)
         context.set_scope(self.scope)
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
     def test_cannot_change_scope(self) -> None:
@@ -149,8 +155,10 @@ class TestAppContext(TestCase):
             context.set_scope(Scope(name="scope1"))
 
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_set_user_without_scope(self) -> None:
         """Test setting user without scope."""
@@ -159,8 +167,10 @@ class TestAppContext(TestCase):
         ):
             context.set_user(self.user)
         self.assertIsNone(context.scope)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
     def test_cannot_change_user(self) -> None:
         """Changing user is not allowed."""
@@ -175,74 +185,60 @@ class TestAppContext(TestCase):
             context.set_user(user1)
 
         self.assertEqual(context.scope, self.scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
 
-    def test_set_workspace_without_scope(self) -> None:
-        """Test setting workspace without scope."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "Cannot set workspace before scope"
-        ):
-            context.set_workspace(self.workspace)
+    def test_scope_roles_unset(self) -> None:
+        """Test scope_roles accessor."""
+        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
+            context.scope_roles
 
-    def test_set_workspace_without_user(self) -> None:
-        """Test setting workspace without user."""
+    def test_scope_roles_empty(self) -> None:
+        """Test scope_roles accessor with empty roleset."""
         context.set_scope(self.scope)
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "Cannot set workspace before user"
-        ):
-            context.set_workspace(self.workspace)
+        context.set_user(self.user)
+        self.assertEqual(context.scope_roles, frozenset())
 
-    def test_cannot_change_workspace(self) -> None:
-        """Changing workspace is not allowed."""
-        workspace1 = Workspace(scope=self.scope, name="test1", public=True)
+    def test_scope_roles(self) -> None:
+        """Test scope_roles accessor."""
+        group, _ = Group.objects.get_or_create(scope=self.scope, name="Owners")
+        self.scope.assign_role(Scope.Roles.OWNER, group)
+        group.users.add(self.user)
 
         context.set_scope(self.scope)
         context.set_user(self.user)
-        context.set_workspace(self.workspace)
+        self.assertEqual(context.scope_roles, frozenset((Scope.Roles.OWNER,)))
 
+    def test_workspace_roles_unset(self) -> None:
+        """Test workspace_roles accessor."""
         with self.assertRaisesRegex(
-            ContextConsistencyError,
-            "Workspace was already set to debusine/System",
+            ContextConsistencyError, "workspace is not set"
         ):
-            context.set_workspace(workspace1)
+            context.workspace_roles
 
-        self.assertEqual(context.scope, self.scope)
-        self.assertEqual(context.user, self.user)
-        self.assertEqual(context.workspace, self.workspace)
+    def test_workspace_roles_empty(self) -> None:
+        """Test workspace_roles accessor with empty roleset."""
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        self.workspace.set_current()
+        self.assertEqual(context.workspace_roles, frozenset())
 
-    def test_set_workspace_wrong_scope(self) -> None:
-        """Test scope/workspace.scope consistency checks."""
-        scope1 = Scope(name="scope1")
-        workspace1 = Workspace(scope=scope1, name="test1", public=True)
+    def test_workspace_roles(self) -> None:
+        """Test workspace_roles accessor."""
+        group, _ = Group.objects.get_or_create(
+            scope=self.scope, name="Workspace Owners"
+        )
+        self.workspace.assign_role(Workspace.Roles.OWNER, group)
+        group.users.add(self.user)
 
         context.set_scope(self.scope)
         context.set_user(self.user)
-        with self.assertRaisesRegex(
-            ContextConsistencyError,
-            "workspace scope 'scope1' does not match current scope 'debusine'",
-        ):
-            context.set_workspace(workspace1)
-
-        self.assertEqual(context.scope, self.scope)
-        self.assertEqual(context.user, self.user)
-        self.assertIsNone(context.workspace)
-
-    def test_set_forbidden_workspace(self) -> None:
-        """Test scope/workspace.scope consistency checks."""
-        workspace1 = Workspace(scope=self.scope, name="workspace1")
-
-        context.set_scope(self.scope)
-        context.set_user(self.user)
-        with self.assertRaisesRegex(
-            ContextConsistencyError,
-            "User playground cannot access workspace debusine/workspace1",
-        ):
-            context.set_workspace(workspace1)
-
-        self.assertEqual(context.scope, self.scope)
-        self.assertEqual(context.user, self.user)
-        self.assertIsNone(context.workspace)
+        self.workspace.set_current()
+        self.assertEqual(
+            context.workspace_roles, frozenset((Scope.Roles.OWNER,))
+        )
 
 
 class TestThread(TransactionTestCase):
@@ -271,7 +267,9 @@ class TestThread(TransactionTestCase):
         """Check visibility with subthreads."""
         self.assertIsNone(context.scope)
         self.assertIsNone(context.user)
+        self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.workspace)
+        self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
 
         with context.disable_permission_checks():
@@ -289,28 +287,34 @@ class TestThread(TransactionTestCase):
 
         context.set_scope(scope)
         context.set_user(user)
-        context.set_workspace(workspace)
+        workspace.set_current()
 
         def _test():
             # Application context is cleared when changing Thread
             self.assertIsNone(context.scope)
+            self.assertIsNone(context._scope_roles.get())
             self.assertIsNone(context.user)
             self.assertIsNone(context.workspace)
+            self.assertIsNone(context._workspace_roles.get())
             self.assertFalse(context.permission_checks_disabled)
 
             context.set_scope(scope1)
             context.set_user(user1)
-            context.set_workspace(workspace1)
+            workspace1.set_current()
             context._permission_checks_disabled.set(True)
 
             self.assertEqual(context.scope, scope1)
+            self.assertIsNotNone(context._scope_roles.get())
             self.assertEqual(context.user, user1)
             self.assertEqual(context.workspace, workspace1)
+            self.assertIsNotNone(context._workspace_roles.get())
             self.assertTrue(context.permission_checks_disabled)
 
         self.run_in_thread(_test)
 
         self.assertEqual(context.scope, scope)
+        self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.user, user)
         self.assertEqual(context.workspace, workspace)
+        self.assertIsNotNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)

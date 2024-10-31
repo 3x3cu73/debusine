@@ -19,6 +19,14 @@ from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.test.django import TestCase
 
 
+class ScopeManagerTests(TestCase):
+    """Tests for the ScopeManager class."""
+
+    def test_get_roles_model(self) -> None:
+        """Test the get_roles_model method."""
+        self.assertIs(Scope.objects.get_roles_model(), ScopeRole)
+
+
 class ScopeTests(TestCase):
     """Tests for the Scope class."""
 

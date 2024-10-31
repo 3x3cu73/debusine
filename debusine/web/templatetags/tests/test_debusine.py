@@ -58,7 +58,7 @@ class WithscopeTests(TestCase):
 
         context.set_scope(self.scope1)
         context.set_user(self.user)
-        context.set_workspace(workspace1)
+        workspace1.set_current()
 
         self.assertEqual(self.render("{{scope.name}}"), "scope1")
         self.assertEqual(self.render("{{workspace.name}}"), "workspace1")

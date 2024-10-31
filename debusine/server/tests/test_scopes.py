@@ -20,9 +20,9 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Scope, User
-from debusine.db.models.permissions import AllowAll, DenyAll
+from debusine.db.models.permissions import AllowAll
 from debusine.server.scopes import (
     AuthorizationMiddleware,
     ScopeMiddleware,
@@ -168,19 +168,22 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
 
     def test_forbidden(self) -> None:
         """Test the forbidden case."""
+        # There currently is no permission predicate implemented for scope
+        # visibility, only a comment placeholder in Context.set_user.
+        # Mock Context.set_user instead of a permission, to test handling of
+        # failure to set it
         context.set_scope(self.scope)
         mw = self.get_middleware()
         request = RequestFactory().get("/")
         request.user = self.playground.get_default_user()
-        with override_permission(
-            "debusine.db.models.Scope.can_display", DenyAll
+        with mock.patch(
+            "debusine.db.context.Context.set_user",
+            side_effect=ContextConsistencyError("expected fail"),
         ):
             response = mw(request)
 
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(
-            response.content, b"User playground cannot access scope scope"
-        )
+        self.assertEqual(response.content, b"expected fail")
         self.assertIsNone(context.user)
 
     def test_evaluates_lazy_object(self) -> None:

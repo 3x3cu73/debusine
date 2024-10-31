@@ -10,7 +10,7 @@
 """Data models for db scopes."""
 
 import re
-from typing import TYPE_CHECKING, TypeAlias, Union, cast
+from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -65,8 +65,23 @@ def validate_scope_name(value: str) -> None:
         )
 
 
+A = TypeVar("A")
+
+
+class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
+    """Custom QuerySet for Scope."""
+
+
 class ScopeManager(models.Manager["Scope"]):
     """Manager for Scope model."""
+
+    def get_roles_model(self) -> type["ScopeRole"]:
+        """Get the model used for role assignment."""
+        return ScopeRole
+
+    def get_queryset(self) -> ScopeQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return ScopeQuerySet(self.model, using=self._db)
 
 
 class ScopeRoles(permissions.Roles):
@@ -83,6 +98,8 @@ class Scope(models.Model):
     """
 
     Roles: TypeAlias = ScopeRoles
+
+    objects = ScopeManager.from_queryset(ScopeQuerySet)()
 
     name = models.CharField(
         max_length=255, unique=True, validators=[validate_scope_name]
@@ -119,7 +136,6 @@ class Scope(models.Model):
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
-    objects = ScopeManager()
     can_display = AllowAll["Scope"]()
 
 
