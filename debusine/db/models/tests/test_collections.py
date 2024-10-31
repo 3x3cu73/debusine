@@ -9,6 +9,7 @@
 
 """Unit tests for the collection models."""
 from datetime import timedelta
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -21,7 +22,15 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Artifact, Collection, CollectionItem
+from debusine.db.context import context
+from debusine.db.models import (
+    Artifact,
+    Collection,
+    CollectionItem,
+    User,
+    WorkRequest,
+    Workspace,
+)
 from debusine.server.collections import DebianSuiteManager
 from debusine.test.django import TestCase
 
@@ -29,42 +38,53 @@ from debusine.test.django import TestCase
 class CollectionManagerTests(TestCase):
     """Tests for CollectionManager class."""
 
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        with context.disable_permission_checks():
+            cls.workspace = cls.playground.create_workspace(name="test")
+
     def test_create_singleton(self) -> None:
         """Create a singleton collection."""
-        workspace = self.playground.create_workspace(name="test")
         collection = Collection.objects.create_singleton(
-            category=CollectionCategory.PACKAGE_BUILD_LOGS, workspace=workspace
+            category=CollectionCategory.PACKAGE_BUILD_LOGS,
+            workspace=self.workspace,
         )
         self.assertEqual(collection.name, "_")
         self.assertEqual(
             collection.category, CollectionCategory.PACKAGE_BUILD_LOGS
         )
-        self.assertEqual(collection.workspace, workspace)
+        self.assertEqual(collection.workspace, self.workspace)
         self.assertEqual(collection.data, {})
 
     def test_create_singleton_bad_category(self) -> None:
         """Singleton collections may only be of certain categories."""
-        workspace = self.playground.create_workspace(name="test")
         with self.assertRaisesRegex(
             ValueError,
             f"'{CollectionCategory.TEST}' is not a singleton collection "
             f"category",
         ):
             Collection.objects.create_singleton(
-                category=CollectionCategory.TEST, workspace=workspace
+                category=CollectionCategory.TEST, workspace=self.workspace
             )
 
 
 class CollectionTests(TestCase):
     """Tests for Collection class."""
 
-    def setUp(self) -> None:
-        """Set up tests."""
-        super().setUp()
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
-        self.workspace = self.playground.create_workspace(name="System")
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        with context.disable_permission_checks():
+            cls.user = cls.playground.create_user(username="John")
+            cls.workspace = cls.playground.create_workspace(name="System")
 
     def test_str(self) -> None:
         """Stringification should return Id, Name and Category."""
@@ -117,7 +137,8 @@ class CollectionTests(TestCase):
                 name=name, category=category, workspace=self.workspace
             )
 
-        other_workspace = self.playground.create_workspace(name="other")
+        with context.disable_permission_checks():
+            other_workspace = self.playground.create_workspace(name="other")
         Collection.objects.create(
             name=name, category=category, workspace=other_workspace
         )
@@ -263,18 +284,24 @@ class CollectionTests(TestCase):
 class CollectionItemManagerTests(TestCase):
     """Tests for CollectionItemManager class."""
 
-    def setUp(self) -> None:
-        """Create objects for the tests."""
-        self.workspace = self.playground.create_workspace(name="System")
-        self.collection = Collection.objects.create(
-            name="Name",
-            category=CollectionCategory.ENVIRONMENTS,
-            workspace=self.workspace,
-        )
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
-        )
-        self.workflow = self.playground.create_work_request(task_name="noop")
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    collection: ClassVar[Collection]
+    workflow: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        with context.disable_permission_checks():
+            cls.user = cls.playground.create_user(username="John")
+            cls.workspace = cls.playground.create_workspace(name="System")
+            cls.collection = Collection.objects.create(
+                name="Name",
+                category=CollectionCategory.ENVIRONMENTS,
+                workspace=cls.workspace,
+            )
+            cls.workflow = cls.playground.create_work_request(task_name="noop")
 
     def test_create_from_bare_data(self) -> None:
         """Verify create_from_bare_data method."""

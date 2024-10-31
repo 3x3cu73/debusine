@@ -12,6 +12,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 
+from debusine.db.context import context
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -27,7 +28,10 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_workers(self):
         """Test template contains expected information."""
-        workspace = self.playground.create_workspace(name="Public", public=True)
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(
+                name="Public", public=True
+            )
 
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
@@ -160,7 +164,8 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_private_work_request_anonymous(self):
         """Test template hides private work requests from anonymous viewers."""
-        workspace = self.playground.create_workspace(name="Private")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="Private")
 
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"
@@ -191,7 +196,8 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_template_with_private_work_request_authenticated(self):
         """Test template shows private work requests to the authenticated."""
-        workspace = self.playground.create_workspace(name="Private")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="Private")
 
         worker_external = self.playground.create_worker()
         worker_external.name = "a-first-one"

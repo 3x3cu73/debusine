@@ -316,6 +316,7 @@ class Playground(ArtifactPlayground):
         assign_new_worker: bool = False,
         result: WorkRequest.Results | None = None,
         expired: bool = False,
+        workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -334,7 +335,8 @@ class Playground(ArtifactPlayground):
         # yet (need verification, but they seem to be in a non-committed
         # transaction and the test code is in a different thread because
         # of the implementation of database_sync_to_async
-        workspace = self.create_workspace()
+        if workspace is None:
+            workspace = self.create_workspace()
 
         defaults: dict[str, Any] = {"workspace": workspace}
         if "created_by" not in kwargs:

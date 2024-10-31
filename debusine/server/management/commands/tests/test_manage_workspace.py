@@ -13,6 +13,7 @@ from typing import ClassVar
 
 from django.core.management import CommandError
 
+from debusine.db.context import context
 from debusine.db.models import FileStore, Workspace
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
@@ -24,6 +25,7 @@ class ManageWorkspaceCommandTests(TestCase):
     workspace: ClassVar[Workspace]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Set up test fixture."""
         super().setUpTestData()

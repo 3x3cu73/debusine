@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -322,7 +323,8 @@ class ArtifactManagerTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.workspace = cls.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            cls.workspace = cls.playground.create_workspace(name="test")
 
     def test_create_from_local_artifact(self) -> None:
         """create_from_local_artifact() creates a matching Artifact."""
@@ -403,7 +405,8 @@ class ArtifactTests(TestCase):
 
         self.assertEqual(artifact.data, {})
 
-        artifact.workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            artifact.workspace = self.playground.create_workspace(name="test")
 
         artifact.clean_fields()
 
@@ -446,7 +449,8 @@ class ArtifactTests(TestCase):
         artifact = Artifact.objects.create(workspace=default_ws)
         self.assertIsNone(artifact.expiration_delay)
 
-        expiring_ws = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            expiring_ws = self.playground.create_workspace(name="test")
         expiring_ws.default_expiration_delay = timedelta(days=7)
         test_creation_time = timezone.now()
         artifact = Artifact.objects.create(workspace=expiring_ws)
@@ -458,9 +462,7 @@ class ArtifactTests(TestCase):
 
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
-        artifact = Artifact.objects.create(
-            workspace=self.playground.create_workspace(name="test")
-        )
+        artifact = Artifact.objects.create(workspace=default_workspace())
         self.assertEqual(
             artifact.__str__(),
             f"Id: {artifact.id} "
@@ -470,9 +472,7 @@ class ArtifactTests(TestCase):
 
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
-        artifact = Artifact.objects.create(
-            workspace=self.playground.create_workspace(name="test")
-        )
+        artifact = Artifact.objects.create(workspace=default_workspace())
         self.assertEqual(
             artifact.get_absolute_url(),
             reverse("artifacts:detail", kwargs={"artifact_id": artifact.pk}),

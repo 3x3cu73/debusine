@@ -15,6 +15,7 @@ from typing import Any, ClassVar, assert_never
 from django.contrib.auth.models import AnonymousUser
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -234,14 +235,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
-        private_workspaces = []
-        for i in range(2):
-            workspace = self.playground.create_workspace(name=f"private{i}")
-            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
-            private_workspaces.append(workspace)
-        public_workspace = self.playground.create_workspace(
-            name="public", public=True
-        )
+        with context.disable_permission_checks():
+            private_workspaces = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         artifacts = [
             self.create_artifact(workspace=workspace)[0]
             for workspace in private_workspaces + [public_workspace]
@@ -307,14 +309,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
-        private_workspaces = []
-        for i in range(2):
-            workspace = self.playground.create_workspace(name=f"private{i}")
-            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
-            private_workspaces.append(workspace)
-        public_workspace = self.playground.create_workspace(
-            name="public", public=True
-        )
+        with context.disable_permission_checks():
+            private_workspaces = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         collections = [
             self.playground.create_collection(
                 str(i), CollectionCategory.TEST, workspace=workspace
@@ -349,18 +352,21 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
-        wpublic = self.playground.create_workspace(name="public", public=True)
-        cpublic = self.playground.create_collection(
-            "test", CollectionCategory.TEST, workspace=wpublic
-        )
-        wprivate = self.playground.create_workspace(
-            name="private", public=False
-        )
-        wprivate.assign_role(Workspace.Roles.OWNER, self.owners)
-        cprivate = self.playground.create_collection(
-            "test", CollectionCategory.TEST, workspace=wprivate
-        )
-        wstart = self.playground.create_workspace(name="start", public=True)
+        with context.disable_permission_checks():
+            wpublic = self.playground.create_workspace(
+                name="public", public=True
+            )
+            cpublic = self.playground.create_collection(
+                "test", CollectionCategory.TEST, workspace=wpublic
+            )
+            wprivate = self.playground.create_workspace(
+                name="private", public=False
+            )
+            wprivate.assign_role(Workspace.Roles.OWNER, self.owners)
+            cprivate = self.playground.create_collection(
+                "test", CollectionCategory.TEST, workspace=wprivate
+            )
+            wstart = self.playground.create_workspace(name="start", public=True)
 
         lookup = f"test@{CollectionCategory.TEST}"
 
@@ -415,13 +421,14 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_internal_collection(self) -> None:
         """`internal@collections` works in a workflow context."""
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow_root = WorkRequest.objects.create_workflow(
-            template=template, created_by=self.user, data={}
-        )
-        self.playground.create_collection("test", CollectionCategory.TEST)
+        with context.disable_permission_checks():
+            template = WorkflowTemplate.objects.create(
+                name="test", workspace=default_workspace(), task_name="noop"
+            )
+            workflow_root = WorkRequest.objects.create_workflow(
+                template=template, created_by=self.user, data={}
+            )
+            self.playground.create_collection("test", CollectionCategory.TEST)
 
         assert workflow_root.internal_collection is not None
         self.assert_lookup_equal(
@@ -444,14 +451,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_explicit_category_restricts_workspace(self) -> None:
         """Collection lookups require the given workspace or a public one."""
-        private_workspaces: list[Workspace] = []
-        for i in range(2):
-            workspace = self.playground.create_workspace(name=f"private{i}")
-            workspace.assign_role(Workspace.Roles.OWNER, self.owners)
-            private_workspaces.append(workspace)
-        public_workspace = self.playground.create_workspace(
-            name="public", public=True
-        )
+        with context.disable_permission_checks():
+            private_workspaces: list[Workspace] = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         collections = [
             self.playground.create_collection(
                 workspace.name, CollectionCategory.TEST, workspace=workspace

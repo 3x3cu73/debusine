@@ -26,6 +26,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -58,12 +59,15 @@ from debusine.test.utils import tomorrow
 class DeleteExpiredCommandTests(TestCase):
     """Tests for delete_expired command."""
 
-    def setUp(self):
-        """Set up common objects for the tests."""
-        artifact_1, _ = self.create_artifact(expiration_delay=1)
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        artifact_1, _ = cls.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
         artifact_1.save()
-        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2, _ = cls.create_artifact(expiration_delay=1)
         artifact_2.created_at = timezone.now() - timedelta(days=2)
         artifact_2.save()
 
@@ -643,26 +647,29 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
     def setUp(self):
         """Initialize test."""
         super().setUp()
-        self.workspace = self.playground.get_default_workspace()
+        with context.disable_permission_checks():
+            self.workspace = self.playground.get_default_workspace()
 
-        self.artifact_1, _ = self.playground.create_artifact(
-            expiration_delay=1, paths=["README"], create_files=True
-        )
-        self.artifact_1.created_at = timezone.now() - timedelta(days=2)
-        self.artifact_1.save()
-        self.artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        self.artifact_2.created_at = timezone.now() - timedelta(days=2)
-        self.artifact_2.save()
+            self.artifact_1, _ = self.playground.create_artifact(
+                expiration_delay=1, paths=["README"], create_files=True
+            )
+            self.artifact_1.created_at = timezone.now() - timedelta(days=2)
+            self.artifact_1.save()
+            self.artifact_2, _ = self.playground.create_artifact(
+                expiration_delay=1
+            )
+            self.artifact_2.created_at = timezone.now() - timedelta(days=2)
+            self.artifact_2.save()
 
-        self.artifact_relation = self.playground.create_artifact_relation(
-            self.artifact_1, self.artifact_2
-        )
+            self.artifact_relation = self.playground.create_artifact_relation(
+                self.artifact_1, self.artifact_2
+            )
 
-        self.out = io.StringIO()
-        self.err = io.StringIO()
+            self.out = io.StringIO()
+            self.err = io.StringIO()
 
-        self.operation = DeleteOperation(out=self.out, err=self.err)
-        self.delete_expired = DeleteExpiredArtifacts(self.operation)
+            self.operation = DeleteOperation(out=self.out, err=self.err)
+            self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
     def assert_delete_expired_run_failed(
         self,

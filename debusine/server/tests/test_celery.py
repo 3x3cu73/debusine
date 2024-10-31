@@ -14,6 +14,7 @@ from unittest import mock
 
 from django.db import connections, transaction
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
     CeleryWorkerRequiresServerTask,
@@ -233,13 +234,14 @@ class RunServerTaskTransactionTests(TransactionTestCase):
 
     def test_task_not_managing_transactions(self):
         """An atomic block is used for tasks that do not manage transactions."""
-        worker = Worker.objects.get_or_create_celery()
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER,
-            task_name="testtasknotmanagingtransactions",
-            task_data={},
-        )
-        work_request.assign_worker(worker)
+        with context.disable_permission_checks():
+            worker = Worker.objects.get_or_create_celery()
+            work_request = self.playground.create_work_request(
+                task_type=TaskTypes.SERVER,
+                task_name="testtasknotmanagingtransactions",
+                task_data={},
+            )
+            work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
@@ -247,11 +249,12 @@ class RunServerTaskTransactionTests(TransactionTestCase):
     def test_task_managing_transactions(self):
         """An atomic block is not used for tasks that manage transactions."""
         worker = Worker.objects.get_or_create_celery()
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER,
-            task_name="testtaskmanagingtransactions",
-            task_data={},
-        )
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(
+                task_type=TaskTypes.SERVER,
+                task_name="testtaskmanagingtransactions",
+                task_data={},
+            )
         work_request.assign_worker(worker)
         result = run_server_task.apply(args=(work_request.id,))
         self.assertFalse(result.failed())
