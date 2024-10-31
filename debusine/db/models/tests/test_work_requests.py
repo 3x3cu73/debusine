@@ -360,15 +360,15 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending(self) -> None:
         """WorkRequestManager.pending() returns pending WorkRequests."""
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING
         )
 
-        work_request_2 = self.create_work_request(
+        work_request_2 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING
         )
 
-        self.create_work_request(status=WorkRequest.Statuses.ABORTED)
+        self.playground.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.pending(), [work_request_1, work_request_2]
@@ -397,7 +397,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_pending_filter_by_worker(self) -> None:
         """WorkRequestManager.pending() returns WorkRequest for the worker."""
-        self.create_work_request(
+        self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -405,7 +405,7 @@ class WorkRequestManagerTests(TestCase):
             "computer.lan", Token.objects.create()
         )
 
-        work_request_2 = self.create_work_request(
+        work_request_2 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING, worker=worker
         )
 
@@ -431,7 +431,7 @@ class WorkRequestManagerTests(TestCase):
         It excludes work requests that are assigned to a worker.
         """
         # Pending, not assigned to a worker WorkRequest
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING, task_name="sbuild"
         )
 
@@ -461,19 +461,19 @@ class WorkRequestManagerTests(TestCase):
 
     def test_running(self) -> None:
         """WorkRequestManager.running() returns running WorkRequests."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING
         )
-        self.create_work_request(status=WorkRequest.Statuses.ABORTED)
+        self.playground.create_work_request(status=WorkRequest.Statuses.ABORTED)
 
         self.assertQuerySetEqual(WorkRequest.objects.running(), [work_request])
 
     def test_completed(self) -> None:
         """WorkRequestManager.completed() returns completed WorkRequests."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.COMPLETED
         )
-        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.completed(), [work_request]
@@ -481,22 +481,22 @@ class WorkRequestManagerTests(TestCase):
 
     def test_aborted(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.ABORTED
         )
-        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(WorkRequest.objects.aborted(), [work_request])
 
     def test_aborted_or_failed(self) -> None:
         """WorkRequestManager.aborted() returns aborted WorkRequests."""
-        wr_aborted = self.create_work_request(
+        wr_aborted = self.playground.create_work_request(
             status=WorkRequest.Statuses.ABORTED
         )
-        wr_failed = self.create_work_request(
+        wr_failed = self.playground.create_work_request(
             result=WorkRequest.Results.FAILURE,
         )
-        self.create_work_request(status=WorkRequest.Statuses.RUNNING)
+        self.playground.create_work_request(status=WorkRequest.Statuses.RUNNING)
 
         self.assertQuerySetEqual(
             WorkRequest.objects.aborted_or_failed(), [wr_aborted, wr_failed]
@@ -504,7 +504,7 @@ class WorkRequestManagerTests(TestCase):
 
     def test_expired(self) -> None:
         """Test expired() method."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
 
         wr.created_at = timezone.now() - timedelta(days=2)
         wr.expiration_delay = timedelta(days=1)
@@ -851,11 +851,11 @@ class WorkRequestTests(TestCase):
 
     def test_supersedes(self) -> None:
         """Test behaviour of the supersedes field."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
         self.assertIsNone(wr.supersedes)
         self.assertFalse(hasattr(wr, "superseded"))
 
-        wr1 = self.create_work_request(task_name="noop")
+        wr1 = self.playground.create_work_request(task_name="noop")
         wr1.supersedes = wr
         wr1.save()
 
@@ -876,11 +876,11 @@ class WorkRequestTests(TestCase):
 
     def test_supersedes_expired(self) -> None:
         """Test expiring a superseded work request."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
         wr.created_at = timezone.now() - timedelta(days=365)
         wr.expiration_delay = timedelta(days=7)
         wr.save()
-        wr1 = self.create_work_request(task_name="noop")
+        wr1 = self.playground.create_work_request(task_name="noop")
         wr1.supersedes = wr
         wr1.save()
 
@@ -1012,7 +1012,7 @@ class WorkRequestTests(TestCase):
                 )
                 return None
 
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_name="lookuptask",
             task_data={},
             status=WorkRequest.Statuses.ABORTED,
@@ -1427,11 +1427,11 @@ class WorkRequestTests(TestCase):
 
         collection = workflow.internal_collection
 
-        wr_to_retry = self.create_work_request(
+        wr_to_retry = self.playground.create_work_request(
             parent=workflow,
             task_name="noop",
         )
-        wr_aborted = self.create_work_request(
+        wr_aborted = self.playground.create_work_request(
             parent=workflow,
             task_name="noop",
         )
@@ -1479,13 +1479,13 @@ class WorkRequestTests(TestCase):
 
     def test_is_workflow_child(self) -> None:
         """A WORKER work request is not a workflow, even if it's part of one."""
-        wr = self.create_work_request(parent=self.workflow)
+        wr = self.playground.create_work_request(parent=self.workflow)
 
         self.assertFalse(wr.is_workflow)
 
     def test_is_part_of_workflow_standalone(self) -> None:
         """A standalone work request is not part of a workflow."""
-        wr = self.create_work_request()
+        wr = self.playground.create_work_request()
 
         self.assertFalse(wr.is_part_of_workflow)
 
@@ -1495,13 +1495,13 @@ class WorkRequestTests(TestCase):
 
     def test_is_part_of_workflow_child(self) -> None:
         """A work request with a parent is part of a workflow."""
-        wr = self.create_work_request(parent=self.workflow)
+        wr = self.playground.create_work_request(parent=self.workflow)
 
         self.assertTrue(wr.is_part_of_workflow)
 
     def test_get_workflow_root_standalone(self) -> None:
         """A standalone work request has no workflow root."""
-        wr = self.create_work_request()
+        wr = self.playground.create_work_request()
 
         self.assertIsNone(wr.get_workflow_root())
 
@@ -1511,7 +1511,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_workflow_root_child(self) -> None:
         """A child work request in a workflow has a root."""
-        wr = self.create_work_request(parent=self.workflow)
+        wr = self.playground.create_work_request(parent=self.workflow)
 
         self.assertEqual(wr.get_workflow_root(), self.workflow)
 
@@ -1530,7 +1530,7 @@ class WorkRequestTests(TestCase):
             created_by=self.get_test_user(),
             parent=root,
         )
-        wr = self.create_work_request(parent=child)
+        wr = self.playground.create_work_request(parent=child)
 
         self.assertEqual(wr.get_workflow_root(), root)
 
@@ -1551,7 +1551,7 @@ class WorkRequestTests(TestCase):
 
     def test_workflow_display_name_explicit(self) -> None:
         """`workflow_display_name` returns an explicitly-set display name."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             workflow_data_json={"display_name": "Foo", "step": "foo"}
         )
 
@@ -1559,13 +1559,13 @@ class WorkRequestTests(TestCase):
 
     def test_workflow_display_name_task_name(self) -> None:
         """`workflow_display_name` defaults to the task name."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
 
         self.assertEqual(wr.workflow_display_name, "noop")
 
     def test_requires_signature_blocked_external_debsign(self) -> None:
         """A blocked `Wait/ExternalDebsign` task requires a signature."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.BLOCKED,
@@ -1575,7 +1575,7 @@ class WorkRequestTests(TestCase):
 
     def test_requires_signature_completed_external_debsign(self) -> None:
         """A completed `Wait/ExternalDebsign` task requires no signature."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.COMPLETED,
@@ -1585,13 +1585,13 @@ class WorkRequestTests(TestCase):
 
     def test_requires_signature_other_task(self) -> None:
         """A non-`Wait/ExternalDebsign` task requires no signature."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
 
         self.assertFalse(wr.requires_signature)
 
     def test_effective_expiration_delay(self) -> None:
         """Test WorkRequest.effective_expiration_delay() method."""
-        wr = self.create_work_request(task_name="noop")
+        wr = self.playground.create_work_request(task_name="noop")
 
         wr.expiration_delay = timedelta(days=1)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=1))
@@ -1649,7 +1649,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_internal_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow cannot be instantiated."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.INTERNAL, task_name="workflow"
         )
         with self.assertRaisesRegex(
@@ -1660,7 +1660,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_internal_not_workflow_callback(self) -> None:
         """A non-workflow-callback internal task cannot be instantiated."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.INTERNAL, task_name="synchronization_point"
         )
         with self.assertRaisesRegex(
@@ -1672,7 +1672,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_worker_host_architecture(self) -> None:
         """get_task() sets worker_host_architecture if it has a worker."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
         worker = self.playground.create_worker(
@@ -1685,7 +1685,7 @@ class WorkRequestTests(TestCase):
 
     def test_get_task_no_worker_host_architecture(self) -> None:
         """get_task() skips worker_host_architecture if it has no worker."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
 
@@ -1750,7 +1750,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         cls.worker = Worker.objects.create_with_fqdn(
             "computer.lan", Token.objects.create()
         )
-        cls.work_request = cls.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             task_name='request-01',
             worker=cls.worker,
             status=WorkRequest.Statuses.PENDING,
@@ -1796,7 +1796,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
-        other_work_request = self.create_work_request(
+        other_work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING, worker=self.work_request.worker
         )
 
@@ -2182,7 +2182,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             template=template, created_by=self.get_test_user(), data={}
         )
         child = workflow.create_child("noop")
-        outside = self.create_work_request()
+        outside = self.playground.create_work_request()
 
         with self.assertRaisesRegex(
             ValueError,
@@ -2193,13 +2193,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_add_dependency_auto_block(self) -> None:
         """`add_dependency` automatically blocks PENDING/DEPS work requests."""
-        rdep = self.create_work_request()
+        rdep = self.playground.create_work_request()
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.BLOCKED)
 
     def test_add_dependency_no_auto_block_not_pending(self) -> None:
         """`add_dependency` doesn't automatically block non-PENDING requests."""
-        rdep = self.create_work_request()
+        rdep = self.playground.create_work_request()
         rdep.status = WorkRequest.Statuses.ABORTED
         rdep.save()
         rdep.add_dependency(self.work_request)
@@ -2207,7 +2207,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
 
     def test_add_dependency_no_auto_block_not_deps(self) -> None:
         """`add_dependency` doesn't automatically block non-DEPS requests."""
-        rdep = self.create_work_request()
+        rdep = self.playground.create_work_request()
         rdep.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         rdep.save()
         rdep.add_dependency(self.work_request)
@@ -2216,13 +2216,13 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_add_dependency_no_auto_block_already_completed(self) -> None:
         """`add_dependency` doesn't auto-block on completed dependencies."""
         self.work_request.mark_completed(WorkRequest.Results.SUCCESS)
-        rdep = self.create_work_request()
+        rdep = self.playground.create_work_request()
         rdep.add_dependency(self.work_request)
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
     def create_rdep(self) -> WorkRequest:
         """Create a reverse-dependency for the default work request."""
-        rdep = self.create_work_request(
+        rdep = self.playground.create_work_request(
             task_name='rdep', worker=self.work_request.worker
         )
         rdep.add_dependency(self.work_request)
@@ -2284,7 +2284,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     def test_dependencies_success_more_deps(self) -> None:
         """Success result with something else to do keeps rdep blocked."""
         rdep = self.create_rdep()
-        work_request2 = self.create_work_request(
+        work_request2 = self.playground.create_work_request(
             task_name='request-02',
             worker=self.work_request.worker,
             status=WorkRequest.Statuses.RUNNING,

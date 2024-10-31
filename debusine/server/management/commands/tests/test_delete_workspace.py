@@ -32,7 +32,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
         workspace = self.playground.create_workspace(name="Test", scope=scope)
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             workspace=workspace, task_name="noop"
         )
         collection = self.playground.create_collection(

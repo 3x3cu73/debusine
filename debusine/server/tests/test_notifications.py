@@ -141,7 +141,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 0
             ].data = notification_data.dict()
 
-        work_request: WorkRequest = self.create_work_request(
+        work_request: WorkRequest = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
@@ -257,7 +257,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             WorkRequest.Results.SUCCESS,
             WorkRequest.Results.FAILURE,
         ):
-            work_request: WorkRequest = self.create_work_request(
+            work_request: WorkRequest = self.playground.create_work_request(
                 status=WorkRequest.Statuses.RUNNING,
             )
             work_request.event_reactions = EventReactions()
@@ -281,7 +281,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 )
             ]
         )
-        work_request: WorkRequest = self.create_work_request(
+        work_request: WorkRequest = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING,
             event_reactions_json=event_reactions.dict(),
         )
@@ -298,7 +298,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
 
     def test_send_work_request_completed_fail_logs(self):
         """Send email fails: log failure."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         notification_channel = NotificationChannel.objects.create(
             name="deblts-email",
             method=NotificationChannel.Methods.EMAIL,

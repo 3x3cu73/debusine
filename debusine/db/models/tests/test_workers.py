@@ -56,7 +56,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         )
 
         # A task is assigned to the worker
-        work_request = self.create_work_request(worker=worker)
+        work_request = self.playground.create_work_request(worker=worker)
 
         # The worker is not ready (it is busy with a task assigned)
         self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
@@ -93,13 +93,13 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         # Assign two tasks to the worker; it can still accept more work
         for _ in range(2):
-            work_request = self.create_work_request(worker=worker)
+            work_request = self.playground.create_work_request(worker=worker)
             self.assertQuerySetEqual(
                 Worker.objects.waiting_for_work_request(), [worker]
             )
 
         # Assign a third task to the worker; it is now as busy as it allows
-        work_request = self.create_work_request(worker=worker)
+        work_request = self.playground.create_work_request(worker=worker)
         self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         # The third task finished
@@ -263,7 +263,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         )
         self.assertFalse(worker.is_busy())
 
-        work_request = self.create_work_request(worker=worker)
+        work_request = self.playground.create_work_request(worker=worker)
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         self.assertTrue(worker.is_busy())
@@ -287,7 +287,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         worker.save()
         for _ in range(3):
             self.assertFalse(worker.is_busy())
-            work_request = self.create_work_request(worker=worker)
+            work_request = self.playground.create_work_request(worker=worker)
             work_request.assign_worker(worker)
         self.assertTrue(worker.is_busy())
         work_request.mark_aborted()
@@ -301,14 +301,14 @@ class WorkerTests(TestHelpersMixin, TestCase):
 
         worker_2 = self.playground.create_worker()
 
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             worker=worker_1, mark_running=True
         )
-        work_request_2 = self.create_work_request(
+        work_request_2 = self.playground.create_work_request(
             worker=worker_1, mark_running=True
         )
-        self.create_work_request(worker=worker_1, mark_running=False)
-        self.create_work_request(worker=worker_2, mark_running=True)
+        self.playground.create_work_request(worker=worker_1, mark_running=False)
+        self.playground.create_work_request(worker=worker_2, mark_running=True)
 
         self.assertQuerySetEqual(
             worker_1.running_work_requests(), [work_request_1, work_request_2]

@@ -11,6 +11,7 @@
 
 import django.test
 from django.contrib.auth.hashers import check_password
+from django.utils import timezone
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -718,3 +719,30 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         workflow = playground.create_workflow()
 
         self.assertTrue(workflow.is_workflow)
+
+    def test_create_work_request(self) -> None:
+        """Test create_work_request return a saved work request."""
+        playground = Playground()
+        work_request = playground.create_work_request()
+        work_request.refresh_from_db()
+        self.assertIsInstance(work_request, WorkRequest)
+        self.assertEqual(
+            work_request.workspace, playground.get_default_workspace()
+        )
+
+    def test_create_work_request_use_created_by_user(self) -> None:
+        """Test create_work_request use created_by Token."""
+        playground = Playground()
+        user = playground.create_user("testuser")
+        work_request = playground.create_work_request(created_by=user)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.created_by, user)
+
+    def test_create_work_request_expired(self) -> None:
+        """Test create_work_request expired=True."""
+        playground = Playground()
+        work_request = playground.create_work_request(expired=True)
+
+        self.assertIsNotNone(work_request.expire_at)
+        assert work_request.expire_at is not None
+        self.assertLess(work_request.expire_at, timezone.now())

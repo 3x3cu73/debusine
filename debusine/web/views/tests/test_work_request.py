@@ -464,7 +464,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         grandchildren = []
         for i in range(2):
-            wr = self.create_work_request(
+            wr = self.playground.create_work_request(
                 parent=child,
                 workflow_data_json={
                     "display_name": f"Lintian {i + 1}",
@@ -554,7 +554,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         grandchildren = []
         for i in range(2):
-            wr = self.create_work_request(
+            wr = self.playground.create_work_request(
                 parent=child,
                 workflow_data_json={
                     "display_name": f"Lintian {i + 1}",
@@ -670,7 +670,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def test_external_debsign_requires_signature(self) -> None:
         """A blocked `ExternalDebsign` work request shows a prompt."""
         user = self.get_test_user()
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             created_by=user,
@@ -698,7 +698,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_wrong_user(self) -> None:
         """A blocked `ExternalDebsign` only shows a prompt to its creator."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.BLOCKED,
@@ -743,12 +743,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_all_authenticated_request(self):
         """Two work requests: all information appear in the response."""
-        public_work_request = self.create_work_request(
+        public_work_request = self.playground.create_work_request(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
             workspace=self.public_workspace,
         )
-        private_work_request = self.create_work_request(
+        private_work_request = self.playground.create_work_request(
             task_name="noop", workspace=self.private_workspace
         )
 
@@ -781,12 +781,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_public_not_authenticated(self):
         """One work request: public one only."""
-        public_work_request = self.create_work_request(
+        public_work_request = self.playground.create_work_request(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
             workspace=self.public_workspace,
         )
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="noop", workspace=self.private_workspace
         )
 
@@ -801,7 +801,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_filter_by_bad_workspace(self):
         """Work request is created and filtered with an invalid name."""
-        self.create_work_request(task_name="noop")
+        self.playground.create_work_request(task_name="noop")
 
         response = self.client.get(
             reverse("work-requests:list") + "?workspace=does-not-exist"
@@ -810,7 +810,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_filter_by_good_workspace(self):
         """Work request is created and filtered with a valid name."""
-        self.create_work_request(task_name="noop")
+        self.playground.create_work_request(task_name="noop")
 
         response = self.client.get(
             reverse("work-requests:list") + "?workspace=Public"
@@ -844,7 +844,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_pagination(self):
         """Pagination is set up and rendered by the template."""
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="noop", workspace=self.public_workspace
         )
 
@@ -1235,7 +1235,7 @@ class WorkRequestRetryViewTests(TestCase):
         super().setUpTestData()
         cls.user = cls.get_test_user()
         cls.workspace = Workspace.objects.earliest("id")
-        cls.work_request = cls.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             workspace=cls.workspace,
             task_name="noop",
             task_data={},

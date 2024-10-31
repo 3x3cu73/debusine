@@ -53,7 +53,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             workspace=self.workspace,
         )
 
-        self.work_request: WorkRequest = self.create_work_request(
+        self.work_request: WorkRequest = self.playground.create_work_request(
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "input": {

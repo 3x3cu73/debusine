@@ -22,7 +22,7 @@ class RunWorkflowTaskTests(TestCase):
 
     def test_no_work_request(self) -> None:
         """The Celery task fails if the work request does not exist."""
-        work_request_id = self.create_work_request().id + 1
+        work_request_id = self.playground.create_work_request().id + 1
 
         with self.assertLogsContains(
             f"Work request {work_request_id} does not exist",

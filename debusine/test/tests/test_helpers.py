@@ -24,14 +24,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
-from debusine.db.models import (
-    ArtifactRelation,
-    FileStore,
-    Token,
-    User,
-    WorkRequest,
-    default_workspace,
-)
+from debusine.db.models import ArtifactRelation, FileStore, Token, User
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 from debusine.test.django import ChannelsHelpersMixin
@@ -493,30 +486,6 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                     self.assertResponseProblem(
                         response, title, detail_pattern=detail_pattern
                     )
-
-    def test_create_work_request(self) -> None:
-        """Test create_work_request return a saved work request."""
-        work_request = self.create_work_request()
-        work_request.refresh_from_db()
-        self.assertIsInstance(work_request, WorkRequest)
-        self.assertEqual(work_request.workspace, default_workspace())
-
-    def test_create_work_request_use_created_by_user(self) -> None:
-        """Test create_work_request use created_by Token."""
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-        work_request = self.create_work_request(created_by=user)
-        work_request.refresh_from_db()
-        self.assertEqual(work_request.created_by, user)
-
-    def test_create_work_request_expired(self) -> None:
-        """Test create_work_request expired=True."""
-        work_request = self.create_work_request(expired=True)
-
-        self.assertIsNotNone(work_request.expire_at)
-        assert work_request.expire_at is not None
-        self.assertLess(work_request.expire_at, timezone.now())
 
     def test_create_token_enabled(self) -> None:
         """Test create token enabled."""

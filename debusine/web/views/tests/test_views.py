@@ -158,10 +158,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(user)
 
-        work_request1 = self.create_work_request(
+        work_request1 = self.playground.create_work_request(
             task_name="noop", created_by=user, id=11
         )
-        work_request2 = self.create_work_request(
+        work_request2 = self.playground.create_work_request(
             task_name="noop", created_by=user, id=12
         )
 

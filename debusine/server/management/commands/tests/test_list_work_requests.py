@@ -25,7 +25,9 @@ class ListWorkRequestsCommandTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Create a Work Request and a Worker."""
-        self.work_request = self.create_work_request(task_name="sbuild")
+        self.work_request = self.playground.create_work_request(
+            task_name="sbuild"
+        )
 
     def test_list_work_requests_not_assigned(self):
         """Test a non-assigned work request output."""

@@ -145,7 +145,7 @@ class TaskDatabaseTests(TestCase):
     def test_lookup_single_artifact(self) -> None:
         """Look up a single artifact."""
         workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop", workspace=workspace
         )
         collection = self.playground.create_collection(
@@ -181,7 +181,7 @@ class TaskDatabaseTests(TestCase):
     def test_lookup_multiple_artifacts(self) -> None:
         """Look up multiple artifacts."""
         workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop", workspace=workspace
         )
         collection = self.playground.create_collection(
@@ -224,7 +224,7 @@ class TaskDatabaseTests(TestCase):
     def test_lookup_single_collection(self) -> None:
         """Look up a single collection."""
         workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop", workspace=workspace
         )
         collection = self.playground.create_collection(
@@ -362,7 +362,7 @@ class SchedulerTests(HelperMixin, TestCase):
     ) -> WorkRequest:
         """Create a Wait/Delay task in a workflow."""
         user = self.playground.get_default_user()
-        parent = self.create_work_request(
+        parent = self.playground.create_work_request(
             mark_running=True,
             created_by=user,
             task_type=TaskTypes.WORKFLOW,
@@ -427,7 +427,7 @@ class SchedulerTests(HelperMixin, TestCase):
                 raise NotImplementedError()
 
         user = self.playground.get_default_user()
-        parent = self.create_work_request(
+        parent = self.playground.create_work_request(
             mark_running=True,
             created_by=user,
             task_type=TaskTypes.WORKFLOW,
@@ -580,7 +580,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         )
         # Lintian tasks don't care what architecture they run on, so they
         # defer to the worker's host architecture.
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="lintian",
             task_data={
                 "input": {"source_artifact": 1},
