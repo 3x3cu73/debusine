@@ -35,7 +35,7 @@ class CreateScopeCommandTests(TestCase):
         scope = Scope.objects.get(name=name)
         if group_name is not None:
             admin_group = Group.objects.get(scope=scope, name=group_name)
-            self.assertQuerysetEqual(admin_group.users.all(), users)
+            self.assertQuerySetEqual(admin_group.users.all(), users)
             role = ScopeRole.objects.get(resource=scope, group=admin_group)
             self.assertEqual(role.role, ScopeRole.Roles.OWNER)
 

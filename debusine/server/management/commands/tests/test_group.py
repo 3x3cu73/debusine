@@ -39,7 +39,7 @@ class GroupCommandTests(TestCase):
         if users is None:
             users = []
         group = Group.objects.get(scope=scope, name=name)
-        self.assertQuerysetEqual(group.users.all(), users, ordered=False)
+        self.assertQuerySetEqual(group.users.all(), users, ordered=False)
         return group
 
     def test_invalid_action(self) -> None:
@@ -159,7 +159,7 @@ class GroupCommandTests(TestCase):
             "* name: 'group/name' is not a valid group name\n",
         )
         self.assertEqual(exit_code, 3)
-        self.assertQuerysetEqual(Group.objects.filter(name="group/name"), [])
+        self.assertQuerySetEqual(Group.objects.filter(name="group/name"), [])
 
     def test_rename(self) -> None:
         """Test a successful rename."""
@@ -250,7 +250,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(Group.objects.filter(scope=self.scope), [])
+        self.assertQuerySetEqual(Group.objects.filter(scope=self.scope), [])
 
     def test_delete_missing(self) -> None:
         """Test idempotence in deleting a missing group."""
@@ -264,7 +264,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Group.objects.filter(scope=self.scope), [self.group]
         )
 
@@ -281,7 +281,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.group.users.all(), [user1, user2], ordered=False
         )
 
@@ -296,7 +296,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(self.group.users.all(), [])
+        self.assertQuerySetEqual(self.group.users.all(), [])
 
     def test_members_add(self) -> None:
         """Test members --add."""
@@ -314,7 +314,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.group.users.all(),
             [self.playground.get_default_user(), user1],
             ordered=False,
@@ -337,7 +337,7 @@ class GroupCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.group.users.all(),
             [user1],
         )
