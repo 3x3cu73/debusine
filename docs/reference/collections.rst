@@ -150,10 +150,9 @@ collections implicitly rather than having task data items for them.  The
 existing inheritance logic falls back to parent workspaces if a singleton
 collection does not exist in a given workspace.
 
-A data migration creates singleton collections for the default ``System``
-workspace.  When creating a new workspace, all available singleton
-collections are created for it by default, but there may be options to
-suppress this.
+The default ``System`` workspace has singleton collections.  Any new
+workspace has them by default too, but there are options to disable their
+creation.
 
 The following collection categories are singletons:
 
