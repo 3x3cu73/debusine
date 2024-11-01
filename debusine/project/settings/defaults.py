@@ -177,14 +177,14 @@ MIDDLEWARE: list[str] = [
     'debusine.server.middlewares.context.ContextMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'debusine.server.scopes.ScopeMiddleware',
+    'debusine.server.middlewares.scopes.ScopeMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
     'debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware',  # noqa: E501
-    'debusine.server.scopes.AuthorizationMiddleware',
+    'debusine.server.middlewares.scopes.AuthorizationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',
