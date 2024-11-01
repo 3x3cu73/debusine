@@ -125,6 +125,16 @@ class Context:
         """Get the current scope."""
         return self._scope.get()
 
+    def require_scope(self) -> "Scope":
+        """
+        Get the current scope.
+
+        :raises ContextConsistencyError: if the scope is not set
+        """
+        if (scope := self.scope) is None:
+            raise ContextConsistencyError("scope is not set in context")
+        return scope
+
     def set_scope(self, new_scope: "Scope") -> None:
         """
         Set the current scope.
@@ -150,6 +160,16 @@ class Context:
         """
         return self._user.get()
 
+    def require_user(self) -> Union["User", "AnonymousUser"]:
+        """
+        Get the current user.
+
+        :raises ContextConsistencyError: if the user is not set
+        """
+        if (user := self.user) is None:
+            raise ContextConsistencyError("user is not set in context")
+        return user
+
     def set_user(self, new_user: Union["User", "AnonymousUser"]) -> None:
         """
         Set the current user.
@@ -173,6 +193,16 @@ class Context:
     def workspace(self) -> Optional["Workspace"]:
         """Get the current workspace."""
         return self._workspace.get()
+
+    def require_workspace(self) -> "Workspace":
+        """
+        Get the current workspace.
+
+        :raises ContextConsistencyError: if the workspace is not set
+        """
+        if (workspace := self.workspace) is None:
+            raise ContextConsistencyError("workspace is not set in context")
+        return workspace
 
     @property
     def scope_roles(self) -> frozenset["ScopeRoles"]:

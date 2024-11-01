@@ -51,14 +51,29 @@ class TestAppContext(TestCase):
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"scope is not set in context"
+        ):
+            context.require_scope()
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"user is not set in context"
+        ):
+            context.require_user()
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"workspace is not set in context"
+        ):
+            context.require_workspace()
 
     def assert_context_all_set(self) -> None:
         """Check that the context has been set to default test values."""
         self.assertEqual(context.user, self.user)
+        self.assertEqual(context.require_user(), self.user)
         self.assertEqual(context.scope, self.scope)
+        self.assertEqual(context.require_scope(), self.scope)
         self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.workspace, self.workspace)
         self.assertIsNotNone(context._workspace_roles.get())
+        self.assertEqual(context.require_workspace(), self.workspace)
         self.assertTrue(context.permission_checks_disabled)
 
     def run_in_task(
