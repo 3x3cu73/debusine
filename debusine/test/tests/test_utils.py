@@ -9,12 +9,16 @@
 
 """Tests for the test utility functions."""
 
+import contextlib
+import io
 from datetime import datetime, timedelta, timezone
 from unittest import TestCase
 
+from debusine.db.models import Scope
 from debusine.test import utils
 from debusine.test.utils import (
     date_time_to_isoformat_rest_framework,
+    print_sql_and_stack,
     tomorrow,
     yesterday,
 )
@@ -87,3 +91,19 @@ class UtilsTest(TestCase):
             date_time_to_isoformat_rest_framework(value),
             "2023-04-21T13:14:43.999949+01:00",
         )
+
+    def test_print_sql_and_stack(self) -> None:
+        """Test print_sql_and_stack."""
+        # Nothing is printed if no queries are made
+        with contextlib.redirect_stderr(io.StringIO()) as output:
+            with print_sql_and_stack():
+                pass
+        self.assertEqual(output.getvalue(), "")
+
+        # Output happens with queries
+        with contextlib.redirect_stderr(io.StringIO()) as output:
+            with print_sql_and_stack():
+                list(Scope.objects.all())
+        self.assertEqual(output.getvalue()[:4], "#1: ")
+        self.assertIn("test_print_sql_and_stack", output.getvalue())
+        self.assertIn("SELECT", output.getvalue())
