@@ -16,3 +16,4 @@ Development blueprints
     scoped-urls
     debian-pipeline
     monitor-workflows
+    copy-artifacts

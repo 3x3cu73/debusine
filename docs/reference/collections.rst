@@ -610,7 +610,12 @@ computed from the supplied variables.
 
 * Lookup names: none (since this collection is for retention and browsing,
   we expect that it will normally be queried using the
-  :ref:`lookup-multiple` syntax instead, which doesn't require lookup names,
-  or by a UI in front of that)
+  :ref:`lookup-multiple` syntax instead, or by a UI in front of that)
+
+* Multiple lookup filters:
+
+  * ``same_work_request``: given a :ref:`lookup-multiple`, return conditions
+    matching build logs that were created by the same work request as any of
+    the resulting artifacts
 
 * Constraints: none

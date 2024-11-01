@@ -129,6 +129,15 @@ Other collection-specific characteristics:
     recently added entry where ``result`` is ``failure`` or ``error`` for
     the specific combination of task/subject/context.
 
+* Multiple lookup filters:
+
+  * ``same_work_request``: given a :ref:`lookup-multiple`, return conditions
+    matching task runs for the same work request as any of the resulting
+    artifacts
+  * ``same_workflow``: given a :ref:`lookup-multiple`, return conditions
+    matching task runs for work requests from the same workflow as any of
+    the resulting artifacts
+
 * Constraints:
 
   * None.
