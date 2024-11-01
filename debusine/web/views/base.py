@@ -112,8 +112,8 @@ class WorkspaceView(BaseUIView, View):
         """Set the current workspace."""
         super().setup(request, *args, **kwargs)
         try:
-            workspace = Workspace.objects.get(
-                name=self.kwargs["wname"], scope=context.scope
+            workspace = Workspace.objects.get_for_context(
+                name=self.kwargs["wname"]
             )
         except Workspace.DoesNotExist:
             raise Http404(

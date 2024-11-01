@@ -45,9 +45,100 @@ from debusine.test.django import (
 class WorkspaceManagerTests(TestCase):
     """Tests for the WorkspaceManager class."""
 
+    user: ClassVar[User]
+    scope: ClassVar[Scope]
+    scope1: ClassVar[Scope]
+    public: ClassVar[Workspace]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.scope = cls.playground.default_scope
+        cls.user = cls.playground.get_default_user()
+        cls.public = default_workspace()
+        cls.scope1 = cls.playground.get_or_create_scope("Scope1")
+
+    def setUp(self) -> None:
+        """Set scope and user in context."""
+        super().setUp()
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
         self.assertIs(Workspace.objects.get_roles_model(), WorkspaceRole)
+
+    def test_get_for_context_missing_scope(self) -> None:
+        """Test get_for_context without scope in context."""
+        context.reset()
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"scope is not set in context"
+        ):
+            Workspace.objects.get_for_context(self.public.name)
+
+    def test_get_for_context_missing_user(self) -> None:
+        """Test get_for_context without user in context."""
+        context.reset()
+        context.set_scope(self.scope)
+        with self.assertRaisesRegex(
+            ContextConsistencyError, r"user is not set in context"
+        ):
+            Workspace.objects.get_for_context(self.public.name)
+
+    def test_get_for_context_notfound(self) -> None:
+        """Test get_for_context using a wrong name."""
+        with self.assertRaises(Workspace.DoesNotExist):
+            Workspace.objects.get_for_context("does-not-exist")
+
+    def test_get_for_context_wrong_scope(self) -> None:
+        """Test get_for_context with a name in the wrong scope."""
+        context.reset()
+        context.set_scope(self.scope1)
+        context.set_user(self.user)
+        with self.assertRaises(Workspace.DoesNotExist):
+            Workspace.objects.get_for_context(self.public.name)
+
+    def test_get_for_context_anonymous_user(self) -> None:
+        """Test get_for_context with an anonymous user."""
+        context.reset()
+        context.set_scope(self.scope)
+        context.set_user(AnonymousUser())
+        workspace = Workspace.objects.get_for_context(self.public.name)
+        # Scope is prefetched
+        with self.assertNumQueries(0):
+            workspace.scope
+        # Roles are empty
+        self.assertFalse(hasattr(workspace, "user_roles"))
+
+    def test_get_for_context_fetch_roles(self) -> None:
+        """Ensure get_for_context fetches user roles."""
+        # No roles
+        workspace = Workspace.objects.get_for_context(self.public.name)
+        self.assertEqual(getattr(workspace, "user_roles"), [])
+
+        # Scope is prefetched
+        with self.assertNumQueries(0):
+            workspace.scope
+
+        # Roles via one group
+        self.playground.create_group_role(
+            self.public, Workspace.Roles.OWNER, self.user
+        )
+        workspace = Workspace.objects.get_for_context(self.public.name)
+        self.assertEqual(
+            getattr(workspace, "user_roles"), [Workspace.Roles.OWNER]
+        )
+
+        # Roles via multiple groups
+        self.playground.create_group_role(
+            self.public, Workspace.Roles.OWNER, self.user, name="more owners"
+        )
+        workspace = Workspace.objects.get_for_context(self.public.name)
+        self.assertEqual(
+            getattr(workspace, "user_roles"), [Workspace.Roles.OWNER]
+        )
 
 
 class WorkspaceTests(TestCase):
@@ -625,6 +716,26 @@ class WorkspaceTests(TestCase):
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
+
+    def test_set_current(self) -> None:
+        """Test set_current."""
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        # One query to fetch the list of workspace roles
+        with self.assertNumQueries(1):
+            self.a.set_current()
+        self.assertEqual(context.workspace_roles, frozenset())
+
+    def test_set_current_cached_roles(self) -> None:
+        """Test set_current with user roles cached in Workspace."""
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        setattr(self.a, "user_roles", [Workspace.Roles.OWNER])
+        with self.assertNumQueries(0):
+            self.a.set_current()
+        self.assertEqual(
+            context.workspace_roles, frozenset((Workspace.Roles.OWNER,))
+        )
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate on public workspaces."""

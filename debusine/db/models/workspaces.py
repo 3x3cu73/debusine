@@ -16,6 +16,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
@@ -99,7 +100,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             # Delegate to scope ownership
             owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
             constraints |= Q(scope__in=owned_scopes)
-            # Add owned workspaces
+            # Add owned workspacesdjango.contrib.postgres.aggregates
             constraints |= ROLES(user, Workspace.Roles.OWNER)
         return self.filter(constraints)
 
@@ -114,6 +115,27 @@ class WorkspaceManager(models.Manager["Workspace"]):
     def get_queryset(self) -> WorkspaceQuerySet[Any]:
         """Use the custom QuerySet."""
         return WorkspaceQuerySet(self.model, using=self._db)
+
+    def get_for_context(self, name: str) -> "Workspace":
+        """
+        Query a workspace for setting into the current context.
+
+        This defaults to context.scope as the scope, and prefetches roles for
+        the current user
+        """
+        # Note: user permissions are checked by Workspace.set_current
+        scope = context.require_scope()
+        user = context.require_user()
+        queryset = self.get_queryset().select_related("scope")
+        if user.is_authenticated:
+            queryset = queryset.annotate(
+                user_roles=ArrayAgg(
+                    "roles__role",
+                    filter=Q(roles__group__users=user),
+                    distinct=True,
+                )
+            )
+        return queryset.get(scope=scope, name=name)
 
 
 DEFAULT_WORKSPACE_NAME = "System"
@@ -223,6 +245,9 @@ class Workspace(models.Model):
         workspace_roles: frozenset[Workspace.Roles]
         if not user.is_authenticated and context.worker_token:
             workspace_roles = frozenset()
+        elif (user_roles := getattr(self, "user_roles", None)) is not None:
+            # Use cached version if available
+            workspace_roles = frozenset(user_roles)
         else:
             workspace_roles = frozenset(self.get_roles(user))
 
