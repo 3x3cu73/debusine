@@ -9,6 +9,7 @@
 
 """Data models for db workspaces."""
 
+import re
 from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
@@ -16,6 +17,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
 
@@ -40,6 +42,27 @@ else:
     TypedModelMeta = object
 
 A = TypeVar("A")
+
+#: Workspace names reserved for use in toplevel URL path components
+RESERVED_WORKSPACE_NAMES = frozenset(("artifact",))
+
+#: Regexp matching the structure of workspace names
+workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_workspace_name(value: str) -> bool:
+    """Check if value is a valid scope name."""
+    if value in RESERVED_WORKSPACE_NAMES:
+        return False
+    return bool(workspace_name_regex.match(value))
+
+
+def validate_workspace_name(value: str) -> None:
+    """Validate workspace names."""
+    if not is_valid_workspace_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid workspace name", params={"value": value}
+        )
 
 
 class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
@@ -106,7 +129,9 @@ class Workspace(models.Model):
 
     objects = WorkspaceManager.from_queryset(WorkspaceQuerySet)()
 
-    name = models.CharField(max_length=255)
+    name = models.CharField(
+        max_length=255, validators=[validate_workspace_name]
+    )
     default_file_store = models.ForeignKey(
         FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
     )

@@ -13,6 +13,7 @@ from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
@@ -29,7 +30,11 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import User
 from debusine.db.models.permissions import PermissionUser
-from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
+from debusine.db.models.workspaces import (
+    WorkspaceChain,
+    WorkspaceRole,
+    is_valid_workspace_name,
+)
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -127,6 +132,51 @@ class WorkspaceTests(TestCase):
             self._get_collection(
                 workspace, name=name, category=category, user=user
             )
+
+    def test_is_valid_workspace_name(self) -> None:
+        """Test is_valid_workspace_name."""
+        valid_names = (
+            "debian",
+            "debusine",
+            "System",
+            "c++",
+            "foo_bar",
+            "foo.bar",
+            "foo+bar",
+            "tail_",
+            "c--",
+        )
+        invalid_names = (
+            "artifact",
+            "+tag",
+            "-tag",
+            ".profile",
+            "_reserved",
+            "foo:bar",
+        )
+
+        for name in valid_names:
+            with self.subTest(name=name):
+                self.assertTrue(is_valid_workspace_name(name))
+
+        for name in invalid_names:
+            with self.subTest(name=name):
+                self.assertFalse(is_valid_workspace_name(name))
+
+    def test_workspace_name_validation(self) -> None:
+        """Test validation for workspace names."""
+        kwargs = {
+            "scope": self.scope,
+            "default_file_store": self.playground.get_default_file_store(),
+        }
+        Workspace(name="foo", **kwargs).full_clean()
+        Workspace(name="foo_", **kwargs).full_clean()
+        with self.assertRaises(ValidationError) as exc:
+            Workspace(name="_foo", **kwargs).full_clean()
+        self.assertEqual(
+            exc.exception.message_dict,
+            {'name': ["'_foo' is not a valid workspace name"]},
+        )
 
     @context.disable_permission_checks()
     def test_default_values_fields(self) -> None:
