@@ -11,6 +11,8 @@
 
 import contextlib
 import copy
+import sys
+import traceback
 from collections.abc import Generator, Iterator
 from datetime import datetime, timedelta, timezone
 from itertools import count
@@ -166,3 +168,27 @@ def preserve_task_registry() -> Generator[None, None, None]:
         yield
     finally:
         BaseTask._sub_tasks = orig
+
+
+@contextlib.contextmanager
+def print_sql_and_stack() -> Generator[None, None, None]:
+    """Print each SQL query executed, with python stack trace."""
+    from django.db import connection
+
+    class Printer:
+        """Print numbered SQL queries and stack traces."""
+
+        def __init__(self):
+            """Set the initial counter."""
+            self.index = 0
+
+        def __call__(self, execute, sql, params, many, context):
+            """Interface with the django query executor to print traces."""
+            self.index += 1
+            print(f"#{self.index}:", "-" * 10, "8<", "-" * 10, file=sys.stderr)
+            traceback.print_stack(file=sys.stderr)
+            print("  SQL Query:", sql, file=sys.stderr)
+            return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(Printer()):
+        yield
