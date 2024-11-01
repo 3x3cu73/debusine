@@ -11,13 +11,15 @@
 import json
 import uuid
 from pathlib import Path
+from typing import ClassVar
 
 from django.template.loader import get_template
 from django.test import TestCase
 from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
-from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.context import context
+from debusine.db.models import Artifact, FileInArtifact, WorkRequest, Workspace
 from debusine.tasks.models import (
     LintianDynamicData,
     LookupMultiple,
@@ -30,30 +32,43 @@ from debusine.web.views.lintian import LintianView
 class LintianViewTests(TestHelpersMixin, TestCase):
     """Tests for LintianView."""
 
-    def setUp(self) -> None:
-        """Set up common objects."""
-        self.fail_on_severity = "warning"
-        self.workspace = self.playground.create_workspace(
+    fail_on_severity: ClassVar[str]
+    package_name: ClassVar[str]
+    workspace: ClassVar[Workspace]
+    binary_artifact: ClassVar[Artifact]
+    source_artifact: ClassVar[Artifact]
+    work_request: ClassVar[WorkRequest]
+    package_source_file: ClassVar[str]
+    package_binary_file_1: ClassVar[str]
+    package_binary_file_2: ClassVar[str]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.fail_on_severity = "warning"
+        cls.workspace = cls.playground.create_workspace(
             name="Public", public=True
         )
 
-        source_artifact, _ = self.create_artifact(
+        source_artifact, _ = cls.create_artifact(
             paths=["hello.dsc"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        binary_artifact_1, _ = self.create_artifact(
+        binary_artifact_1, _ = cls.create_artifact(
             paths=["hello-1.deb"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        binary_artifact_2, _ = self.create_artifact(
+        binary_artifact_2, _ = cls.create_artifact(
             paths=["hello-2.deb"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
 
-        self.work_request: WorkRequest = self.playground.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "input": {
@@ -63,51 +78,51 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                         binary_artifact_2.id,
                     ],
                 },
-                "fail_on_severity": self.fail_on_severity,
+                "fail_on_severity": cls.fail_on_severity,
             },
             task_name="lintian",
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.package_name = "hello"
+        cls.package_name = "hello"
 
-        self.package_source_file = "hello_2.10-3.dsc"
-        self.package_binary_file_1 = "hello_2.10-3.deb"
-        self.package_binary_file_2 = "libhello_2.10-3.deb"
+        cls.package_source_file = "hello_2.10-3.dsc"
+        cls.package_binary_file_1 = "hello_2.10-3.deb"
+        cls.package_binary_file_2 = "libhello_2.10-3.deb"
         summary_binary_package = {
             "summary": {
                 "package_filename": {
-                    "hello": self.package_binary_file_1,
-                    "libhello": self.package_binary_file_2,
+                    "hello": cls.package_binary_file_1,
+                    "libhello": cls.package_binary_file_2,
                 }
             }
         }
-        self.binary_artifact, _ = self.create_artifact(
+        cls.binary_artifact, _ = cls.create_artifact(
             paths=["summary.json", "lintian.txt"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.binary_artifact.category = LintianArtifact._category
-        self.binary_artifact.data = summary_binary_package
-        self.binary_artifact.created_by_work_request = self.work_request
-        self.binary_artifact.save()
+        cls.binary_artifact.category = LintianArtifact._category
+        cls.binary_artifact.data = summary_binary_package
+        cls.binary_artifact.created_by_work_request = cls.work_request
+        cls.binary_artifact.save()
 
         summary_source_package = {
-            "summary": {"package_filename": {"hello": self.package_source_file}}
+            "summary": {"package_filename": {"hello": cls.package_source_file}}
         }
-        self.source_artifact, _ = self.create_artifact(
+        cls.source_artifact, _ = cls.create_artifact(
             paths=["lintian.txt"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.source_artifact.category = LintianArtifact._category
-        self.source_artifact.data = summary_source_package
-        self.source_artifact.created_by_work_request = self.work_request
-        self.source_artifact.save()
+        cls.source_artifact.category = LintianArtifact._category
+        cls.source_artifact.data = summary_source_package
+        cls.source_artifact.created_by_work_request = cls.work_request
+        cls.source_artifact.save()
 
-        build_log_artifact, _ = self.create_artifact(
+        build_log_artifact, _ = cls.create_artifact(
             paths=["some-file.log"],
             create_files=True,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
         build_log_artifact.category = PackageBuildLog._category
         build_log_artifact.save()

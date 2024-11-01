@@ -22,6 +22,7 @@ from channels.testing import WebsocketCommunicator
 from django.utils import timezone
 from rest_framework.fields import DateTimeField
 
+from debusine.db.context import context
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     Token,
@@ -251,9 +252,10 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(self.playground.create_work_request)(
-            status=WorkRequest.Statuses.PENDING, worker=worker
-        )
+        with context.disable_permission_checks():
+            await database_sync_to_async(self.playground.create_work_request)(
+                status=WorkRequest.Statuses.PENDING, worker=worker
+            )
 
         await self.assert_messages_send_on_connect(
             worker.token.key,
@@ -267,9 +269,10 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
-        await database_sync_to_async(self.playground.create_work_request)(
-            status=WorkRequest.Statuses.RUNNING, worker=worker
-        )
+        with context.disable_permission_checks():
+            await database_sync_to_async(self.playground.create_work_request)(
+                status=WorkRequest.Statuses.RUNNING, worker=worker
+            )
 
         await self.assert_messages_send_on_connect(
             worker.token.key,
@@ -327,9 +330,10 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         """Worker disconnect does not interrupt the associated WorkRequest."""
         communicator, worker = await self.connect_to_new_worker()
 
-        work_request: WorkRequest = await database_sync_to_async(
-            self.playground.create_work_request
-        )(task_name="sbuild")
+        with context.disable_permission_checks():
+            work_request: WorkRequest = await database_sync_to_async(
+                self.playground.create_work_request
+            )(task_name="sbuild")
 
         await database_sync_to_async(work_request.assign_worker)(worker)
         await database_sync_to_async(work_request.mark_running)()
@@ -460,7 +464,8 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             )
             work_request.assign_worker(worker)
 
-        await database_sync_to_async(assign_work_request)(worker)
+        with context.disable_permission_checks():
+            await database_sync_to_async(assign_work_request)(worker)
 
         self.assertEqual(
             await communicator.receive_json_from(),
@@ -642,14 +647,15 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         now = timezone.now()
 
-        work_request_notified = await database_sync_to_async(
-            self.playground.create_work_request
-        )(
-            task_name="sbuild",
-            assign_new_worker=True,
-            mark_running=True,
-            result=result,
-        )
+        with context.disable_permission_checks():
+            work_request_notified = await database_sync_to_async(
+                self.playground.create_work_request
+            )(
+                task_name="sbuild",
+                assign_new_worker=True,
+                mark_running=True,
+                result=result,
+            )
 
         work_request_notified.completed_at = now - timedelta(minutes=1)
         await work_request_notified.asave()
@@ -698,13 +704,14 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         now = timezone.now()
 
-        await database_sync_to_async(self.playground.create_work_request)(
-            task_name="sbuild",
-            assign_new_worker=True,
-            mark_running=True,
-            result=result,
-            completed_at=now,
-        )
+        with context.disable_permission_checks():
+            await database_sync_to_async(self.playground.create_work_request)(
+                task_name="sbuild",
+                assign_new_worker=True,
+                mark_running=True,
+                result=result,
+                completed_at=now,
+            )
 
         communicator = await self.connect(
             token_key=self.token.key, query_params={"completed_at_since": now}
@@ -730,14 +737,15 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         now = timezone.now()
 
-        work_request_last_created_1 = await database_sync_to_async(
-            self.playground.create_work_request
-        )(
-            task_name="sbuild",
-            assign_new_worker=True,
-            mark_running=True,
-            result=result,
-        )
+        with context.disable_permission_checks():
+            work_request_last_created_1 = await database_sync_to_async(
+                self.playground.create_work_request
+            )(
+                task_name="sbuild",
+                assign_new_worker=True,
+                mark_running=True,
+                result=result,
+            )
 
         work_request_last_created_1.completed_at = now
         await work_request_last_created_1.asave()
@@ -812,10 +820,11 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
     async def test_work_request_completed_selected_workspace(self):
         """Notification is received: from a monitored workspace."""
-        workspace_name = "lts"
-        workspace = await database_sync_to_async(
-            self.playground.create_workspace
-        )(name=workspace_name)
+        with context.disable_permission_checks():
+            workspace_name = "lts"
+            workspace = await database_sync_to_async(
+                self.playground.create_workspace
+            )(name=workspace_name)
 
         workspace_names = f"{workspace_name},{workspace_name}"
         communicator = await self.connect(
@@ -848,13 +857,14 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
     async def test_work_request_completed_workspace_not_monitored(self):
         """Notification not received: from a non-monitored workspace."""
         # Need to exist when connecting
-        await database_sync_to_async(self.playground.create_workspace)(
-            name=DEFAULT_WORKSPACE_NAME
-        )
+        with context.disable_permission_checks():
+            await database_sync_to_async(self.playground.create_workspace)(
+                name=DEFAULT_WORKSPACE_NAME
+            )
 
-        workspace = await database_sync_to_async(
-            self.playground.create_workspace
-        )(name="lts")
+            workspace = await database_sync_to_async(
+                self.playground.create_workspace
+            )(name="lts")
 
         communicator = await self.connect(
             token_key=self.token.key,
@@ -884,9 +894,10 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         result = WorkRequest.Results.SUCCESS
 
-        workspace = await database_sync_to_async(
-            self.playground.create_workspace
-        )()
+        with context.disable_permission_checks():
+            workspace = await database_sync_to_async(
+                self.playground.create_workspace
+            )()
 
         work_request = await self.create_sbuild_work_request(workspace)
 

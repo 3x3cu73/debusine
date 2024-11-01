@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest, Workspace
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
@@ -541,7 +542,10 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
 
     def test_template_output(self) -> None:
         """Generic output of the template."""
-        workspace = self.playground.create_workspace(name="Public", public=True)
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(
+                name="Public", public=True
+            )
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category=ArtifactCategory.SYSTEM_TARBALL,

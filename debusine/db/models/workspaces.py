@@ -14,6 +14,7 @@ from datetime import timedelta
 from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Q, QuerySet, UniqueConstraint
 
@@ -28,6 +29,7 @@ from debusine.db.models.permissions import (
     permission_filter,
 )
 from debusine.db.models.scopes import Scope
+from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -132,6 +134,23 @@ class Workspace(models.Model):
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        from debusine.db.context import context
+
+        if self._state.adding:
+            # Create
+            if not self.scope.can_create_workspace(context.user):
+                raise PermissionDenied(
+                    f"{context.user} cannot create workspaces in {self.scope}"
+                )
+        else:
+            # Update
+            ...  # TODO: check for update permissions
+
+        return super().save(**kwargs)
 
     def set_current(self) -> None:
         """

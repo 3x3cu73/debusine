@@ -35,6 +35,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -504,11 +505,17 @@ class ArtifactTests(TestCase):
 
     playground_memory_file_store = False
 
-    def setUp(self):
-        """Set up common objects."""
-        self.default_workspace_name = "test"
-        self.workspace = self.playground.create_workspace(
-            name=self.default_workspace_name
+    default_workspace_name: ClassVar[str]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.default_workspace_name = "test"
+        cls.workspace = cls.playground.create_workspace(
+            name=cls.default_workspace_name
         )
 
     @classmethod
@@ -693,6 +700,7 @@ class ArtifactTests(TestCase):
         file_backend = FileStore.default().get_backend_object()
 
         # Assert that files have the correct size and hash_digest
+        assert isinstance(artifact_serialized["files"], dict)
         for path, file_data in artifact_serialized["files"].items():
             file_in_artifact = FileInArtifact.objects.get(
                 artifact=artifact, path=path
@@ -932,7 +940,8 @@ class ArtifactTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_do_not_reuse_invisible_files(self):
         """Files not in this workspace must be reuploaded."""
-        other_workspace = self.playground.create_workspace(name="other")
+        with context.disable_permission_checks():
+            other_workspace = self.playground.create_workspace(name="other")
         other_artifact, other_files_contents = self.create_artifact(
             paths=["foo"], workspace=other_workspace, create_files=True
         )
@@ -2309,18 +2318,25 @@ class ArtifactRelationsViewTests(TestCase):
 class LookupSingleViewTests(TestCase):
     """Tests for LookupSingleView."""
 
-    def setUp(self):
-        """Set up common objects."""
-        self.workspace = self.playground.create_workspace(
+    workspace: ClassVar[Workspace]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(
             name="public", public=True
         )
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+        cls.worker = Worker.objects.create_with_fqdn(
+            "worker-test", cls.create_token_enabled()
         )
-        self.work_request = self.playground.create_work_request(
-            worker=self.worker,
+        cls.work_request = cls.playground.create_work_request(
+            worker=cls.worker,
             task_name="noop",
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
 
     def test_unauthenticated(self):
@@ -2405,6 +2421,7 @@ class LookupSingleViewTests(TestCase):
             "expect_type": expect_type,
             "default_category": default_category,
         }
+        assert self.worker.token is not None
         return self.client.post(
             reverse("api:lookup-single"),
             data=data,
@@ -2479,7 +2496,8 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
         artifact = self.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
@@ -2552,6 +2570,7 @@ class LookupMultipleViewTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -2793,7 +2812,8 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
         self.playground.create_collection(
             "collection", "test", workspace=workspace
         )
@@ -3038,7 +3058,8 @@ class WorkflowTemplateViewTests(TestCase):
         self.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
-        workspace = self.playground.create_workspace(name="test-workspace")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test-workspace")
         task_data = {"target_distribution": "debian:bookworm"}
 
         response = self.post_workflow_template(
@@ -3280,7 +3301,8 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_different_workspace(self):
         """Create a workflow in a non-default workspace."""
-        workspace = self.playground.create_workspace(name="test-workspace")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test-workspace")
         artifact, _ = self.create_artifact()
         WorkflowTemplate.objects.create(
             name="test",

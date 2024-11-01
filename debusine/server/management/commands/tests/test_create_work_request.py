@@ -14,6 +14,7 @@ import io
 import yaml
 from django.core.management import CommandError
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest, default_workspace, system_user
 from debusine.django.management.tests import call_command
 from debusine.tasks.models import (
@@ -245,7 +246,8 @@ class CreateWorkRequestCommandTests(TestCase):
     def test_different_workspace(self):
         """`create_work_request` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        self.playground.create_workspace(name=workspace_name)
+        with context.disable_permission_checks():
+            self.playground.create_workspace(name=workspace_name)
         stdout, stderr, exit_code = call_command(
             "create_work_request",
             "worker",

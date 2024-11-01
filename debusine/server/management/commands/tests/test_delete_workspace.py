@@ -14,6 +14,7 @@ import io
 from django.core.management import CommandError
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     ArtifactRelation,
     WorkRequest,
@@ -28,6 +29,7 @@ from debusine.test.django import TestCase
 class DeleteWorkspaceCommandTests(TestCase):
     """Tests for the delete_workspace command."""
 
+    @context.disable_permission_checks()
     def create_test_workspace(self):
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")

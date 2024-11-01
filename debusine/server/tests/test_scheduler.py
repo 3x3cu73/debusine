@@ -12,7 +12,7 @@
 import inspect
 import logging
 from datetime import timedelta
-from typing import TYPE_CHECKING, cast
+from typing import ClassVar, TYPE_CHECKING, cast
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -20,11 +20,13 @@ from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Token,
     WorkRequest,
     Worker,
+    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import RunInParallelTransaction
@@ -142,21 +144,32 @@ class HelperMixin:
 class TaskDatabaseTests(TestCase):
     """Test database interaction in worker tasks."""
 
+    workspace: ClassVar[Workspace]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(
+            name="test", public=True
+        )
+        cls.work_request = cls.playground.create_work_request(
+            task_name="noop", workspace=cls.workspace
+        )
+
     def test_lookup_single_artifact(self) -> None:
         """Look up a single artifact."""
-        workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.playground.create_work_request(
-            task_name="noop", workspace=workspace
-        )
         collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
         )
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         collection.manager.add_artifact(artifact, user=self.get_test_user())
-        task_db = TaskDatabase(work_request)
+        task_db = TaskDatabase(self.work_request)
 
         self.assertEqual(
             task_db.lookup_single_artifact(
@@ -180,12 +193,8 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_multiple_artifacts(self) -> None:
         """Look up multiple artifacts."""
-        workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.playground.create_work_request(
-            task_name="noop", workspace=workspace
-        )
         collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
         )
         artifacts: list[Artifact] = []
         for codename in "bookworm", "trixie":
@@ -195,7 +204,7 @@ class TaskDatabaseTests(TestCase):
             )
             collection.manager.add_artifact(artifact, user=self.get_test_user())
             artifacts.append(artifact)
-        task_db = TaskDatabase(work_request)
+        task_db = TaskDatabase(self.work_request)
 
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
@@ -223,14 +232,10 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_single_collection(self) -> None:
         """Look up a single collection."""
-        workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.playground.create_work_request(
-            task_name="noop", workspace=workspace
-        )
         collection = self.playground.create_collection(
-            "debian", CollectionCategory.ENVIRONMENTS, workspace=workspace
+            "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
         )
-        task_db = TaskDatabase(work_request)
+        task_db = TaskDatabase(self.work_request)
 
         self.assertEqual(
             task_db.lookup_single_collection("debian@debian:environments"),
@@ -252,14 +257,10 @@ class TaskDatabaseTests(TestCase):
 
     def test_lookup_singleton_collection(self) -> None:
         """Look up a singleton collection."""
-        workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.playground.create_work_request(
-            task_name="noop", workspace=workspace
-        )
         collection = self.playground.create_singleton_collection(
-            CollectionCategory.PACKAGE_BUILD_LOGS, workspace=workspace
+            CollectionCategory.PACKAGE_BUILD_LOGS, workspace=self.workspace
         )
-        task_db = TaskDatabase(work_request)
+        task_db = TaskDatabase(self.work_request)
 
         self.assertEqual(
             task_db.lookup_singleton_collection(
@@ -790,9 +791,10 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     )
     async def test_schedule_from_work_request_changed(self):
         """End to end: from WorkRequest.save(), notification to schedule()."""
-        work_request_1 = await database_sync_to_async(
-            self.create_sample_sbuild_work_request
-        )()
+        with context.disable_permission_checks():
+            work_request_1 = await database_sync_to_async(
+                self.create_sample_sbuild_work_request
+            )()
 
         self.assertIsNone(work_request_1.worker)
 
@@ -845,9 +847,10 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
         """End to end: from Worker.save() to schedule_for_worker()."""
         await database_sync_to_async(self.worker.mark_disconnected)()
 
-        work_request_1 = await database_sync_to_async(
-            self.create_sample_sbuild_work_request
-        )()
+        with context.disable_permission_checks():
+            work_request_1 = await database_sync_to_async(
+                self.create_sample_sbuild_work_request
+            )()
 
         # The Worker is not connected: the work_request_1.worker is None
         self.assertIsNone(work_request_1.worker)
@@ -867,7 +870,8 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_worker_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the Worker."""
-        self.create_sample_sbuild_work_request()
+        with context.disable_permission_checks():
+            self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: Worker.objects.select_for_update().get(id=self.worker.id)
@@ -882,7 +886,8 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_when_work_request_is_locked(self):
         """schedule_for_worker() fails when it fails to lock the WorkRequest."""
-        work_request = self.create_sample_sbuild_work_request()
+        with context.disable_permission_checks():
+            work_request = self.create_sample_sbuild_work_request()
 
         thread = RunInParallelTransaction(
             lambda: WorkRequest.objects.select_for_update().get(
@@ -916,14 +921,15 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_server_task(self) -> None:
         """schedule_for_worker() dispatches server tasks to Celery."""
-        worker = Worker.objects.get_or_create_celery()
-        worker.dynamic_metadata = {
-            "system:worker_type": WorkerType.CELERY,
-            "server:servernoop:version": ServerNoop.TASK_VERSION,
-        }
-        work_request = self.playground.create_work_request(
-            task_type=TaskTypes.SERVER, task_name="servernoop"
-        )
+        with context.disable_permission_checks():
+            worker = Worker.objects.get_or_create_celery()
+            worker.dynamic_metadata = {
+                "system:worker_type": WorkerType.CELERY,
+                "server:servernoop:version": ServerNoop.TASK_VERSION,
+            }
+            work_request = self.playground.create_work_request(
+                task_type=TaskTypes.SERVER, task_name="servernoop"
+            )
 
         with mock.patch(
             "debusine.server.scheduler.run_server_task.apply_async"
@@ -938,7 +944,8 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     def test_workflow_callbacks(self) -> None:
         """schedule() dispatches workflow callbacks to Celery."""
         WorkRequest.objects.all().delete()
-        parent = self.playground.create_workflow()
+        with context.disable_permission_checks():
+            parent = self.playground.create_workflow()
         parent.mark_running()
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
@@ -960,7 +967,8 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
     def test_workflows(self) -> None:
         """schedule() dispatches workflows to Celery."""
         WorkRequest.objects.all().delete()
-        wr = self.playground.create_workflow(task_name="noop")
+        with context.disable_permission_checks():
+            wr = self.playground.create_workflow(task_name="noop")
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"
@@ -975,8 +983,9 @@ class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
 
     def test_populate_not_called_for_subworkflow(self):
         """schedule() does not dispatch sub-workflows to Celery."""
-        root_wr = self.playground.create_workflow(task_name="noop")
-        sub_wr = self.playground.create_workflow(parent=root_wr)
+        with context.disable_permission_checks():
+            root_wr = self.playground.create_workflow(task_name="noop")
+            sub_wr = self.playground.create_workflow(parent=root_wr)
 
         with mock.patch(
             "debusine.server.scheduler.run_workflow_task.apply_async"

@@ -52,9 +52,10 @@ class WithscopeTests(TestCase):
 
     def test_context_accessors_populated(self) -> None:
         """Test application context accessors for populated contexts."""
-        workspace1 = self.playground.create_workspace(
-            scope=self.scope1, name="workspace1", public=True
-        )
+        with context.disable_permission_checks():
+            workspace1 = self.playground.create_workspace(
+                scope=self.scope1, name="workspace1", public=True
+            )
 
         context.set_scope(self.scope1)
         context.set_user(self.user)

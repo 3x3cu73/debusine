@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.db.context import context
 from debusine.db.models import Collection, FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
@@ -57,6 +58,7 @@ class Command(DebusineBaseCommand):
             ),
         )
 
+    @context.disable_permission_checks()
     def handle(self, scope_workspace: str, *args, **options):
         """Create the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)

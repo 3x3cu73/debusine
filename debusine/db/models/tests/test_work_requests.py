@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -254,7 +255,8 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -322,7 +324,8 @@ class WorkRequestManagerTests(TestCase):
         )
         wr.full_clean()
 
-        workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
 
         parent = WorkRequest.objects.create(
             workspace=workspace,
@@ -526,9 +529,10 @@ class WorkRequestManagerTests(TestCase):
             WorkRequest.objects.expired(timezone.now()), []
         )
 
-        workspace = self.playground.create_workspace(name="test")
-        workspace.default_expiration_delay = timedelta(days=2)
-        workspace.save()
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
+            workspace.default_expiration_delay = timedelta(days=2)
+            workspace.save()
         wr.workspace = workspace
         wr.created_at = timezone.now() - timedelta(days=3)
         wr.expiration_delay = None
@@ -1599,7 +1603,8 @@ class WorkRequestTests(TestCase):
         wr.expiration_delay = timedelta(days=0)
         self.assertEqual(wr.effective_expiration_delay(), timedelta(days=0))
 
-        workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
         workspace.default_expiration_delay = timedelta(days=2)
         wr.workspace = workspace
 
@@ -2565,7 +2570,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,
@@ -2700,7 +2706,8 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             task_type=TaskTypes.WORKFLOW,
             task_name="test",
         )
-        different_workspace = self.playground.create_workspace(name="test")
+        with context.disable_permission_checks():
+            different_workspace = self.playground.create_workspace(name="test")
         Collection.objects.create(
             name="test_differentworkspace",
             category=CollectionCategory.WORKFLOW_INTERNAL,

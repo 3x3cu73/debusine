@@ -9,8 +9,10 @@
 
 """Unit tests for the workspace models."""
 from typing import ClassVar
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
@@ -27,7 +29,12 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import User
 from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 
 class WorkspaceManagerTests(TestCase):
@@ -62,6 +69,7 @@ class WorkspaceTests(TestCase):
         return workspace.get_collection(name=name, category=category, user=user)
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
@@ -119,6 +127,7 @@ class WorkspaceTests(TestCase):
                 workspace, name=name, category=category, user=user
             )
 
+    @context.disable_permission_checks()
     def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
@@ -134,6 +143,7 @@ class WorkspaceTests(TestCase):
         workspace.clean_fields()
         workspace.save()
 
+    @context.disable_permission_checks()
     def test_scoping(self) -> None:
         """Test scoping."""
         kwargs = {
@@ -154,6 +164,7 @@ class WorkspaceTests(TestCase):
         ):
             Workspace.objects.create(name="test", scope=scope1, **kwargs)
 
+    @context.disable_permission_checks()
     def test_is_file_in_workspace_default_file_store(self) -> None:
         """
         Test is_file_in_workspace return the correct value.
@@ -329,23 +340,26 @@ class WorkspaceTests(TestCase):
 
     def test_user_restrictions(self) -> None:
         """Test user restriction enforcement."""
-        wpub = self.playground.create_workspace(name="public", public=True)
-        cpub = self.playground.create_collection(
-            "test", CollectionCategory.SUITE, workspace=wpub
-        )
-        wpriv = self.playground.create_workspace(name="private", public=False)
-        cpriv = self.playground.create_collection(
-            "test", CollectionCategory.SUITE, workspace=wpriv
-        )
-        wstart = self.playground.create_workspace(name="start", public=True)
+        with context.disable_permission_checks():
+            wpub = self.playground.create_workspace(name="public", public=True)
+            cpub = self.playground.create_collection(
+                "test", CollectionCategory.SUITE, workspace=wpub
+            )
+            wpriv = self.playground.create_workspace(
+                name="private", public=False
+            )
+            cpriv = self.playground.create_collection(
+                "test", CollectionCategory.SUITE, workspace=wpriv
+            )
+            wstart = self.playground.create_workspace(name="start", public=True)
 
-        self.playground.create_group_role(
-            wpriv, Workspace.Roles.OWNER, self.user
-        )
+            self.playground.create_group_role(
+                wpriv, Workspace.Roles.OWNER, self.user
+            )
 
-        other_user = User.objects.create_user(
-            username="other", email="other@example.org"
-        )
+            other_user = User.objects.create_user(
+                username="other", email="other@example.org"
+            )
 
         self.assertGetCollectionFails(wstart, "test", user=None)
         self.assertGetCollectionFails(wstart, "test", user=self.user)
@@ -650,6 +664,34 @@ class WorkspaceTests(TestCase):
             ordered=False,
         )
 
+    def test_create_checks(self) -> None:
+        """Test can_create_workspace hook in save."""
+        kwargs = {"default_file_store": FileStore.default()}
+
+        with mock.patch(
+            "debusine.db.models.Scope.can_create_workspace"
+        ) as pred:
+            test1 = Workspace.objects.create(
+                name="test1", scope=self.scope, **kwargs
+            )
+        pred.assert_called_once_with(None)
+        self.assertIsNotNone(test1.pk)
+
+        with override_permission(Scope, "can_create_workspace", AllowAll):
+            test2 = Workspace.objects.create(
+                name="test2", scope=self.scope, **kwargs
+            )
+        self.assertIsNotNone(test2.pk)
+
+        with override_permission(Scope, "can_create_workspace", DenyAll):
+            with self.assertRaisesRegex(
+                PermissionDenied, r"None cannot create workspaces in debusine"
+            ):
+                Workspace.objects.create(
+                    name="test3", scope=self.scope, **kwargs
+                )
+        self.assertQuerySetEqual(Workspace.objects.filter(name="test3"), [])
+
 
 class WorkspaceRoleTests(TestCase):
     """Tests for the WorkspaceRole class."""
@@ -663,14 +705,15 @@ class WorkspaceRoleTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
-        cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
-        cls.group1 = Group.objects.create(
-            name="Group1", scope=cls.playground.default_scope
-        )
-        cls.group2 = Group.objects.create(
-            name="Group2", scope=cls.playground.default_scope
-        )
+        with context.disable_permission_checks():
+            cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
+            cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
+            cls.group1 = Group.objects.create(
+                name="Group1", scope=cls.playground.default_scope
+            )
+            cls.group2 = Group.objects.create(
+                name="Group2", scope=cls.playground.default_scope
+            )
 
     def test_str(self) -> None:
         """Test stringification."""

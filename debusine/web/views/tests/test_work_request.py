@@ -27,6 +27,7 @@ from lxml import html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     TaskDatabase,
@@ -64,6 +65,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
@@ -147,7 +149,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request_private_workspace_unauthenticated(self):
         """Work requests in private workspaces 403 to the unauthenticated."""
-        private_workspace = self.playground.create_workspace(name="Private")
+        with context.disable_permission_checks():
+            private_workspace = self.playground.create_workspace(name="Private")
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
@@ -162,7 +165,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request_private_workspace_authenticated(self):
         """Work requests in private workspaces 200 to the authenticated."""
-        private_workspace = self.playground.create_workspace(name="Private")
+        with context.disable_permission_checks():
+            private_workspace = self.playground.create_workspace(name="Private")
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
@@ -726,6 +730,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     )
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Create workspaces used in the tests."""
         super().setUpTestData()

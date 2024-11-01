@@ -17,6 +17,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.templatetags.debusine import (
@@ -36,6 +37,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     collection_public_items: ClassVar[list[CollectionItem]]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()

@@ -16,9 +16,11 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
+from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     PermissionUser,
+    ROLES,
     permission_check,
     permission_filter,
 )
@@ -83,6 +85,14 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
         assert user is not None  # Enforced by decorator
         return self
 
+    @permission_filter
+    def can_create_workspace(self, user: PermissionUser) -> "ScopeQuerySet[A]":
+        """Keep only Scopes that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        if not user.is_authenticated:
+            return self.none()
+        return self.filter(ROLES(user, Scope.Roles.OWNER))
+
 
 class ScopeManager(models.Manager["Scope"]):
     """Manager for Scope model."""
@@ -126,6 +136,18 @@ class Scope(models.Model):
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator
         return True
+
+    @permission_check
+    def can_create_workspace(self, user: PermissionUser) -> bool:
+        """Check if the scope can be displayed."""
+        assert user is not None  # enforced by decorator
+        if not user.is_authenticated:
+            return False
+        if self == context.scope:
+            return Scope.Roles.OWNER in context.scope_roles
+        return (
+            Scope.objects.can_create_workspace(user).filter(pk=self.pk).exists()
+        )
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"

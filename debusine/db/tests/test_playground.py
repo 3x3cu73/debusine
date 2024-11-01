@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     DebianPackageBuildLog,
     DebianSourcePackage,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -92,6 +93,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertTrue(user.has_usable_password())
         self.assertTrue(check_password("test", user.password))
 
+    @context.disable_permission_checks()
     def test_create_workspace_scope(self) -> None:
         """Test setting scope on created workspaces."""
         playground = Playground()
@@ -104,6 +106,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(playground.create_workspace(scope=testscope), ws2)
         self.assertNotEqual(ws1, ws2)
 
+    @context.disable_permission_checks()
     def test_create_workspace_file_store(self) -> None:
         """Test setting file store on created workspaces."""
         playground = Playground()
@@ -264,6 +267,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(env.category, CollectionCategory.ENVIRONMENTS)
         self.assertEqual(env.workspace, playground.get_default_workspace())
 
+    @context.disable_permission_checks()
     def test_create_debian_env_collection_custom(self) -> None:
         """Test create_debian_environments_collection."""
         playground = Playground()
@@ -317,6 +321,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
 
+    @context.disable_permission_checks()
     def test_create_debian_env_custom(self) -> None:
         """Test create_debian_environment with custom args."""
         playground = Playground()
@@ -568,11 +573,13 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             binary, [(source, ArtifactRelation.Relations.BUILT_USING)]
         )
 
+    @context.disable_permission_checks()
     def test_simulate_package_build_custom(self) -> None:
         """Test simulating a whole package build with custom args."""
         playground = Playground()
 
-        workspace = playground.create_workspace(name="custom", public=True)
+        with context.disable_permission_checks():
+            workspace = playground.create_workspace(name="custom", public=True)
         source = playground.create_source_artifact(
             name="test", version="2.0", workspace=workspace
         )
