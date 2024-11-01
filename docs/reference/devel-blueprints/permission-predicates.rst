@@ -35,10 +35,14 @@ Roles can be delegated
 Checking for permissions on a resource does not only depend on the roles the
 user has on that resource, because roles can be delegated to other resources:
 
-* Having roles on a **scope** gives permissions over workspaces,
-  collections, artifacts, workflows, and so on, without needing direct roles over them.
+* Having certain roles on a **scope** gives some permissions over its
+  workspaces, collections, artifacts, workflows, and so on, without needing
+  direct roles over them.
 * Having roles on a **workspace** gives permissions over collections,
   artifacts, workflows, and so on, without needing direct roles over them.
+
+In other words, permission checks on a resource may take into consideration
+whether the user has roles on a containing resource.
 
 In fact, at least at the beginning most permission checking on Debusine
 resources will rely on delegating permissions from roles on containing
