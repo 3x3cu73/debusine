@@ -38,7 +38,7 @@ from typing import Optional, TYPE_CHECKING, Union
 from django.contrib.auth.models import AnonymousUser
 
 if TYPE_CHECKING:
-    from debusine.db.models import Scope, User, Workspace
+    from debusine.db.models import Scope, Token, User, Workspace
     from debusine.db.models.scopes import ScopeRoles
     from debusine.db.models.workspaces import WorkspaceRoles
 
@@ -70,6 +70,7 @@ class Context:
         "_scope",
         "_scope_roles",
         "_user",
+        "_token",
         "_workspace",
         "_workspace_roles",
     ]
@@ -91,6 +92,10 @@ class Context:
 
         self._user: ContextVar[Union["User", "AnonymousUser", None]] = (
             ContextVar("user", default=None)
+        )
+
+        self._token: ContextVar[Optional["Token"]] = ContextVar(
+            "token", default=None
         )
 
         self._workspace: ContextVar[Optional["Workspace"]] = ContextVar(
@@ -190,6 +195,23 @@ class Context:
         self._scope_roles.set(frozenset(scope.get_roles(new_user)))
 
     @property
+    def token(self) -> Optional["Token"]:
+        """Get the current token."""
+        return self._token.get()
+
+    def set_token(self, new_token: "Token") -> None:
+        """
+        Set the current token.
+
+        :raises ContextConsistencyError: if the token had already been set
+        """
+        if not new_token.enabled:
+            raise ContextConsistencyError("Token is disabled")
+        if self.token is not None:
+            raise ContextConsistencyError("Token was already set")
+        self._token.set(new_token)
+
+    @property
     def workspace(self) -> Optional["Workspace"]:
         """Get the current workspace."""
         return self._workspace.get()
@@ -221,6 +243,7 @@ class Context:
     def reset(self) -> None:
         """Reset the application context to default values."""
         self._user.set(None)
+        self._token.set(None)
         self._scope.set(None)
         self._scope_roles.set(None)
         self._workspace.set(None)
@@ -231,6 +254,7 @@ class Context:
     def local(self) -> Generator[None, None, None]:
         """Restore application context when the context manager ends."""
         orig_user = self.user
+        orig_token = self.token
         orig_scope = self.scope
         orig_scope_roles = self._scope_roles.get()
         orig_workspace = self.workspace
@@ -240,6 +264,7 @@ class Context:
             yield
         finally:
             self._user.set(orig_user)
+            self._token.set(orig_token)
             self._scope.set(orig_scope)
             self._scope_roles.set(orig_scope_roles)
             self._workspace.set(orig_workspace)

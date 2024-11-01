@@ -15,6 +15,7 @@ import django
 from channels.db import database_sync_to_async
 from django.utils import timezone
 
+from debusine.db.context import context
 from debusine.db.models import Token
 
 
@@ -47,6 +48,8 @@ class TokenLastSeenAtMiddleware:
         if token is not None:
             token.last_seen_at = timezone.now()
             token.save()
+            if token.enabled:
+                context.set_token(token)
 
         request.token = token  # type: ignore[attr-defined]
 
@@ -94,6 +97,8 @@ class TokenLastSeenAtMiddlewareChannels:
         if token is not None:
             token.last_seen_at = timezone.now()
             await token.asave()
+            if token.enabled:
+                context.set_token(token)
 
         scope["token"] = token
 
