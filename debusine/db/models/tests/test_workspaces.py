@@ -45,6 +45,7 @@ class WorkspaceTests(TestCase):
     b: ClassVar[Workspace]
     c: ClassVar[Workspace]
     d: ClassVar[Workspace]
+    system: ClassVar[Workspace]
     user: ClassVar[User]
     scope: ClassVar[Scope]
 
@@ -70,6 +71,7 @@ class WorkspaceTests(TestCase):
         cls.b = cls.playground.create_workspace(name="b", public=True)
         cls.c = cls.playground.create_workspace(name="c", public=True)
         cls.d = cls.playground.create_workspace(name="d", public=True)
+        cls.system = cls.playground.get_default_workspace()
 
     def assertInherits(
         self, child: Workspace, parents: list[Workspace]
@@ -515,6 +517,141 @@ class WorkspaceTests(TestCase):
         self.assertEqual(context.user, self.user)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
+
+    def test_can_display_public(self) -> None:
+        """Test the can_display predicate on public workspaces."""
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                for workspace in (self.a, self.b, self.c, self.d):
+                    self.assertTrue(workspace.can_display(user))
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.a, self.b, self.c, self.d, self.system],
+                    ordered=False,
+                )
+
+    def test_can_display_current(self) -> None:
+        """Test the can_display predicate on the current workspace."""
+        user1 = self.playground.create_user("test1")
+        self.a.public = False
+        self.a.save()
+        owners = Group.objects.create(scope=self.a.scope, name="a owners")
+        owners.users.add(self.user)
+        owners.users.add(user1)
+        self.a.assign_role(Workspace.Roles.OWNER, owners)
+
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        self.a.set_current()
+
+        # can_display with current workspace and user is shortcut
+        with self.assertNumQueries(0):
+            self.assertTrue(self.a.can_display(self.user))
+
+        with self.assertNumQueries(1):
+            self.assertTrue(self.a.can_display(user1))
+
+    def test_can_display_delegate_to_scope(self) -> None:
+        """Test can_display delegating to scope ownership."""
+        # Make a private, with an owners group on its scope
+        self.a.public = False
+        self.a.save()
+        scope_owners, _ = Group.objects.get_or_create(
+            scope=self.scope, name="Owners"
+        )
+        self.scope.assign_role(Scope.Roles.OWNER, scope_owners)
+
+        # Initially, workspace is not accessible
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assertFalse(self.a.can_display(user))
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.b, self.c, self.d, self.system],
+                    ordered=False,
+                )
+
+        # User becomes an owner of the _scope_
+        scope_owners.users.add(self.user)
+
+        # User can now display all the workspaces in the scope
+        self.assertTrue(self.a.can_display(self.user))
+        # Same, but with context set, to use shortcuts
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            self.assertTrue(self.a.can_display(self.user))
+        # Test filter version of the predicate
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=self.user),
+            [self.a, self.b, self.c, self.d, self.system],
+            ordered=False,
+        )
+
+        # AnonymousUser still cannot access
+        self.assertFalse(self.a.can_display(AnonymousUser()))
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            self.assertFalse(self.a.can_display(AnonymousUser()))
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=AnonymousUser()),
+            [self.b, self.c, self.d, self.system],
+            ordered=False,
+        )
+
+    def test_can_display_owned(self) -> None:
+        """Test can_display owned workspace."""
+        # Make a private, with an owners group
+        self.a.public = False
+        self.a.save()
+        workspace_owners, _ = Group.objects.get_or_create(
+            scope=self.scope, name="A Owners"
+        )
+        self.a.assign_role(Workspace.Roles.OWNER, workspace_owners)
+
+        # Initially, workspace is not accessible
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assertFalse(self.a.can_display(user))
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.b, self.c, self.d, self.system],
+                    ordered=False,
+                )
+
+        # User becomes an owner of the _workspace_
+        workspace_owners.users.add(self.user)
+
+        # User can now display the workspace
+        self.assertTrue(self.a.can_display(self.user))
+        # Same, but with context set, to use shortcuts
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            self.assertTrue(self.a.can_display(self.user))
+        # Test filter version of the predicate
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=self.user),
+            [self.a, self.b, self.c, self.d, self.system],
+            ordered=False,
+        )
+
+        # AnonymousUser still cannot access
+        self.assertFalse(self.a.can_display(AnonymousUser()))
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            self.assertFalse(self.a.can_display(AnonymousUser()))
+        self.assertQuerySetEqual(
+            Workspace.objects.can_display(user=AnonymousUser()),
+            [self.b, self.c, self.d, self.system],
+            ordered=False,
+        )
 
 
 class WorkspaceRoleTests(TestCase):

@@ -16,6 +16,7 @@ from django.template.response import TemplateResponse
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
+from debusine.db.context import context
 from debusine.db.models import Scope, Token, WorkRequest, Workspace
 from debusine.server.signon.views import SignonLogoutMixin
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
@@ -34,31 +35,29 @@ class HomepageView(TemplateView):
 
     template_name = "web/homepage.html"
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
-        context = super().get_context_data(**kwargs)
+        ctx = super().get_context_data(**kwargs)
 
         if self.request.user.is_authenticated:
-            context["work_request_list"] = (
+            ctx["work_request_list"] = (
                 WorkRequest.objects.filter(created_by=self.request.user)
                 .exclude(task_type=TaskTypes.INTERNAL)
                 .order_by("-created_at")[0:5]
             )
 
             # Access to public and not public workspaces
-            context["workspace_list"] = Workspace.objects.order_by("name")
+            ctx["workspace_list"] = Workspace.objects.order_by("name")
         else:
             # Only public workspaces listed for non-authenticated users
-            context["workspace_list"] = Workspace.objects.filter(
+            ctx["workspace_list"] = Workspace.objects.filter(
                 public=True
             ).order_by("name")
-            context["work_request_list"] = None
+            ctx["work_request_list"] = None
 
-        context["scopes"] = Scope.can_display(user=self.request.user).order_by(
-            "name"
-        )
+        ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
 
-        return context
+        return ctx
 
 
 class LogoutView(SignonLogoutMixin, auth_views.LogoutView):

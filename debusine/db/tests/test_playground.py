@@ -572,7 +572,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         """Test simulating a whole package build with custom args."""
         playground = Playground()
 
-        workspace = playground.create_workspace(name="custom")
+        workspace = playground.create_workspace(name="custom", public=True)
         source = playground.create_source_artifact(
             name="test", version="2.0", workspace=workspace
         )

@@ -234,10 +234,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
-        private_workspaces = [
-            self.playground.create_workspace(name=f"private{i}")
-            for i in range(2)
-        ]
+        private_workspaces = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            owners = Group.objects.create(
+                scope=workspace.scope, name=f"{workspace.name} owners"
+            )
+            owners.users.add(self.user)
+            workspace.assign_role(Workspace.Roles.OWNER, owners)
+            private_workspaces.append(workspace)
         public_workspace = self.playground.create_workspace(
             name="public", public=True
         )
@@ -306,10 +311,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
-        private_workspaces = [
-            self.playground.create_workspace(name=f"private{i}")
-            for i in range(2)
-        ]
+        private_workspaces = []
+        for i in range(2):
+            workspace = self.playground.create_workspace(name=f"private{i}")
+            owners = Group.objects.create(
+                scope=workspace.scope, name=f"{workspace.name} owners"
+            )
+            owners.users.add(self.user)
+            workspace.assign_role(Workspace.Roles.OWNER, owners)
+            private_workspaces.append(workspace)
         public_workspace = self.playground.create_workspace(
             name="public", public=True
         )
@@ -1044,15 +1054,15 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
         # Each of these makes 4 queries:
         # 1. look up the workspace (in assert_lookup_equal)
-        # 2. check if the workspace is accessible
-        # 3. find the containing collection
-        # 4. list the set of collection items.
-        with self.assertNumQueries(4):
+        # *. check if the workspace is visible (shortcutted as it's public)
+        # 2. find the containing collection
+        # 3. list the set of collection items.
+        with self.assertNumQueries(3):
             self.assert_lookup_equal(
                 {"collection": f"collection@{CollectionCategory.TEST}"},
                 artifact_items,
             )
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(3):
             self.assert_lookup_equal(
                 {
                     "collection": f"collection@{CollectionCategory.TEST}",

@@ -17,7 +17,11 @@ from django.db import models
 from django.db.models import QuerySet, UniqueConstraint
 
 from debusine.db.models import permissions
-from debusine.db.models.permissions import AllowAll
+from debusine.db.models.permissions import (
+    PermissionUser,
+    permission_check,
+    permission_filter,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
@@ -71,6 +75,14 @@ A = TypeVar("A")
 class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
     """Custom QuerySet for Scope."""
 
+    @permission_filter
+    def can_display(
+        self, user: PermissionUser  # noqa: U100
+    ) -> "ScopeQuerySet[A]":
+        """Keep only Scopes that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        return self
+
 
 class ScopeManager(models.Manager["Scope"]):
     """Manager for Scope model."""
@@ -109,6 +121,12 @@ class Scope(models.Model):
         """Return basic information of Scope."""
         return self.name
 
+    @permission_check
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
+        """Check if the scope can be displayed."""
+        assert user is not None  # enforced by decorator
+        return True
+
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"
     ) -> "ScopeRole":
@@ -135,8 +153,6 @@ class Scope(models.Model):
             )
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
-
-    can_display = AllowAll["Scope"]()
 
 
 class ScopeRole(models.Model):
