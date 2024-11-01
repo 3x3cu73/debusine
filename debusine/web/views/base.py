@@ -104,21 +104,13 @@ class BaseUIView(ContextMixin):
         ctx["title"] = self.get_title()
         return ctx
 
-
-class WorkspaceView(BaseUIView, View):
-    """Common structure for views under the /<workspace>/ URL namespace."""
-
-    def setup(self, request, *args, **kwargs) -> None:
-        """Set the current workspace."""
-        super().setup(request, *args, **kwargs)
+    def set_current_workspace(self, name: str) -> None:
+        """Set the current workspace in context."""
         try:
-            workspace = Workspace.objects.get_for_context(
-                name=self.kwargs["wname"]
-            )
+            workspace = Workspace.objects.get_for_context(name=name)
         except Workspace.DoesNotExist:
             raise Http404(
-                f"Workspace {self.kwargs['wname']} not found"
-                f" in scope {context.scope}"
+                f"Workspace {name} not found" f" in scope {context.scope}"
             )
         try:
             workspace.set_current()
@@ -127,6 +119,14 @@ class WorkspaceView(BaseUIView, View):
             # 404 is used instead of 403 as an attempt to prevent leaking which
             # private workspace exists that the user cannot see
             raise Http404(
-                f"Workspace {self.kwargs['wname']} not found"
-                f" in scope {context.scope}"
+                f"Workspace {name} not found" f" in scope {context.scope}"
             )
+
+
+class WorkspaceView(BaseUIView, View):
+    """Common structure for views under the /<workspace>/ URL namespace."""
+
+    def setup(self, request, *args, **kwargs) -> None:
+        """Set the current workspace."""
+        super().setup(request, *args, **kwargs)
+        self.set_current_workspace(self.kwargs["wname"])

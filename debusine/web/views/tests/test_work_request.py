@@ -770,6 +770,10 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         self.client.force_login(user)
 
+        self.playground.create_group_role(
+            self.private_workspace, Workspace.Roles.OWNER, user
+        )
+
         response = self.client.get(reverse("work-requests:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
