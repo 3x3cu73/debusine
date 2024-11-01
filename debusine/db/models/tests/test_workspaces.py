@@ -12,8 +12,7 @@ from typing import ClassVar
 from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 
 from debusine.artifacts.models import CollectionCategory
@@ -148,6 +147,7 @@ class WorkspaceTests(TestCase):
         )
         invalid_names = (
             "artifact",
+            "workspaces",
             "+tag",
             "-tag",
             ".profile",

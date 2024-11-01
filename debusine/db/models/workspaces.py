@@ -16,8 +16,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
 
@@ -44,7 +43,18 @@ else:
 A = TypeVar("A")
 
 #: Workspace names reserved for use in toplevel URL path components
-RESERVED_WORKSPACE_NAMES = frozenset(("artifact",))
+RESERVED_WORKSPACE_NAMES = frozenset(
+    # TODO: trim after !1274
+    (
+        "accounts",
+        "artifact",
+        "task-status",
+        "user",
+        "workers",
+        "work-request",
+        "workspaces",
+    )
+)
 
 #: Regexp matching the structure of workspace names
 workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")

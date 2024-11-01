@@ -11,22 +11,22 @@ from django.urls import include, path
 
 from debusine.web.views.task_status import TaskStatusView
 
+# Scoped URLs
 urlpatterns = [
+    # TODO: move to unscoped
     path(
         "accounts/",
         include("debusine.web.urls.accounts", namespace="accounts"),
     ),
+    # TODO: move to unscoped, or filter by scope?
     path(
         "work-request/",
         include("debusine.web.urls.work_requests", namespace="work-requests"),
     ),
+    # TODO: move to unscoped
     path(
         "workers/",
         include("debusine.web.urls.workers", namespace="workers"),
-    ),
-    path(
-        "workspace/",
-        include("debusine.web.urls.workspaces", namespace="workspaces"),
     ),
     path(
         "artifact/",
@@ -35,6 +35,7 @@ urlpatterns = [
             namespace="artifacts",
         ),
     ),
+    # TODO: move to unscoped
     path(
         "user/",
         include(
@@ -42,9 +43,14 @@ urlpatterns = [
             namespace="user",
         ),
     ),
+    # TODO: move to unscoped, or filter by scope?
     path(
         "task-status/",
         TaskStatusView.as_view(),
         name="task-status",
+    ),
+    path(
+        "",
+        include("debusine.web.urls.workspaces", namespace="workspaces"),
     ),
 ]
