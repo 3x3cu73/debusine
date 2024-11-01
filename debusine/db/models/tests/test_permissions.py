@@ -14,7 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Group, Scope, User, system_user
+from debusine.db.models import Group, Scope, Token, User, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
@@ -43,8 +43,14 @@ class MockResource(models.Model):
     class Meta:
         managed = False
 
+    def __init__(self, *args, **kwargs) -> None:
+        """Make space to store last user set."""
+        super().__init__(*args, **kwargs)
+        self.last_user: PermissionUser = None
+
     @permission_check
     def _pred(self, user: PermissionUser) -> bool:  # noqa: U100
+        self.last_user = user
         return False
 
 
@@ -56,6 +62,7 @@ class PermissionsTests(TestCase):
     user: ClassVar[User]
     user1: ClassVar[User]
     group: ClassVar[Group]
+    token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -68,6 +75,7 @@ class PermissionsTests(TestCase):
         cls.group = cls.playground.create_group_role(
             cls.scope, Scope.Roles.OWNER
         )
+        cls.token = cls.playground.create_token_enabled()
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""
@@ -92,6 +100,21 @@ class PermissionsTests(TestCase):
         with context.disable_permission_checks():
             self.assertTrue(res._pred(context.user))
 
+    def test_permission_check_user_unset_with_token(self) -> None:
+        """Test the permission_check decorator with no user but a token."""
+        context.set_token(self.token)
+
+        res = MockResource()
+        self.assertFalse(res._pred(None))
+        # User was defaulted to AnonymousUser()
+        self.assertEqual(res.last_user, AnonymousUser())
+
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assertFalse(res._pred(user))
+                with context.disable_permission_checks():
+                    self.assertTrue(res._pred(user))
+
     def test_permission_check_user_context(self) -> None:
         """Test the permission_check decorator with user from context."""
         res = MockResource()
@@ -111,7 +134,7 @@ class PermissionsTests(TestCase):
                     self.assertTrue(res._pred(user))
 
     def test_permission_filter_user_unset(self) -> None:
-        """Test permission_filter with the default user but no context."""
+        """Test permission_filter with but no user in context."""
         # Default user without context raises ContextConsistencyError
         with self.assertRaisesRegex(
             ContextConsistencyError, r"user was not set in context"
@@ -125,6 +148,13 @@ class PermissionsTests(TestCase):
                 [system_user(), self.user, self.user1],
                 ordered=False,
             )
+
+    def test_permission_filter_user_unset_with_token(self) -> None:
+        """Test permission_filter with the no user in context but a token."""
+        context.set_token(self.token)
+
+        # User unset defaults to AnonymousUser()
+        self.assertQuerySetEqual(perm_filter(User.objects.all(), None), [])
 
     def test_permission_filter_user_context(self) -> None:
         """Test permission_filter with the context user."""

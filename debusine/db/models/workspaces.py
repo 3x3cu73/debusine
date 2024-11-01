@@ -14,6 +14,7 @@ from datetime import timedelta
 from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.db.models import Q, QuerySet, UniqueConstraint
@@ -32,7 +33,6 @@ from debusine.db.models.scopes import Scope
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
-    from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models import Collection, User
@@ -55,6 +55,10 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     def can_display(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
         """Keep only Scopes that can be displayed."""
         assert user is not None  # Enforced by decorator
+        # Workers can currently access all workspaces
+        # TODO: see #523
+        if context.token:
+            return self
         constraints = Q(public=True)
         # This is the same check done in Workspace.set_current, and if changed
         # they need to be kept in sync
@@ -159,16 +163,13 @@ class Workspace(models.Model):
         This needs to be called after ``context.set_scope`` and
         ``context.set_user``.
         """
-        if (scope := context.scope) is None:
-            raise ContextConsistencyError("Cannot set workspace before scope")
-
-        if (user := context.user) is None:
-            raise ContextConsistencyError("Cannot set workspace before user")
-
         if (old_workspace := context.workspace) is not None:
             raise ContextConsistencyError(
                 f"Workspace was already set to {old_workspace}"
             )
+
+        if (scope := context.scope) is None:
+            raise ContextConsistencyError("Cannot set workspace before scope")
 
         if self.scope != scope:
             raise ContextConsistencyError(
@@ -176,11 +177,25 @@ class Workspace(models.Model):
                 f" does not match current scope {scope.name!r}"
             )
 
-        workspace_roles = frozenset(self.get_roles(user))
+        if (user := context.user) is None:
+            if context.token:
+                user = AnonymousUser()
+            else:
+                raise ContextConsistencyError(
+                    "Cannot set workspace before user"
+                )
+
+        workspace_roles: frozenset[Workspace.Roles]
+        if not user.is_authenticated and context.token:
+            workspace_roles = frozenset()
+        else:
+            workspace_roles = frozenset(self.get_roles(user))
+
         # Check workspace visibility. This is the same as the can_display
         # predicate, and if changed they need to be kept in sync
         if (
             self.public
+            or context.token
             or Scope.Roles.OWNER in context.scope_roles
             or Workspace.Roles.OWNER in workspace_roles
         ):
@@ -197,6 +212,10 @@ class Workspace(models.Model):
         assert user is not None  # enforced by decorator
         # Shortcuts to avoid hitting the database for common cases
         if self.public:
+            return True
+        # Workers can currently access all workspaces
+        # TODO: see #523
+        if context.token:
             return True
         if user == context.user:
             if self == context.workspace:
