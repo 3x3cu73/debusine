@@ -12,6 +12,7 @@
 import abc
 from typing import TYPE_CHECKING
 
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.template.context import Context
 from django.views.generic import (
@@ -104,23 +105,33 @@ class BaseUIView(ContextMixin):
         ctx["title"] = self.get_title()
         return ctx
 
-    def set_current_workspace(self, name: str) -> None:
+    def set_current_workspace(
+        self,
+        workspace: str | Workspace,
+        permission_denied_message: str | None = None,
+    ) -> None:
         """Set the current workspace in context."""
-        try:
-            workspace = Workspace.objects.get_for_context(name=name)
-        except Workspace.DoesNotExist:
-            raise Http404(
-                f"Workspace {name} not found" f" in scope {context.scope}"
-            )
+        if isinstance(workspace, str):
+            try:
+                workspace = Workspace.objects.get_for_context(name=workspace)
+            except Workspace.DoesNotExist:
+                raise Http404(
+                    f"Workspace {workspace} not found"
+                    f" in scope {context.scope}"
+                )
         try:
             workspace.set_current()
         except ContextConsistencyError:
             # Turn exception in a 404 response.
             # 404 is used instead of 403 as an attempt to prevent leaking which
             # private workspace exists that the user cannot see
-            raise Http404(
-                f"Workspace {name} not found" f" in scope {context.scope}"
-            )
+            if permission_denied_message:
+                raise PermissionDenied(permission_denied_message)
+            else:
+                raise Http404(
+                    f"Workspace {workspace} not found"
+                    f" in scope {context.scope}"
+                )
 
 
 class WorkspaceView(BaseUIView, View):

@@ -35,6 +35,7 @@ from debusine.db.models import (
     FileInArtifact,
     Token,
     User,
+    Workspace,
     default_workspace,
 )
 from debusine.server.file_backend.local import LocalFileBackend
@@ -82,10 +83,7 @@ class PermissionTests(TestCase, abc.ABC):
 
     def test_check_permission_logged_user(self):
         """Permission granted: user is logged in."""
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-        self.client.force_login(user)
+        self.client.force_login(self.user)
 
         response = self.permission_tests_get(include_token=False)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -94,6 +92,7 @@ class PermissionTests(TestCase, abc.ABC):
 class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     """Tests for the ArtifactDetailView class."""
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     path_in_artifact: ClassVar[str]
     file_size: ClassVar[int]
@@ -104,7 +103,11 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
         cls.token = cls.playground.create_token_enabled()
+        worker = cls.playground.create_worker()
+        worker.token = cls.token
+        worker.save()
         cls.path_in_artifact = "README.md"
         cls.file_size = 100
         cls.artifact, cls.files_contents = cls.playground.create_artifact(
@@ -112,6 +115,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             files_size=cls.file_size,
             expiration_delay=1,
             create_files=True,
+        )
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
         )
 
     def permission_tests_get(
@@ -288,7 +294,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_user_and_no_expiration(self) -> None:
         """Test HTML output with no user and expiration."""
-        self.artifact.created_by = self.playground.get_default_user()
+        self.artifact.created_by = self.user
         self.artifact.expiration_delay = timedelta(0)
         self.artifact.save()
         response = self._get()
@@ -412,6 +418,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     """Test ArtifactDetailFileView."""
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     contents: ClassVar[dict[str, bytes]]
     artifact: ClassVar[Artifact]
@@ -421,7 +428,11 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
         cls.token = cls.playground.create_token_enabled()
+        worker = cls.playground.create_worker()
+        worker.token = cls.token
+        worker.save()
         cls.contents = {
             "file.md": b"Line 1\nLine 2\n",
         }
@@ -430,6 +441,9 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             create_files=True,
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
@@ -537,6 +551,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
 
     playground_memory_file_store = False
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     contents: ClassVar[dict[str, bytes]]
     artifact: ClassVar[Artifact]
@@ -546,7 +561,11 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
         cls.token = cls.playground.create_token_enabled()
+        worker = cls.playground.create_worker()
+        worker.token = cls.token
+        worker.save()
         cls.contents = {
             "file.md": b"Line 1\nLine 2\n",
         }
@@ -555,6 +574,9 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             create_files=True,
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
@@ -657,6 +679,7 @@ class DownloadPathViewTests(PermissionTests):
 
     playground_memory_file_store = False
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     path_in_artifact: ClassVar[str]
     file_size: ClassVar[int]
@@ -670,7 +693,11 @@ class DownloadPathViewTests(PermissionTests):
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
         cls.token = cls.playground.create_token_enabled()
+        worker = cls.playground.create_worker()
+        worker.token = cls.token
+        worker.save()
         cls.path_in_artifact = "README.md"
         cls.file_size = 100
         cls.artifact, cls.files_contents = cls.playground.create_artifact(
@@ -688,6 +715,9 @@ class DownloadPathViewTests(PermissionTests):
         ]
         cls.tree, cls.tree_files_contents = cls.playground.create_artifact(
             cls.tree_paths, create_files=True
+        )
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
         )
 
     def permission_tests_get(

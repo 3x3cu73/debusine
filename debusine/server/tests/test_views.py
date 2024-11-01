@@ -24,10 +24,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.db.models import Max
-from django.http import Http404, HttpRequest
+from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.test import RequestFactory, override_settings
-from django.urls import ResolverMatch, reverse
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 from django.views import View
@@ -62,7 +62,6 @@ from debusine.server.serializers import (
 from debusine.server.tests.test_views_work_requests import WorkRequestTestCase
 from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.base import (
-    ArtifactInPublicWorkspace,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
@@ -1231,52 +1230,6 @@ class IsGetTests(TestCase):
         self.http_request.method = "POST"
 
         self.assertFalse(self.is_get.has_permission(self.http_request, None))
-
-
-class ArtifactInPublicWorkspaceTests(TestCase):
-    """Tests for ArtifactInPublicWorkspace class."""
-
-    def setUp(self):
-        """Initialize object."""
-        self.artifact, _ = self.create_artifact(paths=[])
-        self.artifact_in_public_workspace = ArtifactInPublicWorkspace()
-        self.request = HttpRequest()
-
-    def test_permission_granted_public_workspace(self):
-        """Permission granted: artifact is in a public workspace."""
-        self.assertTrue(self.artifact.workspace.public)
-
-        self.request.resolver_match = ResolverMatch(
-            func=None, args=[], kwargs={"artifact_id": self.artifact.id}
-        )
-
-        self.assertTrue(
-            self.artifact_in_public_workspace.has_permission(self.request, None)
-        )
-
-    def test_permission_denied_artifact_does_not_exist(self):
-        """Raise Http404: artifact does not exist."""
-        artifact_id = 0
-        self.request.resolver_match = ResolverMatch(
-            func=None, args=[], kwargs={"artifact_id": artifact_id}
-        )
-        with self.assertRaisesRegex(
-            Http404, f"Artifact {artifact_id} does not exist"
-        ):
-            self.artifact_in_public_workspace.has_permission(self.request, None)
-
-    def test_permission_denied_private_workspace(self):
-        """Permission denied: artifact's workspace is private."""
-        self.request.resolver_match = ResolverMatch(
-            func=None, args=[], kwargs={"artifact_id": self.artifact.id}
-        )
-        workspace = self.artifact.workspace
-        workspace.public = False
-        workspace.save()
-
-        self.assertFalse(
-            self.artifact_in_public_workspace.has_permission(self.request, None)
-        )
 
 
 class UploadFileViewTests(TestCase):
