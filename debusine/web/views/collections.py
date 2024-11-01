@@ -14,38 +14,23 @@ from typing import Any
 
 from django.db.models import Count, Q
 from django.http import Http404
-from django.views.generic.base import View
 
-from debusine.db.models import Collection, CollectionItem, Workspace
+from debusine.db.context import context
+from debusine.db.models import Collection, CollectionItem
 from debusine.web.forms import CollectionSearchForm
 from debusine.web.utils import ui_prototype
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
-    BaseUIView,
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
+    WorkspaceView,
 )
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkspaceViewMixin(BaseUIView, View):
-    """Common functions for workspace-specific views."""
-
-    def get_workspace(self) -> Workspace:
-        """Workspace for this request."""
-        if self.request.user.is_authenticated:
-            workspaces = Workspace.objects.all()
-        else:
-            workspaces = Workspace.objects.filter(public=True)
-        try:
-            return workspaces.get(name=self.kwargs["wname"])
-        except Workspace.DoesNotExist:
-            raise Http404(f"Workspace {self.kwargs['wname']} not found")
-
-
-class CollectionListView(WorkspaceViewMixin, ListViewBase[Collection]):
+class CollectionListView(WorkspaceView, ListViewBase[Collection]):
     """List collections."""
 
     model = Collection
@@ -56,13 +41,13 @@ class CollectionListView(WorkspaceViewMixin, ListViewBase[Collection]):
     def get_queryset(self):
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
-        return queryset.filter(workspace=self.workspace).exclude(
+        return queryset.filter(workspace=context.workspace).exclude(
             category="debusine:workflow-internal"
         )
 
 
 @ui_prototype
-class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
+class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
     """List collections with a given category."""
 
     model = Collection
@@ -74,7 +59,7 @@ class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
         return (
-            queryset.filter(workspace=self.workspace)
+            queryset.filter(workspace=context.workspace)
             .exclude(category="debusine:workflow-internal")
             .filter(category=self.kwargs["ccat"])
         )
@@ -86,7 +71,7 @@ class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
         return context
 
 
-class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
+class CollectionViewMixin(WorkspaceView, RightbarUIView):
     """Common functions for collection-specific views."""
 
     @cached_property
@@ -94,7 +79,7 @@ class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
         """Workspace for this request."""
         try:
             return Collection.objects.get(
-                workspace=self.workspace,
+                workspace=context.workspace,
                 name=self.kwargs["cname"],
                 category=self.kwargs["ccat"],
             )
@@ -108,8 +93,8 @@ class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
         """Return a list of sidebar items."""
         items = super().get_sidebar_items()
         items.append(sidebar.create_collection(self.collection))
-        assert self.workspace is not None
-        items.append(sidebar.create_workspace(self.workspace))
+        assert context.workspace is not None
+        items.append(sidebar.create_workspace(context.workspace))
         return items
 
     def get_context_data(self, *args, **kwargs):

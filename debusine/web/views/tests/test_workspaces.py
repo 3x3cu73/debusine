@@ -158,6 +158,14 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(
             reverse("workspaces:detail", kwargs={"wname": "Private"})
         )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.playground.create_group_role(
+            self.workspace_private, Workspace.Roles.OWNER, self.get_test_user()
+        )
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Private"})
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_name_duplicate(self):
