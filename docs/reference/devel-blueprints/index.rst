@@ -7,6 +7,7 @@ Development blueprints
 .. toctree::
 
     permissions
+    permission-predicates
     ui-views
     package-upload
     reverse-dependencies-autopkgtest

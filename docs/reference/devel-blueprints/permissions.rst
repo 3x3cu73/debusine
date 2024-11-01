@@ -603,6 +603,8 @@ can be provided as part of the procedure to start the workflow. There is
 currently no other reason for allowing an ordinary user to upload an artifact
 to a workspace.
 
+.. _permission-management-blueprint-initial-roles:
+
 Initial roles
 -------------
 
