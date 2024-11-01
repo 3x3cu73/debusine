@@ -13,7 +13,7 @@ import tempfile
 from datetime import timedelta
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, overload
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -41,6 +41,7 @@ from debusine.db.models import (
     FileInArtifact,
     FileStore,
     FileUpload,
+    Group,
     Scope,
     TaskDatabase,
     Token,
@@ -50,6 +51,9 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.permissions import Roles
+from debusine.db.models.scopes import ScopeRoles
+from debusine.db.models.workspaces import WorkspaceRoles
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -146,6 +150,54 @@ class Playground(ArtifactPlayground):
             email=email,
         )
         return user
+
+    @overload
+    def create_group_role(
+        self,
+        resource: Scope,
+        role: ScopeRoles,
+        *users: User,
+        name: str | None = None,
+    ) -> Group: ...
+
+    @overload
+    def create_group_role(
+        self,
+        resource: Workspace,
+        role: WorkspaceRoles,
+        *users: User,
+        name: str | None = None,
+    ) -> Group: ...
+
+    def create_group_role(
+        self,
+        resource: Model,
+        role: Roles,
+        *users: User,
+        name: str | None = None,
+    ) -> Group:
+        """Create a group with the given role on a resource."""
+        if isinstance(resource, Scope):
+            group_scope = resource
+        elif hasattr(resource, "scope"):
+            group_scope = resource.scope
+        # Currently not used
+        # elif hasattr(resource, "workspace"):
+        #     group_scope = resource.workspace.scope
+        else:
+            raise NotImplementedError(
+                "unable to get scope for"
+                f" {resource.__class__.__name__} resources"
+            )
+
+        if name is None:
+            name = f"{resource} {role}"
+
+        group = Group.objects.create(scope=group_scope, name=name)
+        getattr(resource, "assign_role")(role, group)
+        for user in users:
+            group.users.add(user)
+        return group
 
     def create_token_enabled(
         self, with_user: bool = False, **kwargs: Any

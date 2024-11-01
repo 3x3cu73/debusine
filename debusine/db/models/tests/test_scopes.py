@@ -122,8 +122,7 @@ class ScopeTests(TestCase):
     def test_get_roles(self) -> None:
         """Test Scope.get_roles."""
         scope = Scope.objects.create(name="Scope")
-        group = Group.objects.create(name="Group", scope=scope)
-        scope.assign_role(ScopeRole.Roles.OWNER, group)
+        group = self.playground.create_group_role(scope, ScopeRole.Roles.OWNER)
 
         user = self.playground.get_default_user()
         self.assertQuerySetEqual(scope.get_roles(user), [])
@@ -134,10 +133,12 @@ class ScopeTests(TestCase):
     def test_get_roles_multiple_groups(self) -> None:
         """Test Scope.get_roles."""
         scope = Scope.objects.create(name="Scope")
-        group1 = Group.objects.create(name="Group1", scope=scope)
-        group2 = Group.objects.create(name="Group2", scope=scope)
-        scope.assign_role(ScopeRole.Roles.OWNER, group1)
-        scope.assign_role(ScopeRole.Roles.OWNER, group2)
+        group1 = self.playground.create_group_role(
+            scope, ScopeRole.Roles.OWNER, name="Group1"
+        )
+        group2 = self.playground.create_group_role(
+            scope, ScopeRole.Roles.OWNER, name="Group2"
+        )
 
         user = self.playground.get_default_user()
         self.assertQuerySetEqual(scope.get_roles(user), [])
