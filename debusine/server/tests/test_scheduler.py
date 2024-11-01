@@ -253,7 +253,7 @@ class TaskDatabaseTests(TestCase):
     def test_lookup_singleton_collection(self) -> None:
         """Look up a singleton collection."""
         workspace = self.playground.create_workspace(name="test", public=True)
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop", workspace=workspace
         )
         collection = self.playground.create_singleton_collection(
