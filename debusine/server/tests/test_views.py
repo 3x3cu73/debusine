@@ -3028,7 +3028,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_success(self):
         """Create a new workflow template."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
         task_data = {
@@ -3055,7 +3055,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self):
         """Create a new workflow template in a non-default workspace."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
         with context.disable_permission_checks():
@@ -3081,7 +3081,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_without_permissions(self):
         """Unprivileged users may not create with positive priorities."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
 
@@ -3103,10 +3103,10 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_with_permissions(self):
         """Privileged users may create with positive priorities."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -3153,7 +3153,7 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
         task_data = {"architectures": ["amd64", "arm64"]}
@@ -3171,7 +3171,7 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
 
@@ -3189,10 +3189,10 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -3222,7 +3222,7 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "delete_workflowtemplate"
         )
 

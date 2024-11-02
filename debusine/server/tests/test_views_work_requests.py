@@ -617,7 +617,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Patch a work request and return its new representation."""
         self.create_test_work_request()
         token = self.create_token_enabled(with_user=True)
-        self.add_user_permission(
+        self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -742,7 +742,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Only certain properties of work requests may be patched."""
         self.create_test_work_request()
         token = self.create_token_enabled(with_user=True)
-        self.add_user_permission(
+        self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -949,7 +949,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_neither_notes_nor_action(self) -> None:
         """At least one of notes and action must be set."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         response = self.post(work_request_id=self.work_request.id)
@@ -963,7 +963,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
@@ -980,7 +980,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_manual(self) -> None:
         """The work request must have the manual unblock strategy."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
@@ -996,7 +996,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_part_of_workflow(self) -> None:
         """The work request must be part of a workflow."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         work_request = self.playground.create_work_request(
@@ -1015,7 +1015,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_blocked(self) -> None:
         """The work request must currently be blocked."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         self.work_request.status = WorkRequest.Statuses.PENDING
@@ -1030,7 +1030,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_accept(self) -> None:
         """Accept a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1058,7 +1058,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject(self) -> None:
         """Reject a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1087,7 +1087,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1112,7 +1112,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject_retry_accept(self) -> None:
         """Reject a blocked work request, then retry it, then accept it."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 

@@ -349,13 +349,6 @@ class TestCase(
         return cls.playground.create_token_enabled(with_user, **kwargs)
 
     @classmethod
-    def add_user_permission(
-        cls, user: User, model: type[Model], codename: str
-    ) -> None:
-        """Add a permission to a user."""
-        cls.playground.add_user_permission(user, model, codename)
-
-    @classmethod
     def create_file_in_backend(
         cls,
         backend: FileBackendInterface[Any],
