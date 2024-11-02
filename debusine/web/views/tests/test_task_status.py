@@ -34,6 +34,21 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             response, "<p>There are no pending work requests.</p>", html=True
         )
 
+    def test_template_simple(self):
+        """Test template row for arch-None without any tasks."""
+        self.playground.create_worker(
+            worker_type=WorkerType.EXTERNAL,
+            extra_dynamic_metadata={
+                "system:host_architecture": "amd64",
+                "system:architectures": ["amd64", "i386"],
+            },
+        ).mark_connected()
+        response = self.client.get(reverse("task-status"))
+        tree = self.assertHTMLValid(response)
+        arch_table = tree.xpath("//table[@id='task-arch-queue']")[0]
+        row = arch_table.tbody.xpath("tr[@id='arch-_none_']")[0]
+        self.assertIsNotNone(row)
+
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_template(self) -> None:
         """Test template contains expected output."""
