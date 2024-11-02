@@ -12,7 +12,7 @@ from typing import Any
 
 from django.views.generic import TemplateView
 
-from debusine.server.status import WorkerStatus
+from debusine.server.status import TaskQueueSummary, WorkerStatus
 from debusine.tasks.models import WorkerType
 
 
@@ -46,7 +46,9 @@ class TaskStatusView(TemplateView):
         if status.worker_tasks_arch:
             # Sorts last
             arch_status["_none_"] = {
-                "worker_tasks_arch": status.worker_tasks_arch[None],
+                "worker_tasks_arch": status.worker_tasks_arch.get(
+                    None, TaskQueueSummary()
+                ),
                 "external_workers_arch": status.workers[WorkerType.EXTERNAL],
             }
         context["arch_status"] = arch_status
