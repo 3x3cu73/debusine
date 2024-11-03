@@ -2756,6 +2756,7 @@ class LookupMultipleViewTests(TestCase):
                     "collection": "collection@test",
                     "data_matchers": (),
                     "name_matcher": None,
+                    "lookup_filters": (),
                 },
             ),
         )

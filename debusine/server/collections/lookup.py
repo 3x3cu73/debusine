@@ -343,6 +343,16 @@ def _lookup_dict(
         objects = objects.annotate(**{annotation: KT(f"data__{key}")}).filter(
             **{f"{annotation}__{matcher.kind}": matcher.value}
         )
+    for key, value in lookup.lookup_filters:
+        objects = objects.filter(
+            collection.manager.lookup_filter(
+                key,
+                value,
+                workspace=workspace,
+                user=user,
+                workflow_root=workflow_root,
+            )
+        )
     objects = objects.select_related("artifact", "collection")
 
     # Execute the query.

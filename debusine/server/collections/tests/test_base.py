@@ -349,6 +349,18 @@ class CollectionManagerInterfaceTests(TestCase):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("name:nonexistent"))
 
+    def test_lookup_filter_unexpected_format_raise_lookup_error(self) -> None:
+        """`lookup_filter` raises `LookupError`: invalid format."""
+        with self.assertRaisesRegex(
+            LookupError, '^Unexpected lookup filter format: "nonsense"$'
+        ):
+            self.manager.lookup_filter(
+                "nonsense",
+                "foo",
+                workspace=self.playground.get_default_workspace(),
+                user=self.playground.get_default_user(),
+            )
+
     def test_get_manager_for(self) -> None:
         """Test getting specialized manager."""
         collection = Collection.objects.create(
