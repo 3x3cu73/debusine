@@ -9,16 +9,21 @@
 
 """Unit tests for DebianPackageBuildLogsManager."""
 
+from django.db.models import Q
+
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, default_workspace
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
     ItemAdditionError,
 )
+from debusine.server.collections.lookup import LookupResult, lookup_multiple
+from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase
 
 
@@ -460,3 +465,160 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item.removed_by_user, self.user)
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)
+
+    def test_do_lookup_filter_unexpected_format(self) -> None:
+        """`do_lookup_filter` raises LookupError for an unexpected format."""
+        with self.assertRaisesRegex(
+            LookupError, r'^Unexpected lookup filter format: "invalid"'
+        ):
+            self.manager.lookup_filter(
+                "invalid", "foo", workspace=self.workspace, user=self.user
+            )
+
+    def test_do_lookup_filter_same_work_request_single(self) -> None:
+        """`do_lookup_filter`: `same_work_request` with a single lookup."""
+        work_requests = [
+            self.playground.create_work_request() for _ in range(2)
+        ]
+        upload, _ = self.playground.create_artifact(
+            category=ArtifactCategory.UPLOAD, work_request=work_requests[0]
+        )
+        build_logs = [
+            self.playground.create_artifact(
+                category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                work_request=work_request,
+            )[0]
+            for work_request in work_requests
+        ]
+        items = [
+            self.manager.add_artifact(
+                build_log,
+                user=self.user,
+                variables={
+                    "work_request_id": build_log.created_by_work_request_id,
+                    "vendor": "debian",
+                    "codename": "bookworm",
+                    "architecture": "amd64",
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1.0-1",
+                },
+            )
+            for build_log in build_logs
+        ]
+        subordinate_lookup = f"{upload.id}@artifacts"
+
+        condition = self.manager.lookup_filter(
+            "same_work_request",
+            subordinate_lookup,
+            workspace=self.workspace,
+            user=self.user,
+        )
+        self.assertEqual(
+            condition, Q(data__work_request_id__in={work_requests[0].id})
+        )
+        self.assertQuerySetEqual(
+            CollectionItem.active_objects.filter(
+                parent_collection=self.collection
+            ).filter(condition),
+            [items[0]],
+        )
+        self.assertCountEqual(
+            lookup_multiple(
+                LookupMultiple.parse_obj(
+                    {
+                        "collection": self.collection.id,
+                        "lookup__same_work_request": subordinate_lookup,
+                    }
+                ),
+                self.workspace,
+                user=self.user,
+                expect_type=LookupChildType.ARTIFACT,
+            ),
+            [
+                LookupResult(
+                    result_type=CollectionItem.Types.ARTIFACT,
+                    collection_item=items[0],
+                    artifact=build_logs[0],
+                )
+            ],
+        )
+
+    def test_do_lookup_filter_same_work_request_multiple(self) -> None:
+        """`do_lookup_filter`: `same_work_request` with a multiple lookup."""
+        work_requests = [
+            self.playground.create_work_request() for _ in range(3)
+        ]
+        uploads = [
+            self.playground.create_artifact(
+                category=ArtifactCategory.UPLOAD, work_request=work_request
+            )[0]
+            for work_request in work_requests[:2]
+        ]
+        build_logs = [
+            self.playground.create_artifact(
+                category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                work_request=work_request,
+            )[0]
+            for work_request in work_requests
+        ]
+        items = [
+            self.manager.add_artifact(
+                build_log,
+                user=self.user,
+                variables={
+                    "work_request_id": build_log.created_by_work_request_id,
+                    "vendor": "debian",
+                    "codename": "bookworm",
+                    "architecture": "amd64",
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1.0-1",
+                },
+            )
+            for build_log in build_logs
+        ]
+        subordinate_lookup = LookupMultiple.parse_obj(
+            [f"{upload.id}@artifacts" for upload in uploads]
+        )
+
+        condition = self.manager.lookup_filter(
+            "same_work_request",
+            subordinate_lookup,
+            workspace=self.workspace,
+            user=self.user,
+        )
+        self.assertEqual(
+            condition,
+            Q(
+                data__work_request_id__in={
+                    work_request.id for work_request in work_requests[:2]
+                }
+            ),
+        )
+        self.assertQuerySetEqual(
+            CollectionItem.active_objects.filter(
+                parent_collection=self.collection
+            ).filter(condition),
+            items[:2],
+            ordered=False,
+        )
+        self.assertCountEqual(
+            lookup_multiple(
+                LookupMultiple.parse_obj(
+                    {
+                        "collection": self.collection.id,
+                        "lookup__same_work_request": subordinate_lookup,
+                    }
+                ),
+                self.workspace,
+                user=self.user,
+                expect_type=LookupChildType.ARTIFACT,
+            ),
+            [
+                LookupResult(
+                    result_type=CollectionItem.Types.ARTIFACT,
+                    collection_item=item,
+                    artifact=build_log,
+                )
+                for item, build_log in zip(items[:2], build_logs[:2])
+            ],
+        )
