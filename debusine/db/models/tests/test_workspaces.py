@@ -28,6 +28,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
+from debusine.db.models.permissions import PermissionUser
 from debusine.db.models.workspaces import WorkspaceChain, WorkspaceRole
 from debusine.test.django import (
     AllowAll,
@@ -479,6 +480,14 @@ class WorkspaceTests(TestCase):
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
 
+    def test_set_current_with_token(self) -> None:
+        """Test set_current without user."""
+        context.set_scope(self.scope)
+        context.set_worker_token(self.playground.create_token_enabled())
+        self.a.set_current()
+        self.assertEqual(context.workspace, self.a)
+        self.assertEqual(context.workspace_roles, frozenset())
+
     def test_context_cannot_change_workspace(self) -> None:
         """Changing workspace in context is not allowed."""
         context.set_scope(self.scope)
@@ -663,6 +672,36 @@ class WorkspaceTests(TestCase):
             [self.b, self.c, self.d, self.system],
             ordered=False,
         )
+
+    def test_can_display_with_token(self) -> None:
+        """Test can_display with a worker token."""
+        # Make a private
+        self.a.public = False
+        self.a.save()
+
+        user: PermissionUser
+
+        # Workspace is not accessible
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assertFalse(self.a.can_display(user))
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.b, self.c, self.d, self.system],
+                    ordered=False,
+                )
+
+        context.set_worker_token(self.playground.create_token_enabled())
+
+        # Workspace is now accessible also without user information
+        for user in (None, AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assertTrue(self.a.can_display(user))
+                self.assertQuerySetEqual(
+                    Workspace.objects.can_display(user=user),
+                    [self.a, self.b, self.c, self.d, self.system],
+                    ordered=False,
+                )
 
     def test_create_checks(self) -> None:
         """Test can_create_workspace hook in save."""

@@ -17,34 +17,20 @@ from typing import Any, ClassVar
 from django.db import connection
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Scope, User, Workspace
-from debusine.test.django import TestCase, TransactionTestCase
+from debusine.db.models import Scope, Token, User, Workspace
+from debusine.test.django import (
+    BaseDjangoTestCase,
+    TestCase,
+    TransactionTestCase,
+)
 
 
-class TestAppContext(TestCase):
-    """Test application context variables."""
-
-    user: ClassVar[User]
-    scope: ClassVar[Scope]
-    workspace: ClassVar[Workspace]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        super().setUpTestData()
-        cls.scope = cls.playground.default_scope
-        cls.workspace = cls.playground.get_default_workspace()
-        cls.user = cls.playground.get_default_user()
-
-    def setUp(self):
-        """Ensure context is not left dirty by a bug in a previous test."""
-        super().setUp()
-        context.reset()
-        self.assertIsNone(context.scope)
-        self.assertIsNone(context.workspace)
+class TestContextBase(BaseDjangoTestCase):
+    """Common base for context tests."""
 
     def assert_context_initial(self) -> None:
         """Check that the context has initial values."""
+        self.assertIsNone(context.worker_token)
         self.assertIsNone(context.user)
         self.assertIsNone(context.scope)
         self.assertIsNone(context._scope_roles.get())
@@ -66,15 +52,56 @@ class TestAppContext(TestCase):
 
     def assert_context_all_set(self) -> None:
         """Check that the context has been set to default test values."""
-        self.assertEqual(context.user, self.user)
-        self.assertEqual(context.require_user(), self.user)
-        self.assertEqual(context.scope, self.scope)
-        self.assertEqual(context.require_scope(), self.scope)
+        self.assertEqual(
+            context.worker_token,
+            self.worker_token,  # type: ignore[attr-defined]
+        )
+        self.assertEqual(context.user, self.user)  # type: ignore[attr-defined]
+        self.assertEqual(
+            context.require_user(), self.user  # type: ignore[attr-defined]
+        )
+        self.assertEqual(
+            context.scope, self.scope  # type: ignore[attr-defined]
+        )
+        self.assertEqual(
+            context.require_scope(), self.scope  # type: ignore[attr-defined]
+        )
         self.assertIsNotNone(context._scope_roles.get())
-        self.assertEqual(context.workspace, self.workspace)
+        self.assertEqual(
+            context.workspace, self.workspace  # type: ignore[attr-defined]
+        )
         self.assertIsNotNone(context._workspace_roles.get())
-        self.assertEqual(context.require_workspace(), self.workspace)
+        self.assertEqual(
+            context.require_workspace(),
+            self.workspace,  # type: ignore[attr-defined]
+        )
         self.assertTrue(context.permission_checks_disabled)
+
+
+class TestAppContext(TestContextBase, TestCase):
+    """Test application context variables."""
+
+    worker_token: ClassVar[Token]
+    user: ClassVar[User]
+    scope: ClassVar[Scope]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope = cls.playground.default_scope
+        cls.workspace = cls.playground.get_default_workspace()
+        cls.user = cls.playground.get_default_user()
+        cls.worker_token = cls.playground.create_token_enabled()
+
+    def setUp(self):
+        """Ensure context is not left dirty by a bug in a previous test."""
+        super().setUp()
+        context.reset()
+        self.assertIsNone(context.scope)
+        self.assertIsNone(context.workspace)
+        self.assertIsNone(context.user)
 
     def run_in_task(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -98,6 +125,7 @@ class TestAppContext(TestCase):
         with context.local():
             context.set_scope(self.scope)
             context.set_user(self.user)
+            context.set_worker_token(self.worker_token)
             self.workspace.set_current()
             context._permission_checks_disabled.set(True)
             self.assert_context_all_set()
@@ -109,6 +137,7 @@ class TestAppContext(TestCase):
         try:
             context.set_scope(self.scope)
             context.set_user(self.user)
+            context.set_worker_token(self.worker_token)
             self.workspace.set_current()
             context._permission_checks_disabled.set(True)
 
@@ -124,6 +153,7 @@ class TestAppContext(TestCase):
         """Calling reset() sets context to its initial values."""
         context.set_scope(self.scope)
         context.set_user(self.user)
+        context.set_worker_token(self.worker_token)
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
         self.assert_context_all_set()
@@ -135,6 +165,7 @@ class TestAppContext(TestCase):
         """Check visibility with asyncio tasks."""
         context.set_scope(self.scope)
         context.set_user(self.user)
+        context.set_worker_token(self.worker_token)
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
@@ -156,6 +187,7 @@ class TestAppContext(TestCase):
         self.assertEqual(context.scope, self.scope)
         self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
+        self.assertIsNone(context.worker_token)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
         self.assertFalse(context.permission_checks_disabled)
@@ -172,6 +204,7 @@ class TestAppContext(TestCase):
         self.assertEqual(context.scope, self.scope)
         self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
+        self.assertIsNone(context.worker_token)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
 
@@ -184,6 +217,7 @@ class TestAppContext(TestCase):
         self.assertIsNone(context.scope)
         self.assertIsNone(context._scope_roles.get())
         self.assertIsNone(context.user)
+        self.assertIsNone(context.worker_token)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
 
@@ -202,6 +236,7 @@ class TestAppContext(TestCase):
         self.assertEqual(context.scope, self.scope)
         self.assertIsNotNone(context._scope_roles.get())
         self.assertEqual(context.user, self.user)
+        self.assertIsNone(context.worker_token)
         self.assertIsNone(context.workspace)
         self.assertIsNone(context._workspace_roles.get())
 
@@ -253,9 +288,49 @@ class TestAppContext(TestCase):
             context.workspace_roles, frozenset((Scope.Roles.OWNER,))
         )
 
+    def test_set_worker_token(self) -> None:
+        """Test set_worker_token."""
+        context.set_worker_token(self.worker_token)
+        self.assertEqual(context.worker_token, self.worker_token)
 
-class TestThread(TransactionTestCase):
+    def test_set_worker_token_disabled(self) -> None:
+        """Test set_worker_token with a disabled token."""
+        self.worker_token.disable()
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "Token is disabled"
+        ):
+            context.set_worker_token(self.worker_token)
+        self.assert_context_initial()
+
+    def test_cannot_change_worker_token(self) -> None:
+        """Changing user is not allowed."""
+        token1 = self.playground.create_token_enabled()
+
+        context.set_worker_token(self.worker_token)
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "Token was already set"
+        ):
+            context.set_worker_token(token1)
+
+        self.assertEqual(context.worker_token, self.worker_token)
+
+
+class TestThread(TestContextBase, TransactionTestCase):
     """Test thread isolation for application context."""
+
+    worker_token: Token
+    user: User
+    scope: Scope
+    workspace: Workspace
+
+    @context.disable_permission_checks()
+    def setUp(self) -> None:
+        """Set up common test data."""
+        super().setUp()
+        self.scope = self.playground.default_scope
+        self.workspace = self.playground.get_default_workspace()
+        self.user = self.playground.get_default_user()
+        self.worker_token = self.playground.create_token_enabled()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -278,56 +353,39 @@ class TestThread(TransactionTestCase):
 
     def test_visibility_thread(self) -> None:
         """Check visibility with subthreads."""
-        self.assertIsNone(context.scope)
-        self.assertIsNone(context.user)
-        self.assertIsNone(context._scope_roles.get())
-        self.assertIsNone(context.workspace)
-        self.assertIsNone(context._workspace_roles.get())
-        self.assertFalse(context.permission_checks_disabled)
-
         with context.disable_permission_checks():
-            scope = self.playground.get_or_create_scope(name="scope")
-            workspace = self.playground.create_workspace(
-                scope=scope, name="test", public=True
-            )
-            user = self.playground.get_default_user()
-
             scope1 = self.playground.get_or_create_scope(name="scope1")
             workspace1 = self.playground.create_workspace(
                 scope=scope1, name="test1", public=True
             )
             user1 = self.playground.create_user("test1")
+            token1 = self.playground.create_token_enabled()
 
-        context.set_scope(scope)
-        context.set_user(user)
-        workspace.set_current()
+        self.assert_context_initial()
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        context.set_worker_token(self.worker_token)
+        self.workspace.set_current()
+        context._permission_checks_disabled.set(True)
 
         def _test():
             # Application context is cleared when changing Thread
-            self.assertIsNone(context.scope)
-            self.assertIsNone(context._scope_roles.get())
-            self.assertIsNone(context.user)
-            self.assertIsNone(context.workspace)
-            self.assertIsNone(context._workspace_roles.get())
-            self.assertFalse(context.permission_checks_disabled)
+            self.assert_context_initial()
 
             context.set_scope(scope1)
             context.set_user(user1)
+            context.set_worker_token(token1)
             workspace1.set_current()
             context._permission_checks_disabled.set(True)
 
             self.assertEqual(context.scope, scope1)
             self.assertIsNotNone(context._scope_roles.get())
             self.assertEqual(context.user, user1)
+            self.assertEqual(context.worker_token, token1)
             self.assertEqual(context.workspace, workspace1)
             self.assertIsNotNone(context._workspace_roles.get())
             self.assertTrue(context.permission_checks_disabled)
 
         self.run_in_thread(_test)
 
-        self.assertEqual(context.scope, scope)
-        self.assertIsNotNone(context._scope_roles.get())
-        self.assertEqual(context.user, user)
-        self.assertEqual(context.workspace, workspace)
-        self.assertIsNotNone(context._workspace_roles.get())
-        self.assertFalse(context.permission_checks_disabled)
+        self.assert_context_all_set()

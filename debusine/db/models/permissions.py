@@ -13,13 +13,12 @@ import functools
 from collections.abc import Callable
 from typing import Any, TYPE_CHECKING, TypeAlias, TypeVar, Union
 
+from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model, Q, QuerySet, TextChoices
 
 from debusine.db.context import ContextConsistencyError, context
 
 if TYPE_CHECKING:
-    from django.contrib.auth.models import AnonymousUser
-
     from debusine.db.models import User
 
 
@@ -28,7 +27,7 @@ class Roles(TextChoices):
 
 
 #: Type alias for the user variable used by permission predicates
-PermissionUser: TypeAlias = Union["User", "AnonymousUser", None]
+PermissionUser: TypeAlias = Union["User", AnonymousUser, None]
 
 M = TypeVar("M", bound=Model)
 QS = TypeVar("QS", bound=QuerySet[Any, Any])
@@ -52,7 +51,10 @@ def permission_check(
         # User has not been set in the context: context.user is passed, but it
         # contains None
         if user is None:
-            raise ContextConsistencyError("user was not set in context")
+            if context.worker_token is None:
+                raise ContextConsistencyError("user was not set in context")
+            else:
+                user = AnonymousUser()
 
         return f(self, user)
 
@@ -72,7 +74,10 @@ def permission_filter(
         # User has not been set in the context: context.user is passed, but it
         # contains None
         if user is None:
-            raise ContextConsistencyError("user was not set in context")
+            if context.worker_token is None:
+                raise ContextConsistencyError("user was not set in context")
+            else:
+                user = AnonymousUser()
 
         return f(self, user)
 

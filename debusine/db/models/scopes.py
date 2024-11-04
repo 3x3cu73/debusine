@@ -141,6 +141,7 @@ class Scope(models.Model):
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator
+        # Token is not taken into account here
         if not user.is_authenticated:
             return False
         if self == context.scope:
