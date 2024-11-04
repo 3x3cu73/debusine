@@ -29,6 +29,8 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     BaseTaskData,
+    LintianFailOnSeverity,
+    LintianOutput,
     LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
@@ -245,3 +247,28 @@ class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
     source_artifact_id: int
     binary_artifacts_ids: list[int]
     context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+
+
+class LintianWorkflowData(BaseWorkflowData):
+    """`lintian` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.UNSHARE
+
+    architectures: list[str] | None = None
+    output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
+
+    include_tags: list[str] = pydantic.Field(default_factory=list)
+    exclude_tags: list[str] = pydantic.Field(default_factory=list)
+    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+
+class LintianWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for `lintian` workflow."""
+
+    source_artifact_id: int
+    binary_artifacts_ids: list[int]
