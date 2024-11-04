@@ -589,12 +589,15 @@ class LookupSingleTests(LookupMixin, TestCase):
             ("bare", LookupChildType.BARE, bare_item),
             ("bare", LookupChildType.ARTIFACT, None),
             ("bare", LookupChildType.COLLECTION, None),
+            ("bare", LookupChildType.ANY, bare_item),
             ("artifact", LookupChildType.BARE, None),
             ("artifact", LookupChildType.ARTIFACT, artifact_item),
             ("artifact", LookupChildType.COLLECTION, None),
+            ("artifact", LookupChildType.ANY, artifact_item),
             ("sub-collection", LookupChildType.BARE, None),
             ("sub-collection", LookupChildType.ARTIFACT, None),
             ("sub-collection", LookupChildType.COLLECTION, collection_item),
+            ("sub-collection", LookupChildType.ANY, collection_item),
         ):
             lookup = f"collection@{CollectionCategory.WORKFLOW_INTERNAL}/{name}"
             with self.subTest(lookup=lookup, expect_type=expect_type):
@@ -755,6 +758,25 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (collection1, collection2),
         )
 
+    def test_child_type_any(self) -> None:
+        """Don't restrict by child type."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        bare = self.playground.create_bare_data_item(collection, "bare")
+        artifact = self.create_artifact_item(collection, "artifact")
+        sub_collection = self.create_collection_item(
+            collection, "sub-collection"
+        )
+
+        self.assert_lookup_equal(
+            {
+                "collection": f"collection@{CollectionCategory.TEST}",
+                "child_type": "any",
+            },
+            (bare, artifact, sub_collection),
+        )
+
     def test_expect_type(self) -> None:
         """If `expect_type` is given, the child type must match it."""
         self.playground.create_collection("collection", CollectionCategory.TEST)
@@ -763,12 +785,19 @@ class LookupMultipleTests(LookupMixin, TestCase):
             ("bare", LookupChildType.BARE, True),
             ("bare", LookupChildType.ARTIFACT, False),
             ("bare", LookupChildType.COLLECTION, False),
+            ("bare", LookupChildType.ANY, True),
             ("artifact", LookupChildType.BARE, False),
             ("artifact", LookupChildType.ARTIFACT, True),
             ("artifact", LookupChildType.COLLECTION, False),
+            ("artifact", LookupChildType.ANY, True),
             ("collection", LookupChildType.BARE, False),
             ("collection", LookupChildType.ARTIFACT, False),
             ("collection", LookupChildType.COLLECTION, True),
+            ("collection", LookupChildType.ANY, True),
+            ("any", LookupChildType.BARE, False),
+            ("any", LookupChildType.ARTIFACT, False),
+            ("any", LookupChildType.COLLECTION, False),
+            ("any", LookupChildType.ANY, True),
         ):
             lookup = {
                 "collection": f"collection@{CollectionCategory.TEST}",

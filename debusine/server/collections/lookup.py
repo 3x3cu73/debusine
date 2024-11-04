@@ -177,7 +177,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: LookupChildType | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
 ) -> LookupResult: ...
 
 
@@ -188,7 +188,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: LookupChildType | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
 ) -> LookupResult:
     """
     Look up a collection item using a single lookup syntax.
@@ -243,7 +243,7 @@ def lookup_single(
             collection=item.collection,
         )
 
-    if expect_type is not None:
+    if expect_type != LookupChildType.ANY:
         expected_result_type = {
             LookupChildType.BARE: CollectionItem.Types.BARE,
             LookupChildType.ARTIFACT: CollectionItem.Types.ARTIFACT,
@@ -265,14 +265,14 @@ def _lookup_dict(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: LookupChildType | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
 ) -> list[LookupResult]:
     """
     Look up collection items using the dictionary lookup syntax.
 
     See :ref:`lookup-dict`.
     """
-    if expect_type is not None and expect_type != lookup.child_type:
+    if expect_type != LookupChildType.ANY and expect_type != lookup.child_type:
         raise LookupError(
             f"Only lookups for type {expect_type.name.lower()!r} are allowed "
             f"here"
@@ -293,14 +293,15 @@ def _lookup_dict(
     # it's good enough if the item is in a collection we can see.
     match lookup.child_type:
         case LookupChildType.BARE:
-            child_type = CollectionItem.Types.BARE
+            objects = objects.filter(child_type=CollectionItem.Types.BARE)
         case LookupChildType.ARTIFACT:
-            child_type = CollectionItem.Types.ARTIFACT
+            objects = objects.filter(child_type=CollectionItem.Types.ARTIFACT)
         case LookupChildType.COLLECTION:
-            child_type = CollectionItem.Types.COLLECTION
+            objects = objects.filter(child_type=CollectionItem.Types.COLLECTION)
+        case LookupChildType.ANY:
+            pass
         case _ as unreachable:
             assert_never(unreachable)
-    objects = objects.filter(child_type=child_type)
     if lookup.category is not None:
         objects = objects.filter(category=lookup.category)
     if lookup.name_matcher is not None:
@@ -358,7 +359,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: LookupChildType | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
 ) -> Sequence[LookupResult]: ...
 
 
@@ -369,7 +370,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: LookupChildType | None = None,
+    expect_type: LookupChildType = LookupChildType.ANY,
 ) -> Sequence[LookupResult]:
     """
     Look up collection items using a multiple lookup syntax.

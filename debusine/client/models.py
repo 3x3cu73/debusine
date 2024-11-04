@@ -227,6 +227,7 @@ class LookupChildType(StrEnum):
     BARE = "bare"
     ARTIFACT = "artifact"
     COLLECTION = "collection"
+    ANY = "any"
 
 
 class LookupResultType(StrEnum):

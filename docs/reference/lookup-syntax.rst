@@ -77,9 +77,9 @@ All other keys are filters on properties of the active items in this
 collection.  Only certain keys are allowed:
 
 * ``child_type``: match items with the given type (``bare``, ``artifact``,
-  or ``collection``), defaulting to ``artifact``.  (Note to implementers:
-  the choices here are not quite the same as the internal database
-  representation.)
+  or ``collection``), defaulting to ``artifact``.  ``any`` matches items of
+  any type.  (Note to implementers: the choices here are not quite the same
+  as the internal database representation.)
 * ``category``: match items with the given category.
 * ``name``: match items with the given name.
 * ``data__KEY``: match items whose per-item data has a field called ``KEY``
