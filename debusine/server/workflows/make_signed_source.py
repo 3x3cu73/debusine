@@ -11,7 +11,6 @@
 
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
 from debusine.db.models import WorkRequest
-from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
@@ -64,9 +63,9 @@ class MakeSignedSourceWorkflow(
         """Create work requests and sub-workflows."""
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
-        architectures = self._extract_architectures(
+        architectures = self.get_architectures(
             self.data.signing_template_artifacts
-        ).intersection(self._extract_architectures(self.data.binary_artifacts))
+        ).intersection(self.get_architectures(self.data.binary_artifacts))
 
         architectures = architectures.intersection(self.data.architectures)
 
@@ -115,25 +114,6 @@ class MakeSignedSourceWorkflow(
                     architectures=sbuild_architectures,
                     architecture=arch,
                 )
-
-    def _extract_architectures(self, lookup: LookupMultiple) -> set[str]:
-        """
-        Return set with all the architectures from lookup.
-
-        The architectures are extracted from each lookup result.
-        """
-        # This is to allow the lookups (self.data.binary_artifacts,
-        # self.data.signing_template_artifacts) to be something that
-        # resolves to an artifact; or something that resolves to a
-        # collection item
-        results = lookup_multiple(
-            lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-        )
-
-        return {self.lookup_result_architecture(result) for result in results}
 
     def _populate_extract_for_signing(
         self,

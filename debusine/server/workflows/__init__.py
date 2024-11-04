@@ -14,6 +14,10 @@ from typing import cast
 
 from debusine.server.workflows.autopkgtest import AutopkgtestWorkflow
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
+from debusine.server.workflows.lintian import LintianWorkflow
+from debusine.server.workflows.make_signed_source import (
+    MakeSignedSourceWorkflow,
+)
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.server.workflows.package_upload import PackageUploadWorkflow
 from debusine.server.workflows.sbuild import SbuildWorkflow
@@ -26,6 +30,8 @@ __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
 
 __all__ = [
     "AutopkgtestWorkflow",
+    "LintianWorkflow",
+    "MakeSignedSourceWorkflow",
     "NoopWorkflow",
     "PackageUploadWorkflow",
     "SbuildWorkflow",

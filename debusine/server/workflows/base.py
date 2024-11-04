@@ -372,12 +372,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def filter_artifact_lookup(
         self, lookup: LookupMultiple, architectures: Sequence[str]
     ) -> LookupMultiple:
-        """
-        Filter an artifact lookup by architecture.
-
-        Results that do not have an `architecture` field in their per-item
-        data are assumed to be relevant to all architectures.
-        """
+        """Filter an artifact lookup by architecture."""
         results = lookup_multiple(
             lookup,
             self.workspace,
@@ -391,6 +386,22 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 relevant.append(reconstruct_lookup(result))
 
         return LookupMultiple.parse_obj(sorted(relevant))
+
+    def get_architectures(self, lookup: LookupMultiple) -> set[str]:
+        """
+        Return set with all the architectures in the artifacts from the lookup.
+
+        The architectures are extracted from each lookup result using
+        :py:meth:`lookup_result_architecture`.
+        """
+        results = lookup_multiple(
+            lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+        )
+
+        return {self.lookup_result_architecture(result) for result in results}
 
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
