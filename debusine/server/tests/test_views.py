@@ -234,7 +234,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -251,7 +251,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -277,7 +277,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_01)
@@ -298,7 +298,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # New request to check the new order
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_02)
@@ -307,7 +307,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """Assert debusine sends HTTP 204 when nothing assigned to Worker."""
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -365,7 +365,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": result},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -395,7 +395,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': max_id + 1},
             ),
             data={"result": WorkRequest.Results.SUCCESS},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -416,7 +416,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": "something not recognised"},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -445,7 +445,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 'api:work-request-completed',
                 kwargs={'work_request_id': another_work_request.id},
             ),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.assertResponseProblem(
@@ -483,7 +483,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         response = self.client.put(
             reverse('api:worker-dynamic-metadata'),
             data=metadata,
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
             content_type="application/json",
         )
 
@@ -1030,8 +1030,7 @@ class ArtifactTests(TestCase):
         hostname = "example.com"
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
-            HTTP_TOKEN=token_key,
-            HTTP_HOST=hostname,
+            headers={"token": token_key, "host": hostname},
         )
         # HTTP_HOST must be a real hostname. By default, it is "testserver",
         # The Serializer needs a valid hostname for the URLField: otherwise
@@ -1050,7 +1049,7 @@ class ArtifactTests(TestCase):
         artifact_id = 0
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
-            HTTP_TOKEN=self.create_token_user().key,
+            headers={"token": self.create_token_user().key},
         )
 
         self.assertResponseProblem(
@@ -2373,7 +2372,7 @@ class LookupSingleViewTests(TestCase):
                 "work_request": self.work_request.id + 1,
                 "expect_type": CollectionItem.Types.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2397,7 +2396,7 @@ class LookupSingleViewTests(TestCase):
                 "work_request": another_work_request.id,
                 "expect_type": CollectionItem.Types.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2425,7 +2424,7 @@ class LookupSingleViewTests(TestCase):
         return self.client.post(
             reverse("api:lookup-single"),
             data=data,
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2618,7 +2617,7 @@ class LookupMultipleViewTests(TestCase):
                 "work_request": self.work_request.id + 1,
                 "expect_type": CollectionItem.Types.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2642,7 +2641,7 @@ class LookupMultipleViewTests(TestCase):
                 "work_request": another_work_request.id,
                 "expect_type": CollectionItem.Types.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2670,7 +2669,7 @@ class LookupMultipleViewTests(TestCase):
         return self.client.post(
             reverse("api:lookup-multiple"),
             data=data,
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2916,7 +2915,7 @@ class WorkflowTemplateViewTests(TestCase):
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def post_workflow_template(self, data: dict[str, Any]) -> HttpResponseBase:
@@ -2924,7 +2923,7 @@ class WorkflowTemplateViewTests(TestCase):
         return self.client.post(
             reverse("api:workflow-templates"),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 
@@ -2938,7 +2937,7 @@ class WorkflowTemplateViewTests(TestCase):
                 kwargs={"pk": workflow_template_id},
             ),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 
@@ -2951,7 +2950,7 @@ class WorkflowTemplateViewTests(TestCase):
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def test_authentication_credentials_not_provided(self):
@@ -3246,7 +3245,7 @@ class WorkflowViewTests(TestCase):
         return self.client.post(
             reverse("api:workflows"),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 

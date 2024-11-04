@@ -247,7 +247,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -265,7 +265,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 "api:work-request-detail",
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -282,7 +282,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -297,7 +297,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'api:work-request-detail',
                 kwargs={'work_request_id': self.work_request_01.id},
             ),
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -313,7 +313,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'api:work-request-detail',
                 kwargs={'work_request_id': max_id + 1},
             ),
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(
@@ -550,7 +550,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_list_work_request_empty(self):
         """Return an empty list if there are no work requests."""
         response = self.client.get(
-            reverse('api:work-requests'), HTTP_TOKEN=self.worker_01.token.key
+            reverse('api:work-requests'),
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -572,7 +573,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -594,7 +595,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -605,7 +606,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 response.json()['next'],
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -627,7 +628,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -647,7 +648,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -687,7 +688,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": -100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -707,7 +708,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -728,7 +729,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -752,7 +753,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_base": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -802,7 +803,7 @@ class WorkRequestRetryViewTests(TestCase):
                 },
             ),
             data={},
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 
@@ -913,7 +914,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
                 },
             ),
             data=data,
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 
@@ -1213,7 +1214,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                     )
                 },
             ),
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
         )
 
     def post(
@@ -1244,7 +1245,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                 },
             ),
             data={"signed_artifact": signed.id},
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 

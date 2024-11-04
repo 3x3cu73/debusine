@@ -85,7 +85,7 @@ class ScopeMiddleware:
             if mo.group(1) == "api":
                 # /api/ gets special treatment, as scope can also be specified
                 # in a header
-                scope_name = request.META.get("HTTP_X_DEBUSINE_SCOPE")
+                scope_name = request.headers.get("x-debusine-scope")
             elif is_valid_scope_name(mo.group(1)):
                 scope_name = mo.group(1)
 

@@ -6,7 +6,7 @@ Defaults to unix socket with user auth.
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql_psycopg2',
+        'ENGINE': 'django.db.backends.postgresql',
         'NAME': '_DBC_DBNAME_',
         'USER': '_DBC_DBUSER_',
         'PASSWORD': '_DBC_DBPASS_',

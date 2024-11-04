@@ -37,7 +37,7 @@ class TokenLastSeenAtMiddlewareTests(TestCase):
         self.assertIsNone(self.token.last_seen_at)
         before = timezone.now()
 
-        response = self.client.get("/", HTTP_TOKEN=self.token.key)
+        response = self.client.get("/", headers={"token": self.token.key})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         # token.last_seen_at was updated

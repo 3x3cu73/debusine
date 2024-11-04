@@ -48,8 +48,8 @@ from django.core.exceptions import ImproperlyConfigured
 
 from debusine.signing.utils import read_private_key
 
-if django.VERSION < (3, 2):
-    raise ImproperlyConfigured("Debusine needs Django >= 3.2")
+if django.VERSION < (4, 2):
+    raise ImproperlyConfigured("Debusine needs Django >= 4.2")
 
 # Django's debug mode, never enable this in production
 DEBUG = False
@@ -70,10 +70,6 @@ LANGUAGE_CODE = 'en-us'
 # If you set this to False, Django will make some optimizations so as not
 # to load the internationalization machinery.
 USE_I18N = True
-
-# If you set this to False, Django will not format dates, numbers and
-# calendars according to the current locale.
-USE_L10N = True
 
 # If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
