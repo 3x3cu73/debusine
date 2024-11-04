@@ -36,7 +36,7 @@ class CreateWorkspaceCommandTests(TestCase):
         """create_workspace creates a new workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
-            'create_workspace', self.scope.name + "/" + name
+            "create_workspace", self.scope.name + "/" + name
         )
 
         workspace = Workspace.objects.get(scope=self.scope, name=name)
@@ -54,7 +54,7 @@ class CreateWorkspaceCommandTests(TestCase):
         """create_workspace creates a new public workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
-            'create_workspace', self.scope.name + "/" + name, public=True
+            "create_workspace", "--public", self.scope.name + "/" + name
         )
 
         workspace = Workspace.objects.get(scope=self.scope, name=name)
@@ -69,9 +69,10 @@ class CreateWorkspaceCommandTests(TestCase):
         name = "test"
         default_expiration_delay = timedelta(days=7)
         stdout, stderr, exit_code = call_command(
-            'create_workspace',
+            "create_workspace",
+            "--default-expiration-delay",
+            default_expiration_delay.days,
             self.scope.name + "/" + name,
-            default_expiration_delay=default_expiration_delay,
         )
 
         workspace = Workspace.objects.get(scope=self.scope, name=name)
@@ -91,8 +92,9 @@ class CreateWorkspaceCommandTests(TestCase):
         )
         stdout, stderr, exit_code = call_command(
             "create_workspace",
+            "--default-file-store",
+            "different",
             self.scope.name + "/" + name,
-            default_file_store="different",
         )
 
         workspace = Workspace.objects.get(scope=self.scope, name=name)
@@ -109,8 +111,9 @@ class CreateWorkspaceCommandTests(TestCase):
         ) as exc:
             call_command(
                 "create_workspace",
+                "--default-file-store",
+                "nonexistent",
                 self.scope.name + "/test",
-                default_file_store="nonexistent",
             )
 
         self.assertEqual(exc.exception.returncode, 3)
@@ -119,7 +122,7 @@ class CreateWorkspaceCommandTests(TestCase):
         """Create a workspace with a different scopes."""
         name = "test"
         stdout, stderr, exit_code = call_command(
-            'create_workspace', self.scope.name + "/" + name
+            "create_workspace", self.scope.name + "/" + name
         )
 
         scope = Scope.objects.create(name="different")
@@ -157,8 +160,8 @@ class CreateWorkspaceCommandTests(TestCase):
         name = "test"
         stdout, stderr, exit_code = call_command(
             "create_workspace",
+            "--no-singleton-collections",
             self.scope.name + "/" + name,
-            singleton_collections=False,
         )
 
         workspace = Workspace.objects.get(scope=self.scope, name=name)
