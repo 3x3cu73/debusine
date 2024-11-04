@@ -289,7 +289,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_enabled_token(self) -> None:
         """create_token_enabled() returns a token that is enabled."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         self.assertTrue(token.enabled)
 
     def test_create_file_in_backend(self) -> None:
@@ -500,7 +500,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
     def test_create_token_enabled(self) -> None:
         """Test create token enabled."""
         comment = "A test"
-        token = self.create_token_enabled(comment=comment)
+        token = self.playground.create_token_enabled(comment=comment)
 
         token.refresh_from_db()
         self.assertEqual(token.comment, comment)
@@ -512,11 +512,11 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             ValueError, '"enabled" cannot be set in create_token_enabled'
         ):
-            self.create_token_enabled(enabled=False)
+            self.playground.create_token_enabled(enabled=False)
 
     def test_create_token_with_user(self) -> None:
         """Test create token with a new user associated."""
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertIsInstance(token.user, User)
 
@@ -525,7 +525,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         user = self.get_test_user()
         user_count = get_user_model().objects.count()
 
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertEqual(token.user, user)
 
