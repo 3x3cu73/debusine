@@ -61,9 +61,28 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
         self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
 
+        # Worker is supposed to be prefetched, but it doesn't work in this
+        # case: django bug? This is important because hasattr looks like a
+        # harmless thing to call from async code
+        with self.assertNumQueries(1):
+            self.assertFalse(hasattr(token, "worker"))
+
     def test_get_token_or_none_not_found(self) -> None:
         """get_token_or_none cannot find a token and returns None."""
         self.assertIsNone(Token.objects.get_token_or_none('a_non_existing_key'))
+
+    def test_get_token_worker_refetch(self) -> None:
+        """get_token_or_none prefetches the worker attribute if present."""
+        token_hash = Token._generate_hash('some_key')
+        token = Token.objects.create(hash=token_hash)
+        worker = self.playground.create_worker()
+        worker.token = token
+
+        self.assertEqual(token, Token.objects.get_token_or_none('some_key'))
+
+        # worker is prefetched
+        with self.assertNumQueries(0):
+            self.assertEqual(token.worker, worker)
 
     def test_enable(self) -> None:
         """enable() enables the token."""
