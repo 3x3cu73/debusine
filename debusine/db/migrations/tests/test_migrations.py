@@ -27,6 +27,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
@@ -40,7 +41,7 @@ from debusine.db.models.collections import (
     _CollectionRetainsArtifacts,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.tasks.models import LookupChildType, TaskTypes, WorkerType
+from debusine.tasks.models import TaskTypes, WorkerType
 
 
 def _migrate_check_constraints(action: str, *args: Any, **kwargs: Any) -> None:

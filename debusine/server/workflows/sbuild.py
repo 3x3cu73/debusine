@@ -18,12 +18,8 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import (
-    Artifact,
-    CollectionItem,
-    TaskDatabase,
-    WorkRequest,
-)
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
@@ -76,7 +72,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, SbuildWorkflowDynamicData]):
             self.data.input.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
         ).artifact
         if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
             raise ValueError(

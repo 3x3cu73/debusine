@@ -24,6 +24,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts.models import BareDataCategory
+from debusine.client.models import LookupChildType
 
 
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
@@ -158,14 +159,6 @@ def parse_key_value_lookup_segment(segment: str) -> tuple[str, dict[str, str]]:
     # need to add some kind of quoting capability.
     lookup_type, *filters_segments = segment.split(":")
     return lookup_type, dict(item.split("=", 1) for item in filters_segments)
-
-
-class LookupChildType(StrEnum):
-    """Possible values for LookupDict.child_type."""
-
-    BARE = "bare"
-    ARTIFACT = "artifact"
-    COLLECTION = "collection"
 
 
 class CollectionItemMatcherKind(StrEnum):

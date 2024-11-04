@@ -19,6 +19,7 @@ from django.db.models import Q
 from django.db.models.fields.json import KT
 
 from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     Collection,
@@ -28,7 +29,6 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.tasks.models import (
-    LookupChildType,
     LookupDict,
     LookupMultiple,
     LookupSingle,
@@ -153,7 +153,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: Literal[CollectionItem.Types.ARTIFACT],
+    expect_type: Literal[LookupChildType.ARTIFACT],
 ) -> LookupResultArtifact: ...
 
 
@@ -165,7 +165,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: Literal[CollectionItem.Types.COLLECTION],
+    expect_type: Literal[LookupChildType.COLLECTION],
 ) -> LookupResultCollection: ...
 
 
@@ -177,7 +177,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: CollectionItem.Types | None = None,
+    expect_type: LookupChildType | None = None,
 ) -> LookupResult: ...
 
 
@@ -188,7 +188,7 @@ def lookup_single(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: CollectionItem.Types | None = None,
+    expect_type: LookupChildType | None = None,
 ) -> LookupResult:
     """
     Look up a collection item using a single lookup syntax.
@@ -199,9 +199,9 @@ def lookup_single(
     :raises LookupError: if the lookup is invalid in some way.
     """
     if isinstance(lookup, int):
-        if expect_type == CollectionItem.Types.ARTIFACT:
+        if expect_type == LookupChildType.ARTIFACT:
             lookup = f"{lookup}@artifacts"
-        elif expect_type == CollectionItem.Types.COLLECTION:
+        elif expect_type == LookupChildType.COLLECTION:
             lookup = f"{lookup}@collections"
         else:
             raise LookupError(
@@ -243,10 +243,17 @@ def lookup_single(
             collection=item.collection,
         )
 
-    if expect_type is not None and result.result_type != expect_type:
-        raise LookupError(
-            f"{lookup!r} is not of type {expect_type.name.lower()!r}"
-        )
+    if expect_type is not None:
+        expected_result_type = {
+            LookupChildType.BARE: CollectionItem.Types.BARE,
+            LookupChildType.ARTIFACT: CollectionItem.Types.ARTIFACT,
+            LookupChildType.COLLECTION: CollectionItem.Types.COLLECTION,
+        }[expect_type]
+        if result.result_type != expected_result_type:
+            raise LookupError(
+                f"{lookup!r} is not of type "
+                f"{expected_result_type.name.lower()!r}"
+            )
 
     return result
 
@@ -258,13 +265,19 @@ def _lookup_dict(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: CollectionItem.Types | None = None,
+    expect_type: LookupChildType | None = None,
 ) -> list[LookupResult]:
     """
     Look up collection items using the dictionary lookup syntax.
 
     See :ref:`lookup-dict`.
     """
+    if expect_type is not None and expect_type != lookup.child_type:
+        raise LookupError(
+            f"Only lookups for type {expect_type.name.lower()!r} are allowed "
+            f"here"
+        )
+
     # Find the containing collection.
     collection = lookup_single(
         lookup.collection,
@@ -272,7 +285,7 @@ def _lookup_dict(
         user=user,
         default_category=default_category,
         workflow_root=workflow_root,
-        expect_type=CollectionItem.Types.COLLECTION,
+        expect_type=LookupChildType.COLLECTION,
     ).collection
     objects = CollectionItem.active_objects.filter(parent_collection=collection)
 
@@ -287,11 +300,6 @@ def _lookup_dict(
             child_type = CollectionItem.Types.COLLECTION
         case _ as unreachable:
             assert_never(unreachable)
-    if expect_type is not None and expect_type != child_type:
-        raise LookupError(
-            f"Only lookups for type {expect_type.name.lower()!r} are allowed "
-            f"here"
-        )
     objects = objects.filter(child_type=child_type)
     if lookup.category is not None:
         objects = objects.filter(category=lookup.category)
@@ -326,7 +334,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: Literal[CollectionItem.Types.ARTIFACT],
+    expect_type: Literal[LookupChildType.ARTIFACT],
 ) -> Sequence[LookupResultArtifact]: ...
 
 
@@ -338,7 +346,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: Literal[CollectionItem.Types.COLLECTION],
+    expect_type: Literal[LookupChildType.COLLECTION],
 ) -> Sequence[LookupResultCollection]: ...
 
 
@@ -350,7 +358,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: CollectionItem.Types | None = None,
+    expect_type: LookupChildType | None = None,
 ) -> Sequence[LookupResult]: ...
 
 
@@ -361,7 +369,7 @@ def lookup_multiple(
     user: User | AnonymousUser,
     default_category: CollectionCategory | None = None,
     workflow_root: WorkRequest | None = None,
-    expect_type: CollectionItem.Types | None = None,
+    expect_type: LookupChildType | None = None,
 ) -> Sequence[LookupResult]:
     """
     Look up collection items using a multiple lookup syntax.

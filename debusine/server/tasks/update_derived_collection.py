@@ -24,6 +24,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks import BaseServerTask
@@ -73,7 +74,7 @@ class UpdateDerivedCollection(ABC, BaseServerTask[TD, BaseDynamicTaskData]):
                 if len(self.BASE_COLLECTION_CATEGORIES) == 1
                 else None
             ),
-            expect_type=CollectionItem.Types.COLLECTION,
+            expect_type=LookupChildType.COLLECTION,
         ).collection
         if base_collection.category not in self.BASE_COLLECTION_CATEGORIES:
             raise ValueError(
@@ -98,7 +99,7 @@ class UpdateDerivedCollection(ABC, BaseServerTask[TD, BaseDynamicTaskData]):
                 if len(self.DERIVED_COLLECTION_CATEGORIES) == 1
                 else None
             ),
-            expect_type=CollectionItem.Types.COLLECTION,
+            expect_type=LookupChildType.COLLECTION,
         ).collection
         if (
             derived_collection.category

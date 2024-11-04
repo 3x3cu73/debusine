@@ -221,6 +221,14 @@ class RelationsResponse(StrictBaseModel):
         return iter(self.__root__)
 
 
+class LookupChildType(StrEnum):
+    """Possible values for `LookupDict.child_type` and `expect_type`."""
+
+    BARE = "bare"
+    ARTIFACT = "artifact"
+    COLLECTION = "collection"
+
+
 class CollectionItemType(StrEnum):
     """A collection item type."""
 
@@ -234,7 +242,7 @@ class LookupSingleRequest(StrictBaseModel):
 
     lookup: int | str
     work_request: int
-    expect_type: CollectionItemType
+    expect_type: LookupChildType
     default_category: str | None = None
 
 
@@ -243,7 +251,7 @@ class LookupMultipleRequest(StrictBaseModel):
 
     lookup: list[int | str | dict[str, Any]]
     work_request: int
-    expect_type: CollectionItemType
+    expect_type: LookupChildType
     default_category: str | None = None
 
 

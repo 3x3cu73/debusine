@@ -50,6 +50,7 @@ from debusine.client.models import (
     CreateWorkflowRequest,
     FileResponse,
     FilesResponseType,
+    LookupChildType,
     LookupMultipleResponse,
     LookupSingleResponse,
     RelationCreateRequest,
@@ -1111,7 +1112,7 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_single(
             lookup="collection/artifact",
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
@@ -1128,7 +1129,7 @@ class DebusineTests(TestCase):
                 "lookup": "collection/artifact",
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 
@@ -1152,7 +1153,7 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_multiple(
             lookup=LookupMultiple.parse_obj({"collection": "collection"}),
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
@@ -1185,7 +1186,7 @@ class DebusineTests(TestCase):
                 ],
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 

@@ -10,6 +10,7 @@
 """Make signed source workflow."""
 
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
+from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
@@ -25,7 +26,6 @@ from debusine.tasks.models import (
     BackendType,
     ExtractForSigningData,
     ExtractForSigningInput,
-    LookupChildType,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
