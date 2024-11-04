@@ -229,8 +229,8 @@ class LookupChildType(StrEnum):
     COLLECTION = "collection"
 
 
-class CollectionItemType(StrEnum):
-    """A collection item type."""
+class LookupResultType(StrEnum):
+    """A collection item type returned by a lookup."""
 
     BARE = "b"
     ARTIFACT = "a"
@@ -258,7 +258,7 @@ class LookupMultipleRequest(StrictBaseModel):
 class LookupSingleResponse(StrictBaseModel):
     """A response from the server with a single lookup result."""
 
-    result_type: CollectionItemType
+    result_type: LookupResultType
     collection_item: int | None = None
     artifact: int | None = None
     collection: int | None = None
@@ -271,7 +271,7 @@ class LookupSingleResponseArtifact(LookupSingleResponse):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItemType.ARTIFACT]
+    result_type: Literal[LookupResultType.ARTIFACT]
     artifact: int
 
 
@@ -282,7 +282,7 @@ class LookupSingleResponseCollection(LookupSingleResponse):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItemType.COLLECTION]
+    result_type: Literal[LookupResultType.COLLECTION]
     collection: int
 
 

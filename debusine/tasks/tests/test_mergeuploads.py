@@ -15,7 +15,7 @@ from unittest.mock import call
 from debusine.artifacts import Upload
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.models import (
-    CollectionItemType,
+    LookupResultType,
     LookupSingleResponse,
     RemoteArtifact,
 )
@@ -152,7 +152,7 @@ class MergeUploadsTaskTests(
 
         debusine_mock = self.mock_debusine()
         debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=1
+            result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
         debusine_mock.upload_artifact.return_value = RemoteArtifact(

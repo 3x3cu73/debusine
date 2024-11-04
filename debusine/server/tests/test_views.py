@@ -35,7 +35,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -2441,7 +2441,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2458,7 +2458,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2516,7 +2516,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2565,7 +2565,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.COLLECTION,
+                "result_type": LookupResultType.COLLECTION,
                 "collection_item": None,
                 "artifact": None,
                 "collection": collection.id,
@@ -2713,7 +2713,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2766,7 +2766,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2901,7 +2901,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
