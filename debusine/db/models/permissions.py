@@ -51,7 +51,7 @@ def permission_check(
         # User has not been set in the context: context.user is passed, but it
         # contains None
         if user is None:
-            if context.token is None:
+            if context.worker_token is None:
                 raise ContextConsistencyError("user was not set in context")
             else:
                 user = AnonymousUser()
@@ -74,7 +74,7 @@ def permission_filter(
         # User has not been set in the context: context.user is passed, but it
         # contains None
         if user is None:
-            if context.token is None:
+            if context.worker_token is None:
                 raise ContextConsistencyError("user was not set in context")
             else:
                 user = AnonymousUser()

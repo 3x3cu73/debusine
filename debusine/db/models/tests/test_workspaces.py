@@ -483,7 +483,7 @@ class WorkspaceTests(TestCase):
     def test_set_current_with_token(self) -> None:
         """Test set_current without user."""
         context.set_scope(self.scope)
-        context.set_token(self.playground.create_token_enabled())
+        context.set_worker_token(self.playground.create_token_enabled())
         self.a.set_current()
         self.assertEqual(context.workspace, self.a)
         self.assertEqual(context.workspace_roles, frozenset())
@@ -691,7 +691,7 @@ class WorkspaceTests(TestCase):
                     ordered=False,
                 )
 
-        context.set_token(self.playground.create_token_enabled())
+        context.set_worker_token(self.playground.create_token_enabled())
 
         # Workspace is now accessible also without user information
         for user in (None, AnonymousUser(), self.user):

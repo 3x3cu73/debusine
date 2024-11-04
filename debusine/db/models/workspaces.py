@@ -57,7 +57,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         assert user is not None  # Enforced by decorator
         # Workers can currently access all workspaces
         # TODO: see #523
-        if context.token:
+        if context.worker_token:
             return self
         constraints = Q(public=True)
         # This is the same check done in Workspace.set_current, and if changed
@@ -178,7 +178,7 @@ class Workspace(models.Model):
             )
 
         if (user := context.user) is None:
-            if context.token:
+            if context.worker_token:
                 user = AnonymousUser()
             else:
                 raise ContextConsistencyError(
@@ -186,7 +186,7 @@ class Workspace(models.Model):
                 )
 
         workspace_roles: frozenset[Workspace.Roles]
-        if not user.is_authenticated and context.token:
+        if not user.is_authenticated and context.worker_token:
             workspace_roles = frozenset()
         else:
             workspace_roles = frozenset(self.get_roles(user))
@@ -195,7 +195,7 @@ class Workspace(models.Model):
         # predicate, and if changed they need to be kept in sync
         if (
             self.public
-            or context.token
+            or context.worker_token
             or Scope.Roles.OWNER in context.scope_roles
             or Workspace.Roles.OWNER in workspace_roles
         ):
@@ -215,7 +215,7 @@ class Workspace(models.Model):
             return True
         # Workers can currently access all workspaces
         # TODO: see #523
-        if context.token:
+        if context.worker_token:
             return True
         if user == context.user:
             if self == context.workspace:

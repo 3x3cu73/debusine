@@ -48,8 +48,8 @@ class TokenLastSeenAtMiddleware:
         if token is not None:
             token.last_seen_at = timezone.now()
             token.save()
-            if token.enabled:
-                context.set_token(token)
+            if token.enabled and hasattr(token, "worker"):
+                context.set_worker_token(token)
 
         request.token = token  # type: ignore[attr-defined]
 
@@ -76,6 +76,10 @@ class TokenLastSeenAtMiddlewareChannels:
 
         return None
 
+    async def is_worker_token(self, token: Token) -> bool:
+        """Check if a token is a worker token."""
+        return await database_sync_to_async(lambda: hasattr(token, "worker"))()
+
     async def __call__(self, scope: dict[str, Any], receive, send):
         """Middleware entry point."""
         # When middleware is modifying the scope, it should make a copy of the
@@ -97,8 +101,11 @@ class TokenLastSeenAtMiddlewareChannels:
         if token is not None:
             token.last_seen_at = timezone.now()
             await token.asave()
-            if token.enabled:
-                context.set_token(token)
+            # NOTE: checking if a token is a worker token should not hit the
+            # database since get_token_or_none does select_related("worker").
+            # However, it does (see !!1278, so it needs database_sync_to_async
+            if token.enabled and await self.is_worker_token(token):
+                context.set_worker_token(token)
 
         scope["token"] = token
 

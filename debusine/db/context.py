@@ -70,7 +70,7 @@ class Context:
         "_scope",
         "_scope_roles",
         "_user",
-        "_token",
+        "_worker_token",
         "_workspace",
         "_workspace_roles",
     ]
@@ -94,8 +94,8 @@ class Context:
             ContextVar("user", default=None)
         )
 
-        self._token: ContextVar[Optional["Token"]] = ContextVar(
-            "token", default=None
+        self._worker_token: ContextVar[Optional["Token"]] = ContextVar(
+            "worker_token", default=None
         )
 
         self._workspace: ContextVar[Optional["Workspace"]] = ContextVar(
@@ -195,21 +195,21 @@ class Context:
         self._scope_roles.set(frozenset(scope.get_roles(new_user)))
 
     @property
-    def token(self) -> Optional["Token"]:
-        """Get the current token."""
-        return self._token.get()
+    def worker_token(self) -> Optional["Token"]:
+        """Get the current worker token."""
+        return self._worker_token.get()
 
-    def set_token(self, new_token: "Token") -> None:
+    def set_worker_token(self, new_token: "Token") -> None:
         """
-        Set the current token.
+        Set the current worker token.
 
         :raises ContextConsistencyError: if the token had already been set
         """
         if not new_token.enabled:
             raise ContextConsistencyError("Token is disabled")
-        if self.token is not None:
+        if self.worker_token is not None:
             raise ContextConsistencyError("Token was already set")
-        self._token.set(new_token)
+        self._worker_token.set(new_token)
 
     @property
     def workspace(self) -> Optional["Workspace"]:
@@ -243,7 +243,7 @@ class Context:
     def reset(self) -> None:
         """Reset the application context to default values."""
         self._user.set(None)
-        self._token.set(None)
+        self._worker_token.set(None)
         self._scope.set(None)
         self._scope_roles.set(None)
         self._workspace.set(None)
@@ -254,7 +254,7 @@ class Context:
     def local(self) -> Generator[None, None, None]:
         """Restore application context when the context manager ends."""
         orig_user = self.user
-        orig_token = self.token
+        orig_worker_token = self.worker_token
         orig_scope = self.scope
         orig_scope_roles = self._scope_roles.get()
         orig_workspace = self.workspace
@@ -264,7 +264,7 @@ class Context:
             yield
         finally:
             self._user.set(orig_user)
-            self._token.set(orig_token)
+            self._worker_token.set(orig_worker_token)
             self._scope.set(orig_scope)
             self._scope_roles.set(orig_scope_roles)
             self._workspace.set(orig_workspace)
