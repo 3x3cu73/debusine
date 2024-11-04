@@ -9,6 +9,8 @@
 
 """debusine-admin command to create workspaces."""
 
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
@@ -72,9 +74,9 @@ class Command(DebusineBaseCommand):
             if options["public"]:
                 workspace.public = True
             if options["default_expiration_delay"]:
-                workspace.default_expiration_delay = options[
-                    "default_expiration_delay"
-                ]
+                workspace.default_expiration_delay = timedelta(
+                    days=options["default_expiration_delay"]
+                )
             if options["default_file_store"]:
                 workspace.default_file_store = FileStore.objects.get(
                     name=options["default_file_store"]
