@@ -99,6 +99,7 @@ Depends:
  debusine-worker,
  nginx,
  postgresql,
+ python3-lxml,
  redis-server,
  ssl-cert,
  sudo,
