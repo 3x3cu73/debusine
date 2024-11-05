@@ -184,13 +184,13 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
                         self.provides_artifact(
                             child,
-                            ArtifactCategory.SIGNING_INPUT,
+                            ArtifactCategory.BINARY_PACKAGE,
                             f"build-{arch}",
                             data={"architecture": arch},
                         )
                         self.provides_artifact(
                             child,
-                            ArtifactCategory.BINARY_PACKAGE,
+                            ArtifactCategory.SIGNING_INPUT,
                             f"signing-{arch}",
                             data={"architecture": arch},
                         )
