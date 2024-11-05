@@ -24,6 +24,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -399,6 +400,29 @@ class ArtifactRelationResponseSerializer(
         validators: list[Callable[[ArtifactRelation], None]] = []
 
 
+class LookupExpectTypeChoiceField(serializers.ChoiceField):
+    """
+    A field for `Lookup*.expect_type`.
+
+    This handles values of `LookupChildType`, but also accepts values of
+    `CollectionItem.Types` for compatibility with old clients.
+    """
+
+    def __init__(self, **kwargs: Any) -> None:
+        """Initialize the field."""
+        return super().__init__(choices=LookupChildType)
+
+    def to_internal_value(self, data: Any) -> str:
+        """Accept values of `CollectionItemTypes` for compatibility."""
+        if data in CollectionItem.Types:
+            data = {
+                CollectionItem.Types.BARE: LookupChildType.BARE,
+                CollectionItem.Types.ARTIFACT: LookupChildType.ARTIFACT,
+                CollectionItem.Types.COLLECTION: LookupChildType.COLLECTION,
+            }[data]
+        return super().to_internal_value(data)
+
+
 class LookupSingleSerializer(serializers.Serializer[Never]):
     """Serializer for the data used to look up a single collection item."""
 
@@ -409,7 +433,7 @@ class LookupSingleSerializer(serializers.Serializer[Never]):
     default_category = serializers.CharField(
         max_length=255, required=False, allow_null=True
     )
-    expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
+    expect_type = LookupExpectTypeChoiceField()
 
 
 class LookupMultipleSerializer(serializers.Serializer[Never]):
@@ -422,7 +446,7 @@ class LookupMultipleSerializer(serializers.Serializer[Never]):
     default_category = serializers.CharField(
         max_length=255, required=False, allow_null=True
     )
-    expect_type = serializers.ChoiceField(choices=CollectionItem.Types)
+    expect_type = LookupExpectTypeChoiceField()
 
 
 class LookupResponseSerializer(serializers.Serializer[LookupResult]):

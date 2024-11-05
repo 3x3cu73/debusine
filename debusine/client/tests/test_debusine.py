@@ -46,11 +46,12 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
-    CollectionItemType,
     CreateWorkflowRequest,
     FileResponse,
     FilesResponseType,
+    LookupChildType,
     LookupMultipleResponse,
+    LookupResultType,
     LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
@@ -1101,7 +1102,7 @@ class DebusineTests(TestCase):
             responses.POST,
             f"{self.debusine.api_url}/lookup/single/",
             json={
-                "result_type": CollectionItemType.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": 1,
                 "collection": None,
@@ -1111,14 +1112,14 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_single(
             lookup="collection/artifact",
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
         self.assertEqual(
             response,
             LookupSingleResponse(
-                result_type=CollectionItemType.ARTIFACT, artifact=1
+                result_type=LookupResultType.ARTIFACT, artifact=1
             ),
         )
         assert responses.calls[0].request.body is not None
@@ -1128,7 +1129,7 @@ class DebusineTests(TestCase):
                 "lookup": "collection/artifact",
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 
@@ -1140,7 +1141,7 @@ class DebusineTests(TestCase):
             f"{self.debusine.api_url}/lookup/multiple/",
             json=[
                 {
-                    "result_type": CollectionItemType.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": artifact_id,
                     "artifact": artifact_id,
                     "collection": None,
@@ -1152,7 +1153,7 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_multiple(
             lookup=LookupMultiple.parse_obj({"collection": "collection"}),
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
@@ -1161,7 +1162,7 @@ class DebusineTests(TestCase):
             LookupMultipleResponse.parse_obj(
                 [
                     LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
+                        result_type=LookupResultType.ARTIFACT,
                         collection_item=artifact_id,
                         artifact=artifact_id,
                     )
@@ -1185,7 +1186,7 @@ class DebusineTests(TestCase):
                 ],
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 

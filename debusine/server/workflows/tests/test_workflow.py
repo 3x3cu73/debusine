@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianSourcePackage,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -36,7 +37,6 @@ from debusine.tasks import BaseTask
 from debusine.tasks.models import (
     ActionTypes,
     BaseDynamicTaskData,
-    LookupChildType,
     LookupMultiple,
     TaskTypes,
 )

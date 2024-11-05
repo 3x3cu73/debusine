@@ -15,6 +15,7 @@ from typing import Any, ClassVar, assert_never
 from django.contrib.auth.models import AnonymousUser
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -222,7 +223,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                 self.assert_lookup_equal(
                     artifact.id,
                     artifact,
-                    expect_type=CollectionItem.Types.ARTIFACT,
+                    expect_type=LookupChildType.ARTIFACT,
                 )
                 with self.assertRaisesRegex(
                     LookupError,
@@ -296,7 +297,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                 self.assert_lookup_equal(
                     collection.id,
                     collection,
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 )
                 with self.assertRaisesRegex(
                     LookupError,
@@ -585,19 +586,18 @@ class LookupSingleTests(LookupMixin, TestCase):
         )
 
         for name, expect_type, expected in (
-            ("bare", CollectionItem.Types.BARE, bare_item),
-            ("bare", CollectionItem.Types.ARTIFACT, None),
-            ("bare", CollectionItem.Types.COLLECTION, None),
-            ("artifact", CollectionItem.Types.BARE, None),
-            ("artifact", CollectionItem.Types.ARTIFACT, artifact_item),
-            ("artifact", CollectionItem.Types.COLLECTION, None),
-            ("sub-collection", CollectionItem.Types.BARE, None),
-            ("sub-collection", CollectionItem.Types.ARTIFACT, None),
-            (
-                "sub-collection",
-                CollectionItem.Types.COLLECTION,
-                collection_item,
-            ),
+            ("bare", LookupChildType.BARE, bare_item),
+            ("bare", LookupChildType.ARTIFACT, None),
+            ("bare", LookupChildType.COLLECTION, None),
+            ("bare", LookupChildType.ANY, bare_item),
+            ("artifact", LookupChildType.BARE, None),
+            ("artifact", LookupChildType.ARTIFACT, artifact_item),
+            ("artifact", LookupChildType.COLLECTION, None),
+            ("artifact", LookupChildType.ANY, artifact_item),
+            ("sub-collection", LookupChildType.BARE, None),
+            ("sub-collection", LookupChildType.ARTIFACT, None),
+            ("sub-collection", LookupChildType.COLLECTION, collection_item),
+            ("sub-collection", LookupChildType.ANY, collection_item),
         ):
             lookup = f"collection@{CollectionCategory.WORKFLOW_INTERNAL}/{name}"
             with self.subTest(lookup=lookup, expect_type=expect_type):
@@ -758,20 +758,46 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (collection1, collection2),
         )
 
+    def test_child_type_any(self) -> None:
+        """Don't restrict by child type."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        bare = self.playground.create_bare_data_item(collection, "bare")
+        artifact = self.create_artifact_item(collection, "artifact")
+        sub_collection = self.create_collection_item(
+            collection, "sub-collection"
+        )
+
+        self.assert_lookup_equal(
+            {
+                "collection": f"collection@{CollectionCategory.TEST}",
+                "child_type": "any",
+            },
+            (bare, artifact, sub_collection),
+        )
+
     def test_expect_type(self) -> None:
         """If `expect_type` is given, the child type must match it."""
         self.playground.create_collection("collection", CollectionCategory.TEST)
 
         for child_type, expect_type, allowed in (
-            ("bare", CollectionItem.Types.BARE, True),
-            ("bare", CollectionItem.Types.ARTIFACT, False),
-            ("bare", CollectionItem.Types.COLLECTION, False),
-            ("artifact", CollectionItem.Types.BARE, False),
-            ("artifact", CollectionItem.Types.ARTIFACT, True),
-            ("artifact", CollectionItem.Types.COLLECTION, False),
-            ("collection", CollectionItem.Types.BARE, False),
-            ("collection", CollectionItem.Types.ARTIFACT, False),
-            ("collection", CollectionItem.Types.COLLECTION, True),
+            ("bare", LookupChildType.BARE, True),
+            ("bare", LookupChildType.ARTIFACT, False),
+            ("bare", LookupChildType.COLLECTION, False),
+            ("bare", LookupChildType.ANY, True),
+            ("artifact", LookupChildType.BARE, False),
+            ("artifact", LookupChildType.ARTIFACT, True),
+            ("artifact", LookupChildType.COLLECTION, False),
+            ("artifact", LookupChildType.ANY, True),
+            ("collection", LookupChildType.BARE, False),
+            ("collection", LookupChildType.ARTIFACT, False),
+            ("collection", LookupChildType.COLLECTION, True),
+            ("collection", LookupChildType.ANY, True),
+            ("any", LookupChildType.BARE, False),
+            ("any", LookupChildType.ARTIFACT, False),
+            ("any", LookupChildType.COLLECTION, False),
+            ("any", LookupChildType.ANY, True),
         ):
             lookup = {
                 "collection": f"collection@{CollectionCategory.TEST}",
@@ -996,7 +1022,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 loose_artifacts[1],
             ],
             default_category=CollectionCategory.SUITE,
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
         )
 
     def test_artifact_expired(self) -> None:
@@ -1008,7 +1034,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_fails(
             artifact_ids,
             f"'{artifact_ids[0]}@artifacts' does not exist or is hidden",
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
         )
 
     def test_collection_removed(self) -> None:

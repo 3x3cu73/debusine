@@ -35,6 +35,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -2349,7 +2350,7 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "",
                 "work_request": self.work_request.id,
-                "expect_type": "artifact",
+                "expect_type": LookupChildType.ARTIFACT,
             },
             content_type="application/json",
         )
@@ -2370,7 +2371,7 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "x",
                 "work_request": self.work_request.id + 1,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
             headers={"token": self.worker.token.key},
             content_type="application/json",
@@ -2394,7 +2395,7 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "x",
                 "work_request": another_work_request.id,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
             headers={"token": self.worker.token.key},
             content_type="application/json",
@@ -2410,7 +2411,7 @@ class LookupSingleViewTests(TestCase):
     def post_lookup(
         self,
         lookup: str,
-        expect_type: CollectionItem.Types,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
@@ -2433,14 +2434,14 @@ class LookupSingleViewTests(TestCase):
         artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(
-            f"{artifact.id}@artifacts", CollectionItem.Types.ARTIFACT
+            f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2451,13 +2452,13 @@ class LookupSingleViewTests(TestCase):
         """An integer lookup succeeds and returns an artifact ID."""
         artifact = self.create_artifact(workspace=self.workspace)[0]
 
-        response = self.post_lookup(artifact.id, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2467,7 +2468,7 @@ class LookupSingleViewTests(TestCase):
     def test_key_error(self):
         """The view returns an error if the lookup returns no items."""
         response = self.post_lookup(
-            "nonsense@artifacts", CollectionItem.Types.ARTIFACT
+            "nonsense@artifacts", LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2480,7 +2481,7 @@ class LookupSingleViewTests(TestCase):
     def test_lookup_error(self):
         """The view returns an error if the lookup is invalid."""
         response = self.post_lookup(
-            "internal@collections", CollectionItem.Types.ARTIFACT
+            "internal@collections", LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2500,7 +2501,7 @@ class LookupSingleViewTests(TestCase):
         artifact = self.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
-        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
         # FIXME: this was previously failing, but self.post_lookup does pass a
         #        valid worker token, and since #523 is none done yet, I
@@ -2515,7 +2516,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2527,7 +2528,7 @@ class LookupSingleViewTests(TestCase):
         artifact = self.create_artifact(workspace=self.workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
-        response = self.post_lookup(lookup, CollectionItem.Types.COLLECTION)
+        response = self.post_lookup(lookup, LookupChildType.COLLECTION)
 
         self.assertResponseProblem(
             response,
@@ -2542,9 +2543,7 @@ class LookupSingleViewTests(TestCase):
             "collection", "test", workspace=self.workspace
         )
 
-        response = self.post_lookup(
-            "collection", CollectionItem.Types.COLLECTION
-        )
+        response = self.post_lookup("collection", LookupChildType.COLLECTION)
 
         self.assertResponseProblem(
             response,
@@ -2558,7 +2557,7 @@ class LookupSingleViewTests(TestCase):
 
         response = self.post_lookup(
             "collection",
-            CollectionItem.Types.COLLECTION,
+            LookupChildType.COLLECTION,
             default_category="test",
         )
 
@@ -2566,7 +2565,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.COLLECTION,
+                "result_type": LookupResultType.COLLECTION,
                 "collection_item": None,
                 "artifact": None,
                 "collection": collection.id,
@@ -2607,7 +2606,7 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": self.work_request.id,
-                "expect_type": "artifact",
+                "expect_type": LookupChildType.ARTIFACT,
             },
             content_type="application/json",
         )
@@ -2628,7 +2627,7 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": self.work_request.id + 1,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
             headers={"token": self.worker.token.key},
             content_type="application/json",
@@ -2652,7 +2651,7 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": another_work_request.id,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
             headers={"token": self.worker.token.key},
             content_type="application/json",
@@ -2668,7 +2667,7 @@ class LookupMultipleViewTests(TestCase):
     def post_lookup(
         self,
         lookup: dict[str, Any] | list[str | dict[str, Any]],
-        expect_type: CollectionItem.Types,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
@@ -2706,7 +2705,7 @@ class LookupMultipleViewTests(TestCase):
         ]
 
         response = self.post_lookup(
-            {"collection": "collection@test"}, CollectionItem.Types.ARTIFACT
+            {"collection": "collection@test"}, LookupChildType.ARTIFACT
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -2714,7 +2713,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2760,14 +2759,14 @@ class LookupMultipleViewTests(TestCase):
             ),
         )
 
-        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertCountEqual(
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2780,7 +2779,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_deserialization_error(self):
         """The view returns an error if it cannot deserialize the lookup."""
-        response = self.post_lookup("nonsense", CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup("nonsense", LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
@@ -2795,7 +2794,7 @@ class LookupMultipleViewTests(TestCase):
     def test_key_error(self):
         """The view returns an empty list if the lookup returns no items."""
         response = self.post_lookup(
-            {"collection": "nonexistent@test"}, CollectionItem.Types.ARTIFACT
+            {"collection": "nonexistent@test"}, LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2809,7 +2808,7 @@ class LookupMultipleViewTests(TestCase):
         """The view returns an error if the lookup is invalid."""
         response = self.post_lookup(
             {"collection": "internal@collections"},
-            CollectionItem.Types.ARTIFACT,
+            LookupChildType.ARTIFACT,
         )
 
         self.assertResponseProblem(
@@ -2831,7 +2830,7 @@ class LookupMultipleViewTests(TestCase):
         )
 
         response = self.post_lookup(
-            [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
+            [{"collection": "collection@test"}], LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2849,7 +2848,7 @@ class LookupMultipleViewTests(TestCase):
 
         response = self.post_lookup(
             {"collection": "collection@test", "child_type": "bare"},
-            CollectionItem.Types.COLLECTION,
+            LookupChildType.COLLECTION,
         )
 
         self.assertResponseProblem(
@@ -2878,7 +2877,7 @@ class LookupMultipleViewTests(TestCase):
         )
 
         response = self.post_lookup(
-            {"collection": "collection"}, CollectionItem.Types.ARTIFACT
+            {"collection": "collection"}, LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2893,7 +2892,7 @@ class LookupMultipleViewTests(TestCase):
 
         response = self.post_lookup(
             {"collection": "collection"},
-            CollectionItem.Types.ARTIFACT,
+            LookupChildType.ARTIFACT,
             default_category="test",
         )
 
@@ -2902,7 +2901,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,

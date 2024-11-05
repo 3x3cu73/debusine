@@ -13,6 +13,7 @@ from itertools import chain
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.make_signed_source import (
@@ -22,12 +23,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowDynamicData,
 )
-from debusine.tasks.models import (
-    BaseDynamicTaskData,
-    LookupChildType,
-    LookupMultiple,
-    TaskTypes,
-)
+from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry

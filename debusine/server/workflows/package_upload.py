@@ -14,7 +14,8 @@ except ImportError:
     import pydantic  # type: ignore
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.lookup import (
     lookup_multiple,
     lookup_single,
@@ -75,7 +76,7 @@ class PackageUploadWorkflow(
                 self.workspace,
                 user=self.work_request.created_by,
                 workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
+                expect_type=LookupChildType.ARTIFACT,
             ).artifact
 
             if (
@@ -144,7 +145,7 @@ class PackageUploadWorkflow(
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
         )
 
         for result in results:

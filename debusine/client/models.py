@@ -221,8 +221,17 @@ class RelationsResponse(StrictBaseModel):
         return iter(self.__root__)
 
 
-class CollectionItemType(StrEnum):
-    """A collection item type."""
+class LookupChildType(StrEnum):
+    """Possible values for `LookupDict.child_type` and `expect_type`."""
+
+    BARE = "bare"
+    ARTIFACT = "artifact"
+    COLLECTION = "collection"
+    ANY = "any"
+
+
+class LookupResultType(StrEnum):
+    """A collection item type returned by a lookup."""
 
     BARE = "b"
     ARTIFACT = "a"
@@ -234,7 +243,7 @@ class LookupSingleRequest(StrictBaseModel):
 
     lookup: int | str
     work_request: int
-    expect_type: CollectionItemType
+    expect_type: LookupChildType
     default_category: str | None = None
 
 
@@ -243,14 +252,14 @@ class LookupMultipleRequest(StrictBaseModel):
 
     lookup: list[int | str | dict[str, Any]]
     work_request: int
-    expect_type: CollectionItemType
+    expect_type: LookupChildType
     default_category: str | None = None
 
 
 class LookupSingleResponse(StrictBaseModel):
     """A response from the server with a single lookup result."""
 
-    result_type: CollectionItemType
+    result_type: LookupResultType
     collection_item: int | None = None
     artifact: int | None = None
     collection: int | None = None
@@ -263,7 +272,7 @@ class LookupSingleResponseArtifact(LookupSingleResponse):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItemType.ARTIFACT]
+    result_type: Literal[LookupResultType.ARTIFACT]
     artifact: int
 
 
@@ -274,7 +283,7 @@ class LookupSingleResponseCollection(LookupSingleResponse):
     Used to assist type annotations.
     """
 
-    result_type: Literal[CollectionItemType.COLLECTION]
+    result_type: Literal[LookupResultType.COLLECTION]
     collection: int
 
 

@@ -34,6 +34,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
@@ -1077,7 +1078,7 @@ class WorkRequest(models.Model):
                     self.workspace,
                     user=self.created_by,
                     workflow_root=self.get_workflow_root(),
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -1158,7 +1159,7 @@ class WorkRequest(models.Model):
                     self.workspace,
                     user=self.created_by,
                     workflow_root=self.get_workflow_root(),
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -1613,7 +1614,7 @@ class TaskDatabase(TaskDatabaseInterface):
                 user=self.work_request.created_by,
                 default_category=default_category,
                 workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
+                expect_type=LookupChildType.ARTIFACT,
             ).artifact.id
         )
 
@@ -1637,7 +1638,7 @@ class TaskDatabase(TaskDatabaseInterface):
                     user=self.work_request.created_by,
                     default_category=default_category,
                     workflow_root=self.work_request.get_workflow_root(),
-                    expect_type=CollectionItem.Types.ARTIFACT,
+                    expect_type=LookupChildType.ARTIFACT,
                 )
             ]
         )
@@ -1674,7 +1675,7 @@ class TaskDatabase(TaskDatabaseInterface):
                 user=self.work_request.created_by,
                 default_category=default_category,
                 workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.COLLECTION,
+                expect_type=LookupChildType.COLLECTION,
             ).collection.id
         )
 

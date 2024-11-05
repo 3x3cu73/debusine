@@ -42,8 +42,8 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
-    CollectionItemType,
     CreateWorkflowRequest,
+    LookupChildType,
     LookupMultipleRequest,
     LookupMultipleResponse,
     LookupSingleRequest,
@@ -575,7 +575,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: Literal[CollectionItemType.ARTIFACT],
+        expect_type: Literal[LookupChildType.ARTIFACT],
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseArtifact: ...
 
@@ -584,7 +584,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: Literal[CollectionItemType.COLLECTION],
+        expect_type: Literal[LookupChildType.COLLECTION],
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseCollection: ...
 
@@ -593,7 +593,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse: ...
 
@@ -601,7 +601,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse:
         """Look up a single collection item."""
@@ -620,7 +620,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: Literal[CollectionItemType.ARTIFACT],
+        expect_type: Literal[LookupChildType.ARTIFACT],
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseArtifact]: ...
 
@@ -629,7 +629,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: Literal[CollectionItemType.COLLECTION],
+        expect_type: Literal[LookupChildType.COLLECTION],
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseCollection]: ...
 
@@ -638,7 +638,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]: ...
 
@@ -646,7 +646,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]:
         """Look up multiple collection items."""
