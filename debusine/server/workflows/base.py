@@ -26,6 +26,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianUpload,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     CollectionItem,
     TaskDatabase,
@@ -378,6 +379,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
         relevant: list[LookupSingle] = []
         for result in results:
@@ -399,6 +401,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
         return {self.lookup_result_architecture(result) for result in results}

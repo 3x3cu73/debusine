@@ -226,6 +226,7 @@ class LookupChildType(StrEnum):
 
     BARE = "bare"
     ARTIFACT = "artifact"
+    ARTIFACT_OR_PROMISE = "artifact-or-promise"
     COLLECTION = "collection"
     ANY = "any"
 
