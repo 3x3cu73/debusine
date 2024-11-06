@@ -336,9 +336,13 @@ class CollectionItem(models.Model):
 
     @staticmethod
     def expand_variables(
-        variables: dict[str, str], artifact: "Artifact"
+        variables: dict[str, str], reference_data: dict[Any, Any]
     ) -> dict[str, str]:
-        """Expand JSONPath variables against an Artifact's data."""
+        """
+        Expand JSONPath variables against some data.
+
+        The data will normally come from an Artifact.
+        """
         jsonpaths = {}
         for name, path in variables.items():
             if name.startswith("$"):
@@ -349,17 +353,17 @@ class CollectionItem(models.Model):
 
         expanded_variables = {}
         for name, jsonpath in jsonpaths.items():
-            matches = jsonpath.find(artifact.data)
+            matches = jsonpath.find(reference_data)
             if len(matches) == 1:
                 expanded_variables[name] = matches[0].value
             elif len(matches) > 1:
                 raise ValueError(
                     "Too many values expanding",
                     variables[f"${name}"],
-                    artifact.data,
+                    reference_data,
                 )
             else:
-                raise KeyError(variables[f"${name}"], artifact.data)
+                raise KeyError(variables[f"${name}"], reference_data)
 
         for name, value in variables.items():
             if not name.startswith("$"):

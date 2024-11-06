@@ -1101,7 +1101,7 @@ class WorkRequest(models.Model):
             for artifact in artifacts_to_add:
                 try:
                     expanded_variables = CollectionItem.expand_variables(
-                        update.variables or {}, artifact
+                        update.variables or {}, artifact.data
                     )
                 except (KeyError, ValueError):
                     logger.exception(
