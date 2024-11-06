@@ -43,10 +43,10 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self.token = self.create_token_enabled(with_user=True)
+        self.token = self.playground.create_token_enabled(with_user=True)
 
         worker = Worker.objects.create_with_fqdn(
-            'worker.lan', self.create_token_enabled()
+            'worker.lan', self.playground.create_token_enabled()
         )
 
         self.work_request = self.playground.create_work_request(

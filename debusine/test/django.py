@@ -40,7 +40,6 @@ from debusine.db.models import (
     ArtifactRelation,
     File,
     FileUpload,
-    Token,
     User,
     WorkRequest,
     Workspace,
@@ -336,17 +335,6 @@ class TestCase(
     def get_test_user(cls) -> User:
         """Return a test user."""
         return cls.playground.get_default_user()
-
-    @classmethod
-    def create_token_enabled(
-        cls, with_user: bool = False, **kwargs: Any
-    ) -> Token:
-        """
-        Return an enabled Token.
-
-        :param with_user: if True it assigns a User to this token.
-        """
-        return cls.playground.create_token_enabled(with_user, **kwargs)
 
     @classmethod
     def create_file_in_backend(
