@@ -14,10 +14,10 @@ import io
 import mimetypes
 import mmap
 import os.path
-from collections.abc import Generator, Iterable, Iterator
+from collections.abc import Generator, Iterable
 from functools import cached_property
 from pathlib import Path
-from typing import Any, IO, NamedTuple, Self, TYPE_CHECKING
+from typing import Any, NamedTuple, Self, TYPE_CHECKING
 
 import pygments
 import pygments.formatters
@@ -36,6 +36,9 @@ from debusine.utils import parse_range_header
 from debusine.web.views.base import Widget
 
 if TYPE_CHECKING:
+    from _typeshed import SupportsRead
+
+    SupportsRead  # fake usage for vulture
     HtmlFormatter = pygments.formatters.HtmlFormatter
 else:
     # pygments doesn't support generic types at run-time yet.
@@ -152,7 +155,7 @@ class FileWidget(Widget):
         return file_ui.widget_class(file_in_artifact, file_ui)
 
     @contextlib.contextmanager
-    def _open_file(self) -> Iterator[IO[bytes]]:
+    def _open_file(self) -> Generator["SupportsRead[bytes]"]:
         assert self.file_in_artifact is not None
         workspace = self.file_in_artifact.artifact.workspace
         file_backend = workspace.default_file_store.get_backend_object()

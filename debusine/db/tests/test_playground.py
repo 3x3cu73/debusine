@@ -209,7 +209,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         backend = buildlog.workspace.default_file_store.get_backend_object()
         with backend.get_stream(file) as fd:
             self.assertEqual(
-                fd.readlines()[3].decode(),
+                fd.read().splitlines(keepends=True)[3].decode(),
                 "Line 4 of hello_1.0-1_amd64.buildlog\n",
             )
 
