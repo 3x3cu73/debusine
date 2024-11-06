@@ -195,8 +195,10 @@ class CollectionManagerInterface(ABC):
         collection: Collection,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
+        replace: bool = False,
     ) -> CollectionItem:
         """
         Add the collection to the managed collection.
@@ -207,11 +209,13 @@ class CollectionManagerInterface(ABC):
 
         :param collection: collection to add
         :param user: user adding the collection
+        :param workflow: workflow adding the collection to the collection
         :param variables: additional variables passed down to the specific
           collection's :py:meth:`do_add_collection`, which may be used to
           compute per-item data
         :param name: set name of new collection item (implementations may
           ignore this if they compute their own names)
+        :param replace: if True, replace an existing similar item
         """
         if (
             self.VALID_COLLECTION_CATEGORIES is not None
@@ -223,7 +227,12 @@ class CollectionManagerInterface(ABC):
             )
 
         return self.do_add_collection(
-            collection, user=user, variables=variables, name=name
+            collection,
+            user=user,
+            workflow=workflow,
+            variables=variables,
+            name=name,
+            replace=replace,
         )
 
     def remove_bare_data(
@@ -400,8 +409,10 @@ class CollectionManagerInterface(ABC):
         collection: Collection,  # noqa: U100
         *,
         user: User,  # noqa: U100
+        workflow: WorkRequest | None = None,  # noqa: U100
         variables: dict[str, Any] | None = None,  # noqa: U100
         name: str | None = None,  # noqa: U100
+        replace: bool = False,  # noqa: U100
     ) -> CollectionItem:
         """
         Add the collection into the managed collection.
