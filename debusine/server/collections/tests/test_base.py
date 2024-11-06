@@ -90,8 +90,10 @@ class TestInstance(CollectionManagerInterface):
         collection: Collection,
         *,
         user: User,
+        workflow: WorkRequest | None = None,
         variables: dict[str, Any] | None = None,
         name: str | None = None,
+        replace: bool = False,
     ) -> CollectionItem:
         """Raise NotImplementedError."""
         raise NotImplementedError
@@ -255,7 +257,12 @@ class CollectionManagerInterfaceTests(TestCase):
             self.manager.add_collection(collection, user=self.user)
 
         mocked.assert_called_with(
-            collection, user=self.user, variables=None, name=None
+            collection,
+            user=self.user,
+            workflow=None,
+            variables=None,
+            name=None,
+            replace=False,
         )
 
     def test_add_collection_invalid_category_raise_item_addition_error(
@@ -291,7 +298,12 @@ class CollectionManagerInterfaceTests(TestCase):
             self.manager.add_collection(collection, user=self.user)
 
         mocked.assert_called_with(
-            collection, user=self.user, variables=None, name=None
+            collection,
+            user=self.user,
+            workflow=None,
+            variables=None,
+            name=None,
+            replace=False,
         )
 
     def test_remove_bare_data(self) -> None:
