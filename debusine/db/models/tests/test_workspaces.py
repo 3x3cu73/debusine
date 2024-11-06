@@ -168,12 +168,13 @@ class WorkspaceTests(TestCase):
     @context.disable_permission_checks()
     def test_is_file_in_workspace_default_file_store(self) -> None:
         """
-        Test is_file_in_workspace return the correct value.
+        Test file_stores and is_file_in_workspace return the correct values.
 
         The file is added in the default FileStore.
         """
         fileobj = self.create_file()
         workspace = default_workspace()
+        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in store
@@ -181,6 +182,9 @@ class WorkspaceTests(TestCase):
             file=fileobj, store=workspace.default_file_store
         )
 
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj), [workspace.default_file_store]
+        )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file to an artifact in another workspace
@@ -190,6 +194,9 @@ class WorkspaceTests(TestCase):
             artifact=other_artifact, path="test", file=fileobj
         )
 
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj), [workspace.default_file_store]
+        )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add different but complete file to an artifact in this workspace
@@ -201,6 +208,9 @@ class WorkspaceTests(TestCase):
             complete=True,
         )
 
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj), [workspace.default_file_store]
+        )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add incomplete file to an artifact in this workspace
@@ -208,22 +218,29 @@ class WorkspaceTests(TestCase):
             artifact=artifact, path="test", file=fileobj, complete=False
         )
 
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj), [workspace.default_file_store]
+        )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Mark the previous file as complete
         file_in_artifact.complete = True
         file_in_artifact.save()
 
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj), [workspace.default_file_store]
+        )
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
     def test_is_file_in_workspace_other_file_stores(self) -> None:
         """
-        Test is_file_in_workspace return the correct value.
+        Test file_stores and is_file_in_workspace return the correct values.
 
         The file is added in a FileStore that is the non-default.
         """
         fileobj = self.create_file()
         workspace = default_workspace()
+        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in a store which is not the default one
@@ -233,8 +250,14 @@ class WorkspaceTests(TestCase):
         workspace.other_file_stores.add(store)
         workspace.refresh_from_db()
 
+        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
+
+        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
+        self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file to an artifact in this workspace
         artifact, _ = self.create_artifact(workspace=workspace)
@@ -242,6 +265,18 @@ class WorkspaceTests(TestCase):
             artifact=artifact, path="test", file=fileobj, complete=True
         )
 
+        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
+        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+
+        # Add file to the default store as well
+        FileInStore.objects.create(
+            file=fileobj, store=workspace.default_file_store
+        )
+
+        self.assertQuerySetEqual(
+            workspace.file_stores(fileobj),
+            [workspace.default_file_store, store],
+        )
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
     def test_str(self) -> None:
