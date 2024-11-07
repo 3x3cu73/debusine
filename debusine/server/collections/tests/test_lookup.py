@@ -14,7 +14,11 @@ from typing import Any, ClassVar, assert_never
 
 from django.contrib.auth.models import AnonymousUser
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
@@ -566,7 +570,8 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            "'bookworm@debian:suite/src1_1.0' is not of type 'collection'",
+            "'bookworm@debian:suite/src1_1.0' is of type 'artifact'"
+            " instead of expected 'collection'",
         ):
             lookup_single(
                 "bookworm@debian:suite/src1_1.0/foo",
@@ -608,8 +613,8 @@ class LookupSingleTests(LookupMixin, TestCase):
                 else:
                     with self.assertRaisesRegex(
                         LookupError,
-                        f"{lookup!r} is not of type "
-                        f"{expect_type.name.lower()!r}",
+                        f"{lookup!r} is of type '.*'"
+                        f" instead of expected {expect_type.name.lower()!r}",
                     ):
                         lookup_single(
                             lookup,
@@ -671,7 +676,8 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            f"'{artifact.id}@artifacts' is not of type 'collection'",
+            f"'{artifact.id}@artifacts' is of type 'artifact'"
+            f" instead of expected 'collection'",
         ):
             lookup_multiple(
                 self.parse_lookup(lookup),
@@ -711,7 +717,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
-        self.playground.create_bare_data_item(bookworm, "bare")
+        self.playground.create_bare_data_item(
+            bookworm, "bare1", category=BareDataCategory.TEST
+        )
+        bare2 = self.playground.create_bare_data_item(
+            bookworm, "bare2", category=BareDataCategory.PROMISE
+        )
         self.create_collection_item(bookworm, "collection")
         items = []
         for suite, source_package_artifact in (
@@ -731,6 +742,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite", "child_type": "artifact"},
             items[:2],
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": "bookworm@debian:suite",
+                "child_type": "artifact-or-promise",
+            },
+            items[:2] + [bare2],
         )
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite"}, items[:2]
@@ -784,18 +802,22 @@ class LookupMultipleTests(LookupMixin, TestCase):
         for child_type, expect_type, allowed in (
             ("bare", LookupChildType.BARE, True),
             ("bare", LookupChildType.ARTIFACT, False),
+            ("bare", LookupChildType.ARTIFACT_OR_PROMISE, True),
             ("bare", LookupChildType.COLLECTION, False),
             ("bare", LookupChildType.ANY, True),
             ("artifact", LookupChildType.BARE, False),
             ("artifact", LookupChildType.ARTIFACT, True),
+            ("artifact", LookupChildType.ARTIFACT_OR_PROMISE, True),
             ("artifact", LookupChildType.COLLECTION, False),
             ("artifact", LookupChildType.ANY, True),
             ("collection", LookupChildType.BARE, False),
             ("collection", LookupChildType.ARTIFACT, False),
+            ("collection", LookupChildType.ARTIFACT_OR_PROMISE, False),
             ("collection", LookupChildType.COLLECTION, True),
             ("collection", LookupChildType.ANY, True),
             ("any", LookupChildType.BARE, False),
             ("any", LookupChildType.ARTIFACT, False),
+            ("any", LookupChildType.ARTIFACT_OR_PROMISE, False),
             ("any", LookupChildType.COLLECTION, False),
             ("any", LookupChildType.ANY, True),
         ):

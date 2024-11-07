@@ -20,6 +20,7 @@ from debusine.server.workflows.make_signed_source import (
 )
 from debusine.server.workflows.noop import NoopWorkflow
 from debusine.server.workflows.package_upload import PackageUploadWorkflow
+from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.server.workflows.sbuild import SbuildWorkflow
 from debusine.server.workflows.update_environments import (
     UpdateEnvironmentsWorkflow,
@@ -34,6 +35,7 @@ __all__ = [
     "MakeSignedSourceWorkflow",
     "NoopWorkflow",
     "PackageUploadWorkflow",
+    "PiupartsWorkflow",
     "SbuildWorkflow",
     "UpdateEnvironmentsWorkflow",
     "Workflow",

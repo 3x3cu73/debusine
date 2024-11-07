@@ -598,6 +598,26 @@ class Playground(ArtifactPlayground):
             )
             return source
 
+    def create_minimal_binary_packages_artifact(
+        self,
+        srcpkg_name: str,
+        srcpkg_version: str,
+        version: str,
+        architecture: str,
+    ) -> Artifact:
+        """Create a minimal `debian:binary-packages` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGES,
+            data={
+                "srcpkg_name": srcpkg_name,
+                "srcpkg_version": srcpkg_version,
+                "version": version,
+                "architecture": architecture,
+                "packages": [],
+            },
+        )
+        return artifact
+
     def create_build_log_artifact(
         self,
         *,

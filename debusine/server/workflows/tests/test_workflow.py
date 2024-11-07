@@ -18,12 +18,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import (
-    Artifact,
-    CollectionItem,
-    WorkRequest,
-    default_workspace,
-)
+from debusine.db.models import CollectionItem, WorkRequest, default_workspace
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.base import ArtifactHasNoArchitecture
@@ -47,26 +42,6 @@ from debusine.test.utils import preserve_task_registry
 
 class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
-
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
 
     @preserve_task_registry()
     def test_create(self):
@@ -381,7 +356,7 @@ class WorkflowTests(TestCase):
 
     def test_lookup_result_binary_packages_artifact(self) -> None:
         """lookup_result_architecture with a binary-packages artifact."""
-        artifact = self.create_binary_packages(
+        artifact = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0-1", "1.0-1", "i386"
         )
         result = LookupResult(

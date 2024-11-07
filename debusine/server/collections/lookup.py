@@ -18,7 +18,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
@@ -199,7 +199,10 @@ def lookup_single(
     :raises LookupError: if the lookup is invalid in some way.
     """
     if isinstance(lookup, int):
-        if expect_type == LookupChildType.ARTIFACT:
+        if expect_type in (
+            LookupChildType.ARTIFACT,
+            LookupChildType.ARTIFACT_OR_PROMISE,
+        ):
             lookup = f"{lookup}@artifacts"
         elif expect_type == LookupChildType.COLLECTION:
             lookup = f"{lookup}@collections"
@@ -228,7 +231,11 @@ def lookup_single(
     for i, segment in enumerate(segments[1:], start=1):
         container_name = "/".join(segments[:i])
         if result.result_type != CollectionItem.Types.COLLECTION:
-            raise LookupError(f"{container_name!r} is not of type 'collection'")
+            raise LookupError(
+                f"{container_name!r} is of type"
+                f" {result.result_type.name.lower()!r}"
+                " instead of expected 'collection'"
+            )
         container = result.collection
         assert container is not None
         if ":" not in segment:
@@ -244,15 +251,19 @@ def lookup_single(
         )
 
     if expect_type != LookupChildType.ANY:
-        expected_result_type = {
-            LookupChildType.BARE: CollectionItem.Types.BARE,
-            LookupChildType.ARTIFACT: CollectionItem.Types.ARTIFACT,
-            LookupChildType.COLLECTION: CollectionItem.Types.COLLECTION,
+        expected_result_types = {
+            LookupChildType.BARE: [CollectionItem.Types.BARE],
+            LookupChildType.ARTIFACT: [CollectionItem.Types.ARTIFACT],
+            LookupChildType.ARTIFACT_OR_PROMISE: [
+                CollectionItem.Types.ARTIFACT,
+                CollectionItem.Types.BARE,
+            ],
+            LookupChildType.COLLECTION: [CollectionItem.Types.COLLECTION],
         }[expect_type]
-        if result.result_type != expected_result_type:
+        if result.result_type not in expected_result_types:
             raise LookupError(
-                f"{lookup!r} is not of type "
-                f"{expected_result_type.name.lower()!r}"
+                f"{lookup!r} is of type {result.result_type.name.lower()!r}"
+                f" instead of expected {expect_type.name.lower()!r}"
             )
 
     return result
@@ -272,7 +283,18 @@ def _lookup_dict(
 
     See :ref:`lookup-dict`.
     """
-    if expect_type != LookupChildType.ANY and expect_type != lookup.child_type:
+    if (
+        (expect_type == LookupChildType.ANY)
+        or (expect_type == lookup.child_type)
+        or (
+            expect_type == LookupChildType.ARTIFACT_OR_PROMISE
+            and lookup.child_type
+            in (LookupChildType.ARTIFACT, LookupChildType.BARE)
+        )
+    ):
+        # Valid request
+        pass
+    else:
         raise LookupError(
             f"Only lookups for type {expect_type.name.lower()!r} are allowed "
             f"here"
@@ -296,6 +318,14 @@ def _lookup_dict(
             objects = objects.filter(child_type=CollectionItem.Types.BARE)
         case LookupChildType.ARTIFACT:
             objects = objects.filter(child_type=CollectionItem.Types.ARTIFACT)
+        case LookupChildType.ARTIFACT_OR_PROMISE:
+            objects = objects.filter(
+                Q(child_type=CollectionItem.Types.ARTIFACT)
+                | Q(
+                    child_type=CollectionItem.Types.BARE,
+                    category=BareDataCategory.PROMISE,
+                )
+            )
         case LookupChildType.COLLECTION:
             objects = objects.filter(child_type=CollectionItem.Types.COLLECTION)
         case LookupChildType.ANY:

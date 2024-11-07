@@ -214,6 +214,24 @@ class MakeSignedSourceWorkflowDynamicData(BaseDynamicTaskData):
     signing_template_artifacts_ids: list[int]
 
 
+class PiupartsWorkflowData(BaseWorkflowData):
+    """`piuparts` workflow data."""
+
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str] | None = None
+    backend: BackendType = BackendType.AUTO
+    arch_all_host_architecture: str = "amd64"
+
+
+class PiupartsWorkflowDynamicData(BaseDynamicTaskData):
+    """Dynamic data for the `piuparts` workflow."""
+
+    binary_artifacts_ids: list[int]
+
+
 class AutopkgtestWorkflowData(BaseWorkflowData):
     """`autopkgtest` workflow data."""
 
