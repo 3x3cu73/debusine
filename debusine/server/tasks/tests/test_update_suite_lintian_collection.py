@@ -25,12 +25,10 @@ from debusine.server.collections import (
     DebianSuiteManager,
 )
 from debusine.server.collections.tests.utils import CollectionTestMixin
+from debusine.server.tasks import UpdateSuiteLintianCollection
 from debusine.server.tasks.update_derived_collection import (
     DerivedCollectionChange,
     DerivedCollectionChangeKind,
-)
-from debusine.server.tasks.update_suite_lintian_collection import (
-    UpdateSuiteLintianCollection,
 )
 from debusine.test.django import TestCase
 

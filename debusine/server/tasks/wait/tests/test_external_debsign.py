@@ -11,7 +11,7 @@
 
 from unittest import TestCase
 
-from debusine.server.tasks.wait.external_debsign import ExternalDebsign
+from debusine.server.tasks.wait import ExternalDebsign
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 

@@ -23,7 +23,7 @@ from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
 from debusine.client.debusine import Debusine
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
-from debusine.signing.tasks.generate_key import GenerateKey
+from debusine.signing.tasks import GenerateKey
 from debusine.test import TestCase
 
 

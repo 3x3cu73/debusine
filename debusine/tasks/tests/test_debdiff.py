@@ -20,8 +20,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RemoteArtifact,
 )
-from debusine.tasks import TaskConfigError
-from debusine.tasks.debdiff import DebDiff
+from debusine.tasks import DebDiff, TaskConfigError
 from debusine.tasks.models import DebDiffDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,

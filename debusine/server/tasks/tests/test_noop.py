@@ -11,7 +11,7 @@
 
 from unittest import TestCase
 
-from debusine.server.tasks.noop import ServerNoop
+from debusine.server.tasks import ServerNoop
 from debusine.tasks import TaskConfigError
 
 

@@ -19,8 +19,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RemoteArtifact,
 )
-from debusine.tasks import TaskConfigError
-from debusine.tasks.blhc import Blhc
+from debusine.tasks import Blhc, TaskConfigError
 from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,

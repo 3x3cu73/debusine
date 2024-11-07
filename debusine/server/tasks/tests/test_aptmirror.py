@@ -31,8 +31,8 @@ from debusine.server.collections.debian_suite import (
     DebianSuiteManager,
     make_pool_filename,
 )
+from debusine.server.tasks import APTMirror
 from debusine.server.tasks.aptmirror import (
-    APTMirror,
     InconsistentMirrorError,
     Plan,
     PlanAdd,
