@@ -18,7 +18,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.db.models import Q
 from django.db.models.fields.json import KT
 
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     Artifact,
@@ -320,9 +320,10 @@ def _lookup_dict(
             objects = objects.filter(child_type=CollectionItem.Types.ARTIFACT)
         case LookupChildType.ARTIFACT_OR_PROMISE:
             objects = objects.filter(
-                child_type__in=(
-                    CollectionItem.Types.ARTIFACT,
-                    CollectionItem.Types.BARE,
+                Q(child_type=CollectionItem.Types.ARTIFACT)
+                | Q(
+                    child_type=CollectionItem.Types.BARE,
+                    category=BareDataCategory.PROMISE,
                 )
             )
         case LookupChildType.COLLECTION:

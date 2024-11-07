@@ -14,7 +14,11 @@ from typing import Any, ClassVar, assert_never
 
 from django.contrib.auth.models import AnonymousUser
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
@@ -713,7 +717,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
-        bare = self.playground.create_bare_data_item(bookworm, "bare")
+        self.playground.create_bare_data_item(
+            bookworm, "bare1", category=BareDataCategory.TEST
+        )
+        bare2 = self.playground.create_bare_data_item(
+            bookworm, "bare2", category=BareDataCategory.PROMISE
+        )
         self.create_collection_item(bookworm, "collection")
         items = []
         for suite, source_package_artifact in (
@@ -739,7 +748,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 "collection": "bookworm@debian:suite",
                 "child_type": "artifact-or-promise",
             },
-            items[:2] + [bare],
+            items[:2] + [bare2],
         )
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite"}, items[:2]
