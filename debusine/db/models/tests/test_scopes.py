@@ -77,6 +77,7 @@ class ScopeTests(TestCase):
             "-tag",
             ".profile",
             "_reserved",
+            "foo:bar",
         )
 
         for name in valid_names:

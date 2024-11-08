@@ -705,7 +705,7 @@ class WidgetTests(TestCase):
 class LegacyRedirectTests(TestCase):
     """Test the best effort redirects for unscoped URLs."""
 
-    def test_redirect_valid(self):
+    def test_scope_redirect_valid(self):
         """Test redirection of a valid legacy URL."""
         response = self.client.get("/accounts/foo/bar?baz=true")
         self.assertEqual(
@@ -716,13 +716,13 @@ class LegacyRedirectTests(TestCase):
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/accounts/foo/bar?baz=true",
         )
 
-    def test_redirect_invalid(self):
+    def test_scope_redirect_invalid(self):
         """Test redirection of an invalid legacy URL."""
         # Misspelled url (misses trailing 's')
         response = self.client.get("/account/foo/bar?baz=true")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_reproduce_redirect_loop(self):
+    def test_scope_reproduce_redirect_loop(self):
         """Reproduce a redirect loop."""
         artifact, _ = self.playground.create_artifact()
 
@@ -762,6 +762,17 @@ class LegacyRedirectTests(TestCase):
     #         response.headers["Location"],
     #         "/debian/accounts/foo/bar?baz=true",
     #     )
+
+    def test_workspace_redirect_valid(self):
+        """Test redirection of a valid legacy workspace URL."""
+        response = self.client.get("/debusine/workspace/foo/bar?baz=true")
+        self.assertEqual(
+            response.status_code, status.HTTP_301_MOVED_PERMANENTLY
+        )
+        self.assertEqual(
+            response.headers["Location"],
+            "/debusine/foo/bar?baz=true",
+        )
 
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'

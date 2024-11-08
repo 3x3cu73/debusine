@@ -53,6 +53,14 @@ def make_urlpatterns(scope: str) -> list[Any]:
     return [
         path('api/', include('debusine.server.urls', namespace='api')),
         path("", include("debusine.web.urls.homepage", namespace="homepage")),
+        re_path(
+            fr"^{scope}/(?:workspace)/(?P<path>.+)",
+            RedirectView.as_view(
+                url=f"/{scope}/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
         path(f"{scope}/", include('debusine.web.urls')),
         path("admin/", admin.site.urls),
         path(
