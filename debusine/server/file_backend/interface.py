@@ -12,10 +12,10 @@
 import contextlib
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Generator
 from functools import cached_property
 from pathlib import Path
-from typing import Any, Generic, IO, TypeVar, cast
+from typing import Any, Generic, Protocol, TypeVar
 
 import requests
 
@@ -26,6 +26,16 @@ from debusine.utils import NotSupportedError, extract_generic_type_arguments
 logger = logging.getLogger(__name__)
 
 FBC = TypeVar("FBC", bound=FileBackendConfiguration)
+
+
+class FileBackendStream(Protocol):
+    """The interface returned by :py:meth:`FileBackendInterface.get_stream`."""
+
+    def read(self, length: int = ..., /) -> bytes:
+        """Read bytes from the file."""
+
+    def fileno(self) -> int:
+        """Return the file descriptor number, if available."""
 
 
 class FileBackendInterface(Generic[FBC], ABC):
@@ -100,7 +110,9 @@ class FileBackendInterface(Generic[FBC], ABC):
         raise NotImplementedError()
 
     @contextlib.contextmanager
-    def get_stream(self, fileobj: File) -> Iterator[IO[bytes]]:
+    def get_stream(
+        self, fileobj: File
+    ) -> Generator[FileBackendStream, None, None]:
         """
         Return a file-like object that can be read.
 
@@ -113,7 +125,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         elif (url := self.get_url(fileobj)) is not None:
             with requests.get(url, stream=True) as r:
                 r.raw.decode_content = True
-                yield cast(IO[bytes], r.raw)
+                yield r.raw
         else:
             raise NotSupportedError(
                 "This FileBackend doesn't support streaming"
