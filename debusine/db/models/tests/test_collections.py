@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
 )
 from debusine.db.context import context
 from debusine.db.models import (
-    Artifact,
     Collection,
     CollectionItem,
     User,
@@ -1087,17 +1086,16 @@ class CollectionItemTests(TestCase):
             "$version": "deb_fields.Version",
             "constant": "value",
         }
-        artifact = Artifact()
-
-        artifact.data = {
+        reference_data = {
             "deb_fields": {
                 "Package": "hello",
                 "Version": "2.10-3",
                 "Architecture": "any",
             }
         }
+
         self.assertEqual(
-            CollectionItem.expand_variables(variables, artifact),
+            CollectionItem.expand_variables(variables, reference_data),
             {"package": "hello", "version": "2.10-3", "constant": "value"},
         )
 
@@ -1106,24 +1104,23 @@ class CollectionItemTests(TestCase):
             "$version": "deb_fields.Version",
         }
         with self.assertRaisesRegex(ValueError, "Too many values expanding"):
-            CollectionItem.expand_variables(variables, artifact)
+            CollectionItem.expand_variables(variables, reference_data)
 
         variables = {
             "$package": "]",
         }
         with self.assertRaisesRegex(ValueError, "Parse error"):
-            CollectionItem.expand_variables(variables, artifact)
+            CollectionItem.expand_variables(variables, reference_data)
 
         variables = {"$package": "deb_fields.Package", "package": "constant"}
         with self.assertRaisesRegex(
             ValueError, r"Cannot set both '\$package' and 'package' variables"
         ):
-            CollectionItem.expand_variables(variables, artifact)
+            CollectionItem.expand_variables(variables, reference_data)
 
         variables = {"$version": "deb_fields.Version"}
-        artifact.data = {}
         with self.assertRaises(KeyError):
-            CollectionItem.expand_variables(variables, artifact)
+            CollectionItem.expand_variables(variables, {})
 
     def test_expand_name(self) -> None:
         """Item name is correctly expanded."""
