@@ -37,9 +37,9 @@ from debusine.server.scheduler import (
     schedule,
     schedule_for_worker,
 )
-from debusine.server.tasks.noop import ServerNoop
+from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.wait import BaseWaitTask
-from debusine.tasks.lintian import Lintian
+from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
@@ -48,7 +48,6 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
-from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import TestCase, TransactionTestCase
 from debusine.test.utils import preserve_task_registry

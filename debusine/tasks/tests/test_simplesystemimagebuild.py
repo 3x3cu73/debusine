@@ -19,13 +19,13 @@ import responses
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
     DiskImageFormat,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryType,
     WorkerType,
 )
-from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 

@@ -50,15 +50,14 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
-from debusine.server.tasks.wait.delay import Delay
-from debusine.server.workflows import Workflow
+from debusine.server.tasks.wait import Delay
+from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.noop import NoopWorkflow
 from debusine.signing.tasks import SigningNoop
-from debusine.tasks import TaskConfigError
+from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
     ActionRetryWithDelays,
     ActionUpdateCollectionWithArtifacts,
@@ -67,7 +66,6 @@ from debusine.tasks.models import (
     EventReactions,
     TaskTypes,
 )
-from debusine.tasks.noop import Noop
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import ChannelsHelpersMixin, TestCase

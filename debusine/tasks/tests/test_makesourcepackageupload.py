@@ -19,8 +19,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RemoteArtifact,
 )
-from debusine.tasks import TaskConfigError
-from debusine.tasks.makesourcepackageupload import MakeSourcePackageUpload
+from debusine.tasks import MakeSourcePackageUpload, TaskConfigError
 from debusine.tasks.models import MakeSourcePackageUploadDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,

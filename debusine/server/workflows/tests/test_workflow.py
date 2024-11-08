@@ -20,13 +20,12 @@ from debusine.artifacts.models import (
 from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem, WorkRequest, default_workspace
 from debusine.server.collections.lookup import LookupResult
-from debusine.server.workflows import Workflow
+from debusine.server.workflows import NoopWorkflow, Workflow
 from debusine.server.workflows.base import ArtifactHasNoArchitecture
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
-from debusine.server.workflows.noop import NoopWorkflow
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (

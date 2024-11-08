@@ -13,9 +13,8 @@ from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
-from debusine.server.workflows import Workflow
+from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.lintian import LintianWorkflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     LintianWorkflowDynamicData,

@@ -36,8 +36,7 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
 )
-from debusine.tasks import TaskConfigError
-from debusine.tasks.autopkgtest import Autopkgtest
+from debusine.tasks import Autopkgtest, TaskConfigError
 from debusine.tasks.executors import UnshareExecutor
 from debusine.tasks.models import (
     AutopkgtestDynamicData,

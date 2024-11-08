@@ -11,8 +11,7 @@
 
 from unittest import TestCase
 
-from debusine.tasks import TaskConfigError
-from debusine.tasks.noop import Noop
+from debusine.tasks import Noop, TaskConfigError
 
 
 class NoopTaskTests(TestCase):

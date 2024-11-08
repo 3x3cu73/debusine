@@ -15,10 +15,8 @@ from typing import Any
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
+from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
-from debusine.server.workflows.make_signed_source import (
-    MakeSignedSourceWorkflow,
-)
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowDynamicData,

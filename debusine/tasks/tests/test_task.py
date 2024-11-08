@@ -42,6 +42,7 @@ from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
     RunCommandTask,
+    Sbuild,
     TaskConfigError,
 )
 from debusine.tasks.executors import (
@@ -58,7 +59,6 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
-from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,

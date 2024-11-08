@@ -32,7 +32,7 @@ from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
-from debusine.signing.tasks.debsign import Debsign
+from debusine.signing.tasks import Debsign
 from debusine.signing.tasks.models import DebsignDynamicData, KeyPurpose
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
 from debusine.tasks.models import WorkerType

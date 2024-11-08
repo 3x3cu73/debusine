@@ -19,7 +19,7 @@ import responses
 from debian.deb822 import Deb822
 
 from debusine.artifacts.local_artifact import DebianSystemTarballArtifact
-from debusine.tasks.mmdebstrap import MmDebstrap
+from debusine.tasks import MmDebstrap
 from debusine.tasks.models import (
     MmDebstrapBootstrapOptions,
     MmDebstrapData,

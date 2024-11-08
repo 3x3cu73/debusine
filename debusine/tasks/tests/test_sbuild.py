@@ -32,10 +32,9 @@ from debusine.artifacts.models import (
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
-from debusine.tasks import TaskConfigError
+from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import SbuildDynamicData, WorkerType
-from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,

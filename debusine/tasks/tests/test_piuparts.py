@@ -28,9 +28,8 @@ from debusine.client.models import (
     FilesResponseType,
     StrMaxLength255,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import Piuparts, TaskConfigError
 from debusine.tasks.models import LookupMultiple, PiupartsDynamicData
-from debusine.tasks.piuparts import Piuparts
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,

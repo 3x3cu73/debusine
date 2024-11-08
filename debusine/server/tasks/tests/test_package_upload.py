@@ -16,8 +16,8 @@ from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, File
+from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
-from debusine.server.tasks.package_upload import PackageUpload
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerProcess
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerProcess
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TaskHelperMixin

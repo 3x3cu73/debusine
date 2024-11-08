@@ -22,7 +22,8 @@ from debusine.artifacts import LocalArtifact, SigningInputArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import ArtifactResponse, RemoteArtifact
-from debusine.tasks.extract_for_signing import ExtractError, ExtractForSigning
+from debusine.tasks import ExtractForSigning
+from debusine.tasks.extract_for_signing import ExtractError
 from debusine.tasks.models import (
     ExtractForSigningDynamicData,
     LookupMultiple,
