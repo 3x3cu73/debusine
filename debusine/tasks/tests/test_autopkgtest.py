@@ -225,7 +225,6 @@ class AutopkgtestTests(
             ),
         }
 
-        self.maxDiff = None
         self.assert_parse_summary_file_expected(contents, expected)
 
     def test_parse_summary_file_invalid_line(self) -> None:

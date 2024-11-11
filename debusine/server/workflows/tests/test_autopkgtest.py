@@ -266,7 +266,6 @@ class AutopkgtestWorkflowTests(TestCase):
                 self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
                 self.assertEqual(child.task_type, TaskTypes.WORKER)
                 self.assertEqual(child.task_name, "autopkgtest")
-                self.maxDiff = None
                 self.assertEqual(
                     child.task_data,
                     {

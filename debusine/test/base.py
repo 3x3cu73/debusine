@@ -349,7 +349,6 @@ class TestCase(unittest.TestCase):
         self.assertEqual(source.name, name)
         self.assertEqual(source.version, version)
         self.assertEqual(source.type, "dpkg")
-        self.maxDiff = None
 
         def csum(name: str, text: str) -> str:
             hasher = hashlib.new(name)

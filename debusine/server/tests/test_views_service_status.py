@@ -73,7 +73,6 @@ class ServiceStatusViewTests(TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_output_example(self) -> None:
         """Test output when there's no data to report."""
-        self.maxDiff = None
         # 1 connected amd64 worker
         worker_amd64_1 = self.playground.create_worker(
             extra_dynamic_metadata={

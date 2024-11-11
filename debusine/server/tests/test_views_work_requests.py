@@ -1379,7 +1379,6 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.work_request.refresh_from_db()
-        self.maxDiff = None
         self.check_response_for_work_request(
             response,
             self.work_request,
