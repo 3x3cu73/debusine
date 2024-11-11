@@ -18,3 +18,4 @@ Development blueprints
     debian-pipeline
     monitor-workflows
     copy-artifacts
+    url-redesign
