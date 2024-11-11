@@ -17,8 +17,6 @@ from django.db.models import Model, Q
 from django.db.models.constraints import BaseConstraint
 from django.db.models.sql import Query
 
-from debusine.utils import NotSupportedError
-
 
 class JsonDataUniqueConstraint(BaseConstraint):
     """UniqueConstraint for JsonField data."""
@@ -38,8 +36,7 @@ class JsonDataUniqueConstraint(BaseConstraint):
         :param condition: condition for the constraint to be enforced
            (e.g. if the constraint is only enforced for some "category")
         :param name: constraint name
-        :param nulls_distinct: False: nulls are not distinct (implemented via
-           coalesce() to support PostgreSQL 13 (bullseye)).
+        :param nulls_distinct: False: nulls are not distinct.
            If nulls_distinct=False requires non-JSON fields to be null=False.
         """
         self.name = name
@@ -77,24 +74,29 @@ class JsonDataUniqueConstraint(BaseConstraint):
         assert model
         assert schema_editor
 
+        if schema_editor.connection.vendor != "postgresql":
+            raise NotImplementedError(
+                f"{self.__class__.__name__} only supports PostgreSQL"
+            )
+
         columns = []
 
         for field in self._fields:
             if "->>" in field:
-                if self._nulls_distinct is False:
-                    columns.append(f"COALESCE({field}, '')")
-                else:
-                    columns.append(f"({field})")
+                columns.append(f"({field})")
             else:
-                _field = model._meta.get_field(field)
-                if self._nulls_distinct is False and _field.null:  # type:ignore
-                    raise NotSupportedError(
-                        "nulls_distinct=False not supported for nullable "
-                        f"non-JSON fields ({_field.name})"
-                    )
-                columns.append(_field.column)  # type:ignore
+                columns.append(
+                    model._meta.get_field(field).column  # type: ignore
+                )
 
         condition = self._get_condition_sql(model, schema_editor)
+
+        if self._nulls_distinct is True:
+            nulls_distinct = " NULLS DISTINCT"
+        elif self._nulls_distinct is False:
+            nulls_distinct = " NULLS NOT DISTINCT"
+        else:
+            nulls_distinct = ""
 
         if condition:
             where = f" WHERE {condition}"
@@ -105,13 +107,17 @@ class JsonDataUniqueConstraint(BaseConstraint):
             model._meta.db_table, schema_editor.connection.ops.quote_name
         )
 
-        sql = "CREATE UNIQUE INDEX %(name)s ON %(table)s (%(columns)s)%(where)s"
+        sql = (
+            "CREATE UNIQUE INDEX %(name)s ON %(table)s (%(columns)s)"
+            "%(nulls_distinct)s%(where)s"
+        )
 
         return Statement(
             sql,
             name=self.name,
             table=table_quoted,
             columns=", ".join(columns),
+            nulls_distinct=nulls_distinct,
             where=where,
         )  # type: ignore[return-value]
 
