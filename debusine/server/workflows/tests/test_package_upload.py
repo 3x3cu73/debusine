@@ -23,9 +23,7 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import PackageUploadWorkflowDynamicData
 from debusine.tasks.models import LookupMultiple, TaskTypes
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -137,48 +135,6 @@ class PackageUploadWorkflowTests(TestCase):
         )
 
         self.assertEqual(w.data.target_distribution, target_distribution)
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # source_artifact
-                (42, None): 42,
-            },
-            multiple_lookups={
-                # binary_artifacts
-                (binary_artifacts_lookup, None): [43, 44],
-            },
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="package_upload",
-            task_data={
-                "source_artifact": 42,
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "target": "sftp://upload.example.org/queue",
-            },
-        )
-
-        workflow = PackageUploadWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            PackageUploadWorkflowDynamicData(
-                source_artifact_id=42,
-                binary_artifacts_ids=[43, 44],
-            ),
-        )
 
     def orchestrate(self, *, data: dict[str, Any]) -> WorkRequest:
         """Create a PackageUpload workflow and call orchestrate_workflow."""

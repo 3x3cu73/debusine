@@ -12,17 +12,14 @@ from collections.abc import Sequence
 from itertools import chain
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
-from debusine.server.workflows.models import (
-    BaseWorkflowData,
-    MakeSignedSourceWorkflowDynamicData,
-)
+from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -74,52 +71,6 @@ class MakeSignedSourceWorkflowTests(TestCase):
             },
         )
         return artifact
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data resolves relevant artifact IDs."""
-        binary_artifact_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-        signing_template_artifacts_lookup = LookupMultiple.parse_obj([200, 201])
-
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                (binary_artifact_lookup, None): [100, 101],
-                (signing_template_artifacts_lookup, None): [200, 201],
-            },
-            single_lookups={
-                (300, CollectionCategory.PACKAGE_BUILD_LOGS): 300,
-            },
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="make_signed_source",
-            task_data={
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "architectures": ["amd64"],
-                "signing_template_artifacts": [200, 201],
-                "vendor": "debian",
-                "codename": "bookworm",
-                "purpose": "uefi",
-                "key": 80,
-            },
-        )
-
-        workflow = MakeSignedSourceWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            MakeSignedSourceWorkflowDynamicData(
-                binary_artifacts_ids=[100, 101],
-                signing_template_artifacts_ids=[200, 201],
-            ),
-        )
 
     def orchestrate(
         self,

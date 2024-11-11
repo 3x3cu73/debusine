@@ -12,11 +12,11 @@ from debusine.db.models import WorkRequest
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     LintianWorkflowData,
-    LintianWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
     BackendType,
+    BaseDynamicTaskData,
     LintianData,
     LintianFailOnSeverity,
     LintianInput,
@@ -24,28 +24,12 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
-class LintianWorkflow(
-    Workflow[LintianWorkflowData, LintianWorkflowDynamicData]
-):
+class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
     """Lintian workflow."""
 
     TASK_NAME = "lintian"
-
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> LintianWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        return LintianWorkflowDynamicData(
-            source_artifact_id=task_database.lookup_single_artifact(
-                self.data.source_artifact
-            ),
-            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.binary_artifacts
-            ),
-        )
 
     def populate(self) -> None:
         """Create work requests."""

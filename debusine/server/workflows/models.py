@@ -27,7 +27,6 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
-    BaseDynamicTaskData,
     BaseTaskData,
     LintianFailOnSeverity,
     LintianOutput,
@@ -135,13 +134,6 @@ class SbuildWorkflowData(BaseWorkflowData):
         return values
 
 
-class SbuildWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the Sbuild workflow."""
-
-    input_source_artifact_id: int
-    build_logs_collection_id: int | None = None
-
-
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
     """A target for an update_environments workflow."""
 
@@ -184,13 +176,6 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     codename: str | None = None
 
 
-class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `package_upload` workflow."""
-
-    source_artifact_id: int | None
-    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
-
-
 class MakeSignedSourceWorkflowData(BaseWorkflowData):
     """`make_signed_source` workflow data."""
 
@@ -207,13 +192,6 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     sbuild_backend: BackendType = BackendType.AUTO
 
 
-class MakeSignedSourceWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `make_signed_source` workflow."""
-
-    binary_artifacts_ids: list[int]
-    signing_template_artifacts_ids: list[int]
-
-
 class PiupartsWorkflowData(BaseWorkflowData):
     """`piuparts` workflow data."""
 
@@ -224,12 +202,6 @@ class PiupartsWorkflowData(BaseWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     arch_all_host_architecture: str = "amd64"
-
-
-class PiupartsWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `piuparts` workflow."""
-
-    binary_artifacts_ids: list[int]
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
@@ -256,15 +228,7 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
     )
-    timeout: AutopkgtestTimeout | None
-
-
-class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `autopkgtest` workflow."""
-
-    source_artifact_id: int
-    binary_artifacts_ids: list[int]
-    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+    timeout: AutopkgtestTimeout | None = None
 
 
 class LintianWorkflowData(BaseWorkflowData):
@@ -285,8 +249,27 @@ class LintianWorkflowData(BaseWorkflowData):
     fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
 
-class LintianWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for `lintian` workflow."""
+class QAWorkflowData(BaseWorkflowData):
+    """`qa` workflow data."""
 
-    source_artifact_id: int
-    binary_artifacts_ids: list[int]
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str] | None = None
+
+    architectures_allowlist: list[str] | None = None
+    architectures_denylist: list[str] | None = None
+
+    arch_all_host_architecture: str = "amd64"
+
+    enable_autopkgtest: bool = True
+    autopkgtest_backend: BackendType = BackendType.AUTO
+
+    enable_lintian: bool = True
+    lintian_backend: BackendType = BackendType.AUTO
+    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+    enable_piuparts: bool = True
+    piuparts_backend: BackendType = BackendType.AUTO

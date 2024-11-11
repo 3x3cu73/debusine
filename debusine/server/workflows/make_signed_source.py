@@ -15,7 +15,6 @@ from debusine.db.models import WorkRequest
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     MakeSignedSourceWorkflowData,
-    MakeSignedSourceWorkflowDynamicData,
     SbuildWorkflowData,
     WorkRequestWorkflowData,
 )
@@ -24,17 +23,17 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     AssembleSignedSourceData,
     BackendType,
+    BaseDynamicTaskData,
     ExtractForSigningData,
     ExtractForSigningInput,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class MakeSignedSourceWorkflow(
-    Workflow[MakeSignedSourceWorkflowData, MakeSignedSourceWorkflowDynamicData]
+    Workflow[MakeSignedSourceWorkflowData, BaseDynamicTaskData]
 ):
     """Make signed sources."""
 
@@ -43,21 +42,6 @@ class MakeSignedSourceWorkflow(
     def __init__(self, work_request: WorkRequest):
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
-
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> MakeSignedSourceWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        return MakeSignedSourceWorkflowDynamicData(
-            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.binary_artifacts
-            ),
-            signing_template_artifacts_ids=(
-                task_database.lookup_multiple_artifacts(
-                    self.data.signing_template_artifacts
-                )
-            ),
-        )
 
     def populate(self) -> None:
         """Create work requests and sub-workflows."""

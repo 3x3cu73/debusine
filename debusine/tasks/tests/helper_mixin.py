@@ -126,12 +126,12 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> int | None:
-        """Pretend to look up a single collection."""
-        return (
-            None
-            if lookup is None
-            else self.single_lookups[(lookup, default_category)]
-        )
+        """
+        Pretend to look up a single collection.
+
+        Not currently used.
+        """
+        raise NotImplementedError()
 
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
