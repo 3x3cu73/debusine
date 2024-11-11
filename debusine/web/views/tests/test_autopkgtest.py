@@ -50,7 +50,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             )
             environments_collection.manager.add_artifact(
                 environment_artifact,
-                user=self.get_test_user(),
+                user=self.playground.get_default_user(),
                 variables={"backend": "unshare"},
             )
             environment_lookup = "{vendor}/match:codename={codename}".format(

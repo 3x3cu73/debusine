@@ -112,7 +112,7 @@ class CreateWorkflowCommandTests(TestCase):
 
     def test_different_created_by(self):
         """`create_workflow` can use a different created-by user."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         stdout, stderr, exit_code = call_command(
             "create_workflow",
             "test",

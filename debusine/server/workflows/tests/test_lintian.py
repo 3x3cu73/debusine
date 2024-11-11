@@ -248,7 +248,7 @@ class LintianWorkflowTests(TestCase):
                 "vendor": "debian",
                 "codename": "trixie",
             },
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
 
         LintianWorkflow(wr).populate()

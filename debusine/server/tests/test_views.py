@@ -2700,7 +2700,7 @@ class LookupMultipleViewTests(TestCase):
                 category="test",
                 artifact=artifact,
                 data={},
-                created_by_user=self.get_test_user(),
+                created_by_user=self.playground.get_default_user(),
             )
             for i, artifact in enumerate(artifacts)
         ]
@@ -2739,7 +2739,7 @@ class LookupMultipleViewTests(TestCase):
                 category="test",
                 artifact=artifact,
                 data={},
-                created_by_user=self.get_test_user(),
+                created_by_user=self.playground.get_default_user(),
             )
             for i, artifact in enumerate(artifacts)
         ]
@@ -2875,7 +2875,7 @@ class LookupMultipleViewTests(TestCase):
             category="test",
             artifact=artifact,
             data={},
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         response = self.post_lookup(

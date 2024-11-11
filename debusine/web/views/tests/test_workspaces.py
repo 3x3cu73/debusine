@@ -84,7 +84,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_list_authenticated_all_workspaces(self):
         """All Workspaces are listed (request without a user)."""
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
 
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
@@ -100,7 +100,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.workspace_public.default_expiration_delay = timedelta(400)
         self.workspace_public.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
@@ -154,7 +154,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("workspaces:detail", kwargs={"wname": "Private"})
         )

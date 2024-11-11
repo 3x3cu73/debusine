@@ -76,7 +76,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_validate_input(self):
         """Test that validate_input passes a valid case."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
 
         tarball_item = self.playground.create_debian_environment()
 
@@ -138,7 +138,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_computation_of_architecture_intersection(self) -> None:
         """Test computation of architectures to build."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
 
         template = self.create_sbuild_template()
 
@@ -208,7 +208,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -325,7 +325,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         for arch in ("amd64", "s390x"):
             environments.manager.add_artifact(
                 tarballs[arch],
-                user=self.get_test_user(),
+                user=self.playground.get_default_user(),
                 variables={"backend": "unshare"},
             )
         default_workspace().collection_set.filter(
@@ -348,7 +348,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -460,10 +460,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         environments.manager.add_artifact(
-            tarball, user=self.get_test_user(), variables={"backend": "unshare"}
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": "unshare"},
         )
         build_logs = default_workspace().get_singleton_collection(
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             category=CollectionCategory.PACKAGE_BUILD_LOGS,
         )
 
@@ -481,7 +483,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "target_distribution": "debian:bookworm",
                 "architectures": ["amd64"],
             },
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -587,7 +589,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             },
         )
         environments.manager.add_artifact(
-            tarball, user=self.get_test_user(), variables={"backend": "unshare"}
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": "unshare"},
         )
         source = self.create_source_package(
             "hello", "1.0", dsc_fields={"Architecture": "amd64"}
@@ -602,7 +606,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "architectures": ["amd64"],
                 "retry_delays": ["1h", "1d"],
             },
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -720,7 +724,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             architectures=["amd64"],
             **kwargs,
         ):
-            user = self.get_test_user()
+            user = self.playground.get_default_user()
             workflow = WorkRequest.objects.create_workflow(
                 template=template,
                 data={
