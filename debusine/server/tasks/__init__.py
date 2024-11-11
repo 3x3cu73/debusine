@@ -19,6 +19,9 @@ from debusine.server.tasks.base import BaseServerTask  # isort: split
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
 # BaseTask.__init_subclass__.
 from debusine.server.tasks.aptmirror import APTMirror  # noqa: F401, I100, I202
+from debusine.server.tasks.copy_collection_items import (  # noqa: F401, I202
+    CopyCollectionItems,
+)
 from debusine.server.tasks.noop import ServerNoop  # noqa: F401, I202
 from debusine.server.tasks.package_upload import (  # noqa: F401, I202
     PackageUpload,

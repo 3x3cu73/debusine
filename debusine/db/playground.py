@@ -628,6 +628,7 @@ class Playground(ArtifactPlayground):
         work_request: WorkRequest | None = None,
         created_by: User | None = None,
         contents: bytes | None = None,
+        skip_add_files_in_store: bool = False,
     ) -> Artifact:
         """Create an artifact for a build log."""
         filename = f"{source}_{version}_{build_arch}.buildlog"
@@ -651,6 +652,7 @@ class Playground(ArtifactPlayground):
             work_request=work_request,
             created_by=created_by,
             create_files=True,
+            skip_add_files_in_store=skip_add_files_in_store,
         )
         return artifact
 
