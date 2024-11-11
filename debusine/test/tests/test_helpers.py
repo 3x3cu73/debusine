@@ -522,7 +522,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_token_existing_user(self) -> None:
         """Test create_token_enabled with_user use the existing user."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         user_count = get_user_model().objects.count()
 
         token = self.playground.create_token_enabled(with_user=True)

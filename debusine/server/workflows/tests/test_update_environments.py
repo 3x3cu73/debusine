@@ -97,7 +97,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             }
         )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -258,7 +260,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             }
         )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         wr.mark_running()
         orchestrate_workflow(wr)

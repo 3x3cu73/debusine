@@ -180,10 +180,14 @@ class DeleteExpiredCommandTests(TestCase):
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         collection_1.manager.add_artifact(
-            artifact_id_1, user=self.get_test_user(), name="artifact1"
+            artifact_id_1,
+            user=self.playground.get_default_user(),
+            name="artifact1",
         )
         collection_1.manager.add_artifact(
-            artifact_id_2, user=self.get_test_user(), name="artifact2"
+            artifact_id_2,
+            user=self.playground.get_default_user(),
+            name="artifact2",
         )
         work_request_1 = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
@@ -260,7 +264,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_1,
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
@@ -282,7 +286,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_1,
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_1.id})
@@ -296,7 +300,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifacts: dict[WorkRequest.Statuses, Artifact] = {}
         for status in WorkRequest.Statuses:
             workflow = WorkRequest.objects.create_workflow(
-                template=template, data={}, created_by=self.get_test_user()
+                template=template,
+                data={},
+                created_by=self.playground.get_default_user(),
             )
             workflow.status = status
             workflow.save()
@@ -310,7 +316,9 @@ class DeleteExpiredArtifactsTests(TestCase):
             artifacts[status].created_at = timezone.now() - timedelta(days=2)
             artifacts[status].save()
             collections[status].manager.add_artifact(
-                artifacts[status], user=self.get_test_user(), name=str(status)
+                artifacts[status],
+                user=self.playground.get_default_user(),
+                name=str(status),
             )
 
         self.assertEqual(
@@ -468,7 +476,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         manager = DebianEnvironmentsManager(collection=collection)
         manager.add_artifact(
             artifact,
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             variables={"codename": "trixie"},
         )
 
@@ -1018,7 +1026,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # WorkRequest.internal_collection != collection_1
         collection_1.manager.add_bare_data(
             name="Item-1",
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             category=BareDataCategory.TEST,
             workflow=work_request_keep,
         )
@@ -1028,7 +1036,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # WorkRequest.internal-collection == collection_2
         collection_1.manager.add_bare_data(
             name="Item-2",
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             category=BareDataCategory.TEST,
             workflow=work_request_delete,
         )
@@ -1043,7 +1051,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # work_request_keep still kept: now is referenced by a
         # CollectionItem.removed_by_workflow
         collection_1.manager.remove_bare_data(
-            name="Item-1", user=self.get_test_user(), workflow=work_request_keep
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            workflow=work_request_keep,
         )
 
         with self.mock_perform_deletions():

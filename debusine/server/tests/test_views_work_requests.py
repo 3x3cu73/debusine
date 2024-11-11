@@ -880,7 +880,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=cls.get_test_user(),
+            created_by=cls.playground.get_default_user(),
             status=WorkRequest.Statuses.RUNNING,
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(

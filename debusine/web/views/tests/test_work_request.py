@@ -170,7 +170,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
@@ -198,7 +198,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -213,7 +213,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -452,7 +452,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
@@ -463,7 +465,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = WorkRequest.objects.create_workflow(
             template=child_template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             parent=root,
         )
         grandchildren = []
@@ -542,7 +544,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
@@ -553,7 +557,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = WorkRequest.objects.create_workflow(
             template=child_template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             parent=root,
         )
         grandchildren = []
@@ -612,7 +616,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_workflow_manual_unblock_log(self) -> None:
         """A work request's manual unblock log is rendered if present."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         self.playground.add_user_permission(
             user, WorkRequest, "change_workrequest"
         )
@@ -620,7 +624,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         root = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             status=WorkRequest.Statuses.RUNNING,
         )
         work_request = WorkRequest.objects.create_synchronization_point(
@@ -631,7 +635,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         workflow_data.manual_unblock = WorkRequestManualUnblockData(
             log=[
                 WorkRequestManualUnblockLog(
-                    user_id=self.get_test_user().id,
+                    user_id=self.playground.get_default_user().id,
                     timestamp=timezone.now(),
                     notes="LGTM",
                     action=WorkRequestManualUnblockAction.ACCEPT,
@@ -651,7 +655,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
         self.assertEqual(len(tbody.tr), 1)
-        self.assertEqual(tbody.tr.td[1], self.get_test_user().username)
+        self.assertEqual(
+            tbody.tr.td[1], self.playground.get_default_user().username
+        )
         self.assertHTMLEqual(
             html.tostring(tbody.tr.td[2], encoding="unicode"),
             '<td>'
@@ -675,7 +681,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_requires_signature(self) -> None:
         """A blocked `ExternalDebsign` work request shows a prompt."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
@@ -833,7 +839,9 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         WorkRequest.objects.create_synchronization_point(
             parent=root, step="test"
@@ -1242,7 +1250,7 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls):
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
         cls.workspace = Workspace.objects.earliest("id")
         cls.work_request = cls.playground.create_work_request(
             workspace=cls.workspace,
@@ -1346,7 +1354,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,

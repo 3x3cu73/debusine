@@ -167,7 +167,9 @@ class TaskDatabaseTests(TestCase):
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
-        collection.manager.add_artifact(artifact, user=self.get_test_user())
+        collection.manager.add_artifact(
+            artifact, user=self.playground.get_default_user()
+        )
         task_db = TaskDatabase(self.work_request)
 
         self.assertEqual(
@@ -201,7 +203,9 @@ class TaskDatabaseTests(TestCase):
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"codename": codename, "architecture": "amd64"},
             )
-            collection.manager.add_artifact(artifact, user=self.get_test_user())
+            collection.manager.add_artifact(
+                artifact, user=self.playground.get_default_user()
+            )
             artifacts.append(artifact)
         task_db = TaskDatabase(self.work_request)
 
@@ -291,7 +295,7 @@ class SchedulerTests(HelperMixin, TestCase):
     def test_only_unhandled_work_requests_available(self):
         """schedule() returns nothing when no work request is available."""
         self._create_worker(enabled=True)
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         WorkRequest.objects.all().delete()
 
         WorkRequest.objects.create(
@@ -307,7 +311,7 @@ class SchedulerTests(HelperMixin, TestCase):
 
     def test_synchronization_points(self):
         """schedule() marks pending synchronization points as completed."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         WorkRequest.objects.all().delete()
 
         parent = WorkRequest.objects.create(

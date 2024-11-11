@@ -67,7 +67,7 @@ class PackageUploadWorkflowTests(TestCase):
             binary,
             parent_collection=collection,
             name="binary",
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
             data={},
             created_by_workflow=None,
         )
@@ -147,7 +147,7 @@ class PackageUploadWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow(
             template=template,
             data={**{"target": "sftp://upload.example.org/queue"}, **data},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
 
         wr.mark_running()
@@ -314,7 +314,7 @@ class PackageUploadWorkflowTests(TestCase):
             binary_2,
             parent_collection=binary_1.parent_collections.first(),
             name="binary-2",
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
             data={},
             created_by_workflow=None,
         )

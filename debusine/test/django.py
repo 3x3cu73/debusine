@@ -332,11 +332,6 @@ class TestCase(
             cls.playground = cls.enterClassContext(cls.create_playground())
 
     @classmethod
-    def get_test_user(cls) -> User:
-        """Return a test user."""
-        return cls.playground.get_default_user()
-
-    @classmethod
     def create_file_in_backend(
         cls,
         backend: FileBackendInterface[Any],

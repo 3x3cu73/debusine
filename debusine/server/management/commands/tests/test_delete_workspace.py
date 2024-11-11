@@ -83,11 +83,13 @@ class DeleteWorkspaceCommandTests(TestCase):
             ArtifactRelation.Relations.RELATES_TO,
         )
         collection.manager.add_artifact(
-            artifact_hello, user=self.get_test_user(), name="hello"
+            artifact_hello,
+            user=self.playground.get_default_user(),
+            name="hello",
         )
         collection.manager.add_artifact(
             artifact_hello_traditional,
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             name="hello-traditional",
         )
         WorkflowTemplate.objects.create(

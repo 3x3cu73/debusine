@@ -213,7 +213,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             workspace=workspace,
         )
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(reverse("workers:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
