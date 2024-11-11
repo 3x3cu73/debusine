@@ -190,6 +190,9 @@ class Artifact(models.Model):
     created_by_work_request = models.ForeignKey(
         "WorkRequest", blank=True, null=True, on_delete=models.SET_NULL
     )
+    original_artifact = models.ForeignKey(
+        "Artifact", blank=True, null=True, on_delete=models.SET_NULL
+    )
 
     objects = ArtifactManager()
 

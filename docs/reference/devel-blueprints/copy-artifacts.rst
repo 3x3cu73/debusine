@@ -74,12 +74,13 @@ workspace as the total size of all files that appear only in that workspace.
 CopyCollectionItems task
 ========================
 
-This server task copies items into a given target collection, which may or
+This server task copies items into given target collections, which may or
 may not be in the same workspace as the original items.  It returns an error
 if:
 
 * the user/workflow that created the task does not have permission to read
   the items or to write to the target collection
+* any of the items is a collection
 * ``unembargo`` is False, any of the items are in a private workspace, and
   the target collection is in a public workspace
 * the collection manager fails to add the items (e.g. because they are
@@ -91,7 +92,7 @@ The ``task_data`` for this task may contain the following keys:
 
   * ``source_items`` (:ref:`lookup-multiple`, required): a list of items to
     copy (as usual for lookups, these may be collection items or they may be
-    artifacts or collections looked up directly by ID)
+    artifacts looked up directly by ID)
   * ``target_collection`` (:ref:`lookup-single`, required): the collection
     to copy items into
   * ``unembargo`` (boolean, defaults to False): if True, allow copying from

@@ -19,6 +19,7 @@ except ImportError:
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
+    LookupMultiple,
     LookupSingle,
 )
 
@@ -102,3 +103,20 @@ class PackageUploadDynamicData(BaseDynamicTaskData):
     """Dynamic data for the PackageUpload task."""
 
     input_upload_id: int
+
+
+class CopyCollectionItemsCopies(BaseTaskData):
+    """Specification of a set of copies for the CopyCollectionItems task."""
+
+    source_items: LookupMultiple
+    target_collection: LookupSingle
+    unembargo: bool = False
+    replace: bool = False
+    name_template: str | None = None
+    variables: dict[str, Any] | None = None
+
+
+class CopyCollectionItemsData(BaseTaskData):
+    """In-memory task data for the CopyCollectionItems task."""
+
+    copies: list[CopyCollectionItemsCopies] = pydantic.Field(min_items=1)
