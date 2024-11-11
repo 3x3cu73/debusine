@@ -190,6 +190,13 @@ class LookupDict(BaseTaskDataModel):
     # Logically a mapping, but we turn it into a tuple so that lookups are
     # hashable.
     data_matchers: tuple[tuple[str, CollectionItemMatcher], ...] = ()
+    # Logically a mapping, but we turn it into a tuple so that lookups are
+    # hashable.  In future some filters may want other value types, but they
+    # need to be hashable and our current use cases involve subordinate
+    # lookups, so just declare them to be lookups for now.
+    lookup_filters: tuple[
+        tuple[str, Union[LookupSingle, "LookupMultiple"]], ...
+    ] = ()
 
     @pydantic.root_validator(pre=True, allow_reuse=True)
     @classmethod
@@ -199,8 +206,9 @@ class LookupDict(BaseTaskDataModel):
 
         `name`, `name__*`, `data__KEY`, and `data__KEY__*` keys in `values`
         are transformed into :py:class:`CollectionItemMatcher` instances
-        stored in `name_matcher` and `data_matchers`.  Conflicting lookup
-        suffixes are rejected.
+        stored in `name_matcher` and `data_matchers`.  `lookup__KEY` keys
+        are transformed into entries in `lookup_filters`.  Conflicting
+        lookup suffixes are rejected.
         """
 
         def split_words(s: str) -> list[str]:
@@ -212,19 +220,24 @@ class LookupDict(BaseTaskDataModel):
                     return ("name",)
                 case ["data", data_key, *_]:
                     return ("data", data_key)
+                case ["lookup", lookup_key]:
+                    return ("lookup", lookup_key)
                 case _:
                     return ()
 
         data_matchers: dict[str, CollectionItemMatcher] = dict(
             values.get("data_matchers", ())
         )
+        lookup_filters: dict[str, LookupSingle | LookupMultiple] = dict(
+            values.get("lookup_filters", ())
+        )
 
         for key, group in groupby(
             sorted(values, key=matcher_prefix), matcher_prefix
         ):
             if not key:
-                # Only keys with `name` or `data` as their first segment
-                # need transformation.
+                # Only keys with `name`, `data`, or `lookup` as their first
+                # segment need transformation.
                 continue
             matcher_names = list(group)
             if len(matcher_names) > 1:
@@ -244,10 +257,18 @@ class LookupDict(BaseTaskDataModel):
                     kind = "exact"
                 case ["data", data_key, kind] if kind != "exact":
                     pass
+                case ["lookup", lookup_key]:
+                    lookup_filters[lookup_key] = pydantic.parse_obj_as(
+                        LookupSingle | LookupMultiple,  # type: ignore[arg-type]
+                        values[matcher_name],
+                    )
+                    for k in matcher_names:
+                        del values[k]
+                    continue
                 case _:
                     # We filter out keys with first segments other than
-                    # `name` and `data` earlier, so anything that reaches
-                    # here must be a malformed lookup.
+                    # `name`, `data`, or `lookup` earlier, so anything that
+                    # reaches here must be a malformed lookup.
                     raise ValueError(f"Unrecognized matcher: {matcher_name}")
 
             matcher = CollectionItemMatcher(
@@ -264,6 +285,8 @@ class LookupDict(BaseTaskDataModel):
 
         if data_matchers:
             values["data_matchers"] = tuple(sorted(data_matchers.items()))
+        if lookup_filters:
+            values["lookup_filters"] = tuple(sorted(lookup_filters.items()))
 
         return values
 
@@ -274,7 +297,7 @@ class LookupDict(BaseTaskDataModel):
         This reverses the transformations applied by
         :py:meth:`normalize_matchers`.
         """
-        value = {"collection": self.collection}
+        value: dict[str, Any] = {"collection": self.collection}
         if self.child_type != LookupChildType.ARTIFACT:
             value["child_type"] = str(self.child_type)
         if self.category is not None:
@@ -291,6 +314,11 @@ class LookupDict(BaseTaskDataModel):
                 value[f"data__{key}"] = matcher.value
             else:
                 value[f"data__{key}__{matcher.kind}"] = matcher.value
+        for key, filter_value in self.lookup_filters:
+            if isinstance(filter_value, LookupMultiple):
+                value[f"lookup__{key}"] = filter_value.export()
+            else:
+                value[f"lookup__{key}"] = filter_value
         return value
 
 
@@ -335,6 +363,10 @@ class LookupMultiple(BaseTaskDataModel):
                 lookup.export() if isinstance(lookup, LookupDict) else lookup
                 for lookup in self.__root__
             ]
+
+
+# Resolve circular reference to LookupMultiple.
+LookupDict.update_forward_refs()
 
 
 class NotificationDataEmail(BaseTaskDataModel):

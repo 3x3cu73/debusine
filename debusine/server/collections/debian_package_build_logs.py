@@ -11,7 +11,9 @@
 
 from typing import Any
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
+from django.db.models import Q
 from django.utils import timezone
 
 from debusine.artifacts.models import (
@@ -19,11 +21,19 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.models import Artifact, CollectionItem, User, WorkRequest
+from debusine.db.models import (
+    Artifact,
+    CollectionItem,
+    User,
+    WorkRequest,
+    Workspace,
+)
 from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
 )
+from debusine.server.collections.lookup import lookup_multiple
+from debusine.tasks.models import LookupMultiple, LookupSingle
 
 
 class DebianPackageBuildLogsManager(CollectionManagerInterface):
@@ -110,7 +120,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
         name: str | None = None,  # noqa: U100
         replace: bool = False,
     ) -> CollectionItem:
-        """Add bare data into the managed collection."""
+        """Add the artifact into the managed collection."""
         if variables is None:
             raise ItemAdditionError(
                 f"Adding to {CollectionCategory.PACKAGE_BUILD_LOGS} requires "
@@ -188,3 +198,34 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
             removed_by_workflow=workflow,
             removed_at=timezone.now(),
         )
+
+    def do_lookup_filter(
+        self,
+        key,
+        value: LookupSingle | LookupMultiple,
+        *,
+        workspace: Workspace,
+        user: User | AnonymousUser,
+        workflow_root: WorkRequest | None = None,
+    ) -> Q:
+        """
+        Return :py:class:`CollectionItem` conditions for a lookup filter.
+
+        :param key: For `same_work_request`, return conditions matching
+          build logs that were created by the same work request as any of
+          the resulting artifacts.
+        """
+        if key == "same_work_request":
+            if isinstance(value, LookupSingle):
+                value = LookupMultiple.parse_obj([value])
+            items = lookup_multiple(
+                value, workspace, user=user, workflow_root=workflow_root
+            )
+            work_request_ids = {
+                item.artifact.created_by_work_request_id
+                for item in items
+                if item.artifact is not None
+            }
+            return Q(data__work_request_id__in=work_request_ids)
+        else:
+            raise LookupError(f'Unexpected lookup filter format: "{key}"')

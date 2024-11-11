@@ -11,8 +11,10 @@
 
 from collections.abc import Iterable, Sequence
 from typing import Any, ClassVar, assert_never
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -32,6 +34,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.server.collections import CollectionManagerInterface
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import (
     LookupResult,
@@ -39,7 +42,8 @@ from debusine.server.collections.lookup import (
     lookup_single,
     reconstruct_lookup,
 )
-from debusine.tasks.models import LookupMultiple
+from debusine.server.collections.tests.test_base import TestManager
+from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.test.django import TestCase
 
 
@@ -984,6 +988,75 @@ class LookupMultipleTests(LookupMixin, TestCase):
             },
             (items[2],),
         )
+
+    def test_lookup_filters(self) -> None:
+        """Restrict by custom lookup filter."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        item_specs: list[tuple[str, dict[str, Any]]] = [
+            ("foo", {"package": "foo"}),
+            ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
+            ("rebar", {"package": "rebar", "some_id": 123}),
+        ]
+        items = [
+            self.create_artifact_item(collection, name, data=data)
+            for name, data in item_specs
+        ]
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow_root = WorkRequest.objects.create_workflow(
+            template=template, created_by=self.user, data={}
+        )
+
+        def do_lookup_filter(
+            key: str, value: LookupSingle | LookupMultiple, **kwargs: Any
+        ) -> Q:
+            self.assertEqual(key, "test")
+            self.assertIsInstance(value, LookupSingle)
+            return Q(data__package=value)
+
+        with (
+            mock.patch.dict(
+                CollectionManagerInterface.MANAGERS,
+                {CollectionCategory.TEST: TestManager},
+            ),
+            mock.patch.object(
+                TestManager, "do_lookup_filter", side_effect=do_lookup_filter
+            ) as mock_do_lookup_filter,
+        ):
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "lookup__test": "foo",
+                },
+                (items[0],),
+            )
+            mock_do_lookup_filter.assert_called_once_with(
+                "test",
+                "foo",
+                workspace=default_workspace(),
+                user=self.user,
+                workflow_root=None,
+            )
+            mock_do_lookup_filter.reset_mock()
+
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "lookup__test": "foobar",
+                },
+                (items[1],),
+                workflow_root=workflow_root,
+            )
+            mock_do_lookup_filter.assert_called_once_with(
+                "test",
+                "foobar",
+                workspace=default_workspace(),
+                user=self.user,
+                workflow_root=workflow_root,
+            )
 
     def test_alternatives(self) -> None:
         """The list syntax allows specifying several lookups at once."""

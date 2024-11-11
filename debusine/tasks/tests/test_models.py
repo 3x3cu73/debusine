@@ -65,6 +65,7 @@ class LookupTests(TestCase):
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": (),
+                        "lookup_filters": (),
                     },
                 )
             },
@@ -88,6 +89,7 @@ class LookupTests(TestCase):
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": (),
+                        "lookup_filters": (),
                     },
                 )
             },
@@ -111,6 +113,7 @@ class LookupTests(TestCase):
                         "category": ArtifactCategory.SOURCE_PACKAGE,
                         "name_matcher": None,
                         "data_matchers": (),
+                        "lookup_filters": (),
                     },
                 )
             },
@@ -275,6 +278,45 @@ class LookupTests(TestCase):
                 }
             )
 
+    def test_lookup_filter_single(self) -> None:
+        """`lookup__KEY` with a single-lookup value is accepted."""
+        subordinate_lookup = "single"
+        raw_lookup = {
+            "collection": "_@debian:package-build-logs",
+            "lookup__foo": subordinate_lookup,
+        }
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        assert isinstance(lookup.__root__[0], task_models.LookupDict)
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["lookup_filters"],
+            (("foo", subordinate_lookup),),
+        )
+        self.assertEqual(lookup.export(), raw_lookup)
+
+    def test_lookup_filter_multiple(self) -> None:
+        """`lookup__KEY` with a multiple-lookup value is accepted."""
+        subordinate_lookup = ["internal@collections/name:build-amd64"]
+        raw_lookup = {
+            "collection": "_@debian:package-build-logs",
+            "lookup__same_work_request": subordinate_lookup,
+        }
+        lookup = task_models.LookupMultiple.parse_obj(raw_lookup)
+        assert isinstance(lookup.__root__[0], task_models.LookupDict)
+        self.assertEqual(
+            lookup.__root__[0].lookup_filters,
+            (
+                (
+                    "same_work_request",
+                    task_models.LookupMultiple.parse_obj(subordinate_lookup),
+                ),
+            ),
+        )
+        self.assertEqual(
+            lookup.dict()["__root__"][0]["lookup_filters"],
+            (("same_work_request", tuple(subordinate_lookup)),),
+        )
+        self.assertEqual(lookup.export(), raw_lookup)
+
     def test_list(self) -> None:
         """Multiple-item lookups accept lists."""
         raw_lookup = [
@@ -294,6 +336,7 @@ class LookupTests(TestCase):
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": (),
+                        "lookup_filters": (),
                     },
                     {
                         "collection": "kali@debian:archive",
@@ -301,6 +344,7 @@ class LookupTests(TestCase):
                         "category": None,
                         "name_matcher": None,
                         "data_matchers": (),
+                        "lookup_filters": (),
                     },
                     "123@artifacts",
                     124,

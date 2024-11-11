@@ -1182,6 +1182,7 @@ class DebusineTests(TestCase):
                         "collection": "collection",
                         "data_matchers": [],
                         "name_matcher": None,
+                        "lookup_filters": [],
                     }
                 ],
                 "work_request": 1,
