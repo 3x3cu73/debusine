@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('db', '0096_workspace_name_validation'),
+        ('db', '0097_recreate_json_data_unique_constraint'),
     ]
 
     operations = [
