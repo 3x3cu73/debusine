@@ -14,6 +14,7 @@ from typing import cast
 
 from debusine.server.workflows.autopkgtest import AutopkgtestWorkflow
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
+from debusine.server.workflows.debian_pipeline import DebianPipelineWorkflow
 from debusine.server.workflows.lintian import LintianWorkflow
 from debusine.server.workflows.make_signed_source import (
     MakeSignedSourceWorkflow,
@@ -32,6 +33,7 @@ __doc__ = cast(str, sys.modules[Workflow.__module__].__doc__)
 
 __all__ = [
     "AutopkgtestWorkflow",
+    "DebianPipelineWorkflow",
     "LintianWorkflow",
     "MakeSignedSourceWorkflow",
     "NoopWorkflow",
