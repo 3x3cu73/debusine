@@ -83,8 +83,8 @@ typically run to build and test an upload to Debian.
     architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``signing_template_names`` (dictionary, optional): mapping from
-    architecture to name of binary package that should be used as signing
-    templates by the :ref:`make_signed_source sub-workflow
+    architecture to list of names of binary packages that should be used as
+    signing templates by the :ref:`make_signed_source sub-workflow
     <workflow-make-signed-source>`
 
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`

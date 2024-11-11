@@ -118,6 +118,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
+    signing_template_names: dict[str, list[str]] = {}
 
     @pydantic.validator("retry_delays")
     @classmethod

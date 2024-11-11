@@ -338,6 +338,20 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             wr.event_reactions = event_reactions
             wr.save()
 
+        for binary_package_name in self.data.signing_template_names.get(
+            architecture, []
+        ):
+            self.provides_artifact(
+                wr,
+                ArtifactCategory.BINARY_PACKAGE,
+                f"{self.data.prefix}signing-template-{architecture}-"
+                f"{binary_package_name}",
+                data={"architecture": architecture},
+                artifact_filters={
+                    "data__deb_fields__Package": binary_package_name
+                },
+            )
+
     def get_label(self) -> str:
         """Return the task label."""
         # TODO: copy the source package information in dynamic task data and

@@ -646,6 +646,70 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             child.event_reactions_json["on_failure"],
         )
 
+    def test_create_work_request_signing_template_names(self):
+        """Test signing template handling."""
+        environments = self.playground.create_debian_environments_collection()
+        tarball, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data={
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "variant": "apt",
+                "with_dev": True,
+            },
+        )
+        environments.manager.add_artifact(
+            tarball,
+            user=self.playground.get_default_user(),
+            variables={"backend": "unshare"},
+        )
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+        )
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {"source_artifact": source.pk},
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["amd64"],
+                "signing_template_names": {"amd64": ["hello-unsigned"]},
+            },
+            created_by=self.playground.get_default_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        wr.mark_running()
+        orchestrate_workflow(wr)
+
+        child = WorkRequest.objects.get(parent=wr)
+        self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
+        self.assertEqual(child.task_type, TaskTypes.WORKER)
+        self.assertEqual(child.task_name, "sbuild")
+        self.assertIn(
+            {
+                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                "artifact_filters": {"category": ArtifactCategory.UPLOAD},
+                "collection": "internal@collections",
+                "name_template": "build-amd64",
+                "variables": {"architecture": "amd64"},
+            },
+            child.event_reactions_json["on_success"],
+        )
+        self.assertIn(
+            {
+                "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
+                "artifact_filters": {
+                    "category": ArtifactCategory.BINARY_PACKAGE,
+                    "data__deb_fields__Package": "hello-unsigned",
+                },
+                "collection": "internal@collections",
+                "name_template": "signing-template-amd64-hello-unsigned",
+                "variables": {"architecture": "amd64"},
+            },
+            child.event_reactions_json["on_success"],
+        )
+
     def test_source_package_error_handling(self):
         """Test source_package error handling."""
         template = self.create_sbuild_template()
