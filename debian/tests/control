@@ -104,3 +104,11 @@ Depends:
  ssl-cert,
  sudo,
 Restrictions: allow-stderr, needs-root, isolation-container
+
+Features: test-name=hint-testsuite-triggers
+Test-Command: false
+Depends:
+ libslirp-helper,
+ systemd-resolved,
+ user-mode-linux,
+Restrictions: hint-testsuite-triggers
