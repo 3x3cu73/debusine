@@ -274,3 +274,49 @@ class QAWorkflowData(BaseWorkflowData):
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+
+
+class DebianPipelineWorkflowData(BaseWorkflowData):
+    """`debian_pipeline` workflow data."""
+
+    source_artifact: LookupSingle
+
+    vendor: str
+    codename: str
+
+    architectures: list[str] | None = None
+    architectures_allowlist: list[str] | None = None
+    architectures_denylist: list[str] | None = None
+    arch_all_host_architecture: str = "amd64"
+
+    signing_template_names: dict[str, list[str]] = {}
+
+    sbuild_backend: BackendType = BackendType.AUTO
+    sbuild_environment_variant: str | None = None
+
+    enable_autopkgtest: bool = True
+    autopkgtest_backend: BackendType = BackendType.AUTO
+
+    enable_lintian: bool = True
+    lintian_backend: BackendType = BackendType.AUTO
+    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+    enable_piuparts: bool = True
+    piuparts_backend: BackendType = BackendType.AUTO
+
+    enable_make_signed_source: bool = False
+    make_signed_source_purpose: KeyPurpose | None = None
+    make_signed_source_key: LookupSingle | None = None
+
+    enable_upload: bool = False
+
+    upload_key: LookupSingle | None
+    upload_require_signature: bool = True
+    upload_include_source: bool = True
+    upload_include_binaries: bool = True
+    upload_merge_uploads: bool = True
+    upload_since_version: str | None = None
+    upload_target_distribution: str | None = None
+    upload_target: str = (
+        "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
+    )
