@@ -11,10 +11,8 @@
 from typing import Any
 
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.models import PiupartsWorkflowDynamicData
 from debusine.server.workflows.piuparts import PiupartsWorkflow
-from debusine.tasks.models import LookupMultiple, TaskTypes
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -38,42 +36,6 @@ class PiupartsWorkflowTests(TestCase):
             task_name="piuparts", task_data=task_data
         )
         return PiupartsWorkflow(wr)
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data resolves relevant artifact IDs."""
-        binary_artifact_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                (binary_artifact_lookup, None): [39, 46, 53],
-            },
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data={
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "vendor": "debian",
-                "codename": "bookworm",
-            },
-        )
-
-        workflow = PiupartsWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            PiupartsWorkflowDynamicData(
-                binary_artifacts_ids=[39, 46, 53],
-            ),
-        )
 
     @preserve_task_registry()
     def test_populate(self) -> None:

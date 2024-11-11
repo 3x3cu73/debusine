@@ -15,7 +15,7 @@ except ImportError:
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
     lookup_multiple,
     lookup_single,
@@ -30,11 +30,11 @@ from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     PackageUploadWorkflowData,
-    PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     LookupMultiple,
     LookupSingle,
     MakeSourcePackageUploadData,
@@ -44,11 +44,10 @@ from debusine.tasks.models import (
     TaskTypes,
     empty_lookup_multiple,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class PackageUploadWorkflow(
-    Workflow[PackageUploadWorkflowData, PackageUploadWorkflowDynamicData]
+    Workflow[PackageUploadWorkflowData, BaseDynamicTaskData]
 ):
     """Run package uploads for a set of architectures."""
 
@@ -100,27 +99,16 @@ class PackageUploadWorkflow(
                 '"merge_uploads" is set'
             )
 
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> PackageUploadWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        return PackageUploadWorkflowDynamicData(
-            source_artifact_id=task_database.lookup_single_artifact(
-                self.data.source_artifact
-            ),
-            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.binary_artifacts
-            ),
-        )
-
     def populate(self) -> None:
         """Create package upload work requests."""
-        assert self.dynamic_data is not None
-
-        if (
-            source_artifact_id := self.dynamic_data.source_artifact_id
-        ) is not None:
-            artifact = Artifact.objects.get(id=source_artifact_id)
+        if (source_artifact := self.data.source_artifact) is not None:
+            artifact = lookup_single(
+                source_artifact,
+                self.workspace,
+                user=self.work_request.created_by,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=LookupChildType.ARTIFACT,
+            ).artifact
             since_version = self.data.since_version
             target_distribution = self.data.target_distribution
 

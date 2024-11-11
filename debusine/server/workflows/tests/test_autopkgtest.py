@@ -20,10 +20,7 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import (
-    AutopkgtestWorkflowDynamicData,
-    BaseWorkflowData,
-)
+from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
@@ -31,7 +28,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -122,51 +119,6 @@ class AutopkgtestWorkflowTests(TestCase):
         )
 
         self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-        context_artifacts_lookup = LookupMultiple.parse_obj([45])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # source_artifact
-                (42, None): 42,
-            },
-            multiple_lookups={
-                # binary_artifacts
-                (binary_artifacts_lookup, None): [43, 44],
-                # context_artifacts
-                (context_artifacts_lookup, None): [45],
-            },
-        )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data={
-                "source_artifact": 42,
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "context_artifacts": [45],
-                "vendor": "debian",
-                "codename": "sid",
-            },
-        )
-        workflow = AutopkgtestWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            AutopkgtestWorkflowDynamicData(
-                source_artifact_id=42,
-                binary_artifacts_ids=[43, 44],
-                context_artifacts_ids=[45],
-            ),
-        )
 
     def test_architectures(self) -> None:
         """Workflow uses architectures from binary_artifacts."""

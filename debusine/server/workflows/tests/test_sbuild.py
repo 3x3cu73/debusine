@@ -26,9 +26,7 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import SbuildWorkflowDynamicData
 from debusine.tasks.models import ActionTypes, BackendType, TaskTypes
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
@@ -75,60 +73,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         w = SbuildWorkflow(wr)
         self.assertEqual(w.data.binnmu.suffix, "+b1")
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact/collection IDs."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.source_artifact
-                (42, None): 42,
-                # build logs singleton collection
-                (f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}", None): 1,
-            }
-        )
-        wr = WorkRequest(
-            task_data={
-                "input": {"source_artifact": 42},
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all"],
-            },
-            workspace=default_workspace(),
-        )
-        o = SbuildWorkflow(wr)
-
-        self.assertEqual(
-            o.compute_dynamic_data(task_db),
-            SbuildWorkflowDynamicData(
-                input_source_artifact_id=42, build_logs_collection_id=1
-            ),
-        )
-
-    def test_compute_dynamic_data_no_build_logs_collection(self) -> None:
-        """`compute_dynamic_data` tolerates a missing build logs collection."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # input.source_artifact
-                (42, None): 42,
-                # build logs singleton collection
-                (f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}", None): None,
-            }
-        )
-        wr = WorkRequest(
-            task_data={
-                "input": {"source_artifact": 42},
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all"],
-            },
-            workspace=default_workspace(),
-        )
-        o = SbuildWorkflow(wr)
-
-        self.assertEqual(
-            o.compute_dynamic_data(task_db),
-            SbuildWorkflowDynamicData(
-                input_source_artifact_id=42, build_logs_collection_id=None
-            ),
-        )
 
     def test_validate_input(self):
         """Test that validate_input passes a valid case."""

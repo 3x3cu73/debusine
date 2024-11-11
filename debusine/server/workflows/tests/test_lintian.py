@@ -15,17 +15,9 @@ from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import (
-    BaseWorkflowData,
-    LintianWorkflowDynamicData,
-)
-from debusine.tasks.models import (
-    BackendType,
-    BaseDynamicTaskData,
-    LookupMultiple,
-    TaskTypes,
-)
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
+from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks.models import BackendType, BaseDynamicTaskData, TaskTypes
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -111,42 +103,6 @@ class LintianWorkflowTests(TestCase):
             },
         )
         return artifact
-
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data resolves relevant artifact IDs."""
-        binary_artifact_lookup = LookupMultiple.parse_obj(
-            [
-                "10@artifacts",
-                "11@artifacts",
-            ]
-        )
-
-        task_db = FakeTaskDatabase(
-            multiple_lookups={
-                (binary_artifact_lookup, None): [10, 11],
-            },
-            single_lookups={("20@artifacts", None): 20},
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="lintian",
-            task_data={
-                "source_artifact": "20@artifacts",
-                "binary_artifacts": ["10@artifacts", "11@artifacts"],
-                "vendor": "debian",
-                "codename": "bookworm",
-            },
-        )
-
-        workflow = LintianWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            LintianWorkflowDynamicData(
-                source_artifact_id=20,
-                binary_artifacts_ids=[10, 11],
-            ),
-        )
 
     @preserve_task_registry()
     def test_populate(self):

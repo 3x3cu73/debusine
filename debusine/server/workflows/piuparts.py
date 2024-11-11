@@ -11,16 +11,16 @@
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import (
     PiupartsWorkflowData,
-    PiupartsWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import PiupartsData, PiupartsDataInput
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    PiupartsData,
+    PiupartsDataInput,
+)
 
 
-class PiupartsWorkflow(
-    Workflow[PiupartsWorkflowData, PiupartsWorkflowDynamicData]
-):
+class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
     """
     Checks binary packages for all architectures of a target distribution.
 
@@ -31,16 +31,6 @@ class PiupartsWorkflow(
 
     # Workflow name (used by create-workflow-template)
     TASK_NAME = "piuparts"
-
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> PiupartsWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        return PiupartsWorkflowDynamicData(
-            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.binary_artifacts
-            ),
-        )
 
     def populate(self) -> None:
         """Create a Piuparts task for each concrete architecture."""

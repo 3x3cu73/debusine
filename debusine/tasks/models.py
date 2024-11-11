@@ -521,7 +521,7 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
     )
-    timeout: AutopkgtestTimeout | None
+    timeout: AutopkgtestTimeout | None = None
     # BaseTaskDataWithExecutor declares this as optional, but it's required
     # here.
     environment: LookupSingle

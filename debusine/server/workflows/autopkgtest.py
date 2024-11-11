@@ -17,15 +17,18 @@ from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
-    AutopkgtestWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
-from debusine.tasks.models import AutopkgtestData, AutopkgtestInput, BackendType
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.models import (
+    AutopkgtestData,
+    AutopkgtestInput,
+    BackendType,
+    BaseDynamicTaskData,
+)
 
 
 class AutopkgtestWorkflow(
-    Workflow[AutopkgtestWorkflowData, AutopkgtestWorkflowDynamicData]
+    Workflow[AutopkgtestWorkflowData, BaseDynamicTaskData]
 ):
     """Run autopkgtests for a single source on a set of architectures."""
 
@@ -36,26 +39,6 @@ class AutopkgtestWorkflow(
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:
             self.data.backend = BackendType.UNSHARE
-
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> AutopkgtestWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        # We need more information about lookups than just the artifact IDs,
-        # so we don't currently use the results of this, but it may be
-        # useful anyway for showing links to specific artifacts in the web
-        # UI.
-        return AutopkgtestWorkflowDynamicData(
-            source_artifact_id=task_database.lookup_single_artifact(
-                self.data.source_artifact
-            ),
-            binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.binary_artifacts
-            ),
-            context_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.context_artifacts
-            ),
-        )
 
     @cached_property
     def architectures(self) -> set[str]:

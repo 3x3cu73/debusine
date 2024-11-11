@@ -14,7 +14,7 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterable
 from typing import Any, TypeVar, TypedDict, cast
 
 from django.contrib.auth.models import AnonymousUser
@@ -371,7 +371,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         )
 
     def filter_artifact_lookup(
-        self, lookup: LookupMultiple, architectures: Sequence[str]
+        self, lookup: LookupMultiple, architectures: Iterable[str]
     ) -> LookupMultiple:
         """Filter an artifact lookup by architecture."""
         results = lookup_multiple(
