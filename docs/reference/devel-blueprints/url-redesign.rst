@@ -47,6 +47,33 @@ the Django admin and API endpoints::
   /<scope>/workspace/<str:wname>/collection/<str:ccat>/<str:cname>/search/
   /<scope>/workspace/<str:wname>/view/
 
+Use ``/-/`` as path to non-data URL components
+==============================================
+
+Gitlab uses ``/-/`` as a URL component to prefix URL subpaths that are not part
+of user-controlled namespaces. For example:
+
+* ``https://salsa.debian.org/-/user_settings/profile``
+* ``https://salsa.debian.org/freexian-team/debusine/-/merge_requests``
+
+We can do the same, for example:
+
+* ``/-/status/queues/``
+* ``/-/status/workers/``
+* ``/-/user/``
+
+
+
+Leave ``/api/`` as a toplevel special case
+==========================================
+
+It makes sense to keep ``/api/`` at toplevel instead of moving it to
+``/-/api/``, and add ``api`` to a word denylist for scopes.
+
+Unless it's technically unfeasible, ``/api-auth`` can be moved to
+``/api/auth``.
+
+
 Remove ``/workspace/``
 ======================
 
@@ -60,44 +87,49 @@ URLs that should not be scoped
 
 These URL namespaces should not be scoped:
 
-* ``accounts/*`` (see also #553)
-* ``user/*``
+1. ``admin/*``
+2. ``task-status/*``
+3. ``user/*``
+4. ``workers/*``
+
+They should both be moved under ``/-/``:
+
+1. ``/-/admin/*``
+2. ``/-/status/queues/*``
+3. ``/-/user/*``
+4. ``/-/status/workers/*``
+
+Some views, like ``queues`` (former ``task-status``) and ``workers`` need to be
+reviewed to avoid disclosing information not accessible by the current user.
+
+In the case of ``workers``, instead of hiding workers that process tasks which
+the user does not have rights to display, it makes sense to always show all
+workers, possibly busy with tasks that cannot be displayed.
 
 
-URLs that need clarification
-============================
+Restructure ``accounts``
+========================
+
+``accounts`` contains a mix of authentication related endpoints, which can be
+restructured (see also #553):
+
+* ``/<scope>/accounts/accounts/bind_identity/<name>/``: move to ``/-/signon/bind_identity/<name>``
+* ``/<scope>/accounts/accounts/oidc_callback/<name>/``:	move to ``/-/signon/oidc_callback/<name>/``
+* ``/<scope>/accounts/login/``: move to ``/-/login``
+* ``/<scope>/accounts/logout/``: move to ``/-/user/logout``
+
 
 work-request/
 -------------
 
-This can be split in 3:
+This moves to a filtered, per-workspace list, as
+``/<scopename>/<workspace_name>/status/work-requests/``.
 
-* unscoped, as part of ``/task-status/``, to show all work requests for all
-  scopes
-* under ``/<scopename>/`` with results filtered by scope
-* under ``/<scopename>/<workspace_name>/``, with results filtered by workspace
+There is currently no clear use case for broader lists of work requests.
 
 
-workers/
---------
-
-This needs to be unscoped, and updated to avoid disclosing information not
-accessible by the current user.
-
-Instead of hiding workers that process tasks which the user does not have
-rights to display, it makes sense to always show all workers, possibly busy
-with tasks that cannot be displayed.
-
-
-task-status/
-------------
-
-This can be left unscoped, possibly reviewed to avoid disclosing information
-not accessible by the current user.
-
-
-Other URLs to consider
-======================
+Artifact URLs
+=============
 
 ``/<scope>/artifact/<int:artifact_id>/``
 ----------------------------------------
@@ -121,8 +153,8 @@ Likewise, move to ``/<scope>/<workspace>/artifact/<id>/raw/<file_in_artifact_id>
 ---------------------------
 
 This should move to ``/<scope>/<workspace>/artifact/create/``: that way it can
-only show for workspaces that can be written to, and avoid the complexity to
-have a filtered form field to choose a workspace.
+only show for workspaces that can be written to, get rid of the workspace field
+in the form, and only upload to the workspace named in the URL.
 
 ``/<scope>/artifact/<int:artifact_id>/download/*``
 --------------------------------------------------
