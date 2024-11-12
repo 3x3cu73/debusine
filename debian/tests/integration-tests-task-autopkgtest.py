@@ -63,10 +63,13 @@ class IntegrationTaskAutopkgtestTests(
 
         self.worker = Worker()
 
-    def test_autopkgtest(self):
+    def test_autopkgtest(self) -> None:
         """Create an autopkgtest job: download the artifact and build."""
-        source_artifact_id = self.create_artifact_source("hello")
-        upload_artifact_id = self.create_artifact_upload(["hello"])
+        with self.apt_indexes("bookworm") as apt_path:
+            source_artifact_id = self.create_artifact_source(apt_path, "hello")
+            upload_artifact_id = self.create_artifact_upload(
+                apt_path, ["hello"]
+            )
 
         task_data = {
             "input": {

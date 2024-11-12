@@ -56,10 +56,13 @@ class IntegrationTaskLintianTests(
             f"are run",
         )
 
-    def test_lintian_input_source_artifact(self):
+    def test_lintian_input_source_artifact(self) -> None:
         """Create lintian job: input is "hello" source package."""
-        source_artifact_id = self.create_artifact_source("hello")
-        upload_artifact_id = self.create_artifact_upload(["hello"])
+        with self.apt_indexes("bookworm") as apt_path:
+            source_artifact_id = self.create_artifact_source(apt_path, "hello")
+            upload_artifact_id = self.create_artifact_upload(
+                apt_path, ["hello"]
+            )
 
         task_data = textwrap.dedent(
             f'''\

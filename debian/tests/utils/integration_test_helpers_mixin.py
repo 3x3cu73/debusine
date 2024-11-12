@@ -6,7 +6,10 @@
 # distribution. No part of Debusine, including this file, may be copied,
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
+
 """Helper mixin for the integration tests."""
+
+import os
 import subprocess
 import tempfile
 from collections.abc import Generator
@@ -33,6 +36,32 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             prefix="debusine-integration-tests-"
         ) as temp_directory:
             yield Path(temp_directory)
+
+    @classmethod
+    def make_apt_environment(self, apt_path: Path) -> dict[str, str]:
+        """Make a suitable process environment for running APT commands."""
+        return {**os.environ, "APT_CONFIG": str(apt_path / "etc/apt/apt.conf")}
+
+    @classmethod
+    @contextmanager
+    def apt_indexes(cls, suite_name: str) -> Generator[Path, None, None]:
+        """Fetch APT indexes for a suite."""
+        with cls._temporary_directory() as apt_path:
+            (apt_path / "etc/apt/apt.conf.d").mkdir(parents=True)
+            (apt_path / "etc/apt/preferences.d").mkdir(parents=True)
+            (apt_path / "etc/apt/sources.list.d").mkdir(parents=True)
+            (apt_path / "var/lib/apt/lists/partial").mkdir(parents=True)
+            (apt_path / "etc/apt/apt.conf").write_text(f'Dir "{apt_path}";\n')
+            keyring = "/usr/share/keyrings/debian-archive-keyring.gpg"
+            url = "https://deb.debian.org/debian"
+            (apt_path / "etc/apt/sources.list").write_text(
+                f"deb [signed-by={keyring}] {url} {suite_name} main\n"
+                f"deb-src [signed-by={keyring}] {url} {suite_name} main\n"
+            )
+            subprocess.check_call(
+                ["apt-get", "update"], env=cls.make_apt_environment(apt_path)
+            )
+            yield apt_path
 
     @classmethod
     def _create_artifact(
@@ -72,6 +101,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
     @classmethod
     def _create_apt_artifact(
         cls,
+        apt_path: Path,
         package_name: str,
         apt_get_command: str,
         artifact_type: ArtifactCategory,
@@ -79,6 +109,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
         """
         Download files using apt and create an artifact from them.
 
+        :param suite_name: suite to download from.
         :param package_name: package contained in the artifact.
         :param apt_get_command: e.g. "source", "download".
         :param artifact_type: type of artifact (e.g. debian:source-package,
@@ -88,6 +119,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             subprocess.check_call(
                 ["apt-get", apt_get_command, "--download-only", package_name],
                 cwd=temp_path,
+                env=cls.make_apt_environment(apt_path),
             )
 
             files = list(temp_path.iterdir())
@@ -112,27 +144,30 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             return cls._create_artifact(artifact_type, data, files, temp_path)
 
     @classmethod
-    def create_artifact_source(cls, package_name: str) -> int:
+    def create_artifact_source(cls, apt_path: Path, package_name: str) -> int:
         """Create a source artifact with hello files."""
         return cls._create_apt_artifact(
-            package_name, "source", ArtifactCategory.SOURCE_PACKAGE
+            apt_path, package_name, "source", ArtifactCategory.SOURCE_PACKAGE
         )
 
     @classmethod
-    def create_artifact_binary(cls, package_name: str) -> int:
+    def create_artifact_binary(cls, apt_path: Path, package_name: str) -> int:
         """Create a binary artifact."""
         return cls._create_apt_artifact(
-            package_name, "download", ArtifactCategory.BINARY_PACKAGE
+            apt_path, package_name, "download", ArtifactCategory.BINARY_PACKAGE
         )
 
     @classmethod
-    def create_artifact_upload(cls, package_names: list[str]) -> int:
+    def create_artifact_upload(
+        cls, apt_path: Path, package_names: list[str]
+    ) -> int:
         """Create an upload artifact containing some binary packages."""
         with cls._temporary_directory() as temp_path:
             for package_name in package_names:
                 subprocess.check_call(
                     ["apt-get", "download", "--download-only", package_name],
                     cwd=temp_path,
+                    env=cls.make_apt_environment(apt_path),
                 )
 
             files = sorted(temp_path.iterdir())

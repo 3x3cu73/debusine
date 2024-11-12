@@ -37,6 +37,7 @@ Tests: integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-bl
 Depends:
  autopkgtest,
  ca-certificates,
+ debian-archive-keyring,
  debootstrap,
  debusine-client,
  debusine-server,
@@ -76,6 +77,7 @@ Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-in
 Tests: integration-tests-task-signing
 Depends:
  ca-certificates,
+ debian-archive-keyring,
  debusine-client,
  debusine-server,
  debusine-signing,
