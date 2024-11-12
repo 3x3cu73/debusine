@@ -28,6 +28,13 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
             namespace="collections",
         ),
     ),
+    path(
+        "artifact/",
+        include(
+            "debusine.web.urls.workspace_artifacts",
+            namespace="artifacts",
+        ),
+    ),
 ]
 
 urlpatterns = [

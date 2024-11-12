@@ -1001,12 +1001,16 @@ class CreateArtifactViewTests(TestCase):
 
         post_data = {
             "category": category,
-            "workspace": workspace.id,
             "files": files_to_upload,
             "data": "",
         }
 
-        response = self.client.post(reverse("artifacts:create"), post_data)
+        response = self.client.post(
+            reverse(
+                "workspaces:artifacts:create", kwargs={"wname": workspace.name}
+            ),
+            post_data,
+        )
         self.assertEqual(response.status_code, 302)
 
         artifact = Artifact.objects.latest("id")
@@ -1057,17 +1061,27 @@ class CreateArtifactViewTests(TestCase):
 
     def test_create_work_request_permission_denied(self):
         """A non-authenticated request cannot get the form (or post)."""
+        url = reverse(
+            "workspaces:artifacts:create",
+            kwargs={"wname": default_workspace().name},
+        )
         for method in [self.client.get, self.client.post]:
             with self.subTest(method):
-                response = method(reverse("artifacts:create"))
-                self.assertContains(
-                    response,
-                    "You need to be authenticated to create an Artifact",
-                    status_code=status.HTTP_403_FORBIDDEN,
+                response = method(url)
+                self.assertEqual(
+                    response.status_code, status.HTTP_403_FORBIDDEN
+                )
+                self.assertEqual(
+                    response.context["exception"],
+                    "User cannot create artifacts on debusine/System",
                 )
 
     def test_invalid_form_data(self) -> None:
         """Invalid form data returns an error."""
+        url = reverse(
+            "workspaces:artifacts:create",
+            kwargs={"wname": default_workspace().name},
+        )
         self.client.force_login(self.user)
         post_data = {
             "category": ArtifactCategory.PACKAGE_BUILD_LOG,
@@ -1085,7 +1099,7 @@ class CreateArtifactViewTests(TestCase):
             ),
         }
 
-        response = self.client.post(reverse("artifacts:create"), post_data)
+        response = self.client.post(url, post_data)
         self.assertContains(
             response,
             "Expected number of files: 1 Actual: 2",

@@ -388,7 +388,7 @@ class WorkRequestFormTests(TestCase):
 
         Sorting, label, etc. are tested in WorkspaceChoiceFieldTests.
         """
-        form = ArtifactForm(user=self.user)
+        form = WorkRequestForm(user=self.user)
         self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
 
     def test_task_name(self):
@@ -431,6 +431,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactForm."""
 
     user: ClassVar[User]
+    workspace: ClassVar[Workspace]
     artifact_category: ClassVar[ArtifactCategory]
     form_data: ClassVar[dict[str, Any]]
 
@@ -438,23 +439,25 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     def setUpTestData(cls):
         """Initialize test objects."""
         super().setUpTestData()
+        cls.workspace = cls.playground.get_default_workspace()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
         cls.artifact_category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         cls.form_data = {
             "category": cls.artifact_category,
-            "workspace": Workspace.objects.earliest("id"),
         }
 
     def test_form_initialization(self):
         """Form initialization set form.user."""
-        form = ArtifactForm(user=self.user)
+        form = ArtifactForm(user=self.user, workspace=self.workspace)
         self.assertEqual(form.user, self.user)
 
     def test_form_save_set_created_by(self):
         """Form save(commit=False) set created_by."""
-        form = ArtifactForm(data=self.form_data, user=self.user)
+        form = ArtifactForm(
+            data=self.form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
         form.is_valid()
         instance = form.save(commit=False)
@@ -464,7 +467,6 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     def test_form_save_commit(self):
         """Form save(commit=True) set created_by and saves into the DB."""
         category = self.artifact_category
-        workspace = Workspace.objects.earliest("id")
 
         files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
 
@@ -475,14 +477,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": workspace.id,
                 "data": {},
                 "expiration_delay_in_days": 1,
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
 
         self.assertTrue(form.is_valid())
@@ -492,14 +495,14 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         self.assertEqual(Artifact.objects.get(id=artifact.id), artifact)
 
         self.assertEqual(artifact.category, category)
-        self.assertEqual(artifact.workspace, workspace)
+        self.assertEqual(artifact.workspace, self.workspace)
 
         self.assertEqual(
             artifact.fileinartifact_set.count(), len(files_to_upload)
         )
         self.assertEqual(artifact.expiration_delay, timedelta(days=1))
 
-        file_backend = workspace.default_file_store.get_backend_object()
+        file_backend = self.workspace.default_file_store.get_backend_object()
 
         for file_in_artifact, file_uploaded in zip(
             artifact.fileinartifact_set.order_by("id"), files_to_upload
@@ -512,8 +515,6 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
     def test_form_save_no_commit(self):
         """Form save(commit=False): not saved to the DB."""
-        workspace = Workspace.objects.earliest("id")
-
         files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
 
         simple_uploaded_files = []
@@ -523,13 +524,14 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": self.artifact_category,
-                "workspace": workspace.id,
                 "data": {},
             },
             "files": MultiValueDict({"files": simple_uploaded_files}),
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
 
         self.assertTrue(form.is_valid())
@@ -542,21 +544,11 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         # Nothing is saved
         self.assertEqual(Artifact.objects.count(), 0)
 
-    def test_form_use_workspace_choice_field(self):
-        """
-        Workspace field is of instance WorkspaceChoiceField.
-
-        Sorting, label, etc. are tested in WorkspaceChoiceFieldTests.
-        """
-        form = ArtifactForm(user=self.user)
-        self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
-
     def test_form_expire_at_past_error(self):
         """Field expire_at is in the past: return an error."""
         form_data = {
             "data": {
                 "category": self.artifact_category,
-                "workspace": Workspace.objects.earliest("id").id,
                 "data": {},
                 "expiration_delay_in_days": -1,
             },
@@ -565,7 +557,9 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
             },
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
         self.assertEqual(
@@ -579,7 +573,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
     def test_categories(self):
         """Check expected category choices."""
-        form = ArtifactForm(user=self.user)
+        form = ArtifactForm(user=self.user, workspace=self.workspace)
         choices = []
         for category in sorted(ArtifactCategory):
             choices.append((str(category), str(category)))
@@ -594,14 +588,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.earliest("id").id,
                 "data": {},
                 "expire_at": None,
             },
             "files": {"files": [SimpleUploadedFile(file_name, b"")]},
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
         self.assertTrue(form.is_valid())
 
@@ -625,14 +620,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.earliest("id").id,
                 "data": data,
                 "expire_at": None,
             },
             "files": {"files": [SimpleUploadedFile(file_name, b"content.txt")]},
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 
@@ -670,14 +666,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         form_data = {
             "data": {
                 "category": category,
-                "workspace": Workspace.objects.earliest("id").id,
                 "data": data,
                 "expire_at": None,
             },
             "files": {"files": [SimpleUploadedFile(file_name, b"content.txt")]},
         }
 
-        form = ArtifactForm(**form_data, user=self.user)
+        form = ArtifactForm(
+            **form_data, user=self.user, workspace=self.workspace
+        )
         self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 

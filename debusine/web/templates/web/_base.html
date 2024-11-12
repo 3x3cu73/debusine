@@ -1,4 +1,5 @@
 {% load static %}
+{% load debusine %}
 <!DOCTYPE html>
 <html lang="en">
     <head>
@@ -69,9 +70,12 @@
                                        data-bs-toggle="dropdown"
                                        aria-expanded="false">Plumbing</a>
                                     <ul class="dropdown-menu">
-                                        <li>
-                                            <a class="dropdown-item" href="{% url "artifacts:create" %}">Create artifact</a>
-                                        </li>
+                                        {% if workspace and workspace.can_create_artifacts|has_perm %}
+                                            <li>
+                                                <a class="dropdown-item"
+                                                   href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
+                                            </li>
+                                        {% endif %}
                                         <li>
                                             <a class="dropdown-item" href="{% url "work-requests:create" %}">Create work request</a>
                                         </li>

@@ -11,12 +11,15 @@
 
 from typing import ClassVar
 
+from django.contrib.auth.models import AnonymousUser
 from django.template import TemplateSyntaxError, engines
 from django.test import RequestFactory
 
 from debusine.db.context import context
 from debusine.db.models import Scope, User
+from debusine.db.models.permissions import PermissionUser
 from debusine.test.django import TestCase
+from debusine.web.templatetags.debusine import has_perm
 
 
 class WithscopeTests(TestCase):
@@ -131,3 +134,53 @@ class WithscopeTests(TestCase):
                 "{% load debusine %}"
                 "{% withscope a b %}{{scope}}{% endwithscope %}"
             ),
+
+
+class MockPredicate:
+    """Mock a permission predicate for has_perm tests."""
+
+    user: PermissionUser
+
+    def __init__(self, retval: bool) -> None:
+        """Store the return value."""
+        self.retval = retval
+
+    def __call__(self, user: PermissionUser) -> bool:
+        """Store the argument for checking later."""
+        self.user = user
+        return self.retval
+
+
+class HaspermTests(TestCase):
+    """Test the has_perm template filter."""
+
+    def test_context_user_unset(self) -> None:
+        """Test using the default user."""
+        pred = MockPredicate(True)
+        self.assertTrue(has_perm(pred))
+        self.assertIsNone(pred.user)
+
+    def test_context_user_anonymous(self) -> None:
+        """Test using the default user."""
+        context.set_scope(self.playground.default_scope)
+        context.set_user(AnonymousUser())
+        pred = MockPredicate(True)
+        self.assertTrue(has_perm(pred))
+        assert pred.user is not None
+        self.assertFalse(pred.user.is_authenticated)
+
+    def test_context_user(self) -> None:
+        """Test using the default user."""
+        user = self.playground.get_default_user()
+        context.set_scope(self.playground.default_scope)
+        context.set_user(user)
+        pred = MockPredicate(False)
+        self.assertFalse(has_perm(pred))
+        self.assertEqual(pred.user, user)
+
+    def test_user_explicit(self) -> None:
+        """Test using the default user."""
+        user = self.playground.get_default_user()
+        pred = MockPredicate(False)
+        self.assertFalse(has_perm(pred, user))
+        self.assertEqual(pred.user, user)

@@ -15,6 +15,7 @@ from enum import StrEnum
 from functools import cached_property
 from typing import Any, assert_never
 
+from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
 from django.db.models.functions import Lower
 from django.http import Http404, HttpRequest, StreamingHttpResponse
@@ -27,12 +28,17 @@ from django.views.generic import View
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, FileInArtifact
 from debusine.server.tar import TarArtifact
-from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.web.forms import ArtifactForm
 from debusine.web.views import sidebar, ui_shortcuts
-from debusine.web.views.base import BaseUIView, CreateViewBase, DetailViewBase
+from debusine.web.views.base import (
+    BaseUIView,
+    CreateViewBase,
+    DetailViewBase,
+    WorkspaceView,
+)
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.files import (
     FileDownloadMixin,
@@ -390,23 +396,26 @@ class DownloadPathView(PathMixin, FileDownloadMixin, View):
 
 
 class CreateArtifactView(
-    ValidatePermissionsMixin, CreateViewBase[Artifact, ArtifactForm]
+    CreateViewBase[Artifact, ArtifactForm], WorkspaceView, BaseUIView
 ):
     """View to create an artifact (uploading files)."""
 
     template_name = "web/artifact-create.html"
     form_class = ArtifactForm
 
-    permission_denied_message = (
-        "You need to be authenticated to create an Artifact"
-    )
-    # TODO: redesign permission classes to use new permission predicates
-    permission_classes = [IsUserAuthenticated]
+    def setup(self, request, *args, **kwargs) -> None:
+        """Check can_create_artifacts permission."""
+        super().setup(request, *args, **kwargs)
+        if not context.require_workspace().can_create_artifacts(request.user):
+            raise PermissionDenied(
+                f"User cannot create artifacts on {context.workspace}"
+            )
 
     def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
+        kwargs["workspace"] = context.require_workspace()
         return kwargs
 
     def get_success_url(self):

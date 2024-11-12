@@ -340,10 +340,9 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object."""
         self.user = kwargs.pop("user")
+        self.workspace = kwargs.pop("workspace")
 
         super().__init__(*args, **kwargs)
-
-        self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
 
         self.fields["category"].choices = [
             (artifact_category, artifact_category)
@@ -359,6 +358,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
         """Create the artifact."""
         instance = super().save(commit=False)
         instance.created_by = self.user
+        instance.workspace = self.workspace
         if self.cleaned_data["expiration_delay_in_days"] is not None:
             instance.expiration_delay = timedelta(
                 days=self.cleaned_data["expiration_delay_in_days"]
@@ -445,7 +445,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
     class Meta:
         model = Artifact
-        fields = ["category", "workspace", "files", "data"]
+        fields = ["category", "files", "data"]
 
 
 @ui_prototype
