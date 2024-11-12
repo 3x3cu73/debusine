@@ -1093,6 +1093,8 @@ directory of the user running debusine.
 
 Used by the :ref:`package_upload workflow <workflow-package-upload>`.
 
+.. _task-debdiff:
+
 DebDiff task
 ------------
 
