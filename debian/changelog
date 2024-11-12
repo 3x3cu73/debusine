@@ -1,3 +1,15 @@
+debusine (0.7.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Rework URLs to allow for scopes.
+    - Add permissions framework and several initial checks.
+    - Add several workflows, including a debian_pipeline workflow.
+  * Make sure $HOME of debusine-* users is owned by the user.
+  * Debconf translations:
+    - Dutch (thanks, Frans Spiesschaert; closes: #1087216).
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 12 Nov 2024 10:46:56 +0000
+
 debusine (0.6.0) unstable; urgency=medium
 
   * New release.  Highlights:
