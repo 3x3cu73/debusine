@@ -1,3 +1,9 @@
+debusine (0.7.1) unstable; urgency=medium
+
+  * Fetch packages from matching suites in integration tests.
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 12 Nov 2024 20:49:55 +0000
+
 debusine (0.7.0) unstable; urgency=medium
 
   * New release.  Highlights:

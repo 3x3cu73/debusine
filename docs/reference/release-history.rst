@@ -4,6 +4,16 @@
 Release history
 ===============
 
+.. _release-0.7.1:
+
+0.7.1 (2024-11-12)
+------------------
+
+Quality
+~~~~~~~
+
+* Fetch packages from matching suites in integration tests.
+
 .. _release-0.7.0:
 
 0.7.0 (2024-11-12)
