@@ -12,8 +12,10 @@
 import abc
 import asyncio
 import contextlib
+import io
+import itertools
 import unittest
-from collections.abc import Generator
+from collections.abc import Collection, Generator
 from typing import (
     Any,
     ClassVar,
@@ -34,17 +36,22 @@ from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     File,
     FileUpload,
+    Token,
     User,
     WorkRequest,
     Workspace,
 )
-from debusine.db.models.permissions import PermissionUser
+from debusine.db.models.permissions import (
+    PermissionUser,
+    get_resource_scope,
+    get_resource_workspace,
+)
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
@@ -293,6 +300,134 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             )
         else:
             self.assertNotIn("detail", data, '"detail" is in the response')
+
+    @context.local()
+    def _test_check_predicate(
+        self,
+        user: PermissionUser,
+        obj: M,
+        name: str,
+        expected: bool,
+        token: Token | None = None,
+    ) -> list[str]:
+        """Test a single check predicate on an object."""
+        errors: list[str] = []
+        predicate = getattr(obj, name)
+
+        # Test on an empty context
+        context.reset()
+        if token is not None and hasattr(token, "worker"):
+            context.set_worker_token(token)
+
+        if predicate(user) is not expected:
+            errors.append(
+                f"{name} is {not expected} for {user} on {obj}"
+                " with empty context"
+            )
+
+        # Try with scope set in context, to check shortcut test code
+        if (scope := get_resource_scope(obj)) is None:
+            return errors
+
+        try:
+            context.set_scope(scope)
+            if user is not None:
+                context.set_user(user)
+            if predicate(user) is not expected:
+                errors.append(
+                    f"{name} is {not expected} for {user} on {obj}"
+                    " with scope set in context"
+                )
+
+            if (workspace := get_resource_workspace(obj)) is None:
+                return errors
+
+            # Try with also workspace set in context, to check shortcut test
+            # code
+            workspace.set_current()
+            if predicate(user) is not expected:
+                errors.append(
+                    f"{name} is {not expected} for {user} on {obj}"
+                    " with scope and workspace set in context"
+                )
+        except ContextConsistencyError:
+            pass
+
+        return errors
+
+    @context.local()
+    def assertPermission(  # noqa: C901
+        self,
+        name: str,
+        users: PermissionUser | Collection[PermissionUser],
+        allowed: M | Collection[M] = (),
+        denied: M | Collection[M] = (),
+        token: Token | None = None,
+    ) -> None:
+        """
+        Test a permission predicate.
+
+        For each user given, test that the model objects in allowed allow the
+        named permission, and those in denied do not.
+
+        Both check and filter predicates are tested. Note that, because the
+        filter predicate is tested, allowed must list all objects in the
+        database that test true for the permission.
+        """
+        context.reset()
+        if token is not None and hasattr(token, "worker"):
+            context.set_worker_token(token)
+
+        if not isinstance(users, Collection):
+            users = (users,)
+        if not isinstance(allowed, Collection):
+            allowed = (allowed,)
+        if not isinstance(denied, Collection):
+            denied = (denied,)
+
+        errors: list[str] = []
+
+        # We cannot use subTest because the reported stack trace would stop at
+        # subTest, and we would lose information on where assertPermission is
+        # called
+        for user in users:
+            for obj in allowed:
+                errors += self._test_check_predicate(
+                    user, obj, name, True, token=token
+                )
+
+            for obj in denied:
+                if getattr(obj, name)(user):
+                    errors.append(f"{name} is True for {user} on {obj}")
+
+            # Pick the model class from the first element of allow or
+            # denied
+            model_cls = next(itertools.chain(allowed, denied)).__class__
+            manager = getattr(model_cls, "objects")
+
+            filtered = sorted(
+                str(obj) for obj in getattr(manager, name)(user=user)
+            )
+            expected = sorted(str(obj) for obj in allowed)
+            if filtered != expected:
+                error = f"{name} for {user} selects "
+                if filtered:
+                    error += ", ".join(filtered)
+                else:
+                    error += "nothing"
+                error += " instead of "
+                if expected:
+                    error += ", ".join(expected)
+                else:
+                    error += "nothing"
+                errors.append(error)
+
+        if errors:
+            with io.StringIO() as buf:
+                print("Predicate permission mismatch:", file=buf)
+                for error in errors:
+                    print(f"* {error}", file=buf)
+                self.fail(buf.getvalue())
 
 
 class TransactionTestCase(

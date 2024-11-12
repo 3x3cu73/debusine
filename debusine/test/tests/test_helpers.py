@@ -15,6 +15,7 @@ import os
 from configparser import ConfigParser
 from datetime import timedelta
 from typing import ClassVar
+from unittest import mock
 
 import requests
 import responses
@@ -27,6 +28,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
+from debusine.db.context import context
 from debusine.db.models import ArtifactRelation, FileStore, Scope, Token, User
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
@@ -546,6 +548,184 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
         if content_type := getattr(response, "content_type", False):
             response.headers["Content-Type"] = content_type
+
+    def test_test_check_predicate_unscoped_resources(self) -> None:
+        """Test checking permissions on unscoped resources."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+
+        results = iter([True])
+        with (
+            mock.patch(
+                "debusine.db.models.Scope.can_display",
+                side_effect=lambda _: next(results),
+            ),
+            mock.patch(
+                "debusine.test.django.get_resource_scope",
+                return_value=None,
+            ),
+        ):
+            self.assertEqual(
+                self._test_check_predicate(user, scope, "can_display", True),
+                [],
+            )
+
+    def test_test_check_predicate_unscoped_resourcse(self) -> None:
+        """Test checking permissions on non-workspaced resources."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+
+        results = iter([True, True])
+        with (
+            mock.patch(
+                "debusine.db.models.Scope.can_display",
+                side_effect=lambda _: next(results),
+            ),
+        ):
+            self.assertEqual(
+                self._test_check_predicate(user, scope, "can_display", True),
+                [],
+            )
+
+    def test_test_check_predicate_fail_scope_in_context(self) -> None:
+        """Test checking permissions failing with scope in context."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+
+        results = iter([True, False])
+        with (
+            mock.patch(
+                "debusine.db.models.Scope.can_display",
+                side_effect=lambda _: next(results),
+            ),
+        ):
+            self.assertEqual(
+                self._test_check_predicate(user, scope, "can_display", True),
+                [
+                    "can_display is False for playground on debusine"
+                    " with scope set in context"
+                ],
+            )
+
+    def test_test_check_predicate_fail_workspace_in_context(self) -> None:
+        """Test checking permissions failing with scope in context."""
+        workspace = self.playground.get_default_workspace()
+        user = self.playground.get_default_user()
+
+        results = iter([True, True, False])
+        with (
+            mock.patch(
+                "debusine.db.models.Workspace.can_display",
+                side_effect=lambda _: next(results),
+            ),
+        ):
+            self.assertEqual(
+                self._test_check_predicate(
+                    user, workspace, "can_display", True
+                ),
+                [
+                    "can_display is False for playground on debusine/System"
+                    " with scope and workspace set in context"
+                ],
+            )
+
+    def test_assertPermission_check_predicate(self) -> None:
+        """Test _test_check_predicate."""
+        context.set_scope(self.playground.default_scope)
+        context.set_user(self.playground.get_default_user())
+        with context.disable_permission_checks():
+            public = self.playground.get_default_workspace()
+            private = self.playground.create_workspace(
+                name="private", public=False
+            )
+        self.assertPermission(
+            "can_display",
+            users=self.playground.get_default_user(),
+            allowed=public,
+            denied=private,
+        )
+
+    def test_assertPermission_collections(self) -> None:
+        """Test passing collections to assertPermission."""
+        context.set_scope(self.playground.default_scope)
+        context.set_user(self.playground.get_default_user())
+        with context.disable_permission_checks():
+            public = self.playground.get_default_workspace()
+            private = self.playground.create_workspace(
+                name="private", public=False
+            )
+        self.assertPermission(
+            "can_display",
+            users=[self.playground.get_default_user()],
+            allowed=(public,),
+            denied={private},
+        )
+
+    def test_assertPermission_fails(self) -> None:
+        """Test assertPermission failure reporting."""
+        context.set_scope(self.playground.default_scope)
+        context.set_user(self.playground.get_default_user())
+        with context.disable_permission_checks():
+            public = self.playground.get_default_workspace()
+            private = self.playground.create_workspace(
+                name="private", public=False
+            )
+
+        with self.assertRaises(self.failureException) as exc:
+            self.assertPermission(
+                "can_display",
+                users=[self.playground.get_default_user()],
+                allowed=(private,),
+                denied={public},
+            )
+        self.assertEqual(
+            exc.exception.args[0],
+            "Predicate permission mismatch:\n"
+            "* can_display is False for playground on debusine/private"
+            " with empty context\n"
+            "* can_display is False for playground on debusine/private"
+            " with scope set in context\n"
+            "* can_display is True for playground on debusine/System\n"
+            "* can_display for playground selects debusine/System"
+            " instead of debusine/private\n",
+        )
+
+        with self.assertRaises(self.failureException) as exc:
+            self.assertPermission(
+                "can_display",
+                users=[self.playground.get_default_user()],
+                allowed=(),
+                denied=(private,),
+            )
+        self.assertEqual(
+            exc.exception.args[0],
+            "Predicate permission mismatch:\n"
+            "* can_display for playground selects debusine/System"
+            " instead of nothing\n",
+        )
+
+    def test_assertPermission_fails1(self) -> None:
+        """Test assertPermission failure reporting."""
+        workspace = self.playground.get_default_workspace()
+        workspace.public = False
+        workspace.save()
+
+        with self.assertRaises(self.failureException) as exc:
+            self.assertPermission(
+                "can_display",
+                users=[self.playground.get_default_user()],
+                allowed=(workspace),
+            )
+        self.assertEqual(
+            exc.exception.args[0],
+            "Predicate permission mismatch:\n"
+            "* can_display is False for playground on debusine/System"
+            " with empty context\n"
+            "* can_display is False for playground on debusine/System"
+            " with scope set in context\n"
+            "* can_display for playground selects nothing"
+            " instead of debusine/System\n",
+        )
 
 
 class PermissionOverrideTests(TestCase):

@@ -87,7 +87,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
 
     @permission_filter
     def can_display(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
-        """Keep only Scopes that can be displayed."""
+        """Keep only Workspaces that can be displayed."""
         assert user is not None  # Enforced by decorator
         # Workers can currently access all workspaces
         # TODO: see #523
@@ -102,6 +102,28 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             constraints |= Q(scope__in=owned_scopes)
             # Add owned workspaces
             constraints |= ROLES(user, Workspace.Roles.OWNER)
+        return self.filter(constraints)
+
+    @permission_filter
+    def can_create_artifacts(
+        self, user: PermissionUser
+    ) -> "WorkspaceQuerySet[A]":
+        """Keep only Workspaces where the user can create artifacts."""
+        assert user is not None  # Enforced by decorator
+        # Workers can currently work on all workspaces
+        # TODO: see #523
+        if context.worker_token:
+            return self
+        if not user.is_authenticated:
+            return self.none()
+        # TODO: this allows writing to public workspaces. It reflects the
+        # status quo, and it may now be what we want in the long term
+        constraints = Q(public=True)
+        # Delegate to scope ownership
+        owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
+        constraints |= Q(scope__in=owned_scopes)
+        # Add owned workspaces
+        constraints |= ROLES(user, Workspace.Roles.OWNER)
         return self.filter(constraints)
 
 
@@ -288,6 +310,39 @@ class Workspace(models.Model):
                 # We can delegate to roles for current scope
                 return True
         return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
+
+    @permission_check
+    def can_create_artifacts(self, user: PermissionUser) -> bool:
+        """Check if the user can create artifacts."""
+        assert user is not None  # enforced by decorator
+        # Workers can currently access all workspaces
+        # TODO: see #523
+        if context.worker_token:
+            return True
+        # Anonymous users cannot create artifacts
+        if not user.is_authenticated:
+            return False
+        # Shortcuts to avoid hitting the database for common cases
+        if self.public:
+            # TODO: this allows writing to public workspaces. It reflects the
+            # status quo, and it may now be what we want in the long term
+            return True
+        if user == context.user:
+            if (
+                self == context.workspace
+                and Workspace.Roles.OWNER in context.workspace_roles
+            ):
+                return True
+            if (
+                self.scope == context.scope
+                and Scope.Roles.OWNER in context.scope_roles
+            ):
+                return True
+        return (
+            Workspace.objects.can_create_artifacts(user)
+            .filter(pk=self.pk)
+            .exists()
+        )
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"
