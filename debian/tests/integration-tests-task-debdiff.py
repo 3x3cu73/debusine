@@ -62,10 +62,13 @@ class IntegrationTaskDebDiffTests(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
 
-    def test_debdiff_source(self):
+    def test_debdiff_source(self) -> None:
         """Create debdiff job: input are two dsc files."""
-        source_artifact_id1 = self.create_artifact_source("hello")
-        source_artifact_id2 = self.create_artifact_source("hello-traditional")
+        with self.apt_indexes("bookworm") as apt_path:
+            source_artifact_id1 = self.create_artifact_source(apt_path, "hello")
+            source_artifact_id2 = self.create_artifact_source(
+                apt_path, "hello-traditional"
+            )
 
         task_data = {
             "input": {
@@ -105,10 +108,15 @@ class IntegrationTaskDebDiffTests(
         # 1 artifact for each job
         self.assertEqual(debian_debdiff_artifacts, 1)
 
-    def test_debdiff_binary(self):
+    def test_debdiff_binary(self) -> None:
         """Create debdiff job: input are two changes files."""
-        binary_artifact_id1 = self.create_artifact_upload(["hello"])
-        binary_artifact_id2 = self.create_artifact_upload(["hello-traditional"])
+        with self.apt_indexes("bookworm") as apt_path:
+            binary_artifact_id1 = self.create_artifact_upload(
+                apt_path, ["hello"]
+            )
+            binary_artifact_id2 = self.create_artifact_upload(
+                apt_path, ["hello-traditional"]
+            )
 
         task_data = {
             "input": {
