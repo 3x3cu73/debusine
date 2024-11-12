@@ -93,7 +93,9 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.playground.create_group_role(
-            self.workspace_private, Workspace.Roles.OWNER, self.get_test_user()
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            self.playground.get_default_user(),
         )
         response = self.client.get(
             reverse("workspaces:collections:list", kwargs={"wname": "Private"})
@@ -186,7 +188,9 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.playground.create_group_role(
-            self.workspace_private, Workspace.Roles.OWNER, self.get_test_user()
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            self.playground.get_default_user(),
         )
         response = self.client.get(
             reverse(

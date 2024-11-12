@@ -100,7 +100,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             # Delegate to scope ownership
             owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
             constraints |= Q(scope__in=owned_scopes)
-            # Add owned workspacesdjango.contrib.postgres.aggregates
+            # Add owned workspaces
             constraints |= ROLES(user, Workspace.Roles.OWNER)
         return self.filter(constraints)
 

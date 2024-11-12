@@ -198,7 +198,6 @@ class ArtifactDetailFileView(
             .filter(
                 artifact_id=self.kwargs["artifact_id"], path=self.kwargs["path"]
             )
-            .select_related("artifact")
             .select_related("artifact__workspace")
         )
 
@@ -245,9 +244,7 @@ class ArtifactDetailFileViewRaw(
     ) -> HttpResponseBase:
         """Download file with disposition inline."""
         file_in_artifact = get_object_or_404(
-            FileInArtifact.objects.select_related(
-                "artifact", "artifact__workspace"
-            ),
+            FileInArtifact.objects.select_related("artifact__workspace"),
             artifact_id=self.kwargs["artifact_id"],
             id=self.kwargs["file_in_artifact_id"],
             path=self.path.rstrip("/"),

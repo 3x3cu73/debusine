@@ -307,12 +307,14 @@ class WorkRequestListView(
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
 
         if context.workspace is not None:
+            # If context.workspace is set, it is a workspace that the current
+            # user can access
             queryset = queryset.filter(workspace=context.workspace)
-        else:
-            # Filter by accessible workspace
-            queryset = queryset.filter(
-                workspace__in=Workspace.objects.can_display(context.user)
-            )
+
+        # Filter by accessible workspace
+        queryset = queryset.filter(
+            workspace__in=Workspace.objects.can_display(context.user)
+        )
 
         arch_param = self.request.GET.get("arch")
         status_param = self.request.GET.get("status")

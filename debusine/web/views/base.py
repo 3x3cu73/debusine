@@ -10,7 +10,8 @@
 """Base infrastructure for web views."""
 
 import abc
-from typing import TYPE_CHECKING
+import logging
+from typing import NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -105,6 +106,22 @@ class BaseUIView(ContextMixin):
         ctx["title"] = self.get_title()
         return ctx
 
+    def _raise_workspace_not_found(
+        self, workspace: str | Workspace
+    ) -> NoReturn:
+        """
+        Raise Http404 for a workspace not found.
+
+        This is abstracted to provide consistent error messages also in case of
+        permission denied, to prevent leaking the presence of workspaces in
+        unaccessible scopes
+        """
+        if isinstance(workspace, Workspace):
+            workspace = workspace.name
+        raise Http404(
+            f"Workspace {workspace} not found" f" in scope {context.scope}"
+        )
+
     def set_current_workspace(
         self,
         workspace: str | Workspace,
@@ -115,10 +132,7 @@ class BaseUIView(ContextMixin):
             try:
                 workspace = Workspace.objects.get_for_context(name=workspace)
             except Workspace.DoesNotExist:
-                raise Http404(
-                    f"Workspace {workspace} not found"
-                    f" in scope {context.scope}"
-                )
+                self._raise_workspace_not_found(workspace)
         try:
             workspace.set_current()
         except ContextConsistencyError:
@@ -128,10 +142,10 @@ class BaseUIView(ContextMixin):
             if permission_denied_message:
                 raise PermissionDenied(permission_denied_message)
             else:
-                raise Http404(
-                    f"Workspace {workspace} not found"
-                    f" in scope {context.scope}"
+                logging.debug(
+                    "permission denied on %s reported as 404", workspace
                 )
+                self._raise_workspace_not_found(workspace)
 
 
 class WorkspaceView(BaseUIView, View):
