@@ -149,8 +149,8 @@ Likewise, move to ``/<scope>/<workspace>/artifact/<id>/file/<file_in_artifact_id
 
 Likewise, move to ``/<scope>/<workspace>/artifact/<id>/raw/<file_in_artifact_id>/<path:path>``
 
-``/<scope>/artifact/create/
----------------------------
+``/<scope>/artifact/create/``
+-----------------------------
 
 This should move to ``/<scope>/<workspace>/artifact/create/``: that way it can
 only show for workspaces that can be written to, get rid of the workspace field
