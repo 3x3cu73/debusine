@@ -4,6 +4,16 @@
 Release history
 ===============
 
+.. _release-0.7.2:
+
+0.7.2 (2024-11-13)
+------------------
+
+Quality
+~~~~~~~
+
+* Use ``hello`` from bookworm in piuparts integration test.
+
 .. _release-0.7.1:
 
 0.7.1 (2024-11-12)
