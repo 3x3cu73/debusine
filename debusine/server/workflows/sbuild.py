@@ -278,13 +278,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         )
 
         try:
-            build_logs_collection = lookup_single(
-                f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}",
-                workspace=self.workspace,
-                user=self.work_request.created_by,
-                expect_type=LookupChildType.COLLECTION,
-            )
-            build_logs_collection_id = build_logs_collection.collection.id
+            build_logs_collection_id = self.lookup_singleton_collection(
+                CollectionCategory.PACKAGE_BUILD_LOGS
+            ).id
         except KeyError:
             build_logs_collection_id = None
 
