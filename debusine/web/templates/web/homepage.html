@@ -27,14 +27,6 @@
         <a href="https://freexian-team.pages.debian.net/debusine/howtos/set-up-debusine-client.html">set up debusine-client</a>
         if you have not already done so.
     </p>
-    <h2>Workspaces</h2>
-    <p>
-        Work in Debusine happens in
-        <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workspaces">Workspaces</a>,
-        which own artifacts and work requests and provide access control.
-    </p>
-    <p>This is a list of available workspaces you can access:</p>
-    {% include "web/_workspace-list.html" with workspace_list=workspace_list user=user only %}
     {% if user.is_authenticated %}
         <h2>Your latest work requests</h2>
         <p>

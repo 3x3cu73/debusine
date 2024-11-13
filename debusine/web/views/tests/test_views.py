@@ -42,10 +42,6 @@ from debusine.web.views.tests.utils import (
 class HomepageViewTests(ViewTestMixin, TestCase):
     """Tests for the Homepage class."""
 
-    no_workspaces_msg = "No workspaces."
-    no_workspaces_not_authenticated = (
-        "Not authenticated. Only public workspaces are listed."
-    )
     list_your_tokens_url = reverse("user:token-list")
     list_your_tokens_html = (
         f'<a class="dropdown-item" href="{list_your_tokens_url}">Tokens</a>'
@@ -79,12 +75,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
     def test_homepage(self):
         """Homepage view loads."""
-        # Mark the default workspace as private in order to test the "No
-        # workspaces" message.
-        default_workspace = self.playground.get_default_workspace()
-        default_workspace.public = False
-        default_workspace.save()
-
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -103,12 +93,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
         self.assertNotContains(response, self.create_work_request_html)
-
-        self.assertContains(response, self.no_workspaces_msg, html=True)
-
-        self.assertContains(
-            response, self.no_workspaces_not_authenticated, html=True
-        )
 
         ul = tree.xpath("//ul[@id='scope-list']")[0]
         self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
@@ -136,16 +120,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         self.assertContains(
             response, f"No work requests created by {username}."
-        )
-
-        workspace_rows = self.workspace_list_table_rows(tree)
-        self.assertTextContentEqual(
-            workspace_rows[0].td.a, default_workspace().name
-        )
-
-        self.assertNotContains(response, self.no_workspaces_msg, html=True)
-        self.assertNotContains(
-            response, self.no_workspaces_not_authenticated, html=True
         )
 
     def test_homepage_logged_in_with_work_requests(self):
