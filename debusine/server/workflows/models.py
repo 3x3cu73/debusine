@@ -322,3 +322,29 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
         "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
     )
     upload_delayed_days: int | None = None
+
+
+class PackagePublishWorkflowData(BaseWorkflowData):
+    """`package_publish` workflow data."""
+
+    source_artifact: LookupSingle | None = None
+    binary_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    target_suite: LookupSingle
+    unembargo: bool = False
+    replace: bool = False
+    suite_variables: dict[str, Any] = {}
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_one_of_source_or_binary(cls, values):
+        """Ensure a source or binary artifact is present."""
+        if (
+            values.get("source_artifact") is None
+            and values.get("binary_artifacts") == empty_lookup_multiple()
+        ):
+            raise ValueError(
+                '"source_artifact" or "binary_artifacts" must be set'
+            )
+        return values

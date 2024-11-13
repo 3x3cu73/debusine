@@ -164,9 +164,10 @@ Any of the lookups in ``source_items`` may result in :ref:`promises
 <bare-data-promise>`, and in that case the workflow adds corresponding
 dependencies.
 
-If the source and target workspaces have different instances of the
-:ref:`debian:package-build-logs <collection-package-build-logs>` collection,
-then the workflow also adds an entry to ``copies`` as follows:
+If ``binary_artifacts`` is set and the source and target workspaces have
+different instances of the :ref:`debian:package-build-logs
+<collection-package-build-logs>` collection, then the workflow also adds an
+entry to ``copies`` as follows:
 
 * ``source_items``:
 
@@ -179,9 +180,10 @@ then the workflow also adds an entry to ``copies`` as follows:
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
 
-If the source and target workspaces have different instances of the
-:ref:`debusine:task-history <collection-task-history>` collection, then the
-workflow also adds an entry to ``copies`` as follows:
+If ``binary_artifacts`` is set and the source and target workspaces have
+different instances of the :ref:`debusine:task-history
+<collection-task-history>` collection, then the workflow also adds an entry
+to ``copies`` as follows:
 
 * ``source_items``:
 
@@ -193,3 +195,8 @@ workflow also adds an entry to ``copies`` as follows:
 * ``target_collection``: target task history collection
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
+
+.. todo::
+
+   Copying into :ref:`debusine:task-history <collection-task-history>` still
+   needs to be added once that collection is fully implemented.
