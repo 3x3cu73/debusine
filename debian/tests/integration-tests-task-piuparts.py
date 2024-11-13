@@ -62,7 +62,7 @@ class IntegrationTaskPiupartsTests(
 
     def test_piuparts_input_source_artifact(self) -> None:
         """Create piuparts job: input is "hello" source package."""
-        with self.apt_indexes("trixie") as apt_path:
+        with self.apt_indexes("bookworm") as apt_path:
             upload_artifact_id = self.create_artifact_upload(
                 apt_path, ["hello"]
             )
