@@ -99,7 +99,7 @@ class DebianPipelineWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
                 "codename": "bookworm",
             }
@@ -120,7 +120,7 @@ class DebianPipelineWorkflowTests(TestCase):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
             }
         )
 
@@ -134,7 +134,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
-                "input": {"source_artifact": f"{source_artifact.id}@artifacts"},
+                "input": {"source_artifact": source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
             },
@@ -183,7 +183,7 @@ class DebianPipelineWorkflowTests(TestCase):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "enable_lintian": True,
             }
         )
@@ -201,7 +201,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -213,7 +213,7 @@ class DebianPipelineWorkflowTests(TestCase):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "enable_autopkgtest": True,
             }
         )
@@ -232,7 +232,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -244,7 +244,7 @@ class DebianPipelineWorkflowTests(TestCase):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "enable_piuparts": True,
             }
         )
@@ -263,7 +263,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -274,7 +274,7 @@ class DebianPipelineWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "architectures": ["amd64", "i386", "arm64"],
                 "architectures_allowlist": ["amd64", "i386"],
                 "architectures_denylist": ["amd64"],
@@ -290,7 +290,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
-                "input": {"source_artifact": f"{source_artifact.id}@artifacts"},
+                "input": {"source_artifact": source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
             },
@@ -307,7 +307,7 @@ class DebianPipelineWorkflowTests(TestCase):
         with self.assertRaisesRegex(WorkflowRunError, msg):
             self.orchestrate(
                 extra_data={
-                    "source_artifact": f"{source_artifact.id}@artifacts",
+                    "source_artifact": source_artifact.id,
                     "architectures": ["amd64"],
                     "enable_make_signed_source": True,
                     "signing_template_names": {"amd64": ["hello"]},
@@ -325,7 +325,7 @@ class DebianPipelineWorkflowTests(TestCase):
         with self.assertRaisesRegex(WorkflowRunError, msg):
             self.orchestrate(
                 extra_data={
-                    "source_artifact": f"{source_artifact.id}@artifacts",
+                    "source_artifact": source_artifact.id,
                     "architectures": ["amd64"],
                     "enable_make_signed_source": True,
                     "make_signed_source_purpose": KeyPurpose.OPENPGP,
@@ -345,7 +345,7 @@ class DebianPipelineWorkflowTests(TestCase):
             workflow = self.orchestrate(
                 extra_data={
                     "architectures": ["amd64"],
-                    "source_artifact": f"{source_artifact.id}@artifacts",
+                    "source_artifact": source_artifact.id,
                     "enable_make_signed_source": True,
                     "make_signed_source_purpose": KeyPurpose.OPENPGP,
                     "signing_template_names": {
@@ -429,7 +429,7 @@ class DebianPipelineWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "architectures": ["amd64", "i386"],
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
@@ -461,7 +461,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "merge_uploads": False,
                 "require_signature": True,
                 "since_version": "1.1",
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "target": "ftp://user@example.org/pub/UploadQueue1/",
                 "target_distribution": "debian:testing",
                 "vendor": "debian",
@@ -492,7 +492,7 @@ class DebianPipelineWorkflowTests(TestCase):
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},

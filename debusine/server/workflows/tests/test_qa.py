@@ -30,8 +30,8 @@ class QAWorkflowTests(TestCase):
     ) -> QAWorkflow:
         """Create a qa workflow."""
         task_data = {
-            "source_artifact": "2@artifacts",
-            "binary_artifacts": ["3@artifacts"],
+            "source_artifact": 2,
+            "binary_artifacts": [3],
             "vendor": "debian",
             "codename": "bookworm",
         }
@@ -76,8 +76,8 @@ class QAWorkflowTests(TestCase):
                         )
 
                 data = {
-                    "source_artifact": "20@artifacts",
-                    "binary_artifacts": ["30@artifacts", "31@artifacts"],
+                    "source_artifact": 20,
+                    "binary_artifacts": [30, 31],
                     "vendor": "debian",
                     "codename": "bookworm",
                 }
@@ -124,7 +124,7 @@ class QAWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
             },
             architectures=architectures,
@@ -144,7 +144,7 @@ class QAWorkflowTests(TestCase):
                     f"{collection_id}@collections/name:build-amd64"
                 ],
                 "codename": "bookworm",
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -178,7 +178,7 @@ class QAWorkflowTests(TestCase):
                 ],
                 "codename": "bookworm",
                 "fail_on_severity": "none",
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -242,8 +242,8 @@ class QAWorkflowTests(TestCase):
         )
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
-                "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": False,
@@ -283,11 +283,11 @@ class QAWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "binary_artifacts": [
-                    f"{binary_artifact_amd.id}@artifacts",
-                    f"{binary_artifact_i386.id}@artifacts",
-                    f"{binary_artifact_arm64.id}@artifacts",
+                    binary_artifact_amd.id,
+                    binary_artifact_i386.id,
+                    binary_artifact_arm64.id,
                 ],
                 "architectures": ["amd64", "i386"],
                 "architectures_allowlist": ["i386"],
@@ -303,11 +303,9 @@ class QAWorkflowTests(TestCase):
             {
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
-                "binary_artifacts": [
-                    f"{binary_artifact_i386.id}@artifacts",
-                ],
+                "binary_artifacts": [f"{binary_artifact_i386.id}@artifacts"],
                 "codename": "bookworm",
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )
@@ -328,11 +326,11 @@ class QAWorkflowTests(TestCase):
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "binary_artifacts": [
-                    f"{binary_artifact_amd.id}@artifacts",
-                    f"{binary_artifact_i386.id}@artifacts",
-                    f"{binary_artifact_arm64.id}@artifacts",
+                    binary_artifact_amd.id,
+                    binary_artifact_i386.id,
+                    binary_artifact_arm64.id,
                 ],
                 "architectures": ["amd64", "i386"],
                 "architectures_denylist": ["i386"],
@@ -349,11 +347,9 @@ class QAWorkflowTests(TestCase):
             {
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
-                "binary_artifacts": [
-                    f"{binary_artifact_amd.id}@artifacts",
-                ],
+                "binary_artifacts": [f"{binary_artifact_amd.id}@artifacts"],
                 "codename": "bookworm",
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "vendor": "debian",
             },
         )

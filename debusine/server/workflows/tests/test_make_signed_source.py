@@ -378,10 +378,8 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
         root = self.orchestrate(
             task_data={
-                "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                "signing_template_artifacts": [
-                    f"{signing_artifact.id}@artifacts"
-                ],
+                "binary_artifacts": [binary_artifact.id],
+                "signing_template_artifacts": [signing_artifact.id],
                 "vendor": "debian",
                 "codename": "bookworm",
                 "purpose": "uefi",

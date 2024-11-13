@@ -32,7 +32,7 @@ class LintianWorkflowTests(TestCase):
     ) -> LintianWorkflow:
         """Create a lintian workflow."""
         task_data = {
-            "source_artifact": "20@artifacts",
+            "source_artifact": 20,
             "binary_artifacts": [
                 "internal@collections/name:build-amd64",
                 "internal@collections/name:build-i386",
@@ -116,7 +116,7 @@ class LintianWorkflowTests(TestCase):
         root = self.orchestrate(
             task_data={
                 "architectures": architectures,
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": source_artifact.id,
                 "binary_artifacts": [
                     f"internal@collections/name:build-{arch}"
                     for arch in architectures
@@ -163,7 +163,7 @@ class LintianWorkflowTests(TestCase):
                                 for arch in (architecture, "all")
                             ]
                         ),
-                        "source_artifact": f"{source_artifact.id}@artifacts",
+                        "source_artifact": source_artifact.id,
                     },
                     "backend": BackendType.SCHROOT,
                     "output": {},
@@ -197,8 +197,8 @@ class LintianWorkflowTests(TestCase):
 
         root = self.orchestrate(
             task_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
-                "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
                 "vendor": "debian",
                 "codename": "trixie",
             },
@@ -222,7 +222,7 @@ class LintianWorkflowTests(TestCase):
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                    "source_artifact": f"{source_artifact.id}@artifacts",
+                    "source_artifact": source_artifact.id,
                 },
                 "backend": BackendType.UNSHARE,
                 "output": {},
@@ -243,8 +243,8 @@ class LintianWorkflowTests(TestCase):
                 task_name="lintian",
             ),
             data={
-                "source_artifact": f"{source.id}@artifacts",
-                "binary_artifacts": [f"{binary.id}@artifacts"],
+                "source_artifact": source.id,
+                "binary_artifacts": [binary.id],
                 "vendor": "debian",
                 "codename": "trixie",
             },
