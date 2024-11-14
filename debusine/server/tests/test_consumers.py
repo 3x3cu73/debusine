@@ -797,8 +797,10 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def create_sbuild_work_request(self, workspace: Workspace):
-        """."""
+    async def create_sbuild_work_request(
+        self, workspace: Workspace
+    ) -> WorkRequest:
+        """Create an sbuild work request."""
         return await database_sync_to_async(
             self.playground.create_work_request
         )(
