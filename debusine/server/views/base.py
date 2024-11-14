@@ -11,7 +11,7 @@
 from typing import TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, JsonResponse
+from django.http import JsonResponse
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.generics import (
@@ -24,7 +24,7 @@ from rest_framework.generics import (
 )
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 
-from debusine.db.models import Artifact, Token
+from debusine.db.models import Token
 
 if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
@@ -221,22 +221,3 @@ class ValidatePermissionsMixin:
         self.check_permissions()
 
         return super().dispatch(request, *args, **kwargs)
-
-
-class ArtifactInPublicWorkspace(BasePermission):
-    """Allows access for Artifacts with public workspace."""
-
-    def has_permission(self, request, view):  # noqa: U100
-        """
-        Return True if request's artifact's workspace is public.
-
-        :raise Http404: if the artifact_id does not exist.
-        """
-        artifact_id = request.resolver_match.kwargs.get("artifact_id")
-
-        try:
-            artifact = Artifact.objects.get(id=artifact_id)
-        except Artifact.DoesNotExist:
-            raise Http404(f"Artifact {artifact_id} does not exist")
-
-        return artifact.workspace.public

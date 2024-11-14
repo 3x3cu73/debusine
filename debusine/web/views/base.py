@@ -10,9 +10,11 @@
 """Base infrastructure for web views."""
 
 import abc
-from functools import cached_property
-from typing import TYPE_CHECKING
+import logging
+from typing import NoReturn, TYPE_CHECKING
 
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.template.context import Context
 from django.views.generic import (
     CreateView,
@@ -21,9 +23,10 @@ from django.views.generic import (
     ListView,
     UpdateView,
 )
-from django.views.generic.base import ContextMixin
+from django.views.generic.base import ContextMixin, View
 from django.views.generic.edit import FormMixin
 
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Workspace
 
 if TYPE_CHECKING:
@@ -89,18 +92,6 @@ class BaseUIView(ContextMixin):
         """Return the name of the base template to use with this view."""
         return self.base_template
 
-    def get_workspace(self) -> Workspace | None:
-        """Return the current workspace, if any."""
-        # By default, try self.object.workspace
-        if obj := getattr(self, "object", None):
-            return getattr(obj, "workspace", None)
-        return None
-
-    @cached_property
-    def workspace(self) -> Workspace | None:
-        """Return the current workspace, if any."""
-        return self.get_workspace()
-
     def get_context_data(self, **kwargs):
         """
         Add base template information to the template context.
@@ -110,8 +101,57 @@ class BaseUIView(ContextMixin):
         * base_template: name of the base template to load
         * title: string to use as default page title and header
         """
-        context = super().get_context_data(**kwargs)
-        context["base_template"] = self.get_base_template()
-        context["title"] = self.get_title()
-        context["workspace"] = self.workspace
-        return context
+        ctx = super().get_context_data(**kwargs)
+        ctx["base_template"] = self.get_base_template()
+        ctx["title"] = self.get_title()
+        return ctx
+
+    def _raise_workspace_not_found(
+        self, workspace: str | Workspace
+    ) -> NoReturn:
+        """
+        Raise Http404 for a workspace not found.
+
+        This is abstracted to provide consistent error messages also in case of
+        permission denied, to prevent leaking the presence of workspaces in
+        unaccessible scopes
+        """
+        if isinstance(workspace, Workspace):
+            workspace = workspace.name
+        raise Http404(
+            f"Workspace {workspace} not found" f" in scope {context.scope}"
+        )
+
+    def set_current_workspace(
+        self,
+        workspace: str | Workspace,
+        permission_denied_message: str | None = None,
+    ) -> None:
+        """Set the current workspace in context."""
+        if isinstance(workspace, str):
+            try:
+                workspace = Workspace.objects.get_for_context(name=workspace)
+            except Workspace.DoesNotExist:
+                self._raise_workspace_not_found(workspace)
+        try:
+            workspace.set_current()
+        except ContextConsistencyError:
+            # Turn exception in a 404 response.
+            # 404 is used instead of 403 as an attempt to prevent leaking which
+            # private workspace exists that the user cannot see
+            if permission_denied_message:
+                raise PermissionDenied(permission_denied_message)
+            else:
+                logging.debug(
+                    "permission denied on %s reported as 404", workspace
+                )
+                self._raise_workspace_not_found(workspace)
+
+
+class WorkspaceView(BaseUIView, View):
+    """Common structure for views under the /<workspace>/ URL namespace."""
+
+    def setup(self, request, *args, **kwargs) -> None:
+        """Set the current workspace."""
+        super().setup(request, *args, **kwargs)
+        self.set_current_workspace(self.kwargs["wname"])

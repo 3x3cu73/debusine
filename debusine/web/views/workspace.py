@@ -10,11 +10,15 @@
 """debusine workspace views."""
 
 from django.db.models import Count
-from django.http import Http404
 
 from debusine.db.context import context
 from debusine.db.models import Collection, Workspace
-from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
+from debusine.web.views.base import (
+    BaseUIView,
+    DetailViewBase,
+    ListViewBase,
+    WorkspaceView,
+)
 
 
 class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
@@ -33,32 +37,18 @@ class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
         return queryset
 
 
-class WorkspaceDetailView(BaseUIView, DetailViewBase[Workspace]):
+class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     """Show a workspace detail."""
 
     model = Workspace
     template_name = "web/workspace-detail.html"
     context_object_name = "workspace"
 
-    def get_object(self, queryset=None) -> Workspace:
+    def get_object(self, queryset=None) -> Workspace:  # noqa: U100
         """Return the workspace object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
-        try:
-            return queryset.get(name=self.kwargs["wname"])
-        except queryset.model.DoesNotExist:
-            raise Http404(f"Workspace {self.kwargs['wname']} not found")
-
-    def get_queryset(self):
-        """All workspaces for authenticated users or only public ones."""
-        if self.request.user.is_authenticated:
-            return Workspace.objects.filter(scope=context.scope)
-        else:
-            return Workspace.objects.filter(scope=context.scope, public=True)
-
-    def get_workspace(self) -> Workspace:
-        """Return the current workspace."""
-        return self.object
+        # Enforced by WorkspaceView.setup()
+        assert context.workspace is not None
+        return context.workspace
 
     def get_title(self) -> str:
         """Return the page title."""

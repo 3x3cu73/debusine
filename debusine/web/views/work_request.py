@@ -17,12 +17,13 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.generic.base import View
 from rest_framework import status
 from rest_framework.permissions import DjangoModelPermissions
 
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     TaskDatabase,
@@ -253,11 +254,11 @@ class WorkRequestListView(
     context_object_name = "work_request_list"
     paginate_by = 50
 
-    def get_workspace(self) -> Workspace | None:
-        """Return the current workspace, if any."""
-        if workspace_name := self.request.GET.get("workspace"):
-            return get_object_or_404(Workspace, name=workspace_name)
-        return None
+    def setup(self, request, *args, **kwargs) -> None:
+        """Set workspace if given."""
+        super().setup(request, *args, **kwargs)
+        if workspace_name := request.GET.get("workspace"):
+            self.set_current_workspace(workspace_name)
 
     @staticmethod
     def _filter_by_architecture(
@@ -305,13 +306,15 @@ class WorkRequestListView(
         """Filter work requests displayed by the workspace GET parameter."""
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
 
-        if self.workspace is not None:
-            queryset = queryset.filter(workspace=self.workspace)
+        if context.workspace is not None:
+            # If context.workspace is set, it is a workspace that the current
+            # user can access
+            queryset = queryset.filter(workspace=context.workspace)
 
-        if not self.request.user.is_authenticated:
-            # Non-authenticated users can only list WorkRequests in
-            # a public workspace
-            queryset = queryset.filter(workspace__public=True)
+        # Filter by accessible workspace
+        queryset = queryset.filter(
+            workspace__in=Workspace.objects.can_display(context.user)
+        )
 
         arch_param = self.request.GET.get("arch")
         status_param = self.request.GET.get("status")
