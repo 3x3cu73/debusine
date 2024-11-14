@@ -21,6 +21,8 @@ from typing import Any
 from django import http
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.handlers.exception import response_for_exception
+from django.db import transaction
 from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -119,7 +121,13 @@ class OIDCAuthenticationCallbackView(View):
         identity.last_used = timezone.now()
         identity.save()
 
-        request.signon.activate_identity(identity, *options)
+        with transaction.atomic():
+            # Handle the exception ourselves, since we want to save the
+            # identity's last_used state even if this fails.
+            try:
+                request.signon.activate_identity(identity, *options)
+            except Exception as exc:
+                return response_for_exception(request, exc)
 
         return redirect(
             getattr(settings, "SIGNON_DEFAULT_REDIRECT", "homepage:homepage")

@@ -13,5 +13,6 @@ DATABASES = {
         'HOST': '_DBC_HOST_',
         'PORT': '_DBC_DBPORT_',
         'TEST': {'NAME': 'debusine-test-signing'},
+        'ATOMIC_REQUESTS': True,
     }
 }

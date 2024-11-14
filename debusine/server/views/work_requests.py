@@ -98,7 +98,6 @@ class WorkRequestView(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
 
-    @transaction.atomic
     def post(self, request):
         """Create a new work request."""
         data = request.data.copy()
@@ -417,7 +416,6 @@ class WorkRequestExternalDebsignView(RetrieveAPIViewBase[WorkRequest]):
 
         return work_request
 
-    @transaction.atomic
     def post(
         self, request: Request, *args: Any, **kwargs: Any
     ) -> HttpResponseBase:

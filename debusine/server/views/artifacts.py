@@ -17,7 +17,6 @@ from pathlib import Path
 from typing import Any, Generic, TypeVar
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Model
 from django.http import HttpResponse
 from django.utils import timezone
@@ -120,7 +119,6 @@ class ArtifactView(views.APIView):
             file_in_artifact.complete = True
             file_in_artifact.save()
 
-    @transaction.atomic
     def post(self, request: Request) -> HttpResponse:
         """Create a new artifact."""
         data = request.data.copy()
@@ -349,7 +347,6 @@ class UploadFileView(views.APIView):
                 headers=cls._range_header(0, current_size),
             )
 
-    @transaction.atomic
     def put(self, request, artifact_id: int, file_path: str):
         """Receive file to be uploaded or request uploaded content-range."""
         try:
