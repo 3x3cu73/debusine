@@ -344,7 +344,10 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             "post",
             side_effect=aiohttp.client_exceptions.ClientResponseError(
                 RequestInfo(
-                    URL('https://test.com'), '', CIMultiDictProxy(CIMultiDict())
+                    URL('https://test.com'),
+                    '',
+                    CIMultiDictProxy(CIMultiDict()),
+                    URL('https://test.com'),
                 ),
                 (),
             ),
@@ -1206,7 +1209,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         log_message = (
             "Worker._process_message: unexpected type: <class 'str'> is not an "
-            "instance of <class 'aiohttp.http_websocket.WSMessage'>"
+            "instance of "
         )
         with self.assertLogsContains(log_message, level=logging.DEBUG):
             message_processed = await self.worker._process_message(
