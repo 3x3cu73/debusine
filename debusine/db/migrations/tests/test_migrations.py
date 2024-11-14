@@ -1434,3 +1434,64 @@ class MigrationTests(TestCase):
             singleton_collection_categories,
             ordered=False,
         )
+
+    def test_delete_dynamic_data_workflows(self) -> None:
+        """Dynamic data from workflows is set to None."""
+        migrate_from = [("db", "0098_artifact_original_artifact")]
+        migrate_to = [("db", "0099_delete_dynamic_data_workflows")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        work_request = old_apps.get_model("db", "WorkRequest").objects.create(
+            task_type=TaskTypes.WORKFLOW,
+            task_name="piuparts",
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            workspace=old_apps.get_model("db", "Workspace").objects.get(
+                name=DEFAULT_WORKSPACE_NAME
+            ),
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": 1,
+            },
+            dynamic_task_data={
+                "source_artifact_id": 10,
+                "binary_artifacts_ids": [11, 12, 13],
+            },
+        )
+
+        work_request_id = work_request.id
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        work_request = new_apps.get_model("db", "WorkRequest").objects.get(
+            id=work_request_id
+        )
+
+        # Migration removed dynamic_task_data
+        self.assertIsNone(work_request.dynamic_task_data)
+
+        executor.loader.build_graph()
+
+        # Cannot reverse migrate if some WorkRequest is task_type == WORKFLOW
+        with self.assertRaises(IrreversibleError):
+            executor.migrate(migrate_from)
+
+        work_request.task_type = TaskTypes.WORKER
+        work_request.dynamic_task_data = {"source_artifact_id": 10}
+        work_request.save()
+
+        # If no WorkRequest of type WORKFLOW: reverse migration does nothing
+        executor.migrate(migrate_from)
+
+        work_request.refresh_from_db()
+
+        self.assertEqual(
+            work_request.dynamic_task_data, {"source_artifact_id": 10}
+        )
