@@ -13,7 +13,6 @@ from functools import cached_property
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest
-from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -46,19 +45,8 @@ class AutopkgtestWorkflow(
         assert self.work_request is not None
         assert self.workspace is not None
 
-        workflow_root = self.work_request.get_workflow_root()
-        binary_artifacts_results = lookup_multiple(
-            lookup=self.data.binary_artifacts,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=workflow_root,
-        )
-
         try:
-            architectures = {
-                self.lookup_result_architecture(result)
-                for result in binary_artifacts_results
-            }
+            architectures = self.get_architectures(self.data.binary_artifacts)
         except ValueError as e:
             raise WorkflowValidationError(str(e)) from e
 
