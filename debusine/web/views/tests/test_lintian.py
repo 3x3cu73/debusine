@@ -193,9 +193,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             )
             + "lintian.txt"
         )
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         # Verify "tags" and "tags_count_severity" in separate methods
         context_data.pop("tags")
@@ -241,9 +240,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         }
         self.source_artifact.save()
 
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         self.assertEqual(
             context_data["tags_count_severity"],
@@ -266,9 +264,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             self.create_analysis().read_bytes(),
         )
 
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         expected = {
             "hello_2.10-3.dsc": {
@@ -326,15 +323,17 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         ).dict(exclude_unset=True)
         self.work_request.save()
 
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         expected = {
             "source_artifact": {
                 "files": ["hello.dsc"],
                 "id": task_data_input["source_artifact"],
                 "lookup": task_data_input["source_artifact"],
+                "artifact": Artifact.objects.get(
+                    id=task_data_input["source_artifact"]
+                ),
             },
             "binary_artifacts": {
                 "lookup": task_data_input["binary_artifacts"],
@@ -342,10 +341,16 @@ class LintianViewTests(TestHelpersMixin, TestCase):
                     {
                         "files": ["hello-1.deb"],
                         "id": task_data_input["binary_artifacts"][0],
+                        "artifact": Artifact.objects.get(
+                            id=task_data_input["binary_artifacts"][0]
+                        ),
                     },
                     {
                         "files": ["hello-2.deb"],
                         "id": task_data_input["binary_artifacts"][1],
+                        "artifact": Artifact.objects.get(
+                            id=task_data_input["binary_artifacts"][1]
+                        ),
                     },
                 ],
             },
@@ -357,9 +362,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         """If there is no dynamic data, context data omits artifact info."""
         task_data_input = self.work_request.task_data["input"]
 
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
@@ -386,9 +390,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         source_artifact = Artifact.objects.get(id=source_artifact_id)
         source_artifact.files.clear()
         source_artifact.delete()
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
@@ -407,19 +410,25 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         binary_artifact_0 = Artifact.objects.get(id=binary_artifact_0_id)
         binary_artifact_0.files.clear()
         binary_artifact_0.delete()
-        lintian_view = LintianView()
-
-        context_data = lintian_view.get_context_data(self.work_request)
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
 
         self.assertEqual(
             context_data["request_data"]["binary_artifacts"],
             {
                 "lookup": task_data_input["binary_artifacts"],
                 "artifacts": [
-                    {"files": [], "id": task_data_input["binary_artifacts"][0]},
+                    {
+                        "files": [],
+                        "id": task_data_input["binary_artifacts"][0],
+                        "artifact": None,
+                    },
                     {
                         "files": ["hello-2.deb"],
                         "id": task_data_input["binary_artifacts"][1],
+                        "artifact": Artifact.objects.get(
+                            id=task_data_input["binary_artifacts"][1]
+                        ),
                     },
                 ],
             },
@@ -517,14 +526,11 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
-        files = (
-            Artifact.objects.get(id=artifact_id)
-            .fileinartifact_set.order_by("path")
-            .values_list("path", flat=True)
+        artifact = Artifact.objects.get(id=artifact_id)
+        files = artifact.fileinartifact_set.order_by("path").values_list(
+            "path", flat=True
         )
-        artifact_path = reverse(
-            "artifacts:detail", kwargs={"artifact_id": artifact_id}
-        )
+        artifact_path = artifact.get_absolute_url()
         artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
         files_li = "".join([f"<li>{file}</li>" for file in files])
         self.assertContains(
@@ -547,14 +553,11 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             f"<li>{description} ({artifact_lookup.export()})<ul>"
         )
         for artifact_id in artifact_ids:
-            files = (
-                Artifact.objects.get(id=artifact_id)
-                .fileinartifact_set.order_by("path")
-                .values_list("path", flat=True)
+            artifact = Artifact.objects.get(id=artifact_id)
+            files = artifact.fileinartifact_set.order_by("path").values_list(
+                "path", flat=True
             )
-            artifact_path = reverse(
-                "artifacts:detail", kwargs={"artifact_id": artifact_id}
-            )
+            artifact_path = artifact.get_absolute_url()
             artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
             files_li = "".join([f"<li>{file}</li>" for file in files])
             expected_response += f"<li>{artifact_link}<ul>{files_li}</ul></li>"

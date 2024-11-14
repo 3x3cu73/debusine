@@ -1,7 +1,7 @@
 <li>
     {{ description }}
-    {% if artifact.id is not None %}
-        ({{ artifact.lookup }}: <a href="{% url 'artifacts:detail' artifact_id=artifact.id %}">#{{ artifact.id }}</a>)
+    {% if artifact.artifact %}
+        ({{ artifact.lookup }}: <a href="{{ artifact.artifact.get_absolute_url }}">#{{ artifact.id }}</a>)
     {% else %}
         ({{ artifact.lookup }})
     {% endif %}

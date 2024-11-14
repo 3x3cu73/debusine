@@ -304,7 +304,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         # The LintianView().get_context_data() is in the response
         self.assertDictContainsAll(
             response.context_data,
-            LintianView().get_context_data(self.work_request),
+            LintianView(self.work_request).get_context_data(),
         )
 
     def create_lintian_source_artifact(self) -> Artifact:
@@ -351,7 +351,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             # work request plugin data
             self.assertDictContainsAll(
                 response.context_data,
-                LintianView().get_context_data(self.work_request),
+                LintianView(self.work_request).get_context_data(),
             )
 
         specialized_view_path = path

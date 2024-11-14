@@ -164,7 +164,7 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         )
 
         if plugin_view is not None and self._current_view_is_specialized():
-            return {**context, **plugin_view().get_context_data(self.object)}
+            return {**context, **plugin_view(self.object).get_context_data()}
 
         context["manual_unblock_log_entries"] = self.get_manual_unblock_log()
         context["manual_unblock_form"] = WorkRequestUnblockForm()
@@ -238,6 +238,10 @@ class WorkRequestPlugin:
         """Register the plugin."""
         cls._work_request_plugins[(cls.task_type, cls.task_name)] = cls
 
+    def __init__(self, work_request: WorkRequest) -> None:
+        """Store the work_request to display."""
+        self.work_request = work_request
+
     @classmethod
     def plugin_for(
         cls, task_type: str, task_name: str
@@ -245,7 +249,7 @@ class WorkRequestPlugin:
         """Return WorkRequestPlugin for task_name or None."""
         return cls._work_request_plugins.get((task_type, task_name))
 
-    def get_context_data(self, work_request: WorkRequest) -> dict[str, Any]:
+    def get_context_data(self) -> dict[str, Any]:
         """Must be implemented by subclasses."""
         raise NotImplementedError()
 
