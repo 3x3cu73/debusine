@@ -27,6 +27,10 @@ class CeleryWorkerRequiresServerTask(Exception):
     """Only server tasks can run on Celery workers."""
 
 
+class WorkRequestNotPending(Exception):
+    """We only run pending work requests."""
+
+
 @shared_task
 def run_server_task(work_request_id: int) -> bool:
     """Run a :class:`BaseTask` via Celery."""
@@ -35,6 +39,15 @@ def run_server_task(work_request_id: int) -> bool:
     except WorkRequest.DoesNotExist:
         logger.error("Work request %d does not exist", work_request_id)
         raise
+
+    if work_request.status != WorkRequest.Statuses.PENDING:
+        logger.error(
+            "Work request %d is in status %s, not pending",
+            work_request_id,
+            work_request.status,
+        )
+        raise WorkRequestNotPending
+
     task_name = work_request.task_name
     work_request.mark_running()
 

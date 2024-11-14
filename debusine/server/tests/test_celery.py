@@ -18,6 +18,7 @@ from debusine.db.context import context
 from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import (
     CeleryWorkerRequiresServerTask,
+    WorkRequestNotPending,
     run_server_task,
 )
 from debusine.server.tasks import BaseServerTask
@@ -74,6 +75,20 @@ class RunServerTaskTests(TestCase):
             result = run_server_task.apply(args=(work_request_id,))
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
+
+    def test_not_pending(self) -> None:
+        """The Celery task fails if the work request is not pending."""
+        work_request = self.create_assigned_work_request()
+        work_request.mark_completed(WorkRequest.Results.ERROR)
+        with self.assertLogsContains(
+            f"Work request {work_request.id} is in status completed, not "
+            f"pending",
+            logger="debusine.server.celery",
+            level=logging.ERROR,
+        ):
+            result = run_server_task.apply(args=(work_request.id,))
+        self.assertTrue(result.failed())
+        self.assertIsInstance(result.result, WorkRequestNotPending)
 
     def test_bad_task_name(self):
         """The Celery task fails if the work request has a bad task name."""
