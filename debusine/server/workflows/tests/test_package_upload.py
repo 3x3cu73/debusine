@@ -403,6 +403,14 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
+        self.assertQuerySetEqual(
+            signer.dependencies.all(),
+            list(
+                WorkRequest.objects.filter(
+                    task_type=TaskTypes.WORKER, task_name="mergeuploads"
+                )
+            ),
+        )
         signed_name = (
             "package-upload-signed-"
             "internal_collections_name_package-upload-merged"
@@ -478,6 +486,14 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
+        self.assertQuerySetEqual(
+            signer.dependencies.all(),
+            list(
+                WorkRequest.objects.filter(
+                    task_type=TaskTypes.WORKER, task_name="mergeuploads"
+                )
+            ),
+        )
         signed_name = (
             "package-upload-signed-"
             "internal_collections_name_package-upload-merged"

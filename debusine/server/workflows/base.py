@@ -337,6 +337,15 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_data=task_data,
                 workflow_data=workflow_data,
                 task_type=task_type,
+                # If we're creating a sub-workflow, then the parent must
+                # already be running and therefore the child should be
+                # running too.  Any dependencies will be handled at the
+                # level of individual non-workflow work requests.
+                status=(
+                    WorkRequest.Statuses.RUNNING
+                    if task_type == TaskTypes.WORKFLOW
+                    else WorkRequest.Statuses.BLOCKED
+                ),
             )
 
     @staticmethod
@@ -460,6 +469,20 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
             case (TaskTypes.WORKFLOW, _):
+                match work_request.status:
+                    case (
+                        WorkRequest.Statuses.RUNNING
+                        | WorkRequest.Statuses.COMPLETED
+                        | WorkRequest.Statuses.ABORTED
+                    ):
+                        pass
+                    case _:
+                        raise WorkflowRunError(
+                            work_request,
+                            f"work request is in status {work_request.status}, "
+                            f"not running",
+                        )
+
                 try:
                     orchestrator.populate()
                 except Exception as exc:

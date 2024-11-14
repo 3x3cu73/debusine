@@ -20,10 +20,6 @@ from debusine.tasks.models import TaskTypes
 logger = logging.getLogger(__name__)
 
 
-class WorkflowNotRunning(Exception):
-    """We only run running workflows."""
-
-
 @shared_task
 def run_workflow_task(work_request_id: int) -> bool:
     """Run a workflow callback or workflow in Celery."""
@@ -32,14 +28,6 @@ def run_workflow_task(work_request_id: int) -> bool:
     except WorkRequest.DoesNotExist:
         logger.error("Work request %d does not exist", work_request_id)
         raise
-
-    if work_request.status != WorkRequest.Statuses.RUNNING:
-        logger.error(
-            "Work request %s is in status %s, not running",
-            work_request_id,
-            work_request.status,
-        )
-        raise WorkflowNotRunning
 
     if (
         work_request.task_type == TaskTypes.WORKFLOW

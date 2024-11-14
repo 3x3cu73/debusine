@@ -128,6 +128,7 @@ class DebianPipelineWorkflowTests(TestCase):
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
         )
 
+        self.assertEqual(sbuild.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
             sbuild.task_data,
             {
@@ -146,6 +147,8 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # SbuildWorkflow.populate() was called and created its tasks
         self.assertTrue(sbuild.children.exists())
+        for child in sbuild.children.all():
+            self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
 
         self.assertFalse(
             workflow.children.filter(
@@ -158,6 +161,7 @@ class DebianPipelineWorkflowTests(TestCase):
     ) -> None:
         """Assert workflow has a sub-workflow qa with task_data."""
         qa = workflow.children.get(task_name="qa", task_type=TaskTypes.WORKFLOW)
+        self.assertEqual(qa.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(qa.task_data, task_data)
 
         self.assertEqual(
@@ -175,6 +179,9 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # QaWorkflow.populate() was called and created its tasks
         self.assertTrue(qa.children.exists())
+        for child in qa.children.all():
+            # Children are sub-workflows, so go straight to RUNNING.
+            self.assertEqual(child.status, WorkRequest.Statuses.RUNNING)
 
     def test_populate_qa_lintian(self):
         """Test populate create qa: lintian enabled."""
@@ -422,6 +429,8 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # MakeSignedSource.populate() was called and created its tasks
         self.assertTrue(make_signed_source.children.exists())
+        for child in make_signed_source.children.all():
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
     def test_populate_package_upload(self):
         """Populate create an upload_package workflow."""
@@ -484,6 +493,17 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # PackageUpload.populate() was called and created its tasks
         self.assertTrue(package_upload.children.exists())
+        for child in package_upload.children.all():
+            # MakeSourcePackageUpload only requires the source artifact and
+            # so can start immediately.  Everything else is blocked.
+            self.assertEqual(
+                child.status,
+                (
+                    WorkRequest.Statuses.PENDING
+                    if child.task_name == "makesourcepackageupload"
+                    else WorkRequest.Statuses.BLOCKED
+                ),
+            )
 
     def test_populate_upload_package_no_include_source_binaries(self):
         """Populate create upload_workflow without source neither binaries."""

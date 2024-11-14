@@ -169,6 +169,7 @@ class PackageUploadWorkflow(
                 step="source-package-upload",
             ),
         )
+        self.requires_artifact(wr, lookup)
 
         artifact_name = "package-upload-source"
         self.provides_artifact(wr, ArtifactCategory.UPLOAD, artifact_name)
@@ -201,7 +202,6 @@ class PackageUploadWorkflow(
                     step=f"debsign-{signer_identifier}",
                 ),
             )
-            self.requires_artifact(signer, unsigned_artifact)
 
         else:
             signer = self.work_request_ensure_child(
@@ -218,6 +218,8 @@ class PackageUploadWorkflow(
                     step=f"external-debsign-{signer_identifier}",
                 ),
             )
+
+        self.requires_artifact(signer, unsigned_artifact)
 
         name_signed_artifact = (
             f"package-upload-signed-{unsigned_artifact}".replace(":", "_")
