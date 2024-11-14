@@ -135,6 +135,7 @@ class QAWorkflowTests(TestCase):
         )
 
         collection_id = workflow.parent.internal_collection.id
+        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
             autopkgtest.task_data,
             {
@@ -163,11 +164,14 @@ class QAWorkflowTests(TestCase):
 
         # AutopkgtestWorkflow.populate() was called and created its tasks
         self.assertTrue(autopkgtest.children.exists())
+        for child in autopkgtest.children.all():
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
         lintian = workflow.children.get(
             task_name="lintian", task_type=TaskTypes.WORKFLOW
         )
 
+        self.assertEqual(lintian.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
             lintian.task_data,
             {
@@ -196,6 +200,8 @@ class QAWorkflowTests(TestCase):
         )
         # LintianWorkflow.populate() was called and created its tasks
         self.assertTrue(lintian.children.exists())
+        for child in lintian.children.all():
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
         piuparts = workflow.children.get(
             task_name="piuparts", task_type=TaskTypes.WORKFLOW
@@ -203,6 +209,7 @@ class QAWorkflowTests(TestCase):
 
         collection_id = workflow.parent.internal_collection.id
 
+        self.assertEqual(piuparts.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
             piuparts.task_data,
             {
@@ -232,6 +239,8 @@ class QAWorkflowTests(TestCase):
 
         # PiupartsWorkflow.populate() was called and created its tasks
         self.assertTrue(piuparts.children.exists())
+        for child in piuparts.children.all():
+            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
     @preserve_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self):

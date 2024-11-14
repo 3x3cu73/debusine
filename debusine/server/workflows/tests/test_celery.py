@@ -13,10 +13,8 @@ import logging
 from unittest import mock
 
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.celery import (
-    WorkflowNotRunning,
-    run_workflow_task,
-)
+from debusine.server.workflows.base import WorkflowRunError
+from debusine.server.workflows.celery import run_workflow_task
 from debusine.test.django import TestCase
 
 
@@ -42,14 +40,19 @@ class RunWorkflowTaskTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
 
         with self.assertLogsContains(
-            f"Work request {wr.id} is in status pending, not running",
-            logger="debusine.server.workflows.celery",
-            level=logging.ERROR,
+            f"Error running work request Workflow/noop ({wr.id}): "
+            f"work request is in status pending, not running",
+            logger="debusine.server.workflows.base",
+            level=logging.WARNING,
         ):
             result = run_workflow_task.apply(args=(wr.id,))
 
         self.assertTrue(result.failed())
-        self.assertIsInstance(result.result, WorkflowNotRunning)
+        self.assertIsInstance(result.result, WorkflowRunError)
+        self.assertEqual(
+            result.result.message,
+            "work request is in status pending, not running",
+        )
 
     def test_sub_workflow(self) -> None:
         """The Celery task fails if given a sub-workflow."""
