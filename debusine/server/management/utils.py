@@ -14,7 +14,13 @@ from tabulate import tabulate
 
 def print_tokens(output_file, tokens):
     """Print tokens (table formatted) to output_file."""
-    headers = ['Token hash', 'User', 'Created', 'Enabled', 'Comment']
+    headers = [
+        'Token hash (do not copy)',
+        'User',
+        'Created',
+        'Enabled',
+        'Comment',
+    ]
     table = []
 
     for token in tokens.order_by('user__username', 'created_at'):
@@ -40,7 +46,7 @@ def print_workers(output_file, workers):
         'Type',
         'Registered',
         'Connected',
-        'Token hash',
+        'Token hash (do not copy)',
         'Enabled',
     ]
     table = []
