@@ -460,7 +460,9 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        [signer] = wr.children.filter(task_name="externaldebsign")
+        [signer] = wr.children.filter(
+            task_type=TaskTypes.WAIT, task_name="externaldebsign"
+        )
         self.assertEqual(
             signer.task_data,
             {"unsigned": "internal@collections/name:package-upload-merged"},
