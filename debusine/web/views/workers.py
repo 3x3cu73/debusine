@@ -10,6 +10,7 @@
 """Views related to workers."""
 
 from debusine.db.models import Worker
+from debusine.tasks.models import WorkerType
 from debusine.web.views.base import ListViewBase
 from debusine.web.views.utils import PaginationMixin
 
@@ -47,5 +48,7 @@ class WorkersListView(PaginationMixin, ListViewBase[Worker]):
         context["order"] = self.get_ordering().removeprefix("-")
 
         context["asc"] = self.request.GET.get("asc", "0")
+
+        context["WorkerType"] = {wt.name: wt.value for wt in WorkerType}
 
         return context

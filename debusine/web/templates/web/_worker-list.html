@@ -21,16 +21,22 @@
                 <tr>
                     <td>{% include "_worker_name_type.html" with worker=worker only %}</td>
                     <td>
-                        {% with last_seen_at=worker.token.last_seen_at %}
-                            {% if last_seen_at %}
-                                {{ last_seen_at|timesince }} ago
-                            {% else %}
-                                Never
-                            {% endif %}
-                        {% endwith %}
+                        {% if worker.worker_type == WorkerType.CELERY %}
+                            -
+                        {% else %}
+                            {% with last_seen_at=worker.token.last_seen_at %}
+                                {% if last_seen_at %}
+                                    {{ last_seen_at|timesince }} ago
+                                {% else %}
+                                    Never
+                                {% endif %}
+                            {% endwith %}
+                        {% endif %}
                     </td>
                     <td>
-                        {% if not worker.token.enabled %}
+                        {% if worker.worker_type == WorkerType.CELERY %}
+                            -
+                        {% elif not worker.token.enabled %}
                             {% include "web/_worker-status.html" with status="disabled" %}
                         {% elif not worker.connected %}
                             {% include "web/_worker-status.html" with status="disconnected" %}
