@@ -205,6 +205,7 @@ class PackageUploadWorkflow(
 
         else:
             signer = self.work_request_ensure_child(
+                task_type=TaskTypes.WAIT,
                 task_name="externaldebsign",
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact).dict(
                     exclude_unset=True
