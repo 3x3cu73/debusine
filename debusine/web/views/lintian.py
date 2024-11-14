@@ -18,6 +18,7 @@ from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest
 from debusine.tasks import Lintian
+from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -42,6 +43,7 @@ class LintianView(WorkRequestPlugin):
     """View for Lintian work request."""
 
     template_name = "web/lintian-detail.html"
+    task_type = TaskTypes.WORKER
     task_name = "lintian"
 
     @classmethod

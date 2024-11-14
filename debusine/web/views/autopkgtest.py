@@ -15,6 +15,7 @@ from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, WorkRequest
 from debusine.tasks import Autopkgtest
+from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
 
 
@@ -22,6 +23,7 @@ class AutopkgtestView(WorkRequestPlugin):
     """View for Autopkgtest work request."""
 
     template_name = "web/autopkgtest-detail.html"
+    task_type = TaskTypes.WORKER
     task_name = "autopkgtest"
 
     @staticmethod
