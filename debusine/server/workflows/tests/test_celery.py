@@ -13,7 +13,10 @@ import logging
 from unittest import mock
 
 from debusine.db.models import WorkRequest
-from debusine.server.workflows.celery import run_workflow_task
+from debusine.server.workflows.celery import (
+    WorkflowNotRunning,
+    run_workflow_task,
+)
 from debusine.test.django import TestCase
 
 
@@ -33,6 +36,20 @@ class RunWorkflowTaskTests(TestCase):
 
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
+
+    def test_not_running(self) -> None:
+        """The Celery task fails if the work request is not running."""
+        wr = self.playground.create_workflow(task_name="noop")
+
+        with self.assertLogsContains(
+            f"Work request {wr.id} is in status pending, not running",
+            logger="debusine.server.workflows.celery",
+            level=logging.ERROR,
+        ):
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertTrue(result.failed())
+        self.assertIsInstance(result.result, WorkflowNotRunning)
 
     def test_sub_workflow(self) -> None:
         """The Celery task fails if given a sub-workflow."""
@@ -65,6 +82,7 @@ class RunWorkflowTaskTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_running()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback"
