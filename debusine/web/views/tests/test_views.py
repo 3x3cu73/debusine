@@ -674,7 +674,7 @@ class WidgetTests(TestCase):
         """Test rendering a widget."""
 
         class _TestWidget(Widget):
-            def render(self, _):  # noqa: U101
+            def render(self, _):
                 return "RENDERED"
 
         self.assertEqual(
@@ -685,7 +685,7 @@ class WidgetTests(TestCase):
         """Test rendering a widget that raises on render."""
 
         class _TestWidget(Widget):
-            def render(self, _):  # noqa: U101
+            def render(self, _):
                 raise RuntimeError("ERROR")
 
         with override_settings(DEBUG=False):

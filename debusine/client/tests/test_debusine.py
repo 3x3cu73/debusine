@@ -1257,7 +1257,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=1,
         )
         self.assertEqual(self.requests[-1].headers["Token"], self.token)
@@ -1266,7 +1266,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         """Two WorkRequests finished: two commands are executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=2,
         )
 
@@ -1429,7 +1429,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         self.debusine = Debusine(self.api_url, None, logger=self.logger)
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=1,
         )
         self.assertNotIn("Token", self.requests[-1].headers)

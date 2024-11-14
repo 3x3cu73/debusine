@@ -83,7 +83,7 @@ class HelperMixin:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
-            side_effect=lambda _: FakeTaskDatabase(  # noqa: U101
+            side_effect=lambda _: FakeTaskDatabase(
                 single_lookups=single_lookups or {(10, None): 10},
                 settings={"DEBUSINE_FQDN": "debusine.example.net"},
             ),
