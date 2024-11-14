@@ -21,4 +21,15 @@ class Migration(migrations.Migration):
                 ],
             ),
         ),
+        migrations.AlterField(
+            model_name='notificationchannel',
+            name='name',
+            field=models.CharField(
+                max_length=20,
+                unique=True,
+                validators=[
+                    debusine.db.models.work_requests.validate_notification_channel_name
+                ],
+            ),
+        ),
     ]

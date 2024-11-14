@@ -11,6 +11,7 @@
 
 import json
 import logging
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -1686,6 +1687,24 @@ class TaskDatabase(TaskDatabaseInterface):
         return value
 
 
+#: Regexp matching the structure of notification channel names
+notification_channel_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_notification_channel_name(value: str) -> bool:
+    """Check if value is a valid scope name."""
+    return bool(notification_channel_name_regex.match(value))
+
+
+def validate_notification_channel_name(value: str) -> None:
+    """Validate notification channel names."""
+    if not is_valid_notification_channel_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid notification channel name",
+            params={"value": value},
+        )
+
+
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""
 
@@ -1697,6 +1716,7 @@ class NotificationChannel(models.Model):
     name = models.CharField(
         max_length=20,
         unique=True,
+        validators=[validate_notification_channel_name],
     )
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
