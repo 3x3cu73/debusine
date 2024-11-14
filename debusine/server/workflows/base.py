@@ -281,11 +281,13 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             workspace: Workspace
             user: User | AnonymousUser
             workflow_root: WorkRequest | None
+            expect_type: LookupChildType
 
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
             "user": work_request.created_by or AnonymousUser(),
             "workflow_root": work_request.get_workflow_root(),
+            "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
         }
 
         if isinstance(lookup, LookupMultiple):

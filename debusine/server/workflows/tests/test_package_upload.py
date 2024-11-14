@@ -167,7 +167,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "target_distribution": "debian:bookworm",
                 "since_version": "1.0",
                 "require_signature": False,
@@ -192,7 +192,7 @@ class PackageUploadWorkflowTests(TestCase):
             make_source.task_data,
             {
                 "environment": "debian/match:codename=bullseye",
-                "input": {"source_artifact": f"{source.id}@artifacts"},
+                "input": {"source_artifact": source.id},
                 "since_version": "1.0",
                 "target_distribution": "debian:bookworm",
             },
@@ -258,7 +258,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "target_distribution": "debian:bookworm",
                 "since_version": "1.0",
                 "require_signature": False,
@@ -271,14 +271,14 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             package_upload.workflow_data_json,
             {
-                "display_name": f"Package upload {source.id}@artifacts",
-                "step": f"package-upload-{source.id}@artifacts",
+                "display_name": f"Package upload {source.id}",
+                "step": f"package-upload-{source.id}",
             },
         )
         self.assertEqual(
             package_upload.task_data,
             {
-                "input": {"upload": f"{source.id}@artifacts"},
+                "input": {"upload": source.id},
                 "target": "sftp://upload.example.org/queue",
             },
         )
@@ -321,7 +321,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "binary_artifacts": [binary_1.id, binary_2.id],
                 "require_signature": False,
                 "target_distribution": "debian/match:codename=bookworm",
@@ -377,12 +377,12 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "binary_artifacts": [binary.id],
                 "require_signature": False,
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
-                "key": f"{key.id}@artifacts",
+                "key": key.id,
             },
         )
 
@@ -390,7 +390,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             signer.task_data,
             {
-                "key": f"{key.id}@artifacts",
+                "key": key.id,
                 "unsigned": "internal@collections/name:package-upload-merged",
             },
         )
@@ -452,7 +452,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "binary_artifacts": [binary.id],
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
@@ -513,7 +513,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         wr = self.orchestrate(
             data={
-                "source_artifact": f"{source.id}@artifacts",
+                "source_artifact": source.id,
                 "binary_artifacts": [binary.id],
             },
         )
