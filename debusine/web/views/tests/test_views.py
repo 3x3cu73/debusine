@@ -729,14 +729,15 @@ class LegacyRedirectTests(TestCase):
         )
 
         response = self.client.get(
-            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/artifact/{artifact.pk}"
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/artifact/{artifact.pk}"
         )
         self.assertEqual(
             response.status_code, status.HTTP_301_MOVED_PERMANENTLY
         )
         self.assertEqual(
             response.headers["Location"],
-            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/artifact/{artifact.pk}/",
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}"
+            f"/System/artifact/{artifact.pk}/",
         )
 
     # urlconfs are created at Django startup, so changing the setting

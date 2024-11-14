@@ -50,7 +50,7 @@ from debusine.web.views.sidebar import SidebarItem
 from debusine.web.views.utils import format_yaml
 
 
-class ArtifactView(RightbarUIView, View, abc.ABC):
+class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
     """Base view for UIs showing an artifact or part of it."""
 
     permission_denied_message = (
@@ -69,12 +69,11 @@ class ArtifactView(RightbarUIView, View, abc.ABC):
         """Set the current workspace."""
         super().setup(request, *args, **kwargs)
         self.artifact = self.get_artifact()
-        # TODO: what should happen if an artifact is displayed that has a
-        #       workspace in a scope that is not the current one (i.e. the one
-        #       in the URL)?
-        self.set_current_workspace(
-            self.artifact.workspace, self.permission_denied_message
-        )
+        # TODO: permission
+        # if not self.artifact.can_display(request.user):
+        #     raise PermissionDenied(
+        #         f"User cannot create artifacts on {context.workspace}"
+        #     )
 
     def get_sidebar_items(self) -> list[SidebarItem]:
         """Return a list of sidebar items."""
@@ -232,17 +231,13 @@ class ArtifactDetailFileView(
 
 
 class ArtifactDetailFileViewRaw(
+    WorkspaceView,
     BaseUIView,
     PathMixin,
     FileDownloadMixin,
     View,
 ):
     """Download a file from an artifact, displayed inline."""
-
-    permission_denied_message = (
-        "Non-public artifact: you might need to login "
-        "or make a request with a valid Token header"
-    )
 
     def get(
         self, request: HttpRequest, **kwargs: Any  # noqa: U100
@@ -253,10 +248,6 @@ class ArtifactDetailFileViewRaw(
             artifact_id=self.kwargs["artifact_id"],
             id=self.kwargs["file_in_artifact_id"],
             path=self.path.rstrip("/"),
-        )
-        self.set_current_workspace(
-            file_in_artifact.artifact.workspace,
-            self.permission_denied_message,
         )
 
         ui_info = FileUI.from_file_in_artifact(file_in_artifact)
@@ -270,7 +261,7 @@ class DownloadFormat(StrEnum):
     TAR_GZ = "tar.gz"
 
 
-class DownloadPathView(PathMixin, FileDownloadMixin, View):
+class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
     """View to download an artifact (in .tar.gz or list its files)."""
 
     permission_denied_message = (
@@ -303,6 +294,7 @@ class DownloadPathView(PathMixin, FileDownloadMixin, View):
     @catch_http_errors
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
+        self.set_current_workspace(self.artifact.workspace)
         if not self.path:
             # Download the whole artifact
             return self._get_artifact()

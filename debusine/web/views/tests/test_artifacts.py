@@ -41,7 +41,6 @@ from debusine.db.models import (
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import TestCase
 from debusine.web.views import ui_shortcuts
-from debusine.web.views.artifacts import DownloadPathView
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
 if TYPE_CHECKING:
@@ -60,13 +59,13 @@ class PermissionTests(TestCase, abc.ABC):
     ):
         """Override to perform a get request to drive permission tests."""
 
-    def test_check_permissions_denied(self):
+    def test_check_denied_private_workspace(self):
         """Permission denied: no token, logged user or public workspace."""
         response = self.permission_tests_get(include_token=False)
         self.assertContains(
             response,
-            DownloadPathView.permission_denied_message,
-            status_code=status.HTTP_403_FORBIDDEN,
+            "Workspace System not found in scope debusine",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
 
     def test_check_permissions_valid_token_allowed(self):
@@ -146,7 +145,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         if pk is None:
             pk = self.artifact.pk
         return self.client.get(
-            reverse("artifacts:detail", kwargs={"artifact_id": pk}),
+            reverse(
+                "workspaces:artifacts:detail",
+                kwargs={
+                    "wname": self.playground.get_default_workspace().name,
+                    "artifact_id": pk,
+                },
+            ),
             headers={"token": self.token.key},
         )
 
@@ -458,8 +463,9 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
                     "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
@@ -480,8 +486,9 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         )
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": file_in_artifact_id,
                     "path": self.file.path,
@@ -499,8 +506,9 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
@@ -584,8 +592,9 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
                     "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
@@ -606,8 +615,9 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         )
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": file_in_artifact_id,
                     "path": self.file.path,
@@ -625,8 +635,9 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
@@ -711,9 +722,10 @@ class DownloadPathViewTests(PermissionTests):
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
             reverse(
-                "artifacts:detail",
+                "artifacts:download-path",
                 kwargs={
                     "artifact_id": self.artifact.id,
+                    "path": "/",
                 },
             ),
             **headers,
