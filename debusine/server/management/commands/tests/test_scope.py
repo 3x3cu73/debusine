@@ -89,6 +89,20 @@ class CreateScopeCommandTests(TestCase):
         self.assertHasScope()
         self.assertFalse(Group.objects.filter(scope__name="scope").exists())
 
+    def test_new_name_invalid(self) -> None:
+        """Test creating with an invalid name."""
+        stdout, stderr, exit_code = call_command("scope", "create", "a/b")
+        self.assertEqual(stdout, "")
+        self.assertEqual(
+            stderr.splitlines(),
+            [
+                "New scope would be invalid:",
+                "* name: 'a/b' is not a valid scope name",
+            ],
+        )
+        self.assertEqual(exit_code, 3)
+        self.assertFalse(Scope.objects.filter(name="a/b").exists())
+
 
 class RenameScopeCommandTests(TestCase):
     """Tests for scope rename management command."""
