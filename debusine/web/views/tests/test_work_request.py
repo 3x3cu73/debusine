@@ -680,13 +680,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
     def test_external_debsign_requires_signature(self) -> None:
-        """A blocked `ExternalDebsign` work request shows a prompt."""
+        """A running `ExternalDebsign` work request shows a prompt."""
         user = self.playground.get_default_user()
         work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             created_by=user,
-            status=WorkRequest.Statuses.BLOCKED,
+            status=WorkRequest.Statuses.RUNNING,
         )
 
         self.client.force_login(user)
@@ -709,11 +709,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
     def test_external_debsign_wrong_user(self) -> None:
-        """A blocked `ExternalDebsign` only shows a prompt to its creator."""
+        """A running `ExternalDebsign` only shows a prompt to its creator."""
         work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
-            status=WorkRequest.Statuses.BLOCKED,
+            status=WorkRequest.Statuses.RUNNING,
         )
         other_user = get_user_model().objects.create_user(
             username="another", email="another@example.org"

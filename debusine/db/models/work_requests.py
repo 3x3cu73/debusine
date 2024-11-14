@@ -1430,7 +1430,7 @@ class WorkRequest(models.Model):
         return (
             self.task_type == TaskTypes.WAIT
             and self.task_name == "externaldebsign"
-            and self.status == self.Statuses.BLOCKED
+            and self.status == self.Statuses.RUNNING
         )
 
     def mark_aborted(self) -> bool:

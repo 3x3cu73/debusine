@@ -1565,12 +1565,12 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.workflow_display_name, "noop")
 
-    def test_requires_signature_blocked_external_debsign(self) -> None:
-        """A blocked `Wait/ExternalDebsign` task requires a signature."""
+    def test_requires_signature_running_external_debsign(self) -> None:
+        """A running `Wait/ExternalDebsign` task requires a signature."""
         wr = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
-            status=WorkRequest.Statuses.BLOCKED,
+            status=WorkRequest.Statuses.RUNNING,
         )
 
         self.assertTrue(wr.requires_signature)
