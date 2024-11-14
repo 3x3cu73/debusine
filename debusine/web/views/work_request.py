@@ -80,7 +80,9 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         request passes validation.
         """
         use_specialized = self.request.GET.get("view", "default") != "generic"
-        plugin_class = WorkRequestPlugin.plugin_for(self.object.task_name)
+        plugin_class = WorkRequestPlugin.plugin_for(
+            self.object.task_type, self.object.task_name
+        )
 
         return (
             use_specialized
@@ -157,7 +159,9 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
             )
         context = super().get_context_data(**kwargs)
 
-        plugin_view = WorkRequestPlugin.plugin_for(self.object.task_name)
+        plugin_view = WorkRequestPlugin.plugin_for(
+            self.object.task_type, self.object.task_name
+        )
 
         if plugin_view is not None and self._current_view_is_specialized():
             return {**context, **plugin_view().get_context_data(self.object)}
@@ -212,7 +216,7 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         """Return the plugin's template_name or the default one."""
         if self._current_view_is_specialized():
             return WorkRequestPlugin.plugin_for(
-                self.object.task_name
+                self.object.task_type, self.object.task_name
             ).template_name
 
         return self.default_template_name
@@ -224,20 +228,22 @@ class WorkRequestPlugin:
 
     When subclassing, the subclass:
     - Is automatically used by the /work-request/ID/ endpoints
-    - Must define the "template_name" and "task_name"
+    - Must define "template_name", "task_type", and "task_name"
     - Must implement "get_context_data(work_request)"
     """
 
-    _work_request_plugins: dict[str, type["WorkRequestPlugin"]] = {}
+    _work_request_plugins: dict[tuple[str, str], type["WorkRequestPlugin"]] = {}
 
     def __init_subclass__(cls, **kwargs):  # noqa: U100
         """Register the plugin."""
-        cls._work_request_plugins[cls.task_name] = cls
+        cls._work_request_plugins[(cls.task_type, cls.task_name)] = cls
 
     @classmethod
-    def plugin_for(cls, task_name: str) -> type["WorkRequestPlugin"] | None:
+    def plugin_for(
+        cls, task_type: str, task_name: str
+    ) -> type["WorkRequestPlugin"] | None:
         """Return WorkRequestPlugin for task_name or None."""
-        return cls._work_request_plugins.get(task_name)
+        return cls._work_request_plugins.get((task_type, task_name))
 
     def get_context_data(self, work_request: WorkRequest) -> dict[str, Any]:
         """Must be implemented by subclasses."""
