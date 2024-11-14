@@ -305,6 +305,28 @@ class FileInArtifact(models.Model):
             f"Path: {self.path} File: {self.file.id}"
         )
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to view this file."""
+        return reverse(
+            "artifacts:detail-file",
+            kwargs={
+                "artifact_id": self.artifact.id,
+                "file_in_artifact_id": self.id,
+                "path": self.path,
+            },
+        )
+
+    def get_absolute_url_raw(self) -> str:
+        """Return an absolute URL to view this file as raw."""
+        return reverse(
+            "artifacts:detail-file-raw",
+            kwargs={
+                "artifact_id": self.artifact.id,
+                "file_in_artifact_id": self.id,
+                "path": self.path,
+            },
+        )
+
 
 class FileUpload(models.Model):
     """File that is being/has been uploaded."""

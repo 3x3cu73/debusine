@@ -22,7 +22,6 @@ from django.http import Http404, HttpRequest, StreamingHttpResponse
 from django.http.response import HttpResponse, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
-from django.urls import reverse
 from django.utils.http import http_date
 from django.views.generic import View
 from rest_framework import status
@@ -420,10 +419,7 @@ class CreateArtifactView(
 
     def get_success_url(self):
         """Redirect to the view to see the created artifact."""
-        return reverse(
-            "artifacts:detail",
-            kwargs={"artifact_id": self.object.id},
-        )
+        return self.object.get_absolute_url()
 
     def form_valid(self, form: ArtifactForm) -> HttpResponse:
         """Save the associated model, then clean up."""

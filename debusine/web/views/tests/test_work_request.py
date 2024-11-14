@@ -136,10 +136,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(len(tbody.tr), 2)
         tr = tbody.tr[1]
         self.assertTextContentEqual(tr.td[0], "Artifact")
-        self.assertEqual(
-            tr.td[1].a.get("href"),
-            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
-        )
+        self.assertEqual(tr.td[1].a.get("href"), artifact.get_absolute_url())
         self.assertTextContentEqual(tr.td[1].a, "debusine:test")
 
         # Not in a workflow

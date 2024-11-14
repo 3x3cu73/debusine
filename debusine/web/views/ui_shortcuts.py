@@ -102,7 +102,7 @@ def create_artifact_view(artifact: Artifact) -> UIShortcut:
     return UIShortcut(
         label=f"View {short_name} artifact",
         icon=ARTIFACT_CATEGORY_ICON_NAMES.get(category, "folder"),
-        url=reverse("artifacts:detail", kwargs={"artifact_id": artifact.pk}),
+        url=artifact.get_absolute_url(),
     )
 
 
@@ -111,14 +111,7 @@ def create_file_view(file_in_artifact: FileInArtifact) -> UIShortcut:
     return UIShortcut(
         label=f"View {file_in_artifact.path}",
         icon="file-earmark",
-        url=reverse(
-            "artifacts:detail-file",
-            kwargs={
-                "artifact_id": file_in_artifact.artifact_id,
-                "file_in_artifact_id": file_in_artifact.id,
-                "path": file_in_artifact.path,
-            },
-        ),
+        url=file_in_artifact.get_absolute_url(),
     )
 
 
@@ -127,14 +120,7 @@ def create_file_view_raw(file_in_artifact: FileInArtifact) -> UIShortcut:
     return UIShortcut(
         label=f"View {file_in_artifact.path} raw",
         icon="file-earmark-code",
-        url=reverse(
-            "artifacts:detail-file-raw",
-            kwargs={
-                "artifact_id": file_in_artifact.artifact_id,
-                "file_in_artifact_id": file_in_artifact.id,
-                "path": file_in_artifact.path,
-            },
-        ),
+        url=file_in_artifact.get_absolute_url_raw(),
     )
 
 

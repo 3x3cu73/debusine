@@ -1,6 +1,6 @@
 {% extends "web/_file_base.html" %}
 {% block file_contents %}
     File too big ({{ file_in_artifact.file.size|filesizeformat }} &gt; {{ file_max_size|filesizeformat }}):
-    you can <a href="{% url 'artifacts:detail-file-raw' artifact_id=file_in_artifact.artifact_id file_in_artifact_id=file_in_artifact.id path=file_in_artifact.path %}">view it raw</a>
+    you can <a href="{{ file_in_artifact.get_absolute_url_raw }}">view it raw</a>
     or <a href="{% url 'artifacts:download-path' artifact_id=file_in_artifact.artifact_id path=file_in_artifact.path %}">download</a> it instead.
 {% endblock %}
