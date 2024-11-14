@@ -302,9 +302,9 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(Identity.objects.count(), 1)
 
         ident.refresh_from_db()
-        # last_used has not been updated
+        # last_used has been updated
         self.assertGreaterEqual(ident.last_used, start_time)
-        # Claims in ident have not been filled
+        # Claims in ident have been filled
         self.assertEqual(ident.claims, {"profile": "profile_url", "sub": "123"})
 
         # Check that the Identity is attached to the session
