@@ -10,6 +10,7 @@
 """Template tag library to render Debusine UI elements."""
 
 import logging
+from collections.abc import Callable
 from datetime import datetime
 
 from django import template
@@ -18,6 +19,8 @@ from django.db.models import Model
 from django.template import Context, Node, TemplateSyntaxError
 from django.utils.html import format_html
 
+from debusine.db.context import context
+from debusine.db.models.permissions import PermissionUser
 from debusine.server.scopes import urlconf_scope
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
@@ -104,3 +107,13 @@ def withscope(parser, token) -> WithScopeNode:
     parser.delete_first_token()
 
     return WithScopeNode(parser.compile_filter(value), nodelist)
+
+
+@register.filter
+def has_perm(
+    value: Callable[[PermissionUser], bool], user: PermissionUser = None
+) -> bool:
+    """Check a permission predicate."""
+    if user is None:
+        user = context.user
+    return value(user)

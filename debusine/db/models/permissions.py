@@ -11,7 +11,7 @@
 
 import functools
 from collections.abc import Callable
-from typing import Any, TYPE_CHECKING, TypeAlias, TypeVar, Union
+from typing import Any, Optional, TYPE_CHECKING, TypeAlias, TypeVar, Union
 
 from django.contrib.auth.models import AnonymousUser
 from django.db.models import Model, Q, QuerySet, TextChoices
@@ -19,7 +19,7 @@ from django.db.models import Model, Q, QuerySet, TextChoices
 from debusine.db.context import ContextConsistencyError, context
 
 if TYPE_CHECKING:
-    from debusine.db.models import User
+    from debusine.db.models import Scope, User, Workspace
 
 
 class Roles(TextChoices):
@@ -82,3 +82,52 @@ def permission_filter(
         return f(self, user)
 
     return wrapper
+
+
+def get_resource_scope(obj: M) -> Optional["Scope"]:
+    """
+    Get the Scope object for a resource.
+
+    :returns: None if the resource does not have a scope
+    :raises NotImplementedError: for resources not currently supported
+    """
+    from debusine.db.models import Group, Scope, User
+
+    match obj:
+        case Scope():
+            return obj
+        case User() | Group():
+            return None
+        case _:
+            if hasattr(obj, "scope"):
+                return obj.scope
+
+            if hasattr(obj, "workspace"):
+                return obj.workspace.scope
+
+            raise NotImplementedError(
+                f"Cannot get scope for {obj.__class__.__name__} object"
+            )
+
+
+def get_resource_workspace(obj: M) -> Optional["Workspace"]:
+    """
+    Get the Workspace object for a resource.
+
+    :returns: None if the resource does not have a workspace
+    :raises NotImplementedError: for resources not currently supported
+    """
+    from debusine.db.models import Group, Scope, User, Workspace
+
+    match obj:
+        case Scope() | User() | Group():
+            return None
+        case Workspace():
+            return obj
+        case _:
+            if hasattr(obj, "workspace"):
+                return obj.workspace
+
+            raise NotImplementedError(
+                f"Cannot get workspace for {obj.__class__.__name__} object"
+            )

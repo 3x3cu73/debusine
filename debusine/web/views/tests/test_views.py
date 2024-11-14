@@ -56,12 +56,6 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         "Create work request</a>"
     )
 
-    create_artifact_url = reverse("artifacts:create")
-    create_artifact_html = (
-        f'<a class="dropdown-item" href="{create_artifact_url}">'
-        "Create artifact</a>"
-    )
-
     def test_html_check_icon(self) -> None:
         """Test that html_check_icon returns the right results."""
         self.assertIn("green", html_check_icon(True))

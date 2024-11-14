@@ -18,6 +18,8 @@ from debusine.db.models import Group, Scope, Token, User, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
+    get_resource_scope,
+    get_resource_workspace,
     permission_check,
     permission_filter,
 )
@@ -192,3 +194,29 @@ class PermissionsTests(TestCase):
                     expected,
                     ordered=False,
                 )
+
+    def test_get_resource_scope(self) -> None:
+        """Test get_resource_scope."""
+        self.assertIsNone(get_resource_scope(self.user))
+        self.assertIsNone(get_resource_scope(self.group))
+
+        self.assertEqual(get_resource_scope(self.scope), self.scope)
+        self.assertEqual(get_resource_scope(self.scope1), self.scope1)
+
+        workspace = self.playground.get_default_workspace()
+        self.assertEqual(get_resource_scope(workspace), self.scope)
+
+        artifact, _ = self.playground.create_artifact(create_files=False)
+        self.assertEqual(get_resource_scope(artifact), self.scope)
+
+    def test_get_resource_workspace(self) -> None:
+        """Test get_resource_workspace."""
+        self.assertIsNone(get_resource_workspace(self.user))
+        self.assertIsNone(get_resource_workspace(self.group))
+        self.assertIsNone(get_resource_workspace(self.scope))
+
+        workspace = self.playground.get_default_workspace()
+        self.assertEqual(get_resource_workspace(workspace), workspace)
+
+        artifact, _ = self.playground.create_artifact(create_files=False)
+        self.assertEqual(get_resource_workspace(artifact), workspace)

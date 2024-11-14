@@ -41,5 +41,4 @@ urlpatterns = [
         views.ArtifactDetailView.as_view(),
         name="detail",
     ),
-    path("create/", views.CreateArtifactView.as_view(), name="create"),
 ]
