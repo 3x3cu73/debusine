@@ -59,13 +59,13 @@ class BaseSigningTaskTests(TestCase):
         self.task2 = TestBaseSigningTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.SIGNING}
 
-    def test_can_run_on_no_version(self):
+    def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         self.assertEqual(self.task.can_run_on(metadata), True)
 
-    def test_can_run_on_with_different_versions(self):
+    def test_can_run_on_with_different_versions(self) -> None:
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
@@ -76,7 +76,7 @@ class BaseSigningTaskTests(TestCase):
 class BaseSigningTaskTransactionTests(TransactionTestCase):
     """Test transactional behaviour of :class:`BaseSigningTask`."""
 
-    def test_runs_in_transaction(self):
+    def test_runs_in_transaction(self) -> None:
         """Tasks are executed in a transaction."""
         task = TestBaseSigningTask({}, {})
         self.assertTrue(task.execute())

@@ -24,7 +24,7 @@ def sbsign(
     signature_path: Path,
     detached: bool = False,
     log_file: BinaryIO | None = None,
-):
+) -> None:
     """Sign a UEFI boot image using `sbsign`."""
     with private_key.available(public_key) as available:
         cmd: list[str | os.PathLike[str]] = ["sbsign", *available.sbsign_args]

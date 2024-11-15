@@ -14,9 +14,10 @@ This registers a static key stored on a PKCS#11 token.
 """
 
 from pathlib import Path
+from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.signing.db.models import AuditLog, Key
@@ -28,7 +29,7 @@ class Command(DebusineBaseCommand):
 
     help = "Register a static key stored on a PKCS#11 token"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the register_pkcs11_static_key command."""
         parser.add_argument(
             "purpose",
@@ -43,7 +44,7 @@ class Command(DebusineBaseCommand):
         )
         parser.add_argument("description", help="Description of the key.")
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """Register a key."""
         purpose = options["purpose"]
         pkcs11_uri = options["pkcs11_uri"]

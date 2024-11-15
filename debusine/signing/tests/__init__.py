@@ -12,6 +12,6 @@
 import random
 
 
-def make_fake_fingerprint(length=64):
+def make_fake_fingerprint(length: int = 64) -> str:
     """Generate a random string in the style of a fingerprint."""
     return "".join(random.choices("0123456789ABCDEF", k=length))

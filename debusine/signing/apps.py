@@ -17,7 +17,7 @@ class SigningConfig(AppConfig):
 
     name = "debusine.signing"
 
-    def ready(self):
+    def ready(self) -> None:
         """Finish initializing the signing application."""
         # Import signing tasks so that they are registered.
         import debusine.signing.tasks  # noqa: F401

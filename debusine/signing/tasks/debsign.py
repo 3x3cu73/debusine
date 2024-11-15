@@ -50,7 +50,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self._signed_changes_path: Path | None = None
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 

@@ -11,6 +11,9 @@
 
 import asyncio
 import logging
+from typing import Any
+
+from django.core.management import CommandParser
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.tasks.models import WorkerType
@@ -22,7 +25,7 @@ class Command(DebusineBaseCommand):
 
     help = "Run a signing worker"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the signing_worker command."""
         parser.add_argument(
             "--log-file",
@@ -42,7 +45,7 @@ class Command(DebusineBaseCommand):
             choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """Run a signing worker."""
         log_file_name = options["log_file"]
 
