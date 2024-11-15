@@ -157,7 +157,7 @@ class Signon:
             log.info("%s: user matched to identity %s", user, identity)
         else:
             # Else try to create a new user
-            user = self._create_user_from_identity(identity)
+            user = self.create_user_from_identity(identity)
             if user is not None:
                 log.info("%s: auto created from identity %s", user, identity)
             else:
@@ -190,8 +190,13 @@ class Signon:
         except User.DoesNotExist:
             return None
 
-    def _create_user_from_identity(self, identity: Identity) -> User | None:
-        """Lookup or create a user from the data in an Identity."""
+    def create_user_from_identity(self, identity: Identity) -> User | None:
+        """
+        Lookup or create a user from the data in an Identity.
+
+        This is a default implementation. It can be customized by subclassing
+        Signon and using settings.SIGNON_CLASS
+        """
         User = auth.get_user_model()
         first_name, last_name = split_full_name(identity.claims["name"])
 
