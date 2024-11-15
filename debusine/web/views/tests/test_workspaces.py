@@ -89,10 +89,9 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
         self.assertNotContains(response, self.only_public_workspaces_message)
 
     def test_list_workspace_expiration(self):
@@ -104,13 +103,11 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
 
-        self.assertTextContentEqual(rows[0].td[2], "Never")
-        self.assertTextContentEqual(rows[1].td[2], "400")
+        self.assertTextContentEqual(rows[0].td[2], "400")
 
     def test_list_not_authenticated_only_public_workspaces(self):
         """Only public Workspaces are listed (request without a user)."""

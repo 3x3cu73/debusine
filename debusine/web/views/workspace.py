@@ -31,10 +31,9 @@ class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
 
     def get_queryset(self):
         """All workspaces for authenticated users or only public ones."""
-        queryset = super().get_queryset().filter(scope=context.scope)
-        if not self.request.user.is_authenticated:
-            queryset = queryset.filter(public=True)
-        return queryset
+        return (
+            super().get_queryset().in_current_scope().can_display(context.user)
+        )
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
