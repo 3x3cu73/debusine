@@ -38,6 +38,7 @@ from debusine.artifacts.models import (  # noqa: E402
     ArtifactCategory,
     CollectionCategory,
 )
+from debusine.db.context import context  # noqa: E402
 from debusine.db.models import (  # noqa: E402
     Artifact,
     Collection,
@@ -113,7 +114,7 @@ class Populate(Playground):
     @cached_property
     def suite_collection(self) -> Collection:
         """Return a debian:suite collection."""
-        return self.playground.create_collection(
+        return self.create_collection(
             workspace=self.workspace,
             name="play_bookworm",
             category=CollectionCategory.SUITE,
@@ -132,7 +133,7 @@ class Populate(Playground):
     @cached_property
     def archive_collection(self) -> Collection:
         """Return a debian:archive collection."""
-        return self.playground.create_collection(
+        return self.create_collection(
             name="play_debian",
             category="debian:archive",
             workspace=self.workspace,
@@ -185,6 +186,7 @@ class Populate(Playground):
         """Set password for test user."""
         self.user.set_password("playground")
         self.user.save()
+        self.create_group_role(self.workspace, Workspace.Roles.OWNER, self.user)
 
     def populate_work_requests(self) -> None:
         """Simulate some work requests."""
@@ -267,6 +269,7 @@ class Populate(Playground):
         new_wr_s390x.save()
 
 
+@context.disable_permission_checks()
 def main():
     """Run the populate program."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
