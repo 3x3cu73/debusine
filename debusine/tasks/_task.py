@@ -1031,6 +1031,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         with self.open_debug_log_file(log_filename, mode="ab") as cmd_log:
             msg = f"Executing: {shlex.join(cmd)}\n"
             cmd_log.write(msg.encode())
+            cmd_log.flush()
             self.executor_instance.run(
                 cmd,
                 run_as_root=run_as_root,
