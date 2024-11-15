@@ -13,6 +13,8 @@ Task to test Debian binary packages using piuparts.
 This task follows the specification laid out here:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-task
 """
+
+import os
 import tarfile
 from io import BytesIO
 from pathlib import Path
@@ -210,7 +212,11 @@ class Piuparts(
         """Build full piuparts command line."""
         cmdline = []
 
-        cmdline.append("/usr/sbin/piuparts")
+        path_env = os.environ["PATH"].split(":")
+        if "/usr/sbin" not in path_env:
+            path_env.insert(0, "/usr/sbin")
+
+        cmdline.extend(["env", f"PATH={':'.join(path_env)}", "piuparts"])
 
         # Use --keep-sources-list (not --distribution=dist-variant /
         # --mirror / --extra-repo): we feed pre-generated tarballs and
