@@ -2034,7 +2034,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             check=True,
         )
 
-        expected_log = "Executing: true\nCompleted.\n"
+        expected_log = "Executing: true\nExecution completed (exit code 0)\n"
 
         assert self.task._debug_log_files_directory
         log_file = (

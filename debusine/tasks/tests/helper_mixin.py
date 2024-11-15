@@ -284,6 +284,7 @@ class ExternalTaskHelperMixin(
         def mock_executor_executor_instance():
             self.task.executor = MagicMock(spec=ExecutorInterface)
             self.task.executor_instance = MagicMock(spec=UnshareInstance)
+            self.task.executor_instance.run.return_value.returncode = 0
 
         mocked.side_effect = mock_executor_executor_instance
         cast(TestCase, self).addCleanup(patcher.stop)
