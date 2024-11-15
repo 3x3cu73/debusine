@@ -10,6 +10,7 @@
 """Unit tests for the piuparts task support on the worker."""
 import datetime
 import lzma
+import os
 import tarfile
 from io import BytesIO
 from pathlib import Path
@@ -148,6 +149,24 @@ class PiupartsTaskTests(
                 base_tgz_id=44,
             ),
         )
+
+    def test_cmdline_without_usr_sbin(self) -> None:
+        """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
+            self.assertEqual(
+                self.task._cmdline()[:3],
+                ["env", "PATH=/usr/sbin:/usr/bin:/bin", "piuparts"],
+            )
+
+    def test_cmdline_with_usr_sbin(self) -> None:
+        """_cmdline doesn't add `/usr/sbin` to `PATH` if it's already there."""
+        with mock.patch.dict(
+            os.environ, {"PATH": "/usr/sbin:/sbin:/usr/bin:/bin"}
+        ):
+            self.assertEqual(
+                self.task._cmdline()[:3],
+                ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
+            )
 
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root() return True."""
@@ -429,19 +448,22 @@ class PiupartsTaskTests(
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
         self.assertEqual(self.task._deb_files, [file1, file2, file3])
-        self.assertEqual(
-            self.task._cmdline(),
-            [
-                "/usr/sbin/piuparts",
-                "--keep-sources-list",
-                "--allow-database",
-                "--warn-on-leftovers-after-purge",
-                f"--basetgz={self.task._base_tar}",
-                str(file1),
-                str(file2),
-                str(file3),
-            ],
-        )
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
+            self.assertEqual(
+                self.task._cmdline(),
+                [
+                    "env",
+                    "PATH=/usr/sbin:/usr/bin:/bin",
+                    "piuparts",
+                    "--keep-sources-list",
+                    "--allow-database",
+                    "--warn-on-leftovers-after-purge",
+                    f"--basetgz={self.task._base_tar}",
+                    str(file1),
+                    str(file2),
+                    str(file3),
+                ],
+            )
 
         self.task.upload_artifacts(download_directory, execution_success=True)
 
