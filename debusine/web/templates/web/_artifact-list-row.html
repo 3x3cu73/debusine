@@ -5,8 +5,7 @@
     {{ artifact|artifact_category_label|capfirst }}
 </td>
 <td>
-    <a class="text-decoration-none"
-       href="{% url "artifacts:detail" artifact_id=artifact.id %}">{{ artifact.get_label }}</a>
+    <a class="text-decoration-none" href="{{ artifact.get_absolute_url }}">{{ artifact.get_label }}</a>
 </td>
 <td>
     <div class="btn-group btn-group-sm"

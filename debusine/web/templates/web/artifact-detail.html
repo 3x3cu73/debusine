@@ -27,7 +27,7 @@
                 {% for fileinartifact in file_list %}
                     <tr>
                         <td>
-                            <a href="{% url "artifacts:detail-file" artifact_id=artifact.id file_in_artifact_id=fileinartifact.id path=fileinartifact.path %}">{{ fileinartifact.basename }}</a>
+                            <a href="{{ fileinartifact.get_absolute_url }}">{{ fileinartifact.basename }}</a>
                         </td>
                         <td title="{{ fileinartifact.file.size }}">{{ fileinartifact.file.size|filesizeformat }}</td>
                         <td>

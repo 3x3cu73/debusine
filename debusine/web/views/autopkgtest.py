@@ -9,11 +9,12 @@
 
 """View for Autopkgtest work request."""
 
+from functools import cached_property
 from typing import Any
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact
 from debusine.tasks import Autopkgtest
 from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
@@ -25,6 +26,13 @@ class AutopkgtestView(WorkRequestPlugin):
     template_name = "web/autopkgtest-detail.html"
     task_type = TaskTypes.WORKER
     task_name = "autopkgtest"
+
+    @cached_property
+    def task(self) -> Autopkgtest:
+        """Return the task to display."""
+        return Autopkgtest(
+            self.work_request.task_data, self.work_request.dynamic_task_data
+        )
 
     @staticmethod
     def _get_fail_on_scenarios(fail_on: dict[str, bool]) -> list[str]:
@@ -45,12 +53,32 @@ class AutopkgtestView(WorkRequestPlugin):
         else:
             return []
 
-    @classmethod
-    def _get_request_data(cls, work_request: WorkRequest) -> dict[str, Any]:
+    @property
+    def _source_artifact(self) -> dict[str, Any]:
+        task_data = self.task.data
+        source_artifact: dict[str, Any] = {
+            "lookup": task_data.input.source_artifact,
+            "id": None,
+            "artifact": None,
+            "files": [],
+        }
+
+        if (dynamic_data := self.task.dynamic_data) is not None:
+            pk = dynamic_data.input_source_artifact_id
+            source_artifact["id"] = pk
+            try:
+                source_artifact["artifact"] = artifact = Artifact.objects.get(
+                    id=pk
+                )
+            except Artifact.DoesNotExist:
+                pass
+            else:
+                source_artifact["files"] = self._list_files(artifact)
+        return source_artifact
+
+    def _get_request_data(self) -> dict[str, Any]:
         """Return data about the request."""
-        task = Autopkgtest(
-            work_request.task_data, work_request.dynamic_task_data
-        )
+        task = self.task
         task_data = task.data
         dynamic_data = task.dynamic_data
 
@@ -59,11 +87,7 @@ class AutopkgtestView(WorkRequestPlugin):
         # task after it loads data from the database and aren't saved
         # anywhere else.
         request_data: dict[str, Any] = {
-            "source_artifact": {
-                "lookup": task_data.input.source_artifact,
-                "id": None,
-                "files": [],
-            },
+            "source_artifact": self._source_artifact,
             "source_name": None,
             "source_version": None,
             "binary_artifacts": {
@@ -87,7 +111,7 @@ class AutopkgtestView(WorkRequestPlugin):
             ),
             "extra_environment": task_data.extra_environment,
             "needs_internet": task_data.needs_internet,
-            "fail_on_scenarios": cls._get_fail_on_scenarios(
+            "fail_on_scenarios": self._get_fail_on_scenarios(
                 task_data.fail_on.dict()
             ),
             "timeout": task_data.timeout,
@@ -115,19 +139,7 @@ class AutopkgtestView(WorkRequestPlugin):
                         "codename"
                     )
 
-            request_data["source_artifact"][
-                "id"
-            ] = dynamic_data.input_source_artifact_id
-            try:
-                source_artifact = Artifact.objects.get(
-                    id=dynamic_data.input_source_artifact_id
-                )
-            except Artifact.DoesNotExist:
-                pass
-            else:
-                request_data["source_artifact"]["files"] = cls._list_files(
-                    source_artifact
-                )
+            if source_artifact := request_data["source_artifact"]["artifact"]:
                 if source_artifact.category == ArtifactCategory.SOURCE_PACKAGE:
                     request_data.update(
                         {
@@ -149,7 +161,8 @@ class AutopkgtestView(WorkRequestPlugin):
                 request_data["binary_artifacts"]["artifacts"].append(
                     {
                         "id": binary_artifact_id,
-                        "files": cls._list_files(binary_artifact),
+                        "files": self._list_files(binary_artifact),
+                        "artifact": binary_artifact,
                     }
                 )
 
@@ -164,7 +177,7 @@ class AutopkgtestView(WorkRequestPlugin):
                 request_data["context_artifacts"]["artifacts"].append(
                     {
                         "id": context_artifact_id,
-                        "files": cls._list_files(context_artifact),
+                        "files": self._list_files(context_artifact),
                     }
                 )
 
@@ -190,10 +203,10 @@ class AutopkgtestView(WorkRequestPlugin):
             result_data.append((name, result["status"], result.get("details")))
         return result_data
 
-    def get_context_data(self, work_request: WorkRequest) -> dict[str, Any]:
+    def get_context_data(self) -> dict[str, Any]:
         """Return the context."""
         result_artifact = (
-            work_request.artifact_set.filter(
+            self.work_request.artifact_set.filter(
                 category=AutopkgtestArtifact._category
             )
             .order_by("id")
@@ -201,8 +214,8 @@ class AutopkgtestView(WorkRequestPlugin):
         )
 
         context_data: dict[str, Any] = {
-            "request_data": self._get_request_data(work_request),
-            "result": work_request.result,
+            "request_data": self._get_request_data(),
+            "result": self.work_request.result,
         }
         if result_artifact:
             context_data["result_artifact"] = result_artifact

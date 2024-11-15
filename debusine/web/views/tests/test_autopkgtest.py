@@ -139,9 +139,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         ).dict()
         work_request.save()
         result_artifact = self.create_autopkgtest_artifact(work_request)
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
 
         self.assertEqual(
             context_data,
@@ -154,10 +153,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                             {
                                 "files": ["hello-1.deb"],
                                 "id": binary_artifact_1.id,
+                                "artifact": binary_artifact_1,
                             },
                             {
                                 "files": ["hello-2.deb"],
                                 "id": binary_artifact_2.id,
+                                "artifact": binary_artifact_2,
                             },
                         ],
                     },
@@ -175,6 +176,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                         "files": ["hello.dsc"],
                         "id": source_artifact.id,
                         "lookup": source_artifact.id,
+                        "artifact": source_artifact,
                     },
                     "source_name": "hello",
                     "source_version": "1.0",
@@ -233,9 +235,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             ],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
 
         self.assertEqual(
             context_data["request_data"]["context_artifacts"],
@@ -276,9 +277,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertCountEqual(context_data.keys(), {"request_data", "result"})
 
     def test_context_data_no_dynamic_task_data(self) -> None:
@@ -295,9 +295,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact, source_artifact, []
         )
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
         self.assertEqual(
@@ -306,7 +305,12 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
-            {"lookup": source_artifact.id, "id": None, "files": []},
+            {
+                "lookup": source_artifact.id,
+                "id": None,
+                "files": [],
+                "artifact": None,
+            },
         )
 
     def test_context_data_missing_environment_artifact(self) -> None:
@@ -330,9 +334,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         ).dict()
         work_request.save()
         environment_artifact.delete()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
         self.assertEqual(
@@ -361,9 +364,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             input_binary_artifacts_ids=[],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["codename"])
         self.assertIsNone(context_data["request_data"]["vendor"])
         self.assertEqual(
@@ -393,14 +395,14 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         source_artifact_id = source_artifact.id
         source_artifact.files.clear()
         source_artifact.delete()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["source_artifact"],
             {
                 "lookup": source_artifact_id,
                 "id": source_artifact_id,
+                "artifact": None,
                 "files": [],
             },
         )
@@ -432,9 +434,8 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             input_binary_artifacts_ids=[],
         ).dict()
         work_request.save()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertIsNone(context_data["request_data"]["source_name"])
         self.assertIsNone(context_data["request_data"]["source_version"])
         self.assertEqual(
@@ -474,16 +475,23 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         binary_artifact_1_id = binary_artifact_1.id
         binary_artifact_1.files.clear()
         binary_artifact_1.delete()
-        autopkgtest_view = AutopkgtestView()
-
-        context_data = autopkgtest_view.get_context_data(work_request)
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
         self.assertEqual(
             context_data["request_data"]["binary_artifacts"],
             {
                 "lookup": work_request.task_data["input"]["binary_artifacts"],
                 "artifacts": [
-                    {"id": binary_artifact_1_id, "files": []},
-                    {"id": binary_artifact_2.id, "files": ["hello-2.deb"]},
+                    {
+                        "id": binary_artifact_1_id,
+                        "files": [],
+                        "artifact": None,
+                    },
+                    {
+                        "id": binary_artifact_2.id,
+                        "files": ["hello-2.deb"],
+                        "artifact": binary_artifact_2,
+                    },
                 ],
             },
         )
@@ -496,14 +504,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         artifact_id: int,
     ):
         """Assert contains information of an artifact: link and files."""
-        files = (
-            Artifact.objects.get(id=artifact_id)
-            .fileinartifact_set.order_by("path")
-            .values_list("path", flat=True)
+        artifact = Artifact.objects.get(id=artifact_id)
+        files = artifact.fileinartifact_set.order_by("path").values_list(
+            "path", flat=True
         )
-        artifact_path = reverse(
-            "artifacts:detail", kwargs={"artifact_id": artifact_id}
-        )
+        artifact_path = artifact.get_absolute_url()
         artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
         files_li = "".join([f"<li>{file}</li>" for file in files])
         self.assertContains(
@@ -526,14 +531,11 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             f"<li>{description} ({artifact_lookup.export()})<ul>"
         )
         for artifact_id in artifact_ids:
-            files = (
-                Artifact.objects.get(id=artifact_id)
-                .fileinartifact_set.order_by("path")
-                .values_list("path", flat=True)
+            artifact = Artifact.objects.get(id=artifact_id)
+            files = artifact.fileinartifact_set.order_by("path").values_list(
+                "path", flat=True
             )
-            artifact_path = reverse(
-                "artifacts:detail", kwargs={"artifact_id": artifact_id}
-            )
+            artifact_path = artifact.get_absolute_url()
             artifact_link = f'<a href="{artifact_path}">#{artifact_id}</a>'
             files_li = "".join([f"<li>{file}</li>" for file in files])
             expected_response += f"<li>{artifact_link}<ul>{files_li}</ul></li>"

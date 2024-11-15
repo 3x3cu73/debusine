@@ -10,13 +10,14 @@
 """View for Lintian work request."""
 import json
 import uuid
+from functools import cached_property
 from typing import Any
 
 from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel
-from debusine.db.models import Artifact, FileInArtifact, WorkRequest
+from debusine.db.models import Artifact, FileInArtifact
 from debusine.tasks import Lintian
 from debusine.tasks.models import TaskTypes
 from debusine.web.views.work_request import WorkRequestPlugin
@@ -45,6 +46,13 @@ class LintianView(WorkRequestPlugin):
     template_name = "web/lintian-detail.html"
     task_type = TaskTypes.WORKER
     task_name = "lintian"
+
+    @cached_property
+    def task(self) -> Lintian:
+        """Return the task to display."""
+        return Lintian(
+            self.work_request.task_data, self.work_request.dynamic_task_data
+        )
 
     @classmethod
     def _artifacts_to_tags(
@@ -232,6 +240,7 @@ class LintianView(WorkRequestPlugin):
                         {
                             "id": source_artifact.id,
                             "files": cls._list_files(source_artifact),
+                            "artifact": source_artifact,
                         }
                     )
 
@@ -247,15 +256,16 @@ class LintianView(WorkRequestPlugin):
                     {
                         "id": binary_artifact_id,
                         "files": cls._list_files(binary_artifact),
+                        "artifact": binary_artifact,
                     }
                 )
 
         return request_data
 
-    def get_context_data(self, work_request: WorkRequest):
+    def get_context_data(self) -> dict[str, Any]:
         """Return the context."""
-        task = Lintian(work_request.task_data, work_request.dynamic_task_data)
-        artifacts = work_request.artifact_set.filter(
+        task = self.task
+        artifacts = self.work_request.artifact_set.filter(
             category=LintianArtifact._category
         ).order_by("id")
 
@@ -263,7 +273,7 @@ class LintianView(WorkRequestPlugin):
 
         return {
             "request_data": self._get_request_data(task),
-            "result": work_request.result,
+            "result": self.work_request.result,
             "lintian_txt_path": lintian_txt_path,
             "fail_on_severity": task.data.fail_on_severity,
             "tags": self._artifacts_to_tags(artifacts),

@@ -134,9 +134,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail", kwargs={"artifact_id": self.artifact.pk}
-            ),
+            self.artifact.get_absolute_url(),
             **headers,
         )
 
@@ -202,15 +200,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         for tr, file in zip(table.tbody.tr, files):
             with self.subTest(file.path):
                 self.assertEqual(
-                    tr.td[0].a.get("href"),
-                    reverse(
-                        "artifacts:detail-file",
-                        kwargs={
-                            "artifact_id": artifact.id,
-                            "file_in_artifact_id": file.id,
-                            "path": file.path,
-                        },
-                    ),
+                    tr.td[0].a.get("href"), file.get_absolute_url()
                 )
                 self.assertTextContentEqual(
                     tr.td[0].a, os.path.basename(file.path)
@@ -459,14 +449,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail-file",
-                kwargs={
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
+            self.file.get_absolute_url(),
             **headers,
         )
 
@@ -592,14 +575,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail-file-raw",
-                kwargs={
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
+            self.file.get_absolute_url_raw(),
             **headers,
         )
 
@@ -1015,13 +991,7 @@ class CreateArtifactViewTests(TestCase):
 
         artifact = Artifact.objects.latest("id")
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "artifacts:detail",
-                kwargs={"artifact_id": artifact.id},
-            ),
-        )
+        self.assertRedirects(response, artifact.get_absolute_url())
 
         # Verify artifact
         self.assertEqual(artifact.created_by, self.user)

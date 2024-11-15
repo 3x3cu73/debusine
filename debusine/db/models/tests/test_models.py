@@ -606,6 +606,24 @@ class FileInArtifactTests(TestCase):
             f"File: {file_in_artifact.file.id}",
         )
 
+    def test_get_absolute_url(self) -> None:
+        """Test FileInArtifact.get_absolute_url."""
+        file_in_artifact = self.create_file_in_artifact()
+        self.assertEqual(
+            file_in_artifact.get_absolute_url(),
+            f"/debusine/artifact/{file_in_artifact.artifact.id}/file/"
+            f"{file_in_artifact.id}//usr/bin/test",
+        )
+
+    def test_get_absolute_url_raw(self) -> None:
+        """Test FileInArtifact.get_absolute_url_raw."""
+        file_in_artifact = self.create_file_in_artifact()
+        self.assertEqual(
+            file_in_artifact.get_absolute_url_raw(),
+            f"/debusine/artifact/{file_in_artifact.artifact.id}/raw/"
+            f"{file_in_artifact.id}//usr/bin/test",
+        )
+
 
 class FileUploadTests(TestCase):
     """Tests for FileUpload class."""
@@ -711,7 +729,7 @@ class FileUploadTests(TestCase):
         self.assertEqual(self.file_upload.__str__(), f"{self.file_upload.id}")
 
 
-class ArtifactRelationTests(FileInArtifactTests, TestCase):
+class ArtifactRelationTests(TestCase):
     """Implement ArtifactRelation tests."""
 
     def setUp(self) -> None:

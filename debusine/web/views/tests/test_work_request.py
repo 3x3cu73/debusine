@@ -136,10 +136,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(len(tbody.tr), 2)
         tr = tbody.tr[1]
         self.assertTextContentEqual(tr.td[0], "Artifact")
-        self.assertEqual(
-            tr.td[1].a.get("href"),
-            reverse("artifacts:detail", kwargs={"artifact_id": artifact.id}),
-        )
+        self.assertEqual(tr.td[1].a.get("href"), artifact.get_absolute_url())
         self.assertTextContentEqual(tr.td[1].a, "debusine:test")
 
         # Not in a workflow
@@ -307,7 +304,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         # The LintianView().get_context_data() is in the response
         self.assertDictContainsAll(
             response.context_data,
-            LintianView().get_context_data(self.work_request),
+            LintianView(self.work_request).get_context_data(),
         )
 
     def create_lintian_source_artifact(self) -> Artifact:
@@ -354,7 +351,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             # work request plugin data
             self.assertDictContainsAll(
                 response.context_data,
-                LintianView().get_context_data(self.work_request),
+                LintianView(self.work_request).get_context_data(),
             )
 
         specialized_view_path = path
