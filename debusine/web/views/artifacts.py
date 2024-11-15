@@ -23,7 +23,6 @@ from django.http.response import HttpResponse, HttpResponseBase
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.utils.http import http_date
-from django.views.generic import View
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
@@ -69,11 +68,8 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
         """Set the current workspace."""
         super().setup(request, *args, **kwargs)
         self.artifact = self.get_artifact()
-        # TODO: permission
-        # if not self.artifact.can_display(request.user):
-        #     raise PermissionDenied(
-        #         f"User cannot create artifacts on {context.workspace}"
-        #     )
+        if not self.artifact.can_display(request.user):
+            raise PermissionDenied("Artifact cannot be displayed")
 
     def get_sidebar_items(self) -> list[SidebarItem]:
         """Return a list of sidebar items."""
@@ -231,27 +227,28 @@ class ArtifactDetailFileView(
 
 
 class ArtifactDetailFileViewRaw(
-    WorkspaceView,
-    BaseUIView,
     PathMixin,
     FileDownloadMixin,
-    View,
+    ArtifactView,
 ):
     """Download a file from an artifact, displayed inline."""
 
-    def get(
-        self, request: HttpRequest, **kwargs: Any  # noqa: U100
-    ) -> HttpResponseBase:
-        """Download file with disposition inline."""
-        file_in_artifact = get_object_or_404(
+    def get_artifact(self) -> Artifact:
+        """Return the current artifact."""
+        self.file_in_artifact = get_object_or_404(
             FileInArtifact.objects.select_related("artifact__workspace"),
             artifact_id=self.kwargs["artifact_id"],
             id=self.kwargs["file_in_artifact_id"],
             path=self.path.rstrip("/"),
         )
+        return self.file_in_artifact.artifact
 
-        ui_info = FileUI.from_file_in_artifact(file_in_artifact)
-        return self.stream_file(file_in_artifact, ui_info, download=False)
+    def get(
+        self, request: HttpRequest, **kwargs: Any  # noqa: U100
+    ) -> HttpResponseBase:
+        """Download file with disposition inline."""
+        ui_info = FileUI.from_file_in_artifact(self.file_in_artifact)
+        return self.stream_file(self.file_in_artifact, ui_info, download=False)
 
 
 class DownloadFormat(StrEnum):
@@ -295,6 +292,8 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
         self.set_current_workspace(self.artifact.workspace)
+        if not self.artifact.can_display(request.user):
+            raise PermissionDenied("Artifact cannot be displayed")
         if not self.path:
             # Download the whole artifact
             return self._get_artifact()
