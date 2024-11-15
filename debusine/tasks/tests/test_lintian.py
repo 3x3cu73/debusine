@@ -732,11 +732,19 @@ class LintianTests(
 
         cast(MagicMock, self.task.executor_instance).assert_has_calls(
             [
-                call.run(["apt-get", "update"], run_as_root=True, check=True),
+                call.run(
+                    ["apt-get", "update"],
+                    run_as_root=True,
+                    check=True,
+                    stdout=mock.ANY,
+                    stderr=mock.ANY,
+                ),
                 call.run(
                     ["apt-get", "--yes", "install", "lintian"],
                     run_as_root=True,
                     check=True,
+                    stdout=mock.ANY,
+                    stderr=mock.ANY,
                 ),
             ]
         )

@@ -119,13 +119,17 @@ class Piuparts(
             raise AssertionError("self.executor_instance cannot be None")
 
         # Prepare executor_instance to run piuparts
-        self.executor_instance.run(
-            ["apt-get", "update"], run_as_root=True, check=True
+        self.run_executor_command(
+            ["apt-get", "update"],
+            log_filename="install.log",
+            run_as_root=True,
+            check=True,
         )
 
         # mmdebstrap to use mmtarfilter
-        self.executor_instance.run(
+        self.run_executor_command(
             ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
+            log_filename="install.log",
             run_as_root=True,
             check=True,
         )
