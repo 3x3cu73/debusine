@@ -205,6 +205,13 @@ class WorkRequestExternalDebsignRequestSerializer(
                     f"{ArtifactCategory.UPLOAD}; got {value.category}"
                 )
             )
+        if value.created_by_work_request is not None:
+            raise ValidationError(
+                detail=(
+                    "Signed artifact must not have been created by a work "
+                    "request"
+                )
+            )
         return value
 
 

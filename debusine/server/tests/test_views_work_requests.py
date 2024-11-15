@@ -1499,6 +1499,22 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             ),
         )
 
+    def test_post_signed_artifact_already_created_by_work_request(self) -> None:
+        """The signed artifact must not have been created by a work request."""
+        signed = self.create_signed_artifact()
+        signed.created_by_work_request = self.playground.create_work_request()
+        signed.save()
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=(
+                "Signed artifact must not have been created by a work request"
+            ),
+        )
+
     def test_post_signed_artifact_new_files(self) -> None:
         """The signed artifact may not add new files."""
         signed = self.create_signed_artifact(
@@ -1582,3 +1598,5 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             self.work_request.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+        signed.refresh_from_db()
+        self.assertEqual(signed.created_by_work_request, self.work_request)
