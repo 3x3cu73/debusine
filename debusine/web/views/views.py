@@ -17,7 +17,7 @@ from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
 from debusine.db.context import context
-from debusine.db.models import Scope, Token, WorkRequest, Workspace
+from debusine.db.models import Scope, Token, WorkRequest
 from debusine.server.signon.views import SignonLogoutMixin
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
@@ -45,15 +45,6 @@ class HomepageView(TemplateView):
                 .exclude(task_type=TaskTypes.INTERNAL)
                 .order_by("-created_at")[0:5]
             )
-
-            # Access to public and not public workspaces
-            ctx["workspace_list"] = Workspace.objects.order_by("name")
-        else:
-            # Only public workspaces listed for non-authenticated users
-            ctx["workspace_list"] = Workspace.objects.filter(
-                public=True
-            ).order_by("name")
-            ctx["work_request_list"] = None
 
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
 
