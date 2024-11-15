@@ -350,6 +350,10 @@ class LookupMultiple(BaseTaskDataModel):
         """Iterate over individual lookups."""
         return iter(self.__root__)
 
+    def __bool__(self) -> bool:
+        """Return True if and only if this lookup is non-empty."""
+        return bool(self.__root__)
+
     def export(self) -> dict[str, Any] | list[int | str | dict[str, Any]]:
         """
         Export the usual input representation of this lookup.
@@ -361,7 +365,7 @@ class LookupMultiple(BaseTaskDataModel):
         else:
             return [
                 lookup.export() if isinstance(lookup, LookupDict) else lookup
-                for lookup in self.__root__
+                for lookup in self
             ]
 
 
@@ -585,9 +589,8 @@ class LintianInput(BaseTaskDataModel):
     @classmethod
     def check_one_of_source_or_binary(cls, values):
         """Ensure a source or binary artifact is present."""
-        if values.get("source_artifact") is None and (
-            not isinstance(values.get("binary_artifacts"), LookupMultiple)
-            or not values.get("binary_artifacts").__root__
+        if values.get("source_artifact") is None and not values.get(
+            "binary_artifacts"
         ):
             raise ValueError(
                 'One of source_artifact or binary_artifacts must be set'
