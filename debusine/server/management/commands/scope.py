@@ -88,6 +88,15 @@ class Command(DebusineBaseCommand):
                     scope=scope, name=with_owners_group
                 )
                 scope.assign_role(ScopeRole.Roles.OWNER, admin_group)
+            try:
+                scope.full_clean()
+            except ValidationError as exc:
+                self.stderr.write("New scope would be invalid:")
+                for field, errors in exc.message_dict.items():
+                    for error in errors:
+                        self.stderr.write(f"* {field}: {error}")
+                raise SystemExit(3)
+            scope.save()
 
         raise SystemExit(0)
 

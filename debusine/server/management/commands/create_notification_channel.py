@@ -51,10 +51,16 @@ class Command(DebusineBaseCommand):
         data = self.parse_yaml_data(options["data"].read())
 
         try:
-            NotificationChannel.objects.create(
+            channel = NotificationChannel.objects.create(
                 name=name, method=method, data=data
             )
+            channel.full_clean()
+            channel.save()
         except ValidationError as exc:
-            raise CommandError(f"Error creating: {exc}", returncode=3)
+            raise CommandError(
+                "Error creating notification channel: "
+                + "\n".join(exc.messages),
+                returncode=3,
+            )
 
         raise SystemExit(0)

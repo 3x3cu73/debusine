@@ -161,16 +161,28 @@ class CreateCollectionCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_collection_reserved_name(self) -> None:
-        """`create_collection` returns error: name is reserved."""
+    def test_create_collection_invalid_name(self) -> None:
+        """`create_collection` returns error: name is not valid."""
         with self.assertRaisesRegex(
             CommandError,
             r"^Error creating collection: "
-            r"Constraint “db_collection_name_not_reserved” is violated\.$",
+            r"'_test' is not a valid collection name",
         ):
             call_command(
                 "create_collection",
                 "_test",
+                CollectionCategory.TEST,
+                stdin=io.StringIO(),
+            )
+
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Error creating collection: "
+            r"'a/b' is not a valid collection name",
+        ):
+            call_command(
+                "create_collection",
+                "a/b",
                 CollectionCategory.TEST,
                 stdin=io.StringIO(),
             )

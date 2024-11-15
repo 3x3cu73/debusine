@@ -9,6 +9,7 @@
 
 """Data models for db collections."""
 
+import re
 from datetime import datetime
 from functools import cached_property
 from typing import Any, ClassVar, Optional, TYPE_CHECKING, TypeAlias
@@ -17,6 +18,7 @@ import jsonpath_rw
 from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeOperators
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
@@ -39,6 +41,23 @@ if TYPE_CHECKING:
     from debusine.server.collections import CollectionManagerInterface
 else:
     TypedModelMeta = object
+
+
+#: Regexp matching the structure of collection names
+collection_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_collection_name(value: str) -> bool:
+    """Check if value is a valid scope name."""
+    return bool(collection_name_regex.match(value))
+
+
+def validate_collection_name(value: str) -> None:
+    """Validate collection names."""
+    if not is_valid_collection_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid collection name", params={"value": value}
+        )
 
 
 class _CollectionRetainsArtifacts(models.TextChoices):
@@ -76,7 +95,9 @@ class Collection(models.Model):
 
     RetainsArtifacts: TypeAlias = _CollectionRetainsArtifacts
 
-    name = models.CharField(max_length=255)
+    name = models.CharField(
+        max_length=255, validators=[validate_collection_name]
+    )
     category = models.CharField(max_length=255)
     full_history_retention_period = models.DurationField(null=True, blank=True)
     metadata_only_retention_period = models.DurationField(null=True, blank=True)

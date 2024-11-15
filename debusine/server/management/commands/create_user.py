@@ -13,8 +13,9 @@ import secrets
 import string
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
@@ -38,17 +39,25 @@ class Command(DebusineBaseCommand):
     def handle(self, *args, **options):
         """Create the user."""
         password = self._generate_password()
-        try:
-            get_user_model().objects.create_user(
-                username=options["username"],
-                email=options["email"],
-                password=password,
-            )
-        except IntegrityError:
-            raise CommandError(
-                "A user with this username or email already exists",
-                returncode=3,
-            )
+        with transaction.atomic():
+            try:
+                user = get_user_model().objects.create_user(
+                    username=options["username"],
+                    email=options["email"],
+                    password=password,
+                )
+                user.full_clean()
+            except ValidationError as exc:
+                raise CommandError(
+                    "Error creating user: " + "\n".join(exc.messages),
+                    returncode=3,
+                )
+            except IntegrityError:
+                raise CommandError(
+                    "A user with this username or email already exists",
+                    returncode=3,
+                )
+            user.save()
 
         self.stdout.write(password)
         raise SystemExit(0)

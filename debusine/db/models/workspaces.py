@@ -62,7 +62,7 @@ workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
 
 
 def is_valid_workspace_name(value: str) -> bool:
-    """Check if value is a valid scope name."""
+    """Check if value is a valid workspace name."""
     if value in RESERVED_WORKSPACE_NAMES:
         return False
     return bool(workspace_name_regex.match(value))

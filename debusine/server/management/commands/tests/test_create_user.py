@@ -48,6 +48,17 @@ class CreateUserCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
+    def test_create_user_invalid_username(self):
+        """create_user raises CommandError."""
+        username = "a/b"
+        email = "bob@example.com"
+
+        expected_error = "Enter a valid username. This value may contain"
+        with self.assertRaisesRegex(CommandError, expected_error) as exc:
+            call_command("create_user", username, email)
+
+        self.assertEqual(exc.exception.returncode, 3)
+
     def test_create_user_duplicated_email(self):
         """create_user raise CommandError."""
         email = "email@example.com"

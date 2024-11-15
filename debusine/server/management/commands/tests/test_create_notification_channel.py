@@ -95,10 +95,25 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
         """create_notification_channel return error: data is invalid."""
         # it is invalid because does not have the required fields
         data_file = self.create_temporary_file(contents=b"")
-        with self.assertRaisesRegex(CommandError, "^Error creating:") as exc:
+        with self.assertRaisesRegex(CommandError, "^Error creating") as exc:
             call_command(
                 "create_notification_channel",
                 "test",
+                "email",
+                "--data",
+                str(data_file),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_notification_invalid_name(self):
+        """create_notification_channel return error: name is invalid."""
+        # it is invalid because does not have the required fields
+        data_file = self.create_temporary_file(contents=b"{}")
+        with self.assertRaisesRegex(CommandError, "^Error creating") as exc:
+            call_command(
+                "create_notification_channel",
+                "a: b",
                 "email",
                 "--data",
                 str(data_file),
@@ -122,7 +137,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
             str(data_file),
         )
 
-        with self.assertRaisesRegex(CommandError, "^Error creating: ") as exc:
+        with self.assertRaisesRegex(CommandError, "^Error creating") as exc:
             call_command(
                 "create_notification_channel",
                 name,
