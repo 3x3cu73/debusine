@@ -16,13 +16,19 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
+from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.server.workflows import DebianPipelineWorkflow
 from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
 )
-from debusine.tasks.models import BackendType, LookupMultiple, TaskTypes
+from debusine.tasks.models import (
+    BackendType,
+    CollectionItemMatcherKind,
+    LookupMultiple,
+    TaskTypes,
+)
 from debusine.test.django import TestCase
 
 
@@ -183,6 +189,71 @@ class DebianPipelineWorkflowTests(TestCase):
             # Children are sub-workflows, so go straight to RUNNING.
             self.assertEqual(child.status, WorkRequest.Statuses.RUNNING)
 
+    def test_populate_qa_with_sbuild_subset(self):
+        """`sbuild` may only create a subset of the requested architectures."""
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        self.assertEqual(
+            source_artifact.data["dsc_fields"]["Architecture"], "any"
+        )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["all", "amd64"],
+                "source_artifact": f"{source_artifact.id}@artifacts",
+                "enable_lintian": True,
+            }
+        )
+
+        sbuild = workflow.children.get(
+            task_name="sbuild", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.maxDiff = None
+        self.assertEqual(
+            sbuild.task_data,
+            {
+                "architectures": ["all", "amd64"],
+                "backend": BackendType.AUTO,
+                "environment_variant": None,
+                "input": {"source_artifact": f"{source_artifact.id}@artifacts"},
+                "target_distribution": "debian:bookworm",
+                "signing_template_names": {},
+            },
+        )
+        self.assertEqual(
+            sbuild.workflow_data_json,
+            {"display_name": "sbuild", "step": "sbuild"},
+        )
+
+        self.assertTrue(sbuild.children.exists())
+        self.assert_qa(
+            workflow,
+            {
+                "arch_all_host_architecture": "amd64",
+                "architectures": ["all", "amd64"],
+                "autopkgtest_backend": BackendType.AUTO,
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
+                "codename": "bookworm",
+                "enable_autopkgtest": False,
+                "enable_lintian": True,
+                "enable_piuparts": False,
+                "lintian_backend": BackendType.AUTO,
+                "lintian_fail_on_severity": "none",
+                "piuparts_backend": BackendType.AUTO,
+                "source_artifact": f"{source_artifact.id}@artifacts",
+                "vendor": "debian",
+            },
+        )
+
     def test_populate_qa_lintian(self):
         """Test populate create qa: lintian enabled."""
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -200,7 +271,16 @@ class DebianPipelineWorkflowTests(TestCase):
                 "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
-                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
@@ -231,7 +311,16 @@ class DebianPipelineWorkflowTests(TestCase):
                 "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
-                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "enable_autopkgtest": True,
                 "enable_lintian": False,
@@ -262,7 +351,16 @@ class DebianPipelineWorkflowTests(TestCase):
                 "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "autopkgtest_backend": BackendType.AUTO,
-                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "binary_artifacts": [
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
+                ],
                 "codename": "bookworm",
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
@@ -362,6 +460,16 @@ class DebianPipelineWorkflowTests(TestCase):
                 }
             )
 
+        expected_binary_artifacts = [
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                "name_matcher": {
+                    "kind": CollectionItemMatcherKind.STARTSWITH,
+                    "value": "build-",
+                },
+            }
+        ]
         make_signed_source = workflow.children.get(
             task_name="make_signed_source", task_type=TaskTypes.WORKFLOW
         )
@@ -369,9 +477,7 @@ class DebianPipelineWorkflowTests(TestCase):
             make_signed_source.task_data,
             {
                 "architectures": ["amd64"],
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                ],
+                "binary_artifacts": expected_binary_artifacts,
                 "codename": "bookworm",
                 "key": 80,
                 "purpose": "openpgp",
@@ -411,9 +517,7 @@ class DebianPipelineWorkflowTests(TestCase):
             [
                 call(
                     make_signed_source,
-                    LookupMultiple.parse_obj(
-                        ["internal@collections/name:build-amd64"]
-                    ),
+                    LookupMultiple.parse_obj(expected_binary_artifacts),
                 ),
                 call(
                     make_signed_source,
@@ -462,8 +566,14 @@ class DebianPipelineWorkflowTests(TestCase):
             package_upload.task_data,
             {
                 "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
                 ],
                 "codename": "trixie",
                 "key": None,

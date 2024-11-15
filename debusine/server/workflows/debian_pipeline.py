@@ -10,18 +10,17 @@
 """debian_pipeline workflow."""
 from django.contrib.auth.models import AnonymousUser
 
-from debusine.client.models import LookupChildType
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.server.workflows.base import orchestrate_workflow
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic  # type: ignore
 
 from debusine.artifacts.models import CollectionCategory, KeyPurpose
+from debusine.client.models import LookupChildType
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import Workflow, WorkflowValidationError
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
@@ -97,10 +96,11 @@ class DebianPipelineWorkflow(
 
         # sbuild workflow promises the build-{arch} artifacts
         binary_artifacts = LookupMultiple.parse_obj(
-            [
-                f"internal@collections/name:build-{arch}"
-                for arch in effective_architectures
-            ]
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                "name__startswith": "build-",
+            }
         )
 
         if (
