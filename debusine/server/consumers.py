@@ -37,7 +37,7 @@ class RequestAdaptor:
 
     def __init__(self, scope: dict[str, Any]):
         """Initialize RequestAdaptor."""
-        self.token = scope["token"]
+        self.auth = scope["token"]
 
 
 class ConsumerMixin:

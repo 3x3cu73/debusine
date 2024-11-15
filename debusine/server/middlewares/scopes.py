@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import django.http
 from django.conf import settings
+from django.utils import timezone
 
 from debusine.server.scopes import get_scope_urlconf
 
@@ -95,11 +96,35 @@ class AuthorizationMiddleware:
         """Middleware API entry point."""
         self.get_response = get_response
 
+    def _validate_and_cache_token(
+        self, request: django.http.HttpRequest
+    ) -> None:
+        """Validate and cache the token in the request."""
+        from debusine.db.models import Token
+
+        setattr(request, "_debusine_token", None)
+
+        if (token_key := request.headers.get("token")) is None:
+            return
+
+        if (token := Token.objects.get_token_or_none(token_key)) is None:
+            return
+
+        token.last_seen_at = timezone.now()
+        token.save()
+
+        if not token.enabled:
+            return
+
+        setattr(request, "_debusine_token", token)
+
     def __call__(
         self, request: django.http.HttpRequest
     ) -> django.http.HttpResponse:
         """Middleware entry point."""
         from debusine.db.context import ContextConsistencyError, context
+
+        self._validate_and_cache_token(request)
 
         # request.user may be a lazy object, e.g. as set up by
         # AuthenticationMiddleware.  In that case we must force it to be
@@ -107,8 +132,35 @@ class AuthorizationMiddleware:
         # evaluate it when restoring context and will raise a
         # SynchronousOnlyOperation exception.
         request.user.username
+
+        if (token := getattr(request, "_debusine_token", None)) is not None:
+            # If it's a worker token, we set it in context
+            if hasattr(token, "worker"):
+                context.set_worker_token(token)
+
+            # If it's a user token, we may set it in context
+            if user := token.user:
+                if request.user.is_authenticated:
+                    return django.http.HttpResponseForbidden(
+                        "cannot use both Django and user token authentication"
+                    )
+
+                # We set the user in context but NOT in request.user: that is
+                # the job for rest_framework. Setting it in request.user here
+                # will trigger rest_framework's CSRF protection. See #586 for
+                # details
+                try:
+                    context.set_user(user)
+                except ContextConsistencyError as e:
+                    return django.http.HttpResponseForbidden(str(e))
+
+                # Quit processing, as we just checked request.user
+                return self.get_response(request)
+
+        # We do not have users from tokens to deal with
         try:
             context.set_user(request.user)
         except ContextConsistencyError as e:
             return django.http.HttpResponseForbidden(str(e))
+
         return self.get_response(request)

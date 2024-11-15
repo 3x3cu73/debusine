@@ -16,6 +16,7 @@ from debusine.server.views.artifacts import (
     ArtifactView,
     UploadFileView,
 )
+from debusine.server.views.base import Whoami
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
@@ -36,6 +37,11 @@ app_name = 'server'
 
 
 urlpatterns = [
+    path(
+        '1.0/whoami/',
+        Whoami.as_view(),
+        name='whoami',
+    ),
     path(
         '1.0/work-request/get-next-for-worker/',
         GetNextWorkRequestView.as_view(),

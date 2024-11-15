@@ -9,119 +9,15 @@
 
 """Tests for the TokenLastSeenAtMiddleware."""
 from typing import Any
-from unittest.mock import Mock
 
 from channels.db import database_sync_to_async
-from django.http import HttpResponse
-from django.test import RequestFactory
 from django.utils import timezone
-from rest_framework import status
 
 from debusine.db.context import context
 from debusine.server.middlewares.token_last_seen_at import (
-    TokenLastSeenAtMiddleware,
     TokenLastSeenAtMiddlewareChannels,
 )
-from debusine.test.django import TestCase, TransactionTestCase
-
-
-class TokenLastSeenAtMiddlewareTests(TestCase):
-    """Test TokenLastSeenAtMiddleware."""
-
-    def setUp(self):
-        """Set up objects for the tests."""
-        super().setUp()
-        self.token = self.playground.create_worker_token()
-        self.request_factory = RequestFactory()
-
-    def test_update_last_seen_at(self):
-        """Request with a token updates last_seen_at."""
-        self.assertIsNone(self.token.last_seen_at)
-        before = timezone.now()
-
-        response = self.client.get("/", headers={"token": self.token.key})
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        # token.last_seen_at was updated
-        self.token.refresh_from_db()
-        self.assertGreaterEqual(self.token.last_seen_at, before)
-        self.assertLessEqual(self.token.last_seen_at, timezone.now())
-
-    def test_store_token(self):
-        """Token is stored in the request."""
-        token = self.playground.create_user_token()
-        request = self.request_factory.get("/", HTTP_TOKEN=token.key)
-
-        # Use the middleware
-        middleware = TokenLastSeenAtMiddleware(
-            get_response=Mock(return_value=HttpResponse())
-        )
-        with self.assertNumQueries(2):
-            # two queries: find the token and update it
-            middleware(request)
-
-        # Verify that the token is stored
-        self.assertEqual(request.token, token)
-        # Token is not a worker token
-        self.assertIsNone(context.worker_token)
-
-    def test_store_worker_token(self):
-        """Token is stored in the request."""
-        request = self.request_factory.get("/", HTTP_TOKEN=self.token.key)
-
-        # Use the middleware
-        middleware = TokenLastSeenAtMiddleware(
-            get_response=Mock(return_value=HttpResponse())
-        )
-        with self.assertNumQueries(2):
-            # two queries: find the token and update it
-            middleware(request)
-
-        # Verify that the token is stored
-        self.assertEqual(request.token, self.token)
-        # Token is a worker token, so it gets stored in context
-        self.assertEqual(context.worker_token, self.token)
-
-    def test_request_token_without_token_key(self):
-        """Request without a token works as expected."""
-        request = self.request_factory.get("/")
-
-        # Use the middleware
-        middleware = TokenLastSeenAtMiddleware(
-            get_response=Mock(return_value=HttpResponse())
-        )
-        middleware(request)
-
-        self.assertIsNone(request.token)
-        self.assertIsNone(context.worker_token)
-
-    def test_request_token_key_does_not_exist(self):
-        """Request where the Token key in the header does not exist."""
-        request = self.request_factory.get("/", HTTP_TOKEN="not-exist")
-
-        middleware = TokenLastSeenAtMiddleware(
-            get_response=Mock(return_value=HttpResponse())
-        )
-        middleware(request)
-
-        # Verity that the token is None: request with a token_key not matching
-        # any token sets a token=None in the request
-        self.assertIsNone(request.token)
-        self.assertIsNone(context.worker_token)
-
-    def test_request_token_disabled(self):
-        """Request with a disabled Token."""
-        self.token.disable()
-        request = self.request_factory.get("/", HTTP_TOKEN=self.token.key)
-
-        # Use the middleware
-        middleware = TokenLastSeenAtMiddleware(
-            get_response=Mock(return_value=HttpResponse())
-        )
-        middleware(request)
-
-        self.assertEqual(request.token, self.token)
-        self.assertIsNone(context.worker_token)
+from debusine.test.django import TransactionTestCase
 
 
 class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):

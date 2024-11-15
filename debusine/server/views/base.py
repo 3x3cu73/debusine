@@ -23,7 +23,11 @@ from rest_framework.generics import (
     UpdateAPIView,
 )
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from debusine.db.context import context
 from debusine.db.models import Token
 
 if TYPE_CHECKING:
@@ -112,7 +116,7 @@ class IsTokenAuthenticated(BasePermission):
 
     def has_permission(self, request, view):  # noqa: U100
         """Return True if the request is authenticated with a Token."""
-        return self._enabled_token(request.token)
+        return self._enabled_token(request.auth)
 
 
 class IsTokenUserAuthenticated(IsTokenAuthenticated):
@@ -121,8 +125,7 @@ class IsTokenUserAuthenticated(IsTokenAuthenticated):
     def has_permission(self, request, view):  # noqa: U100
         """Return True if valid token has a User assigned."""
         return (
-            self._enabled_token(request.token)
-            and request.token.user is not None
+            self._enabled_token(request.auth) and request.auth.user is not None
         )
 
 
@@ -136,7 +139,7 @@ class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
 
     def has_permission(self, request, view):
         """Return True if the user has the right permissions."""
-        token = request.token
+        token = request.auth
         if not token or not token.user:
             return False
 
@@ -173,8 +176,8 @@ class IsWorkerAuthenticated(IsTokenAuthenticated):
             # No token authenticated: no Worker Authenticated
             return False
 
-        if not hasattr(request.token, "worker"):
-            # request.token is None; or it's a Token without a "worker"
+        if not hasattr(request.auth, "worker"):
+            # request.auth is None; or it's a Token without a "worker"
             return False
 
         return True
@@ -221,3 +224,22 @@ class ValidatePermissionsMixin:
         self.check_permissions()
 
         return super().dispatch(request, *args, **kwargs)
+
+
+class Whoami(APIView):
+    """Simple view that returns the authentication status."""
+
+    def get(self, request: Request) -> Response:
+        """Return information about the current user."""
+        user: str
+        if request.user.is_authenticated:
+            user = request.user.username
+        else:
+            user = "<anon>"
+        return Response(
+            {
+                "user": user,
+                "auth": bool(request.auth),
+                "worker_token": bool(context.worker_token),
+            }
+        )
