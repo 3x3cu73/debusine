@@ -12,7 +12,7 @@
 from datetime import datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -23,7 +23,13 @@ from django.urls import reverse
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory, ArtifactData
+from debusine.db.context import context
 from debusine.db.models.files import File
+from debusine.db.models.permissions import (
+    PermissionUser,
+    permission_check,
+    permission_filter,
+)
 from debusine.db.models.workspaces import Workspace
 
 if TYPE_CHECKING:
@@ -32,6 +38,8 @@ if TYPE_CHECKING:
     from debusine.db.models.work_requests import WorkRequest
 else:
     TypedModelMeta = object
+
+A = TypeVar("A")
 
 ARTIFACT_CATEGORY_ICON_NAMES = {
     ArtifactCategory.AUTOPKGTEST: "folder",
@@ -70,8 +78,30 @@ ARTIFACT_CATEGORY_SHORT_NAMES = {
 }
 
 
+class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
+    """Custom QuerySet for Artifact."""
+
+    def in_current_scope(self) -> "ArtifactQuerySet[A]":
+        """Filter to artifacts in the current scope."""
+        return self.filter(workspace__in=Workspace.objects.in_current_scope())
+
+    def in_current_workspace(self) -> "ArtifactQuerySet[A]":
+        """Filter to artifacts in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "ArtifactQuerySet[A]":
+        """Keep only Artifacts that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+
 class ArtifactManager(models.Manager["Artifact"]):
     """Manager for the Artifact model."""
+
+    def get_queryset(self) -> ArtifactQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return ArtifactQuerySet(self.model, using=self._db)
 
     @classmethod
     def create_from_local_artifact(
@@ -194,7 +224,7 @@ class Artifact(models.Model):
         "Artifact", blank=True, null=True, on_delete=models.SET_NULL
     )
 
-    objects = ArtifactManager()
+    objects = ArtifactManager.from_queryset(ArtifactQuerySet)()
 
     def clean(self):
         """
@@ -218,6 +248,11 @@ class Artifact(models.Model):
             raise ValidationError(
                 {"data": f"invalid artifact data: {e}"}
             ) from e
+
+    @permission_check
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the artifact can be displayed."""
+        return self.workspace.can_display(user)
 
     def create_data(self) -> ArtifactData:
         """Instantiate ArtifactData from data."""

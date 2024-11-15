@@ -39,7 +39,12 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.server.file_backend.local import LocalFileBackend
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
@@ -86,6 +91,20 @@ class PermissionTests(TestCase, abc.ABC):
 
         response = self.permission_tests_get(include_token=False)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_can_display(self):
+        """Check that Artifact.can_display is honored."""
+        with override_permission(Artifact, "can_display", AllowAll):
+            response = self.permission_tests_get(
+                include_token=False, public_workspace=True
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        with override_permission(Artifact, "can_display", DenyAll):
+            response = self.permission_tests_get(
+                include_token=False, public_workspace=True
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):

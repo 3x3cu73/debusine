@@ -15,23 +15,30 @@ from typing import ClassVar
 
 import django.db.utils
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     File,
     FileInArtifact,
     FileUpload,
+    Scope,
+    User,
     Workspace,
-    default_workspace,
 )
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 from debusine.test.utils import data_generator
 
 
@@ -116,6 +123,19 @@ class ArtifactManagerTests(TestCase):
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
 
+    user: ClassVar[User]
+    scope: ClassVar[Scope]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.scope = cls.playground.default_scope
+        cls.user = cls.playground.get_default_user()
+        cls.workspace = cls.playground.get_default_workspace()
+
     def test_default_values_of_fields(self) -> None:
         """Define the fields of the models and test their default values."""
         artifact = Artifact()
@@ -165,9 +185,8 @@ class ArtifactTests(TestCase):
 
     def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
-        default_ws = default_workspace()
-        self.assertEqual(default_ws.default_expiration_delay, timedelta(0))
-        artifact = Artifact.objects.create(workspace=default_ws)
+        self.assertEqual(self.workspace.default_expiration_delay, timedelta(0))
+        artifact = Artifact.objects.create(workspace=self.workspace)
         self.assertIsNone(artifact.expiration_delay)
 
         with context.disable_permission_checks():
@@ -183,7 +202,7 @@ class ArtifactTests(TestCase):
 
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
-        artifact = Artifact.objects.create(workspace=default_workspace())
+        artifact = Artifact.objects.create(workspace=self.workspace)
         self.assertEqual(
             artifact.__str__(),
             f"Id: {artifact.id} "
@@ -193,7 +212,7 @@ class ArtifactTests(TestCase):
 
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
-        artifact = Artifact.objects.create(workspace=default_workspace())
+        artifact = Artifact.objects.create(workspace=self.workspace)
         self.assertEqual(
             artifact.get_absolute_url(),
             reverse(
@@ -207,11 +226,9 @@ class ArtifactTests(TestCase):
 
     def test_data_validation_error(self) -> None:
         """Assert that ValidationError is raised if data is not valid."""
-        default_ws = default_workspace()
-
         artifact = Artifact.objects.create(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-            workspace=default_ws,
+            workspace=self.workspace,
             data=[],
         )
         with self.assertRaises(ValidationError) as raised:
@@ -245,7 +262,7 @@ class ArtifactTests(TestCase):
         """Test getting artifact label from its data."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
-            workspace=self.playground.get_default_workspace(),
+            workspace=self.workspace,
             data={
                 "name": "test",
                 "version": "1.0-1",
@@ -259,7 +276,7 @@ class ArtifactTests(TestCase):
         """Test defaults for artifact label."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-            workspace=self.playground.get_default_workspace(),
+            workspace=self.workspace,
             data={},
         )
         self.assertEqual(
@@ -270,7 +287,7 @@ class ArtifactTests(TestCase):
         """Test getting artifact label reusing the model instance."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
-            workspace=self.playground.get_default_workspace(),
+            workspace=self.workspace,
             data={
                 "name": "test",
                 "version": "1.0-1",
@@ -281,6 +298,79 @@ class ArtifactTests(TestCase):
         self.assertEqual(
             artifact.get_label(EmptyArtifactData()), "debian:source-package"
         )
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        artifact = Artifact.objects.create(workspace=self.workspace)
+
+        with context.local():
+            context.set_scope(self.scope)
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_scope(),
+                [artifact],
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_scope(),
+                [],
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            Artifact.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        artifact = Artifact.objects.create(workspace=self.workspace)
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+
+        with context.local():
+            self.workspace.set_current()
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_workspace(),
+                [artifact],
+            )
+
+        with context.disable_permission_checks():
+            workspace1 = self.playground.create_workspace(
+                name="other", public=True
+            )
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_workspace(),
+                [],
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            Artifact.objects.in_current_workspace()
+
+    def test_can_display_delegate_to_workspace(self) -> None:
+        """Test the can_display predicate on public workspaces."""
+        artifact = Artifact.objects.create(workspace=self.workspace)
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.user),
+                allowed=artifact,
+            )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.user),
+                denied=artifact,
+            )
 
 
 class FileInArtifactTests(TestCase):
