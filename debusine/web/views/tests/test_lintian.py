@@ -589,9 +589,6 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertNotIn("Comment:", rendered)
         self.assertNotIn("<pre></pre>", rendered)
 
-    def test_template_output_lintian_tag_include_pointer(self):
-        """."""
-
     def test_template_output_no_source_artifact(self):
         """The view renders OK if there was no source artifact in the input."""
         del self.work_request.task_data["input"]["source_artifact"]
