@@ -506,11 +506,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 <h2>Workflow information</h2>
                 <ul>
                     <li>
-                        <details>
+                        <details open>
                             <summary>{root_link} ({pending})</summary>
                             <ul>
                                 <li>
-                                    <details>
+                                    <details open>
                                         <summary>
                                             {child_link} ({pending})
                                         </summary>
@@ -600,7 +600,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     <li>Root: {root_link}</li>
                     <li>Parent: {root_link}</li>
                     <li>
-                        <details>
+                        <details open>
                             <summary>{child_link} ({pending})</summary>
                             <ul>
                                 <li>{grandchild_links[0]} ({blocked})</li>
