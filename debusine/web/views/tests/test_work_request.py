@@ -566,9 +566,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     "step": f"lintian{i + 1}",
                 },
             )
-            wr.add_dependency(child)
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
+        grandchildren[0].mark_completed(WorkRequest.Results.SUCCESS)
+        grandchildren[1].add_dependency(child)
 
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": child.id})
@@ -588,6 +589,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         ]
         pending = '<span class="badge text-bg-secondary">Pending</span>'
         blocked = '<span class="badge text-bg-secondary">Blocked</span>'
+        c_success = (
+            '<span class="badge text-bg-primary">Completed</span>'
+            '<span class="badge text-bg-success">Success</span>'
+        )
         self.assertContains(
             response,
             textwrap.dedent(
@@ -600,7 +605,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                         <details open>
                             <summary>{child_link} ({pending})</summary>
                             <ul>
-                                <li>{grandchild_links[0]} ({blocked})</li>
+                                <li>{grandchild_links[0]} ({c_success})</li>
                                 <li>{grandchild_links[1]} ({blocked})</li>
                             </ul>
                         </details>
