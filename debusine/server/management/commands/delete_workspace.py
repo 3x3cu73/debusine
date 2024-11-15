@@ -25,6 +25,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -118,6 +119,7 @@ class Command(DebusineBaseCommand):
                 | Q(target__workspace=workspace)
             ).delete()
             Artifact.objects.filter(workspace=workspace).delete()
+            WorkspaceRole.objects.filter(resource=workspace).delete()
             workspace.delete()
 
         raise SystemExit(0)

@@ -89,10 +89,9 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
         self.assertNotContains(response, self.only_public_workspaces_message)
 
     def test_list_workspace_expiration(self):
@@ -104,13 +103,11 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
 
-        self.assertTextContentEqual(rows[0].td[2], "Never")
-        self.assertTextContentEqual(rows[1].td[2], "400")
+        self.assertTextContentEqual(rows[0].td[2], "400")
 
     def test_list_not_authenticated_only_public_workspaces(self):
         """Only public Workspaces are listed (request without a user)."""
@@ -184,3 +181,34 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
+
+    def test_detail_workflowtemplate_list_empty(self):
+        """Test showing a workspace with no workflow templates."""
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        self.assertTextContentEqual(
+            div, "No workflow templates configured for this workspace."
+        )
+
+    def test_detail_workflowtemplate(self):
+        """Test showing a workspace with one workflow templates."""
+        self.playground.create_workflow_template(
+            name="Build package",
+            task_name="sbuild",
+            task_data={"prefix": "test"},
+            workspace=self.workspace_public,
+        )
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        self.assertTextContentEqual(
+            div.div.div[0], "Build package (type sbuild, priority 0)"
+        )
+        self.assertTextContentEqual(div.div.div[1], "prefix: test")

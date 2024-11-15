@@ -1,4 +1,5 @@
 {% extends "web/_base.html" %}
+{% load debusine %}
 {% block title %}Workspace {{ workspace.name }}{% endblock %}
 {% block content %}
     <h1>{{ workspace.name }} workspace</h1>
@@ -15,6 +16,21 @@
             </tr>
         </tbody>
     </table>
+    <h2>Workflow templates</h2>
+    <div id="workflow-templates">
+        {% if workflow_templates %}
+            {% for t in workflow_templates %}
+                <div class="card mb-2">
+                    <div class="card-header">
+                        <b>{{ t.name }}</b> (type <b>{{ t.task_name }}</b>, priority {{ t.priority }})
+                    </div>
+                    <div class="card-body text-white bg-dark">{{ t.task_data|format_yaml }}</div>
+                </div>
+            {% endfor %}
+        {% else %}
+            No workflow templates configured for this workspace.
+        {% endif %}
+    </div>
     {% if collection_stats %}
         <h2>Collections</h2>
         <table class="table table-hover">
