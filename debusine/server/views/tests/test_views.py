@@ -59,7 +59,6 @@ from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
 )
-from debusine.server.tests.test_views_work_requests import WorkRequestTestCase
 from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.base import (
     IsGet,
@@ -70,6 +69,7 @@ from debusine.server.views.base import (
     ValidatePermissionsMixin,
 )
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
+from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
 from debusine.server.views.workers import (
     GetNextWorkRequestView,
     UpdateWorkRequestAsCompletedView,
