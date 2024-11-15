@@ -1019,6 +1019,27 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
                 group=non_root_user,
             )
 
+    def run_executor_command(
+        self,
+        cmd: list[str],
+        log_filename: str,
+        run_as_root: bool = False,
+        check: bool = True,
+    ):
+        """Run cmd within the executor, logging the output to log_name."""
+        assert self.executor_instance
+        with self.open_debug_log_file(log_filename, mode="ab") as cmd_log:
+            msg = f"Executing: {shlex.join(cmd)}\n"
+            cmd_log.write(msg.encode())
+            self.executor_instance.run(
+                cmd,
+                run_as_root=run_as_root,
+                stdout=cmd_log,
+                stderr=cmd_log,
+                check=check,
+            )
+            cmd_log.write(b"Completed.\n")
+
     def cleanup(self) -> None:
         """
         Clean up after running the task.
