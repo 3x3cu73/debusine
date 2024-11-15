@@ -228,6 +228,22 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             table.tbody.tr[0].td[2], external_running
         )
 
+    def test_celery_worker(self):
+        """Template shows "-" in Last Seen and Status for Celery workers."""
+        self.playground.create_worker(WorkerType.CELERY)
+
+        response = self.client.get(reverse("workers:list"))
+
+        tree = self.assertHTMLValid(response)
+
+        table = tree.xpath("//table[@id='worker-list']")[0]
+
+        # Last Seen At is "-"
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[1], "<td>-</td>")
+
+        # Status is "-"
+        self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[2], "<td>-</td>")
+
     def test_get_ordering_ascending(self):
         """WorkersListView.get_ordering return correct ordering: "name"."""
         request = self.factory.get("/workers", {"order": "name", "asc": "1"})
