@@ -478,6 +478,8 @@ class WorkRequestExternalDebsignView(RetrieveAPIViewBase[WorkRequest]):
             target=unsigned,
             type=ArtifactRelation.Relations.RELATES_TO,
         )
+        signed.created_by_work_request = work_request
+        signed.save()
         work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         return Response(self.get_serializer(work_request).data)
