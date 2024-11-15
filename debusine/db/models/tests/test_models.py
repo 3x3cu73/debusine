@@ -475,7 +475,13 @@ class ArtifactTests(TestCase):
         artifact = Artifact.objects.create(workspace=default_workspace())
         self.assertEqual(
             artifact.get_absolute_url(),
-            reverse("artifacts:detail", kwargs={"artifact_id": artifact.pk}),
+            reverse(
+                "workspaces:artifacts:detail",
+                kwargs={
+                    "wname": artifact.workspace.name,
+                    "artifact_id": artifact.pk,
+                },
+            ),
         )
 
     def test_data_validation_error(self) -> None:
@@ -611,7 +617,7 @@ class FileInArtifactTests(TestCase):
         file_in_artifact = self.create_file_in_artifact()
         self.assertEqual(
             file_in_artifact.get_absolute_url(),
-            f"/debusine/artifact/{file_in_artifact.artifact.id}/file/"
+            f"/debusine/System/artifact/{file_in_artifact.artifact.id}/file/"
             f"{file_in_artifact.id}//usr/bin/test",
         )
 
@@ -620,7 +626,7 @@ class FileInArtifactTests(TestCase):
         file_in_artifact = self.create_file_in_artifact()
         self.assertEqual(
             file_in_artifact.get_absolute_url_raw(),
-            f"/debusine/artifact/{file_in_artifact.artifact.id}/raw/"
+            f"/debusine/System/artifact/{file_in_artifact.artifact.id}/raw/"
             f"{file_in_artifact.id}//usr/bin/test",
         )
 

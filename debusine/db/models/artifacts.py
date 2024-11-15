@@ -266,7 +266,10 @@ class Artifact(models.Model):
 
     def get_absolute_url(self) -> str:
         """Return the canonical URL to display the artifact."""
-        return reverse("artifacts:detail", kwargs={"artifact_id": self.id})
+        return reverse(
+            "workspaces:artifacts:detail",
+            kwargs={"wname": self.workspace.name, "artifact_id": self.id},
+        )
 
     def __str__(self) -> str:
         """Return basic information of Artifact."""
@@ -308,8 +311,9 @@ class FileInArtifact(models.Model):
     def get_absolute_url(self) -> str:
         """Return an absolute URL to view this file."""
         return reverse(
-            "artifacts:detail-file",
+            "workspaces:artifacts:detail-file",
             kwargs={
+                "wname": self.artifact.workspace.name,
                 "artifact_id": self.artifact.id,
                 "file_in_artifact_id": self.id,
                 "path": self.path,
@@ -319,8 +323,9 @@ class FileInArtifact(models.Model):
     def get_absolute_url_raw(self) -> str:
         """Return an absolute URL to view this file as raw."""
         return reverse(
-            "artifacts:detail-file-raw",
+            "workspaces:artifacts:detail-file-raw",
             kwargs={
+                "wname": self.artifact.workspace.name,
                 "artifact_id": self.artifact.id,
                 "file_in_artifact_id": self.id,
                 "path": self.path,
