@@ -12,6 +12,7 @@
 import logging
 from collections.abc import Callable
 from datetime import datetime
+from typing import Any
 
 from django import template
 from django.conf import settings
@@ -19,6 +20,7 @@ from django.db.models import Model
 from django.template import Context, Node, TemplateSyntaxError
 from django.utils.html import format_html
 
+import debusine.web.views.utils
 from debusine.db.context import context
 from debusine.db.models.permissions import PermissionUser
 from debusine.server.scopes import urlconf_scope
@@ -117,3 +119,9 @@ def has_perm(
     if user is None:
         user = context.user
     return value(user)
+
+
+@register.filter
+def format_yaml(value: Any) -> str:
+    """Format a data structure as YAML."""
+    return debusine.web.views.utils.format_yaml(value)

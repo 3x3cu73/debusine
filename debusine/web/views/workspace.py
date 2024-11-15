@@ -12,7 +12,7 @@
 from django.db.models import Count
 
 from debusine.db.context import context
-from debusine.db.models import Collection, Workspace
+from debusine.db.models import Collection, WorkflowTemplate, Workspace
 from debusine.web.views.base import (
     BaseUIView,
     DetailViewBase,
@@ -55,7 +55,11 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
 
     def get_context_data(self, *args, **kwargs):
         """Return context for this view."""
-        context = super().get_context_data(*args, **kwargs)
+        ctx = super().get_context_data(*args, **kwargs)
+
+        ctx["workflow_templates"] = WorkflowTemplate.objects.filter(
+            workspace=self.object
+        )
 
         # Collections grouped by category
         stats = list(
@@ -65,7 +69,7 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
             .annotate(count=Count("category"))
             .order_by("category")
         )
-        context["collection_stats"] = stats
-        context["collection_count"] = sum(s["count"] for s in stats)
+        ctx["collection_stats"] = stats
+        ctx["collection_count"] = sum(s["count"] for s in stats)
 
-        return context
+        return ctx

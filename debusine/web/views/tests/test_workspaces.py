@@ -181,3 +181,34 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
+
+    def test_detail_workflowtemplate_list_empty(self):
+        """Test showing a workspace with no workflow templates."""
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        self.assertTextContentEqual(
+            div, "No workflow templates configured for this workspace."
+        )
+
+    def test_detail_workflowtemplate(self):
+        """Test showing a workspace with one workflow templates."""
+        self.playground.create_workflow_template(
+            name="Build package",
+            task_name="sbuild",
+            task_data={"prefix": "test"},
+            workspace=self.workspace_public,
+        )
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        self.assertTextContentEqual(
+            div.div.div[0], "Build package (type sbuild, priority 0)"
+        )
+        self.assertTextContentEqual(div.div.div[1], "prefix: test")
