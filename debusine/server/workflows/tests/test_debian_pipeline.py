@@ -208,7 +208,6 @@ class DebianPipelineWorkflowTests(TestCase):
             task_name="sbuild", task_type=TaskTypes.WORKFLOW
         )
 
-        self.maxDiff = None
         self.assertEqual(
             sbuild.task_data,
             {
@@ -692,8 +691,14 @@ class DebianPipelineWorkflowTests(TestCase):
             package_upload.task_data,
             {
                 "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
+                    {
+                        "collection": "internal@collections",
+                        "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                        "name_matcher": {
+                            "kind": CollectionItemMatcherKind.STARTSWITH,
+                            "value": "build-",
+                        },
+                    }
                 ],
                 "codename": "trixie",
                 "delayed_days": 3,
