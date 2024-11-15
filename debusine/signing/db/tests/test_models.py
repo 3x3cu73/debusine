@@ -449,7 +449,7 @@ class KeyTests(debusine.test.TestCase, django.test.TestCase):
             data: gpg.Data,
             sink: BinaryIO | None = None,
             mode: int = gpg.constants.SIG_MODE_NORMAL,
-        ):
+        ) -> None:
             self.assertTrue(ctx.armor)
             self.assertEqual(data.read(), data_bytes)
             self.assertEqual(mode, gpg.constants.SIG_MODE_CLEAR)

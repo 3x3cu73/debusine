@@ -86,7 +86,7 @@ class RegisterPKCS11StaticKeyCommandTests(TestCase, django.test.TestCase):
         self.assertEqual(audit_log.data, {"description": "Test key"})
         self.assertIsNone(audit_log.created_by_work_request_id)
 
-    def test_register_duplicated_purpose_and_fingerprint(self):
+    def test_register_duplicated_purpose_and_fingerprint(self) -> None:
         """`register_pkcs11_static_key` returns error: duplicate purpose/fp."""
         pkcs11_uri = "pkcs11:id=%00%01"
         public_key = random.randbytes(64)

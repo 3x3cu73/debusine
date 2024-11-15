@@ -13,6 +13,11 @@ import os
 
 from debusine.test.base import TestCase
 
+__all__ = [
+    "TestCase",
+    "TestHelpersMixin",
+]
+
 if os.environ.get("DJANGO_SETTINGS_MODULE") == "debusine.project.settings":
     # Relative import needed to break an import loop
     from .django import TestCase as DjangoTestCase  # noqa: ABS101

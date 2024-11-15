@@ -25,7 +25,7 @@ from debusine.test import TestHelpersMixin
 class ChecksTests(TestHelpersMixin, TestCase):
     """Tests for functions in checks.py."""
 
-    def test_all_migrations_applied(self):
+    def test_all_migrations_applied(self) -> None:
         """all_migrations_applied() do not return any error."""
         self.assertEqual(
             checks.all_migrations_applied("debusine-signing", app_configs=None),
@@ -58,7 +58,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
 
         return migration_file.stem
 
-    def test_all_migrations_applied_return_error(self):
+    def test_all_migrations_applied_return_error(self) -> None:
         """all_migrations_applied() return a non-applied migration."""
         # Create and apply a temporary migration
         if "AUTOPKGTEST_TMP" in os.environ:  # pragma: no cover
@@ -78,11 +78,13 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
     @staticmethod
-    def restore_argv(to_restore: list[str]):
+    def restore_argv(to_restore: list[str]) -> None:
         """Set to_restore to sys.argv."""
         sys.argv = to_restore
 
-    def test_all_migrations_applied_return_no_error_migrate_command(self):
+    def test_all_migrations_applied_return_no_error_migrate_command(
+        self,
+    ) -> None:
         """
         all_migrations_applied() do not return error.
 

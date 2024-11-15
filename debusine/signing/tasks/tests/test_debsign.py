@@ -27,13 +27,17 @@ from debusine.artifacts import (
     Upload,
     WorkRequestDebugLogs,
 )
-from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    EmptyArtifactData,
+    KeyPurpose,
+)
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import Debsign
-from debusine.signing.tasks.models import DebsignDynamicData, KeyPurpose
+from debusine.signing.tasks.models import DebsignDynamicData
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
 from debusine.tasks.models import WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase

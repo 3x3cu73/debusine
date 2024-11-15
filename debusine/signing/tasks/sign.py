@@ -45,7 +45,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
