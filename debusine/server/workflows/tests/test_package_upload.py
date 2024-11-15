@@ -9,6 +9,7 @@
 
 """Unit tests for the package upload workflow."""
 from typing import Any
+from unittest.mock import call, patch
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
@@ -165,16 +166,21 @@ class PackageUploadWorkflowTests(TestCase):
         """
         source = self.create_source_package()
 
-        wr = self.orchestrate(
-            data={
-                "source_artifact": source.id,
-                "target_distribution": "debian:bookworm",
-                "since_version": "1.0",
-                "require_signature": False,
-                "vendor": "debian",
-                "codename": "bullseye",
-            }
-        )
+        with patch.object(
+            PackageUploadWorkflow,
+            "requires_artifact",
+            wraps=PackageUploadWorkflow.requires_artifact,
+        ) as requires_artifact:
+            wr = self.orchestrate(
+                data={
+                    "source_artifact": source.id,
+                    "target_distribution": "debian:bookworm",
+                    "since_version": "1.0",
+                    "require_signature": False,
+                    "vendor": "debian",
+                    "codename": "bullseye",
+                }
+            )
 
         self.assertEqual(wr.children.count(), 2)
 
@@ -216,6 +222,13 @@ class PackageUploadWorkflowTests(TestCase):
                 ],
                 "on_unblock": [],
             },
+        )
+
+        # Assert that self.requires_artifact() was called.
+        # It cannot test the dependencies because source_artifact was
+        # a real artifact and not a promise (so no dependencies were added)
+        self.assertIn(
+            call(make_source, source.id), requires_artifact.mock_calls
         )
 
         [package_upload] = wr.children.filter(task_name="packageupload")
