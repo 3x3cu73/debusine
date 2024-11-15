@@ -126,7 +126,15 @@ class BoundProvider:
 class Provider:
     """Information about a signon identity provider."""
 
-    # Class used to create a request-bound version
+    #: Identifier to reference the provider in code and configuration
+    name: str
+    #: User-visible description
+    label: str
+    #: Optional user-visible icon, resolved via ``{% static %}`` in templates
+    icon: str | None
+    #: Freeform options used to configure behaviour for Signon subclasses
+    options: dict[str, Any]
+    #: Class used to create a request-bound version
     bound_class: type["BoundProvider"] = BoundProvider
 
     def __init__(
@@ -135,14 +143,10 @@ class Provider:
         label: str,
         *,
         icon: str | None = None,
-    ):
+        options: dict[str, Any] | None = None,
+    ) -> None:
         """
         Define an external authentication provider.
-
-        :param name: provider name to reference it in code and configuration
-        :param label: user-visible description
-        :param icon: optional user-visible icon, to be resolved via
-                     ``{% static %}`` in templates.
 
         Provider implementation subclasses can definer further keyword
         arguments.
@@ -150,6 +154,7 @@ class Provider:
         self.name = name
         self.label = label
         self.icon = icon
+        self.options: dict[str, Any] = options or {}
 
     def bind(self, request: "django.http.HttpRequest") -> "BoundProvider":
         """Create a BoundProvider for this session."""

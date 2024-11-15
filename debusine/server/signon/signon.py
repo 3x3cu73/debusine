@@ -144,7 +144,7 @@ class Signon:
     def _map_identity_to_user(self, identity: Identity) -> User | None:
         """Create a user model from the given identity, and bind it to it."""
         # Validate identity claims
-        if not (provider := self._provider_for_identity(identity)):
+        if not (provider := self.get_provider_for_identity(identity)):
             return None
         if claim_errors := provider.validate_claims(identity):
             for error in claim_errors:
@@ -169,7 +169,7 @@ class Signon:
         log.info("%s: bound to identity %s", user, identity)
         return user
 
-    def _provider_for_identity(
+    def get_provider_for_identity(
         self, identity: Identity
     ) -> providers.Provider | None:
         """Find the Provider for an identity."""
