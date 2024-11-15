@@ -252,8 +252,12 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
+        def populate():
+            wr.create_child("noop")
+
         with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate"
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=populate,
         ) as mock_noop_populate:
             orchestrate_workflow(wr)
 
@@ -261,6 +265,21 @@ class OrchestrateWorkflowTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
+
+    def test_workflow_empty(self) -> None:
+        """An empty workflow is populated and marked as completed."""
+        wr = self.playground.create_workflow(task_name="noop")
+        wr.mark_running()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate"
+        ) as mock_noop_populate:
+            orchestrate_workflow(wr)
+
+        mock_noop_populate.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
 
     @preserve_task_registry()
     def test_workflow_computes_dynamic_data(self) -> None:
@@ -280,16 +299,13 @@ class OrchestrateWorkflowTests(TestCase):
                 return ExampleDynamicData(dynamic="foo")
 
             def populate(self) -> None:
-                """Unused abstract method from Workflow."""
-                raise NotImplementedError()
+                self.work_request.create_child("noop")
 
         wr = self.playground.create_workflow(task_name="example")
         wr.mark_running()
 
-        with mock.patch.object(ExampleWorkflow, "populate") as mock_populate:
-            orchestrate_workflow(wr)
+        orchestrate_workflow(wr)
 
-        mock_populate.assert_called_once_with()
         wr.refresh_from_db()
         self.assertEqual(wr.dynamic_task_data, {"dynamic": "foo"})
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
