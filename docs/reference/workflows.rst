@@ -259,6 +259,9 @@ queue.  It is normally expected to be used as a sub-workflow.
     must be signed
   * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
     URL
+  * ``delayed_days`` (integer, optional): the number of days to delay this
+    upload; this assumes that the upload queue implements Debian's
+    convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
   * ``vendor`` (string, optional): the distribution vendor to use for running
     :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
   * ``codename`` (string, optional): the distribution codename to use for
@@ -737,6 +740,9 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
   * ``upload_target`` (string, defaults to
     ``ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/``): the upload
     queue, as an ``ftp://`` or ``sftp://`` URL
+  * ``upload_delayed_days`` (integer, optional): the number of days to delay
+    the upload; this assumes that the upload queue implements Debian's
+    convention of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
 
 The effective set of architectures is ``{architectures}`` (defaulting to all
 architectures supported by this debusine instance and the
@@ -802,6 +808,7 @@ based on its own task data:
   * ``target``: ``{upload_target}``
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
+  * ``delayed_days``: ``{upload_delayed_days}``
 
 The first work request for each architecture in the :ref:`make_signed_source
 sub-workflow <workflow-make-signed-source>` and the first work request in

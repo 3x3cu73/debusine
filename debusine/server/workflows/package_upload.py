@@ -291,6 +291,7 @@ class PackageUploadWorkflow(
                     target=pydantic.parse_obj_as(
                         PackageUploadTarget, self.data.target
                     ),
+                    delayed_days=self.data.delayed_days,
                 ).dict(exclude_unset=True),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Package upload {identifier}",

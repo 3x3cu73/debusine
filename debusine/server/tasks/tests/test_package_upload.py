@@ -200,6 +200,47 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 path.read_bytes(),
             )
 
+    def test_execute_ftp_delayed(self) -> None:
+        """execute() can make a delayed upload using FTP."""
+        username = "user"
+        remote_home_directory = self.create_temporary_directory()
+        (remote_home_directory / "queue" / "DELAYED" / "3-day").mkdir(
+            parents=True
+        )
+        server = FakeFTPServerProcess(username, remote_home_directory)
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.address
+        self.configure_task(
+            override={
+                "target": f"ftp://{username}@{host}:{port}/queue/",
+                "delayed_days": 3,
+            }
+        )
+        self.task.set_work_request(self.playground.create_work_request())
+        directory = self.create_temporary_directory()
+        deb_path = directory / "foo_1.0-1_amd64.deb"
+        changes_path = directory / "foo_1.0-1_amd64.changes"
+        self.write_deb_file(deb_path)
+        self.write_changes_file(changes_path, [deb_path])
+
+        with mock.patch.object(
+            self.task, "fetch_upload", return_value=[deb_path, changes_path]
+        ):
+            self.assertTrue(self.task.execute())
+
+        for path in (deb_path, changes_path):
+            self.assertEqual(
+                (
+                    remote_home_directory
+                    / "queue"
+                    / "DELAYED"
+                    / "3-day"
+                    / path.name
+                ).read_bytes(),
+                path.read_bytes(),
+            )
+
     def test_execute_ftp_retries_timeouts(self) -> None:
         """execute() retries FTP upload timeouts."""
         directory = self.create_temporary_directory()
@@ -269,6 +310,51 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         for path in (deb_path, changes_path):
             self.assertEqual(
                 (queue_directory / path.name).read_bytes(), path.read_bytes()
+            )
+
+    def test_execute_sftp_delayed(self) -> None:
+        """execute() can make a delayed upload using SFTP."""
+        queue_directory = self.create_temporary_directory()
+        (queue_directory / "DELAYED" / "3-day").mkdir(parents=True)
+        server = FakeSFTPServerProcess()
+        home_directory = self.create_temporary_directory()
+        (home_directory / ".ssh").mkdir()
+        (id_ed25519 := home_directory / ".ssh" / "id_ed25519").write_text(
+            server.user_key.private_openssh
+        )
+        (home_directory / ".ssh" / "config").write_text(
+            f"IdentityFile {id_ed25519}\n"
+        )
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.address
+        self.configure_task(
+            override={
+                "target": f"sftp://user@{host}:{port}{queue_directory}",
+                "delayed_days": 3,
+            }
+        )
+        self.task.set_work_request(self.playground.create_work_request())
+        directory = self.create_temporary_directory()
+        deb_path = directory / "foo_1.0-1_amd64.deb"
+        changes_path = directory / "foo_1.0-1_amd64.changes"
+        self.write_deb_file(deb_path)
+        self.write_changes_file(changes_path, [deb_path])
+
+        with (
+            mock.patch.object(
+                self.task, "fetch_upload", return_value=[deb_path, changes_path]
+            ),
+            mock.patch.dict(os.environ, {"HOME": str(home_directory)}),
+        ):
+            self.assertTrue(self.task.execute())
+
+        for path in (deb_path, changes_path):
+            self.assertEqual(
+                (
+                    queue_directory / "DELAYED" / "3-day" / path.name
+                ).read_bytes(),
+                path.read_bytes(),
             )
 
     def test_execute_sftp_retries_timeouts(self) -> None:
@@ -368,4 +454,13 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """Test get_label."""
         self.assertEqual(
             self.task.get_label(), "upload to ftp://upload.example.org/queue/"
+        )
+
+    def test_label_delayed(self) -> None:
+        """Test get_label for a delayed upload."""
+        self.configure_task(override={"delayed_days": 3})
+
+        self.assertEqual(
+            self.task.get_label(),
+            "upload to ftp://upload.example.org/queue/DELAYED/3-day",
         )

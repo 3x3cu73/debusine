@@ -18,12 +18,18 @@ from pathlib import Path
 import tenacity
 from fabric import Connection
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
+
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import (
     PackageUploadData,
     PackageUploadDynamicData,
+    PackageUploadTarget,
 )
 from debusine.tasks.server import TaskDatabaseInterface
 
@@ -90,6 +96,16 @@ class PackageUpload(
             key=lambda path: path.name.endswith(".changes"),
         )
 
+    def _make_target(self) -> PackageUploadTarget:
+        """Make the full upload target URL."""
+        full_target = str(self.data.target)
+        if self.data.delayed_days is not None:
+            full_target = (
+                f"{full_target.rstrip('/')}/"
+                f"DELAYED/{self.data.delayed_days}-day"
+            )
+        return pydantic.parse_obj_as(PackageUploadTarget, full_target)
+
     @tenacity.retry(
         stop=tenacity.stop_after_attempt(3),
         retry=(
@@ -98,9 +114,10 @@ class PackageUpload(
         ),
         reraise=True,
     )
-    def _upload_ftp(self, upload_paths: list[Path]) -> None:
+    def _upload_ftp(
+        self, target: PackageUploadTarget, upload_paths: list[Path]
+    ) -> None:
         """Make an upload using FTP."""
-        target = self.data.target
         assert target.host is not None
 
         try:
@@ -129,9 +146,10 @@ class PackageUpload(
         ),
         reraise=True,
     )
-    def _upload_sftp(self, upload_paths: list[Path]) -> None:
+    def _upload_sftp(
+        self, target: PackageUploadTarget, upload_paths: list[Path]
+    ) -> None:
         """Make an upload using SFTP."""
-        target = self.data.target
         assert target.host is not None
 
         try:
@@ -163,15 +181,16 @@ class PackageUpload(
             upload_paths = self.fetch_upload(temp_path)
             if upload_paths is None:
                 return False
+            target = self._make_target()
 
             self.append_to_log_file(
-                "package-upload.log", [f"Uploading to {self.data.target}"]
+                "package-upload.log", [f"Uploading to {target}"]
             )
-            match self.data.target.scheme:
+            match target.scheme:
                 case "ftp":
-                    self._upload_ftp(upload_paths)
+                    self._upload_ftp(target, upload_paths)
                 case "sftp":
-                    self._upload_sftp(upload_paths)
+                    self._upload_sftp(target, upload_paths)
                 case _ as unreachable:
                     raise AssertionError(
                         f"Unexpected URL scheme: {unreachable}"
@@ -181,4 +200,4 @@ class PackageUpload(
 
     def get_label(self) -> str:
         """Return the task label."""
-        return f"upload to {self.data.target}"
+        return f"upload to {self._make_target()}"
