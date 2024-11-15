@@ -421,7 +421,7 @@ def lookup_multiple(
     :raises LookupError: if the lookup is invalid in some way.
     """
     results: list[LookupResult] = []
-    for alternative in lookup.__root__:
+    for alternative in lookup:
         match alternative:
             case int() | str():
                 results.append(

@@ -103,7 +103,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""
-        if lookup is None or not lookup.__root__:
+        if not lookup:
             return []
         return self.multiple_lookups[(lookup, default_category)]
 
