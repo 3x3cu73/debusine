@@ -104,8 +104,12 @@ class RunWorkflowTaskTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
+        def populate():
+            wr.create_child("noop")
+
         with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate"
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=populate,
         ) as mock_noop_populate:
             result = run_workflow_task.apply(args=(wr.id,))
 
@@ -115,3 +119,20 @@ class RunWorkflowTaskTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
+
+    def test_workflow_empty(self) -> None:
+        """An empty workflow is populated and marked as completed."""
+        wr = self.playground.create_workflow(task_name="noop")
+        wr.mark_running()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate"
+        ) as mock_noop_populate:
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertFalse(result.failed())
+        self.assertTrue(result.result)
+        mock_noop_populate.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)

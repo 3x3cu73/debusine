@@ -490,7 +490,10 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                         work_request, f"orchestrator failed: {exc}"
                     ) from exc
 
-                orchestrator.work_request.unblock_workflow_children()
+                if work_request.children.exists():
+                    orchestrator.work_request.unblock_workflow_children()
+                else:
+                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
                 # The workflow is left running until all its children have
                 # finished.
