@@ -88,7 +88,7 @@ class Command(DebusineBaseCommand):
         )
 
     def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
-        """Lookup a scopename:groupname string."""
+        """Lookup a scopename/groupname string."""
         scope_name, group_name = scope_group.split("/", 1)
 
         try:
@@ -99,7 +99,7 @@ class Command(DebusineBaseCommand):
         return scope, group_name
 
     def get_scope_and_group(self, scope_group: str) -> tuple[Scope, Group]:
-        """Lookup a scopename:groupname string."""
+        """Lookup a scopename/groupname string."""
         scope, group_name = self.get_scope_and_group_name(scope_group)
         return scope, self.get_group(scope, group_name)
 

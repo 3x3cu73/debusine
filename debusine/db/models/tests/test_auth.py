@@ -186,6 +186,42 @@ class IdentityTests(TestCase):
         self.assertEqual(str(ident), "salsa:test@debian.org")
 
 
+class GroupManagerTests(TestCase):
+    """Test for GroupManager class."""
+
+    scope1: ClassVar[Scope]
+    scope2: ClassVar[Scope]
+    group1: ClassVar[Group]
+    group2: ClassVar[Group]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope1 = cls.playground.get_or_create_scope("scope1")
+        cls.group1 = Group.objects.create(scope=cls.scope1, name="group")
+        cls.scope2 = cls.playground.get_or_create_scope("scope2")
+        cls.group2 = Group.objects.create(scope=cls.scope2, name="group")
+
+    def test_from_scoped_name(self) -> None:
+        """Test from_scoped_name."""
+        for arg, result in (
+            ("scope1/group", self.group1),
+            ("scope2/group", self.group2),
+        ):
+            with self.subTest(arg=arg):
+                self.assertEqual(Group.objects.from_scoped_name(arg), result)
+
+    def test_from_scoped_name_fail_lookup(self) -> None:
+        """Test from_scoped_name."""
+        for arg, exc_class in (
+            ("scope1/fail", Group.DoesNotExist),
+            ("scope2:group", ValueError),
+        ):
+            with self.subTest(arg=arg), self.assertRaises(exc_class):
+                Group.objects.from_scoped_name(arg)
+
+
 class GroupTests(TestCase):
     """Test for Group class."""
 

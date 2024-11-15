@@ -236,6 +236,15 @@ def validate_group_name(value: str) -> None:
         )
 
 
+class GroupManager(models.Manager["Group"]):
+    """Manager for Group model."""
+
+    def from_scoped_name(self, scope_group: str) -> "Group":
+        """Lookup a group from a scopename/groupname string."""
+        scope_name, group_name = scope_group.split("/", 1)
+        return Group.objects.get(scope__name=scope_name, name=group_name)
+
+
 class Group(models.Model):
     """
     Connect users to roles.
@@ -251,6 +260,8 @@ class Group(models.Model):
         blank=True,
         related_name="debusine_groups",
     )
+
+    objects = GroupManager()
 
     class Meta(TypedModelMeta):
         constraints = [
