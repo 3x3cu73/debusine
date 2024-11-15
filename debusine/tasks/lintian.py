@@ -411,11 +411,15 @@ class Lintian(
         if self.executor_instance is None:
             raise AssertionError("self.executor_instance cannot be None")
 
-        self.executor_instance.run(
-            ["apt-get", "update"], run_as_root=True, check=True
+        self.run_executor_command(
+            ["apt-get", "update"],
+            log_filename="install.log",
+            run_as_root=True,
+            check=True,
         )
-        self.executor_instance.run(
+        self.run_executor_command(
             ["apt-get", "--yes", "install", "lintian"],
+            log_filename="install.log",
             run_as_root=True,
             check=True,
         )

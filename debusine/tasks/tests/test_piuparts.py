@@ -276,11 +276,19 @@ class PiupartsTaskTests(
             )
 
         run_called_with = [
-            call(["apt-get", "update"], run_as_root=True, check=True),
+            call(
+                ["apt-get", "update"],
+                run_as_root=True,
+                check=True,
+                stdout=mock.ANY,
+                stderr=mock.ANY,
+            ),
             call(
                 ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
                 run_as_root=True,
                 check=True,
+                stdout=mock.ANY,
+                stderr=mock.ANY,
             ),
         ]
         assert isinstance(self.task.executor_instance, MagicMock)

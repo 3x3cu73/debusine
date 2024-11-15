@@ -2018,6 +2018,31 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.task.executor_instance.stop.assert_called_once()
 
+    def test_run_executor_command(self) -> None:
+        """run_executor_command() runs the command."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.is_started.return_value = True
+
+        self.task.run_executor_command(["true"], "prepare.log", check=True)
+
+        self.task.executor_instance.run.assert_called_once_with(
+            ["true"],
+            run_as_root=False,
+            stdout=mock.ANY,
+            stderr=mock.ANY,
+            check=True,
+        )
+
+        expected_log = "Executing: true\nCompleted.\n"
+
+        assert self.task._debug_log_files_directory
+        log_file = (
+            Path(self.task._debug_log_files_directory.name) / "prepare.log"
+        )
+
+        self.assertEqual(log_file.read_text(), expected_log)
+
 
 class TestTestTaskMixin(TestCase):
     """Test TestTaskMixin."""
