@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
@@ -31,6 +31,7 @@ from debusine.db.models.permissions import (
     permission_filter,
 )
 from debusine.db.models.workspaces import Workspace
+from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -260,6 +261,24 @@ class Artifact(models.Model):
         artifact_data = artifact_cls.create_data(self.data)
         assert isinstance(artifact_data, ArtifactData)
         return artifact_data
+
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        from debusine.db.context import context
+
+        if self._state.adding:
+            # Create
+            if not self.workspace.can_create_artifacts(context.user):
+                raise PermissionDenied(
+                    f"{context.user} cannot create artifacts"
+                    f" in {self.workspace}"
+                )
+        else:
+            # Update
+            ...  # TODO: check for update permissions
+
+        return super().save(**kwargs)
 
     def get_label(self, data: ArtifactData | None = None) -> str:
         """

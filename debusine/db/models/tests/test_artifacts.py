@@ -16,7 +16,7 @@ from typing import ClassVar
 import django.db.utils
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -136,6 +136,21 @@ class ArtifactTests(TestCase):
         cls.user = cls.playground.get_default_user()
         cls.workspace = cls.playground.get_default_workspace()
 
+    def test_save_permissions(self) -> None:
+        """Test permission checks on save."""
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            Artifact.objects.create(workspace=self.workspace)
+
+        with (
+            override_permission(Workspace, "can_create_artifacts", DenyAll),
+            self.assertRaisesRegex(
+                PermissionDenied,
+                r"None cannot create artifacts in debusine/System",
+            ),
+        ):
+            Artifact.objects.create(workspace=self.workspace)
+
+    @context.disable_permission_checks()
     def test_default_values_of_fields(self) -> None:
         """Define the fields of the models and test their default values."""
         artifact = Artifact()
