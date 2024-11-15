@@ -1087,6 +1087,10 @@ The ``task_data`` for this task may contain the following keys:
 * ``target`` (required): the upload queue, as an ``ftp://`` or
   ``sftp://`` URL
 
+* ``delayed_days`` (integer, optional): the number of days to delay this
+  upload; this assumes that the upload queue implements Debian's convention
+  of uploading delayed uploads to a ``DELAYED/{n}-day`` queue
+
 The implementation should take care to use a suitable connection
 timeout.  An SSH private key should be provided in the ``~/.ssh/``
 directory of the user running debusine.

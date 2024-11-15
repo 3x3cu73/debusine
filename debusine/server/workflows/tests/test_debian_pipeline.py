@@ -466,6 +466,7 @@ class DebianPipelineWorkflowTests(TestCase):
                     "internal@collections/name:build-i386",
                 ],
                 "codename": "trixie",
+                "delayed_days": None,
                 "key": None,
                 "merge_uploads": False,
                 "require_signature": True,
@@ -537,6 +538,7 @@ class DebianPipelineWorkflowTests(TestCase):
             {
                 "binary_artifacts": [],
                 "codename": "trixie",
+                "delayed_days": None,
                 "key": None,
                 "merge_uploads": False,
                 "require_signature": True,
@@ -552,6 +554,77 @@ class DebianPipelineWorkflowTests(TestCase):
             package_upload.workflow_data_json,
             {"display_name": "package upload", "step": "package_upload"},
         )
+
+    def test_populate_package_upload_delayed(self):
+        """Populate an upload_package workflow for a delayed upload."""
+        source_artifact = self.playground.create_source_artifact(name="hello")
+
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "architectures": ["amd64", "i386"],
+                "enable_upload": True,
+                "vendor": "debian",
+                "codename": "trixie",
+                "upload_merge_uploads": False,
+                "upload_since_version": "1.1",
+                "upload_target": "ftp://user@example.org/pub/UploadQueue1/",
+                "upload_target_distribution": "debian:testing",
+                "upload_delayed_days": 3,
+            }
+        )
+
+        package_upload = workflow.children.get(
+            task_name="package_upload", task_type=TaskTypes.WORKFLOW
+        )
+
+        self.assertEqual(
+            package_upload.task_data,
+            {
+                "binary_artifacts": [
+                    "internal@collections/name:build-amd64",
+                    "internal@collections/name:build-i386",
+                ],
+                "codename": "trixie",
+                "delayed_days": 3,
+                "key": None,
+                "merge_uploads": False,
+                "require_signature": True,
+                "since_version": "1.1",
+                "source_artifact": source_artifact.id,
+                "target": "ftp://user@example.org/pub/UploadQueue1/",
+                "target_distribution": "debian:testing",
+                "vendor": "debian",
+            },
+        )
+
+        self.assertEqual(
+            package_upload.workflow_data_json,
+            {"display_name": "package upload", "step": "package_upload"},
+        )
+
+        self.assertQuerySetEqual(
+            package_upload.dependencies.all(),
+            list(
+                WorkRequest.objects.filter(
+                    task_type=TaskTypes.WORKER, task_name="sbuild"
+                )
+            ),
+        )
+
+        # PackageUpload.populate() was called and created its tasks
+        self.assertTrue(package_upload.children.exists())
+        for child in package_upload.children.all():
+            # MakeSourcePackageUpload only requires the source artifact and
+            # so can start immediately.  Everything else is blocked.
+            self.assertEqual(
+                child.status,
+                (
+                    WorkRequest.Statuses.PENDING
+                    if child.task_name == "makesourcepackageupload"
+                    else WorkRequest.Statuses.BLOCKED
+                ),
+            )
 
     def test_get_label(self):
         """Test get_label."""

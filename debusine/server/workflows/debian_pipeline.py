@@ -162,6 +162,7 @@ class DebianPipelineWorkflow(
                 key=self.data.upload_key,
                 require_signature=self.data.upload_require_signature,
                 target=self.data.upload_target,
+                delayed_days=self.data.upload_delayed_days,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
             )
@@ -310,6 +311,7 @@ class DebianPipelineWorkflow(
         key: LookupSingle | None,
         require_signature: bool,
         target: str,
+        delayed_days: int | None,
         vendor: str,
         codename: str,
     ) -> None:
@@ -334,6 +336,7 @@ class DebianPipelineWorkflow(
                 key=key,
                 require_signature=require_signature,
                 target=pydantic.parse_obj_as(PackageUploadTarget, target),
+                delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
             ).dict(exclude_unset=True),

@@ -97,6 +97,7 @@ class PackageUploadData(BaseTaskData):
 
     input: PackageUploadInput
     target: PackageUploadTarget
+    delayed_days: int | None = None
 
 
 class PackageUploadDynamicData(BaseDynamicTaskData):

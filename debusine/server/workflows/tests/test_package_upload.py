@@ -240,6 +240,7 @@ class PackageUploadWorkflowTests(TestCase):
                     "upload": "internal@collections/name:package-upload-source"
                 },
                 "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
             },
         )
 
@@ -280,6 +281,7 @@ class PackageUploadWorkflowTests(TestCase):
             {
                 "input": {"upload": source.id},
                 "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
             },
         )
 
@@ -367,6 +369,7 @@ class PackageUploadWorkflowTests(TestCase):
                     "upload": "internal@collections/name:package-upload-merged"
                 },
                 "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
             },
         )
 
@@ -439,6 +442,7 @@ class PackageUploadWorkflowTests(TestCase):
             {
                 "input": {"upload": f"internal@collections/name:{signed_name}"},
                 "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
             },
         )
 
@@ -522,6 +526,29 @@ class PackageUploadWorkflowTests(TestCase):
             {
                 "input": {"upload": f"internal@collections/name:{signed_name}"},
                 "target": "sftp://upload.example.org/queue",
+                "delayed_days": None,
+            },
+        )
+
+    def test_upload_delayed(self) -> None:
+        """Upload to a delayed queue."""
+        source = self.create_source_package()
+
+        wr = self.orchestrate(
+            data={"source_artifact": source.id, "delayed_days": 3}
+        )
+
+        signed_name = (
+            "package-upload-signed-"
+            "internal_collections_name_package-upload-source"
+        )
+        uploader = wr.children.filter(task_name="packageupload").get()
+        self.assertEqual(
+            uploader.task_data,
+            {
+                "input": {"upload": f"internal@collections/name:{signed_name}"},
+                "target": "sftp://upload.example.org/queue",
+                "delayed_days": 3,
             },
         )
 

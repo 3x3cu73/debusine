@@ -173,6 +173,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     key: LookupSingle | None = None
     require_signature: bool = True
     target: PackageUploadTarget
+    delayed_days: int | None = None
     vendor: str | None = None
     codename: str | None = None
 
@@ -320,3 +321,4 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     upload_target: str = (
         "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
     )
+    upload_delayed_days: int | None = None
