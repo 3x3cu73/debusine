@@ -729,8 +729,9 @@ class DownloadPathViewTests(PermissionTests):
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
             reverse(
-                "artifacts:download-path",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "path": "/",
                 },
@@ -758,8 +759,9 @@ class DownloadPathViewTests(PermissionTests):
 
         return self.client.get(
             reverse(
-                "artifacts:download-path",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": artifact_id,
                     "path": path_file,
                 },
@@ -769,17 +771,20 @@ class DownloadPathViewTests(PermissionTests):
 
     def get_artifact(
         self,
-        artifact_id: int,
+        artifact: Artifact,
         archive: str | None = None,
         subdirectory: str | None = None,
         **get_kwargs,
     ) -> HttpResponseBase:
         """Request to download an artifact_id."""
-        reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
-        viewname = "artifacts:download"
+        reverse_kwargs: dict[str, Any] = {
+            "wname": artifact.workspace.name,
+            "artifact_id": artifact.id,
+        }
+        viewname = "workspaces:artifacts:download"
 
         if subdirectory is not None:
-            viewname = "artifacts:download-path"
+            viewname = "workspaces:artifacts:download-path"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -851,8 +856,8 @@ class DownloadPathViewTests(PermissionTests):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "artifacts:download-path",
-            kwargs={"artifact_id": 10, "path": "package.deb"},
+            "workspaces:artifacts:download-path",
+            kwargs={"wname": "test", "artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
 
@@ -893,7 +898,7 @@ class DownloadPathViewTests(PermissionTests):
     def test_get_subdirectory_does_not_exist_404(self):
         """View return HTTP 404 Not Found: no files in the subdirectory."""
         subdirectory = "does-not-exist"
-        response = self.get_artifact(self.artifact.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.artifact, "tar.gz", subdirectory)
 
         self.assertContains(
             response,
@@ -906,7 +911,7 @@ class DownloadPathViewTests(PermissionTests):
     def test_get_subdirectory_only_tar_gz(self):
         """View return tar.gz file with the files from a subdirectory."""
         subdirectory = "src/lib"
-        response = self.get_artifact(self.tree.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["Content-Disposition"],
@@ -924,7 +929,7 @@ class DownloadPathViewTests(PermissionTests):
     def test_get_unsupported_archive_parameter(self):
         """View return HTTP 400 Bad Request: unsupported archive parameter."""
         archive_format = "tar.xz"
-        response = self.get_artifact(self.artifact.id, archive_format)
+        response = self.get_artifact(self.artifact, archive_format)
         self.assertResponse400(
             response,
             f"Invalid archive parameter: '{archive_format}'. "
@@ -934,7 +939,7 @@ class DownloadPathViewTests(PermissionTests):
     def test_path_without_archive(self):
         """Check downloading a path with a missing archive format."""
         response = self.get_artifact(
-            self.tree.id, archive=None, subdirectory="src"
+            self.tree, archive=None, subdirectory="src"
         )
         self.assertResponse400(
             response, "archive argument needed when downloading directories"
@@ -942,7 +947,7 @@ class DownloadPathViewTests(PermissionTests):
 
     def test_get_artifact_auto_file(self):
         """Check downloading whole artifact with auto download format."""
-        response = self.get_artifact(self.artifact.id, archive=None)
+        response = self.get_artifact(self.artifact, archive=None)
         self.assertFileResponse(response, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["content-type"], "text/markdown; charset=utf-8"
@@ -950,12 +955,12 @@ class DownloadPathViewTests(PermissionTests):
 
     def test_get_artifact_auto_tree(self):
         """Check downloading whole artifact with auto download format."""
-        response = self.get_artifact(self.tree.id, archive=None)
+        response = self.get_artifact(self.tree, archive=None)
         self.assertResponseDownloadsTree(response)
 
     def test_get_artifact_tar_gz(self):
         """Download a whole artifact as .tar.gz."""
-        response = self.get_artifact(self.tree.id, "tar.gz")
+        response = self.get_artifact(self.tree, "tar.gz")
         self.assertResponseDownloadsTree(response)
 
 

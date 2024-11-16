@@ -32,4 +32,14 @@ urlpatterns = [
         views.ArtifactDetailView.as_view(),
         name="detail",
     ),
+    path(
+        "<int:artifact_id>/download/<path:path>",
+        views.DownloadPathView.as_view(),
+        name="download-path",
+    ),
+    path(
+        "<int:artifact_id>/download/",
+        views.DownloadPathView.as_view(),
+        name="download",
+    ),
 ]

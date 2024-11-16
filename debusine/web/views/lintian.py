@@ -13,8 +13,6 @@ import uuid
 from functools import cached_property
 from typing import Any
 
-from django.urls import reverse
-
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import BaseArtifactDataModel
 from debusine.db.models import Artifact, FileInArtifact
@@ -178,10 +176,7 @@ class LintianView(WorkRequestPlugin):
             for file_in_artifact in artifact.fileinartifact_set.order_by("id"):
                 if file_in_artifact.path == Lintian.CAPTURE_OUTPUT_FILENAME:
                     return (
-                        reverse(
-                            "artifacts:download",
-                            kwargs={"artifact_id": artifact.id},
-                        )
+                        artifact.get_absolute_url_download()
                         + Lintian.CAPTURE_OUTPUT_FILENAME
                     )
 
