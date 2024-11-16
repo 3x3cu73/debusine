@@ -1031,14 +1031,16 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         with self.open_debug_log_file(log_filename, mode="ab") as cmd_log:
             msg = f"Executing: {shlex.join(cmd)}\n"
             cmd_log.write(msg.encode())
-            self.executor_instance.run(
+            cmd_log.flush()
+            p = self.executor_instance.run(
                 cmd,
                 run_as_root=run_as_root,
                 stdout=cmd_log,
                 stderr=cmd_log,
                 check=check,
             )
-            cmd_log.write(b"Completed.\n")
+            msg = f"Execution completed (exit code {p.returncode})\n"
+            cmd_log.write(msg.encode())
 
     def cleanup(self) -> None:
         """
