@@ -13,9 +13,10 @@ import abc
 import io
 import os.path
 import tarfile
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar, TYPE_CHECKING, cast
 
 import lxml
 import yaml
@@ -24,6 +25,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max
 from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
+from django.test import Client
 from django.urls import reverse
 from django.utils.http import http_date
 from rest_framework import status
@@ -43,6 +45,7 @@ from debusine.test.django import (
     AllowAll,
     DenyAll,
     TestCase,
+    TestResponseType,
     override_permission,
 )
 from debusine.web.views import ui_shortcuts
@@ -58,13 +61,15 @@ class PermissionTests(TestCase, abc.ABC):
     # Note: this is deleted at the end of the file, to prevent it from being
     # run as a test case
 
+    user: ClassVar[User]
+
     @abc.abstractmethod
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
     ):
         """Override to perform a get request to drive permission tests."""
 
-    def test_check_denied_private_workspace(self):
+    def test_check_denied_private_workspace(self) -> None:
         """Permission denied: no token, logged user or public workspace."""
         response = self.permission_tests_get(include_token=False)
         self.assertContains(
@@ -73,26 +78,26 @@ class PermissionTests(TestCase, abc.ABC):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_check_permissions_valid_token_allowed(self):
+    def test_check_permissions_valid_token_allowed(self) -> None:
         """Permission granted: valid token."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_check_permissions_public_workspace(self):
+    def test_check_permissions_public_workspace(self) -> None:
         """Permission granted: without a token but it is a public workspace."""
         response = self.permission_tests_get(
             include_token=False, public_workspace=True
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_check_permission_logged_user(self):
+    def test_check_permission_logged_user(self) -> None:
         """Permission granted: user is logged in."""
         self.client.force_login(self.user)
 
         response = self.permission_tests_get(include_token=False)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_check_can_display(self):
+    def test_check_can_display(self) -> None:
         """Check that Artifact.can_display is honored."""
         with override_permission(Artifact, "can_display", AllowAll):
             response = self.permission_tests_get(
@@ -471,7 +476,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             **headers,
         )
 
-    def test_invalid_artifact_id(self):
+    def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
@@ -492,7 +497,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_invalid_file_in_artifact_id(self):
+    def test_invalid_file_in_artifact_id(self) -> None:
         """Test viewing a file_in_artifact ID that does not exist."""
         file_in_artifact_id = (
             FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -515,7 +520,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_invalid_file_in_artifact_path(self):
+    def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
@@ -535,7 +540,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_get(self):
+    def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -597,7 +602,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             **headers,
         )
 
-    def test_invalid_artifact_id(self):
+    def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
@@ -618,7 +623,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_invalid_file_in_artifact_id(self):
+    def test_invalid_file_in_artifact_id(self) -> None:
         """Test viewing a file_in_artifact ID that does not exist."""
         file_in_artifact_id = (
             FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -641,7 +646,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_invalid_file_in_artifact_path(self):
+    def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
@@ -661,7 +666,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_get(self):
+    def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -775,14 +780,13 @@ class DownloadPathViewTests(PermissionTests):
         archive: str | None = None,
         subdirectory: str | None = None,
         **get_kwargs,
-    ) -> HttpResponseBase:
+    ) -> TestResponseType:
         """Request to download an artifact_id."""
         reverse_kwargs: dict[str, Any] = {
             "wname": artifact.workspace.name,
             "artifact_id": artifact.id,
         }
         viewname = "workspaces:artifacts:download"
-
         if subdirectory is not None:
             viewname = "workspaces:artifacts:download-path"
             reverse_kwargs["path"] = subdirectory
@@ -848,7 +852,7 @@ class DownloadPathViewTests(PermissionTests):
             http_date(self.tree.created_at.timestamp()),
         )
 
-    def test_path_url_does_not_end_in_slash(self):
+    def test_path_url_does_not_end_in_slash(self) -> None:
         """
         URL to download a file does not end in /.
 
@@ -861,7 +865,7 @@ class DownloadPathViewTests(PermissionTests):
         )
         self.assertFalse(url.endswith("/"))
 
-    def test_get_file(self):
+    def test_get_file(self) -> None:
         """Get return the file."""
         response = self.get_file()
         self.assertFileResponse(response, status.HTTP_200_OK)
@@ -869,7 +873,7 @@ class DownloadPathViewTests(PermissionTests):
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_path_artifact_does_not_exist(self):
+    def test_get_path_artifact_does_not_exist(self) -> None:
         """Get return 404: artifact not found."""
         non_existing_artifact_id = 0
 
@@ -881,7 +885,7 @@ class DownloadPathViewTests(PermissionTests):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_get_file_file_does_not_exist(self):
+    def test_get_file_file_does_not_exist(self) -> None:
         """Get return 404: artifact found but file not found."""
         file_path_no_exist = "does-not-exist"
 
@@ -895,7 +899,7 @@ class DownloadPathViewTests(PermissionTests):
             html=True,
         )
 
-    def test_get_subdirectory_does_not_exist_404(self):
+    def test_get_subdirectory_does_not_exist_404(self) -> None:
         """View return HTTP 404 Not Found: no files in the subdirectory."""
         subdirectory = "does-not-exist"
         response = self.get_artifact(self.artifact, "tar.gz", subdirectory)
@@ -908,7 +912,7 @@ class DownloadPathViewTests(PermissionTests):
             html=True,
         )
 
-    def test_get_subdirectory_only_tar_gz(self):
+    def test_get_subdirectory_only_tar_gz(self) -> None:
         """View return tar.gz file with the files from a subdirectory."""
         subdirectory = "src/lib"
         response = self.get_artifact(self.tree, "tar.gz", subdirectory)
@@ -917,7 +921,9 @@ class DownloadPathViewTests(PermissionTests):
             response.headers["Content-Disposition"],
             f'attachment; filename="artifact-{self.tree.id}-src_lib.tar.gz"',
         )
-        response_content = io.BytesIO(b"".join(response.streaming_content))
+        response_content = io.BytesIO(
+            b"".join(getattr(response, "streaming_content"))
+        )
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")
 
@@ -926,7 +932,7 @@ class DownloadPathViewTests(PermissionTests):
         )
         self.assertEqual(tar.getnames(), expected_files)
 
-    def test_get_unsupported_archive_parameter(self):
+    def test_get_unsupported_archive_parameter(self) -> None:
         """View return HTTP 400 Bad Request: unsupported archive parameter."""
         archive_format = "tar.xz"
         response = self.get_artifact(self.artifact, archive_format)
@@ -936,7 +942,7 @@ class DownloadPathViewTests(PermissionTests):
             "Supported: auto, tar.gz",
         )
 
-    def test_path_without_archive(self):
+    def test_path_without_archive(self) -> None:
         """Check downloading a path with a missing archive format."""
         response = self.get_artifact(
             self.tree, archive=None, subdirectory="src"
@@ -945,7 +951,7 @@ class DownloadPathViewTests(PermissionTests):
             response, "archive argument needed when downloading directories"
         )
 
-    def test_get_artifact_auto_file(self):
+    def test_get_artifact_auto_file(self) -> None:
         """Check downloading whole artifact with auto download format."""
         response = self.get_artifact(self.artifact, archive=None)
         self.assertFileResponse(response, status.HTTP_200_OK)
@@ -953,15 +959,165 @@ class DownloadPathViewTests(PermissionTests):
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_artifact_auto_tree(self):
+    def test_get_artifact_auto_tree(self) -> None:
         """Check downloading whole artifact with auto download format."""
         response = self.get_artifact(self.tree, archive=None)
         self.assertResponseDownloadsTree(response)
 
-    def test_get_artifact_tar_gz(self):
+    def test_get_artifact_tar_gz(self) -> None:
         """Download a whole artifact as .tar.gz."""
         response = self.get_artifact(self.tree, "tar.gz")
         self.assertResponseDownloadsTree(response)
+
+
+class DownloadPathViewAuthTests(TestCase):
+    """Tests for authorization on the DownloadPathView class."""
+
+    playground_memory_file_store = False
+
+    user: ClassVar[User]
+    artifact: ClassVar[Artifact]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up the test fixture."""
+        super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
+        cls.artifact, _ = cls.playground.create_artifact(
+            ["README"], files_size=100, create_files=True
+        )
+
+    def make_private(self) -> None:
+        """Make the artifact workspace private."""
+        self.artifact.workspace.public = False
+        self.artifact.workspace.save()
+
+    def make_owner(self) -> None:
+        """Make the user owner of the workspace."""
+        self.playground.create_group_role(
+            self.artifact.workspace, Workspace.Roles.OWNER, self.user
+        )
+
+    def get(
+        self,
+        token: Token | None = None,
+        user: User | None = None,
+        subpath: bool = False,
+    ) -> bool:
+        """Call the whoami API view."""
+        client = Client()
+        if user is not None:
+            client.force_login(user)
+
+        headers = {}
+        if token:
+            headers["token"] = token.key
+
+        reverse_kwargs: dict[str, Any] = {
+            "wname": self.artifact.workspace.name,
+            "artifact_id": self.artifact.id,
+        }
+
+        if subpath:
+            viewname = "workspaces:artifacts:download-path"
+            reverse_kwargs["path"] = "README"
+        else:
+            viewname = "workspaces:artifacts:download"
+
+        response = client.get(
+            reverse(viewname, kwargs=reverse_kwargs),
+            headers=headers,
+        )
+        return response.status_code == status.HTTP_200_OK
+
+    def assertAllowed(
+        self, token: Token | None = None, user: User | None = None
+    ) -> None:
+        """Ensure the given auth credentials pass."""
+        self.assertTrue(self.get(token=token, user=user, subpath=False))
+        self.assertTrue(self.get(token=token, user=user, subpath=True))
+
+    def assertDenied(
+        self, token: Token | None = None, user: User | None = None
+    ) -> None:
+        """Ensure the given auth credentials do not pass."""
+        self.assertFalse(self.get(token=token, user=user, subpath=False))
+        self.assertFalse(self.get(token=token, user=user, subpath=True))
+
+    def test_public_with_bare_token(self) -> None:
+        """Try a bare token on a public workspace."""
+        token = self.playground.create_bare_token()
+        self.assertAllowed(token)
+
+    def test_private_with_bare_token(self) -> None:
+        """Try a bare token on a private workspace."""
+        token = self.playground.create_bare_token()
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_public_with_worker_token(self) -> None:
+        """Try a worker token on a public workspace."""
+        token = self.playground.create_worker_token()
+        self.assertAllowed(token)
+
+    def test_private_with_worker_token(self) -> None:
+        """Try a worker token on a private workspace."""
+        token = self.playground.create_worker_token()
+        self.make_private()
+        self.assertAllowed(token)
+
+    def test_public_with_user_token(self) -> None:
+        """Try a user token on a public workspace."""
+        token = self.playground.create_user_token()
+        self.assertAllowed(token)
+
+    def test_private_with_user_token(self) -> None:
+        """Try a user token on a private workspace."""
+        token = self.playground.create_user_token()
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_private_with_owner_token(self) -> None:
+        """Try a owner user token on a private workspace."""
+        token = self.playground.create_user_token()
+        self.make_private()
+        self.make_owner()
+        self.assertAllowed(token)
+
+    def test_public_with_token_disabled(self) -> None:
+        """Try a disabled Token on a public workspace."""
+        token = self.playground.create_user_token(enabled=False)
+        self.assertAllowed(token)
+
+    def test_private_with_token_disabled(self) -> None:
+        """Try a disabled Token on a public workspace."""
+        token = self.playground.create_user_token(enabled=False)
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_public_with_no_token(self) -> None:
+        """Try without a token on a public workspace."""
+        self.assertAllowed()
+
+    def test_private_with_no_token(self) -> None:
+        """Try without a token on a private workspace."""
+        self.make_private()
+        self.assertDenied()
+
+    def test_public_with_user(self) -> None:
+        """Try session user on a public workspace."""
+        self.assertAllowed(user=self.user)
+
+    def test_private_with_user(self) -> None:
+        """Try session user on a private workspace."""
+        self.make_private()
+        self.assertDenied(user=self.user)
+
+    def test_private_with_owner_user(self) -> None:
+        """Try session user on an owned private workspace."""
+        self.make_private()
+        self.make_owner()
+        self.assertAllowed(user=self.user)
 
 
 class CreateArtifactViewTests(TestCase):
@@ -1040,12 +1196,12 @@ class CreateArtifactViewTests(TestCase):
 
             self.assertEqual(file_in_artifact.path, file_to_upload.name)
 
-    def test_create_artifact_one_file(self):
+    def test_create_artifact_one_file(self) -> None:
         """Post to "user:artifact-create" to create an artifact: one file."""
         file = SimpleUploadedFile("testfile.txt", b"some_file_content")
         self.verify_create_artifact_with_files([file])
 
-    def test_create_artifact_two_files(self):
+    def test_create_artifact_two_files(self) -> None:
         """Post to "user:artifact-create" to create an artifact: two files."""
         files = [
             SimpleUploadedFile("testfile.txt", b"some_file_content"),
@@ -1053,7 +1209,7 @@ class CreateArtifactViewTests(TestCase):
         ]
         self.verify_create_artifact_with_files(files)
 
-    def test_create_work_request_permission_denied(self):
+    def test_create_work_request_permission_denied(self) -> None:
         """A non-authenticated request cannot get the form (or post)."""
         url = reverse(
             "workspaces:artifacts:create",
@@ -1061,7 +1217,7 @@ class CreateArtifactViewTests(TestCase):
         )
         for method in [self.client.get, self.client.post]:
             with self.subTest(method):
-                response = method(url)
+                response = cast(Callable[[str], TestResponseType], method)(url)
                 self.assertEqual(
                     response.status_code, status.HTTP_403_FORBIDDEN
                 )
