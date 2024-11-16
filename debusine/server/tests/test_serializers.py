@@ -387,16 +387,15 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_build_absolute_download_url(self):
         """_download_url() return the expected URL."""
-        artifact_id = 11
         host = "example.com"
 
         request = RequestFactory().get("/test", HTTP_HOST=host)
 
         actual = ArtifactSerializerResponse._build_absolute_download_url(
-            artifact_id, request
+            self.artifact, request
         )
         path = reverse(
-            "artifacts:download", kwargs={"artifact_id": artifact_id}
+            "artifacts:download", kwargs={"artifact_id": self.artifact.id}
         )
         expected = f"{request.scheme}://{host}{path}"
 

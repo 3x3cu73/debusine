@@ -368,12 +368,14 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         return self._base_download_url + "?archive=tar.gz"
 
     @staticmethod
-    def _build_absolute_download_url(artifact_id: int, request: Request) -> str:
+    def _build_absolute_download_url(
+        artifact: Artifact, request: Request
+    ) -> str:
         """Return URL to download the artifact (without the archive format)."""
         return request.build_absolute_uri(
             reverse(
                 "artifacts:download",
-                kwargs={"artifact_id": artifact_id},
+                kwargs={"artifact_id": artifact.id},
             )
         )
 
@@ -384,7 +386,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         """Given an artifact and request return ArtifactSerializerResponse."""
         serialized = ArtifactSerializerResponse(artifact)
         serialized._base_download_url = cls._build_absolute_download_url(
-            artifact.id, request
+            artifact, request
         )
         return serialized
 
