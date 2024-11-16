@@ -91,7 +91,7 @@ Worker
     if ``DEBUSINE_FQDN`` is under a non-email-suitable domain.
   * Drop unnecessary ``sbuild:host_architecture`` from dynamic metadata.
 
-* Add :ref:`task-debdiff`.
+* Add :ref:`task-deb-diff`.
 
 Signing
 ~~~~~~~
