@@ -16,6 +16,7 @@ from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     File,
@@ -91,6 +92,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             },
         )
 
+    @context.disable_permission_checks()
     def test_serialize_include_artifact_ids_created_by_work_request(self):
         """Assert serialized WorkRequest include artifact ids created by it."""
         artifact_1, _ = self.create_artifact(work_request=self.work_request)
@@ -323,6 +325,7 @@ class ArtifactSerializerTests(TestCase):
 class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactSerializerResponse class."""
 
+    @context.disable_permission_checks()
     def setUp(self):
         """Set up test."""
         self.files_to_add = ["Makefile", "README.txt"]

@@ -114,23 +114,24 @@ class DeleteExpiredCommandTests(TestCase):
 
     def test_delete_expired_dry_run_verbose(self) -> None:
         """Test delete_expired artifacts dry-run: no deletion."""
-        artifact_id_1, artifact_id_2 = Artifact.objects.all()
+        with context.disable_permission_checks():
+            artifact_id_1, artifact_id_2 = Artifact.objects.all()
 
-        # Add an artifact with a file
-        artifact_id_3, _ = self.create_artifact(
-            paths=["README"], create_files=True, expiration_delay=1
-        )
-        artifact_id_3.created_at = timezone.now() - timedelta(days=2)
-        artifact_id_3.save()
+            # Add an artifact with a file
+            artifact_id_3, _ = self.create_artifact(
+                paths=["README"], create_files=True, expiration_delay=1
+            )
+            artifact_id_3.created_at = timezone.now() - timedelta(days=2)
+            artifact_id_3.save()
 
-        collection_1 = self.playground.create_collection(
-            "internal", CollectionCategory.WORKFLOW_INTERNAL
-        )
-        work_request_1 = self.playground.create_work_request(
-            created_at=timezone.now() - timedelta(days=365),
-            expiration_delay=timedelta(days=1),
-            internal_collection=collection_1,
-        )
+            collection_1 = self.playground.create_collection(
+                "internal", CollectionCategory.WORKFLOW_INTERNAL
+            )
+            work_request_1 = self.playground.create_work_request(
+                created_at=timezone.now() - timedelta(days=365),
+                expiration_delay=timedelta(days=1),
+                internal_collection=collection_1,
+            )
 
         num_artifacts = Artifact.objects.count()
         num_artifact_relations = ArtifactRelation.objects.count()
@@ -226,6 +227,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
     playground_memory_file_store = False
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test."""
         self.out = io.StringIO()
@@ -234,18 +236,21 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.operation.initial_time = timezone.now()
         self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_artifact_no_expiration_date(self) -> None:
         """One artifact, not expired: keep it."""
         artifact, _ = self.create_artifact(expiration_delay=0)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_artifact_expires_tomorrow(self) -> None:
         """One artifact, not expired (expires tomorrow): keep it."""
         artifact, _ = self.create_artifact(expiration_delay=1)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_only_artifact_is_expired(self) -> None:
         """One artifact, expired yesterday. No artifacts are kept."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -269,6 +274,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_only_artifact_is_retained(self) -> None:
         """One artifact, expired yesterday. retains_artifacts is set."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -291,6 +297,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_1.id})
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_artifacts_retained_by_workflow(self) -> None:
         """RetainsArtifacts.WORKFLOWS retains while the workflow is active."""
         template = WorkflowTemplate.objects.create(
@@ -330,6 +337,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             },
         )
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self) -> None:
         """Keep both artifacts: the expired is targeted by the not-expired."""
         artifact_expired, _ = self.create_artifact(expiration_delay=1)
@@ -344,6 +352,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_expired.id, artifact_not_expired.id},
         )
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_no_artifact_all_expired_two(self) -> None:
         """Two artifacts (related), both expired."""
         artifact_expired_1, _ = self.create_artifact(expiration_delay=1)
@@ -357,6 +366,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_no_artifact_all_expired_three(self) -> None:
         """All artifacts are expired."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -374,6 +384,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self) -> None:
         """Three artifacts, keep two (non-expired and target of non-expired)."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -392,6 +403,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_1.id, artifact_2.id},
         )
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_isolated(self) -> None:
         """Two expired and one non-expired isolated."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -407,6 +419,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_3.id})
 
+    @context.disable_permission_checks()
     def test_mark_to_keep_artifacts_circular_dependency(self) -> None:
         """Artifacts are not expired (keep), have a circular dependency."""
         artifact_1, _ = self.create_artifact(expiration_delay=0)
@@ -420,6 +433,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_1.id, artifact_2.id},
         )
 
+    @context.disable_permission_checks()
     def test_sweep_delete_artifacts(self) -> None:
         """Sweep() delete the artifacts and print progress."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
@@ -451,27 +465,29 @@ class DeleteExpiredArtifactsTests(TestCase):
             _format_deleted_artifacts({artifact_1, artifact_2}),
         )
 
+    @context.disable_permission_checks()
     def test_sweep_delete_artifacts_no_retains(self) -> None:
         """Sweep() delete the artifacts from the collections."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data={
-                "codename": "bookworm",
-                "architecture": "amd64",
-                "variant": "apt",
-                "with_dev": True,
-            },
-            expiration_delay=1,
-        )
-        artifact.created_at = timezone.now() - timedelta(days=2)
-        artifact.save()
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={
+                    "codename": "bookworm",
+                    "architecture": "amd64",
+                    "variant": "apt",
+                    "with_dev": True,
+                },
+                expiration_delay=1,
+            )
+            artifact.created_at = timezone.now() - timedelta(days=2)
+            artifact.save()
 
-        collection = Collection.objects.create(
-            name="Debian",
-            category=CollectionCategory.ENVIRONMENTS,
-            workspace=default_workspace(),
-            retains_artifacts=Collection.RetainsArtifacts.NEVER,
-        )
+            collection = Collection.objects.create(
+                name="Debian",
+                category=CollectionCategory.ENVIRONMENTS,
+                workspace=default_workspace(),
+                retains_artifacts=Collection.RetainsArtifacts.NEVER,
+            )
 
         manager = DebianEnvironmentsManager(collection=collection)
         manager.add_artifact(
@@ -492,6 +508,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             _format_deleted_artifacts({artifact}),
         )
 
+    @context.disable_permission_checks()
     def test_delete_artifact_all_related_files(self) -> None:
         """_delete_artifact() deletes all the artifact's related models."""
         path_in_artifact = "README"
@@ -529,6 +546,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertTrue(filepath.exists())
 
+    @context.disable_permission_checks()
     def test_delete_artifact_not_related_files(self) -> None:
         """
         Two files created, _delete_artifact() delete the Artifact.
@@ -586,6 +604,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.assertTrue(file_to_keep_path.exists())
         self.assertTrue(file_to_delete_path.exists())
 
+    @context.disable_permission_checks()
     def test_delete_artifact_dry_run(self) -> None:
         """_delete_artifact() does nothing: running in dry-run."""
         artifact, _ = self.create_artifact(expiration_delay=1)
@@ -633,6 +652,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         # And the file is gone...
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
+    @context.disable_permission_checks()
     def test_delete_files_from_stores_file_was_re_added(self) -> None:
         """
         _delete_files_from_stores does not delete the file.
@@ -655,6 +675,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
     playground_memory_file_store = False
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test."""
         super().setUp()

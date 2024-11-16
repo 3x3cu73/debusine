@@ -1026,10 +1026,11 @@ class WorkRequestTests(TestCase):
             wr.retry()
 
         # Create the looked up artifact
-        tarball, _ = self.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data={"architecture": "amd64", "codename": "bookworm"},
-        )
+        with context.disable_permission_checks():
+            tarball, _ = self.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={"architecture": "amd64", "codename": "bookworm"},
+            )
         collection.manager.add_artifact(tarball, user=self.user)
 
         self.assertTrue(wr.can_retry())
@@ -2356,6 +2357,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             self.work_request.create_child("noop")
 
+    @context.disable_permission_checks()
     def test_update_collection_with_artifacts(self) -> None:
         """Update collection with artifacts on task completion."""
         wr = WorkRequest.objects.create(
@@ -2459,6 +2461,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertEqual(item.artifact, a_added)
 
+    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
         """Without name_template, variables are passed through."""
         wr = WorkRequest.objects.create(
@@ -2497,6 +2500,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertIsNotNone(item.artifact, tarball)
 
+    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_constraint_violation(
         self,
     ) -> None:
@@ -2554,6 +2558,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             wr.mark_completed(WorkRequest.Results.SUCCESS)
 
+    @context.disable_permission_checks()
     def test_update_collection_with_artifacts_invalid_variables(self) -> None:
         """A failure to expand variables is an error."""
         wr = WorkRequest.objects.create(

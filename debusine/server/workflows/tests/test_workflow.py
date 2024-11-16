@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
 )
 from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import CollectionItem, WorkRequest, default_workspace
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows import NoopWorkflow, Workflow
@@ -356,9 +357,10 @@ class WorkflowTests(TestCase):
 
     def test_lookup_result_binary_packages_artifact(self) -> None:
         """lookup_result_architecture with a binary-packages artifact."""
-        artifact = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "i386"
-        )
+        with context.disable_permission_checks():
+            artifact = self.playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0-1", "1.0-1", "i386"
+            )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
         )
@@ -367,15 +369,16 @@ class WorkflowTests(TestCase):
 
     def test_lookup_result_debian_binary_package(self) -> None:
         """lookup_result_architecture return arch from a binary package."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGE,
-            data={
-                "srcpkg_name": "hello",
-                "srcpkg_version": "1.0.0",
-                "deb_fields": {"Architecture": "amd64"},
-                "deb_control_files": [],
-            },
-        )
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data={
+                    "srcpkg_name": "hello",
+                    "srcpkg_version": "1.0.0",
+                    "deb_fields": {"Architecture": "amd64"},
+                    "deb_control_files": [],
+                },
+            )
 
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -388,16 +391,17 @@ class WorkflowTests(TestCase):
 
     def test_lookup_result_debian_upload(self) -> None:
         """lookup_result_architecture return arch from an upload artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.UPLOAD,
-            data={
-                "type": "dpkg",
-                "changes_fields": {
-                    "Architecture": "amd64",
-                    "Files": [{"name": "test.deb"}],
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.UPLOAD,
+                data={
+                    "type": "dpkg",
+                    "changes_fields": {
+                        "Architecture": "amd64",
+                        "Files": [{"name": "test.deb"}],
+                    },
                 },
-            },
-        )
+            )
 
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
@@ -410,15 +414,16 @@ class WorkflowTests(TestCase):
 
     def test_lookup_result_other_artifacts(self) -> None:
         """lookup_result_architecture with source package artifact."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": "hello",
-                "version": "1.0-1",
-                "type": "dpkg",
-                "dsc_fields": {"Architecture": "any"},
-            },
-        )
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data={
+                    "name": "hello",
+                    "version": "1.0-1",
+                    "type": "dpkg",
+                    "dsc_fields": {"Architecture": "any"},
+                },
+            )
         result = LookupResult(
             result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
         )

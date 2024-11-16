@@ -14,6 +14,7 @@ from typing import ClassVar
 from django.template import Context
 from django.utils.safestring import SafeString
 
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
@@ -32,6 +33,7 @@ class TestUIShortcuts(TestCase):
     buildlog: ClassVar[Artifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()

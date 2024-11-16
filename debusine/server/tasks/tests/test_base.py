@@ -14,6 +14,7 @@ from pathlib import Path
 from django.test import TestCase
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
+from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.tasks.base import BaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
@@ -131,6 +132,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
 
         return artifact
 
+    @context.disable_permission_checks()
     def test_upload_work_request_debug_logs_with_relation(self):
         """
         Artifact is created and uploaded. Relation is created.
@@ -155,6 +157,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(relation.target, source_artifact)
         self.assertEqual(relation.type, ArtifactRelation.Relations.RELATES_TO)
 
+    @context.disable_permission_checks()
     def test_upload_work_request_debug_logs(self):
         """Artifact is created and uploaded."""
         expected_files = self.setup_upload_work_request_debug_logs()

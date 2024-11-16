@@ -258,6 +258,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(self.failureException, expected_message):
             self.assert_token_key_included_in_all_requests(token)
 
+    @context.disable_permission_checks()
     def test_create_artifact_relation_default_type(self) -> None:
         """create_artifact_relation() create artifact with type=RELATED_TO."""
         artifact, _ = self.create_artifact()
@@ -274,6 +275,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             ArtifactRelation.Relations.RELATES_TO,
         )
 
+    @context.disable_permission_checks()
     def test_create_artifact_relation_specific_type(self) -> None:
         """create_artifact_relation() create artifact with given type."""
         artifact, _ = self.create_artifact()
@@ -304,12 +306,14 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         assert local_path is not None
         self.assertEqual(local_path.read_bytes(), contents)
 
+    @context.disable_permission_checks()
     def test_create_artifact_default_expire_date(self) -> None:
         """create_artifact() set expire_at to None by default."""
         artifact, _ = self.create_artifact()
         artifact.refresh_from_db()
         self.assertIsNone(artifact.expire_at)
 
+    @context.disable_permission_checks()
     def test_create_artifact_expire_date(self) -> None:
         """create_artifact() set expire_at use correct expire_at.."""
         now = timezone.now()
@@ -319,6 +323,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         artifact.refresh_from_db()
         self.assertEqual(artifact.expire_at, now)
 
+    @context.disable_permission_checks()
     def test_create_artifact_create_files(self) -> None:
         """create_artifact() returns an Artifact and create files."""
         paths = ["src/a", "b"]
@@ -343,6 +348,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                 local_path.read_bytes(), files_contents[file_in_artifact.path]
             )
 
+    @context.disable_permission_checks()
     def test_create_artifact_do_not_create_files(self) -> None:
         """create_artifact() returns an Artifact and does not create files."""
         artifact, _ = self.create_artifact(["README"], create_files=False)

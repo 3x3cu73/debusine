@@ -143,8 +143,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_compute_dynamic_data_sbuild(self) -> None:
         """Test compute_dynamic_data with nonempty result."""
         playground = Playground()
-        source = playground.create_source_artifact()
-        environment_item = playground.create_debian_environment()
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact()
+            environment_item = playground.create_debian_environment()
         assert environment_item.artifact is not None
         environment = environment_item.artifact
         wr = playground.create_sbuild_work_request(
@@ -167,7 +168,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_source_artifact(self) -> None:
         """Test creating a source artifact."""
         playground = Playground()
-        source = playground.create_source_artifact()
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact()
         self.assertEqual(source.category, ArtifactCategory.SOURCE_PACKAGE)
         self.assertEqual(source.workspace, playground.get_default_workspace())
         self.assertEqual(source.files.count(), 0)
@@ -180,9 +182,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_minimal_binary_packages_artifact(self) -> None:
         """Test creating a binary_packages artifact."""
         playground = Playground()
-        bp = playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "amd64"
-        )
+        with context.disable_permission_checks():
+            bp = playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0-1", "1.0-1", "amd64"
+            )
         self.assertEqual(bp.category, ArtifactCategory.BINARY_PACKAGES)
         self.assertEqual(bp.workspace, playground.get_default_workspace())
         self.assertEqual(bp.files.count(), 0)
@@ -199,7 +202,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_source_artifact_with_files(self) -> None:
         """Test creating a source artifact with its files."""
         playground = Playground()
-        source = playground.create_source_artifact(create_files=True)
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact(create_files=True)
         files = sorted(
             FileInArtifact.objects.filter(artifact=source),
             key=lambda f: f.path,
@@ -212,7 +216,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_build_log_artifact(self) -> None:
         """Test creating a build log artifact."""
         playground = Playground()
-        buildlog = playground.create_build_log_artifact()
+        with context.disable_permission_checks():
+            buildlog = playground.create_build_log_artifact()
         self.assertEqual(buildlog.category, ArtifactCategory.PACKAGE_BUILD_LOG)
         self.assertEqual(buildlog.workspace, playground.get_default_workspace())
         self.assertEqual(buildlog.files.count(), 1)
@@ -240,14 +245,15 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user = User.objects.create_user(
             username="custom", email="custom@example.org"
         )
-        work_request = playground.create_work_request(created_by=user)
-        buildlog = playground.create_build_log_artifact(
-            source="test",
-            version="2.0",
-            build_arch="arm64",
-            work_request=work_request,
-            contents=test_contents,
-        )
+        with context.disable_permission_checks():
+            work_request = playground.create_work_request(created_by=user)
+            buildlog = playground.create_build_log_artifact(
+                source="test",
+                version="2.0",
+                build_arch="arm64",
+                work_request=work_request,
+                contents=test_contents,
+            )
         self.assertEqual(buildlog.category, ArtifactCategory.PACKAGE_BUILD_LOG)
         self.assertEqual(buildlog.workspace, playground.get_default_workspace())
         self.assertEqual(buildlog.files.count(), 1)
@@ -265,6 +271,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         with backend.get_stream(file) as fd:
             self.assertEqual(fd.read(), test_contents)
 
+    @context.disable_permission_checks()
     def test_create_build_log_artifact_custom_user(self) -> None:
         """Test creating a build log artifact with custom user."""
         playground = Playground()
@@ -302,7 +309,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_debian_env_defaults(self) -> None:
         """Test create_debian_environment."""
         playground = Playground()
-        env_item = playground.create_debian_environment()
+        with context.disable_permission_checks():
+            env_item = playground.create_debian_environment()
         self.assertEqual(env_item.category, ArtifactCategory.SYSTEM_TARBALL)
         self.assertIsNotNone(env_item.artifact)
         self.assertEqual(
@@ -389,6 +397,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             },
         )
 
+    @context.disable_permission_checks()
     def test_create_debian_env_reuse(self) -> None:
         """Test object reuse of create_debian_environment."""
         playground = Playground()
@@ -404,9 +413,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_debian_env_image(self) -> None:
         """Test create_debian_environment for images."""
         playground = Playground()
-        env_item = playground.create_debian_environment(
-            category=ArtifactCategory.SYSTEM_IMAGE
-        )
+        with context.disable_permission_checks():
+            env_item = playground.create_debian_environment(
+                category=ArtifactCategory.SYSTEM_IMAGE
+            )
         self.assertEqual(env_item.category, ArtifactCategory.SYSTEM_IMAGE)
         self.assertIsNotNone(env_item.artifact)
         self.assertEqual(
@@ -445,12 +455,13 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_sbuild_work_request(self) -> None:
         """Test creating a sbuild work request."""
         playground = Playground()
-        source = playground.create_source_artifact()
-        environment_item = playground.create_debian_environment()
-        assert environment_item.artifact is not None
-        wr = playground.create_sbuild_work_request(
-            source=source, environment=environment_item.artifact
-        )
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact()
+            environment_item = playground.create_debian_environment()
+            assert environment_item.artifact is not None
+            wr = playground.create_sbuild_work_request(
+                source=source, environment=environment_item.artifact
+            )
 
         self.assertEqual(wr.workspace, playground.get_default_workspace())
         self.assertEqual(wr.created_by, playground.get_default_user())
@@ -481,8 +492,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_simulate_package_build(self) -> None:
         """Test simulating a whole package build."""
         playground = Playground()
-        source = playground.create_source_artifact()
-        wr = playground.simulate_package_build(source)
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact()
+            wr = playground.simulate_package_build(source)
 
         binaries: list[Artifact] = []
         buildlogs: list[Artifact] = []
@@ -729,8 +741,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         workflow = WorkRequest.objects.create_workflow(
             template=template, data={}, created_by=playground.get_default_user()
         )
-        source = playground.create_source_artifact()
-        wr = playground.simulate_package_build(source, workflow=workflow)
+        with context.disable_permission_checks():
+            source = playground.create_source_artifact()
+            wr = playground.simulate_package_build(source, workflow=workflow)
         self.assertEqual(wr.parent, workflow)
         self.assertEqual(
             wr.workflow_data,

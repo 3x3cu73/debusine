@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
@@ -71,6 +72,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
         return artifact
 
+    @context.disable_permission_checks()
     def add_uploads(
         self, work_request: WorkRequest, architectures: Iterable[str]
     ) -> None:

@@ -16,7 +16,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.context import context
-from debusine.db.models import Scope, Token
+from debusine.db.models import Scope, Token, Workspace
 from debusine.server.views.base import BaseAPIView, DebusineAPIException
 from debusine.test.django import (
     AllowAll,
@@ -53,6 +53,42 @@ class TestBaseAPIView(TestCase):
         self.assertIsNone(e.debusine_detail)
         self.assertIsNone(e.debusine_validation_errors)
         self.assertEqual(e.debusine_status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_set_current_workspace(self) -> None:
+        """Test the set_current_workspace method."""
+        workspace: Workspace | str
+        error: str | None
+        with context.disable_permission_checks():
+            workspace = self.playground.get_default_workspace()
+            private_workspace = self.playground.create_workspace(name="private")
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+        context.set_scope(scope)
+        context.set_user(user)
+        view = BaseAPIView()
+        for workspace, error in (
+            (workspace, None),
+            (workspace.name, None),
+            (
+                private_workspace,
+                "Workspace private not found in scope debusine",
+            ),
+            (
+                private_workspace.name,
+                "Workspace private not found in scope debusine",
+            ),
+            (
+                "does-not-exist",
+                "Workspace does-not-exist not found in scope debusine",
+            ),
+        ):
+            with self.subTest(workspace=workspace), context.local():
+                if not error:
+                    view.set_current_workspace(workspace)
+                else:
+                    with self.assertRaises(DebusineAPIException) as exc:
+                        view.set_current_workspace(workspace)
+                    self.assertEqual(exc.exception.debusine_detail, error)
 
 
 class TestWhoami(TestCase):

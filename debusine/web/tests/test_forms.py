@@ -465,6 +465,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(instance.created_by, self.user)
 
+    @context.disable_permission_checks()
     def test_form_save_commit(self) -> None:
         """Form save(commit=True) set created_by and saves into the DB."""
         category = self.artifact_category

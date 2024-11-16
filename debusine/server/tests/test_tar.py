@@ -15,6 +15,7 @@ from pathlib import Path
 
 from django.test import TestCase
 
+from debusine.db.context import context
 from debusine.server.tar import TarArtifact
 from debusine.test import TestHelpersMixin
 
@@ -24,6 +25,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
     playground_memory_file_store = False
 
+    @context.disable_permission_checks()
     def test_tar_small_chunks(self):
         """Assert that TarArtifact return data in small chunks."""
         file_paths = ["README"]
@@ -41,6 +43,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
+    @context.disable_permission_checks()
     def test_tar_subdirectory(self):
         """Test creating a tar for an artifact, only files from a subdir."""
         file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
@@ -62,6 +65,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
+    @context.disable_permission_checks()
     def test_tar(self):
         """Test creating a tar for an artifact."""
         file_paths = ["README", "README2", "doc/README3"]
@@ -118,6 +122,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
+    @context.disable_permission_checks()
     def test_next_raise_stop_iteration_file_not_found(self):
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]

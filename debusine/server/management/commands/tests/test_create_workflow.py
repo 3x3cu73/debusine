@@ -37,6 +37,7 @@ class CreateWorkflowCommandTests(TestCase):
     template: ClassVar[WorkflowTemplate]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()

@@ -14,6 +14,7 @@ from typing import Any
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import WorkRequest, WorkflowTemplate, default_workspace
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import UpdateEnvironmentsWorkflow
@@ -271,11 +272,12 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         collection = self.playground.create_collection(
             name="debian", category=CollectionCategory.ENVIRONMENTS
         )
-        tarball, _ = self.create_artifact(
-            category=ArtifactCategory.SYSTEM_TARBALL,
-            data={"architecture": "amd64"},
-            work_request=child,
-        )
+        with context.disable_permission_checks():
+            tarball, _ = self.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={"architecture": "amd64"},
+                work_request=child,
+            )
 
         child.mark_completed(WorkRequest.Results.SUCCESS)
 

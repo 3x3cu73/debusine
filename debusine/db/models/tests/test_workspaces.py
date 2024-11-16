@@ -380,6 +380,7 @@ class WorkspaceTests(TestCase):
         )
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
+    @context.disable_permission_checks()
     def test_is_file_in_workspace_other_file_stores(self) -> None:
         """
         Test file_stores and is_file_in_workspace return the correct values.

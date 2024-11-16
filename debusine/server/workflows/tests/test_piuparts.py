@@ -10,6 +10,7 @@
 """Unit tests for the piuparts workflow."""
 from typing import Any
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.tasks.models import TaskTypes
@@ -40,32 +41,37 @@ class PiupartsWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        # Expected architectures as per intersection of architectures
-        # of binary_artifacts and requested architectures
-        binaries_all = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "all"
-        )
-        binaries_amd64 = (
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0.0", "1.0.0", "amd64"
+        with context.disable_permission_checks():
+            # Expected architectures as per intersection of architectures
+            # of binary_artifacts and requested architectures
+            binaries_all = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "all"
+                )
             )
-        )
-        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "i386"
-        )
+            binaries_amd64 = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "amd64"
+                )
+            )
+            binaries_i386 = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "i386"
+                )
+            )
 
-        o = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data={
-                "binary_artifacts": [
-                    binaries_all.id,
-                    binaries_amd64.id,
-                    binaries_i386.id,
-                ],
-                "vendor": "debian",
-                "codename": "bookworm",
-            },
-        )
+            o = self.playground.create_workflow(
+                task_name="piuparts",
+                task_data={
+                    "binary_artifacts": [
+                        binaries_all.id,
+                        binaries_amd64.id,
+                        binaries_i386.id,
+                    ],
+                    "vendor": "debian",
+                    "codename": "bookworm",
+                },
+            )
         PiupartsWorkflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
@@ -167,6 +173,7 @@ class PiupartsWorkflowTests(TestCase):
             },
         )
 
+    @context.disable_permission_checks()
     def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_piuparts_workflow(extra_task_data={})

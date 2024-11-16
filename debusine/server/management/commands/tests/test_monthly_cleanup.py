@@ -18,6 +18,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
+from debusine.db.context import context
 from debusine.db.models import Artifact, FileInArtifact, FileStore, FileUpload
 from debusine.django.management.tests import call_command
 from debusine.project import settings
@@ -38,6 +39,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     playground_memory_file_store = False
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set common objects and settings."""
         # Using override_settings does not work (perhaps because it's a
@@ -73,12 +75,15 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         Also test that is not finding a file part of an artifact.
         """
-        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                paths=["README"], create_files=True
+            )
 
-        orphan_file = self.create_temporary_file(
-            directory=self.debusine_store_directory
-        )
-        self._set_modified_time_two_days_ago(orphan_file)
+            orphan_file = self.create_temporary_file(
+                directory=self.debusine_store_directory
+            )
+            self._set_modified_time_two_days_ago(orphan_file)
 
         stdout, stderr, exitcode = call_command(
             "monthly_cleanup", "--dry-run", verbosity=2
@@ -115,15 +120,16 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         Also test that file part of an artifact is not deleted.
         """
-        path_in_artifact = "README"
-        artifact, _ = self.create_artifact(
-            paths=[path_in_artifact], create_files=True
-        )
+        with context.disable_permission_checks():
+            path_in_artifact = "README"
+            artifact, _ = self.create_artifact(
+                paths=[path_in_artifact], create_files=True
+            )
 
-        temporary_file = self.create_temporary_file(
-            directory=self.debusine_store_directory
-        )
-        self._set_modified_time_two_days_ago(temporary_file)
+            temporary_file = self.create_temporary_file(
+                directory=self.debusine_store_directory
+            )
+            self._set_modified_time_two_days_ago(temporary_file)
         stdout, stderr, exitcode = call_command("monthly_cleanup")
 
         # The file was deleted
@@ -150,11 +156,12 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_empty_directory_dry_run(self) -> None:
         """Report delete an empty directory (but dry-run: does not delete)."""
-        empty_directory = self.create_temporary_directory(
-            directory=self.debusine_store_directory
-        )
-        self._set_modified_time_two_days_ago(empty_directory)
-        self.create_artifact(paths=["README"], create_files=True)
+        with context.disable_permission_checks():
+            empty_directory = self.create_temporary_directory(
+                directory=self.debusine_store_directory
+            )
+            self._set_modified_time_two_days_ago(empty_directory)
+            self.create_artifact(paths=["README"], create_files=True)
 
         stdout, stderr, exitcode = call_command(
             "monthly_cleanup", "--dry-run", verbosity=2
@@ -178,16 +185,17 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_empty_directory(self) -> None:
         """Delete an empty directory (and leave a non-empty directory)."""
-        empty_dir = self.create_temporary_directory(
-            directory=self.debusine_store_directory
-        )
-        self._set_modified_time_two_days_ago(empty_dir)
-        path_in_artifact = "README"
-        artifact, _ = self.create_artifact(
-            paths=[path_in_artifact],
-            create_files=True,
-            skip_add_files_in_store=False,
-        )
+        with context.disable_permission_checks():
+            empty_dir = self.create_temporary_directory(
+                directory=self.debusine_store_directory
+            )
+            self._set_modified_time_two_days_ago(empty_dir)
+            path_in_artifact = "README"
+            artifact, _ = self.create_artifact(
+                paths=[path_in_artifact],
+                create_files=True,
+                skip_add_files_in_store=False,
+            )
 
         stdout, stderr, exitcode = call_command("monthly_cleanup")
 
@@ -234,18 +242,21 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_uploads_no_delete_dry_run(self) -> None:
         """Unfinished, old FileUpload is not deleted: dry run."""
-        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
-        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                paths=["README"], create_files=True
+            )
+            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
-        temporary_file = self.create_temporary_file(
-            directory=self.debusine_upload_directory
-        )
+            temporary_file = self.create_temporary_file(
+                directory=self.debusine_upload_directory
+            )
 
-        file_upload = FileUpload.objects.create(
-            file_in_artifact=file_in_artifact, path=temporary_file.name
-        )
-        file_upload.last_activity_at = timezone.now() - timedelta(days=2)
-        file_upload.save()
+            file_upload = FileUpload.objects.create(
+                file_in_artifact=file_in_artifact, path=temporary_file.name
+            )
+            file_upload.last_activity_at = timezone.now() - timedelta(days=2)
+            file_upload.save()
 
         stdout, stderr, exitcode = call_command(
             "monthly_cleanup", "--dry-run", verbosity=2
@@ -271,17 +282,19 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_upload_deleted(self) -> None:
         """Unfinished and old FileUpload and its file is deleted."""
-        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
-        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
-
-        file_upload = FileUpload.objects.create(
-            file_in_artifact=file_in_artifact, path="some-file-path"
-        )
-        file_upload.last_activity_at = timezone.now() - timedelta(days=2)
-        file_upload.path = str(
-            Path(self.debusine_upload_directory) / "the-file"
-        )
-        file_upload.save()
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                paths=["README"], create_files=True
+            )
+            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+            file_upload = FileUpload.objects.create(
+                file_in_artifact=file_in_artifact, path="some-file-path"
+            )
+            file_upload.last_activity_at = timezone.now() - timedelta(days=2)
+            file_upload.path = (
+                Path(self.debusine_upload_directory) / "the-file"
+            ).as_posix()
+            file_upload.save()
 
         stdout, stderr, exitcode = call_command("monthly_cleanup")
 
@@ -299,15 +312,19 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_delete_unfinished_upload_not_deleted_recent_activity(self) -> None:
         """Unfinished FileUpload is not deleted: recent activity."""
-        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
-        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                paths=["README"], create_files=True
+            )
+            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
-        upload_temporary_file = self.create_temporary_file(
-            directory=self.debusine_upload_directory
-        )
-        file_upload = FileUpload.objects.create(
-            file_in_artifact=file_in_artifact, path=upload_temporary_file.name
-        )
+            upload_temporary_file = self.create_temporary_file(
+                directory=self.debusine_upload_directory
+            )
+            file_upload = FileUpload.objects.create(
+                file_in_artifact=file_in_artifact,
+                path=upload_temporary_file.name,
+            )
 
         call_command("monthly_cleanup")
 
@@ -368,13 +385,14 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_file_in_store_db_missing_from_disk(self) -> None:
         """File is referenced by the DB but not in disk in the store."""
-        path_in_artifact = "README"
-        artifact, _ = self.create_artifact(
-            paths=[path_in_artifact], create_files=True
-        )
+        with context.disable_permission_checks():
+            path_in_artifact = "README"
+            artifact, _ = self.create_artifact(
+                paths=[path_in_artifact], create_files=True
+            )
 
-        file_path = self.get_local_file_path(artifact, path_in_artifact)
-        file_path.unlink()
+            file_path = self.get_local_file_path(artifact, path_in_artifact)
+            file_path.unlink()
 
         stdout, stderr, exitcode = call_command("monthly_cleanup")
 
@@ -384,13 +402,16 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
     def test_file_in_upload_db_missing_from_disk(self) -> None:
         """File is referenced by the DB but not in disk for uploads."""
-        artifact, _ = self.create_artifact(paths=["README"], create_files=True)
-        file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact(
+                paths=["README"], create_files=True
+            )
+            file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
 
-        file_path = "missing-file"
-        FileUpload.objects.create(
-            file_in_artifact=file_in_artifact, path=file_path
-        )
+            file_path = "missing-file"
+            FileUpload.objects.create(
+                file_in_artifact=file_in_artifact, path=file_path
+            )
 
         stdout, stderr, exitcode = call_command("monthly_cleanup")
 

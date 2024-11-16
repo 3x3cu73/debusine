@@ -462,6 +462,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
 class UpdateWorkerDynamicMetadataTests(TestCase):
     """Tests for DynamicMetadata."""
 
+    @context.disable_permission_checks()
     def setUp(self):
         """Set up common objects."""
         self.worker_01 = Worker.objects.create_with_fqdn(
@@ -519,7 +520,12 @@ class ArtifactTests(TestCase):
         super().setUpTestData()
         cls.default_workspace_name = "test"
         cls.workspace = cls.playground.create_workspace(
-            name=cls.default_workspace_name
+            name=cls.default_workspace_name, public=True
+        )
+        cls.playground.create_group_role(
+            cls.workspace,
+            Workspace.Roles.OWNER,
+            cls.playground.get_default_user(),
         )
 
     @staticmethod
@@ -769,7 +775,6 @@ class ArtifactTests(TestCase):
     def test_create_artifact_created_by_work_request(self) -> None:
         """Request include a work request id. Artifact get created with it."""
         work_request = self.playground.create_work_request()
-
         token = self.playground.create_worker_token()
 
         response = self.post_artifact_create(
@@ -779,7 +784,6 @@ class ArtifactTests(TestCase):
         )
 
         artifact = Artifact.objects.get(id=response.json()["id"])
-
         self.assertEqual(artifact.created_by_work_request, work_request)
 
     def test_create_artifact_created_by_work_request_no_permissions(
@@ -877,8 +881,38 @@ class ArtifactTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "title": "If work_request field is empty the WorkRequest "
-                "must be created using a Token associated to a user"
+                "title": "AnonymousUser cannot create artifacts"
+                " in debusine/test",
+            },
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_fails_no_work_request_id_and_worker_token(self):
+        """
+        Artifact cannot be created.
+
+        The data does not contain a work_request_id but a worker token is used.
+        """
+        artifact_serialized = {
+            "workspace": self.default_workspace_name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.playground.create_worker_token().key,
+            data=artifact_serialized,
+            hostname="example.com",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.assertEqual(
+            response.json(),
+            {
+                'title': "If work_request field is empty the WorkRequest"
+                " must be created using a Token associated to a user"
             },
         )
 
@@ -920,8 +954,10 @@ class ArtifactTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            f'Workspace "{workspace_name}" cannot be found',
-            status_code=status.HTTP_400_BAD_REQUEST,
+            "workspace not found",
+            detail_pattern=f"Workspace {workspace_name} not found"
+            " in scope debusine",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
 
     def test_create_artifact_deserialize_error(self) -> None:
@@ -940,9 +976,9 @@ class ArtifactTests(TestCase):
         """Files not in this workspace must be reuploaded."""
         with context.disable_permission_checks():
             other_workspace = self.playground.create_workspace(name="other")
-        other_artifact, other_files_contents = self.create_artifact(
-            paths=["foo"], workspace=other_workspace, create_files=True
-        )
+            other_artifact, other_files_contents = self.create_artifact(
+                paths=["foo"], workspace=other_workspace, create_files=True
+            )
         artifact_serialized = {
             "workspace": self.default_workspace_name,
             "category": ArtifactCategory.TEST,
@@ -977,9 +1013,10 @@ class ArtifactTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_reuse_visible_files(self) -> None:
         """Files in this workspace do not need to be reuploaded."""
-        artifact, files_contents = self.create_artifact(
-            paths=["foo"], workspace=self.workspace, create_files=True
-        )
+        with context.disable_permission_checks():
+            artifact, files_contents = self.create_artifact(
+                paths=["foo"], workspace=self.workspace, create_files=True
+            )
         artifact_serialized = {
             "workspace": self.default_workspace_name,
             "category": ArtifactCategory.TEST,
@@ -1014,16 +1051,17 @@ class ArtifactTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_get_information(self) -> None:
         """Get information for the artifact."""
-        artifact, _ = self.create_artifact()
-        token_key = self.playground.create_user_token().key
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact()
+            token_key = self.playground.create_user_token().key
 
-        # Add a file (without "uploading" it) to test that files_to_upload
-        # returns it.
-        fileobj = self.create_file()
-        path_in_artifact = "README.txt"
-        FileInArtifact.objects.create(
-            artifact=artifact, file=fileobj, path=path_in_artifact
-        )
+            # Add a file (without "uploading" it) to test that files_to_upload
+            # returns it.
+            fileobj = self.create_file()
+            path_in_artifact = "README.txt"
+            FileInArtifact.objects.create(
+                artifact=artifact, file=fileobj, path=path_in_artifact
+            )
 
         hostname = "example.com"
         response = self.client.get(
@@ -1221,6 +1259,7 @@ class IsGetTests(TestCase):
 class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""
 
+    @context.disable_permission_checks()
     def setUp(self):
         """Set up objects for the tests."""
         self.token = self.playground.create_worker_token()
@@ -1958,6 +1997,7 @@ class ValidatePermissionsMixinTests(TestCase):
 class ArtifactRelationsViewTests(TestCase):
     """Tests for ArtifactRelationsView class."""
 
+    @context.disable_permission_checks()
     def setUp(self):
         """Initialize object."""
         workspace = default_workspace()
@@ -2095,16 +2135,18 @@ class ArtifactRelationsViewTests(TestCase):
 
     def test_get_200_target_artifact_relations(self) -> None:
         """Get return target artifact relations."""
-        self.create_relations()
+        with context.disable_permission_checks():
+            self.create_relations()
 
-        another_artifact = Artifact.objects.create(
-            category=self.artifact.category, workspace=self.artifact.workspace
-        )
-        ArtifactRelation.objects.create(
-            artifact=self.artifact,
-            target=another_artifact,
-            type=ArtifactRelation.Relations.RELATES_TO,
-        )
+            another_artifact = Artifact.objects.create(
+                category=self.artifact.category,
+                workspace=self.artifact.workspace,
+            )
+            ArtifactRelation.objects.create(
+                artifact=self.artifact,
+                target=another_artifact,
+                type=ArtifactRelation.Relations.RELATES_TO,
+            )
 
         response = self.get_relations(
             target_artifact_id=self.artifact_target.id
@@ -2372,7 +2414,8 @@ class LookupSingleViewTests(TestCase):
 
     def test_success_string(self) -> None:
         """A string lookup succeeds and returns an artifact ID."""
-        artifact = self.create_artifact(workspace=self.workspace)[0]
+        with context.disable_permission_checks():
+            artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(
             f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
@@ -2391,7 +2434,8 @@ class LookupSingleViewTests(TestCase):
 
     def test_success_integer(self) -> None:
         """An integer lookup succeeds and returns an artifact ID."""
-        artifact = self.create_artifact(workspace=self.workspace)[0]
+        with context.disable_permission_checks():
+            artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
@@ -2439,7 +2483,7 @@ class LookupSingleViewTests(TestCase):
         """The item must be in a visible workspace."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(name="test")
-        artifact = self.create_artifact(workspace=workspace)[0]
+            artifact = self.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
@@ -2466,7 +2510,8 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_type(self) -> None:
         """The item must be of the correct type."""
-        artifact = self.create_artifact(workspace=self.workspace)[0]
+        with context.disable_permission_checks():
+            artifact = self.create_artifact(workspace=self.workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.COLLECTION)
@@ -2631,25 +2676,26 @@ class LookupMultipleViewTests(TestCase):
 
     def test_success(self) -> None:
         """The lookup succeeds and returns an artifact ID."""
-        collection = self.playground.create_collection(
-            "collection", CollectionCategory.TEST, workspace=self.workspace
-        )
-        artifacts = [
-            self.create_artifact(category=ArtifactCategory.TEST)[0]
-            for _ in range(2)
-        ]
-        collection_items = [
-            CollectionItem.objects.create(
-                parent_collection=collection,
-                name=f"artifact{i}",
-                child_type=CollectionItem.Types.ARTIFACT,
-                category=ArtifactCategory.TEST,
-                artifact=artifact,
-                data={},
-                created_by_user=self.playground.get_default_user(),
+        with context.disable_permission_checks():
+            collection = self.playground.create_collection(
+                "collection", CollectionCategory.TEST, workspace=self.workspace
             )
-            for i, artifact in enumerate(artifacts)
-        ]
+            artifacts = [
+                self.create_artifact(category=ArtifactCategory.TEST)[0]
+                for _ in range(2)
+            ]
+            collection_items = [
+                CollectionItem.objects.create(
+                    parent_collection=collection,
+                    name=f"artifact{i}",
+                    child_type=CollectionItem.Types.ARTIFACT,
+                    category=ArtifactCategory.TEST,
+                    artifact=artifact,
+                    data={},
+                    created_by_user=self.playground.get_default_user(),
+                )
+                for i, artifact in enumerate(artifacts)
+            ]
 
         response = self.post_lookup(
             {"collection": f"collection@{CollectionCategory.TEST}"},
@@ -2674,25 +2720,26 @@ class LookupMultipleViewTests(TestCase):
 
     def test_normalized(self) -> None:
         """The view accepts fully-normalized lookups."""
-        collection = self.playground.create_collection(
-            "collection", CollectionCategory.TEST, workspace=self.workspace
-        )
-        artifacts = [
-            self.create_artifact(category=ArtifactCategory.TEST)[0]
-            for _ in range(2)
-        ]
-        collection_items = [
-            CollectionItem.objects.create(
-                parent_collection=collection,
-                name=f"artifact{i}",
-                child_type=CollectionItem.Types.ARTIFACT,
-                category=ArtifactCategory.TEST,
-                artifact=artifact,
-                data={},
-                created_by_user=self.playground.get_default_user(),
+        with context.disable_permission_checks():
+            collection = self.playground.create_collection(
+                "collection", CollectionCategory.TEST, workspace=self.workspace
             )
-            for i, artifact in enumerate(artifacts)
-        ]
+            artifacts = [
+                self.create_artifact(category=ArtifactCategory.TEST)[0]
+                for _ in range(2)
+            ]
+            collection_items = [
+                CollectionItem.objects.create(
+                    parent_collection=collection,
+                    name=f"artifact{i}",
+                    child_type=CollectionItem.Types.ARTIFACT,
+                    category=ArtifactCategory.TEST,
+                    artifact=artifact,
+                    data={},
+                    created_by_user=self.playground.get_default_user(),
+                )
+                for i, artifact in enumerate(artifacts)
+            ]
 
         lookup = LookupMultiple.parse_obj(
             {"collection": f"collection@{CollectionCategory.TEST}"}
@@ -2800,9 +2847,10 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_type(self) -> None:
         """The lookup must be of the correct type."""
-        self.playground.create_collection(
-            "collection", CollectionCategory.TEST, workspace=self.workspace
-        )
+        with context.disable_permission_checks():
+            self.playground.create_collection(
+                "collection", CollectionCategory.TEST, workspace=self.workspace
+            )
 
         response = self.post_lookup(
             {
@@ -2823,19 +2871,20 @@ class LookupMultipleViewTests(TestCase):
 
     def test_default_category(self) -> None:
         """The client can request a default category."""
-        collection = self.playground.create_collection(
-            "collection", CollectionCategory.TEST, workspace=self.workspace
-        )
-        artifact = self.create_artifact(category=ArtifactCategory.TEST)[0]
-        collection_item = CollectionItem.objects.create(
-            parent_collection=collection,
-            name="artifact",
-            child_type=CollectionItem.Types.ARTIFACT,
-            category=ArtifactCategory.TEST,
-            artifact=artifact,
-            data={},
-            created_by_user=self.playground.get_default_user(),
-        )
+        with context.disable_permission_checks():
+            collection = self.playground.create_collection(
+                "collection", CollectionCategory.TEST, workspace=self.workspace
+            )
+            artifact = self.create_artifact(category=ArtifactCategory.TEST)[0]
+            collection_item = CollectionItem.objects.create(
+                parent_collection=collection,
+                name="artifact",
+                child_type=CollectionItem.Types.ARTIFACT,
+                category=ArtifactCategory.TEST,
+                artifact=artifact,
+                data={},
+                created_by_user=self.playground.get_default_user(),
+            )
 
         response = self.post_lookup(
             {"collection": "collection"}, LookupChildType.ARTIFACT
@@ -3237,7 +3286,8 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_success(self) -> None:
         """Create a workflow."""
-        artifact, _ = self.create_artifact()
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact()
         WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
@@ -3278,13 +3328,13 @@ class WorkflowViewTests(TestCase):
         """Create a workflow in a non-default workspace."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(name="test-workspace")
-        artifact, _ = self.create_artifact()
-        WorkflowTemplate.objects.create(
-            name="test",
-            workspace=workspace,
-            task_name="sbuild",
-            task_data={"architectures": ["amd64", "arm64"]},
-        )
+            artifact, _ = self.create_artifact()
+            WorkflowTemplate.objects.create(
+                name="test",
+                workspace=workspace,
+                task_name="sbuild",
+                task_data={"architectures": ["amd64", "arm64"]},
+            )
 
         response = self.post_workflow(
             {

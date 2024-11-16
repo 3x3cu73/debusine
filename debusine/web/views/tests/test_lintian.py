@@ -610,7 +610,8 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def test_find_lintian_txt_url_path_artifact_no_files(self) -> None:
         """_find_lintian_txt_url_path(), artifact no files: return None."""
-        artifact, _ = self.create_artifact()
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact()
 
         self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
 

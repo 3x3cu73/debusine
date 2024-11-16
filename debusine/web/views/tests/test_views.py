@@ -22,6 +22,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
+from debusine.db.context import context
 from debusine.db.models import (
     Scope,
     Token,
@@ -743,7 +744,8 @@ class LegacyRedirectTests(TestCase):
 
     def test_scope_reproduce_redirect_loop(self) -> None:
         """Reproduce a redirect loop."""
-        artifact, _ = self.playground.create_artifact()
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact()
 
         response = self.client.get(f"/api/1.0/artifact/{artifact.pk}")
         self.assertEqual(

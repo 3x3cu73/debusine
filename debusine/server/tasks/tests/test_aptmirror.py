@@ -25,6 +25,7 @@ from debian.deb822 import Packages, Sources
 from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, Collection, Workspace
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.debian_suite import (
@@ -501,6 +502,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
+    @context.disable_permission_checks()
     def test_plan_sources_replace(self) -> None:
         """`plan_sources` plans to replace sources in the collection."""
         temp_path = self.create_temporary_directory()
@@ -577,6 +579,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace[0].artifact, source_package_artifacts[0])
         self.assertEqual(plan.remove, [])
 
+    @context.disable_permission_checks()
     def test_plan_sources_remove(self) -> None:
         """`plan_sources` plans to remove sources from the collection."""
         temp_path = self.create_temporary_directory()
@@ -639,6 +642,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
                 temp_path,
             )
 
+    @context.disable_permission_checks()
     def test_add_source(self) -> None:
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
@@ -696,6 +700,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(item.data["component"], "main")
         self.assertEqual(item.data["section"], "devel")
 
+    @context.disable_permission_checks()
     def test_update_sources(self) -> None:
         """`update_sources` executes a plan to update sources."""
         temp_path = self.create_temporary_directory()
@@ -854,6 +859,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace, [])
         self.assertEqual(plan.remove, [])
 
+    @context.disable_permission_checks()
     def test_plan_binaries_replace(self) -> None:
         """`plan_binaries` plans to replace binaries in the collection."""
         temp_path = self.create_temporary_directory()
@@ -923,6 +929,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(plan.replace[0].artifact, binary_package_artifacts[0])
         self.assertEqual(plan.remove, [])
 
+    @context.disable_permission_checks()
     def test_plan_binaries_remove(self) -> None:
         """`plan_binaries` plans to remove binaries from the collection."""
         temp_path = self.create_temporary_directory()
@@ -1022,6 +1029,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
                 temp_path,
             )
 
+    @context.disable_permission_checks()
     def test_add_binary(self) -> None:
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
@@ -1087,6 +1095,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
 
+    @context.disable_permission_checks()
     def test_add_binary_renames(self) -> None:
         """`add_binary` renames downloaded binary packages if necessary."""
         temp_path = self.create_temporary_directory()
@@ -1151,6 +1160,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(item.data["section"], "libs")
         self.assertEqual(item.data["priority"], "optional")
 
+    @context.disable_permission_checks()
     def test_add_binary_relates_to_source(self) -> None:
         """`add_binary` adds a relation to a matching source package."""
         temp_path = self.create_temporary_directory()
@@ -1207,6 +1217,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         self.assertEqual(relation.target, source_package_artifacts[0])
         self.assertEqual(relation.type, ArtifactRelation.Relations.BUILT_USING)
 
+    @context.disable_permission_checks()
     def test_add_binary_no_source_relation_if_may_reuse_versions(self) -> None:
         """`add_binary` doesn't add source relations if `may_reuse_versions`."""
         temp_path = self.create_temporary_directory()
@@ -1259,6 +1270,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         assert binary_item.artifact is not None
         self.assertFalse(binary_item.artifact.relations.exists())
 
+    @context.disable_permission_checks()
     def test_update_binaries(self) -> None:
         """`update_binaries` executes a plan to update binaries."""
         temp_path = self.create_temporary_directory()

@@ -25,6 +25,7 @@ from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -32,10 +33,8 @@ from debusine.db.models import (
     File,
     FileInArtifact,
     FileUpload,
-    Token,
     User,
     WorkRequest,
-    Workspace,
 )
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -43,11 +42,10 @@ from debusine.server.serializers import (
     ArtifactSerializerResponse,
 )
 from debusine.server.views.base import (
+    BaseAPIView,
     CreateAPIViewBase,
     DestroyAPIViewBase,
     IsTokenAuthenticated,
-    IsTokenUserAuthenticated,
-    IsWorkerAuthenticated,
     ListAPIViewBase,
     ProblemResponse,
 )
@@ -56,10 +54,8 @@ from debusine.utils import parse_content_range_header
 logger = logging.getLogger(__name__)
 
 
-class ArtifactView(views.APIView):
+class ArtifactView(BaseAPIView):
     """View used to get or create artifacts."""
-
-    permission_classes = [IsTokenAuthenticated]
 
     def get(self, request, artifact_id: int):
         """Return information of artifact_id."""
@@ -70,6 +66,9 @@ class ArtifactView(views.APIView):
                 f"Artifact {artifact_id} not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
+
+        self.set_current_workspace(artifact.workspace)
+        self.enforce(artifact.can_display)
 
         artifact_response = ArtifactSerializerResponse.from_artifact(
             artifact, request
@@ -139,20 +138,17 @@ class ArtifactView(views.APIView):
             )
 
         workspace_name = artifact_deserialized["workspace"].value
-        try:
-            workspace = Workspace.objects.get(name=workspace_name)
-        except Workspace.DoesNotExist:
-            return ProblemResponse(
-                f'Workspace "{workspace_name}" cannot be found'
-            )
+        self.set_current_workspace(workspace_name)
+        self.enforce(context.require_workspace().can_create_artifacts)
 
         work_request_id: int | None = artifact_deserialized.validated_data.get(
             "work_request"
         )
+        work_request: WorkRequest | None = None
         created_by: User | None = None
 
         if work_request_id is not None:
-            if not IsWorkerAuthenticated().has_permission(request, self):
+            if not context.worker_token:
                 return ProblemResponse(
                     "work_request field can only be used by a request with a "
                     "token from a Worker",
@@ -160,30 +156,25 @@ class ArtifactView(views.APIView):
                 )
 
             try:
-                WorkRequest.objects.get(id=work_request_id)
+                work_request = WorkRequest.objects.get(id=work_request_id)
             except WorkRequest.DoesNotExist:
                 return ProblemResponse(
                     f"WorkRequest {work_request_id} does not exist"
                 )
+        elif context.user is not None and context.user.is_authenticated:
+            created_by = context.user
         else:
-            if not IsTokenUserAuthenticated().has_permission(request, self):
-                return ProblemResponse(
-                    "If work_request field is empty the WorkRequest must be "
-                    "created using a Token associated to a user",
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
-            token_key = request.headers.get("token")
-            # The user is authenticated, so there must be a token
-            assert token_key is not None
-            created_by = Token.objects.get(
-                hash=Token._generate_hash(token_key)
-            ).user
+            return ProblemResponse(
+                "If work_request field is empty the WorkRequest must be "
+                "created using a Token associated to a user",
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
 
         artifact = Artifact.objects.create(
             category=artifact_deserialized["category"].value,
-            workspace=workspace,
+            workspace=context.require_workspace(),
             data=artifact_deserialized["data"].value,
-            created_by_work_request_id=work_request_id,
+            created_by_work_request=work_request,
             expiration_delay=artifact_deserialized["expiration_delay"].value,
             created_by=created_by,
         )

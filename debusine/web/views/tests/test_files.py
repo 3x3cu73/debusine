@@ -22,6 +22,7 @@ from django.test import override_settings
 from django.utils.datastructures import CaseInsensitiveMapping
 from rest_framework import status
 
+from debusine.db.context import context
 from debusine.db.models import File, FileInArtifact, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.views import ProblemResponse
@@ -164,6 +165,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
     file: ClassVar[FileInArtifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
@@ -370,6 +372,7 @@ class FileWidgetTests(ViewTestMixin, TestCase):
     text: ClassVar[FileInArtifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()

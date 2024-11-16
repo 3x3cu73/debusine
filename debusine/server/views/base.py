@@ -8,8 +8,9 @@
 # contained in the LICENSE file.
 
 """Views for the server application: base infrastructure."""
+import logging
 from collections.abc import Callable
-from typing import Any, TYPE_CHECKING
+from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
@@ -29,8 +30,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from debusine.db.context import context
-from debusine.db.models import Token
+from debusine.db.context import ContextConsistencyError, context
+from debusine.db.models import Token, Workspace
 from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
@@ -262,6 +263,43 @@ class BaseAPIView(APIView):
             title=format_permission_check_error(predicate, context.user),
             status_code=status.HTTP_403_FORBIDDEN,
         )
+
+    def _raise_workspace_not_found(
+        self, workspace: str | Workspace
+    ) -> NoReturn:
+        """
+        Raise Http404 for a workspace not found.
+
+        This is abstracted to provide consistent error messages also in case of
+        permission denied, to prevent leaking the presence of workspaces in
+        unaccessible scopes
+        """
+        if isinstance(workspace, Workspace):
+            workspace = workspace.name
+        raise DebusineAPIException(
+            title="workspace not found",
+            detail=f"Workspace {workspace} not found in scope {context.scope}",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def set_current_workspace(
+        self,
+        workspace: str | Workspace,
+    ) -> None:
+        """Set the current workspace in context."""
+        if isinstance(workspace, str):
+            try:
+                workspace = Workspace.objects.get_for_context(name=workspace)
+            except Workspace.DoesNotExist:
+                self._raise_workspace_not_found(workspace)
+        try:
+            workspace.set_current()
+        except ContextConsistencyError:
+            # Turn exception in a 404 response.
+            # 404 is used instead of 403 as an attempt to prevent leaking which
+            # private workspace exists that the user cannot see
+            logging.debug("permission denied on %s reported as 404", workspace)
+            self._raise_workspace_not_found(workspace)
 
 
 class Whoami(APIView):
