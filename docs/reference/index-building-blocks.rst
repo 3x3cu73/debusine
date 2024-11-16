@@ -16,5 +16,5 @@ workflows (and that you can use to build new workflows).
 
    artifacts
    collections
-   tasks
-   workflows
+   tasks/index
+   workflows/index

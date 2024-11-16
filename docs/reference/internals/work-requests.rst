@@ -6,8 +6,8 @@ Work Requests
 
 See :ref:`explanation-work-requests` for a detailed overview.
 
-Technically, scheduled :ref:`workflows` are Work Requests with
-children work requests (see the ``parent`` field).
+Technically, scheduled :ref:`workflows <workflow-reference>` are Work
+Requests with children work requests (see the ``parent`` field).
 
 Work Requests have the following important properties:
 
