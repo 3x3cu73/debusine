@@ -394,9 +394,8 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         actual = ArtifactSerializerResponse._build_absolute_download_url(
             self.artifact, request
         )
-        path = reverse(
-            "artifacts:download", kwargs={"artifact_id": self.artifact.id}
-        )
+
+        path = self.artifact.get_absolute_url_download()
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)

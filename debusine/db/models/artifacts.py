@@ -306,6 +306,13 @@ class Artifact(models.Model):
             kwargs={"wname": self.workspace.name, "artifact_id": self.id},
         )
 
+    def get_absolute_url_download(self) -> str:
+        """Return the canonical URL to download the artifact."""
+        return reverse(
+            "artifacts:download",
+            kwargs={"artifact_id": self.id},
+        )
+
     def __str__(self) -> str:
         """Return basic information of Artifact."""
         return (

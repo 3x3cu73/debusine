@@ -12,8 +12,6 @@
 from collections.abc import Callable
 from typing import Any, Never
 
-from django.urls import reverse
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -372,12 +370,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         artifact: Artifact, request: Request
     ) -> str:
         """Return URL to download the artifact (without the archive format)."""
-        return request.build_absolute_uri(
-            reverse(
-                "artifacts:download",
-                kwargs={"artifact_id": artifact.id},
-            )
-        )
+        return request.build_absolute_uri(artifact.get_absolute_url_download())
 
     @classmethod
     def from_artifact(
