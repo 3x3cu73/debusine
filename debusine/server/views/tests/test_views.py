@@ -190,7 +190,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def setUp(self):
         """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.playground.create_token_enabled()
+            "worker-test", self.playground.create_bare_token()
         )
 
     def create_work_request(self, status, created_at):
@@ -335,7 +335,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def setUp(self):
         """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.playground.create_token_enabled()
+            "worker-test", self.playground.create_bare_token()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
@@ -428,7 +428,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def test_unauthorized(self):
         """Assert worker cannot modify a task of another worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.playground.create_token_enabled()
+            "another-worker-test", self.playground.create_bare_token()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
@@ -461,10 +461,10 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.worker_01 = Worker.objects.create_with_fqdn(
-            'worker-01-lan', self.playground.create_token_enabled()
+            'worker-01-lan', self.playground.create_bare_token()
         )
         self.worker_02 = Worker.objects.create_with_fqdn(
-            'worker-02-lan', self.playground.create_token_enabled()
+            'worker-02-lan', self.playground.create_bare_token()
         )
 
     def test_check_permissions(self):
@@ -517,18 +517,6 @@ class ArtifactTests(TestCase):
         cls.workspace = cls.playground.create_workspace(
             name=cls.default_workspace_name
         )
-
-    @classmethod
-    def create_token_user(cls) -> Token:
-        """Return a Token with a user associated to it."""
-        return cls.playground.create_token_enabled(with_user=True)
-
-    @classmethod
-    def create_token_worker(cls) -> Token:
-        """Return a Token with a WorkRequest associated to it."""
-        token = cls.playground.create_token_enabled()
-        Worker.objects.create_with_fqdn("worker.lan", token)
-        return token
 
     @staticmethod
     def empty_store_directory():
@@ -660,7 +648,7 @@ class ArtifactTests(TestCase):
         hostname = "example.com"
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key,
+            token_key=self.playground.create_user_token().key,
             data=artifact_serialized,
             hostname=hostname,
         )
@@ -780,7 +768,7 @@ class ArtifactTests(TestCase):
         """Request include a work request id. Artifact get created with it."""
         work_request = self.playground.create_work_request()
 
-        token = self.create_token_worker()
+        token = self.playground.create_worker_token()
 
         response = self.post_artifact_create(
             token_key=token.key,
@@ -801,7 +789,7 @@ class ArtifactTests(TestCase):
         work_request = self.playground.create_work_request()
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key,
+            token_key=self.playground.create_user_token().key,
             data=self.artifact_as_dict_request(work_request.id),
         )
 
@@ -825,7 +813,7 @@ class ArtifactTests(TestCase):
         work_request_id = -1
 
         response = self.post_artifact_create(
-            token_key=self.create_token_worker().key,
+            token_key=self.playground.create_worker_token().key,
             data=self.artifact_as_dict_request(work_request_id),
         )
         self.assertResponseProblem(
@@ -842,7 +830,7 @@ class ArtifactTests(TestCase):
             "data": {},
         }
 
-        token = self.create_token_user()
+        token = self.playground.create_user_token()
 
         response = self.post_artifact_create(
             token_key=token.key,
@@ -872,7 +860,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_token_enabled().key,
+            token_key=self.playground.create_bare_token().key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -897,7 +885,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key,
+            token_key=self.playground.create_user_token().key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -918,7 +906,8 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key, data=artifact_serialized
+            token_key=self.playground.create_user_token().key,
+            data=artifact_serialized,
         )
 
         self.assertResponseProblem(
@@ -932,7 +921,8 @@ class ArtifactTests(TestCase):
         artifact_serialized = {}
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key, data=artifact_serialized
+            token_key=self.playground.create_user_token().key,
+            data=artifact_serialized,
         )
 
         self.assertResponseProblem(response, "Cannot deserialize artifact")
@@ -963,7 +953,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key,
+            token_key=self.playground.create_user_token().key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -1000,7 +990,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.create_token_user().key,
+            token_key=self.playground.create_user_token().key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -1017,7 +1007,7 @@ class ArtifactTests(TestCase):
     def test_get_information(self):
         """Get information for the artifact."""
         artifact, _ = self.create_artifact()
-        token_key = self.create_token_user().key
+        token_key = self.playground.create_user_token().key
 
         # Add a file (without "uploading" it) to test that files_to_upload
         # returns it.
@@ -1049,7 +1039,7 @@ class ArtifactTests(TestCase):
         artifact_id = 0
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
-            headers={"token": self.create_token_user().key},
+            headers={"token": self.playground.create_user_token().key},
         )
 
         self.assertResponseProblem(
@@ -1069,11 +1059,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsWorkerAuthenticated.has_permission() return True: valid token."""
-        token = self.playground.create_token_enabled()
-        Worker.objects.create_with_fqdn('worker.lan', token)
-
-        self.request.token = token
-
+        self.request.token = self.playground.create_worker_token()
         self.assertTrue(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1091,7 +1077,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_token_no_associated_worker_no_permission(self):
         """IsWorkerAuthenticated.has_permission() return False: no worker."""
-        self.request.token = self.playground.create_token_enabled()
+        self.request.token = self.playground.create_bare_token()
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1107,11 +1093,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsTokenAuthenticated.has_permission() return True: valid token."""
-        token = self.playground.create_token_enabled()
-        Worker.objects.create_with_fqdn('worker.lan', token)
-
-        self.request.token = token
-
+        self.request.token = self.playground.create_worker_token()
         self.assertTrue(
             self.is_token_authenticated.has_permission(self.request, None)
         )
@@ -1160,21 +1142,14 @@ class IsTokenUserAuthenticatedTests(TestCase):
 
     def test_request_enabled_token_without_user(self):
         """Request with a Token that does not have a user: permission denied."""
-        self.request.token = self.playground.create_token_enabled()
+        self.request.token = self.playground.create_bare_token()
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_enabled_token_with_user(self):
         """Request with a Token that does have a user: permission granted.."""
-        token = self.playground.create_token_enabled()
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-        token.user = user
-        token.save()
-
-        self.request.token = token
+        self.request.token = self.playground.create_user_token()
         self.assertTrue(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
@@ -1237,7 +1212,7 @@ class UploadFileViewTests(TestCase):
 
     def setUp(self):
         """Set up objects for the tests."""
-        self.token = self.playground.create_token_enabled()
+        self.token = self.playground.create_worker_token()
         self.path_in_artifact = "README"
         self.file_size = 100
         self.artifact, self.files_contents = self.create_artifact(
@@ -2284,7 +2259,7 @@ class LookupSingleViewTests(TestCase):
             name="public", public=True
         )
         cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", cls.playground.create_token_enabled()
+            "worker-test", cls.playground.create_bare_token()
         )
         cls.work_request = cls.playground.create_work_request(
             worker=cls.worker,
@@ -2337,7 +2312,7 @@ class LookupSingleViewTests(TestCase):
     def test_unauthorized(self):
         """The work request must be assigned to this worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.playground.create_token_enabled()
+            "another-worker-test", self.playground.create_bare_token()
         )
         another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
@@ -2543,7 +2518,7 @@ class LookupMultipleViewTests(TestCase):
             name="public", public=True
         )
         cls.worker = Worker.objects.create_with_fqdn(
-            "worker-test", cls.playground.create_token_enabled()
+            "worker-test", cls.playground.create_bare_token()
         )
         cls.work_request = cls.playground.create_work_request(
             worker=cls.worker, task_name="noop", workspace=cls.workspace
@@ -2594,7 +2569,7 @@ class LookupMultipleViewTests(TestCase):
     def test_unauthorized(self):
         """The work request must be assigned to this worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.playground.create_token_enabled()
+            "another-worker-test", self.playground.create_bare_token()
         )
         another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
@@ -2871,7 +2846,7 @@ class WorkflowTemplateViewTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.client = APIClient()
-        self.token = self.playground.create_token_enabled(with_user=True)
+        self.token = self.playground.create_user_token()
 
     def get_workflow_template(
         self, workflow_template_id: int
@@ -3205,7 +3180,7 @@ class WorkflowViewTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.client = APIClient()
-        self.token = self.playground.create_token_enabled(with_user=True)
+        self.token = self.playground.create_user_token()
 
     def post_workflow(self, data: dict[str, Any]) -> HttpResponseBase:
         """Post a workflow creation request to api:workflows."""

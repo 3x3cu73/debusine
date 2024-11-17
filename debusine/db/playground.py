@@ -199,22 +199,57 @@ class Playground(ArtifactPlayground):
             group.users.add(user)
         return group
 
-    def create_token_enabled(
-        self, with_user: bool = False, **kwargs: Any
-    ) -> Token:
+    def create_bare_token(self, enabled: bool = True, **kwargs: Any) -> Token:
         """
         Return an enabled Token.
 
         :param with_user: if True it assigns a User to this token.
         """
-        if "enabled" in kwargs:
-            raise ValueError('"enabled" cannot be set in create_token_enabled')
-
-        if with_user:
-            kwargs["user"] = self.get_default_user()
-
         token = Token.objects.create(**kwargs)
-        token.enable()
+        if enabled:
+            token.enable()
+        else:
+            token.disable()
+        return token
+
+    def create_worker_token(
+        self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
+    ) -> Token:
+        """
+        Return a worker token.
+
+        Optionally create the worker if none is supplied.
+        """
+        token = Token.objects.create(**kwargs)
+
+        if worker is None:
+            worker = self.create_worker()
+            worker.token = token
+            worker.save()
+
+        if enabled:
+            token.enable()
+        else:
+            token.disable()
+        return token
+
+    def create_user_token(
+        self, user: User | None = None, enabled: bool = True, **kwargs: Any
+    ) -> Token:
+        """
+        Return a user token.
+
+        :param user: user to associate, defaulting to get_default_user()
+        """
+        if user is None:
+            user = self.get_default_user()
+        token = Token.objects.create(**kwargs)
+        token.user = user
+        token.save()
+        if enabled:
+            token.enable()
+        else:
+            token.disable()
         return token
 
     def create_workspace(
@@ -340,7 +375,7 @@ class Playground(ArtifactPlayground):
 
         defaults: dict[str, Any] = {"workspace": workspace}
         if "created_by" not in kwargs:
-            token = self.create_token_enabled(with_user=True)
+            token = self.create_user_token()
             defaults["created_by"] = token.user
         if expired:
             defaults.update(
@@ -381,11 +416,11 @@ class Playground(ArtifactPlayground):
         extra_dynamic_metadata: dict[str, Any] | None = None,
     ):
         """Return a new Worker."""
-        token = self.create_token_enabled()
-
+        token = self.create_bare_token()
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token, worker_type=worker_type
+            "computer.lan", worker_type=worker_type, token=token
         )
+        self.create_worker_token(worker=worker)
 
         dynamic_metadata = {
             "system:cpu_cores": 4,

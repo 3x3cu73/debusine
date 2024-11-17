@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright 2021-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -43,10 +43,10 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self.token = self.playground.create_token_enabled(with_user=True)
+        self.token = self.playground.create_user_token()
 
         worker = Worker.objects.create_with_fqdn(
-            'worker.lan', self.playground.create_token_enabled()
+            'worker.lan', token=self.playground.create_bare_token()
         )
 
         self.work_request = self.playground.create_work_request(

@@ -29,7 +29,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from debusine.db.context import context
-from debusine.db.models import ArtifactRelation, FileStore, Scope, Token, User
+from debusine.db.models import ArtifactRelation, FileStore, Scope, User
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 from debusine.test.django import (
@@ -289,11 +289,6 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         self.assertEqual(created_artifact_relation.target, target)
         self.assertEqual(created_artifact_relation.type, relation_type)
 
-    def test_create_enabled_token(self) -> None:
-        """create_token_enabled() returns a token that is enabled."""
-        token = self.playground.create_token_enabled()
-        self.assertTrue(token.enabled)
-
     def test_create_file_in_backend(self) -> None:
         """create_file_in_backend() returns a File and write contents to it."""
         file_backend = FileStore.default().get_backend_object()
@@ -498,40 +493,6 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                     self.assertResponseProblem(
                         response, title, detail_pattern=detail_pattern
                     )
-
-    def test_create_token_enabled(self) -> None:
-        """Test create token enabled."""
-        comment = "A test"
-        token = self.playground.create_token_enabled(comment=comment)
-
-        token.refresh_from_db()
-        self.assertEqual(token.comment, comment)
-        self.assertIsNone(token.user)
-        self.assertIsInstance(token, Token)
-
-    def test_create_token_enabled_disabled(self) -> None:
-        """Test create token enabled raise ValueError."""
-        with self.assertRaisesRegex(
-            ValueError, '"enabled" cannot be set in create_token_enabled'
-        ):
-            self.playground.create_token_enabled(enabled=False)
-
-    def test_create_token_with_user(self) -> None:
-        """Test create token with a new user associated."""
-        token = self.playground.create_token_enabled(with_user=True)
-        token.refresh_from_db()
-        self.assertIsInstance(token.user, User)
-
-    def test_create_token_existing_user(self) -> None:
-        """Test create_token_enabled with_user use the existing user."""
-        user = self.playground.get_default_user()
-        user_count = get_user_model().objects.count()
-
-        token = self.playground.create_token_enabled(with_user=True)
-        token.refresh_from_db()
-        self.assertEqual(token.user, user)
-
-        self.assertEqual(get_user_model().objects.count(), user_count)
 
     @staticmethod
     def _process_json_response(response: HttpResponse) -> None:
