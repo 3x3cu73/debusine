@@ -47,6 +47,28 @@ GITLAB_PROVIDER = providers.GitlabProvider(
 )
 
 
+class TestProvider(TestCase):
+    """Test the base Provider class."""
+
+    def test_defaults(self):
+        """Test instantiating Provider with default arguments."""
+        p = providers.Provider("name", "label")
+        self.assertEqual(p.name, "name")
+        self.assertEqual(p.label, "label")
+        self.assertIsNone(p.icon)
+        self.assertEqual(p.options, {})
+
+    def test_all_set(self):
+        """Test instantiating Provider."""
+        p = providers.Provider(
+            "name", "label", icon="icon", options={"answer": 42}
+        )
+        self.assertEqual(p.name, "name")
+        self.assertEqual(p.label, "label")
+        self.assertEqual(p.icon, "icon")
+        self.assertEqual(p.options, {"answer": 42})
+
+
 class SignonProviders(TestCase):
     """Test signon provider definitions."""
 
