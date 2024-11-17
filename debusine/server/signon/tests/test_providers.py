@@ -50,7 +50,7 @@ GITLAB_PROVIDER = providers.GitlabProvider(
 class TestProvider(TestCase):
     """Test the base Provider class."""
 
-    def test_defaults(self):
+    def test_defaults(self) -> None:
         """Test instantiating Provider with default arguments."""
         p = providers.Provider("name", "label")
         self.assertEqual(p.name, "name")
@@ -58,7 +58,7 @@ class TestProvider(TestCase):
         self.assertIsNone(p.icon)
         self.assertEqual(p.options, {})
 
-    def test_all_set(self):
+    def test_all_set(self) -> None:
         """Test instantiating Provider."""
         p = providers.Provider(
             "name", "label", icon="icon", options={"answer": 42}
@@ -191,19 +191,19 @@ class SignonProviders(TestCase):
         self.assertNotIn("signon_state_salsa", request.session)
         self.assertNotIn("signon_state_salsa_options", request.session)
 
-    def test_get_setting_undefined(self):
+    def test_get_setting_undefined(self) -> None:
         """Lookup with no SIGNON_PROVIDERS raises ImproperlyConfigured."""
         with self.assertRaises(ImproperlyConfigured):
             providers.get("salsa")
 
     @override_settings(SIGNON_PROVIDERS=[])
-    def test_get_empty(self):
+    def test_get_empty(self) -> None:
         """Lookup in an empty provider list raises ImproperlyConfigured."""
         with self.assertRaises(ImproperlyConfigured):
             providers.get("salsa")
 
     @override_settings(SIGNON_PROVIDERS=[SALSA_PROVIDER, GITLAB_PROVIDER])
-    def test_get(self):
+    def test_get(self) -> None:
         """Test GitLab provider parameter construction."""
         salsa = providers.get("salsa")
         self.assertIsNotNone(salsa)
@@ -215,8 +215,7 @@ class SignonProviders(TestCase):
         self.assertIs(providers.get("salsa"), salsa)
         self.assertIs(providers.get("gitlab"), gitlab)
 
-        self.assertIsInstance(salsa, providers.GitlabProvider)
-
+        assert isinstance(salsa, providers.GitlabProvider)
         self.assertEqual(salsa.name, "salsa")
         self.assertEqual(salsa.label, "Salsa")
         self.assertEqual(salsa.icon, "signon/gitlabian.svg")
@@ -237,6 +236,7 @@ class SignonProviders(TestCase):
             salsa.url_jwks, "https://salsa.debian.org/oauth/discovery/keys"
         )
 
+        assert isinstance(gitlab, providers.GitlabProvider)
         self.assertEqual(gitlab.name, "gitlab")
         self.assertEqual(gitlab.label, "GitLab")
         self.assertEqual(gitlab.icon, "signon/gitlab.svg")
@@ -255,7 +255,7 @@ class SignonProviders(TestCase):
             gitlab.url_jwks, "https://gitlab.com/oauth/discovery/keys"
         )
 
-    def test_bind(self):
+    def test_bind(self) -> None:
         """Provider.bind binds to the request and proxies correctly."""
         request = self._make_request()
         provider = providers.GitlabProvider(
@@ -275,7 +275,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.tokens)
         self.assertIsNone(bound.id_token_claims)
 
-    def test_oidc_load_keys(self):
+    def test_oidc_load_keys(self) -> None:
         """OIDC keys loads and parses the keyset."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -321,7 +321,7 @@ class SignonProviders(TestCase):
         response_payload.make_signed_token(key)
         return response_payload.serialize()
 
-    def test_oidc_load_tokens(self):
+    def test_oidc_load_tokens(self) -> None:
         """Tokens are loaded from the auth provider and decoded."""
         provider = SALSA_PROVIDER
         request = self._make_request()
@@ -336,7 +336,7 @@ class SignonProviders(TestCase):
         self.assertEqual(bound.options, ())
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_tokens_options(self):
+    def test_oidc_load_tokens_options(self) -> None:
         """Tokens are loaded from the auth provider and decoded."""
         provider = SALSA_PROVIDER
         request = self._make_request(session_options=["bind"])
@@ -351,7 +351,7 @@ class SignonProviders(TestCase):
         self.assertEqual(bound.options, ["bind"])
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_state_not_in_session(self):
+    def test_oidc_load_state_not_in_session(self) -> None:
         """Callback state argument must match session."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -370,7 +370,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_options_not_in_session(self):
+    def test_oidc_load_options_not_in_session(self) -> None:
         """Callback options argument must be in session."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -389,7 +389,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_state_not_in_get(self):
+    def test_oidc_load_state_not_in_get(self) -> None:
         """Callback state argument must match session."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -408,7 +408,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_wrong_state(self):
+    def test_oidc_load_wrong_state(self) -> None:
         """Callback state argument must match session."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -426,7 +426,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_expired_token(self):
+    def test_oidc_load_expired_token(self) -> None:
         """An expired token is rejected."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -442,7 +442,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_tokens_wrong_keys(self):
+    def test_oidc_load_tokens_wrong_keys(self) -> None:
         """Remote tokens need to be signed with the right keys."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -460,7 +460,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_tokens_wrong_issuer(self):
+    def test_oidc_load_tokens_wrong_issuer(self) -> None:
         """Remote tokens need to have the right issuer claim."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -478,7 +478,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_tokens_wrong_audience(self):
+    def test_oidc_load_tokens_wrong_audience(self) -> None:
         """Remote tokens need to have the right audience claim."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -496,7 +496,7 @@ class SignonProviders(TestCase):
         self.assertIsNone(bound.id_token_claims)
         self.assertSignonStateRemoved(request)
 
-    def test_oidc_load_tokens_corrupted(self):
+    def test_oidc_load_tokens_corrupted(self) -> None:
         """A remote tokens that is corrupted is detected."""
         # Mock provider
         provider = SALSA_PROVIDER
@@ -544,7 +544,7 @@ class SignonProviders(TestCase):
         if errors:
             self.fail(f"unexpected errors: {errors!r}")  # pragma: no cover
 
-    def test_validate_email_verified(self):
+    def test_validate_email_verified(self) -> None:
         """email-verified validates as intended."""
         ident = self._make_identity(
             claims={
@@ -562,7 +562,7 @@ class SignonProviders(TestCase):
         self.assertRestrictValidates(ident, [])
         self.assertRestrictValidates(ident, ["email-verified"])
 
-    def test_validate_group(self):
+    def test_validate_group(self) -> None:
         """group:* validates as intended."""
         ident = self._make_identity(
             claims={
@@ -598,7 +598,7 @@ class SignonProviders(TestCase):
         self.assertRestrictValidates(ident, ["group:debian"])
         self.assertRestrictValidates(ident, ["group:debian", "group:admin"])
 
-    def test_validate_combine(self):
+    def test_validate_combine(self) -> None:
         """group:* and email-verified can be used together."""
         ident = self._make_identity(
             claims={
@@ -628,7 +628,7 @@ class SignonProviders(TestCase):
             ident, ["email-verified", "group:admin"], "not in group admin"
         )
 
-    def test_validate_invalid_expression(self):
+    def test_validate_invalid_expression(self) -> None:
         """An invalid restrict value raises ImproperlyConfigured."""
         provider = self._make_provider(restrict=["invalid"])
         identity = self._make_identity()
