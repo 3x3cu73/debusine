@@ -11,7 +11,7 @@
 Task to build Debian packages with sbuild.
 
 This task implements the PackageBuild generic task for its task_data:
-https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packagebuild
+https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic-tasks.html#task-packagebuild
 """
 
 import email.utils
