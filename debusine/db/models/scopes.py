@@ -131,13 +131,13 @@ class Scope(models.Model):
         """Return basic information of Scope."""
         return self.name
 
-    @permission_check
+    @permission_check("{user} cannot display scope {resource}")
     def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator
         return True
 
-    @permission_check
+    @permission_check("{user} cannot create workspace in {resource}")
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator

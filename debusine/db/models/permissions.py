@@ -38,27 +38,34 @@ def ROLES(user: "User", *roles: "Roles") -> Q:
     return Q(roles__group__users=user, roles__role__in=roles)
 
 
+P: TypeAlias = Callable[[M, PermissionUser], bool]
+
+
 def permission_check(
-    f: Callable[[M, PermissionUser], bool]
-) -> Callable[[M, PermissionUser], bool]:
+    msg: str,
+) -> Callable[[P[M]], P[M]]:
     """Implement common elements of permission checking predicates."""
 
-    @functools.wraps(f)
-    def wrapper(self: M, user: PermissionUser) -> bool:
-        if context.permission_checks_disabled:
-            return True
+    def wrap(f: P[M]) -> P[M]:
+        @functools.wraps(f)
+        def wrapper(self: M, user: PermissionUser) -> bool:
+            if context.permission_checks_disabled:
+                return True
 
-        # User has not been set in the context: context.user is passed, but it
-        # contains None
-        if user is None:
-            if context.worker_token is None:
-                raise ContextConsistencyError("user was not set in context")
-            else:
-                user = AnonymousUser()
+            # User has not been set in the context: context.user is passed, but
+            # it contains None
+            if user is None:
+                if context.worker_token is None:
+                    raise ContextConsistencyError("user was not set in context")
+                else:
+                    user = AnonymousUser()
 
-        return f(self, user)
+            return f(self, user)
 
-    return wrapper
+        setattr(wrapper, "error_template", msg)
+        return wrapper
+
+    return wrap
 
 
 def permission_filter(
@@ -82,6 +89,15 @@ def permission_filter(
         return f(self, user)
 
     return wrapper
+
+
+def format_permission_check_error(
+    predicate: Callable[[PermissionUser], bool], user: PermissionUser
+) -> str:
+    """Format a permission check error message."""
+    return getattr(predicate, "error_template").format(
+        resource=getattr(predicate, "__self__"), user=user
+    )
 
 
 def get_resource_scope(obj: M) -> Optional["Scope"]:

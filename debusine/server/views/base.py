@@ -8,11 +8,13 @@
 # contained in the LICENSE file.
 
 """Views for the server application: base infrastructure."""
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import Any, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.generics import (
     CreateAPIView,
@@ -29,6 +31,10 @@ from rest_framework.views import APIView
 
 from debusine.db.context import context
 from debusine.db.models import Token
+from debusine.db.models.permissions import (
+    PermissionUser,
+    format_permission_check_error,
+)
 
 if TYPE_CHECKING:
     CreateAPIViewBase = CreateAPIView
@@ -105,6 +111,24 @@ class ProblemResponse(JsonResponse):
         super().__init__(
             data, status=status_code, content_type="application/problem+json"
         )
+
+
+class DebusineAPIException(APIException):
+    """APIException producing the JSON structure expected by Debusine API."""
+
+    def __init__(
+        self,
+        title: str,
+        detail: str | None = None,
+        validation_errors: dict[str, Any] | None = None,
+        status_code: int = status.HTTP_400_BAD_REQUEST,
+    ) -> None:
+        """Initialize with ProblemResponse's arguments."""
+        super().__init__(code=str(status_code))
+        self.debusine_title = title
+        self.debusine_detail = detail
+        self.debusine_validation_errors = validation_errors
+        self.debusine_status_code = status_code
 
 
 class IsTokenAuthenticated(BasePermission):
@@ -224,6 +248,20 @@ class ValidatePermissionsMixin:
         self.check_permissions()
 
         return super().dispatch(request, *args, **kwargs)
+
+
+class BaseAPIView(APIView):
+    """Common base for API views."""
+
+    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+        """Enforce a permission predicate."""
+        if predicate(context.user):
+            return
+
+        raise DebusineAPIException(
+            title=format_permission_check_error(predicate, context.user),
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
 
 
 class Whoami(APIView):
