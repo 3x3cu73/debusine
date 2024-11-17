@@ -235,7 +235,7 @@ class Whoami(APIView):
         if request.user.is_authenticated:
             user = request.user.username
         else:
-            user = "<anon>"
+            user = "<anonymous>"
         return Response(
             {
                 "user": user,

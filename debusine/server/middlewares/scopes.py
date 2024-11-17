@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Transparently add scopes to URLs."""
 
+import logging
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -137,9 +138,12 @@ class AuthorizationMiddleware:
             # If it's a worker token, we set it in context
             if hasattr(token, "worker"):
                 context.set_worker_token(token)
-
-            # If it's a user token, we may set it in context
-            if user := token.user:
+                if token.user is not None:
+                    return django.http.HttpResponseForbidden(
+                        "a token cannot be both a user and a worker token"
+                    )
+            elif user := token.user:
+                # If it's a user token, we may set it in context
                 if request.user.is_authenticated:
                     return django.http.HttpResponseForbidden(
                         "cannot use both Django and user token authentication"
@@ -156,6 +160,14 @@ class AuthorizationMiddleware:
 
                 # Quit processing, as we just checked request.user
                 return self.get_response(request)
+            else:
+                # Temporarily log only, later move to fail
+                logging.warning(
+                    "Token %s has no user and no worker associated", token
+                )
+                # return django.http.HttpResponseForbidden(
+                #     "Token has no user and no worker associated"
+                # )
 
         # We do not have users from tokens to deal with
         try:
