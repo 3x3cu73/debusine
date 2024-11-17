@@ -20,12 +20,13 @@ from debusine.django.management.tests import call_command
 class ListTokensCommandTests(TestCase):
     """Tests for the list_tokens command."""
 
-    def test_list_tokens_no_filtering(self):
+    def test_list_tokens_no_filtering(self) -> None:
         """list_tokens print the token key."""
         user = get_user_model().objects.create_user(
             username="John", email="john@example.com"
         )
         token = Token.objects.create(user=user, comment='Test comment')
+        assert token.user is not None
 
         stdout, stderr, _ = call_command('list_tokens')
 
@@ -35,7 +36,7 @@ class ListTokensCommandTests(TestCase):
         self.assertEqual(stdout.count(str(token.enabled)), 1)
         self.assertIn(token.comment, stdout)
 
-    def test_list_tokens_filtered_by_username(self):
+    def test_list_tokens_filtered_by_username(self) -> None:
         """list_tokens print the correct filtered owners."""
         user = get_user_model().objects.create_user(
             username="John", email="john@example.com"
@@ -48,7 +49,7 @@ class ListTokensCommandTests(TestCase):
         self.assertIn(token_john.hash, stdout)
         self.assertNotIn(token_no_john.hash, stdout)
 
-    def test_list_tokens_sorted_by_created_at(self):
+    def test_list_tokens_sorted_by_created_at(self) -> None:
         """Tokens are sorted by created_at."""
         user = get_user_model().objects.create_user(
             username="John", email="john@example.com"

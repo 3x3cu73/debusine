@@ -26,12 +26,12 @@ class ManageUserCommandTests(TestCase):
             username="bob", password="123456"
         )
 
-    def test_no_action_raise_error(self):
+    def test_no_action_raise_error(self) -> None:
         """Assert manage_user raise CommandError if no action is passed."""
         with self.assertRaises(CommandError):
             call_command("manage_user")
 
-    def test_change_email_no_username_email_raise_error(self):
+    def test_change_email_no_username_email_raise_error(self) -> None:
         """
         Assert manage_user change-email return an error message.
 
@@ -47,7 +47,7 @@ class ManageUserCommandTests(TestCase):
 
         self.assertEqual(exit_code, 2)
 
-    def test_change_email(self):
+    def test_change_email(self) -> None:
         """manage_user change-email changes the email."""
         email = "bob@bob.com"
         stdout, stderr, exit_code = call_command(
@@ -61,7 +61,7 @@ class ManageUserCommandTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, email)
 
-    def test_change_email_username_not_found(self):
+    def test_change_email_username_not_found(self) -> None:
         """manage_user change-email user not found."""
         username = "non-existing-user"
 
@@ -76,7 +76,7 @@ class ManageUserCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_change_email_username_system(self):
+    def test_change_email_username_system(self) -> None:
         """manage_user excludes system users."""
         expected_error = 'Username "_system" not found'
         with self.assertRaisesRegex(CommandError, expected_error) as exc:

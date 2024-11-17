@@ -28,7 +28,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
             {"from": "debusine@debusine.com", "to": ["lts@debusine.com"]}
         )
 
-    def test_create_notification_channel_from_file(self):
+    def test_create_notification_channel_from_file(self) -> None:
         """create_notification_channel create a notification (data in file)."""
         name = "lts"
         method = NotificationChannel.Methods.EMAIL
@@ -53,7 +53,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_create_notification_channel_from_stdin(self):
+    def test_create_notification_channel_from_stdin(self) -> None:
         """create_notification_channel create a notification (data in stdin)."""
         name = "lts"
         method = NotificationChannel.Methods.EMAIL
@@ -75,7 +75,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
             ).exists()
         )
 
-    def test_create_notification_channel_invalid_data_yaml(self):
+    def test_create_notification_channel_invalid_data_yaml(self) -> None:
         """create_notification_channel return error: cannot parse YAML data."""
         data_file = self.create_temporary_file(contents=b":")
         with self.assertRaisesRegex(
@@ -91,7 +91,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_notification_invalid_data(self):
+    def test_create_notification_invalid_data(self) -> None:
         """create_notification_channel return error: data is invalid."""
         # it is invalid because does not have the required fields
         data_file = self.create_temporary_file(contents=b"")
@@ -106,7 +106,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_notification_invalid_name(self):
+    def test_create_notification_invalid_name(self) -> None:
         """create_notification_channel return error: name is invalid."""
         # it is invalid because does not have the required fields
         data_file = self.create_temporary_file(contents=b"{}")
@@ -121,7 +121,7 @@ class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_duplicated_notification_raise_command_error(self):
+    def test_create_duplicated_notification_raise_command_error(self) -> None:
         """create_notification_channel raise CommandError: duplicated name."""
         name = "lts"
         method = NotificationChannel.Methods.EMAIL

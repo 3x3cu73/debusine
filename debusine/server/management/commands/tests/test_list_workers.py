@@ -18,7 +18,7 @@ from debusine.django.management.tests import call_command
 class ListWorkersCommandTests(TestCase):
     """Test for list_workers management command."""
 
-    def test_list_workers_connected(self):
+    def test_list_workers_connected(self) -> None:
         """
         List worker command prints worker information.
 
@@ -28,6 +28,7 @@ class ListWorkersCommandTests(TestCase):
 
         worker_1 = Worker.objects.create_with_fqdn('recent-ping', token)
         worker_1.mark_connected()
+        assert worker_1.connected_at is not None
 
         stdout, stderr, _ = call_command('list_workers')
 
@@ -38,7 +39,7 @@ class ListWorkersCommandTests(TestCase):
         self.assertEqual(stdout.count(str(token.enabled)), 1)
         self.assertIn('Number of workers: 1', stdout)
 
-    def test_list_workers_not_connected(self):
+    def test_list_workers_not_connected(self) -> None:
         """
         List worker command prints worker information.
 
@@ -60,10 +61,11 @@ class ListWorkersCommandTests(TestCase):
         self.assertIn(token.hash, stdout)
         self.assertIn('Number of workers: 1', stdout)
 
-    def test_list_workers_celery(self):
+    def test_list_workers_celery(self) -> None:
         """list_workers handles Celery workers, which have no tokens."""
         worker = Worker.objects.get_or_create_celery()
         worker.mark_connected()
+        assert worker.connected_at is not None
 
         stdout, stderr, _ = call_command("list_workers")
 

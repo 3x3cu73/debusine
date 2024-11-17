@@ -41,7 +41,7 @@ class TestCommandTests(TestHelpersMixin, TestCase):
         for key in self.original_settings.keys():
             setattr(settings, key, self.original_settings[key])
 
-    def test_data_directory_removal(self):
+    def test_data_directory_removal(self) -> None:
         """Test '--keepdata'."""
         with mock.patch(
             "django.core.management.commands.test.Command.handle", autospec=True

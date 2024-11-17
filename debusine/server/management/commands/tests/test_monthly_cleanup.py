@@ -58,7 +58,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         )
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.original_upload_directory
 
-    def test_delete_file_in_disk_not_in_store_dry_run(self):
+    def test_delete_file_in_disk_not_in_store_dry_run(self) -> None:
         """
         Test monthly_cleanup find file in disk not in DB.
 
@@ -100,7 +100,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         assert path is not None
         return path
 
-    def test_delete_file_in_disk_not_in_db(self):
+    def test_delete_file_in_disk_not_in_db(self) -> None:
         """
         Test monthly_cleanup find and delete file that is in disk but not in DB.
 
@@ -129,7 +129,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exitcode, 0)
 
-    def test_file_not_deleted_too_new(self):
+    def test_file_not_deleted_too_new(self) -> None:
         """Do not delete the file: it's too new."""
         temporary_file = self.create_temporary_file(
             directory=self.debusine_store_directory
@@ -139,7 +139,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         # The file was not deleted
         self.assertTrue(temporary_file.exists())
 
-    def test_delete_empty_directory_dry_run(self):
+    def test_delete_empty_directory_dry_run(self) -> None:
         """Report delete an empty directory (but dry-run: does not delete)."""
         empty_directory = self.create_temporary_directory(
             directory=self.debusine_store_directory
@@ -167,7 +167,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         # Not deleted: --dry-run was used
         self.assertTrue(empty_directory.is_dir())
 
-    def test_delete_empty_directory(self):
+    def test_delete_empty_directory(self) -> None:
         """Delete an empty directory (and leave a non-empty directory)."""
         empty_dir = self.create_temporary_directory(
             directory=self.debusine_store_directory
@@ -193,7 +193,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         local_file_path = self.get_local_file_path(artifact, path_in_artifact)
         self.assertTrue(local_file_path.parent.is_dir())
 
-    def test_delete_empty_directory_too_new(self):
+    def test_delete_empty_directory_too_new(self) -> None:
         """Directory is not deleted: it's too new."""
         empty_dir = self.create_temporary_directory(
             directory=self.debusine_store_directory
@@ -202,7 +202,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(empty_dir.is_dir())
 
-    def test_delete_directory_fails(self):
+    def test_delete_directory_fails(self) -> None:
         """directory.rmdir() fails (file was probably added after the check)."""
         empty_dir = self.create_temporary_directory(
             directory=self.debusine_store_directory
@@ -223,7 +223,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(empty_dir.is_dir())
 
-    def test_delete_unfinished_uploads_no_delete_dry_run(self):
+    def test_delete_unfinished_uploads_no_delete_dry_run(self) -> None:
         """Unfinished, old FileUpload is not deleted: dry run."""
         artifact, _ = self.create_artifact(paths=["README"], create_files=True)
         file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
@@ -260,7 +260,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             FileUpload.objects.filter(id=file_upload.id), [file_upload]
         )
 
-    def test_delete_unfinished_upload_deleted(self):
+    def test_delete_unfinished_upload_deleted(self) -> None:
         """Unfinished and old FileUpload and its file is deleted."""
         artifact, _ = self.create_artifact(paths=["README"], create_files=True)
         file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
@@ -269,7 +269,9 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             file_in_artifact=file_in_artifact, path="some-file-path"
         )
         file_upload.last_activity_at = timezone.now() - timedelta(days=2)
-        file_upload.path = Path(self.debusine_upload_directory) / "the-file"
+        file_upload.path = str(
+            Path(self.debusine_upload_directory) / "the-file"
+        )
         file_upload.save()
 
         stdout, stderr, exitcode = call_command("monthly_cleanup")
@@ -286,7 +288,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         # The file also got deleted
         self.assertFalse(Path(file_upload.path).exists())
 
-    def test_delete_unfinished_upload_not_deleted_recent_activity(self):
+    def test_delete_unfinished_upload_not_deleted_recent_activity(self) -> None:
         """Unfinished FileUpload is not deleted: recent activity."""
         artifact, _ = self.create_artifact(paths=["README"], create_files=True)
         file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
@@ -305,7 +307,9 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             FileUpload.objects.filter(id=file_upload.id), [file_upload]
         )
 
-    def test_delete_orphan_file_in_upload_directory_no_delete_dry_run(self):
+    def test_delete_orphan_file_in_upload_directory_no_delete_dry_run(
+        self,
+    ) -> None:
         """File is orphan but is not deleted: --dry-run."""
         orphan_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
@@ -330,7 +334,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exitcode, 0)
 
-    def test_delete_orphan_file_too_new(self):
+    def test_delete_orphan_file_too_new(self) -> None:
         """File is orphan but not deleted: too new."""
         orphan_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
@@ -343,7 +347,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exitcode, 0)
 
-    def test_delete_orphan_file(self):
+    def test_delete_orphan_file(self) -> None:
         """File is orphan and deleted."""
         orphan_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
@@ -353,7 +357,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         self.assertFalse(orphan_file.exists())
 
-    def test_file_in_store_db_missing_from_disk(self):
+    def test_file_in_store_db_missing_from_disk(self) -> None:
         """File is referenced by the DB but not in disk in the store."""
         path_in_artifact = "README"
         artifact, _ = self.create_artifact(
@@ -369,7 +373,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(stderr, f"Dangling file: {file_path}\n")
         self.assertEqual(exitcode, 1)
 
-    def test_file_in_upload_db_missing_from_disk(self):
+    def test_file_in_upload_db_missing_from_disk(self) -> None:
         """File is referenced by the DB but not in disk for uploads."""
         artifact, _ = self.create_artifact(paths=["README"], create_files=True)
         file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
@@ -403,7 +407,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
 
         return {"root": root, "files": files, "directories": {directory}}
 
-    def test_list_directory_files_and_directories_raise_error(self):
+    def test_list_directory_files_and_directories_raise_error(self) -> None:
         """_list_directory raise ValueError for incompatible parameters."""
         with self.assertRaisesRegex(
             ValueError,
@@ -411,7 +415,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         ):
             Command._list_directory("/", files_only=True, directories_only=True)
 
-    def test_files_and_directories(self):
+    def test_files_and_directories(self) -> None:
         """_list_directory without filters: return all files and directories."""
         files_and_directories = self._create_files_and_directories()
 
@@ -421,7 +425,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             | files_and_directories["directories"],
         )
 
-    def test_files_only(self):
+    def test_files_only(self) -> None:
         """_list_directory(files_only) return only files (no directories)."""
         files_and_directories = self._create_files_and_directories()
 
@@ -432,7 +436,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             files_and_directories["files"],
         )
 
-    def test_directories_only(self):
+    def test_directories_only(self) -> None:
         """_list_directory(directories_only) return only directories."""
         files_and_directories = self._create_files_and_directories()
 
@@ -443,7 +447,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             files_and_directories["directories"],
         )
 
-    def test_filter_nothing(self):
+    def test_filter_nothing(self) -> None:
         """_list_directory with exclude all filter: return nothing."""
         files_and_directories = self._create_files_and_directories()
 
@@ -455,7 +459,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
             set(),
         )
 
-    def test_filter_all(self):
+    def test_filter_all(self) -> None:
         """_list_directory (only files, include all filter): return files."""
         files_and_directories = self._create_files_and_directories()
 

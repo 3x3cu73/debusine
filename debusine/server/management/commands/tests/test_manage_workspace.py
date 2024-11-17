@@ -14,7 +14,7 @@ from typing import ClassVar
 from django.core.management import CommandError
 
 from debusine.db.context import context
-from debusine.db.models import FileStore, Workspace
+from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
@@ -22,6 +22,7 @@ from debusine.test.django import TestCase
 class ManageWorkspaceCommandTests(TestCase):
     """Tests for manage_workspace management command."""
 
+    scope: ClassVar[Scope]
     workspace: ClassVar[Workspace]
 
     @classmethod
@@ -34,7 +35,7 @@ class ManageWorkspaceCommandTests(TestCase):
             scope=cls.scope, name="test"
         )
 
-    def test_no_default_reset(self):
+    def test_no_default_reset(self) -> None:
         """Don't confuse no-option with reset-to-default."""
         # Non-default values
         default_expiration_delay = 7
@@ -57,7 +58,7 @@ class ManageWorkspaceCommandTests(TestCase):
             timedelta(default_expiration_delay),
         )
 
-    def test_change_public(self):
+    def test_change_public(self) -> None:
         """manage_workspace changes the public status."""
         for public in (True, False):
             stdout, stderr, exit_code = call_command(
@@ -73,7 +74,7 @@ class ManageWorkspaceCommandTests(TestCase):
             self.workspace.refresh_from_db()
             self.assertEqual(self.workspace.public, public)
 
-    def test_change_public_not_found(self):
+    def test_change_public_not_found(self) -> None:
         """manage_workspace workspace not found."""
         name = "non-existing-workspace"
 
@@ -87,7 +88,7 @@ class ManageWorkspaceCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_change_default_expiration_delay(self):
+    def test_change_default_expiration_delay(self) -> None:
         """manage_workspace changes the default expiration delay."""
         default_expiration_delay = 123456
 
@@ -102,7 +103,7 @@ class ManageWorkspaceCommandTests(TestCase):
         stdout, stderr, exit_code = call_command(
             "manage_workspace",
             "--default-expiration-delay",
-            default_expiration_delay,
+            str(default_expiration_delay),
             str(self.workspace),
         )
 
@@ -122,7 +123,7 @@ class ManageWorkspaceCommandTests(TestCase):
         call_command(
             "manage_workspace",
             "--default-expiration-delay",
-            default_expiration_delay,
+            str(default_expiration_delay),
             str(self.workspace),
         )
 
@@ -132,7 +133,7 @@ class ManageWorkspaceCommandTests(TestCase):
             timedelta(default_expiration_delay),
         )
 
-    def test_change_default_file_store(self):
+    def test_change_default_file_store(self) -> None:
         """manage_workspace changes the default file store."""
         default_file_store = FileStore.objects.create(
             name="test", backend=FileStore.BackendChoices.LOCAL
@@ -152,7 +153,7 @@ class ManageWorkspaceCommandTests(TestCase):
         self.workspace.refresh_from_db()
         self.assertEqual(self.workspace.default_file_store, default_file_store)
 
-    def test_change_default_file_store_not_found(self):
+    def test_change_default_file_store_not_found(self) -> None:
         """manage_workspace: new default file store not found."""
         with self.assertRaisesRegex(
             CommandError, 'File store "nonexistent" not found'
@@ -166,7 +167,7 @@ class ManageWorkspaceCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_change_all(self):
+    def test_change_all(self) -> None:
         """manage_workspace changes multiple fields at once."""
         default_expiration_delay = 7
         default_file_store = FileStore.objects.create(
@@ -193,7 +194,7 @@ class ManageWorkspaceCommandTests(TestCase):
         )
         self.assertEqual(self.workspace.default_file_store, default_file_store)
 
-    def test_delete_workspace_with_scope_not_found(self):
+    def test_delete_workspace_with_scope_not_found(self) -> None:
         """manage_workspace: scope not found."""
         with self.assertRaisesRegex(
             CommandError, 'Scope "nonexistent" not found'

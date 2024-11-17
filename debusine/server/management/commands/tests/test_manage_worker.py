@@ -29,7 +29,7 @@ class ManageWorkerCommandTests(TestCase):
             name='worker-a', token=token, registered_at=timezone.now()
         )
 
-    def test_enable_worker(self):
+    def test_enable_worker(self) -> None:
         """'manage_worker enable <worker> enables the worker."""
         self.assertFalse(self.worker.token.enabled)
 
@@ -38,7 +38,7 @@ class ManageWorkerCommandTests(TestCase):
         self.worker.token.refresh_from_db()
         self.assertTrue(self.worker.token.enabled)
 
-    def test_disable_worker(self):
+    def test_disable_worker(self) -> None:
         """manage_worker disable <worker> disables the worker."""
         self.worker.token.enable()
         self.worker.token.refresh_from_db()
@@ -87,12 +87,12 @@ class ManageWorkerCommandTests(TestCase):
             work_request_finished.started_at, datetime.datetime
         )
 
-    def test_enable_worker_not_found(self):
+    def test_enable_worker_not_found(self) -> None:
         """Worker not found raise CommandError."""
         with self.assertRaisesRegex(CommandError, "^Worker not found$"):
             call_command('manage_worker', 'enable', 'worker-does-not-exist')
 
-    def test_enable_worker_wrong_type(self):
+    def test_enable_worker_wrong_type(self) -> None:
         """Trying to enable a worker of the wrong type raises CommandError."""
         worker = Worker.objects.get_or_create_celery()
         with self.assertRaisesRegex(
@@ -101,7 +101,7 @@ class ManageWorkerCommandTests(TestCase):
         ):
             call_command("manage_worker", "enable", worker.name)
 
-    def test_enable_worker_signing(self):
+    def test_enable_worker_signing(self) -> None:
         """Signing workers can be enabled with an option."""
         self.worker.worker_type = WorkerType.SIGNING
         self.worker.save()

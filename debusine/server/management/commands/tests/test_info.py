@@ -22,7 +22,7 @@ from debusine.django.management.tests import call_command
 class InfoTests(TestCase):
     """Tests for the info command."""
 
-    def test_info_defaults(self):
+    def test_info_defaults(self) -> None:
         """Info output with no overrides."""
         fqdn = settings.DEBUSINE_FQDN
 
@@ -63,7 +63,7 @@ class InfoTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_info_default_allowed_hosts(self):
+    def test_info_default_allowed_hosts(self) -> None:
         """Info output with ALLOWED_HOSTS having a default value."""
         fqdn = settings.DEBUSINE_FQDN
         with (
@@ -102,7 +102,7 @@ class InfoTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_info_changed_debusine_fqdn(self):
+    def test_info_changed_debusine_fqdn(self) -> None:
         """Info output with overridden DEBUSINE_FQDN."""
         with mock.patch(
             "shutil.get_terminal_size",

@@ -31,7 +31,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
             "to": ["user@example.com"],
         }
 
-    def test_change_name(self):
+    def test_change_name(self) -> None:
         """Verify change name of a notification channel."""
         old_name = "lts"
         new_name = "new-lts"
@@ -57,7 +57,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
             NotificationChannel.objects.filter(name=new_name).exists()
         )
 
-    def test_change_data_from_file(self):
+    def test_change_data_from_file(self) -> None:
         """Verify change data of a notification channel from file."""
         new_data = copy.deepcopy(self.email_data)
         new_data["from"] = "a-new-email@example.com"
@@ -90,7 +90,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
             NotificationChannel.objects.get(name=name).data, new_data
         )
 
-    def test_change_data_from_stdin(self):
+    def test_change_data_from_stdin(self) -> None:
         """Verify change data of a notification channel from stdin."""
         new_data = copy.deepcopy(self.email_data)
         new_data["from"] = "a-new-email@example.com"
@@ -118,7 +118,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
             NotificationChannel.objects.get(name=name).data, new_data
         )
 
-    def test_change_data_invalid_data(self):
+    def test_change_data_invalid_data(self) -> None:
         """Command raise CommandError: invalid data."""
         name = "deblts-email"
         NotificationChannel.objects.create(
@@ -142,7 +142,7 @@ class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_change_name_name_does_not_exist(self):
+    def test_change_name_name_does_not_exist(self) -> None:
         """Name cannot be changed: NotificationChannel does not exist."""
         name = "does-not-exist"
         expected_error = f'NotificationChannel "{name}" does not exist'

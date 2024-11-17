@@ -32,7 +32,7 @@ class CreateWorkspaceCommandTests(TestCase):
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="scope")
 
-    def test_create_workspace(self):
+    def test_create_workspace(self) -> None:
         """create_workspace creates a new workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -50,7 +50,7 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_public_workspace(self):
+    def test_create_public_workspace(self) -> None:
         """create_workspace creates a new public workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -64,14 +64,14 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_expiration_delay(self):
+    def test_create_workspace_with_default_expiration_delay(self) -> None:
         """Creates a workspace with a default_expiration_delay."""
         name = "test"
         default_expiration_delay = timedelta(days=7)
         stdout, stderr, exit_code = call_command(
             "create_workspace",
             "--default-expiration-delay",
-            default_expiration_delay.days,
+            str(default_expiration_delay.days),
             self.scope.name + "/" + name,
         )
 
@@ -84,7 +84,7 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_file_store(self):
+    def test_create_workspace_with_default_file_store(self) -> None:
         """Create a workspace with a different default file store."""
         name = "test"
         default_file_store = FileStore.objects.create(
@@ -104,7 +104,7 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_file_store_not_found(self):
+    def test_create_workspace_with_default_file_store_not_found(self) -> None:
         """create_workspace: default file store not found."""
         with self.assertRaisesRegex(
             CommandError, 'File store "nonexistent" not found'
@@ -118,7 +118,7 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_workspace_with_different_scopes(self):
+    def test_create_workspace_with_different_scopes(self) -> None:
         """Create a workspace with a different scopes."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -146,7 +146,7 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_workspace_with_scope_not_found(self):
+    def test_create_workspace_with_scope_not_found(self) -> None:
         """create_workspace: scope not found."""
         with self.assertRaisesRegex(
             CommandError, 'Scope "nonexistent" not found'
