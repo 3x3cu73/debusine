@@ -15,3 +15,4 @@ ExecStart=/usr/bin/debusine-admin migrate
 
 WorkingDirectory=~
 PrivateTmp=true
+Environment=LANG=C.UTF-8

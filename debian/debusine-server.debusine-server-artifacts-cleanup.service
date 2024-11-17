@@ -17,3 +17,4 @@ ExecStart=/usr/bin/debusine-admin delete_expired
 
 WorkingDirectory=~
 PrivateTmp=True
+Environment=LANG=C.UTF-8

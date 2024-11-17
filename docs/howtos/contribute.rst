@@ -158,7 +158,7 @@ development:
 
      .. code-block:: console
 
-       $ PATH="/usr/sbin:/sbin:$PATH" python3 -m debusine.worker
+       $ PATH="/usr/sbin:/sbin:$PATH" LANG=C.UTF-8 python3 -m debusine.worker
 
   #. Create a local Django superuser on your test instance:
 

@@ -16,3 +16,4 @@ PrivateTmp=true
 ExecStart=/usr/bin/debusine-worker
 Restart=on-failure
 RestartSec=5
+Environment=LANG=C.UTF-8

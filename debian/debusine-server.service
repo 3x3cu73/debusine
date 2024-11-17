@@ -22,4 +22,4 @@ ExecStart=/usr/bin/env DEBUSINE_WORKER_MANAGER=1 /usr/bin/daphne --unix-socket=/
 
 WorkingDirectory=~
 PrivateTmp=true
-
+Environment=LANG=C.UTF-8
