@@ -26,7 +26,7 @@ class DeleteNotificationChannelTests(TestCase):
             "to": ["user@example.com"],
         }
 
-    def test_delete_notification_channel(self):
+    def test_delete_notification_channel(self) -> None:
         """Delete notification channel."""
         name = "lts"
         NotificationChannel.objects.create(
@@ -45,7 +45,7 @@ class DeleteNotificationChannelTests(TestCase):
 
         self.assertEqual(NotificationChannel.objects.count(), 0)
 
-    def test_delete_notification_channel_name_does_not_exist(self):
+    def test_delete_notification_channel_name_does_not_exist(self) -> None:
         """Delete notification channel fails: name does not exist."""
         name = "does-not-exist"
         expected_error = f'NotificationChannel "{name}" does not exist'

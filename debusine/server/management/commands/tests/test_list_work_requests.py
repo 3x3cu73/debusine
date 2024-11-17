@@ -29,7 +29,7 @@ class ListWorkRequestsCommandTests(TestHelpersMixin, TestCase):
             task_name="sbuild"
         )
 
-    def test_list_work_requests_not_assigned(self):
+    def test_list_work_requests_not_assigned(self) -> None:
         """Test a non-assigned work request output."""
         stdout, stderr, _ = call_command("list_work_requests")
 
@@ -39,7 +39,7 @@ class ListWorkRequestsCommandTests(TestHelpersMixin, TestCase):
             utils.datetime_to_isoformat(self.work_request.created_at), stdout
         )
 
-    def test_list_work_requests_assigned_finished(self):
+    def test_list_work_requests_assigned_finished(self) -> None:
         """Test an assigned work request output."""
         worker = Worker.objects.create_with_fqdn(
             "neptune", Token.objects.create()

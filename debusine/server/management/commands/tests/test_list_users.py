@@ -25,7 +25,7 @@ class ListUsersCommandTests(TestCase):
             username="bob", email="bob@bob.com", password="123456"
         )
 
-    def test_list_tokens_no_filtering(self):
+    def test_list_tokens_no_filtering(self) -> None:
         """list_users print the user's information."""
         stdout, stderr, exit_code = call_command("list_users")
 

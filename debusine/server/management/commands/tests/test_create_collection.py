@@ -30,7 +30,7 @@ from debusine.test.django import TestCase
 class CreateCollectionCommandTests(TestCase):
     """Tests for the create_collection command."""
 
-    def test_create_collection_from_file(self):
+    def test_create_collection_from_file(self) -> None:
         """`create_collection` creates a new collection (data in file)."""
         name = "test"
         category = CollectionCategory.SUITE
@@ -50,7 +50,7 @@ class CreateCollectionCommandTests(TestCase):
         self.assertEqual(collection.workspace.name, DEFAULT_WORKSPACE_NAME)
         self.assertEqual(collection.data, data)
 
-    def test_create_collection_from_stdin(self):
+    def test_create_collection_from_stdin(self) -> None:
         """`create_collection` creates a new collection (data in file)."""
         name = "test"
         category = CollectionCategory.SUITE
@@ -70,7 +70,7 @@ class CreateCollectionCommandTests(TestCase):
         self.assertEqual(collection.workspace.name, DEFAULT_WORKSPACE_NAME)
         self.assertEqual(collection.data, data)
 
-    def test_create_collection_empty_data(self):
+    def test_create_collection_empty_data(self) -> None:
         """`create_collection` defaults data to {}."""
         name = "test"
         category = CollectionCategory.ENVIRONMENTS
@@ -85,7 +85,7 @@ class CreateCollectionCommandTests(TestCase):
         collection = Collection.objects.get(name=name, category=category)
         self.assertEqual(collection.data, {})
 
-    def test_create_collection_different_workspace(self):
+    def test_create_collection_different_workspace(self) -> None:
         """`create_collection` can use a non-default workspace."""
         name = "test"
         category = CollectionCategory.ENVIRONMENTS
@@ -108,7 +108,7 @@ class CreateCollectionCommandTests(TestCase):
         collection = Collection.objects.get(name=name, category=category)
         self.assertEqual(collection.workspace.name, workspace_name)
 
-    def test_create_collection_invalid_data_yaml(self):
+    def test_create_collection_invalid_data_yaml(self) -> None:
         """`create_collection` returns error: cannot parse YAML data."""
         with self.assertRaisesRegex(
             CommandError, r"^Error parsing YAML:"
@@ -122,7 +122,7 @@ class CreateCollectionCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_collection_nonexistent_workspace(self):
+    def test_create_collection_nonexistent_workspace(self) -> None:
         """`create_collection` returns error: workspace not found."""
         with self.assertRaisesRegex(
             CommandError, r'^Workspace "nonexistent" not found$'
@@ -138,7 +138,7 @@ class CreateCollectionCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_collection_duplicated_name_and_category(self):
+    def test_create_collection_duplicated_name_and_category(self) -> None:
         """`create_collection` returns error: duplicated name and category."""
         Collection.objects.create(
             name="test",

@@ -21,7 +21,7 @@ from debusine.test.django import TestCase
 class ListWorkspacesCommandTests(TestCase):
     """Test for list_workspaces management command."""
 
-    def test_list_workspaces(self):
+    def test_list_workspaces(self) -> None:
         """List workspace command prints workspace information."""
         # workspace_1 is the pre-created default_workspace()
 

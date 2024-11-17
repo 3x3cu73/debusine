@@ -19,19 +19,19 @@ from debusine.server.management import utils
 class UtilsTests(TestCase):
     """Tests for methods in management/utils.py."""
 
-    def test_value_or_dash_return_value(self):
+    def test_value_or_dash_return_value(self) -> None:
         """Assert value_or_dash("something") returns something."""
         self.assertEqual(utils.value_or_dash("something"), "something")
 
-    def test_value_or_dash_return_dash(self):
+    def test_value_or_dash_return_dash(self) -> None:
         """Assert value_or_dash(None) returns "-"."""
         self.assertEqual(utils.value_or_dash(None), "-")
 
-    def test_isoformat_datetime(self):
+    def test_isoformat_datetime(self) -> None:
         """Assert isoformat(dt) returns a formatted datetime."""
         dt = datetime.datetime(2022, 7, 4, 12, 2, 43)
         self.assertEqual(utils.datetime_to_isoformat(dt), "2022-07-04T12:02:43")
 
-    def test_isoformat_dash(self):
+    def test_isoformat_dash(self) -> None:
         """Assert isoformat(None) returns "-"."""
         self.assertEqual(utils.datetime_to_isoformat(None), "-")

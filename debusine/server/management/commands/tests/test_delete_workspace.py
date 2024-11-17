@@ -132,7 +132,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         # sure deletion catches them
         return workspace
 
-    def test_delete_missing_workspace(self):
+    def test_delete_missing_workspace(self) -> None:
         """Workspace does not exist."""
         self.playground.get_or_create_scope("scope")
         with self.assertRaisesRegex(
@@ -169,7 +169,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         )
         self.assertEqual('', stdout)
 
-    def test_delete_workspace(self):
+    def test_delete_workspace(self) -> None:
         """Delete an existing workspace."""
         workspace = self.create_test_workspace()
 
@@ -186,7 +186,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         with self.assertRaises(Workspace.DoesNotExist):
             Workspace.objects.get(name="Test")
 
-    def test_delete_workspace_confirmation(self):
+    def test_delete_workspace_confirmation(self) -> None:
         """delete_workspace doesn't delete (user does not confirm)."""
         workspace = self.create_test_workspace()
 
@@ -208,7 +208,7 @@ class DeleteWorkspaceCommandTests(TestCase):
             Workspace.objects.filter(name="Test"), [workspace]
         )
 
-    def test_delete_default_workspace(self):
+    def test_delete_default_workspace(self) -> None:
         """Default workspace does not get deleted."""
         workspace = default_workspace()
         with self.assertRaisesRegex(
@@ -223,7 +223,7 @@ class DeleteWorkspaceCommandTests(TestCase):
             )
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_delete_workspace_with_scope_not_found(self):
+    def test_delete_workspace_with_scope_not_found(self) -> None:
         """delete_workspace: scope not found."""
         with self.assertRaisesRegex(
             CommandError, 'Scope "nonexistent" not found'

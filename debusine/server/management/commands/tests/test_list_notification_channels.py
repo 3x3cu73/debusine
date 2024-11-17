@@ -28,7 +28,7 @@ class ListNotificationChannelsTests(TestCase):
             name="lts", method=NotificationChannel.Methods.EMAIL, data=data
         )
 
-    def test_list_notification_channels(self):
+    def test_list_notification_channels(self) -> None:
         """list_notification_channels print the channels."""
         stdout, stderr, exit_code = call_command("list_notification_channels")
 

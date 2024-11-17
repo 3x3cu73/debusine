@@ -77,7 +77,7 @@ class DeleteExpiredCommandTests(TestCase):
             type=ArtifactRelation.Relations.BUILT_USING,
         )
 
-    def test_delete_expired(self):
+    def test_delete_expired(self) -> None:
         """Test delete_expired command delete artifacts."""
         self.assertEqual(Artifact.objects.count(), 2)
         self.assertEqual(ArtifactRelation.objects.count(), 1)
@@ -112,7 +112,7 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(retval, 0)
 
-    def test_delete_expired_dry_run_verbose(self):
+    def test_delete_expired_dry_run_verbose(self) -> None:
         """Test delete_expired artifacts dry-run: no deletion."""
         artifact_id_1, artifact_id_2 = Artifact.objects.all()
 
@@ -165,14 +165,14 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(WorkRequest.objects.all().count(), num_work_requests)
         self.assertEqual(Collection.objects.all().count(), num_collections)
 
-    def test_delete_expired_dry_run(self):
+    def test_delete_expired_dry_run(self) -> None:
         """Test --dry-run without verbose does not write to stdout."""
         stdout, stderr, retval = call_command("delete_expired", "--dry-run")
 
         # dry-run without verbose: no messages are written to stdout.
         self.assertEqual(stdout, "")
 
-    def test_delete_expired_verbose(self):
+    def test_delete_expired_verbose(self) -> None:
         """Test delete_expired verbose: print information."""
         artifact_id_1 = Artifact.objects.all()[0]
         artifact_id_2 = Artifact.objects.all()[1]
@@ -209,7 +209,7 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(WorkRequest.objects.count(), 0)
         self.assertEqual(Collection.objects.count(), num_collections - 1)
 
-    def test_delete_expired_verbose_nothing_deleted(self):
+    def test_delete_expired_verbose_nothing_deleted(self) -> None:
         """Test delete_expired verbose: print no artifact expired."""
         Artifact.objects.update(created_at=tomorrow())
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
@@ -234,19 +234,19 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.operation.initial_time = timezone.now()
         self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
-    def test_mark_to_keep_artifact_no_expiration_date(self):
+    def test_mark_to_keep_artifact_no_expiration_date(self) -> None:
         """One artifact, not expired: keep it."""
         artifact, _ = self.create_artifact(expiration_delay=0)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
-    def test_mark_to_keep_artifact_expires_tomorrow(self):
+    def test_mark_to_keep_artifact_expires_tomorrow(self) -> None:
         """One artifact, not expired (expires tomorrow): keep it."""
         artifact, _ = self.create_artifact(expiration_delay=1)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact.id})
 
-    def test_mark_to_keep_only_artifact_is_expired(self):
+    def test_mark_to_keep_only_artifact_is_expired(self) -> None:
         """One artifact, expired yesterday. No artifacts are kept."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -269,7 +269,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
-    def test_mark_to_keep_only_artifact_is_retained(self):
+    def test_mark_to_keep_only_artifact_is_retained(self) -> None:
         """One artifact, expired yesterday. retains_artifacts is set."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -330,7 +330,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             },
         )
 
-    def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self):
+    def test_mark_to_keep_all_artifacts_non_expired_or_targeted(self) -> None:
         """Keep both artifacts: the expired is targeted by the not-expired."""
         artifact_expired, _ = self.create_artifact(expiration_delay=1)
         artifact_expired.created_at = timezone.now() - timedelta(days=2)
@@ -344,7 +344,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_expired.id, artifact_not_expired.id},
         )
 
-    def test_mark_to_keep_no_artifact_all_expired_two(self):
+    def test_mark_to_keep_no_artifact_all_expired_two(self) -> None:
         """Two artifacts (related), both expired."""
         artifact_expired_1, _ = self.create_artifact(expiration_delay=1)
         artifact_expired_1.created_at = timezone.now() - timedelta(days=2)
@@ -357,7 +357,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
-    def test_mark_to_keep_no_artifact_all_expired_three(self):
+    def test_mark_to_keep_no_artifact_all_expired_three(self) -> None:
         """All artifacts are expired."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -374,7 +374,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
-    def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self):
+    def test_mark_to_keep_two_artifacts_non_expired_and_targeted(self) -> None:
         """Three artifacts, keep two (non-expired and target of non-expired)."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -392,7 +392,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_1.id, artifact_2.id},
         )
 
-    def test_mark_to_keep_isolated(self):
+    def test_mark_to_keep_isolated(self) -> None:
         """Two expired and one non-expired isolated."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -407,7 +407,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_3.id})
 
-    def test_mark_to_keep_artifacts_circular_dependency(self):
+    def test_mark_to_keep_artifacts_circular_dependency(self) -> None:
         """Artifacts are not expired (keep), have a circular dependency."""
         artifact_1, _ = self.create_artifact(expiration_delay=0)
         artifact_2, _ = self.create_artifact(expiration_delay=0)
@@ -420,7 +420,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             {artifact_1.id, artifact_2.id},
         )
 
-    def test_sweep_delete_artifacts(self):
+    def test_sweep_delete_artifacts(self) -> None:
         """Sweep() delete the artifacts and print progress."""
         artifact_1, _ = self.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
@@ -451,7 +451,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             _format_deleted_artifacts({artifact_1, artifact_2}),
         )
 
-    def test_sweep_delete_artifacts_no_retains(self):
+    def test_sweep_delete_artifacts_no_retains(self) -> None:
         """Sweep() delete the artifacts from the collections."""
         artifact, _ = self.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -492,7 +492,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             _format_deleted_artifacts({artifact}),
         )
 
-    def test_delete_artifact_all_related_files(self):
+    def test_delete_artifact_all_related_files(self) -> None:
         """_delete_artifact() deletes all the artifact's related models."""
         path_in_artifact = "README"
         artifact, _ = self.create_artifact(
@@ -505,12 +505,13 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.assertEqual(File.objects.all().count(), 1)
 
         # Retrieve the store_backend for the file
-        fileobj = File.objects.all().first()
-        file_in_store = FileInStore.objects.all().first()
+        fileobj = File.objects.latest("id")
+        file_in_store = FileInStore.objects.latest("id")
         store_backend = file_in_store.store.get_backend_object()
 
         # The file exists
         filepath = store_backend.get_local_path(fileobj)
+        assert filepath is not None
         self.assertTrue(filepath.exists())
 
         # The Artifact is going to be deleted and the only file with it
@@ -528,7 +529,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertTrue(filepath.exists())
 
-    def test_delete_artifact_not_related_files(self):
+    def test_delete_artifact_not_related_files(self) -> None:
         """
         Two files created, _delete_artifact() delete the Artifact.
 
@@ -564,7 +565,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         ).store.get_backend_object()
 
         file_to_keep_path = store_backend.get_local_path(file_to_keep)
+        assert file_to_keep_path is not None
         file_to_delete_path = store_backend.get_local_path(file_to_delete)
+        assert file_to_delete_path is not None
 
         # Both files exist on disk
         self.assertTrue(file_to_keep_path.exists())
@@ -583,7 +586,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         self.assertTrue(file_to_keep_path.exists())
         self.assertTrue(file_to_delete_path.exists())
 
-    def test_delete_artifact_dry_run(self):
+    def test_delete_artifact_dry_run(self) -> None:
         """_delete_artifact() does nothing: running in dry-run."""
         artifact, _ = self.create_artifact(expiration_delay=1)
         artifact.created_at = timezone.now() - timedelta(days=2)
@@ -600,7 +603,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         # No callables to delete files after the transaction returned
         self.assertEqual(len(callables), 0)
 
-    def test_delete_files_from_stores(self):
+    def test_delete_files_from_stores(self) -> None:
         """_delete_files_from_stores delete the file."""
         fileobj = self.create_file()
         FileInStore.objects.create(store=default_file_store(), file=fileobj)
@@ -609,7 +612,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
-    def test_delete_files_from_multiple_stores(self):
+    def test_delete_files_from_multiple_stores(self) -> None:
         """_delete_files_from_stores delete files from more than one store."""
         fileobj = self.create_file()
 
@@ -630,7 +633,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         # And the file is gone...
         self.assertFalse(File.objects.filter(id=fileobj.id).exists())
 
-    def test_delete_files_from_stores_file_was_re_added(self):
+    def test_delete_files_from_stores_file_was_re_added(self) -> None:
         """
         _delete_files_from_stores does not delete the file.
 
@@ -698,7 +701,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
             f"Lock timed out ({timeout} seconds). Try again.\n",
         )
 
-    def test_run_cannot_lock_artifact_relation_return_false(self):
+    def test_run_cannot_lock_artifact_relation_return_false(self) -> None:
         """
         run() cannot lock the tables of Artifact or ArtifactRelation.
 
@@ -760,7 +763,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
         return table_was_locked
 
-    def test_tables_locked_on_sweep(self):
+    def test_tables_locked_on_sweep(self) -> None:
         """Check relevant tables are locked when _sweep() is called."""
 
         def wait_for_check(*args, **kwargs):
@@ -801,7 +804,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
             delete_expired_run.join()
 
-    def test_on_commit_cleanup_delete_files(self):
+    def test_on_commit_cleanup_delete_files(self) -> None:
         """File is deleted from the store if the transaction is committed."""
         artifact, _ = self.playground.create_artifact(
             paths=["README"], create_files=True, expiration_delay=1
@@ -819,6 +822,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         store_backend = file_in_store.store.get_backend_object()
 
         file_path = store_backend.get_local_path(fileobj)
+        assert file_path is not None
         self.assertTrue(file_path.exists())
 
         with self.operation:
@@ -836,7 +840,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
             message_artifacts_deleted + "Deleting files from the store\n",
         )
 
-    def test_deleting_files_artifact_table_is_locked(self):
+    def test_deleting_files_artifact_table_is_locked(self) -> None:
         """Files get deleted while the Artifact table is still locked."""
         # Delete a relation and an artifact, and create an artifact
         # that expires tomorrow. This is to simplify the test
@@ -865,7 +869,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
         delete_files_mocked.assert_called()
 
-    def test_delete_files_from_stores_raise_artifact_is_deleted(self):
+    def test_delete_files_from_stores_raise_artifact_is_deleted(self) -> None:
         """Artifact is deleted even if the file store deletion fail."""
         exception = RuntimeError
         patcher = mock.patch.object(
