@@ -135,10 +135,7 @@ class SidebarAction(SidebarItem):
 def create_workspace(workspace: Workspace) -> SidebarItem:
     """Create workspace information."""
     return SidebarAction(
-        url=reverse(
-            "workspaces:detail",
-            kwargs={"wname": workspace.name},
-        ),
+        url=workspace.get_absolute_url(),
         icon="person-workspace",
         label="Workspace",
         value=workspace.name,

@@ -52,8 +52,7 @@
                                        aria-expanded="false"><span class="bi bi-box"></span> {{ workspace.name }}</a>
                                     <ul class="dropdown-menu">
                                         <li>
-                                            <a class="dropdown-item"
-                                               href="{% url 'workspaces:detail' wname=workspace.name %}">View</a>
+                                            <a class="dropdown-item" href="{{ workspace.get_absolute_url }}">View</a>
                                         </li>
                                         <li>
                                             <a class="dropdown-item"

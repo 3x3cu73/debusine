@@ -11,6 +11,7 @@
 from typing import ClassVar
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
@@ -64,6 +65,13 @@ class WorkspaceManagerTests(TestCase):
         super().setUp()
         context.set_scope(self.scope)
         context.set_user(self.user)
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.public.get_absolute_url(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System",
+        )
 
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
