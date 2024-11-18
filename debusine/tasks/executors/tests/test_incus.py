@@ -38,6 +38,7 @@ from debusine.tasks.executors.incus import (
     IncusLXCImageCache,
     IncusVMExecutor,
     IncusVMImageCache,
+    log,
     run_incus_cmd,
 )
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
@@ -813,7 +814,7 @@ class IncusInstanceTests(TestCase):
 
     @patch("subprocess.run")
     def test_spin_until_started(self, run) -> None:
-        """Test that spin_until_started() run true until it succeeds."""
+        """Test that spin_until_started() spins until it succeeds."""
         count = 0
 
         def fake_run(args: list[str], **kwargs) -> CompletedProcess[str]:
@@ -823,16 +824,31 @@ class IncusInstanceTests(TestCase):
             Pretend to spin once.
             """
             nonlocal count
-            if count == 2:
-                returncode = 0
-                stderr = ""
-            else:
-                count += 1
+            returncode = 0
+            stdout = ""
+            stderr = ""
+            if count == 0:
                 returncode = 1
                 stderr = "Error: VM agent isn't currently running\n"
+            elif count == 1:
+                returncode = 1
+                stderr = (
+                    "Failed to connect to system scope bus via local "
+                    "transport: No such file or directory\n"
+                )
+            elif count == 2:
+                returncode = 1
+                stdout = "initializing\n"
+            elif count == 3:
+                returncode = 1
+                stdout = "starting\n"
+            else:
+                stdout = "running\n"
+            count += 1
             return CompletedProcess(
                 args=args,
                 returncode=returncode,
+                stdout=stdout,
                 stderr=stderr,
             )
 
@@ -842,25 +858,56 @@ class IncusInstanceTests(TestCase):
         self.instance._spin_until_started(sleep_time=0, timeout=2)
 
         run.assert_called_with(
-            ["incus", "exec", self.instance._instance, "true"],
-            stderr=PIPE,
+            [
+                "incus",
+                "exec",
+                self.instance._instance,
+                "systemctl",
+                "is-system-running",
+            ],
+            capture_output=True,
             text=True,
         )
 
     @patch("subprocess.run")
     def test_spin_until_started_unexpected_failure(self, run) -> None:
         """Test that spin_until_started() may raise InstanceNotRunning."""
-        run.return_value = CompletedProcess(
-            args=("...",), returncode=1, stderr="Something weird"
-        )
+        count = 0
+
+        def fake_run(args: list[str], **kwargs) -> CompletedProcess[str]:
+            """
+            Fake for subprocess.run().
+
+            Pretend to spin once.
+            """
+            nonlocal count
+            returncode = 0
+            stdout = ""
+            stderr = ""
+            if count == 0:
+                returncode = 1
+                stderr = "Something weird"
+            else:
+                returncode = 0
+                stdout = "running\n"
+            count += 1
+            return CompletedProcess(
+                args=args,
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr,
+            )
+
+        run.side_effect = fake_run
 
         self.instance._instance = "fake-instance"
 
-        with self.assertRaisesRegex(
-            InstanceNotRunning,
-            r"Unexpected response from exec true: 1: Something weird",
+        with self.assertLogsContains(
+            "Unexpected response from exec systemctl is-system-running: "
+            "returncode: 1, stdout: , stderr: Something weird",
+            logger=log,
         ):
-            self.instance._spin_until_started(timeout=5)
+            self.instance._spin_until_started(sleep_time=0, timeout=5)
 
     def test_spin_until_started_times_out(self) -> None:
         """Test that spin_until_started() times out."""

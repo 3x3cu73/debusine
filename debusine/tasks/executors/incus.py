@@ -24,7 +24,6 @@ from subprocess import (
     CalledProcessError,
     CompletedProcess,
     DEVNULL,
-    PIPE,
     check_call,
     check_output,
 )
@@ -537,19 +536,38 @@ class IncusInstance(InstanceInterface):
         end_time = start_time + timeout
         while time.monotonic() < end_time:
             p = subprocess.run(
-                ["incus", "exec", self._instance, "true"],
-                stderr=PIPE,
+                [
+                    "incus",
+                    "exec",
+                    self._instance,
+                    "systemctl",
+                    "is-system-running",
+                ],
+                capture_output=True,
                 text=True,
             )
-            if p.returncode == 0:
+            stdout = p.stdout.strip()
+            stderr = p.stderr.strip()
+            if stdout in ("running", "degraded", "maintenance"):
                 return
-            if (
-                p.returncode != 1
-                or p.stderr.strip() != "Error: VM agent isn't currently running"
+            elif stdout in ("initializing", "starting"):
+                pass
+            elif (
+                p.returncode == 1
+                and stderr == "Error: VM agent isn't currently running"
             ):
-                raise InstanceNotRunning(
-                    f"Unexpected response from exec true: "
-                    f"{p.returncode}: {p.stderr}"
+                pass
+            elif p.returncode == 1 and stderr.startswith(
+                "Failed to connect to system scope bus via local transport:"
+            ):
+                pass
+            else:
+                log.warning(
+                    "Unexpected response from exec systemctl "
+                    "is-system-running: returncode: %i, stdout: %s, stderr: %s",
+                    p.returncode,
+                    p.stdout,
+                    p.stderr,
                 )
             time.sleep(sleep_time)
         raise InstanceNotRunning(
