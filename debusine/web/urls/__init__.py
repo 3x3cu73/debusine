@@ -28,13 +28,6 @@ urlpatterns = [
         "workers/",
         include("debusine.web.urls.workers", namespace="workers"),
     ),
-    path(
-        "artifact/",
-        include(
-            "debusine.web.urls.artifacts",
-            namespace="artifacts",
-        ),
-    ),
     # TODO: move to unscoped
     path(
         "user/",

@@ -130,8 +130,9 @@ def create_file_download(file_in_artifact: FileInArtifact) -> UIShortcut:
         label=f"Download {file_in_artifact.path}",
         icon="file-earmark-arrow-down",
         url=reverse(
-            "artifacts:download-path",
+            "workspaces:artifacts:download-path",
             kwargs={
+                "wname": file_in_artifact.artifact.workspace.name,
                 "artifact_id": file_in_artifact.artifact_id,
                 "path": file_in_artifact.path,
             },
@@ -144,8 +145,7 @@ def create_artifact_download(artifact: Artifact) -> UIShortcut:
     return UIShortcut(
         label="Download artifact",
         icon="download",
-        url=reverse("artifacts:download", kwargs={"artifact_id": artifact.pk})
-        + "?archive=tar.gz",
+        url=artifact.get_absolute_url_download() + "?archive=tar.gz",
     )
 
 

@@ -292,7 +292,10 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
         self.set_current_workspace(self.artifact.workspace)
-        if not self.artifact.can_display(request.user):
+        # Use context.user instead of request.user: context.user also supports
+        # user tokens, while request.user requires django-rest-framework to be
+        # set for user tokens. See #586
+        if not self.artifact.can_display(context.user):
             raise PermissionDenied("Artifact cannot be displayed")
         if not self.path:
             # Download the whole artifact

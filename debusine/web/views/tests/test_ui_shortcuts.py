@@ -88,10 +88,7 @@ class TestUIShortcuts(TestCase):
         self.assertEqual(action.icon, "download")
         self.assertEqual(
             action.url,
-            reverse(
-                "artifacts:download", kwargs={"artifact_id": self.source.pk}
-            )
-            + "?archive=tar.gz",
+            self.source.get_absolute_url_download() + "?archive=tar.gz",
         )
 
     def test_ui_shortcuts_in_context_data(self) -> None:

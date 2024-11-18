@@ -339,9 +339,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
             self.artifact, request
         )
 
-        download_path = reverse(
-            "artifacts:download", kwargs={"artifact_id": self.artifact.id}
-        )
+        download_path = self.artifact.get_absolute_url_download()
         download_url = f"http://{host}{download_path}?archive=tar.gz"
         created_at = utils.date_time_to_isoformat_rest_framework(
             self.artifact.created_at
@@ -356,8 +354,9 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
                 ).hex()
             }
             path = reverse(
-                "artifacts:download-path",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "path": file_name,
                 },
@@ -387,17 +386,15 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_build_absolute_download_url(self):
         """_download_url() return the expected URL."""
-        artifact_id = 11
         host = "example.com"
 
         request = RequestFactory().get("/test", HTTP_HOST=host)
 
         actual = ArtifactSerializerResponse._build_absolute_download_url(
-            artifact_id, request
+            self.artifact, request
         )
-        path = reverse(
-            "artifacts:download", kwargs={"artifact_id": artifact_id}
-        )
+
+        path = self.artifact.get_absolute_url_download()
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)

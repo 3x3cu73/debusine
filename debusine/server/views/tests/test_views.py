@@ -735,9 +735,7 @@ class ArtifactTests(TestCase):
         artifact: Artifact, hostname: str
     ) -> dict[str, Any]:
         """Return dict: server return to the client."""
-        path = reverse(
-            "artifacts:download", kwargs={"artifact_id": artifact.id}
-        )
+        path = artifact.get_absolute_url_download()
 
         with mock.patch.object(
             ArtifactSerializerResponse,

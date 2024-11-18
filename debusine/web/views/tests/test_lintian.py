@@ -187,11 +187,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def test_get_context_data(self):
         """Test get_context_data() return the expected context data."""
         lintian_txt_path = (
-            reverse(
-                "artifacts:download",
-                kwargs={"artifact_id": self.binary_artifact.id},
-            )
-            + "lintian.txt"
+            self.binary_artifact.get_absolute_url_download() + "lintian.txt"
         )
         lintian_view = LintianView(self.work_request)
         context_data = lintian_view.get_context_data()
@@ -470,11 +466,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
 
         lintian_txt_path = (
-            reverse(
-                "artifacts:download",
-                kwargs={"artifact_id": self.binary_artifact.id},
-            )
-            + "lintian.txt"
+            self.binary_artifact.get_absolute_url_download() + "lintian.txt"
         )
         self.assertContains(
             response,
