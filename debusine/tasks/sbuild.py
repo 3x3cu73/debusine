@@ -142,9 +142,6 @@ class Sbuild(
             chroots_key = cls.prefix_with_task_name("chroots")
             metadata[chroots_key] = cls._list_chroots()
 
-        host_arch_key = cls.prefix_with_task_name("host_architecture")
-        metadata[host_arch_key] = cls._call_dpkg_architecture()
-
         return metadata
 
     def can_run_on(self, worker_metadata: dict[str, Any]) -> bool:
@@ -332,8 +329,10 @@ class Sbuild(
                     self.data.binnmu.timestamp
                 )
                 cmd.append(f"--binNMU-timestamp={rfc5322date}")
-            maintainer = self.data.binnmu.maintainer
-            if not maintainer:
+            maintainer: str | None
+            if self.data.binnmu.maintainer is not None:
+                maintainer = str(self.data.binnmu.maintainer)
+            else:
                 assert self.dynamic_data
                 maintainer = self.dynamic_data.binnmu_maintainer
             cmd.append(f"--maintainer={maintainer}")

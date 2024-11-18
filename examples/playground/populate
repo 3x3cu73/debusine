@@ -99,8 +99,6 @@ class Populate(Playground):
             default_user_password="playground",
             default_workspace_name="Playground",
         )
-        self.workspace.public = True
-        self.workspace.save()
 
     @cached_property
     def workspace(self) -> Workspace:
@@ -274,7 +272,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 
     # Remove possible data from an old playground
-    debusine_admin("delete_workspace", "Playground", "--yes", "--force")
+    debusine_admin(
+        "delete_workspace", "debusine/Playground", "--yes", "--force"
+    )
 
     playground = Populate()
 

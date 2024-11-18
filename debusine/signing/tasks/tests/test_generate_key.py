@@ -23,7 +23,7 @@ from debusine.artifacts.models import EmptyArtifactData, KeyPurpose
 from debusine.client.debusine import Debusine
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
-from debusine.signing.tasks.generate_key import GenerateKey
+from debusine.signing.tasks import GenerateKey
 from debusine.test import TestCase
 
 
@@ -187,7 +187,7 @@ class GenerateKeyTests(TestCase, TransactionTestCase):
             self.assertFalse(task.execute())
 
         # No key was generated.
-        self.assertQuerysetEqual(Key.objects.all(), [])
+        self.assertQuerySetEqual(Key.objects.all(), [])
 
         # Only a debug logs artifact was uploaded, not a signing key artifact.
         debusine_mock.upload_artifact.assert_called_once_with(

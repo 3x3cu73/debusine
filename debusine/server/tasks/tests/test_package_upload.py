@@ -16,8 +16,8 @@ from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import Artifact, File
+from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
-from debusine.server.tasks.package_upload import PackageUpload
 from debusine.server.tasks.tests.ftp_server import FakeFTPServerProcess
 from debusine.server.tasks.tests.sftp_server import FakeSFTPServerProcess
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TaskHelperMixin
@@ -82,7 +82,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
     def test_fetch_upload_wrong_category(self) -> None:
         """fetch_upload checks the category of the input.upload artifact."""
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
@@ -106,7 +106,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
     def test_fetch_upload_gathers_upload_paths(self) -> None:
         """fetch_upload gathers information from the input.upload artifact."""
         debian_upload_artifact = self.create_source_upload()
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         self.task.dynamic_data = PackageUploadDynamicData(
             input_upload_id=debian_upload_artifact.id
         )
@@ -131,7 +131,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns False if fetch_upload returned no paths."""
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
@@ -153,7 +153,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -182,7 +182,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}"}
         )
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -251,7 +251,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"sftp://user@{host}:{port}{queue_directory}"}
         )
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         deb_path = directory / "foo_1.0-1_amd64.deb"
         changes_path = directory / "foo_1.0-1_amd64.changes"
@@ -319,7 +319,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": f"ftp://{username}@{host}:{port}/queue/"}
         )
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         assert self.task.workspace is not None
         debian_upload_artifact = self.create_source_upload()
         self.task.dynamic_data = PackageUploadDynamicData(

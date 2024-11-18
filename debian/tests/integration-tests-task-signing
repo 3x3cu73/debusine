@@ -11,7 +11,4 @@ signing_token=$(debian/tests/utils/integration-tests-setup-debusine-signing.sh)
 sudo -u debusine-server debusine-admin \
     manage_worker --worker-type signing enable "$signing_token"
 
-# Make the default workspace public so that it's easy to download artifacts.
-sudo -u debusine-server debusine-admin manage_workspace System --public
-
 debian/tests/integration-tests-task-signing.py

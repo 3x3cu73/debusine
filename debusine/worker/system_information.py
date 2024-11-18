@@ -24,7 +24,9 @@ def total_physical_memory() -> int:
 
 def cpu_count() -> int:
     """Return number of CPUs in the system."""
-    return psutil.cpu_count()
+    if (count := psutil.cpu_count()) is None:
+        return 1
+    return count
 
 
 @cache

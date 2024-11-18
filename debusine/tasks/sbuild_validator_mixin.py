@@ -74,7 +74,7 @@ class SbuildValidatorMixin:
         build_directory: Path,
         errors: list[str],
         files_in_directory: set[Path],
-    ):
+    ) -> None:
         dsc_file = debusine.utils.find_file_suffixes(build_directory, [".dsc"])
 
         dsc = read_dsc(dsc_file)
@@ -92,7 +92,7 @@ class SbuildValidatorMixin:
         build_directory: Path,
         errors: list[str],
         files_in_directory: set[Path],
-    ):
+    ) -> None:
         changes = debusine.utils.read_changes(build_directory)
 
         if changes is None:
@@ -108,7 +108,7 @@ class SbuildValidatorMixin:
         build_directory: Path,
         errors: list[str],
         files_in_directory: set[Path],
-    ):
+    ) -> None:
         # hash algorithm to section
         hash_algorithm_to_section = {
             "sha1": "Checksums-Sha1",

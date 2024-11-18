@@ -38,10 +38,14 @@ from debusine.client.models import (
     WorkRequestResponse,
     model_to_json_serializable_dict,
 )
-from debusine.tasks import BaseExternalTask, BaseTask, TaskConfigError
+from debusine.tasks import (
+    BaseExternalTask,
+    BaseTask,
+    Noop,
+    Sbuild,
+    TaskConfigError,
+)
 from debusine.tasks.models import TaskTypes, WorkerType
-from debusine.tasks.noop import Noop
-from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestCase
 from debusine.worker import Worker

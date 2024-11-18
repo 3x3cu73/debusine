@@ -14,27 +14,30 @@ import logging
 import os
 from configparser import ConfigParser
 from datetime import timedelta
+from typing import ClassVar
 
 import requests
 import responses
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.http.response import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
-from debusine.db.models import (
-    ArtifactRelation,
-    FileStore,
-    Token,
-    User,
-    WorkRequest,
-    default_workspace,
-)
+from debusine.db.models import ArtifactRelation, FileStore, Scope, Token, User
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
-from debusine.test.django import ChannelsHelpersMixin
+from debusine.test.django import (
+    AllowAll,
+    ChannelsHelpersMixin,
+    DenyAll,
+    ListFilter,
+    PermissionOverride,
+    override_permission,
+)
 
 
 # TODO: coverage is confused by something here, possibly
@@ -286,7 +289,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_create_enabled_token(self) -> None:
         """create_token_enabled() returns a token that is enabled."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         self.assertTrue(token.enabled)
 
     def test_create_file_in_backend(self) -> None:
@@ -494,34 +497,10 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
                         response, title, detail_pattern=detail_pattern
                     )
 
-    def test_create_work_request(self) -> None:
-        """Test create_work_request return a saved work request."""
-        work_request = self.create_work_request()
-        work_request.refresh_from_db()
-        self.assertIsInstance(work_request, WorkRequest)
-        self.assertEqual(work_request.workspace, default_workspace())
-
-    def test_create_work_request_use_created_by_user(self) -> None:
-        """Test create_work_request use created_by Token."""
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-        work_request = self.create_work_request(created_by=user)
-        work_request.refresh_from_db()
-        self.assertEqual(work_request.created_by, user)
-
-    def test_create_work_request_expired(self) -> None:
-        """Test create_work_request expired=True."""
-        work_request = self.create_work_request(expired=True)
-
-        self.assertIsNotNone(work_request.expire_at)
-        assert work_request.expire_at is not None
-        self.assertLess(work_request.expire_at, timezone.now())
-
     def test_create_token_enabled(self) -> None:
         """Test create token enabled."""
         comment = "A test"
-        token = self.create_token_enabled(comment=comment)
+        token = self.playground.create_token_enabled(comment=comment)
 
         token.refresh_from_db()
         self.assertEqual(token.comment, comment)
@@ -533,20 +512,20 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(
             ValueError, '"enabled" cannot be set in create_token_enabled'
         ):
-            self.create_token_enabled(enabled=False)
+            self.playground.create_token_enabled(enabled=False)
 
     def test_create_token_with_user(self) -> None:
         """Test create token with a new user associated."""
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertIsInstance(token.user, User)
 
     def test_create_token_existing_user(self) -> None:
         """Test create_token_enabled with_user use the existing user."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         user_count = get_user_model().objects.count()
 
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
         token.refresh_from_db()
         self.assertEqual(token.user, user)
 
@@ -561,9 +540,123 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         If response.content_type exist assign it to
         response.headers["Content-Type"].
         """
-        response.json = (  # type: ignore[attr-defined]
-            lambda: json.loads(response.content)
+        response.json = lambda: json.loads(  # type: ignore[attr-defined]
+            response.content
         )
 
         if content_type := getattr(response, "content_type", False):
             response.headers["Content-Type"] = content_type
+
+
+class PermissionOverrideTests(TestCase):
+    """Test permission overrides."""
+
+    user: ClassVar[User]
+    scope: ClassVar[Scope]
+    scope1: ClassVar[Scope]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
+        cls.scope1 = Scope.objects.create(name="scope1")
+        cls.user = get_user_model().objects.create_user(
+            username="testuser", password="testpassword"
+        )
+
+    def assert_all_allowed(
+        self, obj: PermissionOverride[Scope], user: User | AnonymousUser
+    ) -> None:
+        """Check that all scopes test as allowed."""
+        # Test allowed on permission check
+        for scope in (self.scope, self.scope1):
+            self.assertTrue(obj.check(scope, user))
+
+        # Test allowed on permission filter
+        self.assertQuerySetEqual(
+            obj.filter(Scope.objects.all(), user),
+            [self.scope, self.scope1],
+            ordered=False,
+        )
+
+    def assert_allowed(
+        self,
+        obj: PermissionOverride[Scope],
+        user: User | AnonymousUser,
+        scopes: list[Scope],
+    ) -> None:
+        """Check that all the given scopes test as allowed."""
+        # Test allowed on permission check
+        for scope in scopes:
+            self.assertTrue(obj.check(scope, user))
+        for scope in {self.scope, self.scope1} - set(scopes):
+            self.assertFalse(obj.check(scope, user))
+
+        # Test allowed on permission filter
+        self.assertQuerySetEqual(
+            obj.filter(Scope.objects.all(), user),
+            scopes,
+            ordered=False,
+        )
+
+    def test_allow_all(self) -> None:
+        """Test AllowAll.check."""
+        obj = AllowAll[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_all_allowed(obj, user)
+
+    def test_deny_all_check(self) -> None:
+        """Test DenyAll.check."""
+        obj = DenyAll[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [])
+
+    def test_list_noop(self) -> None:
+        """Test ListFilter predicate with no arguments: allows all."""
+        obj = ListFilter[Scope]()
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_all_allowed(obj, user)
+
+    def test_list_include(self) -> None:
+        """Test ListFilter with include."""
+        obj = ListFilter[Scope](include=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [self.scope])
+
+    def test_list_exclude(self) -> None:
+        """Test ListFilter with exclude."""
+        obj = ListFilter[Scope](exclude=[self.scope])
+        for user in (AnonymousUser(), self.user):
+            with self.subTest(user=user):
+                self.assert_allowed(obj, user, [self.scope1])
+
+    def test_override_permission(self) -> None:
+        """Test override_permission as context manager."""
+        with override_permission(Scope, "can_display", AllowAll):
+            self.assertTrue(self.scope.can_display(self.user))
+            self.assertQuerySetEqual(
+                Scope.objects.can_display(self.user),
+                [self.scope, self.scope1],
+                ordered=False,
+            )
+            self.assertQuerySetEqual(
+                Scope.objects.all().can_display(self.user),
+                [self.scope, self.scope1],
+                ordered=False,
+            )
+        with override_permission(Scope, "can_display", DenyAll):
+            self.assertFalse(self.scope.can_display(self.user))
+            self.assertQuerySetEqual(Scope.objects.can_display(self.user), [])
+            self.assertQuerySetEqual(
+                Scope.objects.all().can_display(self.user), []
+            )
+
+    @override_permission(Scope, "can_display", DenyAll)
+    def test_override_permission_decorator(self) -> None:
+        """Test override_permission as decorator."""
+        self.assertFalse(self.scope.can_display(self.user))

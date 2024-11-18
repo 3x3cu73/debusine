@@ -772,6 +772,23 @@ class BlhcArtifact(LocalArtifact[data_models.EmptyArtifactData]):
         return artifact
 
 
+class DebDiffArtifact(LocalArtifact[data_models.DebDiff]):
+    """DebDiffArtifact: encapsulate result of the debdiff run."""
+
+    _category = data_models.ArtifactCategory.DEBDIFF
+
+    @classmethod
+    def create(cls, debdiff_output: Path, original: str, new: str) -> Self:
+        """Return a DebDiffArtifact with the files set."""
+        data = data_models.DebDiff(original=original, new=new)
+
+        artifact = cls(category=cls._category, data=data)
+
+        artifact.add_local_file(debdiff_output, override_name="debdiff.txt")
+
+        return artifact
+
+
 class DebianSystemImageArtifact(LocalArtifact[data_models.DebianSystemImage]):
     """
     Contains a image.tar.xz file with a bootable Debian system.
@@ -849,10 +866,14 @@ class SigningInputArtifact(LocalArtifact[data_models.DebusineSigningInput]):
         files: Iterable[Path],
         base_dir: Path,
         trusted_certs: list[str] | None = None,
+        binary_package_name: str | None = None,
     ) -> Self:
         """Return a new SigningInputArtifact."""
         data = data_models.DebusineSigningInput(
-            trusted_certs=None if trusted_certs is None else list(trusted_certs)
+            trusted_certs=(
+                None if trusted_certs is None else list(trusted_certs)
+            ),
+            binary_package_name=binary_package_name,
         )
         artifact = cls(category=cls._category, data=data)
         for file in files:

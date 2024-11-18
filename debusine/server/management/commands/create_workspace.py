@@ -9,10 +9,14 @@
 
 """debusine-admin command to create workspaces."""
 
-from django.core.management import CommandError
-from django.db import IntegrityError
+from datetime import timedelta
 
-from debusine.db.models import FileStore, Workspace
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError
+
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.db.context import context
+from debusine.db.models import Collection, FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -23,7 +27,11 @@ class Command(DebusineBaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the create_workspace command."""
-        parser.add_argument("name", help="Name")
+        parser.add_argument(
+            "scope_workspace",
+            metavar="scope/name",
+            help="scope/name for new workspace",
+        )
         parser.add_argument(
             "--public",
             action="store_true",
@@ -42,32 +50,55 @@ class Command(DebusineBaseCommand):
             metavar="NAME",
             help="Name of the default file store to use for this workspace",
         )
+        parser.add_argument(
+            "--no-singleton-collections",
+            dest="singleton_collections",
+            action="store_false",
+            help=(
+                "Don't create the usual singleton collections for this "
+                "workspace (default: create singleton collections)"
+            ),
+        )
 
-    def handle(self, *args, **options):
+    @context.disable_permission_checks()
+    def handle(self, scope_workspace: str, *args, **options):
         """Create the workspace."""
+        scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
-            workspace = Workspace.objects.create_on_default_scope(
-                name=options["name"]
+            scope = Scope.objects.get(name=scope_name)
+            workspace = Workspace(
+                name=workspace_name,
+                default_file_store=FileStore.default(),
+                scope=scope,
             )
             if options["public"]:
                 workspace.public = True
             if options["default_expiration_delay"]:
-                workspace.default_expiration_delay = options[
-                    "default_expiration_delay"
-                ]
+                workspace.default_expiration_delay = timedelta(
+                    days=options["default_expiration_delay"]
+                )
             if options["default_file_store"]:
                 workspace.default_file_store = FileStore.objects.get(
                     name=options["default_file_store"]
                 )
+            workspace.full_clean()
             workspace.save()
-        except IntegrityError:
+            if options["singleton_collections"]:
+                for category in SINGLETON_COLLECTION_CATEGORIES:
+                    Collection.objects.create_singleton(category, workspace)
+        except ValidationError as exc:
             raise CommandError(
-                "A workspace with this name already exists",
+                "Error creating workspace: " + "\n".join(exc.messages),
                 returncode=3,
             )
         except FileStore.DoesNotExist:
             raise CommandError(
                 f'File store "{options["default_file_store"]}" not found',
+                returncode=3,
+            )
+        except Scope.DoesNotExist:
+            raise CommandError(
+                f'Scope "{scope_name}" not found',
                 returncode=3,
             )
 

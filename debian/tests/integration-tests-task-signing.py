@@ -54,10 +54,16 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             f"are run",
         )
 
-    @staticmethod
-    def download_and_extract_binary(package_name: str, target: Path) -> Path:
+    @classmethod
+    def download_and_extract_binary(
+        cls, apt_path: Path, package_name: str, target: Path
+    ) -> Path:
         """Download and extract a binary package."""
-        subprocess.check_call(["apt-get", "download", package_name], cwd=target)
+        subprocess.check_call(
+            ["apt-get", "download", package_name],
+            cwd=target,
+            env=cls.make_apt_environment(apt_path),
+        )
         subprocess.check_call(
             [
                 "dpkg-deb",
@@ -73,6 +79,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
     def verify_uefi_signature(
         cls,
         signing_key_artifact: ArtifactResponse,
+        image_data: bytes,
         signed_file: FileResponse,
     ):
         """Verify a signed file against its UEFI signing key."""
@@ -82,11 +89,20 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     signing_key_artifact["data"]["public_key"].encode()
                 )
             )
+            (image := temp_path / "image").write_bytes(image_data)
             (signature := temp_path / "image.sig").write_bytes(
                 requests.get(signed_file["url"]).content
             )
             subprocess.check_call(
-                ["sbverify", "--cert", certificate, signature], cwd=temp_path
+                [
+                    "sbverify",
+                    "--cert",
+                    certificate,
+                    "--detached",
+                    signature,
+                    image,
+                ],
+                cwd=temp_path,
             )
 
     def test_generate_and_sign(self) -> None:
@@ -131,9 +147,13 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             == "amd64"
         ):
             template_package_name = "grub-efi-amd64-signed-template"
-            with self._temporary_directory() as temp_path:
+            signing_input_files: dict[str, bytes] = {}
+            with (
+                self._temporary_directory() as temp_path,
+                self.apt_indexes("bookworm") as apt_path,
+            ):
                 extracted_template = self.download_and_extract_binary(
-                    template_package_name, temp_path
+                    apt_path, template_package_name, temp_path
                 )
                 packages = json.loads(
                     (
@@ -144,10 +164,9 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     ).read_text()
                 )["packages"]
 
-                signing_input_files: dict[str, bytes] = {}
                 for package_name, metadata in packages.items():
                     extracted_package = self.download_and_extract_binary(
-                        package_name, temp_path
+                        apt_path, package_name, temp_path
                     )
                     for file in metadata["files"]:
                         self.assertEqual(file["sig_type"], "efi")
@@ -167,7 +186,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                 stdin=yaml.safe_dump(
                     {
                         "purpose": "uefi",
-                        "unsigned": signing_input_id,
+                        "unsigned": [signing_input_id],
                         "key": signing_key_artifact["id"],
                     }
                 ),
@@ -215,15 +234,17 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             for name in signing_input_files:
                 self.verify_uefi_signature(
                     signing_key_artifact,
+                    signing_input_files[name],
                     signing_output_artifact["files"][f"{name}.sig"],
                 )
 
             # Assemble a signed source package.  We need an environment for
             # this.
             self.create_system_images_mmdebstrap(["bookworm"])
-            template_artifact_id = self.create_artifact_binary(
-                "grub-efi-amd64-signed-template"
-            )
+            with self.apt_indexes("bookworm") as apt_path:
+                template_artifact_id = self.create_artifact_binary(
+                    apt_path, "grub-efi-amd64-signed-template"
+                )
 
             work_request_id = Client.execute_command(
                 "create-work-request",

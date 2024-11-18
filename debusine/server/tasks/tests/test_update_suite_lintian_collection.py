@@ -10,63 +10,67 @@
 """Unit tests for the task to update a debian:suite-lintian collection."""
 
 import re
-from typing import cast
-
-from django.contrib.auth import get_user_model
-from django.test import TestCase
+from typing import ClassVar, cast
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.models import (
     Collection,
     CollectionItem,
+    User,
     WorkRequest,
-    default_workspace,
+    Workspace,
 )
 from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,
 )
 from debusine.server.collections.tests.utils import CollectionTestMixin
+from debusine.server.tasks import UpdateSuiteLintianCollection
 from debusine.server.tasks.update_derived_collection import (
     DerivedCollectionChange,
     DerivedCollectionChangeKind,
 )
-from debusine.server.tasks.update_suite_lintian_collection import (
-    UpdateSuiteLintianCollection,
-)
+from debusine.test.django import TestCase
 
 
 class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
     """Test the `updatesuitelintiancollection` task."""
 
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.user = get_user_model().objects.create_user(
-            username="John", email="john@example.org"
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    work_request: ClassVar[WorkRequest]
+    base_collection: ClassVar[Collection]
+    base_manager: ClassVar[DebianSuiteManager]
+    derived_collection: ClassVar[Collection]
+    derived_manager: ClassVar[DebianSuiteLintianManager]
+    task: ClassVar[UpdateSuiteLintianCollection]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
+        cls.workspace = cls.playground.get_default_workspace()
+        cls.work_request = cls.playground.create_work_request(
+            workspace=cls.workspace, created_by=cls.user
         )
-        self.workspace = default_workspace()
-        self.work_request = self.create_work_request(
-            workspace=self.workspace, created_by=self.user
-        )
-        self.base_collection = Collection.objects.create(
+        cls.base_collection = Collection.objects.create(
             name="bookworm",
             category=CollectionCategory.SUITE,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.base_collection.data["may_reuse_versions"] = True
-        self.base_collection.save()
-        self.base_manager = cast(
-            DebianSuiteManager, self.base_collection.manager
-        )
-        self.derived_collection = Collection.objects.create(
+        cls.base_collection.data["may_reuse_versions"] = True
+        cls.base_collection.save()
+        cls.base_manager = cast(DebianSuiteManager, cls.base_collection.manager)
+        cls.derived_collection = Collection.objects.create(
             name="bookworm",
             category=CollectionCategory.SUITE_LINTIAN,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
-        self.derived_manager = cast(
-            DebianSuiteLintianManager, self.derived_collection.manager
+        cls.derived_manager = cast(
+            DebianSuiteLintianManager, cls.derived_collection.manager
         )
-        self.task = UpdateSuiteLintianCollection(
+        cls.task = UpdateSuiteLintianCollection(
             {
                 "base_collection": f"bookworm@{CollectionCategory.SUITE}",
                 "derived_collection": (
@@ -74,7 +78,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 ),
             }
         )
-        self.task.set_work_request(self.work_request)
+        cls.task.set_work_request(cls.work_request)
 
     def test_base_collection_uses_default_category(self) -> None:
         """`base_collection` uses a reasonable default category."""
@@ -107,7 +111,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             cast(DebianSuiteManager, other_collection.manager), "hello", "1.0"
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.task.find_relevant_base_items(),
             collection_items[:2],
             ordered=False,
@@ -137,7 +141,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             related_item=source_package_items[3],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             self.task.find_relevant_derived_items(),
             lintian_items[:2],
             ordered=False,
@@ -244,7 +248,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -291,7 +295,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
             for package in ("liba1", "liba-dev")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -339,7 +343,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             )
             for package in ("liba1", "liba-dev")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         child_work_request = self.task.make_child_work_request(
@@ -378,7 +382,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
 
     def test_make_child_work_request_with_no_packages(self) -> None:
         """`make_child_work_request` raises ValueError: no packages."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -396,7 +400,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             self.create_source_package_item(self.base_manager, package, "1.0")
             for package in ("a", "b")
         ]
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -418,7 +422,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
         child_task_data = {
             "environment": "debian/match:codename=bookworm:architecture=amd64"
@@ -458,9 +462,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         source_package_item = self.create_source_package_item(
             self.base_manager, "a", "1.0"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="lintian",
             task_data={
                 "input": {
@@ -526,7 +530,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.child_task_data = {
             "environment": "debian/match:codename=bookworm:architecture=amd64"
         }
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         self.assertTrue(self.task.execute())
@@ -574,7 +578,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
                 ],
             )
         # The task removed items that were planned to be removed.
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             CollectionItem.active_objects.filter(
                 parent_collection=self.derived_collection
             ),
@@ -592,7 +596,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.base_collection = (
             f"bookworm@{CollectionCategory.ENVIRONMENTS}"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(
@@ -612,7 +616,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.data.derived_collection = (
             f"bookworm@{CollectionCategory.ENVIRONMENTS}"
         )
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         self.task.set_work_request(work_request)
 
         with self.assertRaisesRegex(

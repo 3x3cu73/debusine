@@ -67,14 +67,19 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         """Configure test object."""
         debian_server = {
             'api-url': 'https://debusine.debian.org/api',
+            'scope': 'debian',
             'token': 'token-for-debian',
         }
         kali_server = {
             'api-url': 'https://debusine.kali.org/api',
+            'scope': 'kali',
             'token': 'token-for-kali',
         }
 
-        self.servers = {"debian": debian_server, "kali": kali_server}
+        self.servers = {
+            "debian": debian_server,
+            "kali": kali_server,
+        }
         self.default_server = "debian"
 
         self.default_sigint_handler = signal.getsignal(signal.SIGINT)
@@ -256,6 +261,30 @@ class CliTests(BaseCliTests):
             ['--server', 'kali', 'show-work-request', '10'],
             self.servers["kali"],
         )
+
+    def test_use_scope(self) -> None:
+        """Ensure debusine object uses the default or specific scope."""
+        cli = self.create_cli(["--server", "kali", "show-work-request", "10"])
+        cli._parse_args()
+        debusine = cli._build_debusine_object()
+        self.assertEqual(
+            debusine.scope,
+            self.servers["kali"]["scope"],
+        )
+
+        cli = self.create_cli(
+            [
+                "--server",
+                "kali",
+                "--scope",
+                "altscope",
+                "show-work-request",
+                "10",
+            ]
+        )
+        cli._parse_args()
+        debusine = cli._build_debusine_object()
+        self.assertEqual(debusine.scope, "altscope")
 
     def test_build_debusine_object_logging_warning(self) -> None:
         """Cli with --silent create and pass logger level WARNING."""

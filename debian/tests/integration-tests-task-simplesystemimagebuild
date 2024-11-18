@@ -13,7 +13,14 @@ if [ ! -f /lib/systemd/systemd-resolved ]; then
 	mv /etc/resolv.conf.backup /etc/resolv.conf
 fi
 
-[ -w /dev/kvm ] || apt-get install -y libslirp-helper user-mode-linux
+if [ ! -w /dev/kvm ]; then
+	apt-get install -y libslirp-helper user-mode-linux
+	if dpkg --compare-versions "$(dpkg-query -W -f'${Version}' user-mode-linux)" ge 6.11um1 && \
+	   ! zgrep -q 1086194 /usr/share/doc/user-mode-linux/changelog.Debian.gz; then
+		echo "Skipping: UML 6.11 cannot mount hostfs: https://bugs.debian.org/1086194" >&2
+		exit 77
+	fi
+fi
 
 debian/tests/utils/integration-tests-setup-debusine-all.sh
 

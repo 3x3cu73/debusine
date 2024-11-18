@@ -11,20 +11,30 @@
 
 from collections.abc import Iterable, Sequence
 from typing import Any, ClassVar, assert_never
+from unittest import mock
 
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.db.models import Q
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    CollectionCategory,
+)
+from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     Collection,
     CollectionItem,
+    Group,
     User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
     default_workspace,
 )
+from debusine.server.collections import CollectionManagerInterface
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.collections.lookup import (
     LookupResult,
@@ -32,20 +42,26 @@ from debusine.server.collections.lookup import (
     lookup_single,
     reconstruct_lookup,
 )
-from debusine.tasks.models import LookupMultiple
-from debusine.test import TestHelpersMixin
+from debusine.server.collections.tests.test_base import TestManager
+from debusine.tasks.models import LookupMultiple, LookupSingle
+from debusine.test.django import TestCase
 
 
-class LookupMixin(TestHelpersMixin):
+class LookupMixin(TestCase):
     """Helpers for lookup tests."""
 
     user: ClassVar[User]
+    owners: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
+        cls.owners = Group.objects.create(
+            scope=cls.playground.default_scope, name="Owners"
+        )
+        cls.owners.users.add(cls.user)
 
     def create_artifact_item(
         self,
@@ -154,7 +170,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         lookup: int | str,
         expected: Artifact | Collection | CollectionItem,
         *,
-        user: User | bool | None = True,
+        user: User | bool | AnonymousUser = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -162,7 +178,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         if user is True:
             user = self.user
         elif user is False:
-            user = None
+            user = AnonymousUser()
 
         self.assertEqual(
             lookup_single(
@@ -175,7 +191,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         self,
         lookup: int | str,
         *,
-        user: User | bool | None = True,
+        user: User | bool | AnonymousUser = True,
         workspace: Workspace | None = None,
         **kwargs: Any,
     ) -> None:
@@ -183,7 +199,7 @@ class LookupSingleTests(LookupMixin, TestCase):
         if user is True:
             user = self.user
         elif user is False:
-            user = None
+            user = AnonymousUser()
 
         with self.assertRaisesRegex(
             KeyError, f"'{lookup}' does not exist or is hidden"
@@ -195,7 +211,7 @@ class LookupSingleTests(LookupMixin, TestCase):
     def test_empty_lookup(self) -> None:
         """An empty lookup raises LookupError."""
         with self.assertRaisesRegex(LookupError, "Empty lookup"):
-            lookup_single("", default_workspace(), user=None)
+            lookup_single("", default_workspace(), user=AnonymousUser())
 
     def test_specific_artifact(self) -> None:
         """`nnn@artifacts` finds a specific artifact."""
@@ -215,21 +231,28 @@ class LookupSingleTests(LookupMixin, TestCase):
                 self.assert_lookup_equal(
                     artifact.id,
                     artifact,
-                    expect_type=CollectionItem.Types.ARTIFACT,
+                    expect_type=LookupChildType.ARTIFACT,
                 )
                 with self.assertRaisesRegex(
                     LookupError,
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
                 ):
-                    lookup_single(artifact.id, default_workspace(), user=None)
+                    lookup_single(
+                        artifact.id, default_workspace(), user=AnonymousUser()
+                    )
 
     def test_specific_artifact_restricts_workspace(self) -> None:
         """`nnn@artifacts` requires the given workspace or a public one."""
-        private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
-        ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        with context.disable_permission_checks():
+            private_workspaces = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         artifacts = [
             self.create_artifact(workspace=workspace)[0]
             for workspace in private_workspaces + [public_workspace]
@@ -256,7 +279,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_specific_collection(self) -> None:
         """`nnn@collections` finds a specific collection."""
@@ -282,21 +305,28 @@ class LookupSingleTests(LookupMixin, TestCase):
                 self.assert_lookup_equal(
                     collection.id,
                     collection,
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 )
                 with self.assertRaisesRegex(
                     LookupError,
                     "Integer lookups only work in contexts that expect an "
                     "artifact or a collection",
                 ):
-                    lookup_single(collection.id, default_workspace(), user=None)
+                    lookup_single(
+                        collection.id, default_workspace(), user=AnonymousUser()
+                    )
 
     def test_specific_collection_restricts_workspace(self) -> None:
         """`nnn@collections` requires the given workspace or a public one."""
-        private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
-        ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        with context.disable_permission_checks():
+            private_workspaces = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         collections = [
             self.playground.create_collection(
                 str(i), CollectionCategory.TEST, workspace=workspace
@@ -327,19 +357,25 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_user_restrictions(self) -> None:
         """`name@collections` respects user restrictions."""
-        wpublic = self.create_workspace(name="public", public=True)
-        cpublic = self.playground.create_collection(
-            "test", CollectionCategory.TEST, workspace=wpublic
-        )
-        wprivate = self.create_workspace(name="private", public=False)
-        cprivate = self.playground.create_collection(
-            "test", CollectionCategory.TEST, workspace=wprivate
-        )
-        wstart = self.create_workspace(name="start", public=True)
+        with context.disable_permission_checks():
+            wpublic = self.playground.create_workspace(
+                name="public", public=True
+            )
+            cpublic = self.playground.create_collection(
+                "test", CollectionCategory.TEST, workspace=wpublic
+            )
+            wprivate = self.playground.create_workspace(
+                name="private", public=False
+            )
+            wprivate.assign_role(Workspace.Roles.OWNER, self.owners)
+            cprivate = self.playground.create_collection(
+                "test", CollectionCategory.TEST, workspace=wprivate
+            )
+            wstart = self.playground.create_workspace(name="start", public=True)
 
         lookup = f"test@{CollectionCategory.TEST}"
 
@@ -357,21 +393,25 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         # Inheritance chain is always followed for public datasets
         wstart.set_inheritance([wpublic])
-        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=AnonymousUser(), workspace=wstart
+        )
         self.assert_lookup_equal(
             lookup, cpublic, user=self.user, workspace=wstart
         )
 
         # Inheritance chain on private datasets is followed only if logged in
         wstart.set_inheritance([wprivate])
-        self.assert_lookup_fails(lookup, user=None, workspace=wstart)
+        self.assert_lookup_fails(lookup, user=AnonymousUser(), workspace=wstart)
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wstart
         )
 
         # Inheritance chain skips private datasets but can see public ones
         wstart.set_inheritance([wprivate, wpublic])
-        self.assert_lookup_equal(lookup, cpublic, user=None, workspace=wstart)
+        self.assert_lookup_equal(
+            lookup, cpublic, user=AnonymousUser(), workspace=wstart
+        )
         self.assert_lookup_equal(
             lookup, cprivate, user=self.user, workspace=wstart
         )
@@ -383,18 +423,21 @@ class LookupSingleTests(LookupMixin, TestCase):
             "internal@collections is only valid in the context of a workflow",
         ):
             lookup_single(
-                "internal@collections", default_workspace(), user=None
+                "internal@collections",
+                default_workspace(),
+                user=AnonymousUser(),
             )
 
     def test_internal_collection(self) -> None:
         """`internal@collections` works in a workflow context."""
-        template = WorkflowTemplate.objects.create(
-            name="test", workspace=default_workspace(), task_name="noop"
-        )
-        workflow_root = WorkRequest.objects.create_workflow(
-            template=template, created_by=self.user, data={}
-        )
-        self.playground.create_collection("test", CollectionCategory.TEST)
+        with context.disable_permission_checks():
+            template = WorkflowTemplate.objects.create(
+                name="test", workspace=default_workspace(), task_name="noop"
+            )
+            workflow_root = WorkRequest.objects.create_workflow(
+                template=template, created_by=self.user, data={}
+            )
+            self.playground.create_collection("test", CollectionCategory.TEST)
 
         assert workflow_root.internal_collection is not None
         self.assert_lookup_equal(
@@ -417,10 +460,15 @@ class LookupSingleTests(LookupMixin, TestCase):
 
     def test_explicit_category_restricts_workspace(self) -> None:
         """Collection lookups require the given workspace or a public one."""
-        private_workspaces = [
-            self.create_workspace(name=f"private{i}") for i in range(2)
-        ]
-        public_workspace = self.create_workspace(name="public", public=True)
+        with context.disable_permission_checks():
+            private_workspaces: list[Workspace] = []
+            for i in range(2):
+                workspace = self.playground.create_workspace(name=f"private{i}")
+                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                private_workspaces.append(workspace)
+            public_workspace = self.playground.create_workspace(
+                name="public", public=True
+            )
         collections = [
             self.playground.create_collection(
                 workspace.name, CollectionCategory.TEST, workspace=workspace
@@ -451,7 +499,7 @@ class LookupSingleTests(LookupMixin, TestCase):
                     with self.assertRaisesRegex(
                         KeyError, f"'{lookup}' does not exist or is hidden"
                     ):
-                        lookup_single(lookup, workspace, user=None)
+                        lookup_single(lookup, workspace, user=AnonymousUser())
 
     def test_implicit_category(self) -> None:
         """Collections can be looked up using an implicit category."""
@@ -526,7 +574,8 @@ class LookupSingleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            "'bookworm@debian:suite/src1_1.0' is not of type 'collection'",
+            "'bookworm@debian:suite/src1_1.0' is of type 'artifact'"
+            " instead of expected 'collection'",
         ):
             lookup_single(
                 "bookworm@debian:suite/src1_1.0/foo",
@@ -546,19 +595,18 @@ class LookupSingleTests(LookupMixin, TestCase):
         )
 
         for name, expect_type, expected in (
-            ("bare", CollectionItem.Types.BARE, bare_item),
-            ("bare", CollectionItem.Types.ARTIFACT, None),
-            ("bare", CollectionItem.Types.COLLECTION, None),
-            ("artifact", CollectionItem.Types.BARE, None),
-            ("artifact", CollectionItem.Types.ARTIFACT, artifact_item),
-            ("artifact", CollectionItem.Types.COLLECTION, None),
-            ("sub-collection", CollectionItem.Types.BARE, None),
-            ("sub-collection", CollectionItem.Types.ARTIFACT, None),
-            (
-                "sub-collection",
-                CollectionItem.Types.COLLECTION,
-                collection_item,
-            ),
+            ("bare", LookupChildType.BARE, bare_item),
+            ("bare", LookupChildType.ARTIFACT, None),
+            ("bare", LookupChildType.COLLECTION, None),
+            ("bare", LookupChildType.ANY, bare_item),
+            ("artifact", LookupChildType.BARE, None),
+            ("artifact", LookupChildType.ARTIFACT, artifact_item),
+            ("artifact", LookupChildType.COLLECTION, None),
+            ("artifact", LookupChildType.ANY, artifact_item),
+            ("sub-collection", LookupChildType.BARE, None),
+            ("sub-collection", LookupChildType.ARTIFACT, None),
+            ("sub-collection", LookupChildType.COLLECTION, collection_item),
+            ("sub-collection", LookupChildType.ANY, collection_item),
         ):
             lookup = f"collection@{CollectionCategory.WORKFLOW_INTERNAL}/{name}"
             with self.subTest(lookup=lookup, expect_type=expect_type):
@@ -569,8 +617,8 @@ class LookupSingleTests(LookupMixin, TestCase):
                 else:
                     with self.assertRaisesRegex(
                         LookupError,
-                        f"{lookup!r} is not of type "
-                        f"{expect_type.name.lower()!r}",
+                        f"{lookup!r} is of type '.*'"
+                        f" instead of expected {expect_type.name.lower()!r}",
                     ):
                         lookup_single(
                             lookup,
@@ -608,6 +656,23 @@ class LookupMultipleTests(LookupMixin, TestCase):
             [self.make_result(item) for item in expected],
         )
 
+    def assert_lookup_fails(
+        self,
+        lookup: dict[str, Any] | Sequence[int | str | dict[str, Any]],
+        expected_message: str,
+        *,
+        workspace: Workspace | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """Assert that a lookup fails."""
+        with self.assertRaisesRegex(KeyError, expected_message):
+            lookup_multiple(
+                self.parse_lookup(lookup),
+                workspace or default_workspace(),
+                user=self.user,
+                **kwargs,
+            )
+
     def test_not_collection(self) -> None:
         """The `collection` key does not identify a collection."""
         artifact = self.create_artifact()[0]
@@ -615,10 +680,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
 
         with self.assertRaisesRegex(
             LookupError,
-            f"'{artifact.id}@artifacts' is not of type 'collection'",
+            f"'{artifact.id}@artifacts' is of type 'artifact'"
+            f" instead of expected 'collection'",
         ):
             lookup_multiple(
-                self.parse_lookup(lookup), default_workspace(), user=None
+                self.parse_lookup(lookup),
+                default_workspace(),
+                user=AnonymousUser(),
             )
 
     def test_child_type_bare(self) -> None:
@@ -653,7 +721,12 @@ class LookupMultipleTests(LookupMixin, TestCase):
         )
         src1 = self.create_source_package("src1", "1.0")
         src2 = self.create_source_package("src2", "2.0")
-        self.playground.create_bare_data_item(bookworm, "bare")
+        self.playground.create_bare_data_item(
+            bookworm, "bare1", category=BareDataCategory.TEST
+        )
+        bare2 = self.playground.create_bare_data_item(
+            bookworm, "bare2", category=BareDataCategory.PROMISE
+        )
         self.create_collection_item(bookworm, "collection")
         items = []
         for suite, source_package_artifact in (
@@ -673,6 +746,13 @@ class LookupMultipleTests(LookupMixin, TestCase):
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite", "child_type": "artifact"},
             items[:2],
+        )
+        self.assert_lookup_equal(
+            {
+                "collection": "bookworm@debian:suite",
+                "child_type": "artifact-or-promise",
+            },
+            items[:2] + [bare2],
         )
         self.assert_lookup_equal(
             {"collection": "bookworm@debian:suite"}, items[:2]
@@ -700,20 +780,50 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (collection1, collection2),
         )
 
+    def test_child_type_any(self) -> None:
+        """Don't restrict by child type."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        bare = self.playground.create_bare_data_item(collection, "bare")
+        artifact = self.create_artifact_item(collection, "artifact")
+        sub_collection = self.create_collection_item(
+            collection, "sub-collection"
+        )
+
+        self.assert_lookup_equal(
+            {
+                "collection": f"collection@{CollectionCategory.TEST}",
+                "child_type": "any",
+            },
+            (bare, artifact, sub_collection),
+        )
+
     def test_expect_type(self) -> None:
         """If `expect_type` is given, the child type must match it."""
         self.playground.create_collection("collection", CollectionCategory.TEST)
 
         for child_type, expect_type, allowed in (
-            ("bare", CollectionItem.Types.BARE, True),
-            ("bare", CollectionItem.Types.ARTIFACT, False),
-            ("bare", CollectionItem.Types.COLLECTION, False),
-            ("artifact", CollectionItem.Types.BARE, False),
-            ("artifact", CollectionItem.Types.ARTIFACT, True),
-            ("artifact", CollectionItem.Types.COLLECTION, False),
-            ("collection", CollectionItem.Types.BARE, False),
-            ("collection", CollectionItem.Types.ARTIFACT, False),
-            ("collection", CollectionItem.Types.COLLECTION, True),
+            ("bare", LookupChildType.BARE, True),
+            ("bare", LookupChildType.ARTIFACT, False),
+            ("bare", LookupChildType.ARTIFACT_OR_PROMISE, True),
+            ("bare", LookupChildType.COLLECTION, False),
+            ("bare", LookupChildType.ANY, True),
+            ("artifact", LookupChildType.BARE, False),
+            ("artifact", LookupChildType.ARTIFACT, True),
+            ("artifact", LookupChildType.ARTIFACT_OR_PROMISE, True),
+            ("artifact", LookupChildType.COLLECTION, False),
+            ("artifact", LookupChildType.ANY, True),
+            ("collection", LookupChildType.BARE, False),
+            ("collection", LookupChildType.ARTIFACT, False),
+            ("collection", LookupChildType.ARTIFACT_OR_PROMISE, False),
+            ("collection", LookupChildType.COLLECTION, True),
+            ("collection", LookupChildType.ANY, True),
+            ("any", LookupChildType.BARE, False),
+            ("any", LookupChildType.ARTIFACT, False),
+            ("any", LookupChildType.ARTIFACT_OR_PROMISE, False),
+            ("any", LookupChildType.COLLECTION, False),
+            ("any", LookupChildType.ANY, True),
         ):
             lookup = {
                 "collection": f"collection@{CollectionCategory.TEST}",
@@ -879,6 +989,75 @@ class LookupMultipleTests(LookupMixin, TestCase):
             (items[2],),
         )
 
+    def test_lookup_filters(self) -> None:
+        """Restrict by custom lookup filter."""
+        collection = self.playground.create_collection(
+            "collection", CollectionCategory.TEST
+        )
+        item_specs: list[tuple[str, dict[str, Any]]] = [
+            ("foo", {"package": "foo"}),
+            ("foobar_1.0", {"package": "foobar", "version": "1.0"}),
+            ("rebar", {"package": "rebar", "some_id": 123}),
+        ]
+        items = [
+            self.create_artifact_item(collection, name, data=data)
+            for name, data in item_specs
+        ]
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=default_workspace(), task_name="noop"
+        )
+        workflow_root = WorkRequest.objects.create_workflow(
+            template=template, created_by=self.user, data={}
+        )
+
+        def do_lookup_filter(
+            key: str, value: LookupSingle | LookupMultiple, **kwargs: Any
+        ) -> Q:
+            self.assertEqual(key, "test")
+            self.assertIsInstance(value, LookupSingle)
+            return Q(data__package=value)
+
+        with (
+            mock.patch.dict(
+                CollectionManagerInterface.MANAGERS,
+                {CollectionCategory.TEST: TestManager},
+            ),
+            mock.patch.object(
+                TestManager, "do_lookup_filter", side_effect=do_lookup_filter
+            ) as mock_do_lookup_filter,
+        ):
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "lookup__test": "foo",
+                },
+                (items[0],),
+            )
+            mock_do_lookup_filter.assert_called_once_with(
+                "test",
+                "foo",
+                workspace=default_workspace(),
+                user=self.user,
+                workflow_root=None,
+            )
+            mock_do_lookup_filter.reset_mock()
+
+            self.assert_lookup_equal(
+                {
+                    "collection": f"collection@{CollectionCategory.TEST}",
+                    "lookup__test": "foobar",
+                },
+                (items[1],),
+                workflow_root=workflow_root,
+            )
+            mock_do_lookup_filter.assert_called_once_with(
+                "test",
+                "foobar",
+                workspace=default_workspace(),
+                user=self.user,
+                workflow_root=workflow_root,
+            )
+
     def test_alternatives(self) -> None:
         """The list syntax allows specifying several lookups at once."""
         trixie = self.playground.create_collection(
@@ -938,23 +1117,23 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 loose_artifacts[1],
             ],
             default_category=CollectionCategory.SUITE,
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
         )
 
     def test_artifact_expired(self) -> None:
-        """If one artifact has expired, `lookup_multiple` returns others."""
+        """If one artifact has expired, `lookup_multiple` raises LookupError."""
         artifacts = [self.create_artifact()[0] for _ in range(3)]
         artifact_ids = [artifact.id for artifact in artifacts]
         artifacts[0].delete()
 
-        self.assert_lookup_equal(
+        self.assert_lookup_fails(
             artifact_ids,
-            artifacts[1:],
-            expect_type=CollectionItem.Types.ARTIFACT,
+            f"'{artifact_ids[0]}@artifacts' does not exist or is hidden",
+            expect_type=LookupChildType.ARTIFACT,
         )
 
     def test_collection_removed(self) -> None:
-        """If one collection is gone, `lookup_multiple` handles others."""
+        """If one collection is gone, `lookup_multiple` raises LookupError."""
         collections = [
             self.playground.create_collection(
                 f"collection{i}", CollectionCategory.TEST
@@ -968,7 +1147,7 @@ class LookupMultipleTests(LookupMixin, TestCase):
         items[0].delete()
         collections[0].delete()
 
-        self.assert_lookup_equal(
+        self.assert_lookup_fails(
             [
                 {
                     "collection": f"collection{i}@{CollectionCategory.TEST}",
@@ -976,7 +1155,8 @@ class LookupMultipleTests(LookupMixin, TestCase):
                 }
                 for i in range(3)
             ],
-            items[1:],
+            f"'collection0@{CollectionCategory.TEST}' does not exist or is "
+            f"hidden",
         )
 
     def test_query_count(self) -> None:
@@ -993,9 +1173,11 @@ class LookupMultipleTests(LookupMixin, TestCase):
             for i in range(10)
         ]
 
-        # Each of these makes three queries: one for the workspace (in
-        # assert_lookup_equal), one for the containing collection, and one
-        # for the set of collection items.
+        # Each of these makes 4 queries:
+        # 1. look up the workspace (in assert_lookup_equal)
+        # *. check if the workspace is visible (shortcutted as it's public)
+        # 2. find the containing collection
+        # 3. list the set of collection items.
         with self.assertNumQueries(3):
             self.assert_lookup_equal(
                 {"collection": f"collection@{CollectionCategory.TEST}"},

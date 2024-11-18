@@ -81,7 +81,7 @@ def print_workspaces(output_file, workspaces):
         )
         table.append(
             [
-                workspace.name,
+                str(workspace),
                 workspace.public,
                 workspace.default_expiration_delay.days or "Never",
                 store_desc,

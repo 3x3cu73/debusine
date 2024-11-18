@@ -14,7 +14,7 @@ from typing import Any
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -148,6 +148,12 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
 
         Add the artifacts related to the work request.
         """
+        if not (
+            self.object.workspace.public or self.request.user.is_authenticated
+        ):
+            raise PermissionDenied(
+                "You need to be authenticated to view this Work Request"
+            )
         context = super().get_context_data(**kwargs)
 
         plugin_view = WorkRequestPlugin.plugin_for(self.object.task_name)

@@ -58,8 +58,9 @@ the steps below to finalize the set-up.
 
   #. Following the restart, the token will appear in ``/etc/debusine/worker/token`` and
      in the log file ``/var/log/debusine/worker/worker.log``.
-     The debusine admin should approve the tokens pending for approval. Nothing
-     needs to be done from the side of debusine-worker.
+     The debusine admin should :ref:`approve the tokens pending for approval
+     <add-new-worker>`. Nothing needs to be done from the side of
+     debusine-worker.
 
 Managing ``debusine-worker``
 ----------------------------

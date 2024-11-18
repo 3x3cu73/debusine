@@ -8,15 +8,14 @@
 # contained in the LICENSE file.
 
 """Package upload workflow."""
-from typing import Any
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic  # type: ignore
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
+from debusine.client.models import LookupChildType
+from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import (
     lookup_multiple,
     lookup_single,
@@ -31,11 +30,11 @@ from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     PackageUploadWorkflowData,
-    PackageUploadWorkflowDynamicData,
     WorkRequestWorkflowData,
 )
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     LookupMultiple,
     LookupSingle,
     MakeSourcePackageUploadData,
@@ -45,11 +44,10 @@ from debusine.tasks.models import (
     TaskTypes,
     empty_lookup_multiple,
 )
-from debusine.tasks.server import TaskDatabaseInterface
 
 
 class PackageUploadWorkflow(
-    Workflow[PackageUploadWorkflowData, PackageUploadWorkflowDynamicData]
+    Workflow[PackageUploadWorkflowData, BaseDynamicTaskData]
 ):
     """Run package uploads for a set of architectures."""
 
@@ -77,7 +75,7 @@ class PackageUploadWorkflow(
                 self.workspace,
                 user=self.work_request.created_by,
                 workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
+                expect_type=LookupChildType.ARTIFACT,
             ).artifact
 
             if (
@@ -101,35 +99,16 @@ class PackageUploadWorkflow(
                 '"merge_uploads" is set'
             )
 
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface
-    ) -> PackageUploadWorkflowDynamicData:
-        """Resolve lookups for this workflow."""
-        return PackageUploadWorkflowDynamicData(
-            source_artifact_id=(
-                None
-                if self.data.source_artifact is None
-                else task_database.lookup_single_artifact(
-                    self.data.source_artifact
-                )
-            ),
-            binary_artifacts_ids=(
-                None
-                if self.data.binary_artifacts is None
-                else task_database.lookup_multiple_artifacts(
-                    self.data.binary_artifacts
-                )
-            ),
-        )
-
     def populate(self) -> None:
         """Create package upload work requests."""
-        assert self.dynamic_data is not None
-
-        if (
-            source_artifact_id := self.dynamic_data.source_artifact_id
-        ) is not None:
-            artifact = Artifact.objects.get(id=source_artifact_id)
+        if (source_artifact := self.data.source_artifact) is not None:
+            artifact = lookup_single(
+                source_artifact,
+                self.workspace,
+                user=self.work_request.created_by,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=LookupChildType.ARTIFACT,
+            ).artifact
             since_version = self.data.since_version
             target_distribution = self.data.target_distribution
 
@@ -154,7 +133,7 @@ class PackageUploadWorkflow(
             self.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
         for result in results:
@@ -174,7 +153,7 @@ class PackageUploadWorkflow(
 
         :returns: Lookup of the signed artifact in the collection
         """
-        wr = self.work_request_create_child_if_needed(
+        wr = self.work_request_ensure_child(
             task_name="makesourcepackageupload",
             task_data=MakeSourcePackageUploadData(
                 input=MakeSourcePackageUploadInput(source_artifact=lookup),
@@ -212,7 +191,7 @@ class PackageUploadWorkflow(
         :returns: lookup of the signed artifact
         """
         if key is not None:
-            signer = self.work_request_create_child_if_needed(
+            signer = self.work_request_ensure_child(
                 task_name="debsign",
                 task_data=DebsignData(unsigned=unsigned_artifact, key=key).dict(
                     exclude_unset=True
@@ -225,7 +204,7 @@ class PackageUploadWorkflow(
             self.requires_artifact(signer, unsigned_artifact)
 
         else:
-            signer = self.work_request_create_child_if_needed(
+            signer = self.work_request_ensure_child(
                 task_name="externaldebsign",
                 task_data=ExternalDebsignData(unsigned=unsigned_artifact).dict(
                     exclude_unset=True
@@ -262,7 +241,7 @@ class PackageUploadWorkflow(
         -Create a single work request of type MergeUpload
         """
         if self.data.merge_uploads:
-            wr = self.work_request_create_child_if_needed(
+            wr = self.work_request_ensure_child(
                 task_name="mergeuploads",
                 task_data=MergeUploadsData(
                     environment=(
@@ -302,7 +281,7 @@ class PackageUploadWorkflow(
                     identifier, upload, key=self.data.key
                 )
 
-            uploader = self.work_request_create_child_if_needed(
+            uploader = self.work_request_ensure_child(
                 task_name="packageupload",
                 task_data=PackageUploadData(
                     input=PackageUploadInput(upload=upload),
@@ -318,39 +297,6 @@ class PackageUploadWorkflow(
             )
 
             self.requires_artifact(uploader, upload)
-
-    def work_request_create_child_if_needed(
-        self,
-        task_name: str,
-        task_data: dict[str, Any],
-        workflow_data: WorkRequestWorkflowData,
-        task_type: TaskTypes = TaskTypes.WORKER,
-    ) -> WorkRequest:
-        """
-        Create the child if one does not already exist.
-
-        :return: new WorkRequest or existing work request.
-        """
-        try:
-            # If there is more than one children that matches filter:
-            # raise MultipleObjectsReturned
-            return self.work_request.children.get(
-                task_name=task_name,
-                task_data=task_data,
-                workflow_data_json=(
-                    workflow_data.dict(exclude_unset=True)
-                    if workflow_data
-                    else {}
-                ),
-                task_type=task_type,
-            )
-        except WorkRequest.DoesNotExist:
-            return self.work_request.create_child(
-                task_name=task_name,
-                task_data=task_data,
-                workflow_data=workflow_data,
-                task_type=task_type,
-            )
 
     def get_label(self) -> str:
         """Return the task label."""

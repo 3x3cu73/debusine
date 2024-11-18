@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -99,6 +99,7 @@ class ConfigHandler(ConfigParser):
             )
 
         server_configuration = self[section_name]
+
         self._ensure_server_configuration(server_configuration, section_name)
 
         return server_configuration
@@ -107,7 +108,7 @@ class ConfigHandler(ConfigParser):
         self, server_configuration, server_section_name
     ):
         """Check keys for server_section_name. Aborts if there are errors."""
-        keys = ('api-url', 'token')
+        keys = ('api-url', 'scope', 'token')
 
         missing_keys = keys - server_configuration.keys()
 

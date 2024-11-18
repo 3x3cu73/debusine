@@ -1,0 +1,351 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debian_pipeline workflow."""
+from django.contrib.auth.models import AnonymousUser
+
+from debusine.client.models import LookupChildType
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.workflows.base import orchestrate_workflow
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic  # type: ignore
+
+from debusine.artifacts.models import CollectionCategory, KeyPurpose
+from debusine.server.tasks.models import PackageUploadTarget
+from debusine.server.workflows import Workflow, WorkflowValidationError
+from debusine.server.workflows.models import (
+    DebianPipelineWorkflowData,
+    MakeSignedSourceWorkflowData,
+    PackageUploadWorkflowData,
+    QAWorkflowData,
+    SbuildWorkflowData,
+    WorkRequestWorkflowData,
+)
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    LintianFailOnSeverity,
+    LookupMultiple,
+    LookupSingle,
+    SbuildInput,
+    TaskTypes,
+)
+
+
+class DebianPipelineWorkflow(
+    Workflow[DebianPipelineWorkflowData, BaseDynamicTaskData]
+):
+    """Debian pipeline workflow."""
+
+    TASK_NAME = "debian_pipeline"
+
+    def populate(self) -> None:
+        """Create work requests."""
+        if (data_archs := self.data.architectures) is not None:
+            architectures = set(data_archs)
+        else:
+            # Check available architectures
+            architectures = set()
+
+            for result in lookup_multiple(
+                LookupMultiple.parse_obj(
+                    {
+                        "collection": self.data.vendor,
+                        "data__codename": self.data.codename,
+                    }
+                ),
+                self.workspace,
+                user=self.work_request.created_by,
+                default_category=CollectionCategory.ENVIRONMENTS,
+                expect_type=LookupChildType.ARTIFACT,
+            ):
+                architectures.add(result.artifact.data.get("architecture"))
+
+            architectures.add("all")
+
+        if (
+            data_archs_allowlist := self.data.architectures_allowlist
+        ) is not None:
+            architectures.intersection_update(data_archs_allowlist)
+
+        if (
+            data_archs_denylist := self.data.architectures_denylist
+        ) is not None:
+            architectures.difference_update(data_archs_denylist)
+
+        target_distribution = f"{self.data.vendor}:{self.data.codename}"
+
+        effective_architectures = sorted(architectures)
+
+        self._populate_sbuild(
+            source_artifact=self.data.source_artifact,
+            target_distribution=target_distribution,
+            backend=self.data.sbuild_backend,
+            architectures=effective_architectures,
+            environment_variant=self.data.sbuild_environment_variant,
+            signing_template_names=self.data.signing_template_names,
+        )
+
+        # sbuild workflow promises the build-{arch} artifacts
+        binary_artifacts = LookupMultiple.parse_obj(
+            [
+                f"internal@collections/name:build-{arch}"
+                for arch in effective_architectures
+            ]
+        )
+
+        if (
+            self.data.enable_autopkgtest
+            or self.data.enable_lintian
+            or self.data.enable_piuparts
+        ):
+            self._populate_qa(
+                source_artifact=self.data.source_artifact,
+                binary_artifacts=binary_artifacts,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                enable_autopkgtest=self.data.enable_autopkgtest,
+                autopkgtest_backend=self.data.autopkgtest_backend,
+                enable_lintian=self.data.enable_lintian,
+                lintian_backend=self.data.lintian_backend,
+                lintian_fail_on_severity=self.data.lintian_fail_on_severity,
+                enable_piuparts=self.data.enable_piuparts,
+                piuparts_backend=self.data.piuparts_backend,
+            )
+
+        if (
+            self.data.enable_make_signed_source
+            and self.data.signing_template_names is not None
+        ):
+            if self.data.make_signed_source_purpose is None:
+                raise WorkflowValidationError(
+                    '"make_signed_source_purpose" must be set when '
+                    'signing the source'
+                )
+
+            if self.data.make_signed_source_key is None:
+                raise WorkflowValidationError(
+                    '"make_signed_source_key" must be set when '
+                    'signing the source'
+                )
+
+            self._populate_make_signed_source(
+                binary_artifacts=binary_artifacts,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                architectures=effective_architectures,
+                purpose=self.data.make_signed_source_purpose,
+                key=self.data.make_signed_source_key,
+                sbuild_backend=self.data.sbuild_backend,
+                signing_template_names=self.data.signing_template_names,
+            )
+
+        if self.data.enable_upload:
+            self._populate_package_upload(
+                source_artifact=self.data.source_artifact,
+                binary_artifacts=binary_artifacts,
+                include_source=self.data.upload_include_source,
+                include_binaries=self.data.upload_include_binaries,
+                merge_uploads=self.data.upload_merge_uploads,
+                since_version=self.data.upload_since_version,
+                key=self.data.upload_key,
+                require_signature=self.data.upload_require_signature,
+                target=self.data.upload_target,
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+            )
+
+    def _populate_sbuild(
+        self,
+        *,
+        source_artifact: LookupSingle,
+        target_distribution: str,
+        backend: BackendType,
+        architectures: list[str],
+        environment_variant: str | None,
+        signing_template_names: dict[str, list[str]],
+    ) -> None:
+        """Create work request for sbuild workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="sbuild",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=SbuildWorkflowData(
+                input=SbuildInput(source_artifact=source_artifact),
+                target_distribution=target_distribution,
+                backend=backend,
+                architectures=architectures,
+                environment_variant=environment_variant,
+                signing_template_names=signing_template_names,
+            ).dict(exclude_unset=True),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="sbuild",
+                step="sbuild",
+            ),
+        )
+
+        orchestrate_workflow(wr)
+
+    def _populate_qa(
+        self,
+        *,
+        source_artifact: LookupSingle,
+        binary_artifacts: LookupMultiple,
+        vendor: str,
+        codename: str,
+        architectures: list[str],
+        arch_all_host_architecture: str,
+        enable_autopkgtest: bool,
+        autopkgtest_backend: BackendType,
+        enable_lintian: bool,
+        lintian_backend: BackendType,
+        lintian_fail_on_severity: LintianFailOnSeverity,
+        enable_piuparts: bool,
+        piuparts_backend: BackendType,
+    ) -> None:
+        """Create work request for qa workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="qa",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=QAWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                vendor=vendor,
+                codename=codename,
+                architectures=architectures,
+                arch_all_host_architecture=arch_all_host_architecture,
+                enable_autopkgtest=enable_autopkgtest,
+                autopkgtest_backend=autopkgtest_backend,
+                enable_lintian=enable_lintian,
+                lintian_backend=lintian_backend,
+                lintian_fail_on_severity=lintian_fail_on_severity,
+                enable_piuparts=enable_piuparts,
+                piuparts_backend=piuparts_backend,
+            ).dict(exclude_unset=True),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="QA",
+                step="qa",
+            ),
+        )
+
+        self.requires_artifact(wr, binary_artifacts)
+
+        orchestrate_workflow(wr)
+
+    def _populate_make_signed_source(
+        self,
+        *,
+        vendor: str,
+        codename: str,
+        binary_artifacts: LookupMultiple,
+        architectures: list[str],
+        purpose: KeyPurpose,
+        key: LookupSingle,
+        sbuild_backend: BackendType,
+        signing_template_names: dict[str, list[str]],
+    ) -> None:
+        """Create work request for make signed source workflow."""
+        signing_artifacts: list[LookupSingle] = []
+        for arch, names in signing_template_names.items():
+            for name in names:
+                # The promises for the signing_artifacts are created
+                # by Sbuild workflow
+                signing_artifact = (
+                    f"internal@collections/name:signing-template-{arch}-{name}"
+                )
+                lookup_single(
+                    signing_artifact,
+                    self.workspace,
+                    user=self.work_request.created_by or AnonymousUser(),
+                    workflow_root=self.work_request.get_workflow_root(),
+                    expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+                )
+
+                signing_artifacts.append(signing_artifact)
+
+        wr = self.work_request_ensure_child(
+            task_name="make_signed_source",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=MakeSignedSourceWorkflowData(
+                binary_artifacts=binary_artifacts,
+                signing_template_artifacts=LookupMultiple.parse_obj(
+                    signing_artifacts
+                ),
+                vendor=vendor,
+                codename=codename,
+                architectures=architectures,
+                purpose=purpose,
+                key=key,
+                sbuild_backend=sbuild_backend,
+            ).dict(exclude_unset=True),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="make signed source", step="make_signed_source"
+            ),
+        )
+
+        self.requires_artifact(wr, binary_artifacts)
+        self.requires_artifact(wr, LookupMultiple.parse_obj(signing_artifacts))
+
+        orchestrate_workflow(wr)
+
+    def _populate_package_upload(
+        self,
+        *,
+        binary_artifacts: LookupMultiple,
+        source_artifact: LookupSingle | None,
+        include_source: bool,
+        include_binaries: bool,
+        merge_uploads: bool,
+        since_version: str | None,
+        key: LookupSingle | None,
+        require_signature: bool,
+        target: str,
+        vendor: str,
+        codename: str,
+    ) -> None:
+        """Create work request for package upload workflow."""
+        if include_source:
+            source_artifact = source_artifact
+        else:
+            source_artifact = None
+
+        if not include_binaries:
+            binary_artifacts = LookupMultiple.parse_obj(())
+
+        wr = self.work_request_ensure_child(
+            task_name="package_upload",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=PackageUploadWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                merge_uploads=merge_uploads,
+                since_version=since_version,
+                target_distribution=self.data.upload_target_distribution,
+                key=key,
+                require_signature=require_signature,
+                target=pydantic.parse_obj_as(PackageUploadTarget, target),
+                vendor=vendor,
+                codename=codename,
+            ).dict(exclude_unset=True),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="package upload", step="package_upload"
+            ),
+        )
+
+        self.requires_artifact(wr, binary_artifacts)
+
+        orchestrate_workflow(wr)
+
+    def get_label(self) -> str:
+        """Return the task label."""
+        return "run Debian pipeline"

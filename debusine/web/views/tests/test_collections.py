@@ -17,6 +17,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.templatetags.debusine import (
@@ -36,11 +37,14 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     collection_public_items: ClassVar[list[CollectionItem]]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
-        cls.workspace_public = cls.create_workspace(name="Public", public=True)
-        cls.workspace_private = cls.create_workspace(name="Private")
+        cls.workspace_public = cls.playground.create_workspace(
+            name="Public", public=True
+        )
+        cls.workspace_private = cls.playground.create_workspace(name="Private")
         cls.collection_public = cls.playground.create_collection(
             "public",
             CollectionCategory.WORKFLOW_INTERNAL,
@@ -83,7 +87,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("workspaces:collections:list", kwargs={"wname": "Private"})
         )
@@ -161,7 +165,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse(
                 url_name,
@@ -272,7 +276,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_search_query_count(self):
         """Test that collection search makes a reasonable amount of queries."""
-        with self.assertNumQueries(7):
+        with self.assertNumQueries(8):
             self.client.get(
                 reverse(
                     "workspaces:collections:search",

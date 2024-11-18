@@ -20,7 +20,6 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.models import Collection, CollectionItem, User
 from debusine.test import TestHelpersMixin
-from debusine.utils import NotSupportedError
 
 
 class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
@@ -177,7 +176,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         Complementary tests assert the SQL created and other code paths
         not used by CollectionItem debian:environments constraint.
         """
-        self.workspace = self.create_workspace()
+        self.workspace = self.playground.create_workspace()
         self.artifact, _ = self.create_artifact()
 
         self.user = User.objects.create(
@@ -254,6 +253,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
             spec=BaseDatabaseSchemaEditor, instance=True
         )
         schema_editor.connection = mock.Mock()
+        schema_editor.connection.vendor = "postgresql"
         schema_editor.connection.ops = mock.Mock()
         schema_editor.connection.ops.quote_name = mock.Mock(
             return_value=f'"{table_name}"'
@@ -281,12 +281,13 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         fields_str = ", ".join(fields)
         actual_sql = self.run_create_sql(constraint, table_name=table_name)
         expected_sql = (
-            f'CREATE UNIQUE INDEX {name} ON "{table_name}" ({fields_str})'
+            f'CREATE UNIQUE INDEX {name} ON "{table_name}" ({fields_str}) '
+            f'NULLS NOT DISTINCT'
         )
         self.assertEqual(actual_sql, expected_sql)
 
     def test_create_sql_nulls_distinct_false(self) -> None:
-        """Test create_sql add COALESCE."""
+        """Test create_sql adds NULLS NOT DISTINCT."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
             name="index_name",
@@ -297,12 +298,12 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         actual_sql = self.run_create_sql(constraint, table_name=table_name)
         expected_sql = (
             f'CREATE UNIQUE INDEX index_name ON "{table_name}" '
-            "(name, COALESCE(data->>'variant', ''))"
+            f"(name, (data->>'variant')) NULLS NOT DISTINCT"
         )
         self.assertEqual(actual_sql, expected_sql)
 
     def test_create_sql_nulls_distinct_true(self) -> None:
-        """Test create_sql does not add COALESCE."""
+        """Test create_sql adds NULLS DISTINCT."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
             name="index_name",
@@ -313,13 +314,13 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         actual_sql = self.run_create_sql(constraint, table_name=table_name)
         expected_sql = (
             f'CREATE UNIQUE INDEX index_name ON "{table_name}" '
-            "(name, (data->>'variant'))"
+            f"(name, (data->>'variant')) NULLS DISTINCT"
         )
 
         self.assertEqual(actual_sql, expected_sql)
 
     def test_create_sql_distinct_none(self) -> None:
-        """Test create_sql does not add COALESCE."""
+        """Test create_sql does not add NULLS (NOT) DISTINCT."""
         constraint = JsonDataUniqueConstraint(
             fields=["name", "data->>'variant'"],
             name="index_name",
@@ -334,26 +335,6 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(actual_sql, expected_sql)
-
-    def test_create_sql_raise_not_supported_distinct_false_null_field(
-        self,
-    ) -> None:
-        """Test create_sql raise NotImplementedError."""
-        self.assertTrue(CollectionItem.removed_at.field.null)
-
-        constraint = JsonDataUniqueConstraint(
-            fields=["removed_at"],
-            name="index_name",
-            nulls_distinct=False,
-            condition=None,
-        )
-
-        msg = (
-            "^nulls_distinct=False not supported for "
-            r"nullable non-JSON fields \(removed_at\)$"
-        )
-        with self.assertRaisesRegex(NotSupportedError, msg):
-            self.run_create_sql(constraint, table_name="table")
 
     def test_remove_sql(self) -> None:
         """Test remove_sql drop the constraint index."""

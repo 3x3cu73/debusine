@@ -25,6 +25,7 @@ from typing import Any
 import yaml
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.tasks.models import LookupSingle
 from utils import common
 from utils.client import Client
 from utils.common import Configuration, launch_tests
@@ -81,9 +82,10 @@ class IntegrationTaskSbuildTests(
 
         self._worker = Worker()
 
-    def test_work_request_sbuild_schroot(self):
+    def test_work_request_sbuild_schroot(self) -> None:
         """Create an sbuild job: use "schroot" backend."""
-        artifact_id = self.create_artifact_source("hello")
+        with self.apt_indexes("bookworm") as apt_path:
+            artifact_id = self.create_artifact_source(apt_path, "hello")
 
         task_data = self.create_task_data_from_artifact(
             architecture=self.architecture,
@@ -94,9 +96,10 @@ class IntegrationTaskSbuildTests(
 
         self.submit_verify_work_request(task_data)
 
-    def test_work_request_sbuild_unshare(self):
+    def test_work_request_sbuild_unshare(self) -> None:
         """Create an sbuild job: use "unshare" backend."""
-        artifact_id = self.create_artifact_source("hello")
+        with self.apt_indexes("bookworm") as apt_path:
+            artifact_id = self.create_artifact_source(apt_path, "hello")
 
         task_data = self.create_task_data_from_artifact(
             architecture=self.architecture,
@@ -164,14 +167,15 @@ class IntegrationTaskSbuildTests(
         self.assertEqual(debian_binary_packages_artifacts, 1)
         self.assertEqual(debian_upload_artifacts, 1)
 
-    def test_create_sbuild_schroot_not_found(self):
+    def test_create_sbuild_schroot_not_found(self) -> None:
         """Create a sbuild job, schroot does not exist. Status is pending."""
         distribution = 'does-not-exist'
         self.assertFalse(
             self.schroot_available(distribution, self.architecture)
         )
 
-        artifact_id = self.create_artifact_source("hello")
+        with self.apt_indexes("bookworm") as apt_path:
+            artifact_id = self.create_artifact_source(apt_path, "hello")
 
         task_data = self.create_task_data_from_artifact(
             architecture=self.architecture,
@@ -248,7 +252,7 @@ class IntegrationTaskSbuildTests(
         architecture: str,
         source_artifact_id: int,
         backend: str,
-        environment: int | None = None,
+        environment: LookupSingle | None = None,
         distribution: str | None = None,
     ) -> str:
         """Return valid task_data for an sbuild work request from artifact."""

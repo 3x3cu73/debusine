@@ -13,6 +13,7 @@ from debusine.artifacts.local_artifact import (  # noqa: F401
     BinaryPackage,
     BinaryPackages,
     BlhcArtifact,
+    DebDiffArtifact,
     DebianSystemTarballArtifact,
     LintianArtifact,
     LocalArtifact,

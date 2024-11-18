@@ -177,7 +177,9 @@ The ``task_data`` associated to this task can contain the following keys:
     the bootstrapped system
   * ``keyring`` (optional): provide an external keyring for the bootstrap
 
-    * ``url`` (required): URL of the external keyring to download
+    * ``url`` (required): URL of the external keyring to download (must
+      either have a host or be a ``file://`` URL under
+      ``/usr/share/keyrings/``)
     * ``sha256sum`` (optional): SHA256 checksum of the keyring to validate
       the downloaded file
     * ``install`` (boolean, defaults to False): if True, the downloaded
@@ -778,13 +780,13 @@ that point in time.
 GenerateKey task
 ----------------
 
-This is a :ref:`signing task <signing-app>` that generates a new key on a
-signing worker and stores it for later use.
+This is a :ref:`signing task <task-type-signing>` that generates a new key
+on a signing worker and stores it for later use.
 
 The ``task_data`` for this task may contain the following keys:
 
 * ``purpose`` (required): the purpose of the key to generate: ``uefi``,
-  ``kmod``, or ``openpgp``
+  or ``openpgp``.
 * ``description`` (required): A text string with a human-readable
   description of the new key's intended purpose.
 
@@ -814,10 +816,11 @@ The ``task_data`` for this task may contain the following keys:
 
   * ``template_artifact`` (:ref:`lookup-single`, required): a
     ``debian:binary-package`` artifact containing a `template package
-    <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`
+    <https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`_
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): a list of
-    ``debian:binary-package`` artifacts used to find the packages referred
-    to by the template's ``files.json``
+    ``debian:binary-package``, ``debian:binary-packages``, or
+    ``debian:upload`` artifacts used to find the packages referred to by the
+    template's ``files.json``
 
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): ``debian:system-tarball`` artifact
@@ -857,22 +860,23 @@ extracted.
 Sign task
 ---------
 
-This is a :ref:`signing task <signing-app>` that signs the contents of a
-:ref:`debusine:signing-input <artifact-signing-input>` artifact on a signing
-worker.
+This is a :ref:`signing task <task-type-signing>` that signs the contents of
+:ref:`debusine:signing-input <artifact-signing-input>` artifacts on a
+signing worker.
 
 The ``task_data`` for this task may contain the following keys:
 
-* ``purpose`` (required): the purpose of the key to sign with: ``uefi``,
-  ``kmod``, or ``openpgp`` (needed separately from ``key`` so that the
+* ``purpose`` (required): the purpose of the key to sign with: ``uefi``
+  or ``openpgp`` (needed separately from ``key`` so that the
   scheduler can check whether the worker has the necessary tools available)
-* ``unsigned`` (:ref:`lookup-single`, required): the
-  ``debusine:signing-input`` artifact whose contents should be signed
+* ``unsigned`` (:ref:`lookup-multiple`, required): the
+  ``debusine:signing-input`` artifacts whose contents should be signed
 * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
   artifact to sign with; must match ``purpose``
 
-The output will be provided as a :ref:`debusine:signing-output
-<artifact-signing-output>` artifact.
+The output will be provided as :ref:`debusine:signing-output
+<artifact-signing-output>` artifacts, each of which is related to the
+corresponding ``debusine:signing-input`` artifact.
 
 .. _task-assemble-signed-source:
 
@@ -943,32 +947,6 @@ the completion of this particular task directly, by marking it as
 successfully completed if the current time is greater than or equal to its
 ``delay_until`` timestamp.
 
-.. _task-package-upload:
-
-PackageUpload task
-------------------
-
-This server task uploads Debian packages to an upload queue.
-
-It is the equivalent of running ``dput``, but since other parts of
-debusine ensure that the upload is well-formed, there's no need for
-most of the complexity of ``dput`` and we can avoid needing an
-environment for it.
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``input`` (required): a dictionary describing the input data:
-
-  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
-    artifact
-
-* ``target`` (required): the upload queue, as an ``ftp://`` or
-  ``sftp://`` URL
-
-The implementation should take care to use a suitable connection
-timeout.  An SSH private key should be provided in the ``~/.ssh/``
-directory of the user running debusine.
-
 .. _task-make-source-package-upload:
 
 MakeSourcePackageUpload task
@@ -1003,6 +981,8 @@ The output is a ``debian:upload`` artifact, with ``extends`` and
 ``relates-to`` relationships to the input source package artifact (to
 match the behaviour of ``debusine import-debian-artifact``).
 
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
 .. _task-merge-uploads:
 
 MergeUploads task
@@ -1027,16 +1007,18 @@ The ``task_data`` for this task may contain the following keys:
 The output is a ``debian:upload`` artifact with ``extends`` relationships to
 each of the input upload artifacts.
 
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
 .. _task-debsign:
 
 Debsign task
 ------------
 
-This is a :ref:`signing task <signing-app>` that signs a :ref:`debian:upload
-<artifact-upload>` artifact on a signing worker.  It is separate from the
-:ref:`task-sign` because signing uploads is a customized operation involving
-signing multiple files and possibly updating checksums in the ``.changes``
-file to match the signed versions of other files.
+This is a :ref:`signing task <task-type-signing>` that signs a
+:ref:`debian:upload <artifact-upload>` artifact on a signing worker.  It is
+separate from the :ref:`task-sign` because signing uploads is a customized
+operation involving signing multiple files and possibly updating checksums
+in the ``.changes`` file to match the signed versions of other files.
 
 The ``task_data`` for this task may contain the following keys:
 
@@ -1049,6 +1031,8 @@ The ``task_data`` for this task may contain the following keys:
 The output will be provided as a :ref:`debian:upload
 <artifact-upload>` artifact, with ``relates-to`` relations to the
 unsigned and key artifacts.
+
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
 
 .. _task-external-debsign:
 
@@ -1067,7 +1051,8 @@ the user needs to execute ``debusine provide-signature
 <work-request-id>`` to download the files to sign, sign them locally
 with ``debsign``, upload them back as part of a new ``debian:upload``
 artifact, and finally record that artifact as an output artifact of
-the ExternalDebsign task.
+the ExternalDebsign task. The web UI advises the user to run this command
+when showing such a work request.
 
 The containing workflow should then normally use an event reaction
 to add that output artifact to a suitable collection (usually the
@@ -1077,3 +1062,60 @@ The task does not verify the signature, since it doesn't necessarily
 have the public key available.  It remains the responsibility of
 whatever would normally verify the signature (e.g. an external upload
 queue) to do so.
+
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
+.. _task-package-upload:
+
+PackageUpload task
+------------------
+
+This server task uploads Debian packages to an upload queue.
+
+It is the equivalent of running ``dput``, but since other parts of
+debusine ensure that the upload is well-formed, there's no need for
+most of the complexity of ``dput`` and we can avoid needing an
+environment for it.
+
+The ``task_data`` for this task may contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data:
+
+  * ``upload`` (:ref:`lookup-single`, required): a ``debian:upload``
+    artifact
+
+* ``target`` (required): the upload queue, as an ``ftp://`` or
+  ``sftp://`` URL
+
+The implementation should take care to use a suitable connection
+timeout.  An SSH private key should be provided in the ``~/.ssh/``
+directory of the user running debusine.
+
+Used by the :ref:`package_upload workflow <workflow-package-upload>`.
+
+.. _task-debdiff:
+
+DebDiff task
+------------
+
+A task to compute the differences between two source or binary Debian packages using the ``debdiff`` utility.
+
+The ``task_data`` associated to this task can contain the following keys:
+
+* ``input`` (required): a dictionary describing the input data
+
+  * ``source_artifacts`` (optional): a list with two elements.
+    Each of type (:ref:`lookup-single`): source artifact pointing to a source package.
+  * ``binary_artifacts:`` (optional): a list with two elements.
+    Each of type (:ref:`lookup-multiple`): binary artifact pointing to binary packages.
+
+.. note::
+
+  Note that exactly one of `source_artifacts` or `binary_artifacts` is required.
+
+* ``extra_flags`` (optional): a list of flags to be passed to the debdiff command, such as ``--nocontrol`` or ``--diffstat``.
+  If an unsupported flag is passed then the request will fail.
+
+The ``debdiff`` output will be provided as a new artifact of category ``debian:debdiff``, described in the :ref:`artifacts reference <artifact-debdiff>`.
+
+The task returns success if ``debdiff`` returns an exit code of 0 or 1, and failure otherwise.

@@ -11,11 +11,12 @@
 import datetime
 import hashlib
 import tarfile
+from collections.abc import Mapping
 from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import Any, Generic, Protocol, TypeVar, cast
+from typing import Any, Generic, Protocol, TypeVar, cast, overload
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -58,10 +59,10 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def __init__(
         self,
         single_lookups: (
-            dict[tuple[LookupSingle, str | None], int] | None
+            Mapping[tuple[LookupSingle, str | None], int | None] | None
         ) = None,
         multiple_lookups: (
-            dict[tuple[LookupMultiple, str | None], list[int]] | None
+            Mapping[tuple[LookupMultiple, str | None], list[int]] | None
         ) = None,
         settings: dict[str, str] | None = None,
     ) -> None:
@@ -70,31 +71,67 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         self.multiple_lookups = multiple_lookups or {}
         self.settings = settings or {}
 
+    @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,  # noqa: U100
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    def lookup_single_artifact(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> None: ...
+
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> int | None:
         """Pretend to look up a single artifact."""
-        return self.single_lookups[(lookup, default_category)]
+        return (
+            None
+            if lookup is None
+            else self.single_lookups[(lookup, default_category)]
+        )
 
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple,
+        lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""
-        if not lookup.__root__:
+        if lookup is None or not lookup.__root__:
             return []
         return self.multiple_lookups[(lookup, default_category)]
 
+    @overload
     def lookup_single_collection(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,  # noqa: U100
-    ) -> int:
-        """Pretend to look up a single collection."""
-        return self.single_lookups[(lookup, default_category)]
+    ) -> int: ...
+
+    @overload
+    def lookup_single_collection(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> None: ...
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,  # noqa: U100
+    ) -> int | None:
+        """
+        Pretend to look up a single collection.
+
+        Not currently used.
+        """
+        raise NotImplementedError()
 
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""

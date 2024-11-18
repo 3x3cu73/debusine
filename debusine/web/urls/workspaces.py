@@ -9,28 +9,35 @@
 
 """URLs related to workspaces."""
 
-from django.urls import include, path
+from django.urls import URLPattern, URLResolver, include, path
 
 import debusine.web.views.workspace as views
 
 app_name = "workspaces"
 
-urlpatterns = [
+workspace_urlpatterns: list[URLPattern | URLResolver] = [
     path(
-        "",
-        views.WorkspaceListView.as_view(),
-        name="list",
-    ),
-    path(
-        "<str:wname>/view/",
+        "view/",
         views.WorkspaceDetailView.as_view(),
         name="detail",
     ),
     path(
-        "<str:wname>/collection/",
+        "collection/",
         include(
             "debusine.web.urls.collections",
             namespace="collections",
         ),
+    ),
+]
+
+urlpatterns = [
+    path(
+        "workspaces/",
+        views.WorkspaceListView.as_view(),
+        name="list",
+    ),
+    path(
+        "<str:wname>/",
+        include(workspace_urlpatterns),
     ),
 ]

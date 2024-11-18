@@ -256,7 +256,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(exitcode, 0)
 
         # Check that the FileUpload row was not deleted
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             FileUpload.objects.filter(id=file_upload.id), [file_upload]
         )
 
@@ -279,7 +279,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(exitcode, 0)
 
         # Check that the FileUpload row was not deleted
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             FileUpload.objects.filter(id=file_upload.id), []
         )
 
@@ -301,7 +301,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         call_command("monthly_cleanup")
 
         # FileUpload did not get deleted: recent activity
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             FileUpload.objects.filter(id=file_upload.id), [file_upload]
         )
 

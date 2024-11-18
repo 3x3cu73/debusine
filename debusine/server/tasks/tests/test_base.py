@@ -69,7 +69,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
 
     def test_set_work_request(self) -> None:
         """set_work_request sets appropriate attributes."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
 
         self.task.set_work_request(work_request)
 
@@ -90,7 +90,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
             file.write("log")
         assert self.task._debug_log_files_directory is not None
 
-        self.task.set_work_request(self.create_work_request())
+        self.task.set_work_request(self.playground.create_work_request())
         self.task._source_artifacts_ids = [
             artifact.id for artifact in source_artifacts or []
         ]

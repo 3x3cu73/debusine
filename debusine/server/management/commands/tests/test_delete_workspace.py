@@ -14,6 +14,7 @@ import io
 from django.core.management import CommandError
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     ArtifactRelation,
     WorkRequest,
@@ -28,10 +29,12 @@ from debusine.test.django import TestCase
 class DeleteWorkspaceCommandTests(TestCase):
     """Tests for the delete_workspace command."""
 
+    @context.disable_permission_checks()
     def create_test_workspace(self):
         """Create a test workspace."""
-        workspace = self.playground.create_workspace(name="Test")
-        work_request = self.create_work_request(
+        scope = self.playground.get_or_create_scope("scope")
+        workspace = self.playground.create_workspace(name="Test", scope=scope)
+        work_request = self.playground.create_work_request(
             workspace=workspace, task_name="noop"
         )
         collection = self.playground.create_collection(
@@ -80,11 +83,13 @@ class DeleteWorkspaceCommandTests(TestCase):
             ArtifactRelation.Relations.RELATES_TO,
         )
         collection.manager.add_artifact(
-            artifact_hello, user=self.get_test_user(), name="hello"
+            artifact_hello,
+            user=self.playground.get_default_user(),
+            name="hello",
         )
         collection.manager.add_artifact(
             artifact_hello_traditional,
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             name="hello-traditional",
         )
         WorkflowTemplate.objects.create(
@@ -129,37 +134,38 @@ class DeleteWorkspaceCommandTests(TestCase):
 
     def test_delete_missing_workspace(self):
         """Workspace does not exist."""
+        self.playground.get_or_create_scope("scope")
         with self.assertRaisesRegex(
-            CommandError, r"^Workspace Test does not exist$"
+            CommandError, r"^Workspace Test does not exist in scope scope$"
         ) as exc:
             call_command(
                 'delete_workspace',
-                'Test',
+                "scope/Test",
             )
         self.assertEqual(exc.exception.returncode, 3)
 
         with self.assertRaisesRegex(
-            CommandError, r"^Workspace Test does not exist$"
+            CommandError, r"^Workspace Test does not exist in scope scope$"
         ) as exc:
             call_command(
                 'delete_workspace',
+                "scope/Test",
                 '--yes',
-                'Test',
             )
         self.assertEqual(exc.exception.returncode, 3)
 
         stdout, stderr, _ = call_command(
             'delete_workspace',
+            "scope/Test",
             '--force',
-            'Test',
         )
         self.assertEqual('', stdout)
 
         stdout, stderr, _ = call_command(
             'delete_workspace',
+            "scope/Test",
             '--force',
             "--yes",
-            'Test',
         )
         self.assertEqual('', stdout)
 
@@ -169,8 +175,8 @@ class DeleteWorkspaceCommandTests(TestCase):
 
         stdout, stderr, _ = call_command(
             'delete_workspace',
+            "scope/Test",
             "--yes",
-            'Test',
         )
         self.assertEqual('', stdout)
 
@@ -184,13 +190,21 @@ class DeleteWorkspaceCommandTests(TestCase):
         """delete_workspace doesn't delete (user does not confirm)."""
         workspace = self.create_test_workspace()
 
-        call_command("delete_workspace", "Test", stdin=io.StringIO("N\n"))
-        self.assertQuerysetEqual(
+        call_command(
+            "delete_workspace",
+            "scope/Test",
+            stdin=io.StringIO("N\n"),
+        )
+        self.assertQuerySetEqual(
             Workspace.objects.filter(name="Test"), [workspace]
         )
 
-        call_command("delete_workspace", "Test", stdin=io.StringIO("\n"))
-        self.assertQuerysetEqual(
+        call_command(
+            "delete_workspace",
+            "scope/Test",
+            stdin=io.StringIO("\n"),
+        )
+        self.assertQuerySetEqual(
             Workspace.objects.filter(name="Test"), [workspace]
         )
 
@@ -203,8 +217,17 @@ class DeleteWorkspaceCommandTests(TestCase):
         ) as exc:
             call_command(
                 "delete_workspace",
-                workspace.name,
+                str(workspace),
                 "--yes",
                 "--force",
             )
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_delete_workspace_with_scope_not_found(self):
+        """delete_workspace: scope not found."""
+        with self.assertRaisesRegex(
+            CommandError, 'Scope "nonexistent" not found'
+        ) as exc:
+            call_command("delete_workspace", "nonexistent/test")
+
         self.assertEqual(exc.exception.returncode, 3)

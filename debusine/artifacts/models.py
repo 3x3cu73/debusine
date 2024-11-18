@@ -70,6 +70,7 @@ class ArtifactCategory(enum.StrEnum):
     AUTOPKGTEST = "debian:autopkgtest"
     SYSTEM_TARBALL = "debian:system-tarball"
     BLHC = "debian:blhc"
+    DEBDIFF = "debian:debdiff"
     SYSTEM_IMAGE = "debian:system-image"
     SIGNING_KEY = "debusine:signing-key"
     SIGNING_INPUT = "debusine:signing-input"
@@ -88,9 +89,16 @@ class CollectionCategory(enum.StrEnum):
     SUITE_SIGNING_KEYS = "debian:suite-signing-keys"
     PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
+    TASK_HISTORY = "debusine:task-history"
 
     # Only implemented in tests.
     TEST = "debusine:test"
+
+
+SINGLETON_COLLECTION_CATEGORIES = {
+    CollectionCategory.PACKAGE_BUILD_LOGS,
+    CollectionCategory.TASK_HISTORY,
+}
 
 
 class BaseArtifactDataModel(pydantic.BaseModel):
@@ -513,6 +521,7 @@ class DebusineSigningInput(ArtifactData):
     """Input to a Sign task."""
 
     trusted_certs: list[str] | None = None
+    binary_package_name: str | None = None
 
     def get_label(self) -> None:
         """Return a short human-readable label for the artifact."""
@@ -549,3 +558,14 @@ class DebusineSigningOutput(ArtifactData):
     def get_label(self) -> None:
         """Return a short human-readable label for the artifact."""
         return None
+
+
+class DebDiff(ArtifactData):
+    """Data for debian:debdiff artifacts."""
+
+    original: str
+    new: str
+
+    def get_label(self) -> str:
+        """Return a short human-readable label for the artifact."""
+        return f"debdiff {self.original} {self.new}"

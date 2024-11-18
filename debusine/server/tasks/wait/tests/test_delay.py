@@ -13,7 +13,7 @@ from unittest import TestCase
 
 from django.utils import timezone
 
-from debusine.server.tasks.wait.delay import Delay
+from debusine.server.tasks.wait import Delay
 from debusine.tasks import TaskConfigError
 
 

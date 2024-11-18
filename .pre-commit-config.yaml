@@ -63,9 +63,9 @@ repos:
             |debusine/web/static/web/css/debusine-code-highlight.css
           )
   - repo: https://github.com/pre-commit/mirrors-mypy
-    # Deliberately pinned to an old version for compatibility with Django
-    # 3.2.
-    rev: v1.7.1
+    # Deliberately pinned to an old version for compatibility with
+    # django-stubs 5.1.0.
+    rev: v1.11.2
     hooks:
       - id: mypy
         args: []
@@ -80,7 +80,7 @@ repos:
           - channels_redis
           - cryptography
           - daphne
-          - Django>=3.2.19,<4
+          - Django>=4.2,<5
           - django-celery-results
           - djangorestframework
           - email_validator
@@ -99,14 +99,15 @@ repos:
           - python_debian
           - PyYAML
           - requests
+          - requests-file
           - requests-oauthlib
           - requests-toolbelt
           - responses
           - tabulate
           - tenacity
           # Dependencies specific to mypy.
-          - django-stubs[compatible-mypy]<5
-          - djangorestframework-stubs[compatible-mypy]
+          - django-stubs[compatible-mypy]
+          - djangorestframework-stubs
           - pydantic[email]
           - types-lxml
           - types-paramiko
@@ -120,6 +121,8 @@ repos:
     rev: v0.10.0.1
     hooks:
       - id: shellcheck
+        # Always pass this as input, since it's sourced by other scripts.
+        args: [debian/tests/utils/add-debusine-log-files-to-artifacts.sh]
   - repo: https://github.com/jendrikseipp/vulture
     rev: v2.11
     hooks:

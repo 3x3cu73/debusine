@@ -20,10 +20,10 @@ except ImportError:
 
 from debusine.client.models import (
     ArtifactCreateRequest,
-    CollectionItemType,
     FileRequest,
     FilesRequestType,
     LookupMultipleResponse,
+    LookupResultType,
     LookupSingleResponse,
     LookupSingleResponseArtifact,
     RelationCreateRequest,
@@ -266,7 +266,7 @@ class LookupMultipleResponseTests(TestCase):
             list(response),
             [
                 LookupSingleResponse(
-                    result_type=CollectionItemType.ARTIFACT, artifact=artifact
+                    result_type=LookupResultType.ARTIFACT, artifact=artifact
                 )
                 for artifact in (1, 2)
             ],

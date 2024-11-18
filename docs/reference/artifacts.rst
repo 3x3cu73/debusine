@@ -19,6 +19,23 @@ Debian-based distribution. For each category, we explain:
 Data key names are used in ``pydantic`` models, and must therefore be valid
 Python identifiers.
 
+.. _artifact-relationships:
+
+Relationships
+=============
+
+Artifacts may have the following relations with each others:
+
+* *built-using*: indicates that the build of the artifact used the target
+  artifact (ex: "binary-packages" artifacts are built using
+  "source-package" artifacts)
+* *extends*: indicates that the artifact is extending the target artifact
+  in some way (ex: a "source-upload" artifact extends a "source-package"
+  artifact with target distribution information)
+* *relates-to*: indicates that the artifact relates to another one in
+  some way (ex: a "binary-upload" artifact relates-to a "binary-package",
+  or a "package-build-log" artifact relates to a "binary-package").
+
 .. _artifact-source-package:
 
 Category ``debian:source-package``
@@ -449,7 +466,7 @@ collections.
 
 * Data:
 
-  * ``purpose``: the purpose of this key: ``uefi``, ``kmod``, or ``openpgp``
+  * ``purpose``: the purpose of this key: ``uefi`` or ``openpgp``
   * ``fingerprint``: the fingerprint of this key
   * ``public_key``: the base64-encoded public key
 
@@ -483,6 +500,8 @@ typically be created by the :ref:`ExtractForSigning task
     ``DEBUSINE_SIGNING_TRUSTED_CERTS`` Django setting.  This is used to
     avoid accidentally creating trust chains from production to test signing
     certificates.
+  * ``binary_package_name``: the name of the binary package that this
+    artifact was extracted from, if any
 
 * Files: one or more files to be signed
 
@@ -500,8 +519,8 @@ This artifact contains the output of a :ref:`Sign task <task-sign>`.
 
 * Data:
 
-  * ``purpose``: the purpose of the key used to sign these files: ``uefi``,
-    ``kmod``, or ``openpgp``
+  * ``purpose``: the purpose of the key used to sign these files: ``uefi``
+    or ``openpgp``.
   * ``fingerprint``: the fingerprint of the key used to sign these files
   * ``results``: a list of dictionaries describing signed files, as follows
     (exactly one of ``output_file`` and ``error_message`` must be present):
@@ -553,3 +572,21 @@ reserved.
 
 When a work request is retried, it must update the work request ID in any
 associated promises.
+
+.. _artifact-debdiff:
+
+Category ``debian:debdiff``
+===========================
+
+* Data:
+
+  * ``original``: The name of the first file passed to debdiff.
+  * ``new``: The name of the second file passed to debdiff.
+
+* Files:
+
+  * One debdiff output file called ``debdiff.txt`` for the corresponding two source or binary packages.
+
+* Relationships:
+
+  * ``relates-to``: two ``debian:source-package`` or ``debian:binary-package``

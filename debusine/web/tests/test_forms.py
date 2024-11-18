@@ -28,6 +28,7 @@ import yaml
 
 from debusine.artifacts import PackageBuildLog
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, Token, User, Workspace
 from debusine.tasks import BaseTask
 from debusine.tasks.models import TaskTypes
@@ -738,7 +739,10 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
         default_workspace.public = False
         default_workspace.save()
 
-        workspace = self.create_workspace(name="It is public", public=True)
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(
+                name="It is public", public=True
+            )
 
         workspace_choice_field = WorkspaceChoiceField(user=None)
 

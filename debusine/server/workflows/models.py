@@ -13,6 +13,8 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
+from debusine.artifacts.models import KeyPurpose
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -25,8 +27,9 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     AutopkgtestTimeout,
     BackendType,
-    BaseDynamicTaskData,
     BaseTaskData,
+    LintianFailOnSeverity,
+    LintianOutput,
     LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
@@ -102,6 +105,7 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
 class SbuildWorkflowData(BaseWorkflowData):
     """Sbuild workflow data."""
 
+    prefix: str = ""
     input: SbuildInput
     target_distribution: str
     # If AUTO is used, default to BackendType.UNSHARE
@@ -113,8 +117,8 @@ class SbuildWorkflowData(BaseWorkflowData):
     environment_variant: str | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
-    build_logs_collection: LookupSingle | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
+    signing_template_names: dict[str, list[str]] = {}
 
     @pydantic.validator("retry_delays")
     @classmethod
@@ -129,13 +133,6 @@ class SbuildWorkflowData(BaseWorkflowData):
                     f"m, h, d, or w; got {v!r}"
                 )
         return values
-
-
-class SbuildWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the Sbuild workflow."""
-
-    input_source_artifact_id: int
-    build_logs_collection_id: int | None = None
 
 
 class UpdateEnvironmentsWorkflowTarget(BaseWorkflowData):
@@ -180,11 +177,32 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     codename: str | None = None
 
 
-class PackageUploadWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `package_upload` workflow."""
+class MakeSignedSourceWorkflowData(BaseWorkflowData):
+    """`make_signed_source` workflow data."""
 
-    source_artifact_id: int | None
-    binary_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+    prefix: str = ""
+
+    binary_artifacts: LookupMultiple
+    signing_template_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str]
+    purpose: KeyPurpose
+    key: LookupSingle
+    sbuild_backend: BackendType = BackendType.AUTO
+
+
+class PiupartsWorkflowData(BaseWorkflowData):
+    """`piuparts` workflow data."""
+
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str] | None = None
+    backend: BackendType = BackendType.AUTO
+    arch_all_host_architecture: str = "amd64"
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
@@ -211,12 +229,94 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     fail_on: AutopkgtestFailOn = pydantic.Field(
         default_factory=AutopkgtestFailOn
     )
-    timeout: AutopkgtestTimeout | None
+    timeout: AutopkgtestTimeout | None = None
 
 
-class AutopkgtestWorkflowDynamicData(BaseDynamicTaskData):
-    """Dynamic data for the `autopkgtest` workflow."""
+class LintianWorkflowData(BaseWorkflowData):
+    """`lintian` workflow data."""
 
-    source_artifact_id: int
-    binary_artifacts_ids: list[int]
-    context_artifacts_ids: list[int] = pydantic.Field(default_factory=list)
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.UNSHARE
+
+    architectures: list[str] | None = None
+    output: LintianOutput = pydantic.Field(default_factory=LintianOutput)
+
+    include_tags: list[str] = pydantic.Field(default_factory=list)
+    exclude_tags: list[str] = pydantic.Field(default_factory=list)
+    fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+
+class QAWorkflowData(BaseWorkflowData):
+    """`qa` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+
+    vendor: str
+    codename: str
+    architectures: list[str] | None = None
+
+    architectures_allowlist: list[str] | None = None
+    architectures_denylist: list[str] | None = None
+
+    arch_all_host_architecture: str = "amd64"
+
+    enable_autopkgtest: bool = True
+    autopkgtest_backend: BackendType = BackendType.AUTO
+
+    enable_lintian: bool = True
+    lintian_backend: BackendType = BackendType.AUTO
+    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+    enable_piuparts: bool = True
+    piuparts_backend: BackendType = BackendType.AUTO
+
+
+class DebianPipelineWorkflowData(BaseWorkflowData):
+    """`debian_pipeline` workflow data."""
+
+    source_artifact: LookupSingle
+
+    vendor: str
+    codename: str
+
+    architectures: list[str] | None = None
+    architectures_allowlist: list[str] | None = None
+    architectures_denylist: list[str] | None = None
+    arch_all_host_architecture: str = "amd64"
+
+    signing_template_names: dict[str, list[str]] = {}
+
+    sbuild_backend: BackendType = BackendType.AUTO
+    sbuild_environment_variant: str | None = None
+
+    enable_autopkgtest: bool = True
+    autopkgtest_backend: BackendType = BackendType.AUTO
+
+    enable_lintian: bool = True
+    lintian_backend: BackendType = BackendType.AUTO
+    lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
+
+    enable_piuparts: bool = True
+    piuparts_backend: BackendType = BackendType.AUTO
+
+    enable_make_signed_source: bool = False
+    make_signed_source_purpose: KeyPurpose | None = None
+    make_signed_source_key: LookupSingle | None = None
+
+    enable_upload: bool = False
+
+    upload_key: LookupSingle | None
+    upload_require_signature: bool = True
+    upload_include_source: bool = True
+    upload_include_binaries: bool = True
+    upload_merge_uploads: bool = True
+    upload_since_version: str | None = None
+    upload_target_distribution: str | None = None
+    upload_target: str = (
+        "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
+    )

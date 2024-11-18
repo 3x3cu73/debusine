@@ -34,10 +34,8 @@ from debusine.client.models import (
     RelationsResponse,
     RemoteArtifact,
 )
-from debusine.tasks.assemble_signed_source import (
-    AssembleError,
-    AssembleSignedSource,
-)
+from debusine.tasks import AssembleSignedSource
+from debusine.tasks.assemble_signed_source import AssembleError
 from debusine.tasks.models import (
     AssembleSignedSourceDynamicData,
     LookupMultiple,

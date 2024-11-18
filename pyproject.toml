@@ -32,6 +32,7 @@ dependencies = [
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
   "PyYAML >= 6.0",                  # deb: python3-yaml (>= 6.0)
   "requests >= 2.28.1",             # deb: python3-requests (>= 2.28.1)
+  "requests-file",                  # deb: python3-requests-file
   "requests-toolbelt",              # deb: python3-requests-toolbelt
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
   "tenacity >= 8.2.1",              # deb: python3-tenacity (>= 8.2.1)
@@ -50,7 +51,7 @@ server = [
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "daphne >= 4.0.0",                # deb: daphne (>= 4.0.0)
-  "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
+  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
@@ -62,7 +63,7 @@ server = [
   "tabulate >= 0.8.9",              # deb: python3-tabulate (>= 0.8.9)
 ]
 signing = [
-  "Django >= 3.2.19,<4",            # deb: python3-django (>= 3:3.2.19)
+  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "PyNaCl",                         # deb: python3-nacl
                                     # Packages not (usefully) in pypi
@@ -176,6 +177,10 @@ module = "pyftpdlib.*"
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = "requests_file"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 module = "requests_oauthlib"
 ignore_missing_imports = true
 
@@ -212,7 +217,7 @@ disable = "too-many-instance-attributes,too-many-locals,too-many-public-methods,
 
 [tool.djlint]
 profile="django"
-custom_blocks="sidebar_action,sidebar_entry"
+custom_blocks="withscope"
 # H006: Img tag should have height and width attributes
 # H021: Inline styles should be avoided
 # H023: Do not use entity references

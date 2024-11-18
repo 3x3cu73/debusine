@@ -201,11 +201,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Set up common data."""
         super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01", self.create_token_enabled()
+            "worker-01", self.playground.create_token_enabled()
         )
 
         # This token would be used by a debusine client using the API
-        self.token = self.create_token_enabled(with_user=True)
+        self.token = self.playground.create_token_enabled(with_user=True)
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -215,7 +215,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def create_test_work_request(self):
         """Create a work request for testing."""
-        self.work_request_01 = self.create_work_request(
+        self.work_request_01 = self.playground.create_work_request(
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
@@ -233,7 +233,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             email="superuser@mail.none",
             password="testsuperpass",
         )
-        return self.create_token_enabled(user=user)
+        return self.playground.create_token_enabled(user=user)
 
     def post_work_requests(
         self,
@@ -247,7 +247,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -255,7 +255,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_check_permissions_get_token_must_be_enabled(self):
         """An enabled token is needed to request a WorkRequest."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         token.disable()
         token.save()
         self.create_test_work_request()
@@ -265,14 +265,14 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 "api:work-request-detail",
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_check_permissions_post_token_must_have_user_associated(self):
         """The token must have a user associated for creating a WorkRequest."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
 
         work_request_serialized = {
             "task_name": "sbuild",
@@ -282,7 +282,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -297,7 +297,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'api:work-request-detail',
                 kwargs={'work_request_id': self.work_request_01.id},
             ),
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -313,7 +313,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 'api:work-request-detail',
                 kwargs={'work_request_id': max_id + 1},
             ),
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(
@@ -550,7 +550,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_list_work_request_empty(self):
         """Return an empty list if there are no work requests."""
         response = self.client.get(
-            reverse('api:work-requests'), HTTP_TOKEN=self.worker_01.token.key
+            reverse('api:work-requests'),
+            headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -560,7 +561,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Return a single page if there are only a few work requests."""
         work_requests = []
         for _ in range(3):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 worker=self.worker_01,
                 task_name='sbuild',
                 task_data={'architecture': 'amd64'},
@@ -572,7 +573,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -582,7 +583,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Return multiple pages if there are many work requests."""
         work_requests = []
         for _ in range(10):
-            work_request = self.create_work_request(
+            work_request = self.playground.create_work_request(
                 worker=self.worker_01,
                 task_name='sbuild',
                 task_data={'architecture': 'amd64'},
@@ -594,7 +595,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 reverse('api:work-requests'),
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -605,7 +606,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
                 response.json()['next'],
-                HTTP_TOKEN=self.worker_01.token.key,
+                headers={"token": self.worker_01.token.key},
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -616,8 +617,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_success(self):
         """Patch a work request and return its new representation."""
         self.create_test_work_request()
-        token = self.create_token_enabled(with_user=True)
-        self.add_user_permission(
+        token = self.playground.create_token_enabled(with_user=True)
+        self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -627,7 +628,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -639,7 +640,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_empty(self):
         """An empty patch to a work request does nothing."""
         self.create_test_work_request()
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
 
         response = self.client.patch(
             reverse(
@@ -647,7 +648,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -679,7 +680,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_negative_adjustment(self):
         """Users can set negative adjustments on their own work requests."""
         self.create_test_work_request()
-        token = self.create_token_enabled(user=self.work_request_01.created_by)
+        token = self.playground.create_token_enabled(
+            user=self.work_request_01.created_by
+        )
 
         response = self.client.patch(
             reverse(
@@ -687,7 +690,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": -100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -699,7 +702,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_positive_adjustment(self):
         """Users cannot set positive adjustments on their own work requests."""
         self.create_test_work_request()
-        token = self.create_token_enabled(user=self.work_request_01.created_by)
+        token = self.playground.create_token_enabled(
+            user=self.work_request_01.created_by
+        )
 
         response = self.client.patch(
             reverse(
@@ -707,7 +712,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -720,7 +725,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_without_permission(self):
         """Setting positive adjustments requires a special permission."""
         self.create_test_work_request()
-        token = self.create_token_enabled(with_user=True)
+        token = self.playground.create_token_enabled(with_user=True)
 
         response = self.client.patch(
             reverse(
@@ -728,7 +733,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_adjustment": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -741,8 +746,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_disallowed_property(self):
         """Only certain properties of work requests may be patched."""
         self.create_test_work_request()
-        token = self.create_token_enabled(with_user=True)
-        self.add_user_permission(
+        token = self.playground.create_token_enabled(with_user=True)
+        self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -752,7 +757,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
             data={"priority_base": 100},
-            HTTP_TOKEN=token.key,
+            headers={"token": token.key},
             content_type="application/json",
         )
 
@@ -780,9 +785,9 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls):
         """Set up common data."""
         super().setUpTestData()
-        cls.work_request = cls.create_work_request(task_name="noop")
+        cls.work_request = cls.playground.create_work_request(task_name="noop")
         # This token would be used by a debusine client using the API
-        cls.token = cls.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_token_enabled(with_user=True)
 
     def post(
         self,
@@ -802,7 +807,7 @@ class WorkRequestRetryViewTests(TestCase):
                 },
             ),
             data={},
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 
@@ -875,7 +880,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=cls.get_test_user(),
+            created_by=cls.playground.get_default_user(),
             status=WorkRequest.Statuses.RUNNING,
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(
@@ -886,7 +891,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()
         # This token would be used by a debusine client using the API
-        cls.token = cls.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_token_enabled(with_user=True)
 
     def post(
         self,
@@ -913,7 +918,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
                 },
             ),
             data=data,
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 
@@ -949,7 +954,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_neither_notes_nor_action(self) -> None:
         """At least one of notes and action must be set."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         response = self.post(work_request_id=self.work_request.id)
@@ -963,7 +968,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
@@ -980,7 +985,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_manual(self) -> None:
         """The work request must have the manual unblock strategy."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
@@ -996,10 +1001,10 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_part_of_workflow(self) -> None:
         """The work request must be part of a workflow."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_name="noop",
             status=WorkRequest.Statuses.BLOCKED,
             unblock_strategy=WorkRequest.UnblockStrategy.MANUAL,
@@ -1015,7 +1020,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_blocked(self) -> None:
         """The work request must currently be blocked."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
         self.work_request.status = WorkRequest.Statuses.PENDING
@@ -1030,7 +1035,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_accept(self) -> None:
         """Accept a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1058,7 +1063,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject(self) -> None:
         """Reject a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1087,7 +1092,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1112,7 +1117,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject_retry_accept(self) -> None:
         """Reject a blocked work request, then retry it, then accept it."""
         assert self.token.user is not None
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "change_workrequest"
         )
 
@@ -1189,7 +1194,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             task_name="externaldebsign",
             task_data={"unsigned": f"{cls.unsigned.id}@artifacts"},
         )
-        cls.token = cls.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_token_enabled(with_user=True)
 
     def get(
         self, *, work_request_id: int | None = None, token: Token | None = None
@@ -1213,7 +1218,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                     )
                 },
             ),
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
         )
 
     def post(
@@ -1244,7 +1249,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                 },
             ),
             data={"signed_artifact": signed.id},
-            HTTP_TOKEN=(token or self.token).key,
+            headers={"token": (token or self.token).key},
             content_type="application/json",
         )
 
@@ -1311,7 +1316,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_get_wrong_work_request(self) -> None:
         """A `GET` request requires the right kind of work request."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
 
@@ -1368,13 +1373,12 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         user = get_user_model().objects.create_user(
             username="another", email="another@example.org"
         )
-        token = self.create_token_enabled(user=user)
+        token = self.playground.create_token_enabled(user=user)
 
         response = self.get(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.work_request.refresh_from_db()
-        self.maxDiff = None
         self.check_response_for_work_request(
             response,
             self.work_request,
@@ -1416,7 +1420,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def test_post_wrong_work_request(self) -> None:
         """A `POST` request requires the right kind of work request."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WORKER, task_name="noop"
         )
 
@@ -1464,7 +1468,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         user = get_user_model().objects.create_user(
             username="another", email="another@example.org"
         )
-        token = self.create_token_enabled(user=user)
+        token = self.playground.create_token_enabled(user=user)
 
         response = self.post(token=token, signed=self.create_signed_artifact())
 
@@ -1556,7 +1560,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         response = self.post(signed=signed)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             ArtifactRelation.objects.filter(artifact=signed).values(
                 "artifact", "target", "type"
             ),

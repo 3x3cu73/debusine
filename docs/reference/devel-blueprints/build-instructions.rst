@@ -120,28 +120,8 @@ whose tests should not be scheduled.
 Proposed changes
 ================
 
-Changes to the debian-pipeline workflow
-----------------------------------------
-
-* Addition of the ``architectures_allowlist`` and
-  ``architectures_denylist`` options. Mainly there to be provided through
-  the task-configuration mechanism. Are used to further restrict the
-  set of architectures (either provided by the user in the
-  ``architectures`` field, or retrieved from the suite, etc.)
-
-* Addition of the ``sbuild_arch_all_host_architecture`` option. Must be passed
-  down to the sbuild workflow.
- 
-* Addition of the ``sbuild_environment_variant`` option. Must be passed
-  down to the sbuild workflow.
-
 Changes to the sbuild workflow
 ------------------------------
-
-* Addition of the ``arch_all_host_architecture`` option (defaults to
-  amd64 if unset). Must be used to schedule builds of ``Architecture:
-  all`` packages on the given architecture.
-  Relates to `#358 <https://salsa.debian.org/freexian-team/debusine/-/issues/358>`__.
 
 * Addition of the ``build_options`` option. Must be passed down to the
   sbuild task.

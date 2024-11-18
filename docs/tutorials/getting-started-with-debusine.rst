@@ -68,6 +68,7 @@ TOKEN variable):
    $ DEBUSINE_URL="http://debusine.internal" # or DEBUSINE_URL="https://debusine.debian.net"
    $ TOKEN="1e81fb5f00a489344ddfe4e34588c84d202a97ca87cc136d15d17cb3d1eb4e82"
    $ DEBUSINE_FQDN=$(basename $DEBUSINE_URL)
+   $ SCOPE=debusine
    $ mkdir -p ~/.config/debusine/client
    $ cat >~/.config/debusine/client/config.ini <<END
    [General]
@@ -75,6 +76,7 @@ TOKEN variable):
 
    [server:$DEBUSINE_FQDN]
    api-url = $DEBUSINE_URL/api
+   scope = $SCOPE
    token = $TOKEN
    END
 

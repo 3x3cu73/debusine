@@ -27,6 +27,7 @@ from lxml import html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     TaskDatabase,
@@ -64,23 +65,31 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = cls.playground.get_default_workspace()
+        cls.workspace = cls.playground.create_workspace(
+            name="Public", public=True
+        )
         started_at = timezone.now()
         duration = 73
         completed_at = started_at + timedelta(seconds=duration)
 
-        environment_item = cls.playground.create_debian_environment()
+        environment_item = cls.playground.create_debian_environment(
+            workspace=cls.workspace
+        )
         assert environment_item.artifact is not None
         environment = environment_item.artifact
 
-        cls.source = cls.playground.create_source_artifact()
+        cls.source = cls.playground.create_source_artifact(
+            workspace=cls.workspace
+        )
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="all",
             environment=environment,
+            workspace=cls.workspace,
         )
         cls.playground.compute_dynamic_data(cls.work_request)
         cls.work_request.mark_running()
@@ -138,6 +147,36 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             response, "<h2>Workflow information</h2>", html=True
         )
 
+    def test_get_work_request_private_workspace_unauthenticated(self):
+        """Work requests in private workspaces 403 to the unauthenticated."""
+        with context.disable_permission_checks():
+            private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertContains(
+            response,
+            "You need to be authenticated to view this Work Request",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_get_work_request_private_workspace_authenticated(self):
+        """Work requests in private workspaces 200 to the authenticated."""
+        with context.disable_permission_checks():
+            private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        self.client.force_login(self.playground.get_default_user())
+
+        response = self.client.get(
+            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
     def test_get_work_request_no_retry_if_logged_out(self):
         """No retry link if the user is logged out."""
         self.work_request.task_name = "noop"
@@ -159,7 +198,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -174,7 +213,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
         )
@@ -413,7 +452,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
@@ -424,12 +465,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = WorkRequest.objects.create_workflow(
             template=child_template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             parent=root,
         )
         grandchildren = []
         for i in range(2):
-            wr = self.create_work_request(
+            wr = self.playground.create_work_request(
                 parent=child,
                 workflow_data_json={
                     "display_name": f"Lintian {i + 1}",
@@ -503,7 +544,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
@@ -514,12 +557,12 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         child = WorkRequest.objects.create_workflow(
             template=child_template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             parent=root,
         )
         grandchildren = []
         for i in range(2):
-            wr = self.create_work_request(
+            wr = self.playground.create_work_request(
                 parent=child,
                 workflow_data_json={
                     "display_name": f"Lintian {i + 1}",
@@ -573,13 +616,15 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_workflow_manual_unblock_log(self) -> None:
         """A work request's manual unblock log is rendered if present."""
-        user = self.get_test_user()
-        self.add_user_permission(user, WorkRequest, "change_workrequest")
+        user = self.playground.get_default_user()
+        self.playground.add_user_permission(
+            user, WorkRequest, "change_workrequest"
+        )
         template = self.playground.create_workflow_template("test", "noop")
         root = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
             status=WorkRequest.Statuses.RUNNING,
         )
         work_request = WorkRequest.objects.create_synchronization_point(
@@ -590,7 +635,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         workflow_data.manual_unblock = WorkRequestManualUnblockData(
             log=[
                 WorkRequestManualUnblockLog(
-                    user_id=self.get_test_user().id,
+                    user_id=self.playground.get_default_user().id,
                     timestamp=timezone.now(),
                     notes="LGTM",
                     action=WorkRequestManualUnblockAction.ACCEPT,
@@ -610,7 +655,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
         self.assertEqual(len(tbody.tr), 1)
-        self.assertEqual(tbody.tr.td[1], self.get_test_user().username)
+        self.assertEqual(
+            tbody.tr.td[1], self.playground.get_default_user().username
+        )
         self.assertHTMLEqual(
             html.tostring(tbody.tr.td[2], encoding="unicode"),
             '<td>'
@@ -634,8 +681,8 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_requires_signature(self) -> None:
         """A blocked `ExternalDebsign` work request shows a prompt."""
-        user = self.get_test_user()
-        work_request = self.create_work_request(
+        user = self.playground.get_default_user()
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             created_by=user,
@@ -663,7 +710,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_external_debsign_wrong_user(self) -> None:
         """A blocked `ExternalDebsign` only shows a prompt to its creator."""
-        work_request = self.create_work_request(
+        work_request = self.playground.create_work_request(
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.BLOCKED,
@@ -691,11 +738,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     )
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Create workspaces used in the tests."""
         super().setUpTestData()
-        cls.private_workspace = cls.create_workspace(name="Private")
-        cls.public_workspace = cls.create_workspace(name="Public", public=True)
+        cls.private_workspace = cls.playground.create_workspace(name="Private")
+        cls.public_workspace = cls.playground.create_workspace(
+            name="Public", public=True
+        )
 
     def test_get_no_work_request(self):
         """No work requests in the server: 'No work requests' in response."""
@@ -706,12 +756,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_all_authenticated_request(self):
         """Two work requests: all information appear in the response."""
-        public_work_request = self.create_work_request(
+        public_work_request = self.playground.create_work_request(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
             workspace=self.public_workspace,
         )
-        private_work_request = self.create_work_request(
+        private_work_request = self.playground.create_work_request(
             task_name="noop", workspace=self.private_workspace
         )
 
@@ -727,7 +777,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # For all the workspaces does not display "Workspace: "
         self.assertNotContains(response, "Workspace: ")
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["object_list"],
             WorkRequest.objects.all().order_by("-created_at"),
         )
@@ -744,12 +794,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_public_not_authenticated(self):
         """One work request: public one only."""
-        public_work_request = self.create_work_request(
+        public_work_request = self.playground.create_work_request(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
             workspace=self.public_workspace,
         )
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="noop", workspace=self.private_workspace
         )
 
@@ -764,7 +814,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_filter_by_bad_workspace(self):
         """Work request is created and filtered with an invalid name."""
-        self.create_work_request(task_name="noop")
+        self.playground.create_work_request(task_name="noop")
 
         response = self.client.get(
             reverse("work-requests:list") + "?workspace=does-not-exist"
@@ -773,7 +823,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_requests_filter_by_good_workspace(self):
         """Work request is created and filtered with a valid name."""
-        self.create_work_request(task_name="noop")
+        self.playground.create_work_request(task_name="noop")
 
         response = self.client.get(
             reverse("work-requests:list") + "?workspace=Public"
@@ -789,7 +839,9 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_data={},
         )
         root = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         WorkRequest.objects.create_synchronization_point(
             parent=root, step="test"
@@ -799,7 +851,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         tree = self.assertHTMLValid(response)
-        self.assertQuerysetEqual(response.context_data["object_list"], [root])
+        self.assertQuerySetEqual(response.context_data["object_list"], [root])
 
         table = tree.xpath("//table[@id='work_request-list']")[0]
         self.assertWorkRequestRow(table.tbody.tr[0], root)
@@ -807,7 +859,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_pagination(self):
         """Pagination is set up and rendered by the template."""
-        self.create_work_request(
+        self.playground.create_work_request(
             task_name="noop", workspace=self.public_workspace
         )
 
@@ -882,7 +934,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                     reverse("work-requests:list")
                     + f"?status={work_request_status}"
                 )
-                self.assertQuerysetEqual(
+                self.assertQuerySetEqual(
                     response.context_data["work_request_list"], [work_request]
                 )
 
@@ -913,7 +965,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
@@ -942,7 +994,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
@@ -995,7 +1047,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             reverse("work-requests:list") + "?status=pending&arch=amd64"
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             response.context_data["work_request_list"],
             [work_request_amd64_2, work_request_amd64_1],
         )
@@ -1182,7 +1234,9 @@ class WorkRequestCreateViewTests(TestCase):
         except Exception as exc:
             error_message = f"Invalid task data: {exc}"
 
-        self.assertFormError(response, "form", "task_data", error_message)
+        self.assertFormError(
+            response.context["form"], "task_data", error_message
+        )
 
 
 class WorkRequestRetryViewTests(TestCase):
@@ -1196,9 +1250,9 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls):
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
         cls.workspace = Workspace.objects.earliest("id")
-        cls.work_request = cls.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             workspace=cls.workspace,
             task_name="noop",
             task_data={},
@@ -1300,7 +1354,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.get_test_user()
+        cls.user = cls.playground.get_default_user()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
@@ -1356,7 +1410,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """Try unblocking a nonexistent work request."""
         pk = self.work_request.pk
         self.work_request.delete()
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1373,7 +1429,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_form(self) -> None:
         """The view returns 400 if the form is invalid."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1391,7 +1449,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_action(self) -> None:
         """The view returns 400 if the action parameter is invalid."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1412,7 +1472,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """The view returns 400 if the work request cannot be unblocked."""
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
         self.work_request.save()
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1432,7 +1494,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_accept(self) -> None:
         """Accept a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1463,7 +1527,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_reject(self) -> None:
         """Reject a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(
@@ -1494,7 +1560,9 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
-        self.add_user_permission(self.user, WorkRequest, "change_workrequest")
+        self.playground.add_user_permission(
+            self.user, WorkRequest, "change_workrequest"
+        )
         self.client.force_login(self.user)
 
         response = self.client.post(

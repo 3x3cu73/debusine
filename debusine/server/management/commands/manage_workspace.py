@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from django.core.management import CommandError
 
-from debusine.db.models import FileStore, Workspace
+from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -24,7 +24,11 @@ class Command(DebusineBaseCommand):
 
     def add_arguments(self, parser):
         """Add CLI arguments for the manage_workspace command."""
-        parser.add_argument("name", help="Name to modify")
+        parser.add_argument(
+            "scope_workspace",
+            metavar="scope/name",
+            help="scope/name of workspace to modify",
+        )
         public = parser.add_mutually_exclusive_group()
         public.add_argument("--public", action="store_true", default=None)
         public.add_argument(
@@ -47,13 +51,22 @@ class Command(DebusineBaseCommand):
             help="Name of the default file store to use for this workspace",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, scope_workspace, *args, **options):
         """Manage the workspace."""
-        name = options["name"]
+        scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
-            workspace = Workspace.objects.get(name=name)
+            scope = Scope.objects.get(name=scope_name)
+        except Scope.DoesNotExist:
+            raise CommandError(
+                f'Scope "{scope_name}" not found',
+                returncode=3,
+            )
+        try:
+            workspace = Workspace.objects.get(name=workspace_name, scope=scope)
         except Workspace.DoesNotExist:
-            raise CommandError(f'Workspace "{name}" not found', returncode=3)
+            raise CommandError(
+                f'Workspace "{workspace_name}" not found', returncode=3
+            )
 
         if options["public"] is not None:
             workspace.public = options["public"]

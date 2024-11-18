@@ -10,11 +10,13 @@
 """Data models for db users and authentication."""
 
 import hashlib
+import re
 import secrets
 from typing import Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
@@ -24,8 +26,12 @@ from debusine.server import notifications
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+
+    # https://github.com/typeddjango/django-stubs/issues/2112
+    AbstractUserMeta = TypedModelMeta
 else:
     TypedModelMeta = object
+    AbstractUserMeta = AbstractUser.Meta
 
 
 class TokenManager(models.Manager["Token"]):
@@ -157,7 +163,7 @@ class User(AbstractUser):
 
     is_system = models.BooleanField(default=False)
 
-    class Meta(AbstractUser.Meta):
+    class Meta(AbstractUserMeta):
         constraints = [
             # System users must not have an email address.
             CheckConstraint(
@@ -213,6 +219,23 @@ class Identity(models.Model):
         return f"{self.issuer}:{self.subject}"
 
 
+#: Regexp matching the structure of group names
+group_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_group_name(value: str) -> bool:
+    """Check if value is a valid group name."""
+    return bool(group_name_regex.match(value))
+
+
+def validate_group_name(value: str) -> None:
+    """Validate group names."""
+    if not is_valid_group_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid group name", params={"value": value}
+        )
+
+
 class Group(models.Model):
     """
     Connect users to roles.
@@ -221,7 +244,7 @@ class Group(models.Model):
     entirely distinct and unrelated.
     """
 
-    name = models.CharField(max_length=255)
+    name = models.CharField(max_length=255, validators=[validate_group_name])
     scope = models.ForeignKey(Scope, null=False, on_delete=models.PROTECT)
     users = models.ManyToManyField(
         User,
@@ -239,4 +262,4 @@ class Group(models.Model):
 
     def __str__(self) -> str:
         """Return the scoped group name."""
-        return f"{self.scope.name}:{self.name}"
+        return f"{self.scope.name}/{self.name}"

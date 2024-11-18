@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2022 The Debusine Developers
+# Copyright 2022-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -42,8 +42,8 @@ from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
-    CollectionItemType,
     CreateWorkflowRequest,
+    LookupChildType,
     LookupMultipleRequest,
     LookupMultipleResponse,
     LookupSingleRequest,
@@ -84,6 +84,7 @@ class Debusine:
         self,
         base_api_url: str,
         api_token: str | None = None,
+        scope: str | None = None,
         *,
         logger: logging.Logger,
     ):
@@ -97,10 +98,18 @@ class Debusine:
         self.token: str | None = api_token
         self.api_url = base_api_url.rstrip("/") + "/" + self.API_VERSION
 
+        # TODO: Currently Workers don't have access to a
+        # WorkRequestResponse's scope in and can't set it here.
+        # Also Workers reuse a Debusine client instance for multiple
+        # requests with different scopes.
+        # Ideally 'scope' will become a constructor parameter, where
+        # self.scope can't be None, simplifying/hardening the code.
+        self.scope: str | None = scope
+
         self._logger = logger
 
         self._debusine_http_client: DebusineHttpClient = DebusineHttpClient(
-            self.api_url, api_token
+            self.api_url, api_token, scope
         )
 
     def work_request_iter(self) -> Iterable[WorkRequestResponse]:
@@ -459,10 +468,13 @@ class Debusine:
         if not tarball and not self._should_download_as_tarball(artifact):
             self._logger.info("Downloading artifact files into %s", destination)
             for name, file in artifact.files.items():
-                if "/" in name:
-                    raise AssertionError(f"Invalid filename {name}")
+                path = destination / name
+                if path.parent != destination:
+                    if not path.is_relative_to(destination):
+                        raise AssertionError(f"Invalid filename {name}")
+                    path.parent.mkdir(parents=True, exist_ok=True)
                 stream_response_to_file(
-                    self._streaming_download(file.url), destination / name
+                    self._streaming_download(file.url), path
                 )
             return artifact
 
@@ -563,7 +575,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: Literal[CollectionItemType.ARTIFACT],
+        expect_type: Literal[LookupChildType.ARTIFACT],
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseArtifact: ...
 
@@ -572,7 +584,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: Literal[CollectionItemType.COLLECTION],
+        expect_type: Literal[LookupChildType.COLLECTION],
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponseCollection: ...
 
@@ -581,7 +593,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse: ...
 
@@ -589,7 +601,7 @@ class Debusine:
         self,
         lookup: "LookupSingle",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupSingleResponse:
         """Look up a single collection item."""
@@ -608,7 +620,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: Literal[CollectionItemType.ARTIFACT],
+        expect_type: Literal[LookupChildType.ARTIFACT],
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseArtifact]: ...
 
@@ -617,7 +629,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: Literal[CollectionItemType.COLLECTION],
+        expect_type: Literal[LookupChildType.COLLECTION],
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponseCollection]: ...
 
@@ -626,7 +638,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]: ...
 
@@ -634,7 +646,7 @@ class Debusine:
         self,
         lookup: "LookupMultiple",
         work_request: int,
-        expect_type: CollectionItemType,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ) -> LookupMultipleResponse[LookupSingleResponse]:
         """Look up multiple collection items."""

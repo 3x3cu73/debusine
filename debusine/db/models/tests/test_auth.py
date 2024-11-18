@@ -79,17 +79,15 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     async def test_disable(self) -> None:
         """disable() disables the token."""
-        token = await sync_to_async(Token.objects.create)(enabled=True)
-        await sync_to_async(Worker.objects.create)(
-            token=token, registered_at=timezone.now()
-        )
+        token = await Token.objects.acreate(enabled=True)
+        await Worker.objects.acreate(token=token, registered_at=timezone.now())
 
         channel = await self.create_channel(token.hash)
 
         await sync_to_async(token.disable)()
 
         await self.assert_channel_received(channel, {"type": "worker.disabled"})
-        await sync_to_async(token.refresh_from_db)()
+        await token.arefresh_from_db()
 
         self.assertFalse(token.enabled)
 
@@ -105,6 +103,7 @@ class TokenManagerTests(TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
         """Test data used by all the tests."""
+        super().setUpTestData()
         cls.user_john = get_user_model().objects.create_user(
             username="John", email="john@example.com"
         )
@@ -116,7 +115,7 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_all(self) -> None:
         """get_tokens returns all the tokens if no filter is applied."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(),
             {self.token_bev, self.token_john},
             ordered=False,
@@ -124,23 +123,23 @@ class TokenManagerTests(TestCase):
 
     def test_get_tokens_by_owner(self) -> None:
         """get_tokens returns the correct tokens when filtering by owner."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='John'), [self.token_john]
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='Bev'), [self.token_bev]
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(username='Someone'), []
         )
 
     def test_get_tokens_by_key(self) -> None:
         """get_tokens returns the correct tokens when filtering by key."""
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(key=self.token_john.key),
             [self.token_john],
         )
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(key='non-existing-key'), []
         )
 
@@ -151,7 +150,7 @@ class TokenManagerTests(TestCase):
         Key for the key parameter or username for the user parameter exist
         but are for different tokens.
         """
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Token.objects.get_tokens(
                 key=self.token_john.key, username=self.user_bev.username
             ),
@@ -184,7 +183,7 @@ class GroupTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         group = Group.objects.create(name="group", scope=self.scope1)
-        self.assertEqual(str(group), f"{self.scope1.name}:group")
+        self.assertEqual(str(group), f"{self.scope1.name}/group")
 
     def test_unique(self) -> None:
         """Test scoped uniqueness."""
@@ -194,8 +193,9 @@ class GroupTests(TestCase):
 
         with self.assertRaisesRegex(
             IntegrityError,
-            r"duplicate key value violates unique constraint"
-            r' "db_group_unique_name_scope"',
+            # Only match constraint name to support non-english locales
+            # r"duplicate key value violates unique constraint"
+            r"db_group_unique_name_scope",
         ):
             Group.objects.create(name="group", scope=self.scope1)
 
@@ -214,14 +214,14 @@ class GroupTests(TestCase):
 
         group.users.add(user1)
 
-        self.assertQuerysetEqual(group.users.all(), [user1])
-        self.assertQuerysetEqual(user1.groups.all(), [])
-        self.assertQuerysetEqual(user1.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(group.users.all(), [user1])
+        self.assertQuerySetEqual(user1.groups.all(), [])
+        self.assertQuerySetEqual(user1.debusine_groups.all(), [group])
 
         group.users.add(user2)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             group.users.all(), [user1, user2], ordered=False
         )
-        self.assertQuerysetEqual(user2.groups.all(), [])
-        self.assertQuerysetEqual(user2.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(user2.groups.all(), [])
+        self.assertQuerySetEqual(user2.debusine_groups.all(), [group])

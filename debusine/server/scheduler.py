@@ -18,7 +18,7 @@ from celery import shared_task
 from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import DateTimeField, Q
-from django.db.models.fields.json import KeyTextTransform
+from django.db.models.fields.json import KT
 from django.db.models.functions import Cast
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -258,7 +258,7 @@ def complete_delay_tasks() -> None:
         .filter(task_type=TaskTypes.WAIT, task_name="delay")
         .annotate(
             delay_until=Cast(
-                KeyTextTransform("delay_until", "task_data"),
+                KT("task_data__delay_until"),
                 DateTimeField(blank=True, null=True),
             )
         )

@@ -13,8 +13,10 @@ import io
 
 import yaml
 from django.core.management import CommandError
+from django.test import override_settings
 
 from debusine.artifacts.models import CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Collection,
     DEFAULT_WORKSPACE_NAME,
@@ -24,6 +26,7 @@ from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class CreateCollectionCommandTests(TestCase):
     """Tests for the create_collection command."""
 
@@ -87,7 +90,8 @@ class CreateCollectionCommandTests(TestCase):
         name = "test"
         category = CollectionCategory.ENVIRONMENTS
         workspace_name = "test-workspace"
-        self.playground.create_workspace(name=workspace_name)
+        with context.disable_permission_checks():
+            self.playground.create_workspace(name=workspace_name)
         stdout, stderr, exit_code = call_command(
             "create_collection",
             name,
@@ -144,7 +148,9 @@ class CreateCollectionCommandTests(TestCase):
         )
         with self.assertRaisesRegex(
             CommandError,
-            r"^A collection with this name and category already exists$",
+            r"^Error creating collection: "
+            r"Collection with this Name, Category and Workspace already "
+            r"exists\.$",
         ) as exc:
             call_command(
                 "create_collection",
@@ -154,3 +160,17 @@ class CreateCollectionCommandTests(TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_collection_reserved_name(self) -> None:
+        """`create_collection` returns error: name is reserved."""
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Error creating collection: "
+            r"Constraint “db_collection_name_not_reserved” is violated\.$",
+        ):
+            call_command(
+                "create_collection",
+                "_test",
+                CollectionCategory.TEST,
+                stdin=io.StringIO(),
+            )

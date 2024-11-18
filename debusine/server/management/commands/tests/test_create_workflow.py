@@ -15,6 +15,7 @@ from typing import ClassVar
 import yaml
 from django.core.management import CommandError
 
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     WorkRequest,
@@ -111,7 +112,7 @@ class CreateWorkflowCommandTests(TestCase):
 
     def test_different_created_by(self):
         """`create_workflow` can use a different created-by user."""
-        user = self.get_test_user()
+        user = self.playground.get_default_user()
         stdout, stderr, exit_code = call_command(
             "create_workflow",
             "test",
@@ -134,7 +135,8 @@ class CreateWorkflowCommandTests(TestCase):
     def test_different_workspace(self):
         """`create_workflow` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        workspace = self.playground.create_workspace(name=workspace_name)
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name=workspace_name)
         self.artifact.workspace = workspace
         self.artifact.save()
         self.template.workspace = workspace

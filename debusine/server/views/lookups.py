@@ -43,7 +43,7 @@ class LookupSingleView(views.APIView):
         lookup_deserialized = LookupSingleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
-        lookup_user = request.user if request.user.is_authenticated else None
+        lookup_user = request.user
 
         if work_request.worker != getattr(request.token, "worker", None):
             return ProblemResponse(
@@ -99,7 +99,7 @@ class LookupMultipleView(views.APIView):
         lookup_deserialized = LookupMultipleSerializer(data=request.data)
         lookup_deserialized.is_valid(raise_exception=True)
         work_request = lookup_deserialized.validated_data["work_request"]
-        lookup_user = request.user if request.user.is_authenticated else None
+        lookup_user = request.user
 
         if work_request.worker != worker:
             return ProblemResponse(
@@ -128,6 +128,12 @@ class LookupMultipleView(views.APIView):
                 ),
                 workflow_root=work_request.get_workflow_root(),
                 expect_type=lookup_deserialized.validated_data["expect_type"],
+            )
+        except KeyError as e:
+            return ProblemResponse(
+                "One of the lookups returned no matches",
+                detail=str(e),
+                status_code=status.HTTP_404_NOT_FOUND,
             )
         except LookupError as e:
             return ProblemResponse(

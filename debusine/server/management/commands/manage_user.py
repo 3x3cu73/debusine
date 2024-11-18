@@ -26,11 +26,6 @@ class Command(DebusineBaseCommand):
 
         # change email
         change_email = subparsers.add_parser("change-email")
-
-        # Workaround for https://code.djangoproject.com/ticket/34259#ticket
-        # To be removed when using Django 4.2 with the fix
-        change_email.called_from_command_line = parser.called_from_command_line
-
         change_email.add_argument("username", help="Username to modify")
         change_email.add_argument("email", help="New email to set")
 

@@ -26,6 +26,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -58,12 +59,15 @@ from debusine.test.utils import tomorrow
 class DeleteExpiredCommandTests(TestCase):
     """Tests for delete_expired command."""
 
-    def setUp(self):
-        """Set up common objects for the tests."""
-        artifact_1, _ = self.create_artifact(expiration_delay=1)
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        artifact_1, _ = cls.create_artifact(expiration_delay=1)
         artifact_1.created_at = timezone.now() - timedelta(days=2)
         artifact_1.save()
-        artifact_2, _ = self.create_artifact(expiration_delay=1)
+        artifact_2, _ = cls.create_artifact(expiration_delay=1)
         artifact_2.created_at = timezone.now() - timedelta(days=2)
         artifact_2.save()
 
@@ -122,17 +126,17 @@ class DeleteExpiredCommandTests(TestCase):
         collection_1 = self.playground.create_collection(
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
         )
 
-        self.assertEqual(Artifact.objects.count(), 3)
-        self.assertEqual(ArtifactRelation.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.all().count(), 1)
-        self.assertEqual(WorkRequest.objects.all().count(), 1)
-        self.assertEqual(Collection.objects.all().count(), 1)
+        num_artifacts = Artifact.objects.count()
+        num_artifact_relations = ArtifactRelation.objects.count()
+        num_files_in_store = FileInStore.objects.all().count()
+        num_work_requests = WorkRequest.objects.all().count()
+        num_collections = Collection.objects.all().count()
 
         stdout, stderr, retval = call_command(
             "delete_expired", "--dry-run", verbosity=2
@@ -149,15 +153,17 @@ class DeleteExpiredCommandTests(TestCase):
         )
 
         # Artifacts, ArtifactRelation didn't get deleted
-        self.assertEqual(Artifact.objects.count(), 3)
-        self.assertEqual(ArtifactRelation.objects.count(), 1)
+        self.assertEqual(Artifact.objects.count(), num_artifacts)
+        self.assertEqual(
+            ArtifactRelation.objects.count(), num_artifact_relations
+        )
 
         # Files didn't get deleted
-        self.assertEqual(FileInStore.objects.all().count(), 1)
+        self.assertEqual(FileInStore.objects.all().count(), num_files_in_store)
 
         # Work requests and their internal collections didn't get deleted
-        self.assertEqual(WorkRequest.objects.all().count(), 1)
-        self.assertEqual(Collection.objects.all().count(), 1)
+        self.assertEqual(WorkRequest.objects.all().count(), num_work_requests)
+        self.assertEqual(Collection.objects.all().count(), num_collections)
 
     def test_delete_expired_dry_run(self):
         """Test --dry-run without verbose does not write to stdout."""
@@ -174,18 +180,22 @@ class DeleteExpiredCommandTests(TestCase):
             "internal", CollectionCategory.WORKFLOW_INTERNAL
         )
         collection_1.manager.add_artifact(
-            artifact_id_1, user=self.get_test_user(), name="artifact1"
+            artifact_id_1,
+            user=self.playground.get_default_user(),
+            name="artifact1",
         )
         collection_1.manager.add_artifact(
-            artifact_id_2, user=self.get_test_user(), name="artifact2"
+            artifact_id_2,
+            user=self.playground.get_default_user(),
+            name="artifact2",
         )
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
         )
         self.assertEqual(WorkRequest.objects.count(), 1)
-        self.assertEqual(Collection.objects.count(), 1)
+        num_collections = Collection.objects.count()
 
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
@@ -197,7 +207,7 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
         self.assertEqual(WorkRequest.objects.count(), 0)
-        self.assertEqual(Collection.objects.count(), 0)
+        self.assertEqual(Collection.objects.count(), num_collections - 1)
 
     def test_delete_expired_verbose_nothing_deleted(self):
         """Test delete_expired verbose: print no artifact expired."""
@@ -254,7 +264,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_1,
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
@@ -276,7 +286,7 @@ class DeleteExpiredArtifactsTests(TestCase):
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact_1,
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_1.id})
@@ -290,7 +300,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifacts: dict[WorkRequest.Statuses, Artifact] = {}
         for status in WorkRequest.Statuses:
             workflow = WorkRequest.objects.create_workflow(
-                template=template, data={}, created_by=self.get_test_user()
+                template=template,
+                data={},
+                created_by=self.playground.get_default_user(),
             )
             workflow.status = status
             workflow.save()
@@ -304,7 +316,9 @@ class DeleteExpiredArtifactsTests(TestCase):
             artifacts[status].created_at = timezone.now() - timedelta(days=2)
             artifacts[status].save()
             collections[status].manager.add_artifact(
-                artifacts[status], user=self.get_test_user(), name=str(status)
+                artifacts[status],
+                user=self.playground.get_default_user(),
+                name=str(status),
             )
 
         self.assertEqual(
@@ -462,7 +476,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         manager = DebianEnvironmentsManager(collection=collection)
         manager.add_artifact(
             artifact,
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             variables={"codename": "trixie"},
         )
 
@@ -641,26 +655,29 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
     def setUp(self):
         """Initialize test."""
         super().setUp()
-        self.workspace = self.playground.get_default_workspace()
+        with context.disable_permission_checks():
+            self.workspace = self.playground.get_default_workspace()
 
-        self.artifact_1, _ = self.playground.create_artifact(
-            expiration_delay=1, paths=["README"], create_files=True
-        )
-        self.artifact_1.created_at = timezone.now() - timedelta(days=2)
-        self.artifact_1.save()
-        self.artifact_2, _ = self.playground.create_artifact(expiration_delay=1)
-        self.artifact_2.created_at = timezone.now() - timedelta(days=2)
-        self.artifact_2.save()
+            self.artifact_1, _ = self.playground.create_artifact(
+                expiration_delay=1, paths=["README"], create_files=True
+            )
+            self.artifact_1.created_at = timezone.now() - timedelta(days=2)
+            self.artifact_1.save()
+            self.artifact_2, _ = self.playground.create_artifact(
+                expiration_delay=1
+            )
+            self.artifact_2.created_at = timezone.now() - timedelta(days=2)
+            self.artifact_2.save()
 
-        self.artifact_relation = self.playground.create_artifact_relation(
-            self.artifact_1, self.artifact_2
-        )
+            self.artifact_relation = self.playground.create_artifact_relation(
+                self.artifact_1, self.artifact_2
+            )
 
-        self.out = io.StringIO()
-        self.err = io.StringIO()
+            self.out = io.StringIO()
+            self.err = io.StringIO()
 
-        self.operation = DeleteOperation(out=self.out, err=self.err)
-        self.delete_expired = DeleteExpiredArtifacts(self.operation)
+            self.operation = DeleteOperation(out=self.out, err=self.err)
+            self.delete_expired = DeleteExpiredArtifacts(self.operation)
 
     def assert_delete_expired_run_failed(
         self,
@@ -932,7 +949,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_one_expired(self) -> None:
         """One expired work request."""
-        wr1 = self.create_work_request(expired=True)
+        wr1 = self.playground.create_work_request(expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -949,9 +966,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_multiple_expired(self) -> None:
         """Multiple expired work requests."""
-        wr1 = self.create_work_request(expired=True)
-        wr2 = self.create_work_request(expired=True)
-        wr3 = self.create_work_request(parent=wr2, expired=True)
+        wr1 = self.playground.create_work_request(expired=True)
+        wr2 = self.playground.create_work_request(expired=True)
+        wr3 = self.playground.create_work_request(parent=wr2, expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -982,13 +999,13 @@ class DeleteExpiredWorkRequestsTests(TestCase):
             "internal-2", CollectionCategory.WORKFLOW_INTERNAL
         )
 
-        work_request_keep = self.create_work_request(
+        work_request_keep = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_2,
         )
 
-        work_request_delete = self.create_work_request(
+        work_request_delete = self.playground.create_work_request(
             created_at=timezone.now() - timedelta(days=365),
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
@@ -1009,7 +1026,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # WorkRequest.internal_collection != collection_1
         collection_1.manager.add_bare_data(
             name="Item-1",
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             category=BareDataCategory.TEST,
             workflow=work_request_keep,
         )
@@ -1019,7 +1036,7 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # WorkRequest.internal-collection == collection_2
         collection_1.manager.add_bare_data(
             name="Item-2",
-            user=self.get_test_user(),
+            user=self.playground.get_default_user(),
             category=BareDataCategory.TEST,
             workflow=work_request_delete,
         )
@@ -1034,7 +1051,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         # work_request_keep still kept: now is referenced by a
         # CollectionItem.removed_by_workflow
         collection_1.manager.remove_bare_data(
-            name="Item-1", user=self.get_test_user(), workflow=work_request_keep
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            workflow=work_request_keep,
         )
 
         with self.mock_perform_deletions():
@@ -1057,9 +1076,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
     def test_expired_but_valid_parent(self) -> None:
         """Keep work requests with non-expired parent."""
-        wr1 = self.create_work_request()
-        self.create_work_request(parent=wr1, expired=True)
-        wr3 = self.create_work_request(expired=True)
+        wr1 = self.playground.create_work_request()
+        self.playground.create_work_request(parent=wr1, expired=True)
+        wr3 = self.playground.create_work_request(expired=True)
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,
@@ -1079,7 +1098,9 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         c1 = self.playground.create_collection(
             "Collection-1", CollectionCategory.TEST
         )
-        wr1 = self.create_work_request(internal_collection=c1, expired=True)
+        wr1 = self.playground.create_work_request(
+            internal_collection=c1, expired=True
+        )
         with (
             self.mock_perform_deletions() as perform_deletions,
             self.mock_verbose() as verbose,

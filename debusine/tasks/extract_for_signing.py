@@ -286,6 +286,7 @@ class ExtractForSigning(
             signing_input_paths,
             local_binary_path.parent,
             trusted_certs=metadata.get("trusted_certs"),
+            binary_package_name=package,
         )
 
     def run(self, execute_directory: Path) -> bool:

@@ -11,7 +11,7 @@
 import importlib.resources
 from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest import TestCase
 from unittest.mock import call, patch
 
@@ -19,13 +19,13 @@ import responses
 import yaml
 
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
+from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
     DiskImageFormat,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryType,
     WorkerType,
 )
-from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -56,7 +56,7 @@ class SimpleSystemImageBuildTests(
         },
     }
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.configure_task()
 
@@ -89,11 +89,11 @@ class SimpleSystemImageBuildTests(
                 return action
         return None
 
-    def test_configure_task(self):
+    def test_configure_task(self) -> None:
         """self.configure_task() does not raise any exception."""
         self.configure_task(self.SAMPLE_TASK_DATA)
 
-    def test_configure_task_defaults(self):
+    def test_configure_task_defaults(self) -> None:
         """self.configure_task() set default values."""
         bootstrap_options = {
             "architecture": "amd64",
@@ -136,7 +136,7 @@ class SimpleSystemImageBuildTests(
             },
         )
 
-    def test_analyze_worker(self):
+    def test_analyze_worker(self) -> None:
         """Test the analyze_worker() method."""
         with patch("os.access", return_value=True):
             self.mock_is_command_available(
@@ -149,7 +149,7 @@ class SimpleSystemImageBuildTests(
             metadata = self.task.analyze_worker()
             self.assertTrue(metadata["simplesystemimagebuild:available"])
 
-    def test_analyze_worker_debos_not_available(self):
+    def test_analyze_worker_debos_not_available(self) -> None:
         """analyze_worker() handles debos not being available."""
         with patch("os.access", return_value=True):
             self.mock_is_command_available(
@@ -162,7 +162,7 @@ class SimpleSystemImageBuildTests(
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
 
-    def test_analyze_worker_systemd_resolved_not_available(self):
+    def test_analyze_worker_systemd_resolved_not_available(self) -> None:
         """analyze_worker() handles systemd-resolved not being available."""
         with patch("os.access", return_value=True):
             self.mock_is_command_available(
@@ -175,7 +175,7 @@ class SimpleSystemImageBuildTests(
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
 
-    def test_analyze_worker_kvm_not_available(self):
+    def test_analyze_worker_kvm_not_available(self) -> None:
         """analyze_worker() handles KVM not being available."""
         with patch("os.access", return_value=False):
             self.mock_is_command_available(
@@ -188,7 +188,7 @@ class SimpleSystemImageBuildTests(
             metadata = self.task.analyze_worker()
             self.assertFalse(metadata["simplesystemimagebuild:available"])
 
-    def test_analyze_worker_uml(self):
+    def test_analyze_worker_uml(self) -> None:
         """analyze_worker() will accept UML instead of KVM."""
         with patch("os.access", return_value=False):
             self.mock_is_command_available(
@@ -201,7 +201,7 @@ class SimpleSystemImageBuildTests(
             metadata = self.task.analyze_worker()
             self.assertTrue(metadata["simplesystemimagebuild:available"])
 
-    def test_can_run_on(self):
+    def test_can_run_on(self) -> None:
         """can_run_on returns True if debos is available."""
         self.assertTrue(
             self.task.can_run_on(
@@ -214,7 +214,7 @@ class SimpleSystemImageBuildTests(
             )
         )
 
-    def test_can_run_on_mismatched_task_version(self):
+    def test_can_run_on_mismatched_task_version(self) -> None:
         """can_run_on returns False for mismatched task versions."""
         self.assertFalse(
             self.task.can_run_on(
@@ -229,7 +229,7 @@ class SimpleSystemImageBuildTests(
             )
         )
 
-    def test_can_run_on_missing_tool(self):
+    def test_can_run_on_missing_tool(self) -> None:
         """can_run_on returns False if debos is not available."""
         self.assertFalse(
             self.task.can_run_on(
@@ -242,7 +242,7 @@ class SimpleSystemImageBuildTests(
             )
         )
 
-    def test_can_run_different_architecture(self):
+    def test_can_run_different_architecture(self) -> None:
         """can_run_on returns False if the architecture is different."""
         self.assertFalse(
             self.task.can_run_on(
@@ -255,7 +255,7 @@ class SimpleSystemImageBuildTests(
             )
         )
 
-    def test_can_run_compatible_architecture(self):
+    def test_can_run_compatible_architecture(self) -> None:
         """can_run_on returns True if the architecture is compatible."""
         bootstrap_options = {"architecture": "i386"}
 
@@ -271,7 +271,7 @@ class SimpleSystemImageBuildTests(
             )
         )
 
-    def test_cmdline(self):
+    def test_cmdline(self) -> None:
         """Command line has minimum options."""
         self.task._debos_recipe = Path("/somewhere/some-file.sources")
 
@@ -280,13 +280,13 @@ class SimpleSystemImageBuildTests(
         cmdline = self.task._cmdline()
         self.assertEqual(cmdline, expected)
 
-    def test_fetch_input(self):
+    def test_fetch_input(self) -> None:
         """Test fetch_input method."""
         # Directory does not need to exist: it is not used
         directory = Path()
         self.assertTrue(self.task.fetch_input(directory))
 
-    def test_configure_for_execution(self):
+    def test_configure_for_execution(self) -> None:
         """Test configure_for_execution()."""
         download_dir = self.create_temporary_directory()
 
@@ -439,24 +439,24 @@ class SimpleSystemImageBuildTests(
         self.assertEqual(recipe, expected)
         self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
 
-    def test_configure_for_execution_variant(self):
+    def test_configure_for_execution_variant(self) -> None:
         """Test configure_for_execution() change variant."""
         download_dir = self.create_temporary_directory()
 
+        bootstrap_repo = {
+            "mirror": "http://ftp.de.debian.org/debian",
+            "suite": "bullseye",
+            "components": ["main", "contrib"],
+            "keyring_package": "debian-archive-keyring",
+        }
+        bootstrap_options = {
+            "architecture": "armhf",
+            "variant": "minbase",
+            "extra_packages": ["hello"],
+        }
         task_data = {
-            "bootstrap_options": {
-                "architecture": "armhf",
-                "variant": "minbase",
-                "extra_packages": ["hello"],
-            },
-            "bootstrap_repositories": [
-                {
-                    "mirror": "http://ftp.de.debian.org/debian",
-                    "suite": "bullseye",
-                    "components": ["main", "contrib"],
-                    "keyring_package": "debian-archive-keyring",
-                },
-            ],
+            "bootstrap_options": bootstrap_options,
+            "bootstrap_repositories": [bootstrap_repo],
             "disk_image": {
                 "format": "qcow2",
                 "filename": "debian",
@@ -480,16 +480,12 @@ class SimpleSystemImageBuildTests(
             "actions": [
                 {
                     "action": "debootstrap",
-                    "components": task_data["bootstrap_repositories"][0][
-                        "components"
-                    ],
+                    "components": bootstrap_repo["components"],
                     "description": "Run debootstrap",
-                    "mirror": task_data["bootstrap_repositories"][0]["mirror"],
-                    "suite": task_data["bootstrap_repositories"][0]["suite"],
-                    "variant": task_data["bootstrap_options"]["variant"],
-                    "keyring-package": task_data["bootstrap_repositories"][0][
-                        "keyring_package"
-                    ],
+                    "mirror": bootstrap_repo["mirror"],
+                    "suite": bootstrap_repo["suite"],
+                    "variant": bootstrap_options["variant"],
+                    "keyring-package": bootstrap_repo["keyring_package"],
                 },
                 {
                     "description": "Create and partition image",
@@ -639,18 +635,22 @@ class SimpleSystemImageBuildTests(
                     "postprocess": True,
                 },
             ],
-            "architecture": task_data["bootstrap_options"]["architecture"],
+            "architecture": bootstrap_options["architecture"],
         }
 
         self.assertEqual(recipe, expected)
         self.assertTrue((download_dir / "overlays" / "incus-agent").exists())
         self.assertTrue((download_dir / "overlays" / "systemd-boot").exists())
 
-    def test_configure_for_execution_explicit_bootloader(self):
+    def test_configure_for_execution_explicit_bootloader(self) -> None:
         """Test configure_for_execution() with an explicit bootloader."""
         download_dir = self.create_temporary_directory()
 
-        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override = {
+            "disk_image": cast(
+                dict[str, Any], deepcopy(self.SAMPLE_TASK_DATA["disk_image"])
+            )
+        }
         override["disk_image"]["bootloader"] = "systemd-boot"
         self.configure_task(override=override)
 
@@ -660,9 +660,10 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("systemd-boot", action["packages"])
 
-    def test_configure_for_execution_missing_bootloader(self):
+    def test_configure_for_execution_missing_bootloader(self) -> None:
         """Test configure_for_execution() when no default bootloader."""
         download_dir = self.create_temporary_directory()
 
@@ -677,7 +678,7 @@ class SimpleSystemImageBuildTests(
         ):
             self.task.configure_for_execution(download_dir)
 
-    def test_configure_for_execution_gummiboot(self):
+    def test_configure_for_execution_gummiboot(self) -> None:
         """
         Test configure_for_execution() with gummiboot.
 
@@ -685,7 +686,11 @@ class SimpleSystemImageBuildTests(
         """
         download_dir = self.create_temporary_directory()
 
-        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override = {
+            "disk_image": cast(
+                dict[str, Any], deepcopy(self.SAMPLE_TASK_DATA["disk_image"])
+            )
+        }
         override["disk_image"]["bootloader"] = "gummiboot"
         self.configure_task(override=override)
 
@@ -695,6 +700,7 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("gummiboot", action["packages"])
         self.assertIsNone(
             self.findActionByDescription("Install grub-efi to /efi", recipe)
@@ -703,11 +709,15 @@ class SimpleSystemImageBuildTests(
             self.findActionByDescription("Install systemd-boot to /efi", recipe)
         )
 
-    def test_configure_for_execution_grub(self):
+    def test_configure_for_execution_grub(self) -> None:
         """Test configure_for_execution() with grub-efi."""
         download_dir = self.create_temporary_directory()
 
-        override = {"disk_image": deepcopy(self.SAMPLE_TASK_DATA["disk_image"])}
+        override = {
+            "disk_image": cast(
+                dict[str, Any], deepcopy(self.SAMPLE_TASK_DATA["disk_image"])
+            )
+        }
         override["disk_image"]["bootloader"] = "grub-efi"
         self.configure_task(override=override)
 
@@ -717,6 +727,7 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("grub-efi", action["packages"])
         self.assertIsNone(
             self.findActionByDescription("Install systemd-boot to /efi", recipe)
@@ -724,6 +735,8 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription(
             "Install grub-efi to /efi", recipe
         )
+        self.assertIsNotNone(action)
+        assert action
         self.assertEqual(
             action["command"],
             "grub-install --target=x86_64-efi --efi-directory=/efi --removable",
@@ -731,6 +744,8 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription(
             "Enable serial console kernel cmdline", recipe
         )
+        self.assertIsNotNone(action)
+        assert action
         self.assertEqual(
             action["command"],
             (
@@ -741,19 +756,28 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription(
             "Write initial grub configuration", recipe
         )
+        self.assertIsNotNone(action)
+        assert action
         self.assertEqual(action["command"], "update-grub")
 
-    def test_configure_for_execution_jessie(self):
+    def configure_distro_task(self, suite: str) -> None:
+        """Call configure_task for suite."""
+        bootstrap_repo = deepcopy(
+            cast(
+                list[dict[str, Any]],
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"],
+            )[0]
+        )
+        bootstrap_repo["suite"] = suite
+        override = {
+            "bootstrap_repositories": [bootstrap_repo],
+        }
+        self.configure_task(override=override)
+
+    def test_configure_for_execution_jessie(self) -> None:
         """Test configure_for_execution() for jessie."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "jessie"
-        self.configure_task(override=override)
+        self.configure_distro_task("jessie")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -762,11 +786,14 @@ class SimpleSystemImageBuildTests(
         action = self.findActionByDescription(
             "Create and partition image", recipe
         )
+        self.assertIsNotNone(action)
+        assert action
         features = action["partitions"][1]["features"]
         self.assertEqual(features, ["^metadata_csum"])
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("grub-efi", action["packages"])
         self.assertIsNotNone(
             self.findActionByDescription("Enable systemd-resolved", recipe)
@@ -782,6 +809,7 @@ class SimpleSystemImageBuildTests(
         )
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertFalse(action["merged-usr"])
         self.assertActionInRecipe(
             {
@@ -806,17 +834,10 @@ class SimpleSystemImageBuildTests(
             recipe,
         )
 
-    def test_configure_for_execution_stretch(self):
+    def test_configure_for_execution_stretch(self) -> None:
         """Test configure_for_execution() for stretch."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "stretch"
-        self.configure_task(override=override)
+        self.configure_distro_task("stretch")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -833,6 +854,7 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertFalse(action["merged-usr"])
         self.assertActionInRecipe(
             {
@@ -849,17 +871,10 @@ class SimpleSystemImageBuildTests(
             recipe,
         )
 
-    def test_configure_for_execution_buster(self):
+    def test_configure_for_execution_buster(self) -> None:
         """Test configure_for_execution() for buster."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "buster"
-        self.configure_task(override=override)
+        self.configure_distro_task("buster")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -875,19 +890,13 @@ class SimpleSystemImageBuildTests(
         )
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertNotIn("merged-usr", action)
 
-    def test_configure_for_execution_bullseye(self):
+    def test_configure_for_execution_bullseye(self) -> None:
         """Test configure_for_execution() for bullseye."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "bullseye"
-        self.configure_task(override=override)
+        self.configure_distro_task("bullseye")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -903,19 +912,13 @@ class SimpleSystemImageBuildTests(
         )
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertNotIn("merged-usr", action)
 
-    def test_configure_for_execution_bookworm(self):
+    def test_configure_for_execution_bookworm(self) -> None:
         """Test configure_for_execution() for bookworm."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "bookworm"
-        self.configure_task(override=override)
+        self.configure_distro_task("bookworm")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -923,6 +926,7 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("systemd-boot", action["packages"])
         self.assertActionNotInRecipe(
             {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
@@ -931,23 +935,30 @@ class SimpleSystemImageBuildTests(
             self.findActionByDescription("Enable systemd-resolved", recipe)
         )
         action = self.findActionByDescription("Run debootstrap", recipe)
+        assert action
         self.assertIsNotNone(action)
         self.assertNotIn("merged-usr", action)
 
-    def test_configure_for_execution_bookworm_buildd(self):
+    def test_configure_for_execution_bookworm_buildd(self) -> None:
         """Test configure_for_execution() for bookworm, buildd variant."""
         download_dir = self.create_temporary_directory()
 
+        bootstrap_options = cast(
+            dict[str, Any], deepcopy(self.SAMPLE_TASK_DATA["bootstrap_options"])
+        )
+        bootstrap_repository = deepcopy(
+            cast(
+                list[dict[str, Any]],
+                self.SAMPLE_TASK_DATA["bootstrap_repositories"],
+            )[0]
+        )
+
+        bootstrap_options["variant"] = "buildd"
+        bootstrap_repository["suite"] = "bookworm"
         override = {
-            "bootstrap_options": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_options"]
-            ),
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            ),
+            "bootstrap_options": bootstrap_options,
+            "bootstrap_repositories": [bootstrap_repository],
         }
-        override["bootstrap_options"]["variant"] = "buildd"
-        override["bootstrap_repositories"][0]["suite"] = "bookworm"
         self.configure_task(override=override)
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
@@ -956,19 +967,13 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertFalse(action["merged-usr"])
 
-    def test_configure_for_execution_trixie(self):
+    def test_configure_for_execution_trixie(self) -> None:
         """Test configure_for_execution() for trixie."""
         download_dir = self.create_temporary_directory()
-
-        override = {
-            "bootstrap_repositories": deepcopy(
-                self.SAMPLE_TASK_DATA["bootstrap_repositories"]
-            )
-        }
-        override["bootstrap_repositories"][0]["suite"] = "trixie"
-        self.configure_task(override=override)
+        self.configure_distro_task("trixie")
 
         self.assertTrue(self.task.configure_for_execution(download_dir))
         with open(download_dir / "debusine.yaml") as recipe_file:
@@ -976,6 +981,7 @@ class SimpleSystemImageBuildTests(
 
         action = self.findActionByDescription("Install bootloader", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertIn("systemd-boot", action["packages"])
         self.assertActionNotInRecipe(
             {"action": "overlay", "source": "overlays/systemd-boot"}, recipe
@@ -985,9 +991,10 @@ class SimpleSystemImageBuildTests(
         )
         action = self.findActionByDescription("Run debootstrap", recipe)
         self.assertIsNotNone(action)
+        assert action
         self.assertNotIn("merged-usr", action)
 
-    def test_copy_resource_tree_file(self):
+    def test_copy_resource_tree_file(self) -> None:
         """copy_resource_tree will copy a single file."""
         dest_dir = self.create_temporary_directory()
         dest_file = dest_dir / "file"
@@ -1001,7 +1008,7 @@ class SimpleSystemImageBuildTests(
         )
         self.assertTrue(dest_file.exists())
 
-    def test_copy_resource_tree_directory(self):
+    def test_copy_resource_tree_directory(self) -> None:
         """copy_resource_tree will copy a directory."""
         dest_dir = self.create_temporary_directory()
         self.task.copy_resource_tree(
@@ -1014,7 +1021,7 @@ class SimpleSystemImageBuildTests(
         )
         self.assertTrue((dest_dir / "zz-update-systemd-boot").exists())
 
-    def test_copy_resource_tree_recursively(self):
+    def test_copy_resource_tree_recursively(self) -> None:
         """copy_resource_tree will copy a directory recursively."""
         dest_dir = self.create_temporary_directory()
         self.task.copy_resource_tree(
@@ -1031,7 +1038,7 @@ class SimpleSystemImageBuildTests(
             (dest_dir / "etc/kernel/postinst.d/zz-update-systemd-boot").exists()
         )
 
-    def test_write_overlays(self):
+    def test_write_overlays(self) -> None:
         """write_overlays will write named overlays."""
         work_dir = self.create_temporary_directory()
         overlays = work_dir / "overlays"
@@ -1048,7 +1055,7 @@ class SimpleSystemImageBuildTests(
         )
 
     @responses.activate
-    def test_configure_for_execution_keyring(self):
+    def test_configure_for_execution_keyring(self) -> None:
         """Test configure_for_execution() with keyring."""
         download_dir = self.create_temporary_directory()
 
@@ -1062,7 +1069,9 @@ class SimpleSystemImageBuildTests(
             },
         ]
 
-        keyring_contents_0 = b"The contents of the keyring 0"
+        keyring_contents_0 = (
+            b"-----BEGIN PGP PUBLIC KEY BLOCK-----\nASCII-armored keyring"
+        )
 
         responses.add(
             responses.GET,
@@ -1081,7 +1090,7 @@ class SimpleSystemImageBuildTests(
             r"/.*/debusine-tests-.*/keyring-repo-.*\.asc",
         )
 
-    def test_configure_for_execution_customization_script(self):
+    def test_configure_for_execution_customization_script(self) -> None:
         """Test configure_for_execution() write customization_script."""
         download_dir = self.create_temporary_directory()
 
@@ -1106,7 +1115,9 @@ class SimpleSystemImageBuildTests(
             Path(recipe["actions"][-2]["command"]).read_text(), script
         )
 
-    def test_configure_for_execution_customization_script_autopkgtest(self):
+    def test_configure_for_execution_customization_script_autopkgtest(
+        self,
+    ) -> None:
         """Test configure_for_execution() with autopkgtests setup-testbed."""
         download_dir = self.create_temporary_directory()
 
@@ -1129,7 +1140,7 @@ class SimpleSystemImageBuildTests(
             "/usr/share/autopkgtest/setup-commands/setup-testbed ${ROOTDIR}",
         )
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """Test upload_artifacts()."""
         directory = self.create_temporary_directory()
 
@@ -1168,13 +1179,19 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         calls = []
 
+        bootstrap_options = cast(
+            dict[str, Any], self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
+        bootstrap_repositories = cast(
+            list[dict[str, Any]],
+            self.SAMPLE_TASK_DATA["bootstrap_repositories"],
+        )
+
         expected_system_artifact = DebianSystemImageArtifact.create(
             system_image,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options["architecture"],
                 "vendor": "debian",
                 "codename": "bookworm",
                 "pkglist": {
@@ -1185,9 +1202,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 },
                 "with_dev": True,
                 "with_init": True,
-                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
-                    "mirror"
-                ],
+                "mirror": bootstrap_repositories[0]["mirror"],
                 "image_format": "raw",
                 "filesystem": "ext4",
                 "size": 2e9,
@@ -1205,7 +1220,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_upload_artifacts_jessie(self):
+    def test_upload_artifacts_jessie(self) -> None:
         """Test upload_artifacts on jessie()."""
         directory = self.create_temporary_directory()
 
@@ -1252,13 +1267,19 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         calls = []
 
+        bootstrap_options = cast(
+            dict[str, Any], self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
+        bootstrap_repositories = cast(
+            list[dict[str, Any]],
+            self.SAMPLE_TASK_DATA["bootstrap_repositories"],
+        )
+
         expected_system_artifact = DebianSystemImageArtifact.create(
             system_image,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options["architecture"],
                 "vendor": "debian",
                 "codename": "jessie",
                 "pkglist": {
@@ -1269,9 +1290,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 },
                 "with_dev": True,
                 "with_init": True,
-                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
-                    "mirror"
-                ],
+                "mirror": bootstrap_repositories[0]["mirror"],
                 "image_format": "raw",
                 "filesystem": "ext4",
                 "size": 2e9,
@@ -1289,7 +1308,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_upload_artifacts_unstable(self):
+    def test_upload_artifacts_unstable(self) -> None:
         """Test upload_artifacts on unstable()."""
         directory = self.create_temporary_directory()
 
@@ -1335,13 +1354,19 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         calls = []
 
+        bootstrap_options = cast(
+            dict[str, Any], self.SAMPLE_TASK_DATA["bootstrap_options"]
+        )
+        bootstrap_repositories = cast(
+            list[dict[str, Any]],
+            self.SAMPLE_TASK_DATA["bootstrap_repositories"],
+        )
+
         expected_system_artifact = DebianSystemImageArtifact.create(
             system_image,
             data={
                 "variant": None,
-                "architecture": self.SAMPLE_TASK_DATA["bootstrap_options"][
-                    "architecture"
-                ],
+                "architecture": bootstrap_options["architecture"],
                 "vendor": "debian",
                 "codename": "sid",
                 "pkglist": {
@@ -1352,9 +1377,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
                 },
                 "with_dev": True,
                 "with_init": True,
-                "mirror": self.SAMPLE_TASK_DATA["bootstrap_repositories"][0][
-                    "mirror"
-                ],
+                "mirror": bootstrap_repositories[0]["mirror"],
                 "image_format": "raw",
                 "filesystem": "ext4",
                 "size": 2e9,
@@ -1372,7 +1395,7 @@ Running /debos --artifactdir /some/folder debusine2.yaml --internal-image
 
         debusine_mock.upload_artifact.assert_has_calls(calls)
 
-    def test_upload_artifacts_do_nothing(self):
+    def test_upload_artifacts_do_nothing(self) -> None:
         """Test upload_artifacts() doing nothing: execution_success=False."""
         self.mock_debusine()
         self.task.upload_artifacts(Path(), execution_success=False)

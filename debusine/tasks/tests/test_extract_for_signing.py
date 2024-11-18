@@ -22,7 +22,8 @@ from debusine.artifacts import LocalArtifact, SigningInputArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import ArtifactResponse, RemoteArtifact
-from debusine.tasks.extract_for_signing import ExtractError, ExtractForSigning
+from debusine.tasks import ExtractForSigning
+from debusine.tasks.extract_for_signing import ExtractError
 from debusine.tasks.models import (
     ExtractForSigningDynamicData,
     LookupMultiple,
@@ -523,6 +524,7 @@ class ExtractForSigningTests(
             SigningInputArtifact.create(
                 [self.task._local_execute_directory / "hello/boot/vmlinuz"],
                 self.task._local_execute_directory,
+                binary_package_name="hello",
             ),
         )
 
@@ -558,6 +560,7 @@ class ExtractForSigningTests(
                 [self.task._local_execute_directory / "hello/boot/vmlinuz"],
                 self.task._local_execute_directory,
                 trusted_certs=["0" * 64],
+                binary_package_name="hello",
             ),
         )
 

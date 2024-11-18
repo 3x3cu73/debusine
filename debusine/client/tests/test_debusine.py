@@ -46,11 +46,12 @@ from debusine.artifacts.models import (
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
-    CollectionItemType,
     CreateWorkflowRequest,
     FileResponse,
     FilesResponseType,
+    LookupChildType,
     LookupMultipleResponse,
+    LookupResultType,
     LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
@@ -745,7 +746,7 @@ class DebusineTests(TestCase):
         responses.assert_call_count(url, 1)
 
     def add_get_download_artifact_response(
-        self, files: int = 0, file_size: int = 10240
+        self, files: int = 0, file_size: int = 10240, directories: bool = False
     ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
@@ -758,15 +759,17 @@ class DebusineTests(TestCase):
         )
         url_download_artifact = f"{artifact_base_url}?archive=tar.gz"
 
+        directory = "directory/sub-directory/" if directories else ""
+
         response_files = {
-            f"file{i}": FileResponse(
+            f"{directory}file{i}": FileResponse(
                 size=file_size,
                 checksums={
                     "sha256": pydantic.parse_obj_as(StrMaxLength255, "abc123")
                 },
                 type="file",
                 url=pydantic.parse_obj_as(
-                    pydantic.AnyUrl, f"{artifact_base_url}file{i}"
+                    pydantic.AnyUrl, f"{artifact_base_url}{directory}file{i}"
                 ),
             )
             for i in range(files)
@@ -932,6 +935,31 @@ class DebusineTests(TestCase):
             (downloaded_directory / file.name).read_bytes(),
         )
 
+    @responses.activate
+    def test_download_artifact_single_file_with_parent_directory(self) -> None:
+        """download_artifact() handles directories in single-file downloads."""
+        contents = b"file contents"
+        downloaded_directory = self.create_temporary_directory()
+        artifact_response = self.add_get_download_artifact_response(
+            files=1, directories=True
+        )
+        destination = downloaded_directory / "directory/sub-directory/file0"
+
+        responses.add(
+            responses.GET,
+            artifact_response.files["directory/sub-directory/file0"].url,
+            contents,
+        )
+
+        self.debusine.download_artifact(
+            artifact_response.id, downloaded_directory
+        )
+
+        self.assertEqual(destination.read_bytes(), contents)
+        self.logger.info.assert_called_with(
+            "Downloading artifact files into %s", downloaded_directory
+        )
+
     def test_should_download_as_tarball_single_file(self) -> None:
         """_should_download_as_tarball() single file artifact."""
         artifact_response = self.add_get_download_artifact_response(files=1)
@@ -1074,7 +1102,7 @@ class DebusineTests(TestCase):
             responses.POST,
             f"{self.debusine.api_url}/lookup/single/",
             json={
-                "result_type": CollectionItemType.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": 1,
                 "collection": None,
@@ -1084,14 +1112,14 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_single(
             lookup="collection/artifact",
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
         self.assertEqual(
             response,
             LookupSingleResponse(
-                result_type=CollectionItemType.ARTIFACT, artifact=1
+                result_type=LookupResultType.ARTIFACT, artifact=1
             ),
         )
         assert responses.calls[0].request.body is not None
@@ -1101,7 +1129,7 @@ class DebusineTests(TestCase):
                 "lookup": "collection/artifact",
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 
@@ -1113,7 +1141,7 @@ class DebusineTests(TestCase):
             f"{self.debusine.api_url}/lookup/multiple/",
             json=[
                 {
-                    "result_type": CollectionItemType.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": artifact_id,
                     "artifact": artifact_id,
                     "collection": None,
@@ -1125,7 +1153,7 @@ class DebusineTests(TestCase):
         response = self.debusine.lookup_multiple(
             lookup=LookupMultiple.parse_obj({"collection": "collection"}),
             work_request=1,
-            expect_type=CollectionItemType.ARTIFACT,
+            expect_type=LookupChildType.ARTIFACT,
             default_category=CollectionCategory.TEST,
         )
 
@@ -1134,7 +1162,7 @@ class DebusineTests(TestCase):
             LookupMultipleResponse.parse_obj(
                 [
                     LookupSingleResponse(
-                        result_type=CollectionItemType.ARTIFACT,
+                        result_type=LookupResultType.ARTIFACT,
                         collection_item=artifact_id,
                         artifact=artifact_id,
                     )
@@ -1154,11 +1182,12 @@ class DebusineTests(TestCase):
                         "collection": "collection",
                         "data_matchers": [],
                         "name_matcher": None,
+                        "lookup_filters": [],
                     }
                 ],
                 "work_request": 1,
                 "default_category": CollectionCategory.TEST,
-                "expect_type": CollectionItemType.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
         )
 

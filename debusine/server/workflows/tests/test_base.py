@@ -126,7 +126,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_workflow_callback_outside_workflow(self) -> None:
         """A workflow callback outside a workflow is skipped."""
-        wr = self.create_work_request(
+        wr = self.playground.create_work_request(
             task_type=TaskTypes.INTERNAL, task_name="workflow"
         )
         expected_message = "Workflow callback is not contained in a workflow"
@@ -420,7 +420,7 @@ class OrchestrateWorkflowTests(TestCase):
 
     def test_wrong_task_type(self) -> None:
         """Attempts to orchestrate non-workflows are logged."""
-        wr = self.create_work_request()
+        wr = self.playground.create_work_request()
         expected_message = "does not have a workflow orchestrator"
 
         with (

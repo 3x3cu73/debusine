@@ -50,6 +50,9 @@ An integer lookup looks up an artifact or collection by ID.  For this lookup
 type to be valid, the context must specify that it expects an artifact or a
 collection respectively.
 
+This lookup always returns exactly one artifact or collection.  It is an
+error if no match is found.
+
 .. _lookup-single:
 
 Single lookup
@@ -67,21 +70,24 @@ A dictionary lookup specifies a collection and a list of filters that are
 applied to it, returning all the artifacts or collections that match.
 
 The ``collection`` key provides a string lookup (as above) which is resolved
-to a collection.  It is an error if this lookup returns a kind of item other
-than a collection.  If this lookup is well-formed but returns nothing, then
-the dictionary lookup returns no items.
+to a collection.  It is an error if this lookup raises an error, returns
+nothing, or returns a kind of item other than a collection.
 
 All other keys are filters on properties of the active items in this
 collection.  Only certain keys are allowed:
 
 * ``child_type``: match items with the given type (``bare``, ``artifact``,
-  or ``collection``), defaulting to ``artifact``.  (Note to implementers:
-  the choices here are not quite the same as the internal database
-  representation.)
+  or ``collection``), defaulting to ``artifact``.  ``any`` matches items of
+  any type.  (Note to implementers: the choices here are not quite the same
+  as the internal database representation.)
 * ``category``: match items with the given category.
 * ``name``: match items with the given name.
 * ``data__KEY``: match items whose per-item data has a field called ``KEY``
   with the given value.  ``KEY`` may not contain ``__``.
+* ``lookup__KEY``: match items using a collection-specific mechanism, by
+  passing ``KEY`` and the corresponding value to the ``lookup_filter``
+  method on the appropriate collection manager, which returns conditions
+  that are ANDed with the other filters here.
 
 In addition, some Django-style suffixes may be added to ``name`` or
 ``data__KEY`` to request different matching strategies, as follows:
@@ -114,7 +120,8 @@ List lookup
 
 A list lookup returns all the artifacts or collections that match any one of
 the items in the list, where each item is a string, integer, or dictionary
-lookup as above.
+lookup as above.  It is an error if any of the lookups in the list raise an
+error.
 
 For example, the following lookup returns all the active items in the
 collection looked up by ``debian/trixie`` that have either (1) ``package:

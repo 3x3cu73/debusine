@@ -35,11 +35,11 @@ class TaskWithSbuildValidatorMixin(
 class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
     """Tests for SbuildValidatorMixin class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.sbuild_validator_mixin = TaskWithSbuildValidatorMixin({})
 
-    def test_check_directory_for_consistency_errors_no_errors(self):
+    def test_check_directory_for_consistency_errors_no_errors(self) -> None:
         """check_directory_for_consistency_errors() return no errors."""
         sbuild_directory = self.create_temporary_directory()
 
@@ -68,7 +68,9 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_check_directory_for_consistency_errors_no_changes_file(self):
+    def test_check_directory_for_consistency_errors_no_changes_file(
+        self,
+    ) -> None:
         """check_directory_for_consistency_errors() handles missing .changes."""
         sbuild_directory = self.create_temporary_directory()
 
@@ -76,7 +78,7 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             sbuild_directory
         )
 
-    def test_check_directory_for_consistency_errors_missing_file(self):
+    def test_check_directory_for_consistency_errors_missing_file(self) -> None:
         """check_directory_for_consistency_errors() return one file missing."""
         sbuild_directory = self.create_temporary_directory()
 
@@ -104,7 +106,9 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             expected_errors,
         )
 
-    def test_check_directory_for_consistency_errors_files_in_dsc_no_error(self):
+    def test_check_directory_for_consistency_errors_files_in_dsc_no_error(
+        self,
+    ) -> None:
         """
         check_directory_for_consistency_errors(): no error.
 
@@ -126,7 +130,7 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_check_directory_for_consistency_errors_invalid_hash(self):
+    def test_check_directory_for_consistency_errors_invalid_hash(self) -> None:
         """
         check_directory_for_consistency_errors() return an error.
 
@@ -158,7 +162,7 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             actual_hash: str,
             expected_size: int,
             actual_size: int,
-        ):
+        ) -> str:
             return (
                 f'{hash_algo} for file {filename} does not match: '
                 f'expected: {expected_hash} actual: {actual_hash}. '
@@ -199,7 +203,7 @@ class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
             expected_errors,
         )
 
-    def test_check_directory_for_consistency_errors_extra_file(self):
+    def test_check_directory_for_consistency_errors_extra_file(self) -> None:
         """
         check_directory_for_consistency_errors() return an error.
 

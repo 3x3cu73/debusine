@@ -9,16 +9,29 @@
 
 """Data models for db workspaces."""
 
+import re
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
-from django.db.models import UniqueConstraint
+from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
 
+from debusine.db.context import ContextConsistencyError, context
+from debusine.db.models import permissions
+from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
+from debusine.db.models.permissions import (
+    PermissionUser,
+    ROLES,
+    permission_check,
+    permission_filter,
+)
 from debusine.db.models.scopes import Scope
+from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -27,21 +40,80 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
+A = TypeVar("A")
+
+#: Workspace names reserved for use in toplevel URL path components
+RESERVED_WORKSPACE_NAMES = frozenset(
+    # TODO: trim after !1274
+    (
+        "accounts",
+        "artifact",
+        "task-status",
+        "user",
+        "workers",
+        "work-request",
+        "workspaces",
+    )
+)
+
+#: Regexp matching the structure of workspace names
+workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_workspace_name(value: str) -> bool:
+    """Check if value is a valid scope name."""
+    if value in RESERVED_WORKSPACE_NAMES:
+        return False
+    return bool(workspace_name_regex.match(value))
+
+
+def validate_workspace_name(value: str) -> None:
+    """Validate workspace names."""
+    if not is_valid_workspace_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid workspace name", params={"value": value}
+        )
+
+
+class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
+    """Custom QuerySet for Workspace."""
+
+    def in_current_scope(self) -> "WorkspaceQuerySet[A]":
+        """Filter to workspaces in the current scope."""
+        if context.scope is None:
+            raise ContextConsistencyError("scope is not set")
+        return self.filter(scope=context.scope)
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
+        """Keep only Scopes that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        # Workers can currently access all workspaces
+        # TODO: see #523
+        if context.worker_token:
+            return self
+        constraints = Q(public=True)
+        # This is the same check done in Workspace.set_current, and if changed
+        # they need to be kept in sync
+        if user.is_authenticated:
+            # Delegate to scope ownership
+            owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
+            constraints |= Q(scope__in=owned_scopes)
+            # Add owned workspaces
+            constraints |= ROLES(user, Workspace.Roles.OWNER)
+        return self.filter(constraints)
+
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
 
-    @classmethod
-    def create_on_default_scope(cls, name: str, **kwargs: Any) -> "Workspace":
-        """
-        Create a Workspace in the default scope with default FileStore.
+    def get_roles_model(self) -> type["WorkspaceRole"]:
+        """Get the model used for role assignment."""
+        return WorkspaceRole
 
-        This method is used during the transition to scoped workspaces, and is
-        intended to be deprecated and removed once scopes are in use.
-        """
-        scope = Scope.objects.get(name=settings.DEBUSINE_DEFAULT_SCOPE)
-        kwargs.setdefault("default_file_store", FileStore.default())
-        return Workspace.objects.create(name=name, scope=scope, **kwargs)
+    def get_queryset(self) -> WorkspaceQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkspaceQuerySet(self.model, using=self._db)
 
 
 DEFAULT_WORKSPACE_NAME = "System"
@@ -49,15 +121,27 @@ DEFAULT_WORKSPACE_NAME = "System"
 
 def default_workspace() -> "Workspace":
     """Return the default Workspace."""
-    return Workspace.objects.get(name=DEFAULT_WORKSPACE_NAME)
+    return Workspace.objects.get(
+        scope__name=settings.DEBUSINE_DEFAULT_SCOPE, name=DEFAULT_WORKSPACE_NAME
+    )
+
+
+class WorkspaceRoles(permissions.Roles):
+    """Available roles for a Workspace."""
+
+    OWNER = "owner", "Owner"
 
 
 class Workspace(models.Model):
     """Workspace model."""
 
-    objects = WorkspaceManager()
+    Roles: TypeAlias = WorkspaceRoles
 
-    name = models.CharField(max_length=255)
+    objects = WorkspaceManager.from_queryset(WorkspaceQuerySet)()
+
+    name = models.CharField(
+        max_length=255, validators=[validate_workspace_name]
+    )
     default_file_store = models.ForeignKey(
         FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
     )
@@ -90,16 +174,145 @@ class Workspace(models.Model):
             ),
         ]
 
+    @copy_signature_from(models.Model.save)
+    def save(self, **kwargs: Any) -> None:
+        """Wrap save with permission checks."""
+        from debusine.db.context import context
+
+        if self._state.adding:
+            # Create
+            if not self.scope.can_create_workspace(context.user):
+                raise PermissionDenied(
+                    f"{context.user} cannot create workspaces in {self.scope}"
+                )
+        else:
+            # Update
+            ...  # TODO: check for update permissions
+
+        return super().save(**kwargs)
+
+    def set_current(self) -> None:
+        """
+        Set this as the current workspace.
+
+        This needs to be called after ``context.set_scope`` and
+        ``context.set_user``.
+        """
+        if (old_workspace := context.workspace) is not None:
+            raise ContextConsistencyError(
+                f"Workspace was already set to {old_workspace}"
+            )
+
+        if (scope := context.scope) is None:
+            raise ContextConsistencyError("Cannot set workspace before scope")
+
+        if self.scope != scope:
+            raise ContextConsistencyError(
+                f"workspace scope {self.scope.name!r}"
+                f" does not match current scope {scope.name!r}"
+            )
+
+        if (user := context.user) is None:
+            if context.worker_token:
+                user = AnonymousUser()
+            else:
+                raise ContextConsistencyError(
+                    "Cannot set workspace before user"
+                )
+
+        workspace_roles: frozenset[Workspace.Roles]
+        if not user.is_authenticated and context.worker_token:
+            workspace_roles = frozenset()
+        else:
+            workspace_roles = frozenset(self.get_roles(user))
+
+        # Check workspace visibility. This is the same as the can_display
+        # predicate, and if changed they need to be kept in sync
+        if (
+            self.public
+            or context.worker_token
+            or Scope.Roles.OWNER in context.scope_roles
+            or Workspace.Roles.OWNER in workspace_roles
+        ):
+            context._workspace.set(self)
+            context._workspace_roles.set(workspace_roles)
+        else:
+            raise ContextConsistencyError(
+                f"User {user} cannot access workspace {self}"
+            )
+
+    @permission_check
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the workspace can be displayed."""
+        assert user is not None  # enforced by decorator
+        # Shortcuts to avoid hitting the database for common cases
+        if self.public:
+            return True
+        # Workers can currently access all workspaces
+        # TODO: see #523
+        if context.worker_token:
+            return True
+        if user == context.user:
+            if self == context.workspace:
+                # Already checked in set_current
+                return True
+            elif (
+                self.scope == context.scope
+                and Scope.Roles.OWNER in context.scope_roles
+            ):
+                # We can delegate to roles for current scope
+                return True
+        return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
+
+    def assign_role(
+        self, role: "WorkspaceRole.Roles", group: "Group"
+    ) -> "WorkspaceRole":
+        """Assign a role to a group."""
+        if group.scope != self.scope:
+            raise ValueError(f"group {group} is not in scope {self.scope}")
+        workspace_role, _ = WorkspaceRole.objects.get_or_create(
+            resource=self, group=group, role=role
+        )
+        return workspace_role
+
+    # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
+    def get_roles(
+        self, user: Union["User", "AnonymousUser"]
+    ) -> QuerySet["WorkspaceRole", "WorkspaceRoles"]:
+        """Get the roles of the user on this workspace."""
+        if not user.is_authenticated:
+            result = WorkspaceRole.objects.none().values_list("role", flat=True)
+        else:
+            result = (
+                self.roles.filter(group__users=user)
+                .values_list("role", flat=True)
+                .distinct()
+            )
+        return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
+
+    def file_stores(self, fileobj: File) -> QuerySet[FileStore]:
+        """
+        Find the file stores in this workspace that have fileobj, if any.
+
+        The returned query set is ordered so that the workspace's default
+        file store comes first if it has the file, followed by any of the
+        workspace's other file stores that have it.
+        """
+        return FileStore.objects.filter(
+            Q(default_workspaces=self) | Q(other_workspaces=self),
+            files=fileobj,
+        ).order_by(Case(When(default_workspaces=self, then=0), default=1).asc())
+
     def is_file_in_workspace(self, fileobj: File) -> bool:
-        """Return True if fileobj is in any store available for Workspace."""
+        """
+        Return True if fileobj is part of this workspace.
+
+        To be considered part of a workspace, a file must be in one of its
+        stores, and must also be in an artifact which is in the workspace.
+        """
         from debusine.db.models import FileInArtifact
 
-        file_stores = [self.default_file_store, *self.other_file_stores.all()]
-
-        if not any(
-            file_store.fileinstore_set.filter(file=fileobj).exists()
-            for file_store in file_stores
-        ):
+        if not self.file_stores(fileobj).exists():
             return False
 
         if not FileInArtifact.objects.filter(
@@ -130,7 +343,8 @@ class Workspace(models.Model):
     def get_collection(
         self,
         *,
-        user: Optional["User"],
+        # TODO: allow user to be None to mean take it from context?
+        user: Union["User", "AnonymousUser"],
         category: str,
         name: str,
         visited: set[int] | None = None,
@@ -151,7 +365,7 @@ class Workspace(models.Model):
         from debusine.db.models import Collection
 
         # Ensure that the user can access this workspace
-        if not self.public and user is None:
+        if not self.can_display(user):
             raise Collection.DoesNotExist
 
         # Lookup in this workspace
@@ -184,9 +398,24 @@ class Workspace(models.Model):
 
         raise Collection.DoesNotExist
 
+    def get_singleton_collection(
+        self, *, user: Union["User", "AnonymousUser"], category: str
+    ) -> "Collection":
+        """
+        Lookup a singleton collection by category.
+
+        If the collection is not found in this workspace, it follows the
+        workspace inheritance chain using a depth-first search.
+
+        :param user: user to use for permission checking
+        :param category: collection category
+        :raises Collection.DoesNotExist: if the collection was not found
+        """
+        return self.get_collection(user=user, category=category, name="_")
+
     def __str__(self) -> str:
         """Return basic information of Workspace."""
-        return f"Id: {self.id} Name: {self.name}"
+        return f"{self.scope.name}/{self.name}"
 
 
 class WorkspaceChain(models.Model):
@@ -223,3 +452,35 @@ class WorkspaceChain(models.Model):
     def __str__(self) -> str:
         """Return basic information of Workspace."""
         return f"{self.order}:{self.child.name}→{self.parent.name}"
+
+
+class WorkspaceRole(models.Model):
+    """Role assignments for workspaces."""
+
+    Roles: TypeAlias = WorkspaceRoles
+
+    resource = models.ForeignKey(
+        Workspace,
+        on_delete=models.PROTECT,
+        related_name="roles",
+    )
+
+    group = models.ForeignKey(
+        "Group",
+        on_delete=models.PROTECT,
+        related_name="workspace_roles",
+    )
+
+    role = models.CharField(max_length=16, choices=Roles.choices)
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["resource", "group", "role"],
+                name="%(app_label)s_%(class)s_unique_resource_group_role",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        """Return a description of the role assignment."""
+        return f"{self.group}─{self.role}⟶{self.resource}"

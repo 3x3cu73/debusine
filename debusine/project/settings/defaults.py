@@ -101,8 +101,8 @@ if TYPE_CHECKING:
 else:
     PrivateKey = object
 
-if django.VERSION < (3, 2):
-    raise ImproperlyConfigured("Debusine needs Django >= 3.2")
+if django.VERSION < (4, 2):
+    raise ImproperlyConfigured("Debusine needs Django >= 4.2")
 
 # Django's debug mode, never enable this in production
 DEBUG = False
@@ -123,10 +123,6 @@ LANGUAGE_CODE = 'en-us'
 # If you set this to False, Django will make some optimizations so as not
 # to load the internationalization machinery.
 USE_I18N = True
-
-# If you set this to False, Django will not format dates, numbers and
-# calendars according to the current locale.
-USE_L10N = True
 
 # If you set this to False, Django will not use timezone-aware datetimes.
 USE_TZ = True
@@ -170,6 +166,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'debusine.web.context_processors.server_info',
+                'debusine.web.context_processors.application_context',
             ]
         },
     }
@@ -180,12 +177,14 @@ MIDDLEWARE: list[str] = [
     'debusine.server.middlewares.context.ContextMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'debusine.server.middlewares.scopes.ScopeMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
     'debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware',  # noqa: E501
+    'debusine.server.middlewares.scopes.AuthorizationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
     # 'django.middleware.clickjacking.XFrameOptionsMiddleware',

@@ -8,9 +8,12 @@
 # contained in the LICENSE file.
 
 """Compute task status (workers, queue, etc.)."""
+from typing import Any
+
 from django.views.generic import TemplateView
 
-from debusine.db.models import WorkRequest
+from debusine.server.status import TaskQueueSummary, WorkerStatus
+from debusine.tasks.models import WorkerType
 
 
 class TaskStatusView(TemplateView):
@@ -18,10 +21,36 @@ class TaskStatusView(TemplateView):
 
     template_name = "web/task_status.html"
 
-    def get_context_data(self, *args, **kwargs):
-        """Return context_data with task_queue."""
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Return context_data with arch_status."""
         context = super().get_context_data(**kwargs)
 
-        context["task_queue"] = WorkRequest.objects.get_architecture_status()
+        status = WorkerStatus.get_status()
+
+        # Re-oragnize status by worker type for table
+        worker_status: dict[WorkerType, dict[str, Any]] = {}
+        for worker_type, worker_summary in status.workers.items():
+            worker_status[worker_type] = {
+                "worker_tasks": status.worker_tasks[worker_type],
+                "workers": worker_summary,
+            }
+        context["worker_status"] = worker_status
+
+        # Re-organize status by architecture for table
+        arch_status: dict[str, dict[str, Any]] = {}
+        for arch, worker_summary in status.external_workers_arch.items():
+            arch_status[arch] = {
+                "worker_tasks_arch": status.worker_tasks_arch[arch],
+                "external_workers_arch": worker_summary,
+            }
+        if status.worker_tasks_arch:
+            # Sorts last
+            arch_status["_none_"] = {
+                "worker_tasks_arch": status.worker_tasks_arch.get(
+                    None, TaskQueueSummary()
+                ),
+                "external_workers_arch": status.workers[WorkerType.EXTERNAL],
+            }
+        context["arch_status"] = arch_status
 
         return context

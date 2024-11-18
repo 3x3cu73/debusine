@@ -16,7 +16,13 @@ from unittest import mock
 from django.conf import settings
 from django.test import TestCase
 
-from debusine.db.models import File, FileInStore, FileStore, Workspace
+from debusine.db.models import (
+    Collection,
+    File,
+    FileInStore,
+    FileStore,
+    Workspace,
+)
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test import TestHelpersMixin
@@ -34,6 +40,7 @@ class LocalFileBackendTests(TestHelpersMixin, TestCase):
 
     def test_init_set_base_directory_default(self) -> None:
         """Test LocalFileBackend use setting's directory for Default store."""
+        Collection.objects.filter(name="_").delete()
         Workspace.objects.all().delete()
         self.default_file_store.delete()
 

@@ -15,12 +15,11 @@ from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
 from debusine.client.models import (
-    CollectionItemType,
+    LookupResultType,
     LookupSingleResponse,
     RemoteArtifact,
 )
-from debusine.tasks import TaskConfigError
-from debusine.tasks.blhc import Blhc
+from debusine.tasks import Blhc, TaskConfigError
 from debusine.tasks.models import BlhcDynamicData
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -211,7 +210,7 @@ class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
 
         debusine_mock = self.mock_debusine()
         debusine_mock.lookup_single.return_value = LookupSingleResponse(
-            result_type=CollectionItemType.ARTIFACT, artifact=1
+            result_type=LookupResultType.ARTIFACT, artifact=1
         )
         debusine_mock.download_artifact.return_value = True
         debusine_mock.upload_artifact.return_value = RemoteArtifact(

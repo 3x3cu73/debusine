@@ -22,11 +22,16 @@ import time
 import traceback
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
 import psutil
+
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import ArtifactCategory
@@ -37,6 +42,7 @@ from debusine.tasks import (
     BaseTask,
     BaseTaskWithExecutor,
     RunCommandTask,
+    Sbuild,
     TaskConfigError,
 )
 from debusine.tasks.executors import (
@@ -53,7 +59,6 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
-from debusine.tasks.sbuild import Sbuild
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -152,21 +157,21 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.task = TestBaseTask({})
         self.task2 = TestBaseTask2({"foo": "bar"})
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_task_initialize_member_variables(self):
+    def test_task_initialize_member_variables(self) -> None:
         """Member variables expected used in other methods are initialized."""
         self.assertIsNone(self.task.workspace_name)
         self.assertEqual(self.task._source_artifacts_ids, [])
 
-    def test_name_is_set(self):
+    def test_name_is_set(self) -> None:
         """task.name is built from class name."""
         self.assertEqual(self.task.name, "testbasetask")
 
-    def test_logger_is_configured(self):
+    def test_logger_is_configured(self) -> None:
         """task.logger is available."""
         self.assertIsNotNone(self.task.logger)
 
@@ -187,7 +192,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.assertEqual(
@@ -200,7 +205,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.assertEqual(
@@ -214,7 +219,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.assertEqual(
@@ -228,7 +233,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.assertEqual(
@@ -242,20 +247,20 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             def _execute(self) -> bool:
                 raise NotImplementedError()
 
-            def _upload_work_request_debug_logs(self):
+            def _upload_work_request_debug_logs(self) -> None:
                 raise NotImplementedError()
 
         self.assertEqual(
             TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
         )
 
-    def test_configure_sets_data_attribute(self):
+    def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
         task_data = {
             "foo": "bar",
         }
 
-        data = TestBaseTask2Data(**task_data)
+        data = TestBaseTask2Data.parse_obj(task_data)
 
         self.assertEqual(
             data,
@@ -264,7 +269,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             ),
         )
 
-    def test_configure_task_data_notification_drop(self):
+    def test_configure_task_data_notification_drop(self) -> None:
         """Raise TaskConfigError: "notifications" is not valid anymore."""
         task_data = TestBaseTask2Data(foo="bar")
         task_data_notification = {
@@ -274,13 +279,13 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(TaskConfigError, "notifications"):
             TestBaseTask2({**task_data.dict(), **task_data_notification})
 
-    def test_configure_fails_with_bad_schema(self):
+    def test_configure_fails_with_bad_schema(self) -> None:
         """configure() raises TaskConfigError if schema is not respected."""
         task_data = {"nonexistent": "bar"}
         with self.assertRaises(TaskConfigError):
             TestBaseTask2(task_data)
 
-    def test_configure_works_with_good_schema(self):
+    def test_configure_works_with_good_schema(self) -> None:
         """configure() doesn't raise TaskConfigError."""
         task_data = TestBaseTask2Data(foo="bar", bar=3.14)
 
@@ -289,17 +294,17 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(task2.data.foo, "bar")
         self.assertEqual(task2.data.bar, 3.14)
 
-    def test_analyze_worker_without_task_version(self):
+    def test_analyze_worker_without_task_version(self) -> None:
         """analyze_worker() reports an unknown task version."""
         metadata = self.task.analyze_worker()
         self.assertIsNone(metadata["testbasetask:version"])
 
-    def test_analyze_worker_with_task_version(self):
+    def test_analyze_worker_with_task_version(self) -> None:
         """analyze_worker() reports a task version."""
         metadata = self.task2.analyze_worker()
         self.assertEqual(metadata["testbasetask2:version"], 1)
 
-    def test_analyze_worker_all_tasks(self):
+    def test_analyze_worker_all_tasks(self) -> None:
         """analyze_worker_all_tasks() reports results for each task."""
         patcher = mock.patch.object(
             BaseTask,
@@ -340,20 +345,22 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task2.host_architecture(), "amd64")
 
-    def test_class_for_name_invalid_type(self):
+    def test_class_for_name_invalid_type(self) -> None:
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
             ValueError, "'not-existing-type' is not a registered task type"
         ):
-            BaseTask.class_from_name("not-existing-type", 'non-existing-class')
+            BaseTask.class_from_name(
+                cast(TaskTypes, "not-existing-type"), "non-existing-class"
+            )
 
-    def test_class_for_name_sbuild(self):
+    def test_class_for_name_sbuild(self) -> None:
         """class_from_name returns Sbuild (case-insensitive)."""
         self.assertEqual(
             BaseTask.class_from_name(TaskTypes.WORKER, 'sBuIlD'), Sbuild
         )
 
-    def test_class_for_name_no_class(self):
+    def test_class_for_name_no_class(self) -> None:
         """class_from_name raises a ValueError exception."""
         with self.assertRaisesRegex(
             ValueError,
@@ -400,7 +407,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 def _execute(self) -> bool:
                     raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
+                def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
             class SomeSubclassName(
@@ -428,7 +435,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 def _execute(self) -> bool:
                     raise NotImplementedError()
 
-                def _upload_work_request_debug_logs(self):
+                def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
     def test_init_subclass_no_register_abstract_class(self):
@@ -436,7 +443,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         class Abstract(BaseTask[BaseTaskData, BaseDynamicTaskData], abc.ABC):
             @abc.abstractmethod
-            def _do_something(self):
+            def _do_something(self) -> None:
                 raise NotImplementedError()
 
         for task_type, registry in BaseTask._sub_tasks.items():
@@ -447,7 +454,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 self.assertNotIn("basetaskwithexecutor", registry)
                 self.assertNotIn("runcommandtask", registry)
 
-    def test_execute_logging_exceptions_execute(self):
+    def test_execute_logging_exceptions_execute(self) -> None:
         """BaseTask.execute_logging_exceptions() executes self.execute."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
@@ -462,7 +469,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(mocker.call_count, len(return_values))
 
-    def test_execute_logging_exceptions_handle_exception(self):
+    def test_execute_logging_exceptions_handle_exception(self) -> None:
         """BaseTask.execute_logging_exceptions() logs the exception."""
         patcher = mock.patch.object(self.task, "execute", autospec=True)
         mocker = patcher.start()
@@ -476,7 +483,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         ):
             self.task.execute_logging_exceptions()
 
-    def test_append_to_log_file(self):
+    def test_append_to_log_file(self) -> None:
         """BaseTask.append_to_lot_file() appends data to a log file."""
         contents = ["a 1", "b 2"]
         contents_str = "\n".join(contents) + "\n"
@@ -486,6 +493,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         # Add data into the file
         self.task.append_to_log_file(filename, contents)
 
+        assert self.task._debug_log_files_directory
         file = Path(self.task._debug_log_files_directory.name) / filename
 
         self.assertEqual(file.read_text(), contents_str)
@@ -494,7 +502,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.task.append_to_log_file(filename, contents)
         self.assertEqual(file.read_text(), contents_str * 2)
 
-    def test_open_debug_log_file_default_is_append_mode(self):
+    def test_open_debug_log_file_default_is_append_mode(self) -> None:
         """
         BaseTask.open_debug_log_file() return a file in a temporary directory.
 
@@ -508,6 +516,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
             file.write(line1)
 
         # Verify BaseTask._debug_log_files_directory contains the file
+        assert self.task._debug_log_files_directory
         directory = Path(self.task._debug_log_files_directory.name)
 
         self.assertTrue(directory.exists())
@@ -525,17 +534,18 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
 
         self.task._debug_log_files_directory.cleanup()
 
-    def test_open_debug_log_file_mode_is_used(self):
+    def test_open_debug_log_file_mode_is_used(self) -> None:
         """BaseTask.open_debug_log_file() use the specified mode."""
         filename = "test.log"
 
-        with self.task.open_debug_log_file(filename) as file:
-            file.write("something")
+        with self.task.open_debug_log_file(filename) as f:
+            f.write("something")
 
         line = "new line"
-        with self.task.open_debug_log_file(filename, mode="w") as file:
-            file.write(line)
+        with self.task.open_debug_log_file(filename, mode="w") as f:
+            f.write(line)
 
+        assert self.task._debug_log_files_directory
         file = Path(self.task._debug_log_files_directory.name) / filename
         self.assertEqual(file.read_text(), line)
 
@@ -546,7 +556,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def patch_task__upload_work_request_debug_logs(self):
+    def patch_task__upload_work_request_debug_logs(self) -> MagicMock:
         """Return mocked object of self.task.upload_work_request_debug_logs."""
         patcher = mock.patch.object(
             self.task, "_upload_work_request_debug_logs", autospec=True
@@ -555,7 +565,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def task_execute_and_assert(self, expected_value: bool):
+    def task_execute_and_assert(self, expected_value: bool) -> None:
         """
         Call task.execute() and assert return value is expected_value.
 
@@ -572,61 +582,63 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
         _execute_mocked.assert_called_with()
         upload_work_request_debug_logs.assert_called_with()
 
-    def test_execute_return_true(self):
+    def test_execute_return_true(self) -> None:
         """BaseTask.execute() returns True and calls method upload logs."""
         self.task_execute_and_assert(True)
 
-    def test_execute_return_false(self):
+    def test_execute_return_false(self) -> None:
         """BaseTask.execute() returns False and calls method upload logs."""
         self.task_execute_and_assert(False)
 
-    def test_abortion_flag(self):
+    def test_abortion_flag(self) -> None:
         """BaseTask.abort() sets the aborted flag."""
         self.assertFalse(self.task.aborted)
         self.task.abort()
         self.assertTrue(self.task.aborted)
 
-    def test_is_valid_task_name(self):
+    def test_is_valid_task_name(self) -> None:
         """BaseTask.is_valid_task_name() with a valid name."""
         self.assertTrue(
             self.task.is_valid_task_name(TaskTypes.WORKER, "sbuild")
         )
 
-    def test_is_valid_task_name_lowercases(self):
+    def test_is_valid_task_name_lowercases(self) -> None:
         """BaseTask.is_valid_task_name() with a valid name with upper case."""
         self.assertTrue(
             self.task.is_valid_task_name(TaskTypes.WORKER, "Sbuild")
         )
 
-    def test_is_valid_task_name_invalid_type(self):
+    def test_is_valid_task_name_invalid_type(self) -> None:
         """BaseTask.is_valid_task_name() with an invalid type."""
         self.assertFalse(
-            self.task.is_valid_task_name("does-not-exist", "sbuild")
+            self.task.is_valid_task_name(
+                cast(TaskTypes, "does-not-exist"), "sbuild"
+            )
         )
 
-    def test_is_valid_task_name_invalid(self):
+    def test_is_valid_task_name_invalid(self) -> None:
         """BaseTask.is_valid_task_name() with an invalid name."""
         self.assertFalse(
             self.task.is_valid_task_name(TaskTypes.WORKER, "not_a_real_task")
         )
 
-    def test_task_names_worker(self):
+    def test_task_names_worker(self) -> None:
         """BaseTask.task_names() returns all available worker tasks."""
         task_names = self.task.task_names(TaskTypes.WORKER)
         self.assertTrue(len(task_names) > 0)
         self.assertIn("noop", task_names)
 
-    def test_worker_task_names(self):
+    def test_worker_task_names(self) -> None:
         """BaseTask.worker_task_names() returns all available worker tasks."""
         task_names = self.task.worker_task_names()
         self.assertTrue(len(task_names) > 0)
         self.assertIn("noop", task_names)
 
-    def test_is_worker_task(self):
+    def test_is_worker_task(self) -> None:
         """BaseTask.is_worker_task() knows that noop is a WORKER task."""
         self.assertTrue(self.task.is_worker_task("noop"))
 
-    def test_is_worker_task_false(self):
+    def test_is_worker_task_false(self) -> None:
         """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
@@ -666,38 +678,38 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         self.task2 = TestBaseExternalTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete temporary directory, if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_can_run_on_no_version(self):
+    def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         self.assertTrue(self.task.can_run_on(metadata))
 
-    def test_can_run_on_with_different_versions(self):
+    def test_can_run_on_with_different_versions(self) -> None:
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["testbaseexternaltask:version"] = 1
         self.assertFalse(self.task.can_run_on(metadata))
 
-    def test_can_run_on_type_mismatch(self):
+    def test_can_run_on_type_mismatch(self) -> None:
         """Ensure can_run_on returns False if the task/worker types mismatch."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:worker_type"] = WorkerType.CELERY
         self.assertFalse(self.task.can_run_on(metadata))
 
-    def test_can_run_on_architecture_not_available(self):
+    def test_can_run_on_architecture_not_available(self) -> None:
         """Task wants amd64, no amd64 in system:architectures."""
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         metadata["system:architectures"] = ["arm64"]
         self.task2.data.host_architecture = "amd64"
         self.assertFalse(self.task2.can_run_on(metadata))
 
-    def test_temporary_directory(self):
+    def test_temporary_directory(self) -> None:
         """
         _temporary_directory() return a directory.
 
@@ -713,7 +725,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         # Ensure the temporary directory is deleted after the context is exited
         self.assertFalse(temp_dir.exists())
 
-    def test_fetch_artifact(self):
+    def test_fetch_artifact(self) -> None:
         """
         fetch_artifact() looks up and downloads a single artifact.
 
@@ -732,9 +744,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             category=ArtifactCategory.TEST,
             created_at=datetime.datetime.now(),
             data={},
-            download_tar_gz_url="https://example.com",
+            download_tar_gz_url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://example.com"
+            ),
             files_to_upload=[],
         )
+        assert isinstance(self.task.debusine, MagicMock)
         self.task.debusine.download_artifact.return_value = artifact_response
 
         self.assertEqual(
@@ -747,18 +762,18 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(self.task._source_artifacts_ids, [artifact_id])
 
-    def test_fetch_artifact_without_configure_server_access(self):
+    def test_fetch_artifact_without_configure_server_access(self) -> None:
         """fetch_artifact() asserts that self.debusine is set."""
         with self.assertRaisesRegex(AssertionError, r"^self\.debusine not set"):
             self.task.fetch_artifact(1, self.create_temporary_directory())
 
-    def test_fetch_input_default_returns_true(self):
+    def test_fetch_input_default_returns_true(self) -> None:
         """Default implementation returns True."""
         self.assertTrue(
             self.task.fetch_input(self.create_temporary_directory())
         )
 
-    def test_check_directory_for_consistency(self):
+    def test_check_directory_for_consistency(self) -> None:
         """Default implementation returns an empty list."""
         self.assertEqual(
             self.task.check_directory_for_consistency_errors(
@@ -767,13 +782,13 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             [],
         )
 
-    def test_upload_artifacts_default_returns(self):
+    def test_upload_artifacts_default_returns(self) -> None:
         """Default implementation returns without raising an exception."""
         self.task.upload_artifacts(
             self.create_temporary_directory(), execution_success=True
         )
 
-    def test_execute_configure_for_execution_logs(self):
+    def test_execute_configure_for_execution_logs(self) -> None:
         """_execute(): if configure_for_execution() raises an exc: log it."""
         msg = "There is some exception"
 
@@ -790,6 +805,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -800,7 +816,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_cmdline_logs(self):
+    def test_execute_cmdline_logs(self) -> None:
         """_execute(): if run() raises an exc: log it."""
         msg = "There is some exception"
 
@@ -815,6 +831,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name) / "execution.log"
         ).read_text()
@@ -824,7 +841,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_check_directory_for_consistency_errors_logs(self):
+    def test_execute_check_directory_for_consistency_errors_logs(self) -> None:
         """_execute(): if check_directory_for_consistency_errors() fails."""
         msg = "There is some exception"
 
@@ -845,6 +862,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name)
             / "post_execution.log"
@@ -855,7 +873,9 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_check_directory_for_consistency_errors_non_empty(self):
+    def test_execute_check_directory_for_consistency_errors_non_empty(
+        self,
+    ) -> None:
         """_execute(): if the output directory has consistency errors."""
         msg = "Consistency error"
 
@@ -874,13 +894,14 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name) / "consistency.log"
         ).read_text()
 
         self.assertRegex(log, r"^Consistency error$")
 
-    def test_execute_upload_artifacts_logs(self):
+    def test_execute_upload_artifacts_logs(self) -> None:
         """_execute(): if upload_artifacts() raises an exception: log it."""
         msg = "There is some exception"
 
@@ -898,6 +919,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name)
             / "post_execution.log"
@@ -908,7 +930,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_cleanup_logs(self):
+    def test_execute_cleanup_logs(self) -> None:
         """_execute(): if cleanup() raises an exception: log it."""
         msg = "There is some exception"
 
@@ -927,6 +949,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         ):
             self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name)
             / "post_execution.log"
@@ -968,7 +991,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts_ids: list[int] | None = None
-    ):
+    ) -> None:
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         self.task.debusine = mock.create_autospec(spec=Debusine)
 
@@ -984,7 +1007,7 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
         else:
             self.task._source_artifacts_ids = source_artifacts_ids
 
-    def test_upload_work_request_debug_logs_with_relation(self):
+    def test_upload_work_request_debug_logs_with_relation(self) -> None:
         """
         Artifact is created and uploaded. Relation is created.
 
@@ -995,10 +1018,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
 
         self.setup_upload_work_request_debug_logs([source_artifact_id])
 
+        assert isinstance(self.task.debusine, MagicMock)
         self.task.debusine.upload_artifact.return_value = MagicMock(
             id=remote_artifact_id
         )
 
+        assert self.task._debug_log_files_directory
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
             files=Path(self.task._debug_log_files_directory.name).glob("*")
         )
@@ -1014,10 +1039,12 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             remote_artifact_id, source_artifact_id, "relates-to"
         )
 
-    def test_upload_work_request_debug_logs(self):
+    def test_upload_work_request_debug_logs(self) -> None:
         """Artifact is created and uploaded."""
         self.setup_upload_work_request_debug_logs()
+        assert isinstance(self.task.debusine, MagicMock)
 
+        assert self.task._debug_log_files_directory
         work_request_debug_logs_artifact = WorkRequestDebugLogs.create(
             files=Path(self.task._debug_log_files_directory.name).glob("*")
         )
@@ -1030,19 +1057,20 @@ class BaseExternalTaskTests(TestHelpersMixin, TestCase):
             work_request=self.task.work_request_id,
         )
 
-    def test_upload_work_request_no_log_files(self):
+    def test_upload_work_request_no_log_files(self) -> None:
         """No log files: no artifact created."""
         self.task.debusine = mock.create_autospec(spec=Debusine)
 
         self.task._upload_work_request_debug_logs()
 
+        assert isinstance(self.task.debusine, MagicMock)
         self.task.debusine.upload_artifact.assert_not_called()
 
 
 class TestsTaskConfigError(TestCase):
     """Tests for TaskConfigError."""
 
-    def test_without_original_exception(self):
+    def test_without_original_exception(self) -> None:
         """Test TaskConfigError (init and str) without original exception."""
         msg = "This is an error message"
 
@@ -1051,7 +1079,7 @@ class TestsTaskConfigError(TestCase):
         self.assertEqual(str(error), msg)
         self.assertIsNone(error.original_exception)
 
-    def test_str_with_original_exception(self):
+    def test_str_with_original_exception(self) -> None:
         """Test TaskConfigError (init and str) with original exception."""
         msg = "This is an error message"
         original_exc = Exception("something")
@@ -1070,6 +1098,8 @@ class RunCommandTaskForTesting(
     """Used in TaskTests."""
 
     __test__ = False
+    _popen: subprocess.Popen[Any] | None = None
+    _pids_directory: Path | None = None
 
     def __init__(
         self,
@@ -1114,7 +1144,7 @@ class RunCommandTaskForTesting(
         self.aborted_call_count = 0
 
     @property
-    def aborted(self):
+    def aborted(self) -> bool:
         """
         Return False (not aborted) or True.
 
@@ -1126,11 +1156,12 @@ class RunCommandTaskForTesting(
         self.aborted_call_count += 1
 
         if self.aborted_call_count == 2 and self._send_signal_to_cmd:
+            assert self._popen
             os.kill(self._popen.pid, self._send_signal_to_cmd)
 
         return self.aborted_call_count > self._abort_after_aborted_calls
 
-    def _do_wait_for_sigusr1(self):
+    def _do_wait_for_sigusr1(self) -> None:
         """
         Will wait up to 5 seconds to receive SIGUSR1.
 
@@ -1151,7 +1182,7 @@ class RunCommandTaskForTesting(
 
         self._children_initialized = True
 
-    def wait_cmd_zombie_process(self):
+    def wait_cmd_zombie_process(self) -> None:
         """
         Wait and get the returncode for cmd.
 
@@ -1160,9 +1191,12 @@ class RunCommandTaskForTesting(
         left zombie. Here it collects the returncode, so it is
         not zombie and avoids a Popen.__del__ ResourceWarning
         """
+        assert self._popen
         self._popen.wait(timeout=5)
 
-    def _wait_popen(self, popen, timeout):  # noqa: U100
+    def _wait_popen(
+        self, popen: subprocess.Popen[Any], timeout: float  # noqa: U100
+    ) -> int:
         # Calls TaskMixins._wait_popen() with a short timeout
 
         # Depending on self._wait_popen_sigkill will send a SIGKILL
@@ -1174,24 +1208,20 @@ class RunCommandTaskForTesting(
             self._do_wait_for_sigusr1()
 
         try:
-            result = super()._wait_popen(popen, next(self._wait_popen_timeouts))
+            return super()._wait_popen(popen, next(self._wait_popen_timeouts))
         except subprocess.TimeoutExpired as exc:
-            result = exc
+            raise exc
+        finally:
+            if self._wait_popen_sigkill:
+                assert self._pids_directory
+                pid = int(next(self._pids_directory.glob("*.pid")).stem)
 
-        if self._wait_popen_sigkill:
-            pid = int(next(self._pids_directory.glob("*.pid")).stem)
+                process_group = os.getpgid(pid)
 
-            process_group = os.getpgid(pid)
+                os.killpg(process_group, signal.SIGKILL)
 
-            os.killpg(process_group, signal.SIGKILL)
-
-            # If _wait_popen is called again: no killing again
-            self._wait_popen_sigkill = False
-
-        if isinstance(result, Exception):
-            raise result
-        else:
-            return result
+                # If _wait_popen is called again: no killing again
+                self._wait_popen_sigkill = False
 
     def _cmdline(self) -> list[str]:
         """Unused abstract method from RunCommandTask."""
@@ -1213,30 +1243,30 @@ class RunCommandTaskTests(
         self.temp_directory = self.create_temporary_directory()
         self.task = RunCommandTaskForTesting()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete temporary directory, if it exists."""
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_cmdline_as_root(self):
+    def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root return False."""
         self.assertFalse(self.task._cmdline_as_root())
 
-    def test_cmd_env_default(self):
+    def test_cmd_env_default(self) -> None:
         """_cmd_env defaults to None."""
         self.assertIsNone(self.task._cmd_env())
 
-    def test_task_succeeded(self):
+    def test_task_succeeded(self) -> None:
         """task_succeeded() in the Mixin return True by default."""
         directory = self.create_temporary_directory()
         self.assertTrue(self.task.task_succeeded(0, directory))
 
-    def test_cmdline_raise_not_implemented(self):
+    def test_cmdline_raise_not_implemented(self) -> None:
         """Mixin raise NotImplementedError."""
         with self.assertRaises(NotImplementedError):
             self.task._cmdline()
 
-    def test_run_cmd_run_as_root_raise_value_error(self):
+    def test_run_cmd_run_as_root_raise_value_error(self) -> None:
         """run_cmd() raise ValueError: run_as_root requires executor."""
         with (
             self.create_temporary_file().open("wb") as cmd_log,
@@ -1255,7 +1285,7 @@ class RunCommandTaskTests(
                 out_file=out_file,
             )
 
-    def test_execute_cmdline_logs(self):
+    def test_execute_cmdline_logs(self) -> None:
         """_execute(): if _cmdline() raise an exc: log it."""
         msg = "There is some exception"
 
@@ -1267,6 +1297,7 @@ class RunCommandTaskTests(
 
         self.assertFalse(self.task._execute())
 
+        assert self.task._debug_log_files_directory
         log = (
             Path(self.task._debug_log_files_directory.name) / "execution.log"
         ).read_text()
@@ -1326,7 +1357,7 @@ class RunCommandTaskTests(
         )
 
     @staticmethod
-    def pid_exist_not_zombie(pid):
+    def pid_exist_not_zombie(pid) -> bool:
         """Return True if the pid exist and is not a zombie process."""
         try:
             status = psutil.Process(pid).status()
@@ -1338,7 +1369,7 @@ class RunCommandTaskTests(
 
     def assert_processes_are_terminated(
         self, expected_number_files_to_check: int
-    ):
+    ) -> None:
         """
         Assert that the PIDs in self.temp_directory don't exist or a zombie.
 
@@ -1394,7 +1425,7 @@ class RunCommandTaskTests(
             elapsed, time_out, "Timeout waiting for processes to disappear"
         )
 
-    def test_execute_cmd_cancelled_killed_with_sigterm(self):
+    def test_execute_cmd_cancelled_killed_with_sigterm(self) -> None:
         """Execute script, kills with SIGTERM. No processes running after."""
         self.task = RunCommandTaskForTesting(abort_after_aborted_calls=2)
 
@@ -1407,7 +1438,7 @@ class RunCommandTaskTests(
 
         self.assertIsNone(result)
 
-    def test_execute_cmd_cancelled_killed_with_sigkill(self):
+    def test_execute_cmd_cancelled_killed_with_sigkill(self) -> None:
         """Execute script, two children, killed by SIGKILL (not by SIGTERM)."""
         self.task = RunCommandTaskForTesting(abort_after_aborted_calls=1)
 
@@ -1419,7 +1450,7 @@ class RunCommandTaskTests(
 
         self.task.wait_cmd_zombie_process()
 
-    def test_execute_cmd_finished_before_killpg_sigterm(self):
+    def test_execute_cmd_finished_before_killpg_sigterm(self) -> None:
         """Execute script. SIGTERM is called but processes were already dead."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=1,
@@ -1433,7 +1464,7 @@ class RunCommandTaskTests(
 
         self.assertIsNone(result)
 
-    def test_execute_cmd_finished_before_killpg_sigkill(self):
+    def test_execute_cmd_finished_before_killpg_sigkill(self) -> None:
         """Execute script. SIGKILL is called but processes were already dead."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=2,
@@ -1448,6 +1479,7 @@ class RunCommandTaskTests(
 
         self.assertIsNone(result)
 
+        assert self.task._debug_log_files_directory
         output_text = (
             Path(self.task._debug_log_files_directory.name)
             / self.task.CMD_LOG_FILENAME
@@ -1466,7 +1498,7 @@ class RunCommandTaskTests(
         )
         self.assertTrue(output_text.startswith("cmd: "))
 
-    def test_command_finish_with_success(self):
+    def test_command_finish_with_success(self) -> None:
         """Execute script. No abort, cmd return code is 0 (success)."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
@@ -1476,6 +1508,7 @@ class RunCommandTaskTests(
         returncode = self.run_success_failure(self.task)
 
         self.assertEqual(returncode, 0)
+        assert self.task._debug_log_files_directory
         self.assertTrue(
             (
                 Path(self.task._debug_log_files_directory.name)
@@ -1485,7 +1518,7 @@ class RunCommandTaskTests(
             .startswith("cmd: ")
         )
 
-    def test_command_finish_with_failure(self):
+    def test_command_finish_with_failure(self) -> None:
         """Execute script. No abort, result and log file existence."""
         self.task = RunCommandTaskForTesting(
             abort_after_aborted_calls=math.inf,
@@ -1495,6 +1528,7 @@ class RunCommandTaskTests(
         returncode = self.run_success_failure(self.task)
 
         self.assertEqual(returncode, 1)
+        assert self.task._debug_log_files_directory
         self.assertTrue(
             (
                 Path(self.task._debug_log_files_directory.name)
@@ -1504,7 +1538,7 @@ class RunCommandTaskTests(
             .startswith("cmd: ")
         )
 
-    def write_success_failure(self):
+    def write_success_failure(self) -> Path:
         """
         Write to self.temp_directory a script that traps SIGHUP and SIGUSR2.
 
@@ -1548,7 +1582,7 @@ class RunCommandTaskTests(
 
         return script_file
 
-    def write_signal_logger(self):
+    def write_signal_logger(self) -> Path:
         """
         Write to self.temp_directory a script to test finishing of processes.
 
@@ -1608,7 +1642,7 @@ class RunCommandTaskTests(
 
         return script_file
 
-    def test_run_cmd_uses_executor(self):
+    def test_run_cmd_uses_executor(self) -> None:
         """_run_cmd() uses executor_instance to run the command."""
         cmd = ["echo", "test"]
         temp_directory = self.create_temporary_directory()
@@ -1643,7 +1677,7 @@ class RunCommandTaskTests(
 
             self.assertEqual(actual_returncode, expected_returncode)
 
-    def test_run_cmd_large_stdout_stderr(self):
+    def test_run_cmd_large_stdout_stderr(self) -> None:
         """
         Ensure that a command generating large output is handled correctly.
 
@@ -1670,19 +1704,21 @@ class RunCommandTaskTests(
         returncode = self.task.run_cmd(command, self.temp_directory)
 
         self.assertEqual(returncode, 0)
+        assert self.task._debug_log_files_directory
         log_file = (
             Path(self.task._debug_log_files_directory.name)
             / self.task.CMD_LOG_FILENAME
         )
         self.assertGreater(log_file.stat().st_size, max_bytes * 2)
 
-    def test_run_cmd_output_appended(self):
+    def test_run_cmd_output_appended(self) -> None:
         """If two run commands are used: output log is appended."""
         self.task = RunCommandTaskForTesting(wait_for_sigusr1=False)
 
         self.task.run_cmd(["true"], self.temp_directory)
         self.task.run_cmd(["false"], self.temp_directory)
 
+        assert self.task._debug_log_files_directory
         log_file = (
             Path(self.task._debug_log_files_directory.name)
             / self.task.CMD_LOG_FILENAME
@@ -1692,7 +1728,7 @@ class RunCommandTaskTests(
         self.assertIn("cmd: true", contents)
         self.assertIn("cmd: false", contents)
 
-    def test_run_cmd_capture_output(self):
+    def test_run_cmd_capture_output(self) -> None:
         """When the parameter capture_output=True: stdout is in result.out."""
         stdout_output = "this is the output\nsecond line"
         stderr_output = "this is stderr\nsecond line"
@@ -1737,6 +1773,7 @@ class RunCommandTaskTests(
             f"{RunCommandTask.CMD_LOG_SEPARATOR}\n"
         )
 
+        assert self.task._debug_log_files_directory
         log_file = (
             Path(self.task._debug_log_files_directory.name)
             / self.task.CMD_LOG_FILENAME
@@ -1781,26 +1818,26 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         task.debusine = MagicMock(spec=Debusine)
         return self.patch_executor(backend, image_category)
 
-    def test_backend_auto_default_backend(self):
+    def test_backend_auto_default_backend(self) -> None:
         """If backend is "auto": BaseTask.backend return DEFAULT_BACKEND."""
-        self.task.data.backend = "auto"
+        self.task.data.backend = BackendType.AUTO
 
         self.assertEqual(self.task.backend, self.task.DEFAULT_BACKEND)
 
-    def test_backend_return_backend(self):
+    def test_backend_return_backend(self) -> None:
         """BaseTask.backend return the backend."""
-        backend = "schroot"
+        backend = BackendType.SCHROOT
         self.task.data.backend = backend
 
         self.assertEqual(self.task.backend, backend)
 
-    def test_get_environment_int(self):
+    def test_get_environment_int(self) -> None:
         """`get_environment` passes through integer lookups."""
         task_db = FakeTaskDatabase(single_lookups={(1, None): 1})
 
         self.assertEqual(self.task.get_environment(task_db, 1), 1)
 
-    def test_get_environment_with_architecture_and_backend(self):
+    def test_get_environment_with_architecture_and_backend(self) -> None:
         """`get_environment` fills in architecture/backend."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {
@@ -1809,6 +1846,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
                 "host_architecture": "amd64",
             }
         )
+        assert task.data.environment
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -1824,7 +1862,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             task.get_environment(task_db, task.data.environment), 2
         )
 
-    def test_get_environment_with_architecture_from_worker(self):
+    def test_get_environment_with_architecture_from_worker(self) -> None:
         """`get_environment` falls back to the worker's host architecture."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {
@@ -1832,6 +1870,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
                 "environment": "debian/match:codename=bookworm",
             }
         )
+        assert task.data.environment
         task.worker_host_architecture = "amd64"
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
         task_db = FakeTaskDatabase(
@@ -1848,7 +1887,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             task.get_environment(task_db, task.data.environment), 3
         )
 
-    def test_get_environment_with_architecture_missing(self):
+    def test_get_environment_with_architecture_missing(self) -> None:
         """`get_environment` skips architecture if it's missing."""
         task = TestBaseTaskWithExecutorAndArchitecture(
             {
@@ -1856,6 +1895,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
                 "environment": "debian/match:codename=bookworm",
             }
         )
+        assert task.data.environment
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -1871,7 +1911,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             task.get_environment(task_db, task.data.environment), 3
         )
 
-    def test_prepare_executor(self):
+    def test_prepare_executor(self) -> None:
         """BaseTask._prepare_executor() create an executor, download image."""
         executor_mocked = self.setup_task_with_mocked_executor(
             self.task, ExecutorImageCategory.TARBALL
@@ -1892,7 +1932,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         # self.task.executor is the executor
         self.assertIs(self.task.executor, executor_instance_mock)
 
-    def test_prepare_executor_instance_executor_is_none(self):
+    def test_prepare_executor_instance_executor_is_none(self) -> None:
         """
         BaseTask._prepare_executor_instance() create an instance, set it.
 
@@ -1918,7 +1958,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.assertIs(self.task.executor_instance, executor_instance_mock)
         executor_instance_mock.start.assert_called_with()
 
-    def test_prepare_executor_instance(self):
+    def test_prepare_executor_instance(self) -> None:
         """BaseTask._prepare_executor_instance() create an instance, set it."""
         self.task.executor = MagicMock(spec=ExecutorInterface)
         executor_instance_mock = MagicMock(spec=InstanceInterface)
@@ -1932,7 +1972,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         self.assertIs(self.task.executor_instance, executor_instance_mock)
         executor_instance_mock.start.assert_called_with()
 
-    def test_execute_call_directory_push(self):
+    def test_execute_call_directory_push(self) -> None:
         """_execute(): self.executor is not None: call directory_push()."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
 
@@ -1958,7 +1998,7 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
             group=self.task.executor_instance.non_root_user,
         )
 
-    def test_execute_shuts_down_remaining_executors(self):
+    def test_execute_shuts_down_remaining_executors(self) -> None:
         """_execute() self.executor is not None: shut down executor."""
         self.task.executor_instance = MagicMock(spec=InstanceInterface)
         self.task.executor_instance.run.return_value.returncode = 0

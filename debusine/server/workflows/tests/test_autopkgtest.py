@@ -9,27 +9,18 @@
 
 """Unit tests for the autopkgtest workflow."""
 
-import re
 from collections.abc import Iterable
 from typing import Any
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-)
-from debusine.db.models import Artifact, CollectionItem, WorkRequest
-from debusine.server.collections.lookup import LookupResult
+from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
     Workflow,
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import (
-    AutopkgtestWorkflowDynamicData,
-    BaseWorkflowData,
-)
+from debusine.server.workflows.models import BaseWorkflowData
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
@@ -37,7 +28,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -63,26 +54,6 @@ class AutopkgtestWorkflowTests(TestCase):
             task_name="autopkgtest", task_data=task_data, parent=parent
         )
         return AutopkgtestWorkflow(wr)
-
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
 
     def create_binary_upload(
         self, architecture: str, filenames: list[str]
@@ -149,154 +120,6 @@ class AutopkgtestWorkflowTests(TestCase):
 
         self.assertEqual(w.data.backend, BackendType.INCUS_LXC)
 
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-        context_artifacts_lookup = LookupMultiple.parse_obj([45])
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # source_artifact
-                (42, None): 42,
-            },
-            multiple_lookups={
-                # binary_artifacts
-                (binary_artifacts_lookup, None): [43, 44],
-                # context_artifacts
-                (context_artifacts_lookup, None): [45],
-            },
-        )
-        wr = self.playground.create_workflow(
-            task_name="autopkgtest",
-            task_data={
-                "source_artifact": 42,
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "context_artifacts": [45],
-                "vendor": "debian",
-                "codename": "sid",
-            },
-        )
-        workflow = AutopkgtestWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            AutopkgtestWorkflowDynamicData(
-                source_artifact_id=42,
-                binary_artifacts_ids=[43, 44],
-                context_artifacts_ids=[45],
-            ),
-        )
-
-    def test_lookup_result_architecture_promise_with_architecture(self) -> None:
-        """Workflow uses the architecture from a binary-artifact promise."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection,
-            "test",
-            category=BareDataCategory.PROMISE,
-            data={"architecture": "amd64"},
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "amd64")
-
-    def test_lookup_result_architecture_other_promise(self) -> None:
-        """Workflow rejects promises with no architecture."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        promise = self.playground.create_bare_data_item(
-            collection, "test", category=BareDataCategory.PROMISE
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.BARE, collection_item=promise
-        )
-        w = self.create_autopkgtest_workflow()
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
-
-    def test_lookup_result_binary_packages_artifact(self) -> None:
-        """Workflow uses the architecture from a binary-packages artifact."""
-        artifact = self.create_binary_packages(
-            "hello", "1.0-1", "1.0-1", "i386"
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "i386")
-
-    def test_lookup_result_upload_artifact(self) -> None:
-        """Workflow uses the architecture from an upload artifact."""
-        artifact = self.create_binary_upload("s390x", ["hello_1.0-1_s390x.deb"])
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        self.assertEqual(w.lookup_result_architecture(result), "s390x")
-
-    def test_lookup_result_other_artifacts(self) -> None:
-        """Workflow rejects lookup results for other artifact categories."""
-        artifact, _ = self.create_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE,
-            data={
-                "name": "hello",
-                "version": "1.0-1",
-                "type": "dpkg",
-                "dsc_fields": {"Architecture": "any"},
-            },
-        )
-        result = LookupResult(
-            result_type=CollectionItem.Types.ARTIFACT, artifact=artifact
-        )
-        w = self.create_autopkgtest_workflow()
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
-
-    def test_lookup_result_collection(self) -> None:
-        """Workflow rejects lookup results for collections."""
-        collection = self.playground.create_collection(
-            "test", CollectionCategory.TEST
-        )
-        w = self.create_autopkgtest_workflow()
-        result = LookupResult(
-            result_type=CollectionItem.Types.COLLECTION, collection=collection
-        )
-
-        with self.assertRaisesRegex(
-            WorkflowValidationError,
-            re.escape(
-                f"Cannot determine architecture for lookup result: {result}"
-            ),
-        ):
-            w.lookup_result_architecture(result)
-
     def test_architectures(self) -> None:
         """Workflow uses architectures from binary_artifacts."""
         architectures = ("amd64", "arm64", "i386")
@@ -357,6 +180,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_validate_input(self) -> None:
         """validate_input passes a valid case."""
         w = self.create_autopkgtest_workflow()
+        self.add_uploads(w.work_request, ("amd64",))
 
         w.validate_input()
 
@@ -442,7 +266,6 @@ class AutopkgtestWorkflowTests(TestCase):
                 self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
                 self.assertEqual(child.task_type, TaskTypes.WORKER)
                 self.assertEqual(child.task_name, "autopkgtest")
-                self.maxDiff = None
                 self.assertEqual(
                     child.task_data,
                     {
@@ -491,12 +314,17 @@ class AutopkgtestWorkflowTests(TestCase):
                         "on_unblock": [],
                     },
                 )
-                self.assertQuerysetEqual(
+                self.assertQuerySetEqual(
                     child.dependencies.all(),
-                    WorkRequest.objects.filter(
-                        task_type=TaskTypes.WORKER,
-                        task_name="sbuild",
-                        task_data__host_architecture__in={architecture, "all"},
+                    list(
+                        WorkRequest.objects.filter(
+                            task_type=TaskTypes.WORKER,
+                            task_name="sbuild",
+                            task_data__host_architecture__in={
+                                architecture,
+                                "all",
+                            },
+                        )
                     ),
                 )
                 self.assertEqual(

@@ -97,7 +97,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             }
         )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()
@@ -133,7 +135,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_bookworm_task_data,
             },
         )
-        self.assertQuerysetEqual(children[0].dependencies.all(), [])
+        self.assertQuerySetEqual(children[0].dependencies.all(), [])
         self.assertEqual(
             children[0].workflow_data_json,
             {
@@ -195,7 +197,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[1].dependencies.all(), [])
+        self.assertQuerySetEqual(children[1].dependencies.all(), [])
         self.assertEqual(
             children[1].workflow_data_json,
             {
@@ -221,7 +223,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
                 **expected_trixie_task_data,
             },
         )
-        self.assertQuerysetEqual(children[2].dependencies.all(), [])
+        self.assertQuerySetEqual(children[2].dependencies.all(), [])
         self.assertEqual(
             children[2].workflow_data_json,
             {
@@ -258,7 +260,9 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             }
         )
         wr = WorkRequest.objects.create_workflow(
-            template=template, data={}, created_by=self.get_test_user()
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
         )
         wr.mark_running()
         orchestrate_workflow(wr)

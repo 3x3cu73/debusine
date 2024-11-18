@@ -23,13 +23,7 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import (
-    PackageUploadWorkflowDynamicData,
-    WorkRequestWorkflowData,
-)
-from debusine.signing.tasks.models import DebsignData
 from debusine.tasks.models import LookupMultiple, TaskTypes
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test.django import TestCase
 
 
@@ -59,26 +53,6 @@ class PackageUploadWorkflowTests(TestCase):
         )
         return artifact
 
-    def create_binary_packages(
-        self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
-    ) -> Artifact:
-        """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.playground.create_artifact(
-            category=ArtifactCategory.BINARY_PACKAGES,
-            data={
-                "srcpkg_name": srcpkg_name,
-                "srcpkg_version": srcpkg_version,
-                "version": version,
-                "architecture": architecture,
-                "packages": [],
-            },
-        )
-        return artifact
-
     def create_source_binary_artifacts(self) -> tuple[Artifact, Artifact]:
         """Return one source and one binary package."""
         collection = self.playground.create_collection(
@@ -86,12 +60,14 @@ class PackageUploadWorkflowTests(TestCase):
         )
 
         source = self.create_source_package()
-        binary = self.create_binary_packages("hello", "1.0-1", "1.0-1", "amd64")
+        binary = self.playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0-1", "1.0-1", "amd64"
+        )
         CollectionItem.objects.create_from_artifact(
             binary,
             parent_collection=collection,
             name="binary",
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
             data={},
             created_by_workflow=None,
         )
@@ -160,48 +136,6 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertEqual(w.data.target_distribution, target_distribution)
 
-    def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
-        binary_artifacts_lookup = LookupMultiple.parse_obj(
-            [
-                "internal@collections/name:build-amd64",
-                "internal@collections/name:build-i386",
-            ]
-        )
-
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                # source_artifact
-                (42, None): 42,
-            },
-            multiple_lookups={
-                # binary_artifacts
-                (binary_artifacts_lookup, None): [43, 44],
-            },
-        )
-
-        wr = self.playground.create_workflow(
-            task_name="package_upload",
-            task_data={
-                "source_artifact": 42,
-                "binary_artifacts": [
-                    "internal@collections/name:build-amd64",
-                    "internal@collections/name:build-i386",
-                ],
-                "target": "sftp://upload.example.org/queue",
-            },
-        )
-
-        workflow = PackageUploadWorkflow(wr)
-
-        self.assertEqual(
-            workflow.compute_dynamic_data(task_db),
-            PackageUploadWorkflowDynamicData(
-                source_artifact_id=42,
-                binary_artifacts_ids=[43, 44],
-            ),
-        )
-
     def orchestrate(self, *, data: dict[str, Any]) -> WorkRequest:
         """Create a PackageUpload workflow and call orchestrate_workflow."""
         template = WorkflowTemplate.objects.create(
@@ -213,7 +147,7 @@ class PackageUploadWorkflowTests(TestCase):
         wr = WorkRequest.objects.create_workflow(
             template=template,
             data={**{"target": "sftp://upload.example.org/queue"}, **data},
-            created_by=self.get_test_user(),
+            created_by=self.playground.get_default_user(),
         )
 
         wr.mark_running()
@@ -309,9 +243,11 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             package_upload.dependencies.all(),
-            WorkRequest.objects.filter(task_name="makesourcepackageupload"),
+            list(
+                WorkRequest.objects.filter(task_name="makesourcepackageupload")
+            ),
         )
 
     def test_populate_source_is_package_upload(self):
@@ -370,7 +306,7 @@ class PackageUploadWorkflowTests(TestCase):
         """Test mergeuploads task is created (merge_uploads=True)."""
         (source, binary_1) = self.create_source_binary_artifacts()
 
-        binary_2 = self.create_binary_packages(
+        binary_2 = self.playground.create_minimal_binary_packages_artifact(
             "hello", "1.0-1", "1.0-1", "amd64"
         )
 
@@ -378,7 +314,7 @@ class PackageUploadWorkflowTests(TestCase):
             binary_2,
             parent_collection=binary_1.parent_collections.first(),
             name="binary-2",
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
             data={},
             created_by_workflow=None,
         )
@@ -415,7 +351,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             merge_uploads.dependencies.all(),
             WorkRequest.objects.filter(task_name="makesourcepackageupload"),
         )
@@ -586,50 +522,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         PackageUploadWorkflow(wr).populate()
 
-        self.assertQuerysetEqual(wr.children.all(), children, ordered=False)
-
-    def test_work_request_create_child_if_needed(self):
-        """Test work_request_create_child_if_needed."""
-        source = self.create_source_package()
-
-        w = self.create_package_upload_workflow(
-            extra_task_data={
-                "source_artifact": source.id,
-            }
-        )
-
-        self.assertEqual(w.work_request.children.count(), 0)
-
-        wr_created = w.work_request_create_child_if_needed(
-            task_name="debsign",
-            task_data=DebsignData(unsigned=source.id, key="test").dict(
-                exclude_unset=True
-            ),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
-        )
-
-        # One work_request got created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        wr_returned = w.work_request_create_child_if_needed(
-            task_name="debsign",
-            task_data=DebsignData(unsigned=source.id, key="test").dict(
-                exclude_unset=True
-            ),
-            workflow_data=WorkRequestWorkflowData(
-                display_name="Sign upload",
-                step="debsign",
-            ),
-        )
-
-        # No new work request created
-        self.assertEqual(w.work_request.children.count(), 1)
-
-        # Returned the same as had been created
-        self.assertEqual(wr_created, wr_returned)
+        self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
     def test_get_label(self):
         """Test get_label()."""

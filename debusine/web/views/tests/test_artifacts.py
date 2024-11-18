@@ -119,10 +119,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -143,7 +143,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             pk = self.artifact.pk
         return self.client.get(
             reverse("artifacts:detail", kwargs={"artifact_id": pk}),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def assertArtifactSidebarMatches(
@@ -436,10 +436,10 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -468,7 +468,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
                     "path": self.file.path,
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -490,7 +490,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
                     "path": self.file.path,
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -509,7 +509,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
                     "path": "invalid-path",
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -561,10 +561,10 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -593,7 +593,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
                     "path": self.file.path,
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -615,7 +615,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
                     "path": self.file.path,
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -634,7 +634,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
                     "path": "invalid-path",
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
@@ -695,10 +695,10 @@ class DownloadPathViewTests(PermissionTests):
     ):
         """Perform a get request to drive permission tests."""
         if public_workspace:
-            self.artifact.workspace.public = True
-            self.artifact.workspace.save()
+            self.assertTrue(self.artifact.workspace.public)
         else:
-            self.assertFalse(self.artifact.workspace.public)
+            self.artifact.workspace.public = False
+            self.artifact.workspace.save()
 
         headers: dict[str, Any] = {}
         if include_token:
@@ -739,7 +739,7 @@ class DownloadPathViewTests(PermissionTests):
                     "path": path_file,
                 },
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def get_artifact(
@@ -763,7 +763,7 @@ class DownloadPathViewTests(PermissionTests):
         return self.client.get(
             reverse(viewname, kwargs=reverse_kwargs),
             get_kwargs,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def assertFileResponse(self, response, status_code):

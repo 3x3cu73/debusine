@@ -11,10 +11,8 @@
 
 import json
 import logging
-from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import (
     Any,
@@ -24,17 +22,19 @@ from typing import (
     TYPE_CHECKING,
     TypeAlias,
     assert_never,
+    overload,
 )
 
 from django.conf import settings
 from django.core.exceptions import FieldError, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
-from django.db.models import Count, F, JSONField, Q, QuerySet, UniqueConstraint
+from django.db.models import F, JSONField, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models import CollectionItem
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
@@ -141,14 +141,6 @@ class _WorkRequestStatuses(models.TextChoices):
     COMPLETED = "completed", "Completed"
     ABORTED = "aborted", "Aborted"
     BLOCKED = "blocked", "Blocked"
-
-
-@dataclass
-class WorkersPendingWorkRequests:
-    """Number of workers and pending work requests."""
-
-    workers: int = 0
-    work_requests_pending: int = 0
 
 
 class WorkRequestManager(models.Manager["WorkRequest"]):
@@ -363,114 +355,6 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
                 )
             )
         )
-
-    @classmethod
-    def get_architecture_status(cls) -> dict[str, WorkersPendingWorkRequests]:
-        """
-        Count number of work requests and workers per architecture.
-
-        :return: dictionary with the architectures and number of work requests
-          and workers
-        """
-        result = {}
-
-        workers_per_arch = cls._count_workers_per_architecture()
-
-        # Add architectures with pending work requests
-        for (
-            arch,
-            pending_work_requests,
-        ) in cls._count_pending_work_requests_per_architecture().items():
-            result[arch] = WorkersPendingWorkRequests(
-                workers=workers_per_arch.get(arch, 0),
-                work_requests_pending=pending_work_requests,
-            )
-
-        # Add architectures with online workers, and no pending
-        # work requests (those with pending work requests were already added)
-        listed_archs = result.keys()
-        available_archs = workers_per_arch.keys()
-
-        for arch in available_archs - listed_archs:
-            result[arch] = WorkersPendingWorkRequests(
-                workers=workers_per_arch[arch], work_requests_pending=0
-            )
-
-        return result
-
-    @staticmethod
-    def _count_pending_work_requests_per_architecture() -> dict[str, int]:
-        """Return summary of pending work requests per architecture."""
-        pending_work_requests = (
-            WorkRequest.objects.pending()
-            .filter(task_data__host_architecture__isnull=False)
-            .values("task_data__host_architecture")
-            .annotate(count=Count("id"))
-            .order_by()
-        )
-
-        result: defaultdict[str, int] = defaultdict(int)
-
-        # Add architectures with pending work requests if their
-        # "task_data" contains "host_architecture"
-
-        # TODO: count work requests per architecture using WorkRequest tags
-        # (when tags are implemented in Debusine) instead of using
-        # task_data__host_architecture or instantiating Tasks and calling
-        # host_architecture() method
-
-        for pending_host_architecture in pending_work_requests:
-            result[
-                pending_host_architecture["task_data__host_architecture"]
-            ] = pending_host_architecture["count"]
-
-        # Add architectures with pending work requests if their
-        # "task_data" does not contain "host_architecture".
-        pending_work_requests_no_host_architecture = (
-            WorkRequest.objects.pending()
-            .filter(task_data__host_architecture__isnull=True)
-            .order_by()
-        )
-
-        for (
-            pending_no_host_architecture
-        ) in pending_work_requests_no_host_architecture:
-            try:
-                task = pending_no_host_architecture.get_task()
-            except TaskConfigError:
-                # When the scheduler picks this work request: will mark it
-                # as aborted
-                continue
-
-            host_architecture = task.host_architecture()
-
-            if host_architecture is None:
-                continue
-
-            result[host_architecture] += 1
-
-        return dict(result)
-
-    @staticmethod
-    def _count_workers_per_architecture() -> dict[str, int]:
-        """
-        Return number of connected workers per architecture.
-
-        The same worker might be able to execute tasks for multiple
-        architectures.
-        """
-        from debusine.db.models.workers import Worker
-
-        result: defaultdict[str, int] = defaultdict(int)
-
-        for worker in Worker.objects.filter(token__enabled=True):
-            for arch in worker.metadata().get("system:architectures", []):
-                if worker.connected():
-                    result[arch] += 1
-                else:
-                    result.setdefault(arch, 0)
-
-        return dict(result)
 
 
 class WorkRequest(models.Model):
@@ -1194,7 +1078,7 @@ class WorkRequest(models.Model):
                     self.workspace,
                     user=self.created_by,
                     workflow_root=self.get_workflow_root(),
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -1217,7 +1101,7 @@ class WorkRequest(models.Model):
             for artifact in artifacts_to_add:
                 try:
                     expanded_variables = CollectionItem.expand_variables(
-                        update.variables or {}, artifact
+                        update.variables or {}, artifact.data
                     )
                 except (KeyError, ValueError):
                     logger.exception(
@@ -1275,7 +1159,7 @@ class WorkRequest(models.Model):
                     self.workspace,
                     user=self.created_by,
                     workflow_root=self.get_workflow_root(),
-                    expect_type=CollectionItem.Types.COLLECTION,
+                    expect_type=LookupChildType.COLLECTION,
                 ).collection
             except LookupError as e:
                 logger.error("%s in WorkRequest %s", e, self.pk)  # noqa: G200
@@ -1558,6 +1442,7 @@ class WorkRequest(models.Model):
         self.completed_at = timezone.now()
         self.status = self.Statuses.ABORTED
         self.save()
+        self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
         logger.debug(
@@ -1697,62 +1582,102 @@ class TaskDatabase(TaskDatabaseInterface):
         """Construct a :py:class:`TaskDatabase`."""
         self.work_request = work_request
 
+    @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int:
+    ) -> int: ...
+
+    @overload
+    def lookup_single_artifact(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    def lookup_single_artifact(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
         """Look up a single artifact using :ref:`lookup-single`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
 
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.ARTIFACT,
-        ).artifact.id
+        return (
+            None
+            if lookup is None
+            else lookup_single(
+                lookup=lookup,
+                workspace=self.work_request.workspace,
+                user=self.work_request.created_by,
+                default_category=default_category,
+                workflow_root=self.work_request.get_workflow_root(),
+                expect_type=LookupChildType.ARTIFACT,
+            ).artifact.id
+        )
 
     def lookup_multiple_artifacts(
         self,
-        lookup: LookupMultiple,
+        lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
     ) -> list[int]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_multiple
 
-        return [
-            result.artifact.id
-            for result in lookup_multiple(
+        return (
+            []
+            if lookup is None
+            else [
+                result.artifact.id
+                for result in lookup_multiple(
+                    lookup=lookup,
+                    workspace=self.work_request.workspace,
+                    user=self.work_request.created_by,
+                    default_category=default_category,
+                    workflow_root=self.work_request.get_workflow_root(),
+                    expect_type=LookupChildType.ARTIFACT,
+                )
+            ]
+        )
+
+    @overload
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle,
+        default_category: CollectionCategory | None = None,
+    ) -> int: ...
+
+    @overload
+    def lookup_single_collection(
+        self,
+        lookup: None,
+        default_category: CollectionCategory | None = None,
+    ) -> None: ...
+
+    def lookup_single_collection(
+        self,
+        lookup: LookupSingle | None,
+        default_category: CollectionCategory | None = None,
+    ) -> int | None:
+        """Look up a single collection using :ref:`lookup-single`."""
+        # Import here to prevent circular imports
+        from debusine.server.collections.lookup import lookup_single
+
+        return (
+            None
+            if lookup is None
+            else lookup_single(
                 lookup=lookup,
                 workspace=self.work_request.workspace,
                 user=self.work_request.created_by,
                 default_category=default_category,
                 workflow_root=self.work_request.get_workflow_root(),
-                expect_type=CollectionItem.Types.ARTIFACT,
-            )
-        ]
-
-    def lookup_single_collection(
-        self,
-        lookup: LookupSingle,
-        default_category: CollectionCategory | None = None,
-    ) -> int:
-        """Look up a single collection using :ref:`lookup-single`."""
-        # Import here to prevent circular imports
-        from debusine.server.collections.lookup import lookup_single
-
-        return lookup_single(
-            lookup=lookup,
-            workspace=self.work_request.workspace,
-            user=self.work_request.created_by,
-            default_category=default_category,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=CollectionItem.Types.COLLECTION,
-        ).collection.id
+                expect_type=LookupChildType.COLLECTION,
+            ).collection.id
+        )
 
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""

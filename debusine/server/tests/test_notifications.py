@@ -22,6 +22,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.db.context import context
 from debusine.db.models import NotificationChannel, Token, WorkRequest, Worker
 from debusine.server import notifications
 from debusine.tasks.models import (
@@ -66,6 +67,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls):
         """Set up test fixture."""
         super().setUpTestData()
@@ -84,7 +86,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
 
     async def test_message_is_sent(self):
         """Test WorkRequest.assign_worker(worker) sends msg to the channel."""
-        token = await sync_to_async(Token.objects.create)()
+        token = await Token.objects.acreate()
         worker = await sync_to_async(Worker.objects.create_with_fqdn)(
             "debusine", token=token
         )
@@ -141,7 +143,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 0
             ].data = notification_data.dict()
 
-        work_request: WorkRequest = self.create_work_request(
+        work_request: WorkRequest = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
@@ -257,7 +259,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             WorkRequest.Results.SUCCESS,
             WorkRequest.Results.FAILURE,
         ):
-            work_request: WorkRequest = self.create_work_request(
+            work_request: WorkRequest = self.playground.create_work_request(
                 status=WorkRequest.Statuses.RUNNING,
             )
             work_request.event_reactions = EventReactions()
@@ -281,7 +283,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
                 )
             ]
         )
-        work_request: WorkRequest = self.create_work_request(
+        work_request: WorkRequest = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING,
             event_reactions_json=event_reactions.dict(),
         )
@@ -298,7 +300,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
 
     def test_send_work_request_completed_fail_logs(self):
         """Send email fails: log failure."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         notification_channel = NotificationChannel.objects.create(
             name="deblts-email",
             method=NotificationChannel.Methods.EMAIL,

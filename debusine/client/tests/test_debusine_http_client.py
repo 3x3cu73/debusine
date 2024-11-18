@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright 2023-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -407,6 +407,26 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
         session_mock.assert_called_once()
         session_mock.return_value.get.assert_called_once_with(
             self.api_url, headers={}
+        )
+
+    def test_api_request_scope(self) -> None:
+        """_api_request sends X-Debusine-Scope header."""
+        session_patch = mock.patch("requests.Session", autospec=True)
+        session_mock = session_patch.start()
+        self.addCleanup(session_patch.stop)
+
+        debusine_client = DebusineHttpClient(self.api_url, None, scope="test")
+
+        # Lazy creation of the session: not created yet
+        self.assertIsNone(debusine_client._session)
+
+        # Make a call (the HTTP GET is done, but it failed)
+        with self.assertRaises(exceptions.UnexpectedResponseError):
+            debusine_client._api_request("GET", self.api_url, TestResponse)
+
+        session_mock.assert_called_once()
+        session_mock.return_value.get.assert_called_once_with(
+            self.api_url, headers={"X-Debusine-Scope": "test"}
         )
 
     @responses.activate

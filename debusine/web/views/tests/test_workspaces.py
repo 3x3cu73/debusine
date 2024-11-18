@@ -18,7 +18,8 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import Collection, Workspace
+from debusine.db.context import context
+from debusine.db.models import Collection, Scope, Workspace
 from debusine.test import TestHelpersMixin
 from debusine.web.views.tests.utils import ViewTestMixin
 
@@ -28,6 +29,10 @@ class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_list_no_workspaces(self):
         """No workspaces: 'No workspaces' in response."""
+        default_workspace = self.playground.get_default_workspace()
+        default_workspace.public = False
+        default_workspace.save()
+
         response = self.client.get(reverse("workspaces:list"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "No workspaces.", html=True)
@@ -45,11 +50,14 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
     collection: ClassVar[Collection]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
-        cls.workspace_public = cls.create_workspace(name="Public", public=True)
-        cls.workspace_private = cls.create_workspace(name="Private")
+        cls.workspace_public = cls.playground.create_workspace(
+            name="Public", public=True
+        )
+        cls.workspace_private = cls.playground.create_workspace(name="Private")
 
         cls.collection = cls.playground.create_collection(
             "Public",
@@ -76,7 +84,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_list_authenticated_all_workspaces(self):
         """All Workspaces are listed (request without a user)."""
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
 
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
@@ -92,7 +100,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.workspace_public.default_expiration_delay = timedelta(400)
         self.workspace_public.save()
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
@@ -110,7 +118,25 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         tree = self.assertHTMLValid(response)
         rows = self.workspace_list_table_rows(tree)
         self.assertWorkspaceRow(rows[0], "Public")
-        self.assertEqual(len(rows), 1)
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
+        self.assertContains(response, self.only_public_workspaces_message)
+
+    def test_list_only_scope_workspaces(self):
+        """Only Workspaces from current scope are listed."""
+        scope = Scope.objects.create(name="tests")
+        with context.disable_permission_checks():
+            self.playground.create_workspace(
+                name="WorkspaceFromAnotherScope",
+                public=True,
+                scope=scope,
+            )
+        response = self.client.get(reverse("workspaces:list"))
+        tree = self.assertHTMLValid(response)
+        rows = self.workspace_list_table_rows(tree)
+        self.assertWorkspaceRow(rows[0], "Public")
+        self.assertWorkspaceRow(rows[1], "System")
+        self.assertEqual(len(rows), 2)
         self.assertContains(response, self.only_public_workspaces_message)
 
     def test_detail(self):
@@ -128,8 +154,23 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-        self.client.force_login(self.get_test_user())
+        self.client.force_login(self.playground.get_default_user())
         response = self.client.get(
             reverse("workspaces:detail", kwargs={"wname": "Private"})
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_name_duplicate(self):
+        """Homonymous workspace in different scope does not trigger a dup."""
+        scope = Scope.objects.create(name="tests")
+        with context.disable_permission_checks():
+            self.playground.create_workspace(
+                name="Public",
+                public=True,
+                scope=scope,
+            )
+        response = self.client.get(
+            reverse("workspaces:detail", kwargs={"wname": "Public"})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertHTMLValid(response)

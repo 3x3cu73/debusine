@@ -33,6 +33,9 @@ This workflow takes a source package and creates sbuild work requests (see
 
 * ``task_data``:
 
+  * ``prefix`` (optional): prefix this string to the item names provided in
+    the internal collection
+
   * ``input`` (required): see :ref:`package-build-task`
   * ``target_distribution`` (required string): ``vendor:codename`` to specify
     the environment to use for building. It will be used to determine
@@ -40,9 +43,8 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``backend`` (optional string): see :ref:`package-build-task`
   * ``architectures`` (required list of strings): list of architectures to
     build. It can include ``all`` to build a binary for ``Architecture: all``
-  * ``build_logs_collection`` (:ref:`lookup-single` with default category
-    ``debian:package-build-logs``, optional): collection where build logs
-    should be retained; if unset, build logs are not added to any collection
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to build ``Architecture: all`` packages
   * ``environment_variant`` (optional string): variant of the
     environment we want to build on, e.g. ``buildd``; appended during
     environment :ref:`lookup <lookup-syntax>` for
@@ -54,26 +56,40 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``retry_delays`` (optional list): a list of delays to apply to each
     successive retry; each item is an integer suffixed with ``m`` for
     minutes, ``h`` for hours, ``d`` for days, or ``w`` for weeks.
+  * ``signing_template_names`` (dictionary, optional): mapping from
+    architecture to list of names of binary packages that should be used as
+    templates by the :ref:`task-extract-for-signing`
 
 The source package will be built on the intersection of the provided list of
-architectures and the architectures supported in the ``Architecture:`` field of
-the source package. The architecture ``all`` packages are built in an ``amd64`` environment.
+architectures and the architectures supported in the ``Architecture:`` field
+of the source package. Architecture ``all`` packages are built on
+``arch_all_host_architecture``.
 
 The workflow may also apply a denylist of architectures if it finds a
 ``debian:suite`` collection corresponding to the build
 distribution/environment, and that suite provides one.
 
-If ``build_logs_collection`` exists, then the workflow adds
+The workflow adds event reactions that cause the ``debian:upload`` artifact
+in the output for each architecture to be provided as
+``{prefix}build-{architecture}`` in the workflow's internal collection.
+
+If the workspace has a :ref:`debian:package-build-logs collection
+<collection-package-build-logs>`, then the workflow adds
 :ref:`action-update-collection-with-data` and
 :ref:`action-update-collection-with-artifacts` event reactions to each
-sbuild work request to record their build logs there.  See
-:ref:`collection-package-build-logs`.
+sbuild work request to record their build logs there.
 
 If ``retry_delays`` is set, then the workflow adds a corresponding
 ``on_failure`` :ref:`action-retry-with-delays` action to each of the sbuild
 work requests it creates.  This provides a simplistic way to retry
 dependency-wait failures.  Note that this currently retries any failure, not
 just dependency-waits; this may change in future.
+
+If ``signing_template_names`` exists, then the workflow adds event reactions
+that cause the corresponding ``debian:binary-package`` artifacts in the
+output for each architecture to be provided as
+``{prefix}signing-template-{architecture}-{binary_package_name}`` in the
+workflow's internal collection.
 
 
 .. _workflow-update-environments:
@@ -168,6 +184,8 @@ architectures.
   * ``backend`` (string, optional): see :ref:`task-autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
 
   * ``include_tests``, ``exclude_tests``, ``debug_level``,
     ``extra_environment``, ``needs_internet``, ``fail_on``, ``timeout``: see
@@ -176,7 +194,7 @@ architectures.
 Tests will be run on the intersection of the provided list of architectures
 (if any) and the architectures provided in ``binary_artifacts``.  If only
 ``Architecture: all`` binary packages are provided in ``binary_artifacts``,
-then tests are run on ``amd64``.
+then tests are run on ``{arch_all_host_architecture}``.
 
 The workflow creates an :ref:`task-autopkgtest` for each concrete
 architecture, with task data:
@@ -205,10 +223,613 @@ the internal collection, using the item name
 
 .. todo::
 
-    The selection of the host architecture for architecture-independent
-    binary packages should be controlled by pipeline instructions.  A
-    similar mechanism might also control multiarch tests, such as testing
-    i386 packages on an amd64 testbed.
+    It would be useful to have a mechanism to control multiarch tests, such
+    as testing i386 packages on an amd64 testbed.
+
+
+.. _workflow-package-upload:
+
+Workflow ``package_upload``
+===========================
+
+This workflow signs and uploads source and/or binary packages to an upload
+queue.  It is normally expected to be used as a sub-workflow.
+
+* ``task_data``:
+
+  * ``source_artifact`` (:ref:`lookup-single`, optional): a
+    ``debian:source-package`` or ``debian:upload`` artifact representing the
+    source package (the former is used when the workflow is started based on
+    a ``.dsc`` rather than a ``.changes``)
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
+    ``debian:upload`` artifacts representing the binary packages
+  * ``merge_uploads`` (boolean, defaults to False): if True, merge the
+    uploads and create a single ``PackageUpload`` task to upload them all
+    together; if False, create a separate ``PackageUpload`` task for each
+    upload
+  * ``since_version`` (string, optional): passed to
+    :ref:`task-make-source-package-upload` if ``source_artifact`` is a
+    ``debian:source-package``
+  * ``target_distribution`` (string, optional): passed to
+    :ref:`task-make-source-package-upload` if ``source_artifact`` is a
+    ``debian:source-package``
+  * ``key`` (:ref:`lookup-single`, optional): the ``debusine:signing-key``
+    artifact to sign the upload with, which must have purpose ``openpgp``
+  * ``require_signature`` (boolean, defaults to True): whether the upload
+    must be signed
+  * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``
+    URL
+  * ``vendor`` (string, optional): the distribution vendor to use for running
+    :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+  * ``codename`` (string, optional): the distribution codename to use for
+    running :ref:`task-make-source-package-upload` and :ref:`task-merge-uploads`
+
+At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
+
+The workflow creates the following tasks, each of which has a dependency on
+the previous one in sequence, using event reactions to store output in the
+workflow's internal collection for use by later tasks:
+
+* if ``source_artifact`` is a ``debian:source-package`` artifact: a
+  :ref:`task-make-source-package-upload` (with ``since_version`` and
+  ``target_distribution``) to build a corresponding ``.changes`` file
+  Uses ``vendor`` and ``codename`` to construct the environment lookup.
+* if ``merge_uploads`` is True and there is more than one source and/or
+  binary artifact: a :ref:`task-merge-uploads` to combine them into a single
+  upload. Uses ``vendor`` and ``codename`` to construct the environment lookup.
+* for each upload (or for the single merged upload, if merging):
+
+  * if ``key`` is provided: a :ref:`task-debsign` to have debusine sign the
+    upload with the given key
+  * if ``key`` is not provided and ``require_signature`` is True: an
+    :ref:`task-external-debsign` to wait until a user provides a signature,
+    which debusine will then include with the upload
+  * a :ref:`task-package-upload`, to upload the result to the given upload
+    queue
+
+
+.. _workflow-make-signed-source:
+
+Workflow ``make_signed_source``
+===============================
+
+This workflow produces a source package with signed contents from a
+`template package
+<https://wiki.debian.org/SecureBoot/Discussion#Source_template_inside_a_binary_package>`_
+and some binary packages.
+
+* ``task_data``:
+
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
+    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
+    the binary packages to test
+  * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
+    ``debian:binary-package`` artifacts representing
+    the binary packages to test
+
+  * ``vendor`` (string, required): the distribution vendor on which to sign
+  * ``codename`` (string, required): the distribution codename on which to
+    sign
+  * ``architectures`` (list of strings): the list of architectures that this
+    workflow is running on, plus ``all``
+  * ``purpose`` (string, required): the purpose of the key to sign with; see
+    :ref:`task-sign`
+  * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
+    artifact to sign with; must match ``purpose``
+  * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
+
+Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``
+may result in :ref:`promises <bare-data-promise>`, and in that case the
+workflow adds corresponding dependencies.  Promises must include an
+``architecture`` field in their data.
+
+The list of architectures to run on is the list of architectures that are
+present in both ``binary_artifacts`` and ``signing_template_artifacts``,
+intersected with ``architectures``.
+
+For each architecture, the workflow creates sub-workflows and tasks as
+follows, with substitutions based on its own task data.  Each one has a
+dependency on the previous one in sequence, using event reactions to store
+output in the workflow's internal collection for use by later tasks:
+
+* an :ref:`task-extract-for-signing`, with task data:
+
+  * ``input.template_artifact``: the subset of the lookup in this workflow's
+    ``signing_template_artifacts`` for the concrete architecture in question
+  * ``input.binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each of ``all`` and the concrete architecture
+    in question that exist
+  * ``environment``: ``{vendor}/match:codename={codename}``
+
+* a :ref:`task-sign`, with task data:
+
+  * ``purpose``: ``{purpose}``
+  * ``unsigned``: the output of the previous task, from the workflow's
+    internal collection
+  * ``key``: ``{key}``
+
+* an :ref:`task-assemble-signed-source`, with task data:
+
+  * ``environment``: ``{vendor}/match:codename={codename}``
+  * ``template``: the subset of the lookup in this workflow's
+    ``signing_template_artifacts`` for the concrete architecture in question
+  * ``signed``: the output of the previous task, from the workflow's
+    internal collection
+
+* an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
+
+  * ``prefix``: ``signed-source/``
+  * ``input.source_artifact``: the output of the previous task, from the
+    workflow's internal collection
+  * ``target_distribution``: ``{vendor}:{codename}``
+  * ``backend``: ``{sbuild_backend}``
+  * ``architectures``: if ``{architectures}`` is set, then
+    ``{architectures}`` plus ``all``
+
+.. todo::
+
+    We may need to use different keys for different architectures.  For
+    example, a UEFI signing key is only useful on architectures that use
+    UEFI, and some architectures have other firmware signing arrangements.
+
+
+.. _workflow-lintian:
+
+Workflow ``lintian``
+====================
+
+This workflow schedules Lintian checks for a single source package and its
+binaries on a set of architectures.
+
+* ``task_data``:
+
+  * ``source_artifact`` (:ref:`lookup-single`, required): see
+    :ref:`task-lintian`
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
+    :ref:`task-lintian`
+
+  * ``vendor`` (string, required): the distribution vendor on which to run
+    tests
+  * ``codename`` (string, required): the distribution codename on which to
+    run tests
+  * ``backend`` (string, optional): see :ref:`task-lintian`
+  * ``architectures`` (list of strings, optional): if set, only run on any
+    of these architecture names
+
+  * ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
+    see :ref:`task-lintian`
+
+Lintian will be run on the intersection of the provided list of
+architectures (if any) and the architectures provided in
+``binary_artifacts``, in each case grouping source + arch-all + arch-any
+together for the best test coverage.  If only ``Architecture: all`` binary
+packages are provided in ``binary_artifacts``, then Lintian will be run once
+for source + arch-all.
+
+The workflow creates a :ref:`task-lintian` for each concrete architecture,
+with task data:
+
+* ``input.source_artifact``: ``{source_artifact}``
+* ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
+  for the concrete architecture or ``all``
+* ``environment``: ``{vendor}/match:codename={codename}``
+* ``backend``: ``{backend}``
+* ``output``, ``include_tags``, ``exclude_tags``, ``fail_on_severity``:
+  copied from workflow task data parameters of the same names
+
+Any of the lookups in ``input.source_artifact`` or
+``input.binary_artifacts`` may result in :ref:`promises
+<bare-data-promise>`, and in that case the workflow adds corresponding
+dependencies.  Binary promises must include an ``architecture`` field in
+their data.
+
+
+.. _workflow-piuparts:
+
+Workflow ``piuparts``
+=====================
+
+This workflow schedules ``piuparts`` checks for binaries built by a single
+source package on a set of architectures.
+
+* ``task_data``:
+
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): see
+    :ref:`task-piuparts`
+
+  * ``vendor`` (string, required): the distribution vendor on which to run
+    tests
+  * ``codename`` (string, required): the distribution codename on which to
+    run tests
+  * ``backend`` (string, optional): see :ref:`task-piuparts`
+  * ``architectures`` (list of strings, optional): if set, only run on any
+    of these architecture names
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
+
+``piuparts`` will be run on the intersection of the provided list of
+architectures (if any) and the architectures provided in
+``binary_artifacts``, in each case grouping arch-all + arch-any together.
+If only ``Architecture: all`` binary packages are provided in
+``binary_artifacts``, then ``piuparts`` will be run once for arch-all on
+``{arch_all_host_architecture}``.
+
+The workflow creates a :ref:`task-piuparts` for each concrete architecture,
+with task data:
+
+* ``input.binary_artifacts``: the subset of ``{binary_artifacts}`` that are
+  for the concrete architecture or ``all``
+* ``host_architecture``: the concrete architecture, or
+  ``{arch_all_host_architecture}`` if only ``Architecture: all`` binary
+  packages are being checked by this task
+* ``environment``: ``{vendor}/match:codename={codename}``
+* ``base_tgz``: ``{vendor}/match:codename={codename}``
+* ``backend``: ``{backend}``
+
+Any of the lookups in ``input.binary_artifacts`` may result in
+:ref:`promises <bare-data-promise>`, and in that case the workflow adds
+corresponding dependencies.  Binary promises must include an
+``architecture`` field in their data.
+
+.. todo::
+
+    It would be useful to have a mechanism to control multiarch tests, such
+    as testing i386 packages on an amd64 testbed.
+
+.. todo::
+
+    It would be useful to be able to set ``base_tgz`` separately from
+    ``environment``.
+
+
+.. _workflow-qa:
+
+Workflow ``qa``
+===============
+
+* ``task_data``:
+
+  * ``source_artifact`` (:ref:`lookup-single`, required): the
+    ``debian:source-package`` or ``debian:upload`` artifact representing the
+    source package to test
+  * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
+    ``debian:binary-packages`` or ``debian:upload`` artifacts representing
+    the binary packages to test
+
+  * ``vendor`` (string, required): the distribution vendor on which to run
+    tests
+  * ``codename`` (string, required): the distribution codename on which to
+    run tests
+  * ``architectures`` (list of strings, optional): if set, only run on any
+    of these architecture names
+
+  * ``architectures_allowlist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, only run on any of these
+    architecture names; while ``architectures`` is intended to be supplied
+    by users or passed down from a higher-level workflow, this field is
+    intended to be provided via :ref:`task-configuration`
+  * ``architectures_denylist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, do not run on any of these
+    architecture names; this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
+
+  * ``enable_check_installability`` (boolean, defaults to True): whether to
+    include installability-checking tasks
+  * ``check_installability_suite`` (:ref:`lookup-single`, required if
+    ``enable_check_installability`` is True): the ``debian:suite``
+    collection to check installability against; once we have a good way to
+    look up the primary suite for a vendor and codename, this could default
+    to doing so
+
+  * ``enable_autopkgtest`` (boolean, defaults to True): whether to include
+    autopkgtest tasks
+  * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
+
+  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to True):
+    whether to include autopkgtest tasks for reverse-dependencies
+  * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
+    required if ``enable_reverse_dependencies_autopkgtest`` is True): the
+    ``debian:suite`` collection to search for reverse-dependencies; once we
+    have a good way to look up the primary suite for a vendor and codename,
+    this could default to doing so
+
+  * ``enable_lintian`` (boolean, defaults to True): whether to include
+    lintian tasks
+  * ``lintian_backend`` (string, optional): see :ref:`task-lintian`
+  * ``lintian_fail_on_severity`` (string, optional): see :ref:`task-lintian`
+
+  * ``enable_piuparts`` (boolean, defaults to True): whether to include
+    piuparts tasks
+  * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+
+Any of the lookups in ``source_artifact`` or ``binary_artifacts`` may result
+in :ref:`promises <bare-data-promise>`, and in that case the workflow adds
+corresponding dependencies.  Binary promises must include an
+``architecture`` field in their data.
+
+The list of architectures to run on is the list of architectures from
+``binary_artifacts``, intersecting ``{architectures}`` if set, intersecting
+``{architectures_allowlist}`` if set, and subtracting
+``{architectures_denylist}`` if set.
+
+The workflow creates sub-workflows and tasks as follows, with substitutions
+based on its own task data:
+
+* if ``enable_check_installability`` is set, a single
+  :ref:`task-check-installability`, with task data:
+
+  * ``suite``: ``{check_installability_suite}``
+  * ``binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each available architecture
+
+* if ``enable_autopkgtest`` is set, an :ref:`autopkgtest sub-workflow
+  <workflow-autopkgtest>`, with task data:
+
+  * ``source_artifact``: ``{source_artifact}``
+  * ``binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each of ``all`` and the concrete architecture
+    in question that exist
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+  * ``backend``: ``{autopkgtest_backend}``
+  * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+
+* if ``enable_reverse_dependencies_autopkgtest`` is set, a
+  :ref:`reverse_dependencies_autopkgtest sub-workflow
+  <workflow-reverse-dependencies-autopkgtest>`, with task data:
+
+  * ``binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each of ``all`` and the concrete architecture
+    in question that exist
+  * ``suite_collection``: ``{reverse_dependencies_autopkgtest_suite}``
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+  * ``backend``: ``{autopkgtest_backend}``
+  * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+
+* if ``enable_lintian`` is set, a :ref:`lintian sub-workflow
+  <workflow-lintian>`, with task data:
+
+  * ``source_artifact``: ``{source_artifact}``
+  * ``binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each of ``all`` and the concrete architecture
+    in question that exist
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+  * ``backend``: ``{lintian_backend}``
+  * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+  * ``fail_on_severity``: ``{lintian_fail_on_severity}``
+
+* if ``enable_piuparts`` is set, a :ref:`piuparts sub-workflow
+  <workflow-piuparts>`, with task data:
+
+  * ``binary_artifacts``: the subset of the lookup in this workflow's
+    ``binary_artifacts`` for each of ``all`` and the concrete architecture
+    in question that exist
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+  * ``backend``: ``{piuparts_backend}``
+  * ``architectures``: ``{architectures}``
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
+
+.. todo::
+
+    Not implemented: ``enable_check_installability``, ``check_installability_suite``,
+    ``enable_reverse_dependencies_autopkgtest`` and ``reverse_dependencies_autopkgtest_suite``.
+
+
+.. _workflow-debian-pipeline:
+
+Workflow ``debian_pipeline``
+============================
+We want to provide a workflow coordinating all the steps that are typically
+run to build and test an upload to Debian, similar to the `Salsa CI pipeline
+<https://salsa.debian.org/salsa-ci-team/pipeline>`_ but (eventually) with
+more distribution-wide testing and the ability to handle the task of
+performing the upload.
+
+This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
+
+* ``task_data``:
+
+  * ``source_artifact`` (:ref:`lookup-single`, required): the
+    ``debian:source-package`` or ``debian:upload`` artifact representing the
+    source package to test
+
+  * ``vendor`` (string, required): the distribution vendor on which to run
+    tests
+  * ``codename`` (string, required): the distribution codename on which to
+    run tests
+  * ``architectures`` (list of strings, optional): if set, only run on any
+    of these architecture names
+
+  * ``architectures_allowlist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, only run on any of these
+    architecture names; while ``architectures`` is intended to be supplied
+    by users, this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``architectures_denylist`` (list of strings, optional, either concrete
+    architecture names or ``all``): if set, do not run on any of these
+    architecture names; this field is intended to be provided via
+    :ref:`task-configuration`
+  * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
+    architecture on which to run tasks for ``Architecture: all`` packages
+
+  * ``signing_template_names`` (dictionary, optional): mapping from
+    architecture to list of names of binary packages that should be used as
+    signing templates by the :ref:`make_signed_source sub-workflow
+    <workflow-make-signed-source>`
+
+  * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
+  * ``sbuild_environment_variant`` (string, optional): variant of the
+    environment to build on, e.g. ``buildd``
+
+  * ``enable_check_installability`` (boolean, defaults to True): whether to
+    include installability-checking tasks
+  * ``check_installability_suite`` (:ref:`lookup-single`, required if
+    ``enable_check_installability`` is True): the ``debian:suite``
+    collection to check installability against; once we have a good way to
+    look up the primary suite for a vendor and codename, this could default
+    to doing so
+
+  * ``enable_autopkgtest`` (boolean, defaults to True): whether to include
+    autopkgtest tasks
+  * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
+
+  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to True):
+    whether to include autopkgtest tasks for reverse-dependencies
+  * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
+    required if ``enable_reverse_dependencies_autopkgtest`` is True): the
+    ``debian:suite`` collection to search for reverse-dependencies; once we
+    have a good way to look up the primary suite for a vendor and codename,
+    this could default to doing so
+
+  * ``enable_lintian`` (boolean, defaults to True): whether to include
+    lintian tasks
+  * ``lintian_backend`` (string, optional): see :ref:`task-lintian`
+  * ``lintian_fail_on_severity`` (string, optional): see :ref:`task-lintian`
+
+  * ``enable_piuparts`` (boolean, defaults to True): whether to include
+    piuparts tasks
+  * ``piuparts_backend`` (string, optional): see :ref:`task-piuparts`
+
+  * ``enable_make_signed_source`` (boolean, defaults to False): whether to
+    sign the contents of builds and make a signed source package
+  * ``make_signed_source_purpose`` (string, required only if
+    ``enable_make_signed_source`` is True): the purpose of the key to sign
+    with; see :ref:`task-sign`
+  * ``make_signed_source_key`` (:ref:`lookup-single`, required only if
+    ``enable_make_signed_source`` is True): the ``debusine:signing-key``
+    artifact to sign with; must match ``purpose``
+
+  * ``enable_confirmation`` (boolean, defaults to False): whether the
+    generated workflow includes a confirmation step asking the user to
+    double check what was built before the upload
+
+  * ``enable_upload`` (boolean, defaults to False): whether to upload to an
+    upload queue
+  * ``upload_key`` (:ref:`lookup-single`, optional): key used to sign the
+    uploads. If not set and if ``upload_require_signature`` is True, then
+    the user will have to remotely sign the files.
+  * ``upload_require_signature`` (boolean, defaults to True): whether the
+    uploads must be signed
+  * ``upload_include_source`` (boolean, defaults to True): include
+    source with the upload
+  * ``upload_include_binaries`` (boolean, defaults to True): include
+    binaries with the upload
+  * ``upload_merge_uploads`` (boolean, defaults to True): if True, merge
+    the uploads and create a single PackageUpload task to upload them all
+    together; if False, create a separate PackageUpload task for each
+    upload
+  * ``upload_since_version`` (string, optional): if ``source_artifact`` is a
+    ``debian:source-package``, include changelog information from all
+    versions strictly later than this version in the ``.changes`` file; the
+    default is to include only the topmost changelog entry
+  * ``upload_target_distribution`` (string, optional): if
+    ``source_artifact`` is a ``debian:source-package``, override the target
+    ``Distribution`` field in the ``.changes`` file to this value; the
+    default is to use the distribution from the topmost changelog entry
+  * ``upload_target`` (string, defaults to
+    ``ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/``): the upload
+    queue, as an ``ftp://`` or ``sftp://`` URL
+
+The effective set of architectures is ``{architectures}`` (defaulting to all
+architectures supported by this debusine instance and the
+``{vendor}:{codename}`` suite, plus ``all``), intersecting
+``{architectures_allowlist}`` if set, and subtracting
+``{architectures_denylist}`` if set.
+
+The workflow creates sub-workflows and tasks as follows, with substitutions
+based on its own task data:
+
+* an :ref:`sbuild sub-workflow <workflow-sbuild>`, with task data:
+
+  * ``input.source_artifact``: ``{source_artifact}``
+  * ``target_distribution``: ``{vendor}:{codename}``
+  * ``backend``: ``{sbuild_backend}``
+  * ``architectures``: the effective set of architectures
+  * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``, if set
+  * ``environment_variant``: ``{sbuild_environment_variant}``, if set
+  * ``signing_template_names``: ``{signing_template_names}``, if set
+
+* if any of ``enable_check_installability``, ``enable_autopkgtest``,
+  ``enable_lintian``, and ``enable_piuparts`` are True, a :ref:`qa
+  sub-workflow <workflow-qa>`, with task data copied from the items of the
+  same name in this workflow's task data, plus:
+
+  * ``binary_artifacts``:
+    ``internal@collections/name:build-{architecture}``, for each available
+    architecture
+  * ``architectures``: the effective set of architectures
+
+* if ``enable_confirmation`` is set, a :ref:`task-confirm`
+
+* if ``enable_make_signed_source`` and ``signing_template_names`` are set, a
+  :ref:`make_signed_source sub-workflow <workflow-make-signed-source>`, with
+  task data:
+
+  * ``binary_artifacts``:
+    ``internal@collections/name:build-{architecture}``, for each available
+    architecture
+  * ``signing_template_artifacts``:
+    ``internal@collections/name:signing-template-{architecture}-{binary_package_name}``,
+    for each architecture and binary package name from
+    ``signing_template_names``
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+  * ``architectures``: the effective set of architectures
+  * ``purpose``: ``{make_signed_source_purpose}``
+  * ``key``: ``{make_signed_source_key}``
+  * ``sbuild_backend``: ``{sbuild_backend}``
+
+* if ``enable_upload`` is set, a :ref:`package_upload sub-workflow
+  <workflow-package-upload>` configured to require a signature from the
+  developer, with task data:
+
+  * ``source_artifact``: ``{source_artifact}`` (left unset if ``upload_include_source`` is False)
+  * ``binary_artifacts``: ``internal@collections/name:build-{architecture}``,
+    for each available architecture
+  * ``merge_uploads``: ``{upload_merge_uploads}``
+  * ``since_version``: ``{upload_since_version}``
+  * ``target_distribution``: ``{upload_target_distribution}``
+  * ``key``: ``{upload_key}``
+  * ``require_signature``: ``{upload_require_signature}``
+  * ``target``: ``{upload_target}``
+  * ``vendor``: ``{vendor}``
+  * ``codename``: ``{codename}``
+
+The first work request for each architecture in the :ref:`make_signed_source
+sub-workflow <workflow-make-signed-source>` and the first work request in
+the ``package_upload`` sub-workflow depend on the :ref:`task-confirm` above.
+
+.. todo::
+    Not implemented: ``enable_check_installability``,
+    ``check_installability_suite``, ``enable_reverse_dependencies_autopkgtest``,
+    ``reverse_dependencies_autopkgtest_suite`` and ``enable_confirmation``.
+    See the relevant blueprints for :ref:`task installability <task-check-installability>`,
+    :ref:`reverse dependencies autopkgtest <workflow-reverse-dependencies-autopkgtest>` or
+    :ref:`enable confirmation <task-confirm>`.
+
+.. todo::
+
+    There should also be an option to add the results to a debian:suite
+    collection rather than uploading it to an external queue.  However, this
+    isn't very useful until debusine has its own repository hosting, and
+    once it does, we'll need to be able to apply consistency checks to
+    uploads rather than just adding them to suites in an unconstrained way.
+    This will probably involve a new workflow yet to be designed.
+
+.. todo::
+
+    The pipeline should also include the ability to schedule a `debdiff
+    against a baseline suite
+    <https://salsa.debian.org/freexian-team/debusine/-/issues/398>`_ (either
+    directly or in a sub-workflow).
 
 
 .. _workflow-event-reactions:
@@ -299,8 +920,8 @@ task with names like ``$PACKAGE_$VERSION`` by using this action::
     collection: 'internal@collections'
     name_template: '{package}_{version}'
     variables:
-      package: 'deb_fields.Package'
-      version: 'deb_fields.Version'
+      '$package': 'deb_fields.Package'
+      '$version': 'deb_fields.Version'
 
 .. _action-update-collection-with-data:
 

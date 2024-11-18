@@ -33,8 +33,14 @@ See also https://code.djangoproject.com/ticket/35807
 from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import Optional, TYPE_CHECKING, Union
 
-from debusine.db.models import Scope, Workspace
+from django.contrib.auth.models import AnonymousUser
+
+if TYPE_CHECKING:
+    from debusine.db.models import Scope, Token, User, Workspace
+    from debusine.db.models.scopes import ScopeRoles
+    from debusine.db.models.workspaces import WorkspaceRoles
 
 
 class ContextConsistencyError(Exception):
@@ -42,94 +48,230 @@ class ContextConsistencyError(Exception):
 
 
 class Context:
-    """Storage for Debusine application context."""
+    """
+    Storage for Debusine application context.
+
+    Setting the application context needs to be done in a specific order:
+
+    1. ``context.set_scope()``
+    2. ``context.set_user()``
+    3. ``workspace.set_current()``
+
+    This reflects the order in which information is available in the middleware
+    chain, where scope is needed first in order to activate URL resolution,
+    which is a prerequisite of the auth layer which will then populate the user.
+    """
 
     # https://github.com/django/asgiref/issues/473
 
     # Use slots to catch typos in functions that set context variables
-    __slots__ = ["_scope", "_workspace"]
+    __slots__ = [
+        "_permission_checks_disabled",
+        "_scope",
+        "_scope_roles",
+        "_user",
+        "_worker_token",
+        "_workspace",
+        "_workspace_roles",
+    ]
 
     def __init__(self) -> None:
         """Initialize the default values."""
         super().__init__()
-        self._scope: ContextVar[Scope | None] = ContextVar(
-            "scope", default=None
-        )
-        self._workspace: ContextVar[Workspace | None] = ContextVar(
-            "workspace", default=None
+        self._permission_checks_disabled: ContextVar[bool] = ContextVar(
+            "permission_checks_disabled", default=False
         )
 
+        self._scope: ContextVar[Optional["Scope"]] = ContextVar(
+            "scope", default=None
+        )
+
+        self._scope_roles: ContextVar[frozenset["ScopeRoles"] | None] = (
+            ContextVar("scope_roles", default=None)
+        )
+
+        self._user: ContextVar[Union["User", "AnonymousUser", None]] = (
+            ContextVar("user", default=None)
+        )
+
+        self._worker_token: ContextVar[Optional["Token"]] = ContextVar(
+            "worker_token", default=None
+        )
+
+        self._workspace: ContextVar[Optional["Workspace"]] = ContextVar(
+            "workspace", default=None
+        )
+        self._workspace_roles: ContextVar[
+            frozenset["WorkspaceRoles"] | None
+        ] = ContextVar("workspace_roles", default=None)
+
     @property
-    def scope(self) -> Scope | None:
+    def permission_checks_disabled(self) -> bool:
+        """
+        Return True if in a management command.
+
+        This is used to skip permission checks in situations like management
+        commands or test fixture setup.
+        """
+        return self._permission_checks_disabled.get()
+
+    @contextmanager
+    def disable_permission_checks(self) -> Generator[None, None, None]:
+        """Set admin mode for the duration of the context manager."""
+        orig = self.permission_checks_disabled
+        self._permission_checks_disabled.set(True)
+        try:
+            yield
+        finally:
+            self._permission_checks_disabled.set(orig)
+
+    @property
+    def scope(self) -> Optional["Scope"]:
         """Get the current scope."""
         return self._scope.get()
 
-    @scope.setter
-    def scope(self, new_scope: Scope | None) -> None:
+    def require_scope(self) -> "Scope":
+        """
+        Get the current scope.
+
+        :raises ContextConsistencyError: if the scope is not set
+        """
+        if (scope := self.scope) is None:
+            raise ContextConsistencyError("scope is not set in context")
+        return scope
+
+    def set_scope(self, new_scope: "Scope") -> None:
         """
         Set the current scope.
 
-        If a workspace is currently set for a different scope, it will be set to
-        None.
+        This needs to be called *before* ``set_user``.
+
+        :raises ContextConsistencyError: if the scope had already been set
         """
-        if new_scope is None:
-            self._scope.set(None)
-            self._workspace.set(None)
-            return
+        if (scope := self.scope) is not None:
+            raise ContextConsistencyError(f"Scope was already set to {scope}")
 
         self._scope.set(new_scope)
-
-        if (
-            current_workspace := self.workspace
-        ) is not None and current_workspace.scope != new_scope:
-            self._workspace.set(None)
+        self._user.set(None)
+        self._workspace.set(None)
 
     @property
-    def workspace(self) -> Workspace | None:
+    def user(self) -> Union["User", "AnonymousUser", None]:
+        """
+        Get the current user.
+
+        :return: the current user, or None if it has not been initialized yet
+                 from the request
+        """
+        return self._user.get()
+
+    def require_user(self) -> Union["User", "AnonymousUser"]:
+        """
+        Get the current user.
+
+        :raises ContextConsistencyError: if the user is not set
+        """
+        if (user := self.user) is None:
+            raise ContextConsistencyError("user is not set in context")
+        return user
+
+    def set_user(self, new_user: Union["User", "AnonymousUser"]) -> None:
+        """
+        Set the current user.
+
+        This needs to be set *after* ``set_scope``.
+        """
+        if (scope := self.scope) is None:
+            raise ContextConsistencyError("Cannot set user before scope")
+
+        if (user := self.user) is not None:
+            raise ContextConsistencyError(f"User was already set to {user}")
+
+        # TODO: Scope visibility checks should happen here. Currently scopes
+        # are always visible, so the only thing needed is this comment as a
+        # placeholder
+
+        self._user.set(new_user)
+        self._scope_roles.set(frozenset(scope.get_roles(new_user)))
+
+    @property
+    def worker_token(self) -> Optional["Token"]:
+        """Get the current worker token."""
+        return self._worker_token.get()
+
+    def set_worker_token(self, new_token: "Token") -> None:
+        """
+        Set the current worker token.
+
+        :raises ContextConsistencyError: if the token had already been set
+        """
+        if not new_token.enabled:
+            raise ContextConsistencyError("Token is disabled")
+        if self.worker_token is not None:
+            raise ContextConsistencyError("Token was already set")
+        self._worker_token.set(new_token)
+
+    @property
+    def workspace(self) -> Optional["Workspace"]:
         """Get the current workspace."""
         return self._workspace.get()
 
-    @workspace.setter
-    def workspace(self, new_workspace: Workspace | None) -> None:
+    def require_workspace(self) -> "Workspace":
         """
-        Set the current workspace.
+        Get the current workspace.
 
-        If the scope is not set, the scope will also be set using the
-        workspace's scope.
-
-        If the workspace belongs to a scope that is not the current scope,
-        ContextConsistencyError is raised.
+        :raises ContextConsistencyError: if the workspace is not set
         """
-        if new_workspace is None:
-            self._workspace.set(None)
-            return
+        if (workspace := self.workspace) is None:
+            raise ContextConsistencyError("workspace is not set in context")
+        return workspace
 
-        if (current_scope := self.scope) is None:
-            self._scope.set(new_workspace.scope)
-            self._workspace.set(new_workspace)
-        elif current_scope == new_workspace.scope:
-            self._workspace.set(new_workspace)
-        else:
-            raise ContextConsistencyError(
-                f"workspace scope {new_workspace.scope.name!r}"
-                f" does not match current scope {current_scope.name!r}"
-            )
+    @property
+    def scope_roles(self) -> frozenset["ScopeRoles"]:
+        """Get the roles the current user has on the current Scope."""
+        if (roles := self._scope_roles.get()) is not None:
+            return roles
+        raise ContextConsistencyError("user is not set")
+
+    @property
+    def workspace_roles(self) -> frozenset["WorkspaceRoles"]:
+        """Get the roles the current user has on the current Workspace."""
+        if (roles := self._workspace_roles.get()) is not None:
+            return roles
+        raise ContextConsistencyError("workspace is not set")
 
     def reset(self) -> None:
         """Reset the application context to default values."""
+        self._user.set(None)
+        self._worker_token.set(None)
         self._scope.set(None)
+        self._scope_roles.set(None)
         self._workspace.set(None)
+        self._workspace_roles.set(None)
+        self._permission_checks_disabled.set(False)
 
     @contextmanager
     def local(self) -> Generator[None, None, None]:
         """Restore application context when the context manager ends."""
+        orig_user = self.user
+        orig_worker_token = self.worker_token
         orig_scope = self.scope
+        orig_scope_roles = self._scope_roles.get()
         orig_workspace = self.workspace
+        orig_workspace_roles = self._workspace_roles.get()
+        orig_permission_checks_disabled = self.permission_checks_disabled
         try:
             yield
         finally:
+            self._user.set(orig_user)
+            self._worker_token.set(orig_worker_token)
             self._scope.set(orig_scope)
+            self._scope_roles.set(orig_scope_roles)
             self._workspace.set(orig_workspace)
+            self._workspace_roles.set(orig_workspace_roles)
+            self._permission_checks_disabled.set(
+                orig_permission_checks_disabled
+            )
 
 
 context = Context()

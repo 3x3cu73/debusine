@@ -31,8 +31,8 @@ from debusine.server.collections.debian_suite import (
     DebianSuiteManager,
     make_pool_filename,
 )
+from debusine.server.tasks import APTMirror
 from debusine.server.tasks.aptmirror import (
-    APTMirror,
     InconsistentMirrorError,
     Plan,
     PlanAdd,
@@ -506,7 +506,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -582,7 +582,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -643,7 +643,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         """`add_source` downloads and adds a source package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -703,7 +703,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -859,7 +859,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -928,7 +928,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1026,7 +1026,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         """`add_binary` downloads and adds a binary package."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1091,7 +1091,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         """`add_binary` renames downloaded binary packages if necessary."""
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1156,7 +1156,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         temp_path = self.create_temporary_directory()
         collection = self.create_suite_collection("bookworm")
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1214,7 +1214,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1266,7 +1266,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
         collection.data["may_reuse_versions"] = True
         collection.save()
         manager = DebianSuiteManager(collection)
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 
@@ -1354,7 +1354,7 @@ class APTMirrorTests(TestHelpersMixin, TestCase):
 
         Most of the details are tested elsewhere; we mock them for brevity.
         """
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
         task = self.create_apt_mirror_task("bookworm")
         task.set_work_request(work_request)
 

@@ -32,9 +32,9 @@ from debusine.client.models import (
     RemoteArtifact,
     StrMaxLength255,
 )
-from debusine.tasks import TaskConfigError
+from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
-from debusine.tasks.lintian import Lintian, LintianVersionParseError
+from debusine.tasks.lintian import LintianVersionParseError
 from debusine.tasks.models import LintianDynamicData, LintianPackageType
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,

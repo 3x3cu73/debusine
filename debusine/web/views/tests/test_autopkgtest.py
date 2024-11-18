@@ -16,7 +16,8 @@ from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.context import context
+from debusine.db.models import Artifact, WorkRequest, Workspace
 from debusine.tasks.models import (
     AutopkgtestDynamicData,
     LookupMultiple,
@@ -35,17 +36,21 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         source_artifact: Artifact,
         binary_artifacts: list[Artifact],
         context_artifacts: list[Artifact] | None = None,
+        workspace: Workspace | None = None,
     ) -> WorkRequest:
         """Create an autopkgtest work request for some artifacts."""
         environment_lookup: int | str
+        if workspace is None:
+            workspace = self.playground.get_default_workspace()
         if "vendor" in environment_artifact.data:
             environments_collection = self.playground.create_collection(
                 environment_artifact.data["vendor"],
                 CollectionCategory.ENVIRONMENTS,
+                workspace=workspace,
             )
             environments_collection.manager.add_artifact(
                 environment_artifact,
-                user=self.get_test_user(),
+                user=self.playground.get_default_user(),
                 variables={"backend": "unshare"},
             )
             environment_lookup = "{vendor}/match:codename={codename}".format(
@@ -64,7 +69,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 context_artifact.id for context_artifact in context_artifacts
             ]
 
-        return self.create_work_request(
+        return self.playground.create_work_request(
             result=WorkRequest.Results.SUCCESS,
             task_data={
                 "host_architecture": "amd64",
@@ -72,6 +77,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 "input": task_data_input,
             },
             task_name="autopkgtest",
+            workspace=workspace,
         )
 
     def create_autopkgtest_artifact(
@@ -536,6 +542,10 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
 
     def test_template_output(self) -> None:
         """Generic output of the template."""
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(
+                name="Public", public=True
+            )
         environment_artifact, _ = self.create_artifact(
             paths=["system.tar.xz"],
             category=ArtifactCategory.SYSTEM_TARBALL,
@@ -546,23 +556,30 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
                 "variant": "",
             },
             create_files=True,
+            workspace=workspace,
         )
         source_artifact, _ = self.create_artifact(
             paths=["hello.dsc"],
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={"name": "hello", "version": "1.0", "type": "dpkg"},
             create_files=True,
+            workspace=workspace,
         )
         binary_artifact_1, _ = self.create_artifact(
-            paths=["hello-1.deb"], create_files=True
+            paths=["hello-1.deb"],
+            create_files=True,
+            workspace=workspace,
         )
         binary_artifact_2, _ = self.create_artifact(
-            paths=["hello-2.deb"], create_files=True
+            paths=["hello-2.deb"],
+            create_files=True,
+            workspace=workspace,
         )
         work_request: WorkRequest = self.create_work_request_for_artifacts(
             environment_artifact,
             source_artifact,
             [binary_artifact_1, binary_artifact_2],
+            workspace=workspace,
         )
         work_request.dynamic_task_data = AutopkgtestDynamicData(
             environment_id=environment_artifact.id,

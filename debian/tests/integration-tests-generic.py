@@ -16,12 +16,15 @@ Does not test any sbuild related code.
 
 import argparse
 import logging
+import os
 import shutil
 import sys
 import textwrap
 import unittest
 from pathlib import Path
 
+import lxml.html
+import requests
 import yaml
 
 from utils.client import Client
@@ -214,6 +217,40 @@ class IntegrationGenericTests(unittest.TestCase):
 
         self.assertEqual(show_work_request_output["status"], expected_status)
         self.assertEqual(show_work_request_output["result"], expected_result)
+
+    def test_web_login(self):
+        """
+        Ensure the web interface is accessible after login.
+
+        Catches unit-tests-escaping issues like
+        https://salsa.debian.org/freexian-team/debusine/-/issues/563
+        """
+        s = requests.session()
+        r = s.get(f"{Configuration.get_base_url()}/accounts/login")
+        html = lxml.html.fromstring(r.content)
+        csrftoken = html.xpath(
+            """//input[@name="csrfmiddlewaretoken"]/@value"""
+        )[0]
+        with open(os.getenv("AUTOPKGTEST_TMP") + "/test-password.txt") as f:
+            password = f.read()[:-1]
+        r = s.post(
+            f"{Configuration.get_base_url()}/debusine/accounts/login/",
+            {
+                "username": "test-user",
+                "password": password,
+                "csrfmiddlewaretoken": csrftoken,
+            },
+            # Referer required in https
+            headers={
+                "Referer": f"{Configuration.get_base_url()}/accounts/login"
+            },
+        )
+        html = lxml.html.fromstring(r.content)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            html.xpath("""//ul[@id='navbar-right']/li/a/text()""")[0].strip(),
+            "test-user",
+        )
 
 
 if __name__ == '__main__':

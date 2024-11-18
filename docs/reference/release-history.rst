@@ -4,8 +4,140 @@
 Release history
 ===============
 
-0.6.0
------
+.. _release-0.7.2:
+
+0.7.2 (2024-11-13)
+------------------
+
+Quality
+~~~~~~~
+
+* Use ``hello`` from bookworm in piuparts integration test.
+
+.. _release-0.7.1:
+
+0.7.1 (2024-11-12)
+------------------
+
+Quality
+~~~~~~~
+
+* Fetch packages from matching suites in integration tests.
+
+.. _release-0.7.0:
+
+0.7.0 (2024-11-12)
+------------------
+
+Server
+~~~~~~
+
+* Unblock reverse-dependencies when aborting a work request.
+* Upgrade to Django 4.2.
+* Implement an admin role for scopes.
+* Validate group names.
+* Add ``debusine-admin group`` management command.
+* Add :ref:`make_signed_source workflow <workflow-make-signed-source>`.
+* Add API for monitoring worker status.
+* Add roles for workspaces.
+* Handle scopes in workspace management commands.
+* Add an initial set of permission predicates.
+* Add scope visibility permission check.
+* Use workspace permissions in collection lookup.
+* Force evaluation of lazy ``request.user`` in ``AuthorizationMiddleware``.
+* Don't ignore failed elements of multiple lookups.
+* Make the default workspace public.
+* Improve command-line handling of constraint violations.
+* Add :ref:`singleton collections <collection-singleton>`.
+* Add permission for creating workspaces.
+* Add :ref:`lintian workflow <workflow-lintian>`.
+* Fix ``debusine-admin create_workspace --default-expiration-delay``
+  command-line parsing.
+* Support lookups that match items of multiple types.
+* Add :ref:`piuparts workflow <workflow-piuparts>`.
+* Add :ref:`qa workflow <workflow-qa>`.
+* Implement ``signing_template_names`` in :ref:`sbuild workflow
+  <workflow-sbuild>`.
+* Add ``same_work_request`` lookup filter to :ref:`debian:package-build-logs
+  collection <collection-package-build-logs>`.
+* Add :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.
+* Add :ref:`task-copy-collection-items`.
+
+Web UI
+~~~~~~
+
+* Disallow public access to work requests in private workspaces.
+* Prototype implementation of scopes in URLs.
+* Handle workspaces with the same name in different scopes.
+* Remove ``workspace/`` segment from URLs.
+
+Client
+~~~~~~
+
+* Implement scope support.
+* Correctly download artifacts with directories in file paths.
+
+Worker
+~~~~~~
+
+* :ref:`SystemBootstrap task <system-bootstrap-task>`:
+
+  * Allow keyring URLs starting with ``file:///usr/share/keyrings/``.
+  * Write non-ASCII-armored keyrings to ``.gpg`` rather than ``.asc``.
+
+* :ref:`task-sbuild`:
+
+  * Relax ``binnmu_maintainer`` validation in dynamic data to avoid failures
+    if ``DEBUSINE_FQDN`` is under a non-email-suitable domain.
+  * Drop unnecessary ``sbuild:host_architecture`` from dynamic metadata.
+
+* Add :ref:`task-debdiff`.
+
+Signing
+~~~~~~~
+
+* :ref:`task-sign`:
+
+  * Fail if signing failed.
+  * Use detached signatures when signing UEFI files.
+  * Take multiple unsigned artifacts and sign them all with the same key.
+
+* Register :ref:`task-debsign`, which previously existed but was unusable.
+
+Documentation
+~~~~~~~~~~~~~
+
+* Indicate that kmod keys aren't (yet?) supported.
+* Split signing service documentation into :ref:`explanation
+  <explanation-signing-service>` and :ref:`reference
+  <reference-signing-service>`.
+* Add an :ref:`explanation of lookups <explanation-lookups>`.
+* Document the :ref:`debusine-worker CLI <debusine-worker-cli>`.
+* Move :ref:`artifact relationships <artifact-relationships>` documentation
+  to reference.
+* Point to bookworm-backports instead of deb.freexian.com.
+* Update :ref:`add-new-worker` to explain how to enable a signing worker.
+* Add :ref:`how-to for configuring a YubiHSM <configure-hsm>`.
+* Install a signing worker in the :ref:`installation tutorial
+  <tutorial-install-debusine>`.
+* Document the :ref:`debusine-signing CLI <debusine-signing-cli>`.
+* Add blueprint for changing the UI to be more workflow-centered.
+* Restructure the hierarchy of reference documentation pages.
+* Document how to generate signing keys.
+* Add blueprint for copying artifacts between workspaces.
+* Add blueprint for a URL redesign.
+
+Quality
+~~~~~~~
+
+* Add more type annotations for tasks.
+* Fix test failures in non-English locales.
+* Skip simplesystemimagebuild test with UML >= 6.11um1 for now.
+
+.. _release-0.6.0:
+
+0.6.0 (2024-10-10)
+------------------
 
 Server
 ~~~~~~
@@ -107,6 +239,8 @@ Quality
   <https://github.com/PyCQA/isort>`__.
 * Make coverage reports briefer.
 
+.. _release-0.5.0:
+
 0.5.0 (2024-09-03)
 ------------------
 
@@ -205,6 +339,8 @@ Quality
   running on the same machine.
 * Make task-killing tests more reliable.
 
+.. _release-0.4.1:
+
 0.4.1 (2024-06-28)
 ------------------
 
@@ -230,6 +366,8 @@ Quality
 ~~~~~~~
 
 * Fix license classifier in ``setup.cfg``.
+
+.. _release-0.4.0:
 
 0.4.0 (2024-06-24)
 ------------------
@@ -280,6 +418,8 @@ Quality
 * Fix cleanup order in an integration test which caused failures on slow
   architectures.
 
+.. _release-0.3.2:
+
 0.3.2 (2024-06-03)
 ------------------
 
@@ -301,6 +441,8 @@ Quality
 
 * Fix several race conditions and timeouts that caused autopkgtest failures
   on slow architectures.
+
+.. _release-0.3.1:
 
 0.3.1 (2024-05-28)
 ------------------
@@ -343,6 +485,8 @@ Quality
 
 * Skip some integration tests for architectures that weren't in bookworm.
 * Add enums for artifact and collection categories, to guard against typos.
+
+.. _release-0.3.0:
 
 0.3.0 (2024-05-23)
 ------------------
@@ -479,6 +623,8 @@ Quality
 * Auto-format HTML templates using djlint.
 * Add infrastructure for more semantic testing of HTML output.
 
+.. _release-0.2.1:
+
 0.2.1 (2024-03-07)
 ------------------
 
@@ -509,6 +655,8 @@ Quality
 ~~~~~~~
 
 * Enforce mypy project-wide, including all Django components.
+
+.. _release-0.2.0:
 
 0.2.0 (2024-02-29)
 ------------------
@@ -643,6 +791,8 @@ Quality
 * Support pydantic 1 and 2.
 * Apply mypy, pyupgrade, and shellcheck consistently.
 * Sync ``(Build-)Depends`` with ``setup.cfg``.
+
+.. _release-0.1.0:
 
 0.1.0 (2022-09-09)
 ------------------

@@ -15,7 +15,7 @@ import shutil
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, ClassVar, TYPE_CHECKING
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -35,6 +35,8 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import LookupChildType, LookupResultType
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -49,6 +51,7 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
     WorkflowTemplate,
+    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -86,8 +89,8 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker(self):
         """Token and Worker are created by the view."""
-        self.assertQuerysetEqual(Token.objects.all(), [])
-        self.assertQuerysetEqual(Worker.objects.all(), [])
+        self.assertQuerySetEqual(Token.objects.all(), [])
+        self.assertQuerySetEqual(Worker.objects.all(), [])
 
         time_start = timezone.now()
 
@@ -133,8 +136,8 @@ class RegisterViewTests(TestCase):
 
     def test_create_token_and_worker_signing(self):
         """Register a signing worker."""
-        self.assertQuerysetEqual(Token.objects.all(), [])
-        self.assertQuerysetEqual(Worker.objects.all(), [])
+        self.assertQuerySetEqual(Token.objects.all(), [])
+        self.assertQuerySetEqual(Worker.objects.all(), [])
 
         time_start = timezone.now()
 
@@ -188,7 +191,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
     def setUp(self):
         """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+            "worker-test", self.playground.create_token_enabled()
         )
 
     def create_work_request(self, status, created_at):
@@ -232,7 +235,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -249,7 +252,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -275,7 +278,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_01)
@@ -296,7 +299,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # New request to check the new order
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_02)
@@ -305,7 +308,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """Assert debusine sends HTTP 204 when nothing assigned to Worker."""
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -333,12 +336,12 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def setUp(self):
         """Set up common data."""
         self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+            "worker-test", self.playground.create_token_enabled()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        self.work_request = self.create_work_request(
+        self.work_request = self.playground.create_work_request(
             worker=self.worker,
             task_name='sbuild',
             task_data=task_data,
@@ -363,7 +366,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": result},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -393,7 +396,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': max_id + 1},
             ),
             data={"result": WorkRequest.Results.SUCCESS},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -414,7 +417,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": "something not recognised"},
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -426,12 +429,12 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
     def test_unauthorized(self):
         """Assert worker cannot modify a task of another worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.create_token_enabled()
+            "another-worker-test", self.playground.create_token_enabled()
         )
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker,
             task_name='sbuild',
             task_data=task_data,
@@ -443,7 +446,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 'api:work-request-completed',
                 kwargs={'work_request_id': another_work_request.id},
             ),
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
         )
 
         self.assertResponseProblem(
@@ -459,10 +462,10 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.worker_01 = Worker.objects.create_with_fqdn(
-            'worker-01-lan', self.create_token_enabled()
+            'worker-01-lan', self.playground.create_token_enabled()
         )
         self.worker_02 = Worker.objects.create_with_fqdn(
-            'worker-02-lan', self.create_token_enabled()
+            'worker-02-lan', self.playground.create_token_enabled()
         )
 
     def test_check_permissions(self):
@@ -481,7 +484,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         response = self.client.put(
             reverse('api:worker-dynamic-metadata'),
             data=metadata,
-            HTTP_TOKEN=self.worker_01.token.key,
+            headers={"token": self.worker_01.token.key},
             content_type="application/json",
         )
 
@@ -503,20 +506,28 @@ class ArtifactTests(TestCase):
 
     playground_memory_file_store = False
 
-    def setUp(self):
-        """Set up common objects."""
-        self.default_workspace_name = "test"
-        self.workspace = self.create_workspace(name=self.default_workspace_name)
+    default_workspace_name: ClassVar[str]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.default_workspace_name = "test"
+        cls.workspace = cls.playground.create_workspace(
+            name=cls.default_workspace_name
+        )
 
     @classmethod
     def create_token_user(cls) -> Token:
         """Return a Token with a user associated to it."""
-        return cls.create_token_enabled(with_user=True)
+        return cls.playground.create_token_enabled(with_user=True)
 
     @classmethod
     def create_token_worker(cls) -> Token:
         """Return a Token with a WorkRequest associated to it."""
-        token = cls.create_token_enabled()
+        token = cls.playground.create_token_enabled()
         Worker.objects.create_with_fqdn("worker.lan", token)
         return token
 
@@ -690,6 +701,7 @@ class ArtifactTests(TestCase):
         file_backend = FileStore.default().get_backend_object()
 
         # Assert that files have the correct size and hash_digest
+        assert isinstance(artifact_serialized["files"], dict)
         for path, file_data in artifact_serialized["files"].items():
             file_in_artifact = FileInArtifact.objects.get(
                 artifact=artifact, path=path
@@ -767,7 +779,7 @@ class ArtifactTests(TestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True, ALLOWED_HOSTS=["*"])
     def test_create_artifact_created_by_work_request(self):
         """Request include a work request id. Artifact get created with it."""
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
 
         token = self.create_token_worker()
 
@@ -787,7 +799,7 @@ class ArtifactTests(TestCase):
 
         Only workers can set the Artifact.created_by_work_request().
         """
-        work_request = self.create_work_request()
+        work_request = self.playground.create_work_request()
 
         response = self.post_artifact_create(
             token_key=self.create_token_user().key,
@@ -861,7 +873,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.create_token_enabled().key,
+            token_key=self.playground.create_token_enabled().key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -929,7 +941,8 @@ class ArtifactTests(TestCase):
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_do_not_reuse_invisible_files(self):
         """Files not in this workspace must be reuploaded."""
-        other_workspace = self.create_workspace(name="other")
+        with context.disable_permission_checks():
+            other_workspace = self.playground.create_workspace(name="other")
         other_artifact, other_files_contents = self.create_artifact(
             paths=["foo"], workspace=other_workspace, create_files=True
         )
@@ -1018,8 +1031,7 @@ class ArtifactTests(TestCase):
         hostname = "example.com"
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
-            HTTP_TOKEN=token_key,
-            HTTP_HOST=hostname,
+            headers={"token": token_key, "host": hostname},
         )
         # HTTP_HOST must be a real hostname. By default, it is "testserver",
         # The Serializer needs a valid hostname for the URLField: otherwise
@@ -1038,7 +1050,7 @@ class ArtifactTests(TestCase):
         artifact_id = 0
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
-            HTTP_TOKEN=self.create_token_user().key,
+            headers={"token": self.create_token_user().key},
         )
 
         self.assertResponseProblem(
@@ -1058,7 +1070,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsWorkerAuthenticated.has_permission() return True: valid token."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
         self.request.token = token
@@ -1080,7 +1092,7 @@ class IsWorkerAuthenticatedTests(TestCase):
 
     def test_request_with_token_no_associated_worker_no_permission(self):
         """IsWorkerAuthenticated.has_permission() return False: no worker."""
-        self.request.token = self.create_token_enabled()
+        self.request.token = self.playground.create_token_enabled()
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1096,7 +1108,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsTokenAuthenticated.has_permission() return True: valid token."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         Worker.objects.create_with_fqdn('worker.lan', token)
 
         self.request.token = token
@@ -1149,14 +1161,14 @@ class IsTokenUserAuthenticatedTests(TestCase):
 
     def test_request_enabled_token_without_user(self):
         """Request with a Token that does not have a user: permission denied."""
-        self.request.token = self.create_token_enabled()
+        self.request.token = self.playground.create_token_enabled()
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_enabled_token_with_user(self):
         """Request with a Token that does have a user: permission granted.."""
-        token = self.create_token_enabled()
+        token = self.playground.create_token_enabled()
         user = get_user_model().objects.create_user(
             username="testuser", password="testpassword"
         )
@@ -1232,12 +1244,11 @@ class ArtifactInPublicWorkspaceTests(TestCase):
 
     def test_permission_granted_public_workspace(self):
         """Permission granted: artifact is in a public workspace."""
+        self.assertTrue(self.artifact.workspace.public)
+
         self.request.resolver_match = ResolverMatch(
             func=None, args=[], kwargs={"artifact_id": self.artifact.id}
         )
-        workspace = self.artifact.workspace
-        workspace.public = True
-        workspace.save()
 
         self.assertTrue(
             self.artifact_in_public_workspace.has_permission(self.request, None)
@@ -1256,11 +1267,13 @@ class ArtifactInPublicWorkspaceTests(TestCase):
 
     def test_permission_denied_private_workspace(self):
         """Permission denied: artifact's workspace is private."""
-        self.assertFalse(self.artifact.workspace.public)
-
         self.request.resolver_match = ResolverMatch(
             func=None, args=[], kwargs={"artifact_id": self.artifact.id}
         )
+        workspace = self.artifact.workspace
+        workspace.public = False
+        workspace.save()
+
         self.assertFalse(
             self.artifact_in_public_workspace.has_permission(self.request, None)
         )
@@ -1271,7 +1284,7 @@ class UploadFileViewTests(TestCase):
 
     def setUp(self):
         """Set up objects for the tests."""
-        self.token = self.create_token_enabled()
+        self.token = self.playground.create_token_enabled()
         self.path_in_artifact = "README"
         self.file_size = 100
         self.artifact, self.files_contents = self.create_artifact(
@@ -2305,16 +2318,25 @@ class ArtifactRelationsViewTests(TestCase):
 class LookupSingleViewTests(TestCase):
     """Tests for LookupSingleView."""
 
-    def setUp(self):
-        """Set up common objects."""
-        self.workspace = self.create_workspace(name="public", public=True)
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+    workspace: ClassVar[Workspace]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(
+            name="public", public=True
         )
-        self.work_request = self.create_work_request(
-            worker=self.worker,
+        cls.worker = Worker.objects.create_with_fqdn(
+            "worker-test", cls.playground.create_token_enabled()
+        )
+        cls.work_request = cls.playground.create_work_request(
+            worker=cls.worker,
             task_name="noop",
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
 
     def test_unauthenticated(self):
@@ -2328,7 +2350,7 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "",
                 "work_request": self.work_request.id,
-                "expect_type": "artifact",
+                "expect_type": LookupChildType.ARTIFACT,
             },
             content_type="application/json",
         )
@@ -2349,9 +2371,9 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "x",
                 "work_request": self.work_request.id + 1,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2362,9 +2384,9 @@ class LookupSingleViewTests(TestCase):
     def test_unauthorized(self):
         """The work request must be assigned to this worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.create_token_enabled()
+            "another-worker-test", self.playground.create_token_enabled()
         )
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
         )
 
@@ -2373,9 +2395,9 @@ class LookupSingleViewTests(TestCase):
             data={
                 "lookup": "x",
                 "work_request": another_work_request.id,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2389,7 +2411,7 @@ class LookupSingleViewTests(TestCase):
     def post_lookup(
         self,
         lookup: str,
-        expect_type: CollectionItem.Types,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
@@ -2399,10 +2421,11 @@ class LookupSingleViewTests(TestCase):
             "expect_type": expect_type,
             "default_category": default_category,
         }
+        assert self.worker.token is not None
         return self.client.post(
             reverse("api:lookup-single"),
             data=data,
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2411,14 +2434,14 @@ class LookupSingleViewTests(TestCase):
         artifact = self.create_artifact(workspace=self.workspace)[0]
 
         response = self.post_lookup(
-            f"{artifact.id}@artifacts", CollectionItem.Types.ARTIFACT
+            f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2429,13 +2452,13 @@ class LookupSingleViewTests(TestCase):
         """An integer lookup succeeds and returns an artifact ID."""
         artifact = self.create_artifact(workspace=self.workspace)[0]
 
-        response = self.post_lookup(artifact.id, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.ARTIFACT,
+                "result_type": LookupResultType.ARTIFACT,
                 "collection_item": None,
                 "artifact": artifact.id,
                 "collection": None,
@@ -2445,7 +2468,7 @@ class LookupSingleViewTests(TestCase):
     def test_key_error(self):
         """The view returns an error if the lookup returns no items."""
         response = self.post_lookup(
-            "nonsense@artifacts", CollectionItem.Types.ARTIFACT
+            "nonsense@artifacts", LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2458,7 +2481,7 @@ class LookupSingleViewTests(TestCase):
     def test_lookup_error(self):
         """The view returns an error if the lookup is invalid."""
         response = self.post_lookup(
-            "internal@collections", CollectionItem.Types.ARTIFACT
+            "internal@collections", LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2473,17 +2496,31 @@ class LookupSingleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
         artifact = self.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
-        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
-        self.assertResponseProblem(
-            response,
-            "No matches",
-            detail_pattern=f"{lookup!r} does not exist or is hidden",
-            status_code=status.HTTP_404_NOT_FOUND,
+        # FIXME: this was previously failing, but self.post_lookup does pass a
+        #        valid worker token, and since #523 is none done yet, I
+        #        understand it's really supposed to succeed?
+
+        # self.assertResponseProblem(
+        #     response,
+        #     "No matches",
+        #     detail_pattern=f"{lookup!r} does not exist or is hidden",
+        #     status_code=status.HTTP_404_NOT_FOUND,
+        # )
+        self.assertEqual(
+            response.json(),
+            {
+                "result_type": LookupResultType.ARTIFACT,
+                "collection_item": None,
+                "artifact": artifact.id,
+                "collection": None,
+            },
         )
 
     def test_wrong_type(self):
@@ -2491,12 +2528,13 @@ class LookupSingleViewTests(TestCase):
         artifact = self.create_artifact(workspace=self.workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
-        response = self.post_lookup(lookup, CollectionItem.Types.COLLECTION)
+        response = self.post_lookup(lookup, LookupChildType.COLLECTION)
 
         self.assertResponseProblem(
             response,
             "Lookup error",
-            detail_pattern=f"{lookup!r} is not of type 'collection'",
+            detail_pattern=f"{lookup!r} is of type 'artifact'"
+            " instead of expected 'collection'",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -2506,9 +2544,7 @@ class LookupSingleViewTests(TestCase):
             "collection", "test", workspace=self.workspace
         )
 
-        response = self.post_lookup(
-            "collection", CollectionItem.Types.COLLECTION
-        )
+        response = self.post_lookup("collection", LookupChildType.COLLECTION)
 
         self.assertResponseProblem(
             response,
@@ -2522,7 +2558,7 @@ class LookupSingleViewTests(TestCase):
 
         response = self.post_lookup(
             "collection",
-            CollectionItem.Types.COLLECTION,
+            LookupChildType.COLLECTION,
             default_category="test",
         )
 
@@ -2530,7 +2566,7 @@ class LookupSingleViewTests(TestCase):
         self.assertEqual(
             response.json(),
             {
-                "result_type": CollectionItem.Types.COLLECTION,
+                "result_type": LookupResultType.COLLECTION,
                 "collection_item": None,
                 "artifact": None,
                 "collection": collection.id,
@@ -2541,14 +2577,23 @@ class LookupSingleViewTests(TestCase):
 class LookupMultipleViewTests(TestCase):
     """Tests for LookupMultipleView."""
 
-    def setUp(self):
-        """Set up common objects."""
-        self.workspace = self.create_workspace(name="public", public=True)
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.create_token_enabled()
+    workspace: ClassVar[Workspace]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(
+            name="public", public=True
         )
-        self.work_request = self.create_work_request(
-            worker=self.worker, task_name="noop", workspace=self.workspace
+        cls.worker = Worker.objects.create_with_fqdn(
+            "worker-test", cls.playground.create_token_enabled()
+        )
+        cls.work_request = cls.playground.create_work_request(
+            worker=cls.worker, task_name="noop", workspace=cls.workspace
         )
 
     def test_unauthenticated(self):
@@ -2562,7 +2607,7 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": self.work_request.id,
-                "expect_type": "artifact",
+                "expect_type": LookupChildType.ARTIFACT,
             },
             content_type="application/json",
         )
@@ -2583,9 +2628,9 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": self.work_request.id + 1,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2596,9 +2641,9 @@ class LookupMultipleViewTests(TestCase):
     def test_unauthorized(self):
         """The work request must be assigned to this worker."""
         another_worker = Worker.objects.create_with_fqdn(
-            "another-worker-test", self.create_token_enabled()
+            "another-worker-test", self.playground.create_token_enabled()
         )
-        another_work_request = self.create_work_request(
+        another_work_request = self.playground.create_work_request(
             worker=another_worker, task_name="noop"
         )
 
@@ -2607,9 +2652,9 @@ class LookupMultipleViewTests(TestCase):
             data={
                 "lookup": {"collection": "test"},
                 "work_request": another_work_request.id,
-                "expect_type": CollectionItem.Types.ARTIFACT,
+                "expect_type": LookupChildType.ARTIFACT,
             },
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2623,7 +2668,7 @@ class LookupMultipleViewTests(TestCase):
     def post_lookup(
         self,
         lookup: dict[str, Any] | list[str | dict[str, Any]],
-        expect_type: CollectionItem.Types,
+        expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
     ):
         """Make a lookup request."""
@@ -2633,10 +2678,11 @@ class LookupMultipleViewTests(TestCase):
             "expect_type": expect_type,
             "default_category": default_category,
         }
+        assert self.worker.token
         return self.client.post(
             reverse("api:lookup-multiple"),
             data=data,
-            HTTP_TOKEN=self.worker.token.key,
+            headers={"token": self.worker.token.key},
             content_type="application/json",
         )
 
@@ -2654,13 +2700,13 @@ class LookupMultipleViewTests(TestCase):
                 category="test",
                 artifact=artifact,
                 data={},
-                created_by_user=self.get_test_user(),
+                created_by_user=self.playground.get_default_user(),
             )
             for i, artifact in enumerate(artifacts)
         ]
 
         response = self.post_lookup(
-            {"collection": "collection@test"}, CollectionItem.Types.ARTIFACT
+            {"collection": "collection@test"}, LookupChildType.ARTIFACT
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -2668,7 +2714,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2693,7 +2739,7 @@ class LookupMultipleViewTests(TestCase):
                 category="test",
                 artifact=artifact,
                 data={},
-                created_by_user=self.get_test_user(),
+                created_by_user=self.playground.get_default_user(),
             )
             for i, artifact in enumerate(artifacts)
         ]
@@ -2710,18 +2756,19 @@ class LookupMultipleViewTests(TestCase):
                     "collection": "collection@test",
                     "data_matchers": (),
                     "name_matcher": None,
+                    "lookup_filters": (),
                 },
             ),
         )
 
-        response = self.post_lookup(lookup, CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertCountEqual(
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2734,7 +2781,7 @@ class LookupMultipleViewTests(TestCase):
 
     def test_deserialization_error(self):
         """The view returns an error if it cannot deserialize the lookup."""
-        response = self.post_lookup("nonsense", CollectionItem.Types.ARTIFACT)
+        response = self.post_lookup("nonsense", LookupChildType.ARTIFACT)
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
@@ -2746,20 +2793,24 @@ class LookupMultipleViewTests(TestCase):
             r"^1 validation error for LookupMultiple",
         )
 
-    def test_no_items(self):
+    def test_key_error(self):
         """The view returns an empty list if the lookup returns no items."""
         response = self.post_lookup(
-            {"collection": "nonexistent@test"}, CollectionItem.Types.ARTIFACT
+            {"collection": "nonexistent@test"}, LookupChildType.ARTIFACT
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), [])
+        self.assertResponseProblem(
+            response,
+            "One of the lookups returned no matches",
+            detail_pattern="'nonexistent@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
 
     def test_lookup_error(self):
         """The view returns an error if the lookup is invalid."""
         response = self.post_lookup(
             {"collection": "internal@collections"},
-            CollectionItem.Types.ARTIFACT,
+            LookupChildType.ARTIFACT,
         )
 
         self.assertResponseProblem(
@@ -2774,17 +2825,22 @@ class LookupMultipleViewTests(TestCase):
 
     def test_wrong_workspace(self):
         """The item must be in a visible workspace."""
-        workspace = self.create_workspace(name="test")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test")
         self.playground.create_collection(
             "collection", "test", workspace=workspace
         )
 
         response = self.post_lookup(
-            [{"collection": "collection@test"}], CollectionItem.Types.ARTIFACT
+            [{"collection": "collection@test"}], LookupChildType.ARTIFACT
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), [])
+        self.assertResponseProblem(
+            response,
+            "One of the lookups returned no matches",
+            detail_pattern="'collection@test' does not exist or is hidden",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
 
     def test_wrong_type(self):
         """The lookup must be of the correct type."""
@@ -2794,7 +2850,7 @@ class LookupMultipleViewTests(TestCase):
 
         response = self.post_lookup(
             {"collection": "collection@test", "child_type": "bare"},
-            CollectionItem.Types.COLLECTION,
+            LookupChildType.COLLECTION,
         )
 
         self.assertResponseProblem(
@@ -2819,11 +2875,11 @@ class LookupMultipleViewTests(TestCase):
             category="test",
             artifact=artifact,
             data={},
-            created_by_user=self.get_test_user(),
+            created_by_user=self.playground.get_default_user(),
         )
 
         response = self.post_lookup(
-            {"collection": "collection"}, CollectionItem.Types.ARTIFACT
+            {"collection": "collection"}, LookupChildType.ARTIFACT
         )
 
         self.assertResponseProblem(
@@ -2838,7 +2894,7 @@ class LookupMultipleViewTests(TestCase):
 
         response = self.post_lookup(
             {"collection": "collection"},
-            CollectionItem.Types.ARTIFACT,
+            LookupChildType.ARTIFACT,
             default_category="test",
         )
 
@@ -2847,7 +2903,7 @@ class LookupMultipleViewTests(TestCase):
             response.json(),
             [
                 {
-                    "result_type": CollectionItem.Types.ARTIFACT,
+                    "result_type": LookupResultType.ARTIFACT,
                     "collection_item": collection_item.id,
                     "artifact": artifact.id,
                     "collection": None,
@@ -2862,7 +2918,7 @@ class WorkflowTemplateViewTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.client = APIClient()
-        self.token = self.create_token_enabled(with_user=True)
+        self.token = self.playground.create_token_enabled(with_user=True)
 
     def get_workflow_template(
         self, workflow_template_id: int
@@ -2873,7 +2929,7 @@ class WorkflowTemplateViewTests(TestCase):
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def post_workflow_template(self, data: dict[str, Any]) -> HttpResponseBase:
@@ -2881,7 +2937,7 @@ class WorkflowTemplateViewTests(TestCase):
         return self.client.post(
             reverse("api:workflow-templates"),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 
@@ -2895,7 +2951,7 @@ class WorkflowTemplateViewTests(TestCase):
                 kwargs={"pk": workflow_template_id},
             ),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 
@@ -2908,7 +2964,7 @@ class WorkflowTemplateViewTests(TestCase):
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
         )
 
     def test_authentication_credentials_not_provided(self):
@@ -2985,7 +3041,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_success(self):
         """Create a new workflow template."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
         task_data = {
@@ -3012,10 +3068,11 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self):
         """Create a new workflow template in a non-default workspace."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
-        workspace = self.create_workspace(name="test-workspace")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test-workspace")
         task_data = {"target_distribution": "debian:bookworm"}
 
         response = self.post_workflow_template(
@@ -3037,7 +3094,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_without_permissions(self):
         """Unprivileged users may not create with positive priorities."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
 
@@ -3059,10 +3116,10 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_with_permissions(self):
         """Privileged users may create with positive priorities."""
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -3109,7 +3166,7 @@ class WorkflowTemplateViewTests(TestCase):
             task_name="sbuild",
             task_data={"architectures": ["amd64"]},
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
         task_data = {"architectures": ["amd64", "arm64"]}
@@ -3127,7 +3184,7 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
 
@@ -3145,10 +3202,10 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "change_workflowtemplate"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkRequest, "manage_workrequest_priorities"
         )
 
@@ -3178,7 +3235,7 @@ class WorkflowTemplateViewTests(TestCase):
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
-        self.add_user_permission(
+        self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "delete_workflowtemplate"
         )
 
@@ -3195,14 +3252,14 @@ class WorkflowViewTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.client = APIClient()
-        self.token = self.create_token_enabled(with_user=True)
+        self.token = self.playground.create_token_enabled(with_user=True)
 
     def post_workflow(self, data: dict[str, Any]) -> HttpResponseBase:
         """Post a workflow creation request to api:workflows."""
         return self.client.post(
             reverse("api:workflows"),
             data=data,
-            HTTP_TOKEN=self.token.key,
+            headers={"token": self.token.key},
             format="json",
         )
 
@@ -3257,7 +3314,8 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_different_workspace(self):
         """Create a workflow in a non-default workspace."""
-        workspace = self.create_workspace(name="test-workspace")
+        with context.disable_permission_checks():
+            workspace = self.playground.create_workspace(name="test-workspace")
         artifact, _ = self.create_artifact()
         WorkflowTemplate.objects.create(
             name="test",

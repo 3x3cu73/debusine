@@ -36,7 +36,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
             Token.objects.create(),
         )
 
-        self.assertQuerysetEqual(Worker.objects.connected(), [worker_connected])
+        self.assertQuerySetEqual(Worker.objects.connected(), [worker_connected])
 
     def test_waiting_for_work_request(self) -> None:
         """Test WorkerManager.waiting_for_work_request() return a Worker."""
@@ -46,27 +46,27 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         # WorkerManagement.waiting_for_work_request: returns no workers because
         # the worker is not connected
-        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         worker.mark_connected()
 
         # Now the Worker is ready to have a task assigned
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
         # A task is assigned to the worker
-        work_request = self.create_work_request(worker=worker)
+        work_request = self.playground.create_work_request(worker=worker)
 
         # The worker is not ready (it is busy with a task assigned)
-        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         # The task finished
         work_request.status = WorkRequest.Statuses.COMPLETED
         work_request.save()
 
         # The worker is ready: the WorkRequest that had assigned finished
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
@@ -82,25 +82,25 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         # WorkerManagement.waiting_for_work_request: returns no workers because
         # the worker is not connected
-        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         worker.mark_connected()
 
         # Now the Worker is ready to have a task assigned
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
         # Assign two tasks to the worker; it can still accept more work
         for _ in range(2):
-            work_request = self.create_work_request(worker=worker)
-            self.assertQuerysetEqual(
+            work_request = self.playground.create_work_request(worker=worker)
+            self.assertQuerySetEqual(
                 Worker.objects.waiting_for_work_request(), [worker]
             )
 
         # Assign a third task to the worker; it is now as busy as it allows
-        work_request = self.create_work_request(worker=worker)
-        self.assertQuerysetEqual(Worker.objects.waiting_for_work_request(), [])
+        work_request = self.playground.create_work_request(worker=worker)
+        self.assertQuerySetEqual(Worker.objects.waiting_for_work_request(), [])
 
         # The third task finished
         work_request.status = WorkRequest.Statuses.COMPLETED
@@ -108,7 +108,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
 
         # Although it is still running some tasks, the worker can accept
         # more work again
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker]
         )
 
@@ -124,7 +124,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         )
         worker_disabled.mark_connected()
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker_enabled]
         )
 
@@ -263,7 +263,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         )
         self.assertFalse(worker.is_busy())
 
-        work_request = self.create_work_request(worker=worker)
+        work_request = self.playground.create_work_request(worker=worker)
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.PENDING)
         self.assertTrue(worker.is_busy())
@@ -287,7 +287,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         worker.save()
         for _ in range(3):
             self.assertFalse(worker.is_busy())
-            work_request = self.create_work_request(worker=worker)
+            work_request = self.playground.create_work_request(worker=worker)
             work_request.assign_worker(worker)
         self.assertTrue(worker.is_busy())
         work_request.mark_aborted()
@@ -301,16 +301,16 @@ class WorkerTests(TestHelpersMixin, TestCase):
 
         worker_2 = self.playground.create_worker()
 
-        work_request_1 = self.create_work_request(
+        work_request_1 = self.playground.create_work_request(
             worker=worker_1, mark_running=True
         )
-        work_request_2 = self.create_work_request(
+        work_request_2 = self.playground.create_work_request(
             worker=worker_1, mark_running=True
         )
-        self.create_work_request(worker=worker_1, mark_running=False)
-        self.create_work_request(worker=worker_2, mark_running=True)
+        self.playground.create_work_request(worker=worker_1, mark_running=False)
+        self.playground.create_work_request(worker=worker_2, mark_running=True)
 
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
             worker_1.running_work_requests(), [work_request_1, work_request_2]
         )
 

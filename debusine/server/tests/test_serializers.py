@@ -15,6 +15,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
+from debusine.client.models import LookupChildType
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     File,
@@ -27,6 +28,8 @@ from debusine.server.serializers import (
     ArtifactSerializer,
     ArtifactSerializerResponse,
     FileSerializer,
+    LookupMultipleSerializer,
+    LookupSingleSerializer,
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
@@ -40,13 +43,13 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
     def setUp(self):
         """Initialize test."""
-        self.token = self.create_token_enabled(with_user=True)
+        self.token = self.playground.create_token_enabled(with_user=True)
 
         worker = Worker.objects.create_with_fqdn(
-            'worker.lan', self.create_token_enabled()
+            'worker.lan', self.playground.create_token_enabled()
         )
 
-        self.work_request = self.create_work_request(
+        self.work_request = self.playground.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,
@@ -398,6 +401,70 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
+
+
+class LookupSingleSerializerTests(TestHelpersMixin, TestCase):
+    """Tests for LookupSingleSerializer."""
+
+    def test_expect_type(self) -> None:
+        """Test possible values of `expect_type`."""
+        work_request = self.playground.create_work_request()
+
+        for expect_type, validated_expect_type in (
+            # All the items in LookupChildType are valid.
+            *((str(item), item) for item in LookupChildType),
+            # These specific values are mapped to their corresponding items
+            # in LookupChildType, for compatibility with old clients.
+            ("b", LookupChildType.BARE),
+            ("a", LookupChildType.ARTIFACT),
+            ("c", LookupChildType.COLLECTION),
+        ):
+            with self.subTest(expect_type=expect_type):
+                data = {
+                    "lookup": {"collection": "test"},
+                    "work_request": work_request.id,
+                    "expect_type": expect_type,
+                }
+
+                serializer = LookupSingleSerializer(data=data)
+
+                self.assertTrue(serializer.is_valid())
+                self.assertEqual(
+                    serializer.validated_data["expect_type"],
+                    validated_expect_type,
+                )
+
+
+class LookupMultipleSerializerTests(TestHelpersMixin, TestCase):
+    """Tests for LookupMultipleSerializer."""
+
+    def test_expect_type(self) -> None:
+        """Test possible values of `expect_type`."""
+        work_request = self.playground.create_work_request()
+
+        for expect_type, validated_expect_type in (
+            # All the items in LookupChildType are valid.
+            *((str(item), item) for item in LookupChildType),
+            # These specific values are mapped to their corresponding items
+            # in LookupChildType, for compatibility with old clients.
+            ("b", LookupChildType.BARE),
+            ("a", LookupChildType.ARTIFACT),
+            ("c", LookupChildType.COLLECTION),
+        ):
+            with self.subTest(expect_type=expect_type):
+                data = {
+                    "lookup": "x",
+                    "work_request": work_request.id,
+                    "expect_type": expect_type,
+                }
+
+                serializer = LookupMultipleSerializer(data=data)
+
+                self.assertTrue(serializer.is_valid())
+                self.assertEqual(
+                    serializer.validated_data["expect_type"],
+                    validated_expect_type,
+                )
 
 
 class WorkflowTemplateSerializerTests(TestCase):
