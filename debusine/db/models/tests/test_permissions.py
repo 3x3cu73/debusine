@@ -64,7 +64,7 @@ class PermissionsTests(TestCase):
     user: ClassVar[User]
     user1: ClassVar[User]
     group: ClassVar[Group]
-    token: ClassVar[Token]
+    worker_token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -77,7 +77,7 @@ class PermissionsTests(TestCase):
         cls.group = cls.playground.create_group_role(
             cls.scope, Scope.Roles.OWNER
         )
-        cls.token = cls.playground.create_token_enabled()
+        cls.worker_token = cls.playground.create_worker_token()
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""
@@ -104,7 +104,7 @@ class PermissionsTests(TestCase):
 
     def test_permission_check_user_unset_with_token(self) -> None:
         """Test the permission_check decorator with no user but a token."""
-        context.set_worker_token(self.token)
+        context.set_worker_token(self.worker_token)
 
         res = MockResource()
         self.assertFalse(res._pred(None))
@@ -153,7 +153,7 @@ class PermissionsTests(TestCase):
 
     def test_permission_filter_user_unset_with_token(self) -> None:
         """Test permission_filter with the no user in context but a token."""
-        context.set_worker_token(self.token)
+        context.set_worker_token(self.worker_token)
 
         # User unset defaults to AnonymousUser()
         self.assertQuerySetEqual(perm_filter(User.objects.all(), None), [])

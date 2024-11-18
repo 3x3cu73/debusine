@@ -658,7 +658,7 @@ class WorkspaceTests(TestCase):
     def test_set_current_with_token(self) -> None:
         """Test set_current without user."""
         context.set_scope(self.scope)
-        context.set_worker_token(self.playground.create_token_enabled())
+        context.set_worker_token(self.playground.create_worker_token())
         self.a.set_current()
         self.assertEqual(context.workspace, self.a)
         self.assertEqual(context.workspace_roles, frozenset())
@@ -870,16 +870,12 @@ class WorkspaceTests(TestCase):
             denied=self.a,
         )
 
-        token = self.playground.create_token_enabled()
-        token.worker = self.playground.create_worker()
-        token.save()
-
         # Workspace is now accessible also without user information
         self.assertPermission(
             "can_display",
             users=(None, AnonymousUser(), self.user),
             allowed=[self.a, self.b, self.c, self.d, self.system],
-            token=token,
+            token=self.playground.create_worker_token(),
         )
 
     def test_create_checks(self) -> None:
@@ -1062,16 +1058,12 @@ class WorkspaceTests(TestCase):
             denied=self.a,
         )
 
-        token = self.playground.create_token_enabled()
-        token.worker = self.playground.create_worker()
-        token.save()
-
         # Workspace is now accessible also without user information
         self.assertPermission(
             "can_create_artifacts",
             users=(None, AnonymousUser(), self.user),
             allowed=[self.a, self.b, self.c, self.d, self.system],
-            token=token,
+            token=self.playground.create_worker_token(),
         )
 
 

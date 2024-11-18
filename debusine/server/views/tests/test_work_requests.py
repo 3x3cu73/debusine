@@ -201,11 +201,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Set up common data."""
         super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
-            "worker-01", self.playground.create_token_enabled()
+            "worker-01", token=self.playground.create_bare_token()
         )
+        self.playground.create_worker_token(self.worker_01)
 
         # This token would be used by a debusine client using the API
-        self.token = self.playground.create_token_enabled(with_user=True)
+        self.token = self.playground.create_user_token()
 
     @classmethod
     def setUpTestData(cls) -> None:
@@ -233,7 +234,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             email="superuser@mail.none",
             password="testsuperpass",
         )
-        return self.playground.create_token_enabled(user=user)
+        return self.playground.create_user_token(user=user)
 
     def post_work_requests(
         self,
@@ -255,9 +256,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_check_permissions_get_token_must_be_enabled(self):
         """An enabled token is needed to request a WorkRequest."""
-        token = self.playground.create_token_enabled()
-        token.disable()
-        token.save()
+        self.token.disable()
+        self.token.save()
         self.create_test_work_request()
 
         response = self.client.get(
@@ -265,14 +265,16 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 "api:work-request-detail",
                 kwargs={"work_request_id": self.work_request_01.id},
             ),
-            headers={"token": token.key},
+            headers={"token": self.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_check_permissions_post_token_must_have_user_associated(self):
         """The token must have a user associated for creating a WorkRequest."""
-        token = self.playground.create_token_enabled()
+        token = Token.objects.create()
+        token.enable()
+        token.save()
 
         work_request_serialized = {
             "task_name": "sbuild",
@@ -617,7 +619,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_success(self):
         """Patch a work request and return its new representation."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(with_user=True)
+        token = self.playground.create_user_token()
         self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
@@ -640,7 +642,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_empty(self):
         """An empty patch to a work request does nothing."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(with_user=True)
+        token = self.playground.create_user_token()
 
         response = self.client.patch(
             reverse(
@@ -680,7 +682,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_negative_adjustment(self):
         """Users can set negative adjustments on their own work requests."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(
+        token = self.playground.create_user_token(
             user=self.work_request_01.created_by
         )
 
@@ -702,7 +704,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_own_request_positive_adjustment(self):
         """Users cannot set positive adjustments on their own work requests."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(
+        token = self.playground.create_user_token(
             user=self.work_request_01.created_by
         )
 
@@ -725,7 +727,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_without_permission(self):
         """Setting positive adjustments requires a special permission."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(with_user=True)
+        token = self.playground.create_user_token()
 
         response = self.client.patch(
             reverse(
@@ -746,7 +748,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_patch_work_request_disallowed_property(self):
         """Only certain properties of work requests may be patched."""
         self.create_test_work_request()
-        token = self.playground.create_token_enabled(with_user=True)
+        token = self.playground.create_user_token()
         self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
@@ -787,7 +789,7 @@ class WorkRequestRetryViewTests(TestCase):
         super().setUpTestData()
         cls.work_request = cls.playground.create_work_request(task_name="noop")
         # This token would be used by a debusine client using the API
-        cls.token = cls.playground.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_user_token()
 
     def post(
         self,
@@ -891,7 +893,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()
         # This token would be used by a debusine client using the API
-        cls.token = cls.playground.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_user_token()
 
     def post(
         self,
@@ -1194,7 +1196,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             task_name="externaldebsign",
             task_data={"unsigned": f"{cls.unsigned.id}@artifacts"},
         )
-        cls.token = cls.playground.create_token_enabled(with_user=True)
+        cls.token = cls.playground.create_user_token()
 
     def get(
         self, *, work_request_id: int | None = None, token: Token | None = None
@@ -1373,7 +1375,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         user = get_user_model().objects.create_user(
             username="another", email="another@example.org"
         )
-        token = self.playground.create_token_enabled(user=user)
+        token = self.playground.create_user_token(user=user)
 
         response = self.get(token=token)
 
@@ -1468,7 +1470,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         user = get_user_model().objects.create_user(
             username="another", email="another@example.org"
         )
-        token = self.playground.create_token_enabled(user=user)
+        token = self.playground.create_user_token(user=user)
 
         response = self.post(token=token, signed=self.create_signed_artifact())
 

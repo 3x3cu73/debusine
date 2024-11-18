@@ -93,7 +93,7 @@ class TestAppContext(TestContextBase, TestCase):
         cls.scope = cls.playground.default_scope
         cls.workspace = cls.playground.get_default_workspace()
         cls.user = cls.playground.get_default_user()
-        cls.worker_token = cls.playground.create_token_enabled()
+        cls.worker_token = cls.playground.create_worker_token()
 
     def setUp(self):
         """Ensure context is not left dirty by a bug in a previous test."""
@@ -304,7 +304,7 @@ class TestAppContext(TestContextBase, TestCase):
 
     def test_cannot_change_worker_token(self) -> None:
         """Changing user is not allowed."""
-        token1 = self.playground.create_token_enabled()
+        token1 = self.playground.create_worker_token()
 
         context.set_worker_token(self.worker_token)
         with self.assertRaisesRegex(
@@ -330,7 +330,7 @@ class TestThread(TestContextBase, TransactionTestCase):
         self.scope = self.playground.default_scope
         self.workspace = self.playground.get_default_workspace()
         self.user = self.playground.get_default_user()
-        self.worker_token = self.playground.create_token_enabled()
+        self.worker_token = self.playground.create_worker_token()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -359,7 +359,7 @@ class TestThread(TestContextBase, TransactionTestCase):
                 scope=scope1, name="test1", public=True
             )
             user1 = self.playground.create_user("test1")
-            token1 = self.playground.create_token_enabled()
+            token1 = self.playground.create_worker_token()
 
         self.assert_context_initial()
         context.set_scope(self.scope)

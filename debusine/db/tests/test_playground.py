@@ -773,3 +773,60 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNotNone(work_request.expire_at)
         assert work_request.expire_at is not None
         self.assertLess(work_request.expire_at, timezone.now())
+
+    def test_create_bare_token(self) -> None:
+        """create_bare_token for an enabled token with no user and worker."""
+        playground = Playground()
+        token = playground.create_bare_token()
+        self.assertTrue(token.enabled)
+        self.assertIsNone(token.user)
+        self.assertFalse(hasattr(token, "worker"))
+
+    def test_create_bare_token_disabled(self) -> None:
+        """create_bare_token for a disabled token with no user and worker."""
+        playground = Playground()
+        token = playground.create_bare_token(enabled=False)
+        self.assertFalse(token.enabled)
+        self.assertIsNone(token.user)
+        self.assertFalse(hasattr(token, "worker"))
+
+    def test_create_user_token(self) -> None:
+        """create_user_token returns an enabled token with user."""
+        playground = Playground()
+        token = playground.create_user_token()
+        self.assertTrue(token.enabled)
+        self.assertEqual(token.user, playground.get_default_user())
+        self.assertFalse(hasattr(token, "worker"))
+
+    def test_create_user_token_with_user(self) -> None:
+        """Test create_user_token with a given user."""
+        playground = Playground()
+        user = playground.create_user("test")
+        token = playground.create_user_token(user=user)
+        self.assertTrue(token.enabled)
+        self.assertEqual(token.user, user)
+        self.assertFalse(hasattr(token, "worker"))
+
+    def test_create_user_token_disabled(self) -> None:
+        """create_user_token returns a disabled token with user."""
+        playground = Playground()
+        token = playground.create_user_token(enabled=False)
+        self.assertFalse(token.enabled)
+        self.assertIsNotNone(token.user)
+        self.assertFalse(hasattr(token, "worker"))
+
+    def test_create_worker_token(self) -> None:
+        """create_user_token returns an enabled token with user."""
+        playground = Playground()
+        token = playground.create_worker_token()
+        self.assertTrue(token.enabled)
+        self.assertIsNone(token.user)
+        self.assertIsNotNone(token.worker)
+
+    def test_create_worker_token_disabled(self) -> None:
+        """create_user_token returns a disabled token with user."""
+        playground = Playground()
+        token = playground.create_worker_token(enabled=False)
+        self.assertFalse(token.enabled)
+        self.assertIsNone(token.user)
+        self.assertIsNotNone(token.worker)

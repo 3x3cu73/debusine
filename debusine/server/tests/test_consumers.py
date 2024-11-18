@@ -73,10 +73,9 @@ class WorkerConsumerMixin:
 
     def _create_worker(self):
         """Return a new Worker."""
-        token = self.playground.create_token_enabled()
-
-        worker = Worker.objects.create_with_fqdn("computer.lan", token)
-
+        worker = Worker.objects.create_with_fqdn(
+            "computer.lan", token=self.playground.create_bare_token()
+        )
         worker.set_dynamic_metadata(
             {
                 "cpu_cores": 4,
@@ -85,7 +84,6 @@ class WorkerConsumerMixin:
                 "sbuild:chroots": "bullseye-amd64",
             }
         )
-
         return worker
 
     async def connect(
@@ -428,9 +426,12 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         self.addCleanup(patcher.stop)
 
         token = await database_sync_to_async(
-            self.playground.create_token_enabled
+            self.playground.create_bare_token
         )()
-        await Worker.objects.acreate(registered_at=timezone.now(), token=token)
+        await Worker.objects.acreate(
+            registered_at=timezone.now(),
+            token=token,
+        )
 
         await self.assert_client_rejected(token.key, 'Service unavailable')
         mocked.assert_called()
@@ -542,7 +543,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
     def setUp(self):
         """Initialize test."""
         super().setUp()
-        self.token = self.playground.create_token_enabled(with_user=True)
+        self.token = self.playground.create_user_token()
 
     async def connect(
         self,

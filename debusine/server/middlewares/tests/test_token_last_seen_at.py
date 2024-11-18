@@ -31,7 +31,7 @@ class TokenLastSeenAtMiddlewareTests(TestCase):
     def setUp(self):
         """Set up objects for the tests."""
         super().setUp()
-        self.token = self.playground.create_token_enabled()
+        self.token = self.playground.create_worker_token()
         self.request_factory = RequestFactory()
 
     def test_update_last_seen_at(self):
@@ -49,7 +49,8 @@ class TokenLastSeenAtMiddlewareTests(TestCase):
 
     def test_store_token(self):
         """Token is stored in the request."""
-        request = self.request_factory.get("/", HTTP_TOKEN=self.token.key)
+        token = self.playground.create_user_token()
+        request = self.request_factory.get("/", HTTP_TOKEN=token.key)
 
         # Use the middleware
         middleware = TokenLastSeenAtMiddleware(
@@ -60,15 +61,12 @@ class TokenLastSeenAtMiddlewareTests(TestCase):
             middleware(request)
 
         # Verify that the token is stored
-        self.assertEqual(request.token, self.token)
+        self.assertEqual(request.token, token)
         # Token is not a worker token
         self.assertIsNone(context.worker_token)
 
     def test_store_worker_token(self):
         """Token is stored in the request."""
-        worker = self.playground.create_worker()
-        worker.token = self.token
-        worker.save()
         request = self.request_factory.get("/", HTTP_TOKEN=self.token.key)
 
         # Use the middleware
@@ -132,7 +130,7 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
     async def test_update_last_seen_at_store_token(self):
         """Request with a token updates token's last_seen_at."""
         token = await database_sync_to_async(
-            self.playground.create_token_enabled
+            self.playground.create_bare_token
         )()
 
         self.assertIsNone(token.last_seen_at)
@@ -160,12 +158,9 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
     async def test_update_last_seen_at_store_worker_token(self):
         """Request with a token updates token's last_seen_at."""
-        worker = await database_sync_to_async(self.playground.create_worker)()
         token = await database_sync_to_async(
-            self.playground.create_token_enabled
+            self.playground.create_worker_token
         )()
-        worker.token = token
-        await worker.asave()
 
         self.assertIsNone(token.last_seen_at)
 
@@ -225,9 +220,8 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
     async def test_request_token_disabled(self):
         """Request with a disabled Token."""
         token = await database_sync_to_async(
-            self.playground.create_token_enabled
-        )()
-        await database_sync_to_async(token.disable)()
+            self.playground.create_worker_token
+        )(enabled=False)
 
         scope_upstream = {
             "type": "http",
