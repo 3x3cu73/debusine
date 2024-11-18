@@ -32,6 +32,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from django.views import View
 from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.test import APIClient
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -1055,11 +1056,11 @@ class IsWorkerAuthenticatedTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.is_worker_authenticated = IsWorkerAuthenticated()
-        self.request = HttpRequest()
+        self.request = Request(HttpRequest())
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsWorkerAuthenticated.has_permission() return True: valid token."""
-        self.request.token = self.playground.create_worker_token()
+        self.request.auth = self.playground.create_worker_token()
         self.assertTrue(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1068,16 +1069,16 @@ class IsWorkerAuthenticatedTests(TestCase):
         """
         IsWorkerAuthenticated.has_permission() return False.
 
-        request.token is None.
+        request.auth is None.
         """
-        self.request.token = None
+        self.request.auth = None
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_token_no_associated_worker_no_permission(self):
         """IsWorkerAuthenticated.has_permission() return False: no worker."""
-        self.request.token = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
             self.is_worker_authenticated.has_permission(self.request, None)
         )
@@ -1089,18 +1090,18 @@ class IsTokenAuthenticatedTests(TestCase):
     def setUp(self):
         """Set up common objects."""
         self.is_token_authenticated = IsTokenAuthenticated()
-        self.request = HttpRequest()
+        self.request = Request(HttpRequest())
 
     def test_request_with_valid_token_worker_yes_permission(self):
         """IsTokenAuthenticated.has_permission() return True: valid token."""
-        self.request.token = self.playground.create_worker_token()
+        self.request.auth = self.playground.create_worker_token()
         self.assertTrue(
             self.is_token_authenticated.has_permission(self.request, None)
         )
 
     def test_request_with_non_existing_token_no_permission(self):
         """IsTokenAuthenticated.has_permission() return False: invalid token."""
-        self.request.token = None
+        self.request.auth = None
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
@@ -1111,7 +1112,7 @@ class IsTokenAuthenticatedTests(TestCase):
 
         The token is disabled.
         """
-        self.request.token = Token.objects.create()
+        self.request.auth = Token.objects.create()
         self.assertFalse(
             self.is_token_authenticated.has_permission(self.request, None)
         )
@@ -1123,33 +1124,33 @@ class IsTokenUserAuthenticatedTests(TestCase):
     def setUp(self):
         """Set up test."""
         self.is_token_user_authenticated = IsTokenUserAuthenticated()
-        self.request = HttpRequest()
+        self.request = Request(HttpRequest())
 
     def test_request_disabled_token(self):
         """Request with a Token header that is disabled: permission denied."""
-        self.request.token = Token.objects.create()
-        self.assertFalse(self.request.token.enabled)
+        self.request.auth = Token.objects.create()
+        self.assertFalse(self.request.auth.enabled)
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_non_existing_token(self):
         """Request without a token."""
-        self.request.token = None
+        self.request.auth = None
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_enabled_token_without_user(self):
         """Request with a Token that does not have a user: permission denied."""
-        self.request.token = self.playground.create_bare_token()
+        self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
 
     def test_request_enabled_token_with_user(self):
         """Request with a Token that does have a user: permission granted.."""
-        self.request.token = self.playground.create_user_token()
+        self.request.auth = self.playground.create_user_token()
         self.assertTrue(
             self.is_token_user_authenticated.has_permission(self.request, None)
         )
@@ -1161,7 +1162,7 @@ class IsUserAuthenticatedTests(TestCase):
     def setUp(self):
         """Set up tests."""
         self.is_user_authenticated = IsUserAuthenticated()
-        self.http_request = HttpRequest()
+        self.http_request = Request(HttpRequest())
 
     def test_user_is_not_authenticated(self):
         """Request without authenticated user: has_permission is False."""
@@ -1192,7 +1193,7 @@ class IsGetTests(TestCase):
     def setUp(self):
         """Set up tests."""
         self.is_get = IsGet()
-        self.http_request = HttpRequest()
+        self.http_request = Request(HttpRequest())
 
     def test_request_is_get(self):
         """Request method is GET. Return True."""

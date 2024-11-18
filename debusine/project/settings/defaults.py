@@ -183,7 +183,6 @@ MIDDLEWARE: list[str] = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
-    'debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware',  # noqa: E501
     'debusine.server.middlewares.scopes.AuthorizationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
@@ -237,6 +236,10 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 10,
     "EXCEPTION_HANDLER": "debusine.server.exceptions."
     "debusine_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "debusine.server.views.auth.DebusineTokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
 }
 
 # Password validation

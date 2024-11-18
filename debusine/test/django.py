@@ -22,6 +22,7 @@ from typing import (
     Generic,
     Protocol,
     TYPE_CHECKING,
+    TypeAlias,
     TypeVar,
     cast,
     runtime_checkable,
@@ -62,6 +63,9 @@ if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
 M = TypeVar("M", bound=Model)
+
+#: Type alias for response objects returned by the Django test client
+TestResponseType: TypeAlias = "_MonkeyPatchedWSGIResponse"
 
 
 class PermissionOverride(abc.ABC, Generic[M]):

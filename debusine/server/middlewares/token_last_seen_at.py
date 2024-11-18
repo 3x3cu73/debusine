@@ -8,52 +8,13 @@
 # contained in the LICENSE file.
 
 """Middleware for updating Worker.last_seen_at."""
-from collections.abc import Callable
 from typing import Any
 
-import django
 from channels.db import database_sync_to_async
 from django.utils import timezone
 
 from debusine.db.context import context
 from debusine.db.models import Token
-
-
-class TokenLastSeenAtMiddleware:
-    """
-    Save the Token in the scope and update Worker.last_seen_at.
-
-    Token available in the request helps to avoid double lookups.
-    """
-
-    def __init__(
-        self,
-        get_response: Callable[
-            [django.http.HttpRequest], django.http.HttpResponse
-        ],
-    ):
-        """Middleware API entry point."""
-        self.get_response = get_response
-
-    def __call__(self, request: django.http.HttpRequest):
-        """Middleware entry point."""
-        token_key = request.headers.get("token")
-
-        if token_key is None:
-            request.token = None  # type: ignore[attr-defined]
-            return self.get_response(request)
-
-        token = Token.objects.get_token_or_none(token_key)
-
-        if token is not None:
-            token.last_seen_at = timezone.now()
-            token.save()
-            if token.enabled and hasattr(token, "worker"):
-                context.set_worker_token(token)
-
-        request.token = token  # type: ignore[attr-defined]
-
-        return self.get_response(request)
 
 
 class TokenLastSeenAtMiddlewareChannels:

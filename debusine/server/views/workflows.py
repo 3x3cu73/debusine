@@ -84,7 +84,7 @@ class WorkflowTemplateView(
         """Only users with appropriate permissions may set priorities."""
         priority = serializer.validated_data.get("priority")
         if priority is not None and priority > 0:
-            token = self.request.token
+            token = self.request.auth
             # permission_classes is declared such that we won't get this far
             # unless the request has an enabled token with an associated
             # user.
@@ -127,7 +127,7 @@ class WorkflowView(views.APIView):
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        token = request.token
+        token = request.auth
         # permission_classes is declared such that we won't get this far
         # unless the request has an enabled token with an associated user.
         assert token is not None

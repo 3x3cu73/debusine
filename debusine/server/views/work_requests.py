@@ -107,7 +107,7 @@ class WorkRequestView(
         if "workspace" not in data:
             data["workspace"] = DEFAULT_WORKSPACE_NAME
 
-        data["created_by"] = request.token.user.id
+        data["created_by"] = request.auth.user.id
         work_request_deserialized = WorkRequestSerializer(
             data=data,
             only_fields=[
@@ -153,7 +153,7 @@ class WorkRequestView(
         task_name = data['task_name']
 
         task_types = [TaskTypes.WORKER]
-        if request.token.user.is_superuser:
+        if request.auth.user.is_superuser:
             task_types.append(TaskTypes.SERVER)
 
         for task_type in task_types:
@@ -239,7 +239,7 @@ class WorkRequestView(
         if priority_adjustment is None:
             pass
         else:
-            token = request.token
+            token = request.auth
             # permission_classes is declared such that we won't get this far
             # unless the request has an enabled token with an associated
             # user.
@@ -339,7 +339,7 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
         notes = serializer.validated_data.get("notes")
         action = serializer.validated_data.get("action")
 
-        token = self.request.token
+        token = self.request.auth
         # permission_classes is declared such that we won't get this far
         # unless the request has an enabled token with an associated user.
         assert token is not None
@@ -364,10 +364,7 @@ class IsWorkRequestCreator(BasePermission):
         self, request: Request, view: APIView, obj: Any  # noqa: U100
     ) -> bool:
         """Return True if the requester created the work request."""
-        if (
-            isinstance(obj, WorkRequest)
-            and request.token.user != obj.created_by
-        ):
+        if isinstance(obj, WorkRequest) and request.auth.user != obj.created_by:
             # Raise an explicit exception in this case for the sake of a
             # better error message.
             raise PermissionDenied(

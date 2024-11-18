@@ -45,7 +45,7 @@ class LookupSingleView(views.APIView):
         work_request = lookup_deserialized.validated_data["work_request"]
         lookup_user = request.user
 
-        if work_request.worker != getattr(request.token, "worker", None):
+        if work_request.worker != getattr(request.auth, "worker", None):
             return ProblemResponse(
                 f"Work request {work_request.id} is not assigned to the "
                 f"authenticated worker",
