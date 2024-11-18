@@ -19,19 +19,28 @@ from debusine.server.management import utils
 class UtilsTests(TestCase):
     """Tests for methods in management/utils.py."""
 
-    def test_value_or_dash_return_value(self) -> None:
-        """Assert value_or_dash("something") returns something."""
-        self.assertEqual(utils.value_or_dash("something"), "something")
+    def test_column_to_data(self) -> None:
+        """Test Column.to_data."""
+        col = utils.Column("foo", "Foo")
+        for val in (None, 1, "str", datetime.datetime.today()):
+            with self.subTest(val=val):
+                self.assertIs(col.to_data(val), val)
 
-    def test_value_or_dash_return_dash(self) -> None:
-        """Assert value_or_dash(None) returns "-"."""
-        self.assertEqual(utils.value_or_dash(None), "-")
+    def test_column_to_rich(self) -> None:
+        """Test Column.to_rich."""
+        col = utils.Column("foo", "Foo")
+        dt = datetime.datetime.today()
+        for val, expected in (
+            (None, "-"),
+            (1, "1"),
+            ("str", "str"),
+            (dt, dt.isoformat()),
+        ):
+            with self.subTest(val=val):
+                self.assertEqual(col.to_rich(val), expected)
 
-    def test_isoformat_datetime(self) -> None:
-        """Assert isoformat(dt) returns a formatted datetime."""
-        dt = datetime.datetime(2022, 7, 4, 12, 2, 43)
-        self.assertEqual(utils.datetime_to_isoformat(dt), "2022-07-04T12:02:43")
-
-    def test_isoformat_dash(self) -> None:
-        """Assert isoformat(None) returns "-"."""
-        self.assertEqual(utils.datetime_to_isoformat(None), "-")
+    def test_attrcolumn_to_data(self) -> None:
+        """Test Column.to_data."""
+        self.value = 42
+        col = utils.AttrColumn("value", "Value", "value")
+        self.assertIs(col.to_data(self), 42)

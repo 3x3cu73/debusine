@@ -9,66 +9,67 @@
 
 """Tests for the management command list_tokens."""
 from datetime import timedelta
+from typing import ClassVar
 
-from django.contrib.auth import get_user_model
-from django.test import TestCase
-
-from debusine.db.models import Token
+from debusine.db.context import context
+from debusine.db.models import Token, User
 from debusine.django.management.tests import call_command
+from debusine.server.management.commands.tests.utils import TabularOutputTests
+from debusine.test.django import TestCase
 
 
-class ListTokensCommandTests(TestCase):
+class ListTokensCommandTests(TabularOutputTests, TestCase):
     """Tests for the list_tokens command."""
+
+    user: ClassVar[User]
+    token: ClassVar[Token]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data for tests."""
+        super().setUpTestData()
+        cls.user = User.objects.create_user(
+            username="John", email="john@example.com"
+        )
+        cls.token = cls.playground.create_user_token(user=cls.user)
 
     def test_list_tokens_no_filtering(self) -> None:
         """list_tokens print the token key."""
-        user = get_user_model().objects.create_user(
-            username="John", email="john@example.com"
-        )
-        token = Token.objects.create(user=user, comment='Test comment')
-        assert token.user is not None
+        with self.assertPrintsTable() as output:
+            call_command('list_tokens')
 
-        stdout, stderr, _ = call_command('list_tokens')
-
-        self.assertIn(token.hash, stdout)
-        self.assertIn(token.user.username, stdout)
-        self.assertIn(token.created_at.isoformat(), stdout)
-        self.assertEqual(stdout.count(str(token.enabled)), 1)
-        self.assertIn(token.comment, stdout)
+        self.assertEqual(output.col(0), [self.token.hash])
+        self.assertEqual(output.col(1), [self.user.username])
+        self.assertEqual(output.col(2), [self.token.created_at.isoformat()])
+        self.assertEqual(output.col(3), ["True"])
+        self.assertEqual(output.col(4), [self.token.comment])
 
     def test_list_tokens_filtered_by_username(self) -> None:
         """list_tokens print the correct filtered owners."""
-        user = get_user_model().objects.create_user(
-            username="John", email="john@example.com"
-        )
-        token_john = Token.objects.create(user=user)
-        token_no_john = Token.objects.create()
-
-        stdout, stderr, _ = call_command('list_tokens', '--username', 'John')
-
-        self.assertIn(token_john.hash, stdout)
-        self.assertNotIn(token_no_john.hash, stdout)
+        self.playground.create_bare_token()
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command(
+                'list_tokens', '--username', 'John'
+            )
+        self.assertEqual(output.col(0), [self.token.hash])
 
     def test_list_tokens_sorted_by_created_at(self) -> None:
         """Tokens are sorted by created_at."""
-        user = get_user_model().objects.create_user(
-            username="John", email="john@example.com"
-        )
-        token_1 = Token.objects.create(user=user)
-        token_2 = Token.objects.create(user=user)
+        token_2 = self.playground.create_user_token(user=self.user)
 
-        stdout, _, _ = call_command('list_tokens')
+        with self.assertPrintsTable() as output:
+            call_command('list_tokens')
 
         # token_1 is displayed before token2 (ordered by created_at)
-        self.assertLess(stdout.index(token_1.hash), stdout.index(token_2.hash))
+        self.assertEqual(output.col(0), [self.token.hash, token_2.hash])
 
         # Make token_1.created_at later than token_2
-        token_1.created_at = token_2.created_at + timedelta(minutes=1)
-        token_1.save()
+        self.token.created_at = token_2.created_at + timedelta(minutes=1)
+        self.token.save()
 
-        stdout, _, _ = call_command('list_tokens')
+        with self.assertPrintsTable() as output:
+            call_command('list_tokens')
 
         # Now token_1 appear after token_2
-        self.assertGreater(
-            stdout.index(token_1.hash), stdout.index(token_2.hash)
-        )
+        self.assertEqual(output.col(0), [token_2.hash, self.token.hash])

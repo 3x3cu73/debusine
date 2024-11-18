@@ -13,7 +13,7 @@ from typing import Any
 
 from debusine.db.models import Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import print_workers
+from debusine.server.management.utils import Workers
 
 
 class Command(DebusineBaseCommand):
@@ -21,7 +21,14 @@ class Command(DebusineBaseCommand):
 
     help = "List all the workers"
 
+    def add_arguments(self, parser):
+        """Add CLI arguments for the list_tokens command."""
+        parser.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+
     def handle(self, *args: Any, **options: Any) -> None:
         """List the workers."""
         workers = Worker.objects.all()
-        print_workers(self.stdout, workers)
+        Workers(options["yaml"]).print(workers, self.stdout)
+        raise SystemExit(0)

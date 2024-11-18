@@ -13,7 +13,7 @@ from typing import Any
 
 from debusine.db.models import Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import print_workspaces
+from debusine.server.management.utils import Workspaces
 
 
 class Command(DebusineBaseCommand):
@@ -21,7 +21,14 @@ class Command(DebusineBaseCommand):
 
     help = "List all the workspaces"
 
+    def add_arguments(self, parser):
+        """Add CLI arguments for the list_tokens command."""
+        parser.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+
     def handle(self, *args: Any, **options: Any) -> None:
         """List the workspaces."""
         workspaces = Workspace.objects.all()
-        print_workspaces(self.stdout, workspaces)
+        Workspaces(options["yaml"]).print(workspaces, self.stdout)
+        raise SystemExit(0)
