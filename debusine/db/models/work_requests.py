@@ -556,6 +556,14 @@ class WorkRequest(models.Model):
         """Return an absolute URL to this work request."""
         return reverse("work_requests:detail", kwargs={"pk": self.pk})
 
+    def get_absolute_url_retry(self) -> str:
+        """Return an absolute URL to retry this work request."""
+        return reverse("work_requests:retry", kwargs={"pk": self.pk})
+
+    def get_absolute_url_unblock(self) -> str:
+        """Return an absolute URL to unblock this work request."""
+        return reverse("work_requests:unblock", kwargs={"pk": self.pk})
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the current instance."""
         if self._state.adding:

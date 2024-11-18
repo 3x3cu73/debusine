@@ -628,8 +628,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         form = tree.xpath("//form[@id='manual-unblock-form']")[0]
         self.assertEqual(
-            form.get("action"),
-            reverse("work_requests:unblock", kwargs={"pk": work_request.id}),
+            form.get("action"), work_request.get_absolute_url_unblock()
         )
         submit_buttons = [
             tag for tag in form.input if tag.get("type") == "submit"
@@ -1217,12 +1216,7 @@ class WorkRequestRetryViewTests(TestCase):
         """A non-authenticated request cannot retry."""
         for method in [self.client.get, self.client.post]:
             with self.subTest(method):
-                response = method(
-                    reverse(
-                        "work_requests:retry",
-                        kwargs={"pk": self.work_request.pk},
-                    )
-                )
+                response = method(self.work_request.get_absolute_url_retry())
                 self.assertContains(
                     response,
                     "You need to be authenticated to retry a Work Request",
@@ -1236,12 +1230,7 @@ class WorkRequestRetryViewTests(TestCase):
         self.work_request.save()
 
         self.client.force_login(self.user)
-        response = self.client.post(
-            reverse(
-                "work_requests:retry",
-                kwargs={"pk": self.work_request.pk},
-            )
-        )
+        response = self.client.post(self.work_request.get_absolute_url_retry())
         self.assertRedirects(response, self.work_request.get_absolute_url())
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
@@ -1253,15 +1242,11 @@ class WorkRequestRetryViewTests(TestCase):
     def test_retry_does_not_exist(self):
         """Try retrying a nonexistent work request."""
         pk = self.work_request.pk
+        url = self.work_request.get_absolute_url_retry()
         self.work_request.delete()
 
         self.client.force_login(self.user)
-        response = self.client.post(
-            reverse(
-                "work_requests:retry",
-                kwargs={"pk": pk},
-            )
-        )
+        response = self.client.post(url)
         self.assertContains(
             response,
             f"Work request {pk} not found",
@@ -1271,12 +1256,7 @@ class WorkRequestRetryViewTests(TestCase):
     def test_retry(self):
         """Try retrying a work request that cannot be retried."""
         self.client.force_login(self.user)
-        response = self.client.post(
-            reverse(
-                "work_requests:retry",
-                kwargs={"pk": self.work_request.pk},
-            )
-        )
+        response = self.client.post(self.work_request.get_absolute_url_retry())
 
         self.work_request.refresh_from_db()
         self.assertTrue(getattr(self.work_request, "superseded"))
@@ -1317,10 +1297,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         for method in ("get", "post"):
             with self.subTest(method):
                 response = getattr(self.client, method)(
-                    reverse(
-                        "work_requests:unblock",
-                        kwargs={"pk": self.work_request.pk},
-                    )
+                    self.work_request.get_absolute_url_unblock()
                 )
 
                 self.assertContains(
@@ -1336,9 +1313,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            )
+            self.work_request.get_absolute_url_unblock()
         )
 
         self.assertContains(
@@ -1351,6 +1326,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     def test_does_not_exist(self) -> None:
         """Try unblocking a nonexistent work request."""
         pk = self.work_request.pk
+        url = self.work_request.get_absolute_url_unblock()
         self.work_request.delete()
         self.playground.add_user_permission(
             self.user, WorkRequest, "change_workrequest"
@@ -1358,7 +1334,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse("work_requests:unblock", kwargs={"pk": pk}),
+            url,
             {"action": "Accept"},
         )
 
@@ -1377,9 +1353,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"notes": "\0"},
         )
 
@@ -1397,9 +1371,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"action": "Nonsense"},
         )
 
@@ -1420,9 +1392,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"action": "Accept"},
         )
 
@@ -1442,9 +1412,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"action": "Accept"},
         )
 
@@ -1470,9 +1438,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"notes": "Go away", "action": "Reject"},
         )
 
@@ -1498,9 +1464,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
 
         response = self.client.post(
-            reverse(
-                "work_requests:unblock", kwargs={"pk": self.work_request.pk}
-            ),
+            self.work_request.get_absolute_url_unblock(),
             {"notes": "Not sure", "action": "Record notes only"},
         )
 
