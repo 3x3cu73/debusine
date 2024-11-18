@@ -32,16 +32,27 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path
+from django.urls import URLPattern, URLResolver, include, path, re_path
 from django.views.generic import RedirectView
+
+from debusine.web.views.task_status import TaskStatusView
 
 # from django.conf import settings
 
 # if settings.DEBUG:
 #     import debug_toolbar
 
-service_urlpatterns = [
+service_urlpatterns: list[URLPattern | URLResolver] = [
     path("admin/", admin.site.urls),
+    path("status/queue/", TaskStatusView.as_view(), name="task-status"),
+    path(
+        "status/workers/",
+        include("debusine.web.urls.workers", namespace="workers"),
+    ),
+    path(
+        "user/",
+        include("debusine.web.urls.user", namespace="user"),
+    ),
 ]
 
 
@@ -70,10 +81,33 @@ def make_urlpatterns(scope: str) -> list[Any]:
             include('rest_framework.urls', namespace='rest_framework'),
         ),
         re_path(
-            r"^(?P<path>(?:accounts|work-request|workers|workspace|"
-            r"artifact|user|task-status)/.+)",
+            r"^(?P<path>(?:accounts|work-request|workspace|artifact)/.+)",
             RedirectView.as_view(
                 url=f"/{settings.DEBUSINE_DEFAULT_SCOPE}/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "task-status/<path:path>",
+            RedirectView.as_view(
+                url="/-/status/queue/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "workers/<path:path>",
+            RedirectView.as_view(
+                url="/-/status/workers/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "user/<path:path>",
+            RedirectView.as_view(
+                url="/-/user/%(path)s",
                 permanent=True,
                 query_string=True,
             ),

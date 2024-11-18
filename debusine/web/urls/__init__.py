@@ -9,8 +9,6 @@
 """Django pages URL's for Debusine."""
 from django.urls import include, path
 
-from debusine.web.views.task_status import TaskStatusView
-
 # Scoped URLs
 urlpatterns = [
     # TODO: move to unscoped
@@ -22,25 +20,6 @@ urlpatterns = [
     path(
         "work-request/",
         include("debusine.web.urls.work_requests", namespace="work-requests"),
-    ),
-    # TODO: move to unscoped
-    path(
-        "workers/",
-        include("debusine.web.urls.workers", namespace="workers"),
-    ),
-    # TODO: move to unscoped
-    path(
-        "user/",
-        include(
-            "debusine.web.urls.user",
-            namespace="user",
-        ),
-    ),
-    # TODO: move to unscoped, or filter by scope?
-    path(
-        "task-status/",
-        TaskStatusView.as_view(),
-        name="task-status",
     ),
     path(
         "",
