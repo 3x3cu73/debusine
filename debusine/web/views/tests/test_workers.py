@@ -13,6 +13,7 @@ from django.urls import reverse
 from rest_framework import status
 
 from debusine.db.context import context
+from debusine.db.playground import scenarios
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
@@ -22,8 +23,11 @@ from debusine.web.views.workers import WorkersListView
 class WorkersListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkersListView."""
 
+    scenario = scenarios.DefaultContext(set_current=True)
+
     def setUp(self) -> None:
         """Set up objects."""
+        super().setUp()
         self.factory = RequestFactory()
 
     def test_template_with_workers(self) -> None:

@@ -251,30 +251,28 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
     """Form for creating a Work Request."""
 
     yaml_fields = ["task_data"]
+    allowed_task_types: list[TaskTypes] = [
+        # TaskTypes.SERVER,
+        TaskTypes.WORKER,
+    ]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize WorkRequestForm."""
         self.user = kwargs.pop("user")
-
-        # self.field_order = ["workspace", "task_name", "data"]
-
+        self.workspace = kwargs.pop("workspace")
         super().__init__(*args, **kwargs)
 
-        self.fields["workspace"] = WorkspaceChoiceField(user=self.user)
-        if self.user.is_superuser:
-            tasks = BaseTask.task_names(TaskTypes.WORKER) + BaseTask.task_names(
-                TaskTypes.SERVER
-            )
-        else:
-            tasks = BaseTask.worker_task_names()
+        tasks = sum(
+            (BaseTask.task_names(t) for t in self.allowed_task_types), start=[]
+        )
         self.fields["task_name"] = ChoiceField(
             choices=lambda: [(name, name) for name in sorted(tasks)]
         )
 
-    def _get_task_type(self, name: str) -> TaskTypes:
+    def _get_task_type(self, name: str) -> TaskTypes:  # noqa: U100
         """Infer a task type from a task name."""
-        if self.user.is_superuser and not BaseTask.is_worker_task(name):
-            return TaskTypes.SERVER
+        # if not BaseTask.is_worker_task(name):
+        #     return TaskTypes.SERVER
         return TaskTypes.WORKER
 
     def full_clean(self) -> None:
@@ -289,6 +287,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         """Save the work request."""
         instance = super().save(commit=False)
         instance.created_by = self.user
+        instance.workspace = self.workspace
         instance.task_type = self._get_task_type(instance.task_name)
 
         if commit:
@@ -298,7 +297,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
 
     class Meta:
         model = WorkRequest
-        fields = ["workspace", "task_name", "task_data"]
+        fields = ["task_name", "task_data"]
 
 
 class WorkRequestUnblockForm(BootstrapMixin, Form):

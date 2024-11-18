@@ -24,7 +24,7 @@ from django.core.validators import ProhibitNullCharactersValidator
 from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
 from django.utils import timezone
-from lxml import html
+from lxml import etree, html
 from rest_framework import status
 
 from debusine.artifacts import LintianArtifact
@@ -32,7 +32,6 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     TaskDatabase,
-    User,
     WorkRequest,
     WorkflowTemplate,
     Workspace,
@@ -48,7 +47,7 @@ from debusine.tasks.models import TaskTypes
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
-from debusine.test.django import TestCase
+from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.lintian import LintianView
 from debusine.web.views.tests.test_views import _sort_table_handle
@@ -62,7 +61,7 @@ from debusine.web.views.work_request import (
 class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestDetailView class."""
 
-    workspace: ClassVar[Workspace]
+    scenario = scenarios.DefaultContext()
     source: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
 
@@ -71,27 +70,24 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common objects."""
         super().setUpTestData()
-        cls.workspace = cls.playground.create_workspace(
-            name="Public", public=True
-        )
         started_at = timezone.now()
         duration = 73
         completed_at = started_at + timedelta(seconds=duration)
 
         environment_item = cls.playground.create_debian_environment(
-            workspace=cls.workspace
+            workspace=cls.scenario.workspace
         )
         assert environment_item.artifact is not None
         environment = environment_item.artifact
 
         cls.source = cls.playground.create_source_artifact(
-            workspace=cls.workspace
+            workspace=cls.scenario.workspace
         )
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
             architecture="all",
             environment=environment,
-            workspace=cls.workspace,
+            workspace=cls.scenario.workspace,
         )
         cls.playground.compute_dynamic_data(cls.work_request)
         cls.work_request.mark_running()
@@ -100,6 +96,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         cls.work_request.started_at = started_at
         cls.work_request.completed_at = completed_at
         cls.work_request.save()
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.work_request.get_absolute_url(),
+        )
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
@@ -148,26 +151,27 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request_private_workspace_unauthenticated(self) -> None:
         """Work requests in private workspaces 403 to the unauthenticated."""
-        with context.disable_permission_checks():
-            private_workspace = self.playground.create_workspace(name="Private")
+        private_workspace = self.playground.create_workspace(name="Private")
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
-        self.assertContains(
-            response,
-            "You need to be authenticated to view this Work Request",
-            status_code=status.HTTP_403_FORBIDDEN,
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "Workspace Private not found in scope debusine",
         )
 
     def test_get_work_request_private_workspace_authenticated(self) -> None:
         """Work requests in private workspaces 200 to the authenticated."""
-        with context.disable_permission_checks():
-            private_workspace = self.playground.create_workspace(name="Private")
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
-        self.client.force_login(self.playground.get_default_user())
+        self.client.force_login(self.scenario.user)
 
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -416,7 +420,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A workflow root shows information on its descendants."""
         template = WorkflowTemplate.objects.create(
             name="test",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
@@ -427,7 +431,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
@@ -508,7 +512,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """A workflow child shows information on its root/parent/descendants."""
         template = WorkflowTemplate.objects.create(
             name="test",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
@@ -519,7 +523,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         child_template = WorkflowTemplate.objects.create(
             name="child",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
@@ -700,130 +704,107 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestListView class."""
 
-    private_workspace: ClassVar[Workspace]
-    public_workspace: ClassVar[Workspace]
+    scenario = scenarios.DefaultContext()
 
-    only_public_work_requests_message = (
-        "Not authenticated. Only work requests "
-        "in public workspaces are listed."
-    )
+    def assertListsWorkRequests(
+        self, tree: etree._Element, work_requests: list[WorkRequest]
+    ) -> None:
+        """Ensure the list view shows the given work requests only."""
+        table = tree.xpath("//table[@id='work_request-list']")[0]
+        for idx, work_request in enumerate(work_requests):
+            self.assertWorkRequestRow(table.tbody.tr[idx], work_request)
+        self.assertEqual(len(table.tbody.tr), len(work_requests))
 
-    @classmethod
-    @context.disable_permission_checks()
-    def setUpTestData(cls) -> None:
-        """Create workspaces used in the tests."""
-        super().setUpTestData()
-        cls.private_workspace = cls.playground.create_workspace(name="Private")
-        cls.public_workspace = cls.playground.create_workspace(
-            name="Public", public=True
+    def assertNoWorkRequests(self, tree: etree._Element) -> None:
+        """Ensure the list view shows no work requests."""
+        self.assertEqual(len(tree.xpath("//table[@id='work_request-list']")), 0)
+        p = tree.xpath("//p[@id='work_request-list-empty']")[0]
+        self.assertTextContentEqual(p, "No work requests.")
+
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            ),
         )
 
     def test_get_no_work_request(self) -> None:
         """No work requests in the server: 'No work requests' in response."""
-        response = self.client.get(reverse("work-requests:list"))
-
+        response = self.client.get(
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "No work requests.", html=True)
+        tree = self.assertHTMLValid(response)
+        self.assertNoWorkRequests(tree)
 
-    def test_get_work_requests_all_authenticated_request(self) -> None:
-        """Two work requests: all information appear in the response."""
+    def test_get_work_requests_workspace_filter(self) -> None:
+        """Two work requests in different workspaces."""
+        private_workspace = self.playground.create_workspace(name="Private")
         public_work_request = self.playground.create_work_request(
             task_name="noop",
             result=WorkRequest.Results.SUCCESS,
-            workspace=self.public_workspace,
         )
         private_work_request = self.playground.create_work_request(
-            task_name="noop", workspace=self.private_workspace
+            task_name="noop", workspace=private_workspace
         )
-
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword", email="testemail"
-        )
-        self.client.force_login(user)
 
         self.playground.create_group_role(
-            self.private_workspace, Workspace.Roles.OWNER, user
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
         )
 
-        response = self.client.get(reverse("work-requests:list"))
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
+        self.assertListsWorkRequests(tree, [public_work_request])
 
-        # For all the workspaces does not display "Workspace: "
-        self.assertNotContains(response, "Workspace: ")
-
-        assert isinstance(response, SimpleTemplateResponse)
-        self.assertQuerySetEqual(
-            response.context_data["object_list"],
-            WorkRequest.objects.all().order_by("-created_at"),
+        response = self.client.get(
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": private_workspace.name},
+            )
         )
-
-        table = tree.xpath("//table[@id='work_request-list']")[0]
-        self.assertWorkRequestRow(table.tbody.tr[0], private_work_request)
-        self.assertWorkRequestRow(table.tbody.tr[1], public_work_request)
-        self.assertEqual(len(table.tbody.tr), 2)
-
-        self.assertNotContains(response, self.only_public_work_requests_message)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertListsWorkRequests(tree, [private_work_request])
 
         # the view have the handle to sort the table
         self.assertContains(response, _sort_table_handle, html=True)
-
-    def test_get_work_requests_public_not_authenticated(self) -> None:
-        """One work request: public one only."""
-        public_work_request = self.playground.create_work_request(
-            task_name="noop",
-            result=WorkRequest.Results.SUCCESS,
-            workspace=self.public_workspace,
-        )
-        self.playground.create_work_request(
-            task_name="noop", workspace=self.private_workspace
-        )
-
-        response = self.client.get(reverse("work-requests:list"))
-        tree = self.assertHTMLValid(response)
-
-        table = tree.xpath("//table[@id='work_request-list']")[0]
-        self.assertWorkRequestRow(table.tbody.tr[0], public_work_request)
-        self.assertEqual(len(table.tbody.tr), 1)
-
-        self.assertContains(response, self.only_public_work_requests_message)
-
-    def test_get_work_requests_filter_by_bad_workspace(self) -> None:
-        """Work request is created and filtered with an invalid name."""
-        self.playground.create_work_request(task_name="noop")
-
-        response = self.client.get(
-            reverse("work-requests:list") + "?workspace=does-not-exist"
-        )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
-
-    def test_get_work_requests_filter_by_good_workspace(self) -> None:
-        """Work request is created and filtered with a valid name."""
-        self.playground.create_work_request(task_name="noop")
-
-        response = self.client.get(
-            reverse("work-requests:list") + "?workspace=Public"
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_get_work_requests_exclude_internal(self) -> None:
         """The list excludes INTERNAL work requests."""
         template = WorkflowTemplate.objects.create(
             name="test",
-            workspace=self.public_workspace,
             task_name="noop",
             task_data={},
+            workspace=self.scenario.workspace,
         )
         root = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=self.playground.get_default_user(),
+            created_by=self.scenario.user,
         )
         WorkRequest.objects.create_synchronization_point(
             parent=root, step="test"
         )
 
-        response = self.client.get(reverse("work-requests:list"))
+        response = self.client.get(
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         tree = self.assertHTMLValid(response)
@@ -836,12 +817,15 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     def test_pagination(self) -> None:
         """Pagination is set up and rendered by the template."""
-        self.playground.create_work_request(
-            task_name="noop", workspace=self.public_workspace
-        )
+        self.playground.create_work_request(task_name="noop")
 
         self.assertGreaterEqual(WorkRequestListView.paginate_by, 10)
-        response = self.client.get(reverse("work-requests:list"))
+        response = self.client.get(
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+        )
         self.assertContains(response, '<nav aria-label="pagination">')
         self.assertIsInstance(
             response.context["elided_page_range"], GeneratorType
@@ -852,7 +836,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         for field in ["id", "created_at", "task_name", "status", "result"]:
             for asc in ["0", "1"]:
                 response = self.client.get(
-                    reverse("work-requests:list") + f"?order={field}&asc={asc}"
+                    reverse(
+                        "workspaces:work-requests:list",
+                        kwargs={"wname": self.scenario.workspace.name},
+                    )
+                    + f"?order={field}&asc={asc}"
                 )
 
             self.assertEqual(response.context["order"], field)
@@ -861,7 +849,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_sorting_invalid_field(self) -> None:
         """Test sorting by a non-valid field: sorted by id."""
         response = self.client.get(
-            reverse("work-requests:list") + "?order=something"
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?order=something"
         )
 
         self.assertEqual(response.context["order"], "created_at")
@@ -870,7 +862,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
     def test_sorting_field_is_valid(self) -> None:
         """Test sorting with asc=0: valid order and asc."""
         response = self.client.get(
-            reverse("work-requests:list") + "?order=id&asc=0"
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?order=id&asc=0"
         )
         self.assertEqual(response.context["order"], "id")
         self.assertEqual(response.context["asc"], "0")
@@ -881,34 +877,32 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             "pending": self.playground.create_work_request(
                 status=WorkRequest.Statuses.PENDING,
                 task_name="noop",
-                workspace=self.public_workspace,
             ),
             "running": self.playground.create_work_request(
                 status=WorkRequest.Statuses.RUNNING,
                 task_name="noop",
-                workspace=self.public_workspace,
             ),
             "completed": self.playground.create_work_request(
                 status=WorkRequest.Statuses.COMPLETED,
                 task_name="noop",
-                workspace=self.public_workspace,
             ),
             "aborted": self.playground.create_work_request(
                 status=WorkRequest.Statuses.ABORTED,
                 task_name="noop",
-                workspace=self.public_workspace,
             ),
             "blocked": self.playground.create_work_request(
                 status=WorkRequest.Statuses.BLOCKED,
                 task_name="noop",
-                workspace=self.public_workspace,
             ),
         }
 
         for work_request_status, work_request in work_requests.items():
             with self.subTest(work_request_status):
                 response = self.client.get(
-                    reverse("work-requests:list")
+                    reverse(
+                        "workspaces:work-requests:list",
+                        kwargs={"wname": work_request.workspace.name},
+                    )
                     + f"?status={work_request_status}"
                 )
                 assert isinstance(response, SimpleTemplateResponse)
@@ -925,11 +919,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            workspace=self.public_workspace,
         )
 
         response = self.client.get(
-            reverse("work-requests:list") + "?status=invalid"
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?status=invalid"
         )
 
         self.assertEqual(
@@ -953,11 +950,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING,
             task_name="noop",
-            workspace=self.public_workspace,
         )
 
         response = self.client.get(
-            reverse("work-requests:list") + "?status=running&arch=amd64"
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?status=running&arch=amd64"
         )
 
         self.assertEqual(
@@ -984,13 +984,11 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         work_request_amd64_1 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            workspace=self.public_workspace,
             task_data={"host_architecture": "amd64"},
         )
         work_request_amd64_2 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="simplesystemimagebuild",
-            workspace=self.public_workspace,
             task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
         )
         # Assert architecture is as expected
@@ -1002,7 +1000,6 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="noop",
-            workspace=self.public_workspace,
             task_data={"host_architecture": "i386"},
         )
 
@@ -1011,7 +1008,6 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="simplesystemimagebuild",
-            workspace=self.public_workspace,
             task_data=task_data_i386,
         )
 
@@ -1020,11 +1016,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
             task_name="sbuild",
-            workspace=self.public_workspace,
         )
 
         response = self.client.get(
-            reverse("work-requests:list") + "?status=pending&arch=amd64"
+            reverse(
+                "workspaces:work-requests:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?status=pending&arch=amd64"
         )
 
         assert isinstance(response, SimpleTemplateResponse)
@@ -1034,44 +1033,46 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
 
-class WorkRequestCreateViewTests(TestCase):
+class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestCreateView."""
 
-    user: ClassVar[User]
-    superuser: ClassVar[User]
+    scenario = scenarios.DefaultContext()
 
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Initialize class data."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="testuser", password="testpass"
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        url = reverse(
+            "workspaces:work_requests:create",
+            kwargs={"wname": self.scenario.workspace.name},
         )
-        cls.superuser = get_user_model().objects.create_superuser(
-            username="testsuperuser",
-            password="testsuperpass",
-            email="superuser@mail.none",
+        self.assertSetsCurrentWorkspace(self.scenario.workspace, url)
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace, url, method="post"
         )
 
-    def test_create_work_request_permission_denied(self) -> None:
-        """A non-authenticated request cannot get the form (or post)."""
-        for method in ("get", "post"):
-            with self.subTest(method):
-                response = getattr(self.client, method)(
-                    reverse("work_requests:create")
-                )
-                self.assertContains(
-                    response,
-                    "You need to be authenticated to create a Work Request",
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
+        self.assertEnforcesPermission(
+            self.scenario.workspace.can_create_arbitrary_work_requests,
+            url,
+            "get_context_data",
+            method="get",
+        )
+
+        self.assertEnforcesPermission(
+            self.scenario.workspace.can_create_arbitrary_work_requests,
+            url,
+            "form_valid",
+            method="post",
+            data={
+                "workspace": self.scenario.workspace.id,
+                "task_name": "noop",
+                "task_data": "",
+            },
+        )
 
     def test_create_work_request(self) -> None:
         """Post to "work_requests:create" to create a work request."""
-        with context.disable_permission_checks():
-            source_artifact, _ = self.playground.create_artifact()
-        self.client.force_login(self.user)
-        workspace = Workspace.objects.earliest("id")
+        source_artifact, _ = self.playground.create_artifact()
+        self.client.force_login(self.scenario.user)
+        workspace = self.scenario.workspace
         name = "sbuild"
 
         task_data_yaml = textwrap.dedent(
@@ -1084,91 +1085,42 @@ class WorkRequestCreateViewTests(TestCase):
         host_architecture: amd64
         input:
           source_artifact: {source_artifact.id}
-        """  # noqa: E501
+        """
         )
 
         self.assertEqual(WorkRequest.objects.count(), 0)
 
-        response = self.client.post(
-            reverse("work_requests:create"),
-            {
-                "workspace": workspace.id,
-                "task_name": name,
-                "task_data": task_data_yaml,
-            },
-        )
+        with override_permission(
+            Workspace, "can_create_arbitrary_work_requests", AllowAll
+        ):
+            response = self.client.post(
+                reverse(
+                    "workspaces:work_requests:create",
+                    kwargs={"wname": workspace.name},
+                ),
+                {
+                    "workspace": workspace.id,
+                    "task_name": name,
+                    "task_data": task_data_yaml,
+                },
+            )
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
 
         # The work request got created
         work_request = WorkRequest.objects.latest("id")
         self.assertIsNotNone(work_request.id)
-
         # and has the user assigned
-        self.assertEqual(work_request.created_by, self.user)
+        self.assertEqual(work_request.created_by, self.scenario.user)
 
         # the browser got redirected to the work_requests:detail
         self.assertRedirects(response, work_request.get_absolute_url())
-
-    def test_create_work_request_user_rights(self) -> None:
-        """Test "work_requests:create" depending on user rights."""
-        self.client.force_login(self.superuser)
-        workspace = Workspace.objects.earliest("id")
-        name = "servernoop"
-        task_data_yaml = textwrap.dedent(
-            """
-        """  # noqa: E501
-        )
-
-        self.assertEqual(WorkRequest.objects.count(), 0)
-
-        response = self.client.post(
-            reverse("work_requests:create"),
-            {
-                "workspace": workspace.id,
-                "task_name": name,
-                "task_data": task_data_yaml,
-            },
-        )
-
-        # The work request got created
-        work_request = WorkRequest.objects.latest("id")
-        self.assertIsNotNone(work_request.id)
-
-        # and has the user assigned
-        self.assertEqual(work_request.created_by, self.superuser)
-
-        # the browser got redirected to the work_requests:detail
-        self.assertRedirects(response, work_request.get_absolute_url())
-
-        self.client.force_login(self.user)
-        workspace = Workspace.objects.earliest("id")
-        name = "servernoop"
-        task_data_yaml = textwrap.dedent(
-            """
-        """  # noqa: E501
-        )
-
-        self.assertEqual(WorkRequest.objects.count(), 1)
-
-        response = self.client.post(
-            reverse("work_requests:create"),
-            {
-                "workspace": workspace.id,
-                "task_name": name,
-                "task_data": task_data_yaml,
-            },
-        )
-        self.assertIn(
-            "Select a valid choice. servernoop is not one",
-            response.content.decode(),
-        )
 
     def test_create_work_request_invalid_task_data(self) -> None:
         """Test form invalid due to some_method raising a ValidationError."""
-        with context.disable_permission_checks():
-            source_artifact, _ = self.playground.create_artifact()
+        source_artifact, _ = self.playground.create_artifact()
 
-        self.client.force_login(self.user)
-        workspace = Workspace.objects.earliest("id")
+        self.client.force_login(self.scenario.user)
+        workspace = self.scenario.workspace
         name = "sbuild"
 
         task_data_yaml = textwrap.dedent(
@@ -1185,14 +1137,20 @@ class WorkRequestCreateViewTests(TestCase):
 
         self.assertEqual(WorkRequest.objects.count(), 0)
 
-        response = self.client.post(
-            reverse("work_requests:create"),
-            {
-                "workspace": workspace.id,
-                "task_name": name,
-                "task_data": task_data_yaml,
-            },
-        )
+        with override_permission(
+            Workspace, "can_create_arbitrary_work_requests", AllowAll
+        ):
+            response = self.client.post(
+                reverse(
+                    "workspaces:work_requests:create",
+                    kwargs={"wname": workspace.name},
+                ),
+                {
+                    "workspace": workspace.id,
+                    "task_name": name,
+                    "task_data": task_data_yaml,
+                },
+            )
 
         # The work request is not created
         self.assertEqual(WorkRequest.objects.count(), 0)
@@ -1206,12 +1164,12 @@ class WorkRequestCreateViewTests(TestCase):
                 task_name=name,
                 workspace=workspace,
                 task_data=yaml.safe_load(task_data_yaml),
-                created_by=self.user,
+                created_by=self.scenario.user,
             )
             work_request.get_task().compute_dynamic_data(
                 TaskDatabase(work_request)
             )
-        except Exception as exc:
+        except (KeyError, ValueError) as exc:
             error_message = f"Invalid task data: {exc}"
 
         self.assertFormError(
@@ -1219,38 +1177,44 @@ class WorkRequestCreateViewTests(TestCase):
         )
 
 
-class WorkRequestRetryViewTests(TestCase):
+class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestRetryView."""
 
-    user: ClassVar[User]
-    workspace: ClassVar[Workspace]
+    scenario = scenarios.DefaultContext()
+
     work_request: ClassVar[WorkRequest]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.playground.get_default_user()
-        cls.workspace = Workspace.objects.earliest("id")
         cls.work_request = cls.playground.create_work_request(
-            workspace=cls.workspace,
             task_name="noop",
             task_data={},
             status=WorkRequest.Statuses.ABORTED,
         )
 
-    def test_retry_not_logged_in(self) -> None:
-        """A non-authenticated request cannot retry."""
-        for method in ("get", "post"):
-            with self.subTest(method):
-                response = getattr(self.client, method)(
-                    self.work_request.get_absolute_url_retry()
-                )
-                self.assertContains(
-                    response,
-                    "You need to be authenticated to retry a Work Request",
-                    status_code=status.HTTP_403_FORBIDDEN,
-                )
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.work_request.get_absolute_url_retry(),
+            method="post",
+        )
+
+        self.assertEnforcesPermission(
+            self.work_request.can_retry,
+            self.work_request.get_absolute_url_retry(),
+            "post",
+            method="post",
+        )
+
+    def test_no_get(self) -> None:
+        """Test that GET requests are rejected."""
+        response = self.client.get(self.work_request.get_absolute_url_retry())
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
 
     def test_retry_invalid(self) -> None:
         """Try retrying a work request that cannot be retried."""
@@ -1258,8 +1222,11 @@ class WorkRequestRetryViewTests(TestCase):
         self.work_request.result = WorkRequest.Results.SUCCESS
         self.work_request.save()
 
-        self.client.force_login(self.user)
-        response = self.client.post(self.work_request.get_absolute_url_retry())
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_retry", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_retry()
+            )
         self.assertRedirects(response, self.work_request.get_absolute_url())
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
@@ -1274,8 +1241,9 @@ class WorkRequestRetryViewTests(TestCase):
         url = self.work_request.get_absolute_url_retry()
         self.work_request.delete()
 
-        self.client.force_login(self.user)
-        response = self.client.post(url)
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_retry", AllowAll):
+            response = self.client.post(url)
         self.assertContains(
             response,
             f"Work request {pk} not found",
@@ -1283,9 +1251,12 @@ class WorkRequestRetryViewTests(TestCase):
         )
 
     def test_retry(self) -> None:
-        """Try retrying a work request that cannot be retried."""
-        self.client.force_login(self.user)
-        response = self.client.post(self.work_request.get_absolute_url_retry())
+        """Try retrying a work request that can be retried."""
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_retry", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_retry()
+            )
 
         self.work_request.refresh_from_db()
         self.assertTrue(getattr(self.work_request, "superseded"))
@@ -1320,33 +1291,26 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()
 
-    def test_not_logged_in(self) -> None:
-        """A non-authenticated request cannot review a blocked work request."""
-        url = self.work_request.get_absolute_url_unblock()
+    def test_permissions(self) -> None:
+        """Test that the right permissions are enforced."""
+        self.assertSetsCurrentWorkspace(
+            self.scenario.workspace,
+            self.work_request.get_absolute_url_unblock(),
+            method="post",
+        )
 
-        response = self.client.get(url)
+        self.assertEnforcesPermission(
+            self.work_request.can_unblock,
+            self.work_request.get_absolute_url_unblock(),
+            "post",
+            method="post",
+        )
+
+    def test_no_get(self) -> None:
+        """Test that GET requests are rejected."""
+        response = self.client.get(self.work_request.get_absolute_url_unblock())
         self.assertEqual(
             response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
-        )
-
-        response = self.client.post(url)
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(
-            response.context["exception"],
-            f"AnonymousUser cannot unblock {self.work_request}",
-        )
-
-    def test_without_permission(self) -> None:
-        """A special permission is required."""
-        self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock()
-        )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertEqual(
-            response.context["exception"],
-            f"{self.scenario.user} cannot unblock {self.work_request}",
         )
 
     def test_does_not_exist(self) -> None:
@@ -1354,13 +1318,12 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         pk = self.work_request.pk
         url = self.work_request.get_absolute_url_unblock()
         self.work_request.delete()
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            url,
-            {"action": "Accept"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                url,
+                {"action": "Accept"},
+            )
 
         self.assertContains(
             response,
@@ -1371,13 +1334,12 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_form(self) -> None:
         """The view returns 400 if the form is invalid."""
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"notes": "\0"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"notes": "\0"},
+            )
 
         self.assertContains(
             response,
@@ -1387,13 +1349,13 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_action(self) -> None:
         """The view returns 400 if the action parameter is invalid."""
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
 
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"action": "Nonsense"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"action": "Nonsense"},
+            )
 
         self.assertContains(
             response,
@@ -1406,13 +1368,13 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """The view returns 400 if the work request cannot be unblocked."""
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
         self.work_request.save()
-        self.scenario.workspace_owners.users.add(self.scenario.user)
-        self.client.force_login(self.scenario.user)
 
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"action": "Accept"},
-        )
+        self.client.force_login(self.scenario.user)
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"action": "Accept"},
+            )
 
         self.assertContains(
             response,
@@ -1424,13 +1386,12 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_accept(self) -> None:
         """Accept a blocked work request."""
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"action": "Accept"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"action": "Accept"},
+            )
 
         self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()
@@ -1448,13 +1409,12 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_reject(self) -> None:
         """Reject a blocked work request."""
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"notes": "Go away", "action": "Reject"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"notes": "Go away", "action": "Reject"},
+            )
 
         self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()
@@ -1472,13 +1432,12 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
-        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.client.force_login(self.scenario.user)
-
-        response = self.client.post(
-            self.work_request.get_absolute_url_unblock(),
-            {"notes": "Not sure", "action": "Record notes only"},
-        )
+        with override_permission(WorkRequest, "can_unblock", AllowAll):
+            response = self.client.post(
+                self.work_request.get_absolute_url_unblock(),
+                {"notes": "Not sure", "action": "Record notes only"},
+            )
 
         self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()

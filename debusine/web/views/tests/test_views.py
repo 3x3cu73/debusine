@@ -26,6 +26,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import HomepageView
@@ -36,11 +37,15 @@ from debusine.web.views.tests.utils import ViewTestMixin, html_check_icon
 class HomepageViewTests(ViewTestMixin, TestCase):
     """Tests for the Homepage class."""
 
+    scenario = scenarios.DefaultScopeUser()
+
     list_your_tokens_url = reverse("user:token-list")
     list_your_tokens_html = (
         f'<a class="dropdown-item" href="{list_your_tokens_url}">Tokens</a>'
     )
-    create_work_request_url = reverse("work-requests:create")
+    create_work_request_url = reverse(
+        "workspaces:work-requests:create", kwargs={"wname": "System"}
+    )
     create_work_request_html = (
         f'<a class="dropdown-item" href="{create_work_request_url}">'
         "Create work request</a>"
@@ -78,7 +83,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//ul[@id='navbar-user-actions']"))
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
-        self.assertNotContains(response, self.create_work_request_html)
+        self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
+        self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
         ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
         self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
@@ -86,26 +92,21 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
     def test_homepage_logged_in(self) -> None:
         """User is logged in: contains "You are authenticated as: username"."""
-        username = "testuser"
-
-        user = get_user_model().objects.create_user(
-            username=username, password="password"
-        )
-
-        self.client.force_login(user)
+        self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
 
         ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
-        self.assertTextContentEqual(ul.li.a, user.username)
+        self.assertTextContentEqual(ul.li.a, self.scenario.user.username)
         ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
         self.assertEqual(ul.li[-1].a.get("href"), reverse("user:logout"))
 
-        self.assertContains(response, self.list_your_tokens_html, html=True)
-        self.assertContains(response, self.create_work_request_html, html=True)
+        self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
+        self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
         self.assertContains(
-            response, f"No work requests created by {username}."
+            response,
+            f"No work requests created by {self.scenario.user.username}.",
         )
 
     def test_homepage_logged_in_with_work_requests(self) -> None:

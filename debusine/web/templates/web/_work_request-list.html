@@ -45,6 +45,5 @@
         </tbody>
     </table>
 {% else %}
-    <p>No work requests.</p>
+    <p id="work_request-list-empty">No work requests.</p>
 {% endif %}
-{% if not user.is_authenticated %}Not authenticated. Only work requests in public workspaces are listed.{% endif %}

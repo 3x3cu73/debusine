@@ -20,7 +20,12 @@ from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Collection, Scope, Workspace
 from debusine.db.playground import scenarios
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
@@ -150,6 +155,36 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
             self.workspace_public,
             self.workspace_public.get_absolute_url(),
         )
+
+    def test_detail_can_create_artifact(self) -> None:
+        """User is logged in and can create artifacts."""
+        self.client.force_login(self.scenario.user)
+        with (
+            override_permission(Workspace, "can_create_artifacts", AllowAll),
+            override_permission(
+                Workspace, "can_create_arbitrary_work_requests", DenyAll
+            ),
+        ):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertHasElement(tree, "//a[@id='nav-create-artifact']")
+        self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
+
+    def test_detail_can_create_work_request(self) -> None:
+        """User is logged in and can create work_request."""
+        self.client.force_login(self.scenario.user)
+        with (
+            override_permission(Workspace, "can_create_artifacts", DenyAll),
+            override_permission(
+                Workspace, "can_create_arbitrary_work_requests", AllowAll
+            ),
+        ):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
+        self.assertHasElement(tree, "//a[@id='nav-create-work-request']")
 
     def test_detail_private(self) -> None:
         """Unauthenticated detail view cannot access private workspaces."""

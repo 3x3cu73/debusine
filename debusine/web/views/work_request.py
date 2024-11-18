@@ -10,31 +10,24 @@
 """debusine WorkRequest view."""
 
 import functools
-from typing import Any
+from typing import Any, cast
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import QuerySet
+from django.core.exceptions import ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.generic.base import View
 from rest_framework import status
 
 from debusine.db.context import context
-from debusine.db.models import (
-    Artifact,
-    TaskDatabase,
-    User,
-    WorkRequest,
-    Workspace,
-)
+from debusine.db.models import Artifact, TaskDatabase, User, WorkRequest
 from debusine.db.models.work_requests import (
     CannotRetry,
     CannotUnblock,
     InternalTaskError,
+    WorkRequestQuerySet,
 )
-from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import TaskTypes
@@ -42,34 +35,50 @@ from debusine.web.forms import WorkRequestForm, WorkRequestUnblockForm
 from debusine.web.utils import ui_prototype
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
-    BaseUIView,
     CreateViewBase,
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
+    WorkspaceView,
 )
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkRequestActionView(BaseUIView, View):
+class WorkRequestBaseView(WorkspaceView):
+    """Base for work request views."""
+
+    def get_queryset(self) -> WorkRequestQuerySet[WorkRequest]:
+        """Filter work requests by current workspace."""
+        # Both SingleObjectMixin and MultipleObjectsMixin define a get_queryset
+        # without a common base, so we cannot inherit from a base class with
+        # the right signature.
+        qs = cast(
+            WorkRequestQuerySet[WorkRequest],
+            super().get_queryset(),  # type: ignore[misc]
+        )
+        return qs.in_current_workspace().can_display(context.user)
+
+
+class WorkRequestActionView(WorkspaceView):
     """Base for work request views."""
 
     enforce_method = "can_display"
 
     def init_view(self) -> None:
-        """Set the current workspace."""
+        """Enforce permissions."""
         super().init_view()
         try:
             self.work_request = WorkRequest.objects.get(pk=self.kwargs["pk"])
         except WorkRequest.DoesNotExist:
             raise Http404(f"Work request {self.kwargs['pk']} not found")
-        self.set_current_workspace(self.work_request.workspace)
         self.enforce(getattr(self.work_request, self.enforce_method))
 
 
-class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
+class WorkRequestDetailView(
+    WorkRequestBaseView, RightbarUIView, DetailViewBase[WorkRequest]
+):
     """List work requests."""
 
     model = WorkRequest
@@ -165,12 +174,6 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
 
         Add the artifacts related to the work request.
         """
-        if not (
-            self.object.workspace.public or self.request.user.is_authenticated
-        ):
-            raise PermissionDenied(
-                "You need to be authenticated to view this Work Request"
-            )
         context = super().get_context_data(**kwargs)
 
         plugin_view = WorkRequestPlugin.plugin_for(
@@ -275,7 +278,7 @@ class WorkRequestPlugin:
 
 
 class WorkRequestListView(
-    BaseUIView, PaginationMixin, ListViewBase[WorkRequest]
+    WorkRequestBaseView, PaginationMixin, ListViewBase[WorkRequest]
 ):
     """List work requests."""
 
@@ -284,16 +287,10 @@ class WorkRequestListView(
     context_object_name = "work_request_list"
     paginate_by = 50
 
-    def init_view(self) -> None:
-        """Set workspace if given."""
-        super().init_view()
-        if workspace_name := self.request.GET.get("workspace"):
-            self.set_current_workspace(workspace_name)
-
     @staticmethod
     def _filter_by_architecture(
-        work_requests: QuerySet[WorkRequest], architecture: str
-    ) -> QuerySet[WorkRequest]:
+        work_requests: WorkRequestQuerySet[WorkRequest], architecture: str
+    ) -> WorkRequestQuerySet[WorkRequest]:
         pending_without_host_architecture = work_requests.filter(
             task_data__host_architecture__isnull=True
         )
@@ -332,19 +329,9 @@ class WorkRequestListView(
 
         return queryset
 
-    def get_queryset(self) -> QuerySet[WorkRequest]:
+    def get_queryset(self) -> WorkRequestQuerySet[WorkRequest]:
         """Filter work requests displayed by the workspace GET parameter."""
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
-
-        if context.workspace is not None:
-            # If context.workspace is set, it is a workspace that the current
-            # user can access
-            queryset = queryset.filter(workspace=context.workspace)
-
-        # Filter by accessible workspace
-        queryset = queryset.filter(
-            workspace__in=Workspace.objects.can_display(context.user)
-        )
 
         arch_param = self.request.GET.get("arch")
         status_param = self.request.GET.get("status")
@@ -408,7 +395,8 @@ class WorkRequestListView(
 
 
 class WorkRequestCreateView(
-    ValidatePermissionsMixin, CreateViewBase[WorkRequest, WorkRequestForm]
+    WorkRequestBaseView,
+    CreateViewBase[WorkRequest, WorkRequestForm],
 ):
     """Form view for creating a work request."""
 
@@ -416,15 +404,18 @@ class WorkRequestCreateView(
     template_name = "web/work_request-create.html"
     form_class = WorkRequestForm
 
-    permission_denied_message = (
-        "You need to be authenticated to create a Work Request"
-    )
-    permission_classes = [IsUserAuthenticated]
+    def init_view(self) -> None:
+        """Set the current workspace."""
+        super().init_view()
+        self.enforce(
+            context.require_workspace().can_create_arbitrary_work_requests
+        )
 
     def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
-        kwargs["user"] = self.request.user
+        kwargs["user"] = context.user
+        kwargs["workspace"] = context.workspace
         return kwargs
 
     def get_success_url(self) -> str:
@@ -447,21 +438,10 @@ class WorkRequestCreateView(
         return super().form_valid(form)
 
 
-class WorkRequestRetryView(ValidatePermissionsMixin, View):
+class WorkRequestRetryView(WorkRequestActionView, View):
     """Form view for retrying a work request."""
 
-    permission_denied_message = (
-        "You need to be authenticated to retry a Work Request"
-    )
-    permission_classes = [IsUserAuthenticated]
-
-    @functools.cached_property
-    def work_request(self) -> WorkRequest:
-        """Return the work request for this request."""
-        try:
-            return WorkRequest.objects.get(pk=self.kwargs["pk"])
-        except WorkRequest.DoesNotExist:
-            raise Http404(f"Work request {self.kwargs['pk']} not found")
+    enforce_method = "can_retry"
 
     def post(
         self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100

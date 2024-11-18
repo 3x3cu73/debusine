@@ -110,7 +110,7 @@ def make_urlpatterns(scope: str) -> list[Any]:
             ),
         ),
         re_path(
-            r"^(?P<path>(?:accounts|work-request|workspace|artifact)/.+)",
+            r"^(?P<path>(?:accounts|workspace|artifact)/.+)",
             RedirectView.as_view(
                 url=f"/{settings.DEBUSINE_DEFAULT_SCOPE}/%(path)s",
                 permanent=True,

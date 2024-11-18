@@ -13,11 +13,13 @@ from typing import Any
 
 from debusine.db.models import Worker
 from debusine.tasks.models import WorkerType
-from debusine.web.views.base import ListViewBase
+
+# TODO: replace with WorkspaceView in #582
+from debusine.web.views.base import BaseUIView, ListViewBase
 from debusine.web.views.utils import PaginationMixin
 
 
-class WorkersListView(PaginationMixin, ListViewBase[Worker]):
+class WorkersListView(BaseUIView, PaginationMixin, ListViewBase[Worker]):
     """List workers."""
 
     model = Worker
@@ -25,6 +27,14 @@ class WorkersListView(PaginationMixin, ListViewBase[Worker]):
     context_object_name = "worker_list"
     ordering = "name"
     paginate_by = 50
+
+    # TODO: remove in #582, handled then by WorkspaceView
+    def init_view(self) -> None:
+        """Set the current workspace."""
+        super().init_view()
+        from debusine.db.models.workspaces import default_workspace
+
+        self.set_current_workspace(default_workspace())
 
     def get_ordering(self) -> str:
         """Return field used for sorting."""
