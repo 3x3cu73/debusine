@@ -12,7 +12,6 @@
 
 from django.template.loader import get_template
 from django.test import TestCase
-from django.urls import reverse
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -594,9 +593,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         work_request.save()
         self.create_autopkgtest_artifact(work_request)
 
-        response = self.client.get(
-            reverse("work_requests:detail", kwargs={"pk": work_request.id})
-        )
+        response = self.client.get(work_request.get_absolute_url())
 
         self.assertContains(
             response,
@@ -610,8 +607,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             html=True,
         )
         work_request_generic_path = (
-            reverse("work_requests:detail", kwargs={"pk": work_request.id})
-            + "?view=generic"
+            work_request.get_absolute_url() + "?view=generic"
         )
         self.assertContains(
             response,

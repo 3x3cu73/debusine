@@ -188,10 +188,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         if artifact.created_by_work_request:
             self.assertEqual(
                 sidebar[2].url,
-                reverse(
-                    "work_requests:detail",
-                    kwargs={"pk": artifact.created_by_work_request.pk},
-                ),
+                artifact.created_by_work_request.get_absolute_url(),
             )
         else:
             self.assertIsNone(sidebar[2].value)

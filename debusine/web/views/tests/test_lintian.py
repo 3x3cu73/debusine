@@ -15,7 +15,6 @@ from typing import ClassVar
 
 from django.template.loader import get_template
 from django.test import TestCase
-from django.urls import reverse
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.context import context
@@ -444,13 +443,10 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             self.create_analysis().read_bytes(),
         )
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
 
         work_request_generic_path = (
-            reverse("work_requests:detail", kwargs={"pk": self.work_request.id})
-            + "?view=generic"
+            self.work_request.get_absolute_url() + "?view=generic"
         )
         self.assertContains(
             response,
@@ -591,9 +587,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         ).dict(exclude_unset=True)
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
 
         self.assertNotContains(response, "Source artifact", html=True)
 
@@ -605,10 +599,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         )
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertNotContains(response, "Binary artifact", html=True)
 
     def test_find_lintian_txt_url_path_no_artifacts(self):
@@ -626,8 +617,5 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.source_artifact.fileinartifact_set.all().delete()
         self.binary_artifact.fileinartifact_set.all().delete()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
-
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertNotContains(response, "Lintian output", html=True)

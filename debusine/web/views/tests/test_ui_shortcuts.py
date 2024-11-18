@@ -12,7 +12,6 @@
 from typing import ClassVar
 
 from django.template import Context
-from django.urls import reverse
 from django.utils.safestring import SafeString
 
 from debusine.db.models import Artifact, WorkRequest
@@ -64,12 +63,7 @@ class TestUIShortcuts(TestCase):
         action = ui_shortcuts.create_work_request_view(self.work_request)
         self.assertEqual(action.label, "View work request")
         self.assertEqual(action.icon, "hammer")
-        self.assertEqual(
-            action.url,
-            reverse(
-                "work_requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertEqual(action.url, self.work_request.get_absolute_url())
 
     def test_artifact_view(self) -> None:
         """Test create_artifact_view."""

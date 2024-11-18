@@ -20,7 +20,6 @@ from functools import cached_property
 
 from django.db.models import Model
 from django.template.context import BaseContext
-from django.urls import reverse
 from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -161,10 +160,7 @@ def create_work_request(
         return SidebarElement(**kwargs)
 
     return SidebarAction(
-        url=reverse(
-            "work_requests:detail",
-            kwargs={"pk": work_request.pk},
-        ),
+        url=work_request.get_absolute_url(),
         **kwargs,
     )
 
@@ -275,10 +271,7 @@ def create_work_request_superseded(work_request: WorkRequest) -> SidebarItem:
     if (superseded := getattr(work_request, "superseded", None)) is None:
         return SidebarElement(**kwargs)
     return SidebarAction(
-        url=reverse(
-            "work_requests:detail",
-            kwargs={"pk": superseded.id},
-        ),
+        url=superseded.get_absolute_url(),
         value=str(superseded),
         **kwargs,
     )
@@ -294,10 +287,7 @@ def create_work_request_supersedes(work_request: WorkRequest) -> SidebarItem:
         return SidebarElement(**kwargs)
 
     return SidebarAction(
-        url=reverse(
-            "work_requests:detail",
-            kwargs={"pk": supersedes.id},
-        ),
+        url=supersedes.get_absolute_url(),
         value=str(supersedes),
         **kwargs,
     )
@@ -314,7 +304,7 @@ def create_workflow(workflow: WorkRequest | None) -> SidebarItem:
     return SidebarAction(
         icon="diagram-3",
         label="Workflow",
-        url=reverse("work_requests:detail", kwargs={"pk": workflow.pk}),
+        url=workflow.get_absolute_url(),
         value=str(workflow),
     )
 

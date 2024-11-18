@@ -82,7 +82,7 @@ def create_work_request_view(work_request: WorkRequest) -> UIShortcut:
     return UIShortcut(
         label="View work request",
         icon="hammer",
-        url=reverse("work_requests:detail", kwargs={"pk": work_request.pk}),
+        url=work_request.get_absolute_url(),
     )
 
 

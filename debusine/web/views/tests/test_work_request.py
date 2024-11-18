@@ -105,9 +105,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         artifact.created_by_work_request = self.work_request
         artifact.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -151,9 +149,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.workspace = private_workspace
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertContains(
             response,
             "You need to be authenticated to view this Work Request",
@@ -169,9 +165,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.client.force_login(self.playground.get_default_user())
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_get_work_request_no_retry_if_logged_out(self):
@@ -182,9 +176,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
@@ -196,9 +188,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
@@ -211,9 +201,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.save()
 
         self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.context["main_ui_shortcuts"],
@@ -230,32 +218,20 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         wr_new = self.work_request.retry()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         sidebar = response.context["sidebar_items"]
         self.assertEqual(sidebar[1].value, str(wr_new))
         self.assertEqual(sidebar[1].label, "Superseded by")
-        self.assertEqual(
-            sidebar[1].url,
-            reverse("work-requests:detail", kwargs={"pk": wr_new.pk}),
-        )
+        self.assertEqual(sidebar[1].url, wr_new.get_absolute_url())
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": wr_new.id})
-        )
+        response = self.client.get(wr_new.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         sidebar = response.context["sidebar_items"]
         self.assertEqual(sidebar[1].value, str(self.work_request))
         self.assertEqual(sidebar[1].label, "Supersedes")
-        self.assertEqual(
-            sidebar[1].url,
-            reverse(
-                "work-requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertEqual(sidebar[1].url, self.work_request.get_absolute_url())
 
     def test_get_work_request_running(self):
         """Check that elapsed execution time displays."""
@@ -265,9 +241,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.completed_at = None
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         sidebar = response.context["sidebar_items"]
@@ -294,9 +268,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """Test usage of a plugin instead of generic view."""
         self.make_work_request_lintian(self.work_request)
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
 
         # WorkRequest_get_template_names() return the correct template name
         self.assertIn(LintianView.template_name, response.template_name)
@@ -336,10 +308,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """Request to detail with view=generic: do not use plugin."""
         self.make_work_request_lintian(self.work_request)
 
-        path = reverse(
-            "work-requests:detail", kwargs={"pk": self.work_request.id}
-        )
-
+        path = self.work_request.get_absolute_url()
         response = self.client.get(path + "?view=generic")
 
         self.assertIn(
@@ -373,10 +342,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             self.work_request.full_clean()
         validation_error = str(cm.exception)
 
-        path = reverse(
-            "work-requests:detail", kwargs={"pk": self.work_request.id}
-        )
-
+        path = self.work_request.get_absolute_url()
         response = self.client.get(path)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -418,9 +384,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.work_request.dynamic_task_data = {}
         self.work_request.save()
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": self.work_request.id})
-        )
+        response = self.client.get(self.work_request.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -478,19 +442,17 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": root.id})
-        )
+        response = self.client.get(root.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        def wr_url(pk: int) -> str:
-            return reverse("work-requests:detail", kwargs={"pk": pk})
+        def wr_url(wr: WorkRequest) -> str:
+            return wr.get_absolute_url()
 
-        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
-        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
+        root_link = f'<a href="{wr_url(root)}">noop</a>'
+        child_link = f'<a href="{wr_url(child)}">noop</a>'
         grandchild_links = [
-            f'<a href="{wr_url(grandchild.id)}">'
+            f'<a href="{wr_url(grandchild)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
@@ -571,19 +533,17 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         grandchildren[0].mark_completed(WorkRequest.Results.SUCCESS)
         grandchildren[1].add_dependency(child)
 
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": child.id})
-        )
+        response = self.client.get(child.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        def wr_url(pk: int) -> str:
-            return reverse("work-requests:detail", kwargs={"pk": pk})
+        def wr_url(wr: WorkRequest) -> str:
+            return wr.get_absolute_url()
 
-        root_link = f'<a href="{wr_url(root.id)}">noop</a>'
-        child_link = f'<a href="{wr_url(child.id)}">noop</a>'
+        root_link = f'<a href="{wr_url(root)}">noop</a>'
+        child_link = f'<a href="{wr_url(child)}">noop</a>'
         grandchild_links = [
-            f'<a href="{wr_url(grandchild.id)}">'
+            f'<a href="{wr_url(grandchild)}">'
             f'{grandchild.workflow_data.display_name}</a>'
             for grandchild in grandchildren
         ]
@@ -648,9 +608,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         work_request.save()
 
         self.client.force_login(user)
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": work_request.id})
-        )
+        response = self.client.get(work_request.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -692,9 +650,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
         self.client.force_login(user)
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": work_request.id})
-        )
+        response = self.client.get(work_request.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -722,9 +678,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
 
         self.client.force_login(other_user)
-        response = self.client.get(
-            reverse("work-requests:detail", kwargs={"pk": work_request.id})
-        )
+        response = self.client.get(work_request.get_absolute_url())
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
@@ -1128,10 +1082,7 @@ class WorkRequestCreateViewTests(TestCase):
         self.assertEqual(work_request.created_by, self.user)
 
         # the browser got redirected to the work_requests:detail
-        self.assertRedirects(
-            response,
-            reverse("work_requests:detail", kwargs={"pk": work_request.id}),
-        )
+        self.assertRedirects(response, work_request.get_absolute_url())
 
     def test_create_work_request_user_rights(self):
         """Test "work_requests:create" depending on user rights."""
@@ -1162,10 +1113,7 @@ class WorkRequestCreateViewTests(TestCase):
         self.assertEqual(work_request.created_by, self.superuser)
 
         # the browser got redirected to the work_requests:detail
-        self.assertRedirects(
-            response,
-            reverse("work_requests:detail", kwargs={"pk": work_request.id}),
-        )
+        self.assertRedirects(response, work_request.get_absolute_url())
 
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
@@ -1294,13 +1242,7 @@ class WorkRequestRetryViewTests(TestCase):
                 kwargs={"pk": self.work_request.pk},
             )
         )
-        self.assertRedirects(
-            response,
-            reverse(
-                "work_requests:detail",
-                kwargs={"pk": self.work_request.pk},
-            ),
-        )
+        self.assertRedirects(response, self.work_request.get_absolute_url())
         messages = list(get_messages(response.wsgi_request))
         self.assertEqual(len(messages), 1)
         self.assertEqual(
@@ -1340,13 +1282,7 @@ class WorkRequestRetryViewTests(TestCase):
         self.assertTrue(getattr(self.work_request, "superseded"))
         new_wr = self.work_request.superseded
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "work_requests:detail",
-                kwargs={"pk": new_wr.pk},
-            ),
-        )
+        self.assertRedirects(response, new_wr.get_absolute_url())
 
 
 class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
@@ -1512,12 +1448,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
             {"action": "Accept"},
         )
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "work_requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
         assert self.work_request.workflow_data is not None
@@ -1545,12 +1476,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
             {"notes": "Go away", "action": "Reject"},
         )
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "work_requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.ABORTED)
         assert self.work_request.workflow_data is not None
@@ -1578,12 +1504,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
             {"notes": "Not sure", "action": "Record notes only"},
         )
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "work_requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertRedirects(response, self.work_request.get_absolute_url())
         self.work_request.refresh_from_db()
         self.assertEqual(self.work_request.status, WorkRequest.Statuses.BLOCKED)
         assert self.work_request.workflow_data is not None
