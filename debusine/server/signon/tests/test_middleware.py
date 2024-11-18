@@ -46,20 +46,20 @@ class TestMiddleware(TestCase):
         self.request = self.factory.get("/")
 
     @override_settings(SIGNON_PROVIDERS=PROVIDERS_CONFIG)
-    def test_no_authentication_middleware(self):
+    def test_no_authentication_middleware(self) -> None:
         """Enforce that AuthenticationMiddleware is required."""
         mw = SignonMiddleware(get_response=mock_get_response)
         with self.assertRaises(ImproperlyConfigured):
             mw(self.request)
 
     @override_settings(SIGNON_PROVIDERS=[])
-    def test_no_providers(self):
+    def test_no_providers(self) -> None:
         """Skip middleware if there are no providers."""
         with self.assertRaises(MiddlewareNotUsed):
             SignonMiddleware(get_response=mock_get_response)
 
     @override_settings(SIGNON_PROVIDERS=PROVIDERS_CONFIG)
-    def test_all_fine(self):
+    def test_all_fine(self) -> None:
         """Test the case where all requirements are met."""
         self.request.user = AnonymousUser()
         self.assertFalse(hasattr(self.request, "signon"))
@@ -74,7 +74,7 @@ class TestMiddleware(TestCase):
         SIGNON_PROVIDERS=PROVIDERS_CONFIG,
         SIGNON_CLASS="debusine.does.not.Exist",
     )
-    def test_signon_class_not_found(self):
+    def test_signon_class_not_found(self) -> None:
         """Test setting SIGNON_CLASS to an invalid path."""
         with self.assertRaisesRegex(
             ImportError, r"No module named 'debusine.does'"
@@ -85,7 +85,7 @@ class TestMiddleware(TestCase):
         SIGNON_PROVIDERS=PROVIDERS_CONFIG,
         SIGNON_CLASS="debusine.db.models.Scope",
     )
-    def test_signon_class_invalid(self):
+    def test_signon_class_invalid(self) -> None:
         """Test setting SIGNON_CLASS to a non-Signon class."""
         with self.assertRaisesRegex(
             ImproperlyConfigured,
@@ -97,7 +97,7 @@ class TestMiddleware(TestCase):
         SIGNON_PROVIDERS=PROVIDERS_CONFIG,
         SIGNON_CLASS=f"{SignonSubclass.__module__}.SignonSubclass",
     )
-    def test_signon_class(self):
+    def test_signon_class(self) -> None:
         """Test setting SIGNON_CLASS to a valid subclass."""
         mw = SignonMiddleware(get_response=mock_get_response)
         self.assertIs(mw.signon_class, SignonSubclass)

@@ -89,7 +89,7 @@ class SalsaSignonViews(TestCase):
         cast(RequestSignonProtocol, request).signon = Signon(request)
         return request
 
-    def test_login_links(self):
+    def test_login_links(self) -> None:
         """Login form shows link to authenticate with salsa."""
         response = self.client.get(reverse("accounts:login"))
 
@@ -118,7 +118,7 @@ class SalsaSignonViews(TestCase):
         self.assertIn("client_id", query)
         self.assertIn("state", query)
 
-    def test_login_links_when_signed_in(self):
+    def test_login_links_when_signed_in(self) -> None:
         """Active identities don't show a login link."""
         user = get_user_model().objects.create_user("test")
         identity = self._make_identity(user=user)
@@ -126,6 +126,7 @@ class SalsaSignonViews(TestCase):
         # Simulate a session with a logged in user
         url = reverse("accounts:logout")
         request = self._make_request(url)
+        assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)
         self.assertEqual(request.user, user)
 
@@ -139,7 +140,7 @@ class SalsaSignonViews(TestCase):
         )
         self.assertEqual(len(external_urls), 0)
 
-    def test_logout(self):
+    def test_logout(self) -> None:
         """Logout also deactivates signon identities."""
         user = get_user_model().objects.create_user("test")
         identity = self._make_identity(user=user)
@@ -147,6 +148,7 @@ class SalsaSignonViews(TestCase):
         # Simulate a session with a logged in user
         url = reverse("accounts:logout")
         request = self._make_request(url)
+        assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)
         self.assertEqual(request.user, user)
 
@@ -162,6 +164,7 @@ class SalsaSignonViews(TestCase):
 
         # Identities have been deactivated
         self.assertIsNone(request.session.get("signon_identity_salsa"))
+        assert isinstance(request, RequestSignonProtocol)
         self.assertEqual(request.signon.identities, {})
 
     @contextlib.contextmanager
@@ -190,7 +193,7 @@ class SalsaSignonViews(TestCase):
         ):
             yield
 
-    def test_oidc_callback_create_identity(self):
+    def test_oidc_callback_create_identity(self) -> None:
         """The OIDC callback creates a missing identity."""
         self.assertEqual(Identity.objects.count(), 0)
 
@@ -221,6 +224,7 @@ class SalsaSignonViews(TestCase):
         )
 
         # The identity is activated
+        assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": identities[0]}
         )
@@ -228,7 +232,7 @@ class SalsaSignonViews(TestCase):
         # The user is not authenticated, because the identity is not bound
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
-    def test_oidc_callback_login(self):
+    def test_oidc_callback_login(self) -> None:
         """The OIDC callback logs in an existing bound identity."""
         self.assertEqual(Identity.objects.count(), 0)
 
@@ -264,6 +268,7 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(self.client.session["signon_identity_salsa"], ident.pk)
 
         # The identity is activated
+        assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
         )
@@ -272,7 +277,7 @@ class SalsaSignonViews(TestCase):
         self.assertTrue(response.wsgi_request.user.is_authenticated)
         self.assertEqual(response.wsgi_request.user, user)
 
-    def test_oidc_callback_login_twice(self):
+    def test_oidc_callback_login_twice(self) -> None:
         """The OIDC callback logs in an existing bound identity."""
         self.assertEqual(Identity.objects.count(), 0)
 
@@ -311,9 +316,10 @@ class SalsaSignonViews(TestCase):
         self.assertNotIn("signon_identity_salsa", self.client.session)
 
         # The identity is activated
+        assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(response.wsgi_request.signon.identities, {})
 
-    def test_oidc_callback_bind(self):
+    def test_oidc_callback_bind(self) -> None:
         """The OIDC callback performs bind if requested."""
         self.assertEqual(Identity.objects.count(), 0)
 
@@ -353,11 +359,12 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(response.wsgi_request.user, user)
 
         # Check that the Identity is attached to the session
+        assert isinstance(response.wsgi_request, RequestSignonProtocol)
         self.assertEqual(
             response.wsgi_request.signon.identities, {"salsa": ident}
         )
 
-    def test_oidc_callback_wrong_provider(self):
+    def test_oidc_callback_wrong_provider(self) -> None:
         """The OIDC callback with a wrong provider."""
         self.assertEqual(Identity.objects.count(), 0)
 
@@ -369,7 +376,7 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(Identity.objects.count(), 0)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
-    def test_bindidentity(self):
+    def test_bindidentity(self) -> None:
         """Bind identity redirects correctly."""
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
@@ -390,14 +397,14 @@ class SalsaSignonViews(TestCase):
         self.assertEqual(session["signon_state_salsa"], state)
         self.assertEqual(session["signon_state_salsa_options"], ["bind"])
 
-    def test_bindidentity_no_user(self):
+    def test_bindidentity_no_user(self) -> None:
         """Bind identity fails if not logged in."""
         response = self.client.get(
             reverse("accounts:bind_identity", kwargs={"name": "salsa"})
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_bindidentity_wrong_provider(self):
+    def test_bindidentity_wrong_provider(self) -> None:
         """Bind identity fails for a nonexisting provider."""
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
@@ -415,14 +422,14 @@ class SalsaSignonViews(TestCase):
     # For now we only support a single authentication provider, and we have no
     # urgent need of this
 
-    # def test_bind_view(self):
+    # def test_bind_view(self) -> None:
     #     """Test user profile view to bind external providers."""
     #     raise NotImplementedError()
 
-    # def test_oidc_callback_bind_intent(self):
+    # def test_oidc_callback_bind_intent(self) -> None:
     #     """Test callback when authenticated with bind intent."""
     #     raise NotImplementedError()
 
-    # def test_oidc_callback_no_bind_intent(self):
+    # def test_oidc_callback_no_bind_intent(self) -> None:
     #     """Test callback when authenticated with no bind intent."""
     #     raise NotImplementedError()

@@ -99,7 +99,7 @@ class TestAuthentication(TestCase):
             claims=claims,
         )
 
-    def test_no_active_identities(self):
+    def test_no_active_identities(self) -> None:
         """No active external identities leave request unauthenticated."""
         self.assertEqual(self.request.signon.identities, {})
         self.assertFalse(self.request.user.is_authenticated)
@@ -111,7 +111,7 @@ class TestAuthentication(TestCase):
         self.assertEqual(status[1][0].name, "salsa")
         self.assertIsNone(status[1][1])
 
-    def test_one_active_unbound_identity_autocreates(self):
+    def test_one_active_unbound_identity_autocreates(self) -> None:
         """One active but unbound identity tries to autocreate a user."""
         identity = self._make_identity(
             claims={
@@ -158,7 +158,7 @@ class TestAuthentication(TestCase):
         self.assertEqual(status[1][0].name, "salsa")
         self.assertEqual(status[1][1], identity)
 
-    def test_one_active_bound_identity_logs_in(self):
+    def test_one_active_bound_identity_logs_in(self) -> None:
         """One active bound identity is enough to authenticate."""
         user = get_user_model().objects.create_user("test")
         identity = self._make_identity(user=user)
@@ -179,7 +179,7 @@ class TestAuthentication(TestCase):
             SignonAuthBackend,
         )
 
-    def test_add_aligned_bound_identity(self):
+    def test_add_aligned_bound_identity(self) -> None:
         """Adding a bound matching identity raises PermissionDenied."""
         # Multiple active bound identities pointing to the same user
         # authenticate successfully
@@ -206,7 +206,7 @@ class TestAuthentication(TestCase):
         )
         self.assertEqual(self.request.user, user)
 
-    def test_add_unbound_identity(self):
+    def test_add_unbound_identity(self) -> None:
         """Adding an unbound identity raises PermissionDenied."""
         user = get_user_model().objects.create_user("test")
         ident1 = self._make_identity(user=user, issuer="debsso")
@@ -229,7 +229,7 @@ class TestAuthentication(TestCase):
         ident2.refresh_from_db()
         self.assertIsNone(ident2.user)
 
-    def test_add_conflicting_bound_identity(self):
+    def test_add_conflicting_bound_identity(self) -> None:
         """Adding a bound conflicting identity raises PermissionDenied."""
         user1 = get_user_model().objects.create_user(
             "test1", email="test1@example.org"
@@ -257,7 +257,7 @@ class TestAuthentication(TestCase):
         ident2.refresh_from_db()
         self.assertEqual(ident2.user, user2)
 
-    def test_one_active_missing_identity(self):
+    def test_one_active_missing_identity(self) -> None:
         """One identity present in session but not the DB is removed."""
         self.request.session["signon_identity_salsa"] = 1
         self.request.signon._compute_identities()
@@ -274,7 +274,7 @@ class TestAuthentication(TestCase):
         self.assertEqual(status[1][0].name, "salsa")
         self.assertIsNone(status[1][1])
 
-    def test_bind_intention_succeeds(self):
+    def test_bind_intention_succeeds(self) -> None:
         """Bind intention binds to current user."""
         user = get_user_model().objects.create_user("test")
         self.request.user = user
@@ -297,7 +297,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_bind_intention_succeeds_other_backend(self):
+    def test_bind_intention_succeeds_other_backend(self) -> None:
         """Bind intention binds to current user from a different backend."""
         user = get_user_model().objects.create_user("test")
 
@@ -328,7 +328,7 @@ class TestAuthentication(TestCase):
         ident.refresh_from_db()
         self.assertEqual(ident.user, user)
 
-    def test_add_unbound_identities_binds(self):
+    def test_add_unbound_identities_binds(self) -> None:
         """One active bound identity and one unbound, when binding, binds."""
         user = get_user_model().objects.create_user("test")
         ident1 = self._make_identity(user=user, issuer="debsso")
@@ -361,7 +361,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_conflicting_bound_identities_bind(self):
+    def test_conflicting_bound_identities_bind(self) -> None:
         """Binding a second previously bound identity, rebinds."""
         user1 = get_user_model().objects.create_user(
             "test1", email="test1@example.org"
@@ -399,7 +399,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_logout_identities_logs_our_user_out(self):
+    def test_logout_identities_logs_our_user_out(self) -> None:
         """logout_identities() deactivates identities."""
         # Log in using an external identity
         user = get_user_model().objects.create_user("test")
@@ -416,7 +416,7 @@ class TestAuthentication(TestCase):
         # out
         self.assertFalse(self.request.user.is_authenticated)
 
-    def test_logout_identities_keep_user_from_other_backends(self):
+    def test_logout_identities_keep_user_from_other_backends(self) -> None:
         """logout_identities() deactivates identities."""
         # Log in using ModelBackend
         user = get_user_model().objects.create_user("test")
@@ -440,7 +440,7 @@ class TestAuthentication(TestCase):
         self.assertTrue(self.request.user.is_authenticated)
         self.assertEqual(self.request.user, user)
 
-    def test_map_user_email(self):
+    def test_map_user_email(self) -> None:
         """Map identity to user based on email."""
         user = get_user_model().objects.create_user(
             "test", email="test@example.org"
@@ -470,7 +470,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_map_user_unverified_email(self):
+    def test_map_user_unverified_email(self) -> None:
         """Do not map an identity with unverified email."""
         get_user_model().objects.create_user("test", email="test@example.org")
         ident = self._make_identity(
@@ -496,7 +496,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_map_user_invalid_email(self):
+    def test_map_user_invalid_email(self) -> None:
         """Test mapping an identity with an invalid email."""
         ident = self._make_identity(
             claims={
@@ -522,7 +522,7 @@ class TestAuthentication(TestCase):
         )
         self.assertEqual(len(log.output), 1)
 
-    def test_auto_create_user_fails(self):
+    def test_auto_create_user_fails(self) -> None:
         """Do not autocreate users with unverified emails."""
         ident = self._make_identity(
             claims={
@@ -547,7 +547,7 @@ class TestAuthentication(TestCase):
             ],
         )
 
-    def test_map_identity_invalid_provider(self):
+    def test_map_identity_invalid_provider(self) -> None:
         """An invalid provider in identity fails autocreation."""
         ident = self._make_identity(
             issuer="invalid",
