@@ -87,7 +87,6 @@ dev = [
   "selenium >= 4.8.3",              # deb: python3-selenium (>= 4.8.3)
   "tox >= 3.28.0",                  # deb: tox (>= 3.28.0)
                                     # Packages not in pypi
-                                    # deb: chromium-driver
                                     # deb: postgresql
                                     # deb: postgresql-client
                                     # deb: redis-server
