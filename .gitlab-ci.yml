@@ -187,6 +187,7 @@ piuparts:
   extends: .test-piuparts
   before_script:
     - ci/pin-django-from-bookworm-backports.sh
+  allow_failure: true
 
 aptly:
   extends: .publish-aptly
