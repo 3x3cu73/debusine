@@ -138,23 +138,17 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_detail(self):
         """Test workspace detail view."""
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
     def test_detail_private(self):
         """Unauthenticated detail view cannot access private workspaces."""
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Private"})
-        )
+        response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Private"})
-        )
+        response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.playground.create_group_role(
@@ -162,9 +156,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             Workspace.Roles.OWNER,
             self.playground.get_default_user(),
         )
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Private"})
-        )
+        response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_name_duplicate(self):
@@ -176,17 +168,13 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 public=True,
                 scope=scope,
             )
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
     def test_detail_workflowtemplate_list_empty(self):
         """Test showing a workspace with no workflow templates."""
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
         div = tree.xpath("//div[@id='workflow-templates']")[0]
@@ -202,9 +190,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             task_data={"prefix": "test"},
             workspace=self.workspace_public,
         )
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
         div = tree.xpath("//div[@id='workflow-templates']")[0]

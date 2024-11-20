@@ -32,6 +32,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import F, JSONField, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
@@ -550,6 +551,18 @@ class WorkRequest(models.Model):
     def __str__(self) -> str:
         """Return the id of the WorkRequest."""
         return str(self.id)
+
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this work request."""
+        return reverse("work_requests:detail", kwargs={"pk": self.pk})
+
+    def get_absolute_url_retry(self) -> str:
+        """Return an absolute URL to retry this work request."""
+        return reverse("work_requests:retry", kwargs={"pk": self.pk})
+
+    def get_absolute_url_unblock(self) -> str:
+        """Return an absolute URL to unblock this work request."""
+        return reverse("work_requests:unblock", kwargs={"pk": self.pk})
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the current instance."""

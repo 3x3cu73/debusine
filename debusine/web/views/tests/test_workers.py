@@ -90,12 +90,8 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         )
 
         # Assert status for external worker: "Running ..."
-        path_1 = reverse(
-            "work_requests:detail", kwargs={"pk": work_request_1.pk}
-        )
-        path_2 = reverse(
-            "work_requests:detail", kwargs={"pk": work_request_2.pk}
-        )
+        path_1 = work_request_1.get_absolute_url()
+        path_2 = work_request_2.get_absolute_url()
         external_running = (
             f'<td> '
             f'<a href="{path_1}">noop</a><br/>'
@@ -222,7 +218,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         table = tree.xpath("//table[@id='worker-list']")[0]
 
         # Assert status for external worker: "Running ..."
-        path = reverse("work_requests:detail", kwargs={"pk": work_request.pk})
+        path = work_request.get_absolute_url()
         external_running = f'<td><a href="{path}">noop</a><br/></td>'
         self.assertHTMLContentsEquivalent(
             table.tbody.tr[0].td[2], external_running

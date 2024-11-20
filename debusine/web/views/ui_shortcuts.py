@@ -82,7 +82,7 @@ def create_work_request_view(work_request: WorkRequest) -> UIShortcut:
     return UIShortcut(
         label="View work request",
         icon="hammer",
-        url=reverse("work_requests:detail", kwargs={"pk": work_request.pk}),
+        url=work_request.get_absolute_url(),
     )
 
 
@@ -91,7 +91,7 @@ def create_work_request_retry(work_request: WorkRequest) -> "UIShortcut":
     return UIShortcutPOST(
         label="Retry work request",
         icon="arrow-repeat",
-        url=reverse("work_requests:retry", kwargs={"pk": work_request.pk}),
+        url=work_request.get_absolute_url_retry(),
     )
 
 

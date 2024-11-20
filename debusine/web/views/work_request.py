@@ -18,7 +18,6 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
-from django.urls import reverse
 from django.views.generic.base import View
 from rest_framework import status
 from rest_framework.permissions import DjangoModelPermissions
@@ -407,7 +406,7 @@ class WorkRequestCreateView(
 
     def get_success_url(self):
         """Redirect to work_requests:detail for the created WorkRequest."""
-        return reverse("work_requests:detail", kwargs={"pk": self.object.id})
+        return self.object.get_absolute_url()
 
     def form_valid(self, form):
         """Validate the work request."""
@@ -448,9 +447,9 @@ class WorkRequestRetryView(ValidatePermissionsMixin, View):
             new_work_request = self.work_request.retry()
         except CannotRetry as e:
             messages.error(self.request, f"Cannot retry: {e}")
-            return redirect("work_requests:detail", pk=self.work_request.pk)
+            return redirect(self.work_request.get_absolute_url())
 
-        return redirect("work_requests:detail", pk=new_work_request.pk)
+        return redirect(new_work_request.get_absolute_url())
 
 
 class WorkRequestUnblockViewPermissions(DjangoModelPermissions):
@@ -532,4 +531,4 @@ class WorkRequestUnblockView(
             )
         except CannotUnblock as e:
             raise HttpError400(f"Cannot unblock: {e}")
-        return redirect("work_requests:detail", pk=self.work_request.pk)
+        return redirect(self.work_request.get_absolute_url())

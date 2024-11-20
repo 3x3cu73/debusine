@@ -16,13 +16,13 @@
             {% with work_request_root=work_request.get_workflow_root %}
                 {% if work_request_root != work_request %}
                     <li>
-                        Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a>
+                        Root: <a href="{{ work_request_root.get_absolute_url }}">{{ work_request_root.workflow_display_name }}</a>
                     </li>
                 {% endif %}
             {% endwith %}
             {% if work_request.parent %}
                 <li>
-                    Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a>
+                    Parent: <a href="{{ work_request.parent.get_absolute_url }}">{{ work_request.parent.workflow_display_name }}</a>
                 </li>
             {% endif %}
             {% if work_request.children.all %}
@@ -38,7 +38,7 @@
                     {% endif %}
                     <form id="manual-unblock-form"
                           method="post"
-                          action="{% url "work_requests:unblock" pk=work_request.id %}">
+                          action="{{ work_request.get_absolute_url_unblock }}">
                         {% csrf_token %}
                         {{ manual_unblock_form.as_p }}
                         <input class="btn btn-success btn-sm"

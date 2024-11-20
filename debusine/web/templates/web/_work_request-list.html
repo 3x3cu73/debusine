@@ -33,7 +33,7 @@
             {% for work_request in work_request_list %}
                 <tr>
                     <td>
-                        <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
+                        <a href="{{ work_request.get_absolute_url }}">{{ work_request.id }}</a>
                     </td>
                     <td title="{{ work_request.created_at }}">{{ work_request.created_at|timesince }}</td>
                     <td>{{ work_request.task_type }}</td>

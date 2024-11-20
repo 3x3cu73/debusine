@@ -20,7 +20,6 @@ import lxml.objectify
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
-from django.urls import reverse
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
 
@@ -169,10 +168,7 @@ class ViewTestMixin(unittest.TestCase):
         self, tr: lxml.objectify.ObjectifiedElement, work_request: WorkRequest
     ) -> None:
         """Ensure the row shows the given work request."""
-        work_request_url = reverse(
-            "work-requests:detail", kwargs={"pk": work_request.id}
-        )
-
+        work_request_url = work_request.get_absolute_url()
         self.assertTextContentEqual(tr.td[0], str(work_request.id))
         self.assertEqual(tr.td[0].a.get("href"), work_request_url)
         self.assertEqual(

@@ -3,7 +3,7 @@
 {% block content %}
     <h1>Autopkgtest run for {{ request_data.task_description }}</h1>
     <p>
-        <a href="{% url "work_requests:detail" pk=work_request.pk %}?view=generic">Generic view</a>
+        <a href="{{ work_request.get_absolute_url }}?view=generic">Generic view</a>
     </p>
     <ul>
         <li>

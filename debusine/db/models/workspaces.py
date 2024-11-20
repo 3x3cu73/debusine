@@ -20,6 +20,7 @@ from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
+from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
@@ -217,6 +218,10 @@ class Workspace(models.Model):
                 name="%(app_label)s_%(class)s_unique_scope_name",
             ),
         ]
+
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this workspace."""
+        return reverse("workspaces:detail", kwargs={"wname": self.name})
 
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:
