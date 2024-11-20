@@ -670,10 +670,56 @@ class WidgetTests(TestCase):
             self.assertEqual(str(e.exception), "ERROR")
 
 
+class AdminTests(TestCase):
+    """Test the admin view."""
+
+    def assertLoginRequired(self, url: str) -> None:
+        """Test that a login is required to access the given URL."""
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+        # TODO: we apparently have an admin:login view: what does it do? Does
+        # it need to be secured? Do we want an admin at all?
+        self.assertEqual(
+            response["Location"],
+            reverse("admin:login") + "?next=" + url,
+        )
+
+    def test_admin_url(self) -> None:
+        """Test resolving the admin URL."""
+        url = reverse("admin:index")
+        self.assertTrue(url.startswith("/-/admin"))
+
+    def test_admin_anonymous_user(self) -> None:
+        """Test resolving the admin URL."""
+        self.assertLoginRequired(reverse("admin:index"))
+
+    def test_admin_ordinary_user(self) -> None:
+        """Test resolving the admin URL."""
+        self.client.force_login(self.playground.get_default_user())
+        self.assertLoginRequired(reverse("admin:index"))
+
+    def test_admin_staff(self) -> None:
+        """Test resolving the admin URL."""
+        user = self.playground.get_default_user()
+        user.is_staff = True
+        user.save()
+        self.client.force_login(user)
+        response = self.client.get(reverse("admin:index"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_admin_superuser(self) -> None:
+        """Test resolving the admin URL."""
+        user = self.playground.get_default_user()
+        user.is_superuser = True
+        user.save()
+        self.client.force_login(user)
+        self.assertLoginRequired(reverse("admin:index"))
+
+
 class LegacyRedirectTests(TestCase):
     """Test the best effort redirects for unscoped URLs."""
 
-    def test_scope_redirect_valid(self):
+    def test_scope_redirect_valid(self) -> None:
         """Test redirection of a valid legacy URL."""
         response = self.client.get("/accounts/foo/bar?baz=true")
         self.assertEqual(
@@ -684,13 +730,13 @@ class LegacyRedirectTests(TestCase):
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/accounts/foo/bar?baz=true",
         )
 
-    def test_scope_redirect_invalid(self):
+    def test_scope_redirect_invalid(self) -> None:
         """Test redirection of an invalid legacy URL."""
         # Misspelled url (misses trailing 's')
         response = self.client.get("/account/foo/bar?baz=true")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_scope_reproduce_redirect_loop(self):
+    def test_scope_reproduce_redirect_loop(self) -> None:
         """Reproduce a redirect loop."""
         artifact, _ = self.playground.create_artifact()
 
@@ -732,7 +778,7 @@ class LegacyRedirectTests(TestCase):
     #         "/debian/accounts/foo/bar?baz=true",
     #     )
 
-    def test_workspace_redirect_valid(self):
+    def test_workspace_redirect_valid(self) -> None:
         """Test redirection of a valid legacy workspace URL."""
         response = self.client.get("/debusine/workspace/foo/bar?baz=true")
         self.assertEqual(
