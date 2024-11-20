@@ -165,9 +165,7 @@ class PackagePublishWorkflowTests(TestCase):
                                 for arch in architectures
                             ),
                         ],
-                        "target_collection": (
-                            f"{target_suite.name}@{CollectionCategory.SUITE}"
-                        ),
+                        "target_collection": target_suite.id,
                         "unembargo": False,
                         "replace": False,
                         "variables": {},
@@ -204,9 +202,7 @@ class PackagePublishWorkflowTests(TestCase):
                 "copies": [
                     {
                         "source_items": [source_artifact.id],
-                        "target_collection": (
-                            f"{target_suite.name}@{CollectionCategory.SUITE}"
-                        ),
+                        "target_collection": target_suite.id,
                         "unembargo": False,
                         "replace": False,
                         "variables": {},
@@ -273,9 +269,7 @@ class PackagePublishWorkflowTests(TestCase):
                 "copies": [
                     {
                         "source_items": binary_artifacts_lookup,
-                        "target_collection": (
-                            f"{target_suite.name}@{CollectionCategory.SUITE}"
-                        ),
+                        "target_collection": target_suite.id,
                         "unembargo": True,
                         "replace": False,
                         "variables": {},

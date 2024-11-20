@@ -73,7 +73,7 @@ Workflow definition
     a ``.dsc`` rather than a ``.changes``)
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
     ``debian:upload`` artifacts representing the binary packages
-  * ``target_suite`` (:ref:`lookup-single`, optional): the ``debian:suite``
+  * ``target_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
     collection to publish packages to
   * ``unembargo`` (boolean, defaults to False): if True, allow publishing
     artifacts from private workspaces to public suites
@@ -87,6 +87,10 @@ Workflow definition
     <collection-suite>` for the available variable names
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
+
+``target_suite`` is looked up relative to this workflow's workspace.  As a
+result, it must either be part of this workspace's inheritance chain, or
+else be identified by ID (``NNN`` or ``NNN@collections``).
 
 The workflow creates a :ref:`task-copy-collection-items`.  The ``copies``
 field in its task data is as follows:

@@ -33,13 +33,14 @@ class PackagePublishWorkflow(
 
     def populate(self) -> None:
         """Create work requests."""
-        target_workspace = lookup_single(
+        target_suite = lookup_single(
             lookup=self.data.target_suite,
             workspace=self.work_request.workspace,
             user=self.work_request.created_by,
             workflow_root=self.work_request.get_workflow_root(),
             expect_type=LookupChildType.COLLECTION,
-        ).collection.workspace
+        ).collection
+        target_workspace = target_suite.workspace
 
         copies = [
             CopyCollectionItemsCopies(
@@ -51,7 +52,13 @@ class PackagePublishWorkflow(
                     )
                     + list(self.data.binary_artifacts)
                 ),
-                target_collection=self.data.target_suite,
+                # Identify the target collection by ID to avoid strange
+                # behaviour if the lookup result changes between now and
+                # when the child task executes, e.g. due to creating a
+                # collection earlier in the inheritance chain.  Implementing
+                # https://salsa.debian.org/freexian-team/debusine/-/issues/495
+                # may allow us to do better here.
+                target_collection=target_suite.id,
                 unembargo=self.data.unembargo,
                 replace=self.data.replace,
                 variables=self.data.suite_variables,
