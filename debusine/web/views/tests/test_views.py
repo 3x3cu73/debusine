@@ -789,6 +789,36 @@ class LegacyRedirectTests(TestCase):
             "/debusine/foo/bar?baz=true",
         )
 
+    def test_redirect_task_status(self) -> None:
+        """Test redirection on the /task-status/ URL."""
+        response = self.client.get("/task-status/foo/bar?baz=true")
+        self.assertRedirects(
+            response,
+            "/-/status/queue/foo/bar?baz=true",
+            status_code=status.HTTP_301_MOVED_PERMANENTLY,
+            fetch_redirect_response=False,
+        )
+
+    def test_redirect_workers(self) -> None:
+        """Test redirection on the /workers/ URL."""
+        response = self.client.get("/workers/foo/bar?baz=true")
+        self.assertRedirects(
+            response,
+            "/-/status/workers/foo/bar?baz=true",
+            status_code=status.HTTP_301_MOVED_PERMANENTLY,
+            fetch_redirect_response=False,
+        )
+
+    def test_redirect_user(self) -> None:
+        """Test redirection on the /user/ URL."""
+        response = self.client.get("/user/foo/bar?baz=true")
+        self.assertRedirects(
+            response,
+            "/-/user/foo/bar?baz=true",
+            status_code=status.HTTP_301_MOVED_PERMANENTLY,
+            fetch_redirect_response=False,
+        )
+
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
 
