@@ -17,14 +17,14 @@ from django.test import TestCase
 from rest_framework import status
 
 from debusine.server.exceptions import debusine_exception_handler
-from debusine.server.views import ProblemResponse
+from debusine.server.views import DebusineAPIException, ProblemResponse
 from debusine.test import TestHelpersMixin
 
 
 class DebusineExceptionHandler(TestHelpersMixin, TestCase):
     """Tests for debusine_exception_handler."""
 
-    def patch_exception_handler(self, return_value):
+    def patch_exception_handler(self, return_value) -> None:
         """django_rest exception_handler() return return_value."""
         exception_handler_patcher = mock.patch(
             "debusine.server.exceptions.exception_handler"
@@ -33,7 +33,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         exception_handler_mocked.return_value = return_value
         self.addCleanup(exception_handler_patcher.stop)
 
-    def test_return_exception_handler_status_code(self):
+    def test_return_exception_handler_status_code(self) -> None:
         """debusine_exception_handler() return status_code from rest()."""
         expected_status_code = status.HTTP_418_IM_A_TEAPOT
 
@@ -47,7 +47,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, expected_status_code)
 
-    def test_return_detail_from_exc(self):
+    def test_return_detail_from_exc(self) -> None:
         """debusine_exception_handler() return detail from exception."""
         expected_detail = "This is the detail"
 
@@ -62,7 +62,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
         self.assertEqual(content["title"], "Error")
         self.assertEqual(content["detail"], expected_detail)
 
-    def test_return_400_status_code(self):
+    def test_return_400_status_code(self) -> None:
         """debusine_exception_handler() return default HTTP 400 status code."""
         self.patch_exception_handler(None)
 
@@ -70,7 +70,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
-    def test_does_not_return_detail(self):
+    def test_does_not_return_detail(self) -> None:
         """debusine_exception_handler does not return detail."""
         self.patch_exception_handler(None)
 
@@ -80,7 +80,7 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
 
         self.assertNotIn("detail", content)
 
-    def test_logs_error_logs_detail(self):
+    def test_logs_error_logs_detail(self) -> None:
         """debusine_exception_handler logs error with no relevant detail."""
         expected_detail = "Detail to be logged"
 
@@ -105,3 +105,26 @@ class DebusineExceptionHandler(TestHelpersMixin, TestCase):
             level=logging.ERROR,
         ):
             debusine_exception_handler(exc_mock, None)
+
+    def test_debusineapiexception(self) -> None:
+        """Test turning DebusineAPIException into ProblemResponse."""
+        exc = DebusineAPIException(
+            title="title",
+            detail="detail",
+            validation_errors={"validation": "errors"},
+            status_code=status.HTTP_418_IM_A_TEAPOT,
+        )
+        response = debusine_exception_handler(exc, None)
+        self.assertIsInstance(response, ProblemResponse)
+        self.assertEqual(response.status_code, status.HTTP_418_IM_A_TEAPOT)
+        self.assertEqual(
+            response.headers["Content-Type"], "application/problem+json"
+        )
+        self.assertEqual(
+            json.loads(response.content),
+            {
+                'detail': 'detail',
+                'title': 'title',
+                'validation_errors': {'validation': 'errors'},
+            },
+        )
