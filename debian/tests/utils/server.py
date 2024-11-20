@@ -10,9 +10,9 @@
 
 import hashlib
 import logging
-import re
 
 import requests
+import yaml
 
 from utils import common
 from utils.common import Configuration, RunResult
@@ -85,24 +85,19 @@ class DebusineServer:
         Connected is a date and time with a timezone or "-"
         """
         if list_workers is None:
-            list_workers = cls.execute_command('list_workers').stdout
-
-        regexp = ''
-        if connected:
-            regexp += '[0-9]{2}:[0-9]{2} +'
-        else:
-            regexp += '- +'
+            list_workers_output = cls.execute_command(
+                'list_workers', '--yaml'
+            ).stdout
 
         token_hash = hashlib.sha256(token.encode()).hexdigest()
+        for worker in yaml.load(list_workers_output, yaml.CBaseLoader):
+            if worker["hash"] == token_hash:
+                return (
+                    bool(worker["connected"]) == connected
+                    and worker["enabled"] == enabled
+                )
 
-        regexp += token_hash + ' +'
-
-        if enabled:
-            regexp += 'True'
-        else:
-            regexp += 'False'
-
-        return re.search(regexp, list_workers) is not None
+        return False
 
     @classmethod
     def wait_for_worker_connected(cls, token: str) -> bool:
