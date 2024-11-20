@@ -1,24 +1,13 @@
-====================================
-Copying artifacts between workspaces
-====================================
+.. _workflow-package-publish:
 
-Motivation
-==========
+Workflow ``package_publish``
+============================
 
-It is useful in various situations to be able to copy artifacts between
-workspaces.  For example, once we have repository hosting, we'll want a way
-to copy packages between repositories as part of managing transitions, and
-copying at least source packages between workspaces (and perhaps even
-between scopes) would be a natural part of maintaining derivative
-distributions.
-
-To support security workflows, we need to be able to prepare artifacts in a
-private ("embargoed") workspace and then copy them to somewhere public once
-the embargo has expired.  Doing this should require some kind of intentional
-flag: we don't want to make it too easy to break embargoes by accident.
+This workflow publishes source and/or binary packages to a given target
+suite.  It is normally expected to be used as a sub-workflow.
 
 Permission considerations
-=========================
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Copying artifacts requires both the ability to read from the source and the
 ability to write to the destination (either directly or via a workflow).
@@ -46,8 +35,12 @@ prepared), similar information might easily be exposed by the output
 artifacts themselves anyway, so the onus is on people who make artifacts
 public to check that it is safe to do so.
 
+.. todo::
+
+   Permission checks for this workflow are not yet implemented.
+
 Resource accounting considerations
-==================================
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 We want to be able to track the resource usage of workspaces and scopes.  If
 artifacts are copied between workspaces (and hence perhaps between scopes),
@@ -69,63 +62,8 @@ workspaces (in which case the total file store size may be less than the sum
 of the sizes of all workspaces); or to calculate the "unique" size of a
 workspace as the total size of all files that appear only in that workspace.
 
-.. _task-copy-collection-items:
-
-CopyCollectionItems task
-========================
-
-This server task copies items into given target collections, which may or
-may not be in the same workspace as the original items.  It returns an error
-if:
-
-* the user/workflow that created the task does not have permission to read
-  the items or to write to the target collection
-* any of the items is a collection
-* ``unembargo`` is False, any of the items are in a private workspace, and
-  the target collection is in a public workspace
-* the collection manager fails to add the items (e.g. because they are
-  incompatible with the collection)
-
-The ``task_data`` for this task may contain the following keys:
-
-* ``copies``: a list of dictionaries as follows:
-
-  * ``source_items`` (:ref:`lookup-multiple`, required): a list of items to
-    copy (as usual for lookups, these may be collection items or they may be
-    artifacts looked up directly by ID)
-  * ``target_collection`` (:ref:`lookup-single`, required): the collection
-    to copy items into
-  * ``unembargo`` (boolean, defaults to False): if True, allow copying from
-    private to public workspaces
-  * ``replace`` (boolean, defaults to False): if True, replace existing
-    similar items
-  * ``name_template`` (string, optional): template used to generate the name
-    for the target collection item, using the ``str.format`` templating
-    syntax (with variables inside curly braces)
-  * ``variables`` (dictionary, optional): pass these variables when adding
-    items to the target collection; if a given source item came from a
-    collection, then this is merged into the per-item data from the
-    corresponding source collection item, with the values given here taking
-    priority in cases of conflict
-
-For each of the entries in ``copies``, the task copies the source items to
-the target collection's workspace; when copying artifacts, if the contained
-files are already in one of that workspace's file stores, then it copies
-references to them, and otherwise it copies the file contents.  For each
-source item, it then adds a collection item to the target collection, using
-``name_template`` and ``variables`` in the same way as in
-:ref:`action-update-collection-with-artifacts`.
-
-All the requested copies happen in a single database transaction; if one of
-them fails then they are all rolled back.
-
-.. _workflow-publish:
-
-Workflow ``package_publish``
-============================
-
-This workflow publishes source and/or binary packages to a given target
-suite.  It is normally expected to be used as a sub-workflow.
+Workflow definition
+~~~~~~~~~~~~~~~~~~~
 
 * ``task_data``:
 
@@ -135,7 +73,7 @@ suite.  It is normally expected to be used as a sub-workflow.
     a ``.dsc`` rather than a ``.changes``)
   * ``binary_artifacts`` (:ref:`lookup-multiple`, optional): a list of
     ``debian:upload`` artifacts representing the binary packages
-  * ``target_suite`` (:ref:`lookup-single`, optional): the ``debian:suite``
+  * ``target_suite`` (:ref:`lookup-single`, required): the ``debian:suite``
     collection to publish packages to
   * ``unembargo`` (boolean, defaults to False): if True, allow publishing
     artifacts from private workspaces to public suites
@@ -149,6 +87,10 @@ suite.  It is normally expected to be used as a sub-workflow.
     <collection-suite>` for the available variable names
 
 At least one of ``source_artifact`` and ``binary_artifacts`` must be set.
+
+``target_suite`` is looked up relative to this workflow's workspace.  As a
+result, it must either be part of this workspace's inheritance chain, or
+else be identified by ID (``NNN`` or ``NNN@collections``).
 
 The workflow creates a :ref:`task-copy-collection-items`.  The ``copies``
 field in its task data is as follows:
@@ -164,9 +106,10 @@ Any of the lookups in ``source_items`` may result in :ref:`promises
 <bare-data-promise>`, and in that case the workflow adds corresponding
 dependencies.
 
-If the source and target workspaces have different instances of the
-:ref:`debian:package-build-logs <collection-package-build-logs>` collection,
-then the workflow also adds an entry to ``copies`` as follows:
+If ``binary_artifacts`` is set and the source and target workspaces have
+different instances of the :ref:`debian:package-build-logs
+<collection-package-build-logs>` collection, then the workflow also adds an
+entry to ``copies`` as follows:
 
 * ``source_items``:
 
@@ -179,9 +122,10 @@ then the workflow also adds an entry to ``copies`` as follows:
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
 
-If the source and target workspaces have different instances of the
-:ref:`debusine:task-history <collection-task-history>` collection, then the
-workflow also adds an entry to ``copies`` as follows:
+If ``binary_artifacts`` is set and the source and target workspaces have
+different instances of the :ref:`debusine:task-history
+<collection-task-history>` collection, then the workflow also adds an entry
+to ``copies`` as follows:
 
 * ``source_items``:
 
@@ -193,3 +137,8 @@ workflow also adds an entry to ``copies`` as follows:
 * ``target_collection``: target task history collection
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
+
+.. todo::
+
+   Copying into :ref:`debusine:task-history <collection-task-history>` still
+   needs to be added once that collection is fully implemented.

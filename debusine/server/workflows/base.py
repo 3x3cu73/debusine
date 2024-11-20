@@ -22,12 +22,14 @@ from django.contrib.auth.models import AnonymousUser
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
+    CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
     DebianUpload,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
+    Collection,
     CollectionItem,
     TaskDatabase,
     User,
@@ -416,6 +418,21 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         )
 
         return {self.lookup_result_architecture(result) for result in results}
+
+    def lookup_singleton_collection(
+        self,
+        category: CollectionCategory,
+        *,
+        workspace: Workspace | None = None,
+    ) -> Collection:
+        """Look up a singleton collection related to this workflow."""
+        return lookup_single(
+            f"_@{category}",
+            workspace=workspace or self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
 
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""

@@ -9,8 +9,15 @@
 
 """Unit tests for workflow models."""
 
-from debusine.server.workflows.models import SbuildWorkflowData
-from debusine.tasks.models import SbuildInput
+from debusine.server.workflows.models import (
+    PackagePublishWorkflowData,
+    SbuildWorkflowData,
+)
+from debusine.tasks.models import (
+    LookupMultiple,
+    SbuildInput,
+    empty_lookup_multiple,
+)
 from debusine.test.base import TestCase
 
 
@@ -48,4 +55,31 @@ class SbuildWorkflowDataTests(TestCase):
                 target_distribution="debian:bookworm",
                 architectures=["all"],
                 retry_delays=["2 weeks"],
+            )
+
+
+class PackagePublishWorkflowDataTests(TestCase):
+    """Tests for :py:class:`PackagePublishWorkflowData`."""
+
+    def test_input_validation(self) -> None:
+        """Test LintianInput validation."""
+        PackagePublishWorkflowData(
+            source_artifact=1, target_suite="bookworm@debian:suite"
+        )
+        PackagePublishWorkflowData(
+            binary_artifacts=LookupMultiple.parse_obj([1]),
+            target_suite="bookworm@debian:suite",
+        )
+        PackagePublishWorkflowData(
+            binary_artifacts=LookupMultiple.parse_obj([1, 2]),
+            target_suite="bookworm@debian:suite",
+        )
+
+        error_msg = '"source_artifact" or "binary_artifacts" must be set'
+        with self.assertRaisesRegex(ValueError, error_msg):
+            PackagePublishWorkflowData(target_suite="bookworm@debian:suite")
+        with self.assertRaisesRegex(ValueError, error_msg):
+            PackagePublishWorkflowData(
+                binary_artifacts=empty_lookup_multiple(),
+                target_suite="bookworm@debian:suite",
             )
