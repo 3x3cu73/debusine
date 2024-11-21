@@ -27,7 +27,7 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
     """Tests for Workspace views with no workspaces."""
 
-    def test_list_no_workspaces(self):
+    def test_list_no_workspaces(self) -> None:
         """No workspaces: 'No workspaces' in response."""
         default_workspace = self.playground.get_default_workspace()
         default_workspace.public = False
@@ -82,7 +82,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
-    def test_list_authenticated_all_workspaces(self):
+    def test_list_authenticated_all_workspaces(self) -> None:
         """All Workspaces are listed (request without a user)."""
         self.client.force_login(self.playground.get_default_user())
 
@@ -94,7 +94,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(len(rows), 2)
         self.assertNotContains(response, self.only_public_workspaces_message)
 
-    def test_list_workspace_expiration(self):
+    def test_list_workspace_expiration(self) -> None:
         """Render public workspace's non-NULL default expiration delay."""
         self.workspace_public.default_expiration_delay = timedelta(400)
         self.workspace_public.save()
@@ -109,7 +109,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
         self.assertTextContentEqual(rows[0].td[2], "400")
 
-    def test_list_not_authenticated_only_public_workspaces(self):
+    def test_list_not_authenticated_only_public_workspaces(self) -> None:
         """Only public Workspaces are listed (request without a user)."""
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
@@ -119,7 +119,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(len(rows), 2)
         self.assertContains(response, self.only_public_workspaces_message)
 
-    def test_list_only_scope_workspaces(self):
+    def test_list_only_scope_workspaces(self) -> None:
         """Only Workspaces from current scope are listed."""
         scope = Scope.objects.create(name="tests")
         with context.disable_permission_checks():
@@ -136,13 +136,13 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(len(rows), 2)
         self.assertContains(response, self.only_public_workspaces_message)
 
-    def test_detail(self):
+    def test_detail(self) -> None:
         """Test workspace detail view."""
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
-    def test_detail_private(self):
+    def test_detail_private(self) -> None:
         """Unauthenticated detail view cannot access private workspaces."""
         response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
@@ -159,7 +159,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_name_duplicate(self):
+    def test_name_duplicate(self) -> None:
         """Homonymous workspace in different scope does not trigger a dup."""
         scope = Scope.objects.create(name="tests")
         with context.disable_permission_checks():
@@ -172,7 +172,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
-    def test_detail_workflowtemplate_list_empty(self):
+    def test_detail_workflowtemplate_list_empty(self) -> None:
         """Test showing a workspace with no workflow templates."""
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -182,7 +182,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             div, "No workflow templates configured for this workspace."
         )
 
-    def test_detail_workflowtemplate(self):
+    def test_detail_workflowtemplate(self) -> None:
         """Test showing a workspace with one workflow templates."""
         self.playground.create_workflow_template(
             name="Build package",

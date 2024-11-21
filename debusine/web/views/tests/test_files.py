@@ -16,7 +16,7 @@ from typing import ClassVar, NamedTuple, cast
 from unittest import mock
 
 from django.http.request import HttpHeaders
-from django.http.response import HttpResponseBase
+from django.http.response import HttpResponseBase, HttpResponseRedirectBase
 from django.utils.datastructures import CaseInsensitiveMapping
 from rest_framework import status
 
@@ -198,7 +198,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         range_start: int = 0,
         range_end: int | None = None,
         disposition: str = "attachment",
-    ):
+    ) -> None:
         """Assert that response has the expected headers and content."""
         if range_start == 0 and range_end is None:
             self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -232,7 +232,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         assert streaming_content is not None
         self.assertEqual(b"".join(streaming_content), expected_contents)
 
-    def test_get_file(self):
+    def test_get_file(self) -> None:
         """Get return the file."""
         response = self.get_stream_response(self.file)
         self.assertFileResponse(response, self.file)
@@ -240,7 +240,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_file_inline(self):
+    def test_get_file_inline(self) -> None:
         """Get return the file."""
         response = self.get_stream_response(self.file, download=False)
         self.assertFileResponse(response, self.file, disposition="inline")
@@ -248,7 +248,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_empty_file(self):
+    def test_get_empty_file(self) -> None:
         """Test empty downloadable file (which mmap doesn't support)."""
         response = self.get_stream_response(self.empty)
         self.assertFileResponse(response, self.empty)
@@ -257,7 +257,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             "application/octet-stream",
         )
 
-    def test_get_file_range(self):
+    def test_get_file_range(self) -> None:
         """Get return part of the file (based on Range header)."""
         start, end = 10, 20
         response = self.get_stream_response(
@@ -265,7 +265,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         )
         self.assertFileResponse(response, self.file, start, end)
 
-    def test_get_file_content_range_to_end_of_file(self):
+    def test_get_file_content_range_to_end_of_file(self) -> None:
         """Server returns a file from a position to the end."""
         start, end = 5, len(self.contents["file.md"]) - 1
         response = self.get_stream_response(
@@ -273,7 +273,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         )
         self.assertFileResponse(response, self.file, start, end)
 
-    def test_get_file_content_range_invalid(self):
+    def test_get_file_content_range_invalid(self) -> None:
         """Get return an error: Range header was invalid."""
         invalid_range_header = "invalid-range"
         response = self.get_stream_response(
@@ -283,7 +283,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             response, f'Invalid Range header: "{invalid_range_header}"'
         )
 
-    def test_get_file_range_start_greater_file_size(self):
+    def test_get_file_range_start_greater_file_size(self) -> None:
         """Get return 400: client requested an invalid start position."""
         file_size = len(self.contents["file.md"])
         start, end = file_size + 10, file_size + 20
@@ -295,7 +295,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             f"Invalid Content-Range start: {start}. " f"File size: {file_size}",
         )
 
-    def test_get_file_range_end_is_file_size(self):
+    def test_get_file_range_end_is_file_size(self) -> None:
         """Get return 400: client requested and invalid end position."""
         end = len(self.contents["file.md"])
         response = self.get_stream_response(self.file, range_header=(0, end))
@@ -304,7 +304,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             f"Invalid Content-Range end: {end}. File size: {end}",
         )
 
-    def test_get_file_range_end_greater_file_size(self):
+    def test_get_file_range_end_greater_file_size(self) -> None:
         """Get return 400: client requested an invalid end position."""
         file_size = len(self.contents["file.md"])
         end = file_size + 10
@@ -314,7 +314,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             f"Invalid Content-Range end: {end}. " f"File size: {file_size}",
         )
 
-    def test_get_file_url_redirect(self):
+    def test_get_file_url_redirect(self) -> None:
         """
         Get file response: redirect if get_url for the file is available.
 
@@ -335,6 +335,7 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
         ):
             response = self.get_stream_response(self.file)
             self.assertEqual(response.status_code, status.HTTP_302_FOUND)
+            assert isinstance(response, HttpResponseRedirectBase)
             self.assertEqual(response.url, destination_url)
 
 

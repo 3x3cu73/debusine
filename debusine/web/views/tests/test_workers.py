@@ -22,11 +22,11 @@ from debusine.web.views.workers import WorkersListView
 class WorkersListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkersListView."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up objects."""
         self.factory = RequestFactory()
 
-    def test_template_with_workers(self):
+    def test_template_with_workers(self) -> None:
         """Test template contains expected information."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(
@@ -102,7 +102,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             table.tbody.tr[0].td[2], external_running
         )
 
-    def test_status_disabled(self):
+    def test_status_disabled(self) -> None:
         """View shows "Disabled" (worker's token is disabled)."""
         worker = self.playground.create_worker()
         worker.token.enabled = False
@@ -118,7 +118,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             '<td><span class="badge text-bg-danger">Disabled</span></td>',
         )
 
-    def test_status_idle(self):
+    def test_status_idle(self) -> None:
         """View shows "Idle" (enabled worker, not running any work request)."""
         worker = self.playground.create_worker()
         worker.mark_connected()
@@ -133,7 +133,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             '<td> <span class="badge text-bg-success">Idle</span> </td>',
         )
 
-    def test_status_disconnected(self):
+    def test_status_disconnected(self) -> None:
         """View shows "Disconnected" (enabled worker, not connected)."""
         self.playground.create_worker()
 
@@ -148,7 +148,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             'Disconnected</span> </td>',
         )
 
-    def test_template_no_workers(self):
+    def test_template_no_workers(self) -> None:
         """Test template renders "No workers registered in this..."."""
         response = self.client.get(reverse("workers:list"))
 
@@ -158,7 +158,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-    def test_template_with_private_work_request_anonymous(self):
+    def test_template_with_private_work_request_anonymous(self) -> None:
         """Test template hides private work requests from anonymous viewers."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(name="Private")
@@ -190,7 +190,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             table.tbody.tr[0].td[2], external_running
         )
 
-    def test_template_with_private_work_request_authenticated(self):
+    def test_template_with_private_work_request_authenticated(self) -> None:
         """Test template shows private work requests to the authenticated."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(name="Private")
@@ -224,7 +224,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             table.tbody.tr[0].td[2], external_running
         )
 
-    def test_celery_worker(self):
+    def test_celery_worker(self) -> None:
         """Template shows "-" in Last Seen and Status for Celery workers."""
         self.playground.create_worker(WorkerType.CELERY)
 
@@ -240,7 +240,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         # Status is "-"
         self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[2], "<td>-</td>")
 
-    def test_get_ordering_ascending(self):
+    def test_get_ordering_ascending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "name"."""
         request = self.factory.get("/workers", {"order": "name", "asc": "1"})
 
@@ -249,7 +249,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(view.get_ordering(), "name")
 
-    def test_get_ordering_descending(self):
+    def test_get_ordering_descending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "-name"."""
         request = self.factory.get("/workers", {"order": "name", "asc": "0"})
 
@@ -258,7 +258,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(view.get_ordering(), "-name")
 
-    def test_get_ordering_not_in_list(self):
+    def test_get_ordering_not_in_list(self) -> None:
         """WorkersListView.get_ordering return correct: "-name"."""
         request = self.factory.get("/workers", {"order": "a_field", "asc": "1"})
 

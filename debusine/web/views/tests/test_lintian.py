@@ -183,7 +183,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         ).encode("utf-8")
         return self.create_temporary_file(contents=contents)
 
-    def test_get_context_data(self):
+    def test_get_context_data(self) -> None:
         """Test get_context_data() return the expected context data."""
         lintian_txt_path = (
             self.binary_artifact.get_absolute_url_download() + "lintian.txt"
@@ -205,7 +205,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_get_context_data_verify_tag_count_severity(self):
+    def test_get_context_data_verify_tag_count_severity(self) -> None:
         """Test get_context_data(): verify "tags_count_severity"."""
         self.binary_artifact.data["summary"] = {
             "package_filename": {"hello": "hello_2.10-3.deb"},
@@ -251,7 +251,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_get_context_data_verify_tags(self):
+    def test_get_context_data_verify_tags(self) -> None:
         """Test get_context_data(): verify "tags"."""
         self.add_file_in_artifact(
             self.binary_artifact,
@@ -309,7 +309,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual, expected)
 
-    def test_get_context_data_verify_request(self):
+    def test_get_context_data_verify_request(self) -> None:
         """Test get_context_data(): verify "request_data"."""
         task_data_input = self.work_request.task_data["input"]
         self.work_request.dynamic_task_data = LintianDynamicData(
@@ -353,7 +353,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(context_data["request_data"], expected)
 
-    def test_get_context_data_no_dynamic_task_data(self):
+    def test_get_context_data_no_dynamic_task_data(self) -> None:
         """If there is no dynamic data, context data omits artifact info."""
         task_data_input = self.work_request.task_data["input"]
 
@@ -373,7 +373,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             {"lookup": task_data_input["binary_artifacts"], "artifacts": []},
         )
 
-    def test_get_context_data_missing_source_artifact(self):
+    def test_get_context_data_missing_source_artifact(self) -> None:
         """If the source artifact is missing, context data omits its files."""
         task_data_input = self.work_request.task_data["input"]
         self.work_request.dynamic_task_data = LintianDynamicData(
@@ -393,7 +393,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
             {"lookup": source_artifact_id, "id": None, "files": []},
         )
 
-    def test_get_context_data_missing_binary_artifact(self):
+    def test_get_context_data_missing_binary_artifact(self) -> None:
         """If a binary artifact is missing, context data omits its files."""
         task_data_input = self.work_request.task_data["input"]
         self.work_request.dynamic_task_data = LintianDynamicData(
@@ -512,7 +512,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         description: str,
         artifact_lookup: LookupSingle,
         artifact_id: int,
-    ):
+    ) -> None:
         """Assert contains information of an artifact: link and files."""
         artifact = Artifact.objects.get(id=artifact_id)
         files = artifact.fileinartifact_set.order_by("path").values_list(
@@ -535,7 +535,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         description: str,
         artifact_lookup: LookupMultiple,
         artifact_ids: list[int],
-    ):
+    ) -> None:
         """Assert contains information of a set of artifacts."""
         expected_response = (
             f"<li>{description} ({artifact_lookup.export()})<ul>"
@@ -552,7 +552,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         expected_response += "</ul></li>"
         self.assertContains(response, expected_response, html=True)
 
-    def test_template_output_include_note_pointer_comment(self):
+    def test_template_output_include_note_pointer_comment(self) -> None:
         """Template output of _lintian_tag.html include all the information."""
         tag = {
             "note": "invariant part is:\nwith no invariant",
@@ -567,7 +567,9 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertIn("Comment:", rendered)
         self.assertIn(f"<pre>{tag['comment']}</pre>", rendered)
 
-    def test_template_output_do_not_include_non_needed_information(self):
+    def test_template_output_do_not_include_non_needed_information(
+        self,
+    ) -> None:
         """Template _lintian_tag.html does not output note, comment, pointer."""
         tag = {"note": "", "pointer": "", "comment": ""}
         rendered = get_template("web/_lintian_tag.html").render({"tag": tag})
@@ -577,7 +579,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         self.assertNotIn("Comment:", rendered)
         self.assertNotIn("<pre></pre>", rendered)
 
-    def test_template_output_no_source_artifact(self):
+    def test_template_output_no_source_artifact(self) -> None:
         """The view renders OK if there was no source artifact in the input."""
         del self.work_request.task_data["input"]["source_artifact"]
         self.work_request.dynamic_task_data = LintianDynamicData(
@@ -591,7 +593,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         self.assertNotContains(response, "Source artifact", html=True)
 
-    def test_template_output_no_binary_artifacts(self):
+    def test_template_output_no_binary_artifacts(self) -> None:
         """The view renders OK if there was no binary artifact in the input."""
         del self.work_request.task_data["input"]["binary_artifacts"]
         self.work_request.dynamic_task_data = LintianDynamicData().dict(
@@ -602,17 +604,17 @@ class LintianViewTests(TestHelpersMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertNotContains(response, "Binary artifact", html=True)
 
-    def test_find_lintian_txt_url_path_no_artifacts(self):
+    def test_find_lintian_txt_url_path_no_artifacts(self) -> None:
         """_find_lintian_txt_url_path() with no artifacts: return None."""
         self.assertIsNone(LintianView._find_lintian_txt_url_path([]))
 
-    def test_find_lintian_txt_url_path_artifact_no_files(self):
+    def test_find_lintian_txt_url_path_artifact_no_files(self) -> None:
         """_find_lintian_txt_url_path(), artifact no files: return None."""
         artifact, _ = self.create_artifact()
 
         self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
 
-    def test_template_output_no_lintian_txt(self):
+    def test_template_output_no_lintian_txt(self) -> None:
         """The view renders OK if no lintian.txt was output."""
         self.source_artifact.fileinartifact_set.all().delete()
         self.binary_artifact.fileinartifact_set.all().delete()
