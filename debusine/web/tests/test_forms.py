@@ -27,7 +27,7 @@ except ImportError:
 import yaml
 
 from debusine.artifacts import PackageBuildLog
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
 from debusine.db.context import context
 from debusine.db.models import Artifact, Token, User, Workspace
 from debusine.tasks import BaseTask
@@ -74,19 +74,19 @@ class BootstrapMixinTests(TestCase):
     form: ClassVar[BootstrapMixinForm]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
         cls.form = BootstrapMixinForm()
 
-    def test_charfield_bootstrap_class(self):
+    def test_charfield_bootstrap_class(self) -> None:
         """CharField has the correct Bootstrap class."""  # noqa: D403
         char_widget_class = self.form.fields["char_field"].widget.attrs.get(
             "class"
         )
         self.assertEqual(char_widget_class, "form-control")
 
-    def test_charfield_bootstrap_class_add(self):
+    def test_charfield_bootstrap_class_add(self) -> None:
         """CharField has the correct classes."""  # noqa: D403
         char_widget_class = self.form.fields[
             "char_field_extra_class"
@@ -96,14 +96,14 @@ class BootstrapMixinTests(TestCase):
             f"{BootstrapMixinForm.existing_class} form-control",
         )
 
-    def test_choicefield_bootstrap_class(self):
+    def test_choicefield_bootstrap_class(self) -> None:
         """ChoiceField has the correct Bootstrap class."""  # noqa: D403
         choice_widget_class = self.form.fields["choice_field"].widget.attrs.get(
             "class"
         )
         self.assertEqual(choice_widget_class, "form-select")
 
-    def test_choicefield_bootstrap_class_add(self):
+    def test_choicefield_bootstrap_class_add(self) -> None:
         """ChoiceField has the correct classes."""  # noqa: D403
         choice_widget_class = self.form.fields[
             "choice_field_extra_class"
@@ -113,14 +113,14 @@ class BootstrapMixinTests(TestCase):
             f"{BootstrapMixinForm.existing_class} form-select",
         )
 
-    def test_filefield_bootstrap_class(self):
+    def test_filefield_bootstrap_class(self) -> None:
         """FileField has the correct Bootstrap class."""  # noqa: D403
         file_widget_class = self.form.fields["file_field"].widget.attrs.get(
             "class"
         )
         self.assertEqual(file_widget_class, "form-control")
 
-    def test_datetimefield_bootstrap_class(self):
+    def test_datetimefield_bootstrap_class(self) -> None:
         """Test DateField retains its original class."""  # noqa: D403
         date_widget_class = self.form.fields["datetime_field"].widget.attrs.get(
             "class"
@@ -130,7 +130,7 @@ class BootstrapMixinTests(TestCase):
             f"{BootstrapMixinForm.existing_class} form-control",
         )
 
-    def test_datefield_retain_existing_class(self):
+    def test_datefield_retain_existing_class(self) -> None:
         """
         Test DateField retains its original class.
 
@@ -143,12 +143,12 @@ class BootstrapMixinTests(TestCase):
             date_widget_class, f"{BootstrapMixinForm.existing_class}"
         )
 
-    def test_asterisk_set_if_required(self):
+    def test_asterisk_set_if_required(self) -> None:
         """Test asterisk is set if field is required."""
         char_field_required = self.form.fields["char_field_required"]
         self.assertEqual(char_field_required.label_suffix, " *")
 
-    def test_asterisk_added_if_required(self):
+    def test_asterisk_added_if_required(self) -> None:
         """Test asterisk is added if field is required."""
         char_field_required = self.form.fields[
             "char_field_required_with_suffix"
@@ -162,20 +162,20 @@ class TokenFormTests(TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize test objects."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
 
-    def test_form_initialization(self):
+    def test_form_initialization(self) -> None:
         """Form initialization set form.user."""
         form = TokenForm(user=self.user)
         self.assertEqual(form.user, self.user)
         self.assertTrue(form.fields["enabled"].initial)
 
-    def test_form_save(self):
+    def test_form_save(self) -> None:
         """Form save the Token."""
         form = TokenForm({"comment": "Test Comment"}, user=self.user)
         self.assertTrue(form.is_valid())
@@ -185,7 +185,7 @@ class TokenFormTests(TestCase):
         self.assertEqual(token.user, self.user)
         self.assertEqual(token.comment, "Test Comment")
 
-    def test_form_save_commit_false(self):
+    def test_form_save_commit_false(self) -> None:
         """Form does not save the token: commit=False."""
         form = TokenForm({"comment": "Test Comment"}, user=self.user)
         self.assertTrue(form.is_valid())
@@ -198,8 +198,9 @@ class TokenFormTests(TestCase):
         with self.assertRaises(Token.DoesNotExist):
             Token.objects.get(comment="Test Comment")
 
-    def test_form_validation(self):
+    def test_form_validation(self) -> None:
         """Form return an error if the "comment" is not valid: too long."""
+        assert Token.comment.field.max_length is not None
         form = TokenForm(
             {"comment": "x" * (Token.comment.field.max_length + 1)},
             user=self.user,
@@ -207,7 +208,7 @@ class TokenFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("comment", form.errors)
 
-    def test_comment_allowed_empty(self):
+    def test_comment_allowed_empty(self) -> None:
         """Form validates if comment is empty."""
         form = TokenForm({"comment": ""}, user=self.user)
         self.assertTrue(form.is_valid())
@@ -220,7 +221,7 @@ class WorkRequestFormTests(TestCase):
     workspace: ClassVar[Workspace]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize test objects."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -228,12 +229,12 @@ class WorkRequestFormTests(TestCase):
         )
         cls.workspace = Workspace.objects.earliest("id")
 
-    def test_form_initialization(self):
+    def test_form_initialization(self) -> None:
         """Form initialization set form.user."""
         form = WorkRequestForm(user=self.user)
         self.assertEqual(form.user, self.user)
 
-    def test_form_save_no_commit(self):
+    def test_form_save_no_commit(self) -> None:
         """Save method is called without committing to the DB."""
         task_name = "sbuild"
         task_data = textwrap.dedent(
@@ -267,7 +268,7 @@ class WorkRequestFormTests(TestCase):
         self.assertEqual(work_request.task_data, yaml.safe_load(task_data))
         self.assertIsNone(work_request.id)
 
-    def test_form_save_invalid_yaml(self):
+    def test_form_save_invalid_yaml(self) -> None:
         """Try to save the work request, YAML is invalid."""
         form = WorkRequestForm(
             {
@@ -282,14 +283,14 @@ class WorkRequestFormTests(TestCase):
             # The WorkRequest could not be created: data_yaml is invalid
             form.save(commit=False)
 
-    def test_clean_data_yaml_raise_validation_error(self):
+    def test_clean_data_yaml_raise_validation_error(self) -> None:
         """Raise forms.ValidationError: invalid data."""
         form = WorkRequestForm({"task_data": ":"}, user=self.user)
 
         self.assertFalse(form.is_valid())
-        self.assertRegex(form.errors["task_data"][0], "^Invalid YAML")
+        self.assertRegex(str(form.errors["task_data"][0]), "^Invalid YAML")
 
-    def test_clean_task_name_must_be_valid(self):
+    def test_clean_task_name_must_be_valid(self) -> None:
         """Raise forms.ValidationError: invalid task name."""
         form = WorkRequestForm(
             {
@@ -301,11 +302,11 @@ class WorkRequestFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertRegex(
-            form.errors["task_name"][0],
+            str(form.errors["task_name"][0]),
             "does-not-exist is not one of the available choices.",
         )
 
-    def test_clean_data_task_data_must_be_dict(self):
+    def test_clean_data_task_data_must_be_dict(self) -> None:
         """Raise forms.ValidationError: task data not a dict."""
         form = WorkRequestForm(
             {
@@ -317,11 +318,11 @@ class WorkRequestFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertRegex(
-            form.errors["task_data"][0],
+            str(form.errors["task_data"][0]),
             "task data must be a dictionary",
         )
 
-    def test_clean_data_task_data_raise_validation_error(self):
+    def test_clean_data_task_data_raise_validation_error(self) -> None:
         """Raise forms.ValidationError: invalid task data."""
         task_data_yaml = textwrap.dedent(
             """
@@ -344,11 +345,11 @@ class WorkRequestFormTests(TestCase):
 
         self.assertFalse(form.is_valid())
         self.assertRegex(
-            form.errors["task_data"][0],
+            str(form.errors["task_data"][0]),
             'The backend "auto" requires "environment" to be set',
         )
 
-    def test_clean_data_yaml_return_dictionary(self):
+    def test_clean_data_yaml_return_dictionary(self) -> None:
         """clean_data_yaml return parsed YAML in a dictionary."""
         task_data = {
             "input": {
@@ -372,7 +373,7 @@ class WorkRequestFormTests(TestCase):
 
         self.assertEqual(form.cleaned_data["task_data"], task_data)
 
-    def test_clean_task_data_return_empty_dictionary(self):
+    def test_clean_task_data_return_empty_dictionary(self) -> None:
         """clean_data_yaml return empty dictionary."""
         task_data = ""
         form = WorkRequestForm(
@@ -382,7 +383,7 @@ class WorkRequestFormTests(TestCase):
         form.is_valid()
         self.assertEqual(form.cleaned_data["task_data"], {})
 
-    def test_form_use_workspace_choice_field(self):
+    def test_form_use_workspace_choice_field(self) -> None:
         """
         Workspace field is of instance WorkspaceChoiceField.
 
@@ -391,7 +392,7 @@ class WorkRequestFormTests(TestCase):
         form = WorkRequestForm(user=self.user)
         self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
 
-    def test_task_name(self):
+    def test_task_name(self) -> None:
         """The field "task_name" is a choice field with the expected names."""
         form = WorkRequestForm(user=self.user)
 
@@ -405,7 +406,7 @@ class WorkRequestFormTests(TestCase):
             list(form.fields["task_name"].widget.choices), task_names
         )
 
-    def test_task_name_superuser(self):
+    def test_task_name_superuser(self) -> None:
         """The field "task_name" is a choice field with the expected names."""
         user = get_user_model().objects.create_superuser(
             username="testsuperuser",
@@ -436,7 +437,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
     form_data: ClassVar[dict[str, Any]]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize test objects."""
         super().setUpTestData()
         cls.workspace = cls.playground.get_default_workspace()
@@ -448,12 +449,12 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
             "category": cls.artifact_category,
         }
 
-    def test_form_initialization(self):
+    def test_form_initialization(self) -> None:
         """Form initialization set form.user."""
         form = ArtifactForm(user=self.user, workspace=self.workspace)
         self.assertEqual(form.user, self.user)
 
-    def test_form_save_set_created_by(self):
+    def test_form_save_set_created_by(self) -> None:
         """Form save(commit=False) set created_by."""
         form = ArtifactForm(
             data=self.form_data, user=self.user, workspace=self.workspace
@@ -464,7 +465,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(instance.created_by, self.user)
 
-    def test_form_save_commit(self):
+    def test_form_save_commit(self) -> None:
         """Form save(commit=True) set created_by and saves into the DB."""
         category = self.artifact_category
 
@@ -513,7 +514,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
             with file_backend.get_stream(file_in_artifact.file) as file:
                 self.assertEqual(file.read(), files_to_upload[file_uploaded])
 
-    def test_form_save_no_commit(self):
+    def test_form_save_no_commit(self) -> None:
         """Form save(commit=False): not saved to the DB."""
         files_to_upload = {"file1.txt": b"contents1", "file2.txt": b"contents2"}
 
@@ -544,7 +545,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         # Nothing is saved
         self.assertEqual(Artifact.objects.count(), 0)
 
-    def test_form_expire_at_past_error(self):
+    def test_form_expire_at_past_error(self) -> None:
         """Field expire_at is in the past: return an error."""
         form_data = {
             "data": {
@@ -571,7 +572,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_categories(self):
+    def test_categories(self) -> None:
         """Check expected category choices."""
         form = ArtifactForm(user=self.user, workspace=self.workspace)
         choices = []
@@ -580,7 +581,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(form.fields["category"].choices, choices)
 
-    def test_file_zero_bytes(self):
+    def test_file_zero_bytes(self) -> None:
         """The form is valid with a file of zero bytes."""
         category = ArtifactCategory.WORK_REQUEST_DEBUG_LOGS
         file_name = "build.txt"
@@ -600,7 +601,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         self.addCleanup(form.cleanup)
         self.assertTrue(form.is_valid())
 
-    def test_files_invalid(self):
+    def test_files_invalid(self) -> None:
         """
         User tries to create an Artifact with invalid data.
 
@@ -632,21 +633,18 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 
-        expected_error = None
-        try:
+        with self.assertRaises(pydantic.ValidationError) as raised:
             PackageBuildLog(
                 category=category,
-                data=data,
+                data=DebianPackageBuildLog.parse_obj(data),
                 files={file_name: Path("not-used.txt")},
             )
-        except pydantic.ValidationError as exc:
-            expected_error = exc
 
         self.assertEqual(
-            form.errors, {"files": [str(expected_error.args[0][0].exc)]}
+            form.errors, {"files": [str(raised.exception.args[0][0].exc)]}
         )
 
-    def test_data_invalid(self):
+    def test_data_invalid(self) -> None:
         """
         User tries to create an Artifact with invalid data.
 
@@ -678,18 +676,15 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         self.addCleanup(form.cleanup)
         self.assertFalse(form.is_valid())
 
-        expected_error = None
-        try:
+        with self.assertRaises(pydantic.ValidationError) as raised:
             PackageBuildLog(
                 category=category,
-                data=data,
+                data=DebianPackageBuildLog.parse_obj(data),
                 files={file_name: Path("not-used.txt")},
             )
-        except pydantic.ValidationError as exc:
-            expected_error = exc
 
         self.assertEqual(
-            form.errors, {"files": [str(expected_error.args[0][0].exc)]}
+            form.errors, {"files": [str(raised.exception.args[0][0].exc)]}
         )
 
 
@@ -699,14 +694,14 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize test objects."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
 
-    def test_label(self):
+    def test_label(self) -> None:
         """The label is the workspace name."""
         workspace_choice_field = WorkspaceChoiceField(user=self.user)
 
@@ -722,15 +717,16 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_order_by(self):
+    def test_order_by(self) -> None:
         """The field's queryset is ordered by name."""
         workspace_choice_field = WorkspaceChoiceField(user=None)
 
+        assert workspace_choice_field.queryset is not None
         self.assertEqual(
             workspace_choice_field.queryset.query.order_by, ("name",)
         )
 
-    def test_choices_no_user(self):
+    def test_choices_no_user(self) -> None:
         """Choices for if no user: only the public workspaces."""
         default_workspace = Workspace.objects.earliest("id")
         default_workspace.public = False
@@ -752,7 +748,7 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
             ],
         )
 
-    def test_choices_with_user(self):
+    def test_choices_with_user(self) -> None:
         """Private workspace included in the choices: user has access."""
         workspace = Workspace.objects.earliest("id")
         workspace.public = False
