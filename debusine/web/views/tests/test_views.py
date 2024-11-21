@@ -10,12 +10,13 @@
 """Tests for the views."""
 import re
 from datetime import timedelta
-from typing import ClassVar
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.template.response import SimpleTemplateResponse
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
@@ -59,7 +60,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertIn("red", html_check_icon(False))
         self.assertNotIn("red", html_check_icon(True))
 
-    def test_slash(self):
+    def test_slash(self) -> None:
         """
         Slash (/) URL and homepage are the same.
 
@@ -67,7 +68,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         """
         self.assertEqual(reverse("homepage:homepage"), "/")
 
-    def test_homepage(self):
+    def test_homepage(self) -> None:
         """Homepage view loads."""
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -92,7 +93,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
         self.assertTextContentEqual(ul.li.a, "debusine")
 
-    def test_homepage_logged_in(self):
+    def test_homepage_logged_in(self) -> None:
         """User is logged in: contains "You are authenticated as: username"."""
         username = "testuser"
 
@@ -116,7 +117,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             response, f"No work requests created by {username}."
         )
 
-    def test_homepage_logged_in_with_work_requests(self):
+    def test_homepage_logged_in_with_work_requests(self) -> None:
         """User is logged in and contain user's work requests."""
         username = "testuser"
 
@@ -145,7 +146,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         # latest first
         self.assertEqual(response.context["work_request_list"][0].id, 12)
 
-    def test_homepage_exclude_internal_work_requests(self):
+    def test_homepage_exclude_internal_work_requests(self) -> None:
         """The homepage excludes the user's INTERNAL work requests."""
         username = "testuser"
 
@@ -174,10 +175,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertWorkRequestRow(table.tbody.tr[0], root)
         self.assertEqual(len(table.tbody.tr), 1)
 
-    def test_messages(self):
+    def test_messages(self) -> None:
         """Messages from django.contrib.messages are displayed."""
 
-        def mocked_get_context_data(self, *args, **kwargs):
+        def mocked_get_context_data(self, **kwargs: Any) -> dict[str, Any]:
             messages.error(self.request, "Error message")
             return {}
 
@@ -195,7 +196,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertEqual(msgdiv.get("role"), "alert")
         self.assertEqual(msgdiv.div[1].text.strip(), "Error message")
 
-    def test_homepage_scope_list(self):
+    def test_homepage_scope_list(self) -> None:
         """Homepage lists visible scopes."""
         scope1 = self.playground.get_or_create_scope("scope1")
         self.playground.get_or_create_scope("scope2")
@@ -217,7 +218,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 class LoginViewTests(TestCase):
     """Tests for the LoginView class."""
 
-    def test_successful_login(self):
+    def test_successful_login(self) -> None:
         """Successful login redirect to the homepage with authenticated user."""
         username = "testuser"
         password = "testpassword"
@@ -238,7 +239,7 @@ class LoginViewTests(TestCase):
 class LogoutViewTests(TestCase):
     """Tests for the accounts:logout view."""
 
-    def test_successful_render(self):
+    def test_successful_render(self) -> None:
         """
         Logout template is rendered.
 
@@ -257,7 +258,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -266,7 +267,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
             email="test1@example.com",
         )
 
-    def test_logged_no_tokens(self):
+    def test_logged_no_tokens(self) -> None:
         """Logged in user with no tokens."""
         another_user = get_user_model().objects.create_user(
             username="notme", password="testpassword", email="test2@example.com"
@@ -310,7 +311,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
             "</tr>"
         )
 
-    def test_logged_two_tokens(self):
+    def test_logged_two_tokens(self) -> None:
         """
         Logged user with two tokens: both are displayed.
 
@@ -345,7 +346,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
             response.content.index(token2.comment.encode("utf-8")),
         )
 
-    def test_no_logged(self):
+    def test_no_logged(self) -> None:
         """Request with a non-logged user: does not return any token."""
         response = self.client.get(reverse("user:token-list"))
 
@@ -363,14 +364,14 @@ class UserTokenCreateViewTests(TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
             username="testuser", password="testpass"
         )
 
-    def test_create_token(self):
+    def test_create_token(self) -> None:
         """Post to "user:token-create" to create a token."""
         self.client.force_login(self.user)
         comment = "Test 1"
@@ -389,7 +390,9 @@ class UserTokenCreateViewTests(TestCase):
             r".*<code>(?P<token>[a-z0-9]*).*</code>.*",
             re.DOTALL,
         )
-        resp_key = token_key_re.match(response.content.decode()).group("token")
+        match = token_key_re.match(response.content.decode())
+        assert match is not None
+        resp_key = match.group("token")
         self.assertEqual(token, Token.objects.get_token_or_none(resp_key))
 
         self.assertContains(
@@ -399,7 +402,7 @@ class UserTokenCreateViewTests(TestCase):
             html=True,
         )
 
-    def test_no_logged(self):
+    def test_no_logged(self) -> None:
         """Request with a non-logged user: cannot create a token."""
         response = self.client.get(reverse("user:token-create"))
 
@@ -410,7 +413,7 @@ class UserTokenCreateViewTests(TestCase):
             html=True,
         )
 
-    def test_initial_form(self):
+    def test_initial_form(self) -> None:
         """Get request to ensure the form is displayed."""
         self.client.force_login(self.user)
 
@@ -435,7 +438,7 @@ class UserTokenUpdateViewTests(TestCase):
     token: ClassVar[Token]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -443,7 +446,7 @@ class UserTokenUpdateViewTests(TestCase):
         )
         cls.token = Token.objects.create(user=cls.user, comment="A comment")
 
-    def test_edit_token(self):
+    def test_edit_token(self) -> None:
         """Get "user:token-edit" to edit a token."""
         self.client.force_login(self.user)
 
@@ -462,7 +465,7 @@ class UserTokenUpdateViewTests(TestCase):
         self.assertEqual(self.token.comment, comment)
         self.assertEqual(self.token.enabled, enabled)
 
-    def test_get_404_not_found(self):
+    def test_get_404_not_found(self) -> None:
         """Get of token/PK/ that exist but belongs to another user: 404."""
         user2 = get_user_model().objects.create(
             username="testuser2",
@@ -479,7 +482,7 @@ class UserTokenUpdateViewTests(TestCase):
             response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
-    def test_put_404_not_found(self):
+    def test_put_404_not_found(self) -> None:
         """Put of token/PK/ that exist but belongs to another user: 404."""
         user2 = get_user_model().objects.create(
             username="testuser2",
@@ -499,7 +502,7 @@ class UserTokenUpdateViewTests(TestCase):
             response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
-    def test_initial_form(self):
+    def test_initial_form(self) -> None:
         """Get request to ensure the form is displayed."""
         self.client.force_login(self.user)
 
@@ -516,6 +519,7 @@ class UserTokenUpdateViewTests(TestCase):
             '<input class="btn btn-primary btn-sm" type="submit" value="Edit">',
             html=True,
         )
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertEqual(
             response.context_data["form"]["comment"].initial, self.token.comment
         )
@@ -528,7 +532,7 @@ class UserTokenDeleteViewTests(TestCase):
     token: ClassVar[Token]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up objects used in the tests."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -537,7 +541,7 @@ class UserTokenDeleteViewTests(TestCase):
 
         cls.token = Token.objects.create(user=cls.user)
 
-    def test_get_delete_token_authenticated_user(self):
+    def test_get_delete_token_authenticated_user(self) -> None:
         """Get request to delete a token. Token information is returned."""
         self.client.force_login(self.user)
 
@@ -555,7 +559,7 @@ class UserTokenDeleteViewTests(TestCase):
 
         self.assertContains(response, expected_contents, html=True)
 
-    def test_post_delete_token_authenticated_user(self):
+    def test_post_delete_token_authenticated_user(self) -> None:
         """Post request to delete a token. The token is deleted."""
         self.client.force_login(self.user)
 
@@ -568,7 +572,7 @@ class UserTokenDeleteViewTests(TestCase):
         # The token was deleted
         self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 0)
 
-    def test_get_delete_token_non_authenticated(self):
+    def test_get_delete_token_non_authenticated(self) -> None:
         """
         Non authenticated Get and Post request. Return 403.
 
@@ -600,7 +604,7 @@ class UserTokenDeleteViewTests(TestCase):
             response, self.token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
-    def test_get_post_delete_token_another_user(self):
+    def test_get_post_delete_token_another_user(self) -> None:
         """
         Get and Post request delete token from another user. Return 404.
 
@@ -638,7 +642,7 @@ class UserTokenDeleteViewTests(TestCase):
 class WidgetTests(TestCase):
     """Test widget infrastructure."""
 
-    def test_render(self):
+    def test_render(self) -> None:
         """Test rendering a widget."""
 
         class _TestWidget(Widget):
@@ -649,7 +653,7 @@ class WidgetTests(TestCase):
             template_debusine.widget(None, _TestWidget()), "RENDERED"
         )
 
-    def test_render_error(self):
+    def test_render_error(self) -> None:
         """Test rendering a widget that raises on render."""
 
         class _TestWidget(Widget):
@@ -767,7 +771,7 @@ class LegacyRedirectTests(TestCase):
     # dynamic replacement pattern for use only in tests.
     #
     # @override_settings(DEBUSINE_DEFAULT_SCOPE="debian")
-    # def test_redirect_different_scope(self):
+    # def test_redirect_different_scope(self) -> None:
     #     """Redirection uses DEBUSINE_DEFAULT_SCOPE."""
     #     response = self.client.get("/accounts/foo/bar?baz=true")
     #     self.assertEqual(

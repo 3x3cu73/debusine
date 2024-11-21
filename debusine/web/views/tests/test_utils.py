@@ -20,25 +20,25 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class TestUtils(ViewTestMixin, TestCase):
     """Tests for view test utility code."""
 
-    def test_invalid_html(self):
+    def test_invalid_html(self) -> None:
         """Test warnings on invalid HTML."""
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-        response.content = "<!DOCTYPE html><html><does-not-exist></html>"
+        response.content = b"<!DOCTYPE html><html><does-not-exist></html>"
         with self.assertRaisesRegex(
             AssertionError, r"1:HTML_UNKNOWN_TAG:Tag does-not-exist invalid"
         ):
             self.assertHTMLValid(response)
 
-        response.content = "<!DOCTYPE html><html"
+        response.content = b"<!DOCTYPE html><html"
         with self.assertRaisesRegex(
             AssertionError,
             r"1:ERR_GT_REQUIRED:Couldn't find end of Start Tag html",
         ):
             self.assertHTMLValid(response)
 
-    def test_workspace_list_not_found(self):
+    def test_workspace_list_not_found(self) -> None:
         """Test that workspace_list_table_rows errors when not found."""
         default_workspace = self.playground.get_default_workspace()
         default_workspace.public = False
@@ -52,7 +52,7 @@ class TestUtils(ViewTestMixin, TestCase):
         ):
             self.workspace_list_table_rows(tree)
 
-    def test_collection_list_not_found(self):
+    def test_collection_list_not_found(self) -> None:
         """Test that collection_list_table_rows errors when not found."""
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -62,7 +62,7 @@ class TestUtils(ViewTestMixin, TestCase):
         ):
             self.collection_list_table_rows(tree)
 
-    def test_assert_html_contents_equivalent(self):
+    def test_assert_html_contents_equivalent(self) -> None:
         """Test that assertHTMLContentsEquivalent works as expected."""
         node = lxml.objectify.fromstring(
             '<span> some  na\n\n (<abbr title="Ext">E</abbr>)\n\n</span>\n     '

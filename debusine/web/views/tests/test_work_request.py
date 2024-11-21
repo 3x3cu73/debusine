@@ -21,6 +21,7 @@ from django.contrib.messages import get_messages
 from django.contrib.messages.storage.base import Message
 from django.core.exceptions import ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
+from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
 from django.utils import timezone
 from lxml import html
@@ -66,7 +67,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     @classmethod
     @context.disable_permission_checks()
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common objects."""
         super().setUpTestData()
         cls.workspace = cls.playground.create_workspace(
@@ -99,7 +100,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         cls.work_request.completed_at = completed_at
         cls.work_request.save()
 
-    def test_get_work_request(self):
+    def test_get_work_request(self) -> None:
         """View detail return work request information."""
         artifact, _ = self.create_artifact()
         artifact.created_by_work_request = self.work_request
@@ -124,6 +125,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(sidebar[3].content, self.work_request.workspace.name)
         self.assertEqual(sidebar[4].content, str(self.work_request.created_by))
+        assert self.work_request.worker is not None
         self.assertEqual(sidebar[6].content, self.work_request.worker.name)
         self.assertEqual(sidebar[7].content, "0\xa0minutes")
         self.assertEqual(sidebar[8].content, "1\xa0minute")
@@ -142,7 +144,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             response, "<h2>Workflow information</h2>", html=True
         )
 
-    def test_get_work_request_private_workspace_unauthenticated(self):
+    def test_get_work_request_private_workspace_unauthenticated(self) -> None:
         """Work requests in private workspaces 403 to the unauthenticated."""
         with context.disable_permission_checks():
             private_workspace = self.playground.create_workspace(name="Private")
@@ -156,7 +158,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    def test_get_work_request_private_workspace_authenticated(self):
+    def test_get_work_request_private_workspace_authenticated(self) -> None:
         """Work requests in private workspaces 200 to the authenticated."""
         with context.disable_permission_checks():
             private_workspace = self.playground.create_workspace(name="Private")
@@ -168,7 +170,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_get_work_request_no_retry_if_logged_out(self):
+    def test_get_work_request_no_retry_if_logged_out(self) -> None:
         """No retry link if the user is logged out."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
@@ -180,7 +182,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
-    def test_get_work_request_no_retry_if_successful(self):
+    def test_get_work_request_no_retry_if_successful(self) -> None:
         """No retry link if the work request is successful."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
@@ -192,7 +194,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
-    def test_get_work_request_can_retry(self):
+    def test_get_work_request_can_retry(self) -> None:
         """Show the retry link if a work request can be retried."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
@@ -210,7 +212,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ],
         )
 
-    def test_get_work_request_superseded(self):
+    def test_get_work_request_superseded(self) -> None:
         """Check that superseding/superseded links show up."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.result = WorkRequest.Results.NONE
@@ -233,7 +235,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(sidebar[1].label, "Supersedes")
         self.assertEqual(sidebar[1].url, self.work_request.get_absolute_url())
 
-    def test_get_work_request_running(self):
+    def test_get_work_request_running(self) -> None:
         """Check that elapsed execution time displays."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.result = WorkRequest.Results.NONE
@@ -250,7 +252,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ["10\xa0minutes"],
         )
 
-    def make_work_request_lintian(self, work_request: WorkRequest):
+    def make_work_request_lintian(self, work_request: WorkRequest) -> None:
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"
         source_artifact = self.playground.create_source_artifact()
@@ -264,13 +266,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         work_request.save()
         work_request.artifact_set.add(self.create_lintian_source_artifact())
 
-    def test_use_specific_plugin(self):
+    def test_use_specific_plugin(self) -> None:
         """Test usage of a plugin instead of generic view."""
         self.make_work_request_lintian(self.work_request)
 
         response = self.client.get(self.work_request.get_absolute_url())
 
         # WorkRequest_get_template_names() return the correct template name
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertIn(LintianView.template_name, response.template_name)
 
         # The LintianView().get_context_data() is in the response
@@ -304,13 +307,14 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         artifact.save()
         return artifact
 
-    def test_do_not_use_available_plugin_use_default(self):
+    def test_do_not_use_available_plugin_use_default(self) -> None:
         """Request to detail with view=generic: do not use plugin."""
         self.make_work_request_lintian(self.work_request)
 
         path = self.work_request.get_absolute_url()
         response = self.client.get(path + "?view=generic")
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertIn(
             WorkRequestDetailView.default_template_name, response.template_name
         )
@@ -331,7 +335,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-    def test_do_not_use_available_plugin_invalid_task_data(self):
+    def test_do_not_use_available_plugin_invalid_task_data(self) -> None:
         """If task data is invalid, do not use plugin."""
         self.make_work_request_lintian(self.work_request)
         self.work_request.task_data["input"]["binary_artifacts_ids"] = 1
@@ -347,6 +351,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertIn(
             WorkRequestDetailView.default_template_name, response.template_name
         )
@@ -371,7 +376,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-    def test_multi_line_string(self):
+    def test_multi_line_string(self) -> None:
         """Multi-line strings are rendered using the literal style."""
         self.work_request.task_name = "mmdebstrap"
         self.work_request.task_data = {
@@ -404,7 +409,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             """,
         )
 
-    def test_workflow_root(self):
+    def test_workflow_root(self) -> None:
         """A workflow root shows information on its descendants."""
         template = WorkflowTemplate.objects.create(
             name="test",
@@ -451,11 +456,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         root_link = f'<a href="{wr_url(root)}">noop</a>'
         child_link = f'<a href="{wr_url(child)}">noop</a>'
-        grandchild_links = [
-            f'<a href="{wr_url(grandchild)}">'
-            f'{grandchild.workflow_data.display_name}</a>'
-            for grandchild in grandchildren
-        ]
+        grandchild_links: list[str] = []
+        for grandchild in grandchildren:
+            assert grandchild.workflow_data is not None
+            grandchild_links.append(
+                f'<a href="{wr_url(grandchild)}">'
+                f'{grandchild.workflow_data.display_name}</a>'
+            )
         pending = '<span class="badge text-bg-secondary">Pending</span>'
         blocked = '<span class="badge text-bg-secondary">Blocked</span>'
         self.assertContains(
@@ -494,7 +501,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             html=True,
         )
 
-    def test_workflow_child(self):
+    def test_workflow_child(self) -> None:
         """A workflow child shows information on its root/parent/descendants."""
         template = WorkflowTemplate.objects.create(
             name="test",
@@ -542,11 +549,13 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         root_link = f'<a href="{wr_url(root)}">noop</a>'
         child_link = f'<a href="{wr_url(child)}">noop</a>'
-        grandchild_links = [
-            f'<a href="{wr_url(grandchild)}">'
-            f'{grandchild.workflow_data.display_name}</a>'
-            for grandchild in grandchildren
-        ]
+        grandchild_links: list[str] = []
+        for grandchild in grandchildren:
+            assert grandchild.workflow_data is not None
+            grandchild_links.append(
+                f'<a href="{wr_url(grandchild)}">'
+                f'{grandchild.workflow_data.display_name}</a>'
+            )
         pending = '<span class="badge text-bg-secondary">Pending</span>'
         blocked = '<span class="badge text-bg-secondary">Blocked</span>'
         c_success = (
@@ -687,6 +696,9 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 class WorkRequestListViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestListView class."""
 
+    private_workspace: ClassVar[Workspace]
+    public_workspace: ClassVar[Workspace]
+
     only_public_work_requests_message = (
         "Not authenticated. Only work requests "
         "in public workspaces are listed."
@@ -694,7 +706,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
     @classmethod
     @context.disable_permission_checks()
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Create workspaces used in the tests."""
         super().setUpTestData()
         cls.private_workspace = cls.playground.create_workspace(name="Private")
@@ -702,14 +714,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             name="Public", public=True
         )
 
-    def test_get_no_work_request(self):
+    def test_get_no_work_request(self) -> None:
         """No work requests in the server: 'No work requests' in response."""
         response = self.client.get(reverse("work-requests:list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertContains(response, "No work requests.", html=True)
 
-    def test_get_work_requests_all_authenticated_request(self):
+    def test_get_work_requests_all_authenticated_request(self) -> None:
         """Two work requests: all information appear in the response."""
         public_work_request = self.playground.create_work_request(
             task_name="noop",
@@ -736,6 +748,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # For all the workspaces does not display "Workspace: "
         self.assertNotContains(response, "Workspace: ")
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
             response.context_data["object_list"],
             WorkRequest.objects.all().order_by("-created_at"),
@@ -751,7 +764,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         # the view have the handle to sort the table
         self.assertContains(response, _sort_table_handle, html=True)
 
-    def test_get_work_requests_public_not_authenticated(self):
+    def test_get_work_requests_public_not_authenticated(self) -> None:
         """One work request: public one only."""
         public_work_request = self.playground.create_work_request(
             task_name="noop",
@@ -771,7 +784,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
 
         self.assertContains(response, self.only_public_work_requests_message)
 
-    def test_get_work_requests_filter_by_bad_workspace(self):
+    def test_get_work_requests_filter_by_bad_workspace(self) -> None:
         """Work request is created and filtered with an invalid name."""
         self.playground.create_work_request(task_name="noop")
 
@@ -780,7 +793,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_get_work_requests_filter_by_good_workspace(self):
+    def test_get_work_requests_filter_by_good_workspace(self) -> None:
         """Work request is created and filtered with a valid name."""
         self.playground.create_work_request(task_name="noop")
 
@@ -789,7 +802,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_get_work_requests_exclude_internal(self):
+    def test_get_work_requests_exclude_internal(self) -> None:
         """The list excludes INTERNAL work requests."""
         template = WorkflowTemplate.objects.create(
             name="test",
@@ -810,13 +823,14 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         tree = self.assertHTMLValid(response)
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(response.context_data["object_list"], [root])
 
         table = tree.xpath("//table[@id='work_request-list']")[0]
         self.assertWorkRequestRow(table.tbody.tr[0], root)
         self.assertEqual(len(table.tbody.tr), 1)
 
-    def test_pagination(self):
+    def test_pagination(self) -> None:
         """Pagination is set up and rendered by the template."""
         self.playground.create_work_request(
             task_name="noop", workspace=self.public_workspace
@@ -829,7 +843,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             response.context["elided_page_range"], GeneratorType
         )
 
-    def test_sorting(self):
+    def test_sorting(self) -> None:
         """Test sorting."""
         for field in ["id", "created_at", "task_name", "status", "result"]:
             for asc in ["0", "1"]:
@@ -840,7 +854,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             self.assertEqual(response.context["order"], field)
             self.assertEqual(response.context["asc"], asc)
 
-    def test_sorting_invalid_field(self):
+    def test_sorting_invalid_field(self) -> None:
         """Test sorting by a non-valid field: sorted by id."""
         response = self.client.get(
             reverse("work-requests:list") + "?order=something"
@@ -849,7 +863,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.context["order"], "created_at")
         self.assertEqual(response.context["asc"], "0")
 
-    def test_sorting_field_is_valid(self):
+    def test_sorting_field_is_valid(self) -> None:
         """Test sorting with asc=0: valid order and asc."""
         response = self.client.get(
             reverse("work-requests:list") + "?order=id&asc=0"
@@ -857,7 +871,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.context["order"], "id")
         self.assertEqual(response.context["asc"], "0")
 
-    def test_filter_by_status(self):
+    def test_filter_by_status(self) -> None:
         """Test get_queryset() with status=XX returns expected WorkRequests."""
         work_requests = {
             "pending": self.playground.create_work_request(
@@ -893,11 +907,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
                     reverse("work-requests:list")
                     + f"?status={work_request_status}"
                 )
+                assert isinstance(response, SimpleTemplateResponse)
                 self.assertQuerySetEqual(
                     response.context_data["work_request_list"], [work_request]
                 )
 
-    def test_filter_by_architecture_invalid_status(self):
+    def test_filter_by_architecture_invalid_status(self) -> None:
         """
         Test get_queryset() with invalid status returns all work requests.
 
@@ -924,11 +939,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
-    def test_get_queryset_filter_by_architecture_wrong_status(self):
+    def test_get_queryset_filter_by_architecture_wrong_status(self) -> None:
         """Test get_queryset() filters by architecture only for pending."""
         work_request = self.playground.create_work_request(
             status=WorkRequest.Statuses.RUNNING,
@@ -953,11 +969,12 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             ],
         )
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
             response.context_data["work_request_list"], [work_request]
         )
 
-    def test_filter_by_architecture(self):
+    def test_filter_by_architecture(self) -> None:
         """Test filtering by architecture."""
         # Create two amd64 work requests
         work_request_amd64_1 = self.playground.create_work_request(
@@ -1006,6 +1023,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             reverse("work-requests:list") + "?status=pending&arch=amd64"
         )
 
+        assert isinstance(response, SimpleTemplateResponse)
         self.assertQuerySetEqual(
             response.context_data["work_request_list"],
             [work_request_amd64_2, work_request_amd64_1],
@@ -1019,7 +1037,7 @@ class WorkRequestCreateViewTests(TestCase):
     superuser: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -1031,18 +1049,20 @@ class WorkRequestCreateViewTests(TestCase):
             email="superuser@mail.none",
         )
 
-    def test_create_work_request_permission_denied(self):
+    def test_create_work_request_permission_denied(self) -> None:
         """A non-authenticated request cannot get the form (or post)."""
-        for method in [self.client.get, self.client.post]:
+        for method in ("get", "post"):
             with self.subTest(method):
-                response = method(reverse("work_requests:create"))
+                response = getattr(self.client, method)(
+                    reverse("work_requests:create")
+                )
                 self.assertContains(
                     response,
                     "You need to be authenticated to create a Work Request",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-    def test_create_work_request(self):
+    def test_create_work_request(self) -> None:
         """Post to "work_requests:create" to create a work request."""
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
@@ -1083,7 +1103,7 @@ class WorkRequestCreateViewTests(TestCase):
         # the browser got redirected to the work_requests:detail
         self.assertRedirects(response, work_request.get_absolute_url())
 
-    def test_create_work_request_user_rights(self):
+    def test_create_work_request_user_rights(self) -> None:
         """Test "work_requests:create" depending on user rights."""
         self.client.force_login(self.superuser)
         workspace = Workspace.objects.earliest("id")
@@ -1137,7 +1157,7 @@ class WorkRequestCreateViewTests(TestCase):
             response.content.decode(),
         )
 
-    def test_create_work_request_invalid_task_data(self):
+    def test_create_work_request_invalid_task_data(self) -> None:
         """Test form invalid due to some_method raising a ValidationError."""
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
@@ -1200,7 +1220,7 @@ class WorkRequestRetryViewTests(TestCase):
     work_request: ClassVar[WorkRequest]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
@@ -1212,18 +1232,20 @@ class WorkRequestRetryViewTests(TestCase):
             status=WorkRequest.Statuses.ABORTED,
         )
 
-    def test_retry_not_logged_in(self):
+    def test_retry_not_logged_in(self) -> None:
         """A non-authenticated request cannot retry."""
-        for method in [self.client.get, self.client.post]:
+        for method in ("get", "post"):
             with self.subTest(method):
-                response = method(self.work_request.get_absolute_url_retry())
+                response = getattr(self.client, method)(
+                    self.work_request.get_absolute_url_retry()
+                )
                 self.assertContains(
                     response,
                     "You need to be authenticated to retry a Work Request",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
-    def test_retry_invalid(self):
+    def test_retry_invalid(self) -> None:
         """Try retrying a work request that cannot be retried."""
         self.work_request.status = WorkRequest.Statuses.COMPLETED
         self.work_request.result = WorkRequest.Results.SUCCESS
@@ -1239,7 +1261,7 @@ class WorkRequestRetryViewTests(TestCase):
             "Cannot retry: Only aborted or failed tasks can be retried",
         )
 
-    def test_retry_does_not_exist(self):
+    def test_retry_does_not_exist(self) -> None:
         """Try retrying a nonexistent work request."""
         pk = self.work_request.pk
         url = self.work_request.get_absolute_url_retry()
@@ -1253,7 +1275,7 @@ class WorkRequestRetryViewTests(TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_retry(self):
+    def test_retry(self) -> None:
         """Try retrying a work request that cannot be retried."""
         self.client.force_login(self.user)
         response = self.client.post(self.work_request.get_absolute_url_retry())

@@ -13,10 +13,9 @@ import abc
 import io
 import os.path
 import tarfile
-from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING, cast
+from typing import Any, ClassVar, TYPE_CHECKING
 
 import lxml
 import yaml
@@ -66,7 +65,7 @@ class PermissionTests(TestCase, abc.ABC):
     @abc.abstractmethod
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Override to perform a get request to drive permission tests."""
 
     def test_check_denied_private_workspace(self) -> None:
@@ -142,7 +141,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -457,7 +456,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -583,7 +582,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -718,7 +717,7 @@ class DownloadPathViewTests(PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> "_MonkeyPatchedWSGIResponse":
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -797,7 +796,7 @@ class DownloadPathViewTests(PermissionTests):
             headers={"token": self.token.key},
         )
 
-    def assertFileResponse(self, response, status_code):
+    def assertFileResponse(self, response, status_code) -> None:
         """Assert that response has the expected headers and content."""
         self.assertEqual(response.status_code, status_code)
         headers = response.headers
@@ -1124,7 +1123,7 @@ class CreateArtifactViewTests(TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up test data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -1133,7 +1132,7 @@ class CreateArtifactViewTests(TestCase):
 
     def verify_create_artifact_with_files(
         self, files: list[SimpleUploadedFile]
-    ):
+    ) -> None:
         """
         Test CreateArtifactView via POST to downloads_artifact:create.
 
@@ -1212,9 +1211,9 @@ class CreateArtifactViewTests(TestCase):
             "workspaces:artifacts:create",
             kwargs={"wname": default_workspace().name},
         )
-        for method in [self.client.get, self.client.post]:
+        for method in ("get", "post"):
             with self.subTest(method):
-                response = cast(Callable[[str], TestResponseType], method)(url)
+                response = getattr(self.client, method)(url)
                 self.assertEqual(
                     response.status_code, status.HTTP_403_FORBIDDEN
                 )

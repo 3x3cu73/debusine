@@ -501,7 +501,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         description: str,
         artifact_lookup: LookupSingle,
         artifact_id: int,
-    ):
+    ) -> None:
         """Assert contains information of an artifact: link and files."""
         artifact = Artifact.objects.get(id=artifact_id)
         files = artifact.fileinartifact_set.order_by("path").values_list(
@@ -524,7 +524,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
         description: str,
         artifact_lookup: LookupMultiple,
         artifact_ids: list[int],
-    ):
+    ) -> None:
         """Assert contains information of a set of artifacts."""
         expected_response = (
             f"<li>{description} ({artifact_lookup.export()})<ul>"
@@ -632,7 +632,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             [binary_artifact_1.id, binary_artifact_2.id],
         )
 
-    def test_get_fail_on_scenarios(self):
+    def test_get_fail_on_scenarios(self) -> None:
         """_get_fail_on_scenarios processes the task's fail_on correctly."""
         sub_tests = [
             ({"failed_test": True}, ["failed"]),

@@ -22,11 +22,11 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class TaskStatusViewTests(ViewTestMixin, TestCase):
     """Tests for TaskStatusView."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up objects."""
         self.factory = RequestFactory()
 
-    def test_template_no_work_requests(self):
+    def test_template_no_work_requests(self) -> None:
         """Test template display the "No work requests..." message."""
         response = self.client.get(reverse("task-status"))
 
@@ -34,7 +34,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             response, "<p>There are no pending work requests.</p>", html=True
         )
 
-    def test_template_simple(self):
+    def test_template_simple(self) -> None:
         """Test template row for arch-None without any tasks."""
         self.playground.create_worker(
             worker_type=WorkerType.EXTERNAL,
