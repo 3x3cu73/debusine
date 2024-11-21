@@ -23,13 +23,13 @@ from debusine.web.templatetags.artifacts import (
 class ArtifactTagsTests(TestCase):
     """Tests for artifacts tags."""
 
-    def test_category_label_str(self):
+    def test_category_label_str(self) -> None:
         """Test artifact_category_label tag on strings."""
         for k, v in ARTIFACT_CATEGORY_SHORT_NAMES.items():
             self.assertEqual(artifact_category_label(k), v)
         self.assertEqual(artifact_category_label("debusine:test"), "artifact")
 
-    def test_category_label_artifact(self):
+    def test_category_label_artifact(self) -> None:
         """Test artifact_category_label tag on artifacts."""
         for k, v in ARTIFACT_CATEGORY_SHORT_NAMES.items():
             artifact = Artifact(category=k)
@@ -37,13 +37,13 @@ class ArtifactTagsTests(TestCase):
         artifact = Artifact(category="debusine:test")
         self.assertEqual(artifact_category_label(artifact), "artifact")
 
-    def test_icon_name_str(self):
+    def test_icon_name_str(self) -> None:
         """Test artifact_icon_name tag on strings."""
         for k, v in ARTIFACT_CATEGORY_ICON_NAMES.items():
             self.assertEqual(artifact_icon_name(k), v)
         self.assertEqual(artifact_icon_name("debusine:test"), "file")
 
-    def test_icon_name_artifact(self):
+    def test_icon_name_artifact(self) -> None:
         """Test artifact_icon_name tag on artifacts."""
         for k, v in ARTIFACT_CATEGORY_ICON_NAMES.items():
             artifact = Artifact(category=k)

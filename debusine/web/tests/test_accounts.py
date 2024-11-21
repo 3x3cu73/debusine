@@ -19,7 +19,7 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class LoginTests(ViewTestMixin, TestCase):
     """Test login functionality and template."""
 
-    def test_view(self):
+    def test_view(self) -> None:
         """Generic test of the view."""
         next_path = "/workers"
         response = self.client.get(
@@ -46,7 +46,7 @@ class LoginTests(ViewTestMixin, TestCase):
 
         self.assertEqual(input_next[0].attrib["value"], next_path)
 
-    def test_login_form_errors(self):
+    def test_login_form_errors(self) -> None:
         """If the form has errors: template renders them."""
         response = self.client.post(
             reverse("accounts:login"), {"username": "", "password": ""}
@@ -58,7 +58,7 @@ class LoginTests(ViewTestMixin, TestCase):
         )
         self.assertTrue(response.context["form"].errors)
 
-    def test_view_login_without_next(self):
+    def test_view_login_without_next(self) -> None:
         """
         _base.html do not include ?next=login path.
 
@@ -74,7 +74,7 @@ class LoginTests(ViewTestMixin, TestCase):
 class LogoutTests(ViewTestMixin, TestCase):
     """Tests related to logout functionality."""
 
-    def test_view_login_without_next(self):
+    def test_view_login_without_next(self) -> None:
         """
         _base.html do not include ?next=logout path.
 
@@ -86,7 +86,7 @@ class LogoutTests(ViewTestMixin, TestCase):
         next_path = reverse("accounts:logout")
         self.assertNotContains(response, f"?next={next_path}")
 
-    def test_view_login_with_next(self):
+    def test_view_login_with_next(self) -> None:
         """_base.html do include ?next=workspaces_list path."""
         response = self.client.get(reverse("workspaces:list"))
 

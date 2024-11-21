@@ -16,6 +16,7 @@ from unittest import mock
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.template.context import Context
 from django.template.response import SimpleTemplateResponse
 from django.test import override_settings
 from django.urls import reverse
@@ -646,7 +647,7 @@ class WidgetTests(TestCase):
         """Test rendering a widget."""
 
         class _TestWidget(Widget):
-            def render(self, _):
+            def render(self, _: Context) -> str:
                 return "RENDERED"
 
         self.assertEqual(
@@ -657,7 +658,7 @@ class WidgetTests(TestCase):
         """Test rendering a widget that raises on render."""
 
         class _TestWidget(Widget):
-            def render(self, _):
+            def render(self, _: Context) -> str:
                 raise RuntimeError("ERROR")
 
         with override_settings(DEBUG=False):

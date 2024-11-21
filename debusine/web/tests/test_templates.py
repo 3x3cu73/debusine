@@ -63,7 +63,7 @@ def _html_work_request_status(status: str) -> str:
 class TemplateTests(TestCase):
     """Tests for the project level templates."""
 
-    def test_404_render_exception(self):
+    def test_404_render_exception(self) -> None:
         """404.html template renders the exception message."""
         template = get_template("404.html")
         exception_msg = "This is an exception message"
@@ -73,7 +73,7 @@ class TemplateTests(TestCase):
 
         self.assertIn(exception_msg, rendered_template)
 
-    def test_404_render_error(self):
+    def test_404_render_error(self) -> None:
         """404.html render error."""
         template = get_template("404.html")
         error = "This is an error message"
@@ -81,7 +81,7 @@ class TemplateTests(TestCase):
 
         self.assertIn(error, template.render(context))
 
-    def test_404_no_error_no_useful_exception(self):
+    def test_404_no_error_no_useful_exception(self) -> None:
         """
         Template 404.html does not render exception.__class__.__name.__.
 
@@ -97,11 +97,11 @@ class TemplateTests(TestCase):
 class WorkRequestResultTests(TestCase):
     """Tests for _work_request-result.html."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.template = get_template("web/_work_request-result.html")
 
-    def test_work_request_results(self):
+    def test_work_request_results(self) -> None:
         """Test rendering for success, failure and error results."""
         for result in ["success", "failure", "error"]:
             with self.subTest(result=result):
@@ -110,7 +110,7 @@ class WorkRequestResultTests(TestCase):
                     rendered_template, _html_work_request_result(result)
                 )
 
-    def test_work_request_other(self):
+    def test_work_request_other(self) -> None:
         """Test for result is empty."""
         context = {"result": ""}
         rendered_template = self.template.render(context)
@@ -120,14 +120,13 @@ class WorkRequestResultTests(TestCase):
 class WorkRequestStatusTests(TestCase):
     """Tests for _work_request-status.html."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.template = get_template("web/_work_request-status.html")
 
-    def test_work_request_status(self):
+    def test_work_request_status(self) -> None:
         """Test rendering for different status."""
-        for status in WorkRequest.Statuses.choices:
-            status = status[0]
+        for status, _ in WorkRequest.Statuses.choices:
             with self.subTest(status=status):
                 rendered_template = self.template.render({"status": status})
 
@@ -135,7 +134,7 @@ class WorkRequestStatusTests(TestCase):
                     rendered_template, _html_work_request_status(status)
                 )
 
-    def test_work_request_unexpected(self):
+    def test_work_request_unexpected(self) -> None:
         """Test rendering function raise assertion."""
         with self.assertRaises(AssertionError):
             _html_work_request_status("")
