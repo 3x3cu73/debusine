@@ -137,7 +137,7 @@ class Scope(models.Model):
         assert user is not None  # enforced by decorator
         return True
 
-    @permission_check("{user} cannot create workspace in {resource}")
+    @permission_check("{user} cannot create workspaces in {resource}")
     def can_create_workspace(self, user: PermissionUser) -> bool:
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator

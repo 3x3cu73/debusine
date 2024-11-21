@@ -17,7 +17,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
 from django.urls import reverse
@@ -29,6 +29,7 @@ from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
+    enforce,
     permission_check,
     permission_filter,
 )
@@ -226,14 +227,9 @@ class Workspace(models.Model):
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:
         """Wrap save with permission checks."""
-        from debusine.db.context import context
-
         if self._state.adding:
             # Create
-            if not self.scope.can_create_workspace(context.user):
-                raise PermissionDenied(
-                    f"{context.user} cannot create workspaces in {self.scope}"
-                )
+            enforce(self.scope.can_create_workspace)
         else:
             # Update
             ...  # TODO: check for update permissions

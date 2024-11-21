@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any, Optional, TYPE_CHECKING, TypeAlias, TypeVar, Union
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.db.models import Model, Q, QuerySet, TextChoices
 
 from debusine.db.context import ContextConsistencyError, context
@@ -97,6 +98,16 @@ def format_permission_check_error(
     """Format a permission check error message."""
     return getattr(predicate, "error_template").format(
         resource=getattr(predicate, "__self__"), user=user
+    )
+
+
+def enforce(predicate: Callable[[PermissionUser], bool]) -> None:
+    """Enforce a permission predicate at the model level."""
+    if predicate(context.user):
+        return
+
+    raise PermissionDenied(
+        format_permission_check_error(predicate, context.user),
     )
 
 
