@@ -779,6 +779,10 @@ class PermissionOverrideTests(TestCase):
     def test_override_permission(self) -> None:
         """Test override_permission as context manager."""
         with override_permission(Scope, "can_display", AllowAll):
+            self.assertEqual(
+                getattr(self.scope.can_display, "error_template"),
+                "{user} cannot display scope {resource}",
+            )
             self.assertTrue(self.scope.can_display(self.user))
             self.assertQuerySetEqual(
                 Scope.objects.can_display(self.user),

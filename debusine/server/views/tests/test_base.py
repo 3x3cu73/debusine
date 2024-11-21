@@ -15,13 +15,47 @@ from django.test import Client
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Token
-from debusine.test.django import TestCase, TestResponseType
+from debusine.db.context import context
+from debusine.db.models import Scope, Token
+from debusine.server.views.base import BaseAPIView, DebusineAPIException
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    TestResponseType,
+    override_permission,
+)
 
 TestResponseType  # Fake use for vulture
 
 
-class WhoamiTests(TestCase):
+class TestBaseAPIView(TestCase):
+    """Test the BaseAPIView view."""
+
+    def test_enforce(self) -> None:
+        """Test the enforce method."""
+        scope = self.playground.default_scope
+        user = self.playground.get_default_user()
+        context.set_scope(scope)
+        context.set_user(user)
+        view = BaseAPIView()
+        with override_permission(Scope, "can_display", AllowAll):
+            view.enforce(scope.can_display)
+        with (
+            override_permission(Scope, "can_display", DenyAll),
+            self.assertRaises(DebusineAPIException) as exc,
+        ):
+            view.enforce(scope.can_display)
+        e = exc.exception
+        self.assertEqual(
+            e.debusine_title, "playground cannot display scope debusine"
+        )
+        self.assertIsNone(e.debusine_detail)
+        self.assertIsNone(e.debusine_validation_errors)
+        self.assertEqual(e.debusine_status_code, status.HTTP_403_FORBIDDEN)
+
+
+class TestWhoami(TestCase):
     """Test authentication using the whoami view."""
 
     def whoami(

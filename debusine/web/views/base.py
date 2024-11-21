@@ -11,8 +11,10 @@
 
 import abc
 import logging
+from collections.abc import Callable
 from typing import NoReturn, TYPE_CHECKING
 
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.template.context import Context
 from django.views.generic import (
@@ -27,6 +29,10 @@ from django.views.generic.edit import FormMixin
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Workspace
+from debusine.db.models.permissions import (
+    PermissionUser,
+    format_permission_check_error,
+)
 
 if TYPE_CHECKING:
     CreateViewBase = CreateView
@@ -139,6 +145,15 @@ class BaseUIView(ContextMixin):
             # private workspace exists that the user cannot see
             logging.debug("permission denied on %s reported as 404", workspace)
             self._raise_workspace_not_found(workspace)
+
+    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+        """Enforce a permission predicate."""
+        if predicate(context.user):
+            return
+
+        raise PermissionDenied(
+            format_permission_check_error(predicate, context.user),
+        )
 
 
 class WorkspaceView(BaseUIView, View):

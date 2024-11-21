@@ -18,6 +18,7 @@ from debusine.db.models import Group, Scope, Token, User, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
+    format_permission_check_error,
     get_resource_scope,
     get_resource_workspace,
     permission_check,
@@ -50,7 +51,7 @@ class MockResource(models.Model):
         super().__init__(*args, **kwargs)
         self.last_user: PermissionUser = None
 
-    @permission_check
+    @permission_check("{user} cannot pred {resource}")
     def _pred(self, user: PermissionUser) -> bool:  # noqa: U100
         self.last_user = user
         return False
@@ -88,6 +89,26 @@ class PermissionsTests(TestCase):
         self.assertQuerySetEqual(
             Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)),
             [self.scope],
+        )
+
+    def test_permission_error_template(self) -> None:
+        """Test accessing the permission error template."""
+        self.assertEqual(
+            getattr(MockResource._pred, "error_template"),
+            "{user} cannot pred {resource}",
+        )
+
+        res = MockResource()
+        self.assertEqual(
+            getattr(res._pred, "error_template"),
+            "{user} cannot pred {resource}",
+        )
+
+    def test_format_permission_check_error(self) -> None:
+        """Test format_permission_check_error."""
+        self.assertEqual(
+            format_permission_check_error(self.scope.can_display, self.user),
+            "playground cannot display scope debusine",
         )
 
     def test_permission_check_user_unset(self) -> None:

@@ -249,7 +249,7 @@ class Artifact(models.Model):
                 {"data": f"invalid artifact data: {e}"}
             ) from e
 
-    @permission_check
+    @permission_check("{user} cannot display artifact {resource}")
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the artifact can be displayed."""
         return self.workspace.can_display(user)

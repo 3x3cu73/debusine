@@ -293,7 +293,7 @@ class Workspace(models.Model):
                 f"User {user} cannot access workspace {self}"
             )
 
-    @permission_check
+    @permission_check("{user} cannot display workspace {resource}")
     def can_display(self, user: PermissionUser) -> bool:
         """Check if the workspace can be displayed."""
         assert user is not None  # enforced by decorator
@@ -316,7 +316,7 @@ class Workspace(models.Model):
                 return True
         return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
 
-    @permission_check
+    @permission_check("{user} cannot create artifacts in {resource}")
     def can_create_artifacts(self, user: PermissionUser) -> bool:
         """Check if the user can create artifacts."""
         assert user is not None  # enforced by decorator

@@ -175,11 +175,11 @@ def override_permission(
 
     manager = getattr(model_cls, "objects")
     queryset_cls = manager.get_queryset().__class__
-
+    error_template = getattr(getattr(model_cls, pred), "error_template")
     with (
         mock.patch.object(
             model_cls, pred, autospec=True, side_effect=override.check
-        ),
+        ) as check_patch,
         mock.patch.object(
             manager,
             pred,
@@ -193,6 +193,7 @@ def override_permission(
             side_effect=override.filter,
         ),
     ):
+        setattr(check_patch, "error_template", error_template)
         yield
 
 
