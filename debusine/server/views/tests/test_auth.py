@@ -33,17 +33,17 @@ class DebusineTokenAuthenticationTests(TestCase):
         request = Request(django_request)
         return DebusineTokenAuthentication().authenticate(request)
 
-    def test_bare_token(self):
+    def test_bare_token(self) -> None:
         """Check authenticating a bare token."""
         token = self.playground.create_bare_token()
         self.assertEqual(self.authenticate(token), (AnonymousUser(), token))
 
-    def test_worker_token(self):
+    def test_worker_token(self) -> None:
         """Check authenticating a worker token."""
         token = self.playground.create_worker_token()
         self.assertEqual(self.authenticate(token), (AnonymousUser(), token))
 
-    def test_user_token(self):
+    def test_user_token(self) -> None:
         """Check authenticating a user token."""
         token = self.playground.create_user_token()
         self.assertEqual(
@@ -51,13 +51,13 @@ class DebusineTokenAuthenticationTests(TestCase):
             (self.playground.get_default_user(), token),
         )
 
-    def test_both_token(self):
+    def test_both_token(self) -> None:
         """Check authenticating a user and worker token."""
         token = self.playground.create_worker_token()
         token.user = self.playground.get_default_user()
         token.save()
         self.assertEqual(self.authenticate(token), (token.user, token))
 
-    def test_no_token(self):
+    def test_no_token(self) -> None:
         """Request without a token skip authentication."""
         self.assertIsNone(self.authenticate())

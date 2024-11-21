@@ -39,7 +39,7 @@ from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
-from debusine.test.django import TestCase
+from debusine.test.django import JSONResponseProtocol, TestCase
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 if TYPE_CHECKING:
@@ -214,7 +214,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         super().setUpTestData()
         cls.artifact, _ = cls.playground.create_artifact()
 
-    def create_test_work_request(self):
+    def create_test_work_request(self) -> None:
         """Create a work request for testing."""
         self.work_request_01 = self.playground.create_work_request(
             worker=self.worker_01,
@@ -254,7 +254,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         return response
 
-    def test_check_permissions_get_token_must_be_enabled(self):
+    def test_check_permissions_get_token_must_be_enabled(self) -> None:
         """An enabled token is needed to request a WorkRequest."""
         self.token.disable()
         self.token.save()
@@ -270,7 +270,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_check_permissions_post_token_must_have_user_associated(self):
+    def test_check_permissions_post_token_must_have_user_associated(
+        self,
+    ) -> None:
         """The token must have a user associated for creating a WorkRequest."""
         token = Token.objects.create()
         token.enable()
@@ -290,7 +292,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_get_work_request_success(self):
+    def test_get_work_request_success(self) -> None:
         """Return HTTP 200 and the correct information for the WorkRequest."""
         self.create_test_work_request()
 
@@ -305,7 +307,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(response, self.work_request_01)
 
-    def test_get_work_request_not_found(self):
+    def test_get_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         self.create_test_work_request()
 
@@ -372,7 +374,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assert_response_work_request_id_exists(response)
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
-    def test_post_success_workspace_testing(self):
+    def test_post_success_workspace_testing(self) -> None:
         """Client POST a WorkRequest with a specific workspace."""
         workspace = self.playground.create_workspace()
         workspace.name = "Testing"
@@ -384,17 +386,17 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
-    def test_post_success_workspace_default(self):
+    def test_post_success_workspace_default(self) -> None:
         """Client POST a WorkRequest without specifying a workspace."""
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
-    def test_post_success_workspace_default_superuser(self):
+    def test_post_success_workspace_default_superuser(self) -> None:
         """Client POST a WorkRequest without specifying a workspace."""
         self.token = self.create_superuser_token()
         self.verify_post_success()
 
-    def test_post_task_name_invalid(self):
+    def test_post_task_name_invalid(self) -> None:
         """Client POST a WorkRequest its task_name is invalid."""
         work_request_serialized = {
             'task_name': 'bad-name',
@@ -409,7 +411,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             '^Task name: "bad-name". Registered task names: .*sbuild.*$',
         )
 
-    def test_post_non_worker_task(self):
+    def test_post_non_worker_task(self) -> None:
         """Client POST a WorkRequest without enough rights for that type."""
         work_request_serialized = {
             'task_name': 'servernoop',
@@ -424,7 +426,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             '^Task name: "servernoop"',
         )
 
-    def test_post_non_worker_task_superuser(self):
+    def test_post_non_worker_task_superuser(self) -> None:
         """Superusers can POST a server task."""
         token = self.create_superuser_token()
 
@@ -437,7 +439,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assert_response_work_request_id_exists(response)
 
-    def test_post_work_request_too_many_fields(self):
+    def test_post_work_request_too_many_fields(self) -> None:
         """Post request with too many fields: returns HTTP 400 and error."""
         work_request_serialized = {
             'task_name': 'sbuild',
@@ -451,9 +453,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 response, "Cannot deserialize work request"
             )
 
+        assert isinstance(response, JSONResponseProtocol)
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
-    def test_post_work_request_invalid_channel(self):
+    def test_post_work_request_invalid_channel(self) -> None:
         """Post request with an invalid channel: returns HTTP 400 and error."""
         channel = "non-existing"
         work_request_serialized = {
@@ -471,7 +474,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             response, f"Non-existing channels: ['{channel}']"
         )
 
-    def test_post_work_request_invalid_reaction_events(self):
+    def test_post_work_request_invalid_reaction_events(self) -> None:
         """Post request with an invalid channel: returns HTTP 400 and error."""
         work_request_serialized = {
             "task_name": "sbuild",
@@ -485,7 +488,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "Invalid event_reactions", str(response.json()["validation_errors"])
         )
 
-    def test_post_work_request_invalid_data(self):
+    def test_post_work_request_invalid_data(self) -> None:
         """Post request with an invalid data: returns HTTP 400 and error."""
         work_request_serialized = {
             "task_name": "sbuild",
@@ -499,7 +502,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
             "Invalid event_reactions", str(response.json()["validation_errors"])
         )
 
-    def test_post_work_request_compute_dynamic_data_raise_exception(self):
+    def test_post_work_request_compute_dynamic_data_raise_exception(
+        self,
+    ) -> None:
         """
         Post request with data which compute_dynamic_data_raise exception.
 
@@ -523,7 +528,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             detail_pattern="^Task data: .*Error: .*",
         )
 
-    def test_post_work_request_disallowed_action(self):
+    def test_post_work_request_disallowed_action(self) -> None:
         """Action other than send-notification: returns HTTP 400 and error."""
         work_request_serialized = {
             "task_name": "sbuild",
@@ -549,7 +554,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
         )
 
-    def test_list_work_request_empty(self):
+    def test_list_work_request_empty(self) -> None:
         """Return an empty list if there are no work requests."""
         response = self.client.get(
             reverse('api:work-requests'),
@@ -559,9 +564,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request_list(response, [])
 
-    def test_list_work_request_one_page(self):
+    def test_list_work_request_one_page(self) -> None:
         """Return a single page if there are only a few work requests."""
-        work_requests = []
+        work_requests: list[WorkRequest] = []
         for _ in range(3):
             work_request = self.playground.create_work_request(
                 worker=self.worker_01,
@@ -581,9 +586,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request_list(response, work_requests)
 
-    def test_list_work_request_multiple_pages(self):
+    def test_list_work_request_multiple_pages(self) -> None:
         """Return multiple pages if there are many work requests."""
-        work_requests = []
+        work_requests: list[WorkRequest] = []
         for _ in range(10):
             work_request = self.playground.create_work_request(
                 worker=self.worker_01,
@@ -616,10 +621,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
             response, work_requests, start=5, page_size=5
         )
 
-    def test_patch_work_request_success(self):
+    def test_patch_work_request_success(self) -> None:
         """Patch a work request and return its new representation."""
         self.create_test_work_request()
         token = self.playground.create_user_token()
+        assert token.user is not None
         self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
@@ -639,7 +645,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(self.work_request_01.priority_adjustment, 100)
         self.check_response_for_work_request(response, self.work_request_01)
 
-    def test_patch_work_request_empty(self):
+    def test_patch_work_request_empty(self) -> None:
         """An empty patch to a work request does nothing."""
         self.create_test_work_request()
         token = self.playground.create_user_token()
@@ -659,7 +665,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(self.work_request_01.priority_adjustment, 0)
         self.check_response_for_work_request(response, self.work_request_01)
 
-    def test_patch_work_request_anonymous(self):
+    def test_patch_work_request_anonymous(self) -> None:
         """Anonymous users may not patch work requests."""
         self.create_test_work_request()
 
@@ -679,7 +685,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    def test_patch_work_request_own_request_negative_adjustment(self):
+    def test_patch_work_request_own_request_negative_adjustment(self) -> None:
         """Users can set negative adjustments on their own work requests."""
         self.create_test_work_request()
         token = self.playground.create_user_token(
@@ -701,7 +707,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(self.work_request_01.priority_adjustment, -100)
         self.check_response_for_work_request(response, self.work_request_01)
 
-    def test_patch_work_request_own_request_positive_adjustment(self):
+    def test_patch_work_request_own_request_positive_adjustment(self) -> None:
         """Users cannot set positive adjustments on their own work requests."""
         self.create_test_work_request()
         token = self.playground.create_user_token(
@@ -724,7 +730,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    def test_patch_work_request_without_permission(self):
+    def test_patch_work_request_without_permission(self) -> None:
         """Setting positive adjustments requires a special permission."""
         self.create_test_work_request()
         token = self.playground.create_user_token()
@@ -745,10 +751,11 @@ class WorkRequestViewTests(WorkRequestTestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    def test_patch_work_request_disallowed_property(self):
+    def test_patch_work_request_disallowed_property(self) -> None:
         """Only certain properties of work requests may be patched."""
         self.create_test_work_request()
         token = self.playground.create_user_token()
+        assert token.user is not None
         self.playground.add_user_permission(
             token.user, WorkRequest, "manage_workrequest_priorities"
         )
@@ -813,30 +820,33 @@ class WorkRequestRetryViewTests(TestCase):
             content_type="application/json",
         )
 
-    def test_check_permissions_post_token_must_be_enabled(self):
+    def test_check_permissions_post_token_must_be_enabled(self) -> None:
         """An enabled token is needed to retry a WorkRequest."""
         self.token.disable()
         self.token.save()
         response = self.post(token=self.token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_check_permissions_post_token_must_have_user_associated(self):
+    def test_check_permissions_post_token_must_have_user_associated(
+        self,
+    ) -> None:
         """The token must have a user for retrying a WorkRequest."""
         self.token.user = None
         self.token.save()
         response = self.post(token=self.token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_post_work_request_not_found(self):
+    def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
         response = self.post(work_request_id=max_id + 1)
+        assert isinstance(response, JSONResponseProtocol)
         self.assertEqual(
             response.json(), {'detail': 'Work request id not found'}
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_post_cannot_retry(self):
+    def test_post_cannot_retry(self) -> None:
         """Target work request cannot be retried."""
         self.assertFalse(self.work_request.can_retry())
         response = self.post()
@@ -848,7 +858,7 @@ class WorkRequestRetryViewTests(TestCase):
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    def test_post_success(self):
+    def test_post_success(self) -> None:
         """Client POST retries the WorkRequest and the new gets created."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
@@ -861,6 +871,7 @@ class WorkRequestRetryViewTests(TestCase):
         self.assertTrue(hasattr(self.work_request, "superseded"))
 
         # Response contains the new WorkRequest
+        assert isinstance(response, JSONResponseProtocol)
         self.assertEqual(
             response.json(),
             WorkRequestSerializer(self.work_request.superseded).data,
