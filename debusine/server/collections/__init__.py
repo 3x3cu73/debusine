@@ -16,26 +16,36 @@ lookups, etc.
 Each specific CollectionManager implement their own business logic.
 """
 
-from debusine.server.collections.base import (  # noqa: F401
+from debusine.server.collections.base import (
     CollectionManagerInterface,
     ItemAdditionError,
     ItemRemovalError,
 )
-from debusine.server.collections.debian_environments import (  # noqa: F401
+from debusine.server.collections.debian_environments import (
     DebianEnvironmentsManager,
 )
-from debusine.server.collections.debian_package_build_logs import (  # noqa: E501, F401
+from debusine.server.collections.debian_package_build_logs import (
     DebianPackageBuildLogsManager,
 )
-from debusine.server.collections.debian_suite import (  # noqa: F401
-    DebianSuiteManager,
-)
-from debusine.server.collections.debian_suite_lintian import (  # noqa: F401
+from debusine.server.collections.debian_suite import DebianSuiteManager
+from debusine.server.collections.debian_suite_lintian import (
     DebianSuiteLintianManager,
 )
-from debusine.server.collections.debian_suite_signing_keys import (  # noqa: E501, F401
+from debusine.server.collections.debian_suite_signing_keys import (
     DebianSuiteSigningKeysManager,
 )
-from debusine.server.collections.workflow_internal import (  # noqa: F401
+from debusine.server.collections.workflow_internal import (
     WorkflowInternalManager,
 )
+
+__all__ = [
+    "CollectionManagerInterface",
+    "DebianEnvironmentsManager",
+    "DebianPackageBuildLogsManager",
+    "DebianSuiteLintianManager",
+    "DebianSuiteManager",
+    "DebianSuiteSigningKeysManager",
+    "ItemAdditionError",
+    "ItemRemovalError",
+    "WorkflowInternalManager",
+]

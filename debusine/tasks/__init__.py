@@ -31,36 +31,41 @@ from debusine.tasks._task import (  # isort: split
 # Sub-tasks need to be imported in order to be available to BaseTask
 # (e.g. for BaseTask.is_valid_task_name). They are registered via
 # BaseTask.__init_subclass__.
-from debusine.tasks.assemble_signed_source import (  # noqa: F401, I202
-    AssembleSignedSource,
-)
-from debusine.tasks.autopkgtest import Autopkgtest  # noqa: F401, I202
-from debusine.tasks.blhc import Blhc  # noqa: F401, I202
-from debusine.tasks.debdiff import DebDiff  # noqa: F401, I202
-from debusine.tasks.extract_for_signing import (  # noqa: F401, I202
-    ExtractForSigning,
-)
-from debusine.tasks.lintian import Lintian  # noqa: F401, I202
-from debusine.tasks.makesourcepackageupload import (  # noqa: F401, I202
-    MakeSourcePackageUpload,
-)
-from debusine.tasks.mergeuploads import MergeUploads  # noqa: F401, I202
-from debusine.tasks.mmdebstrap import MmDebstrap  # noqa: F401, I202
-from debusine.tasks.noop import Noop  # noqa: F401, I202
-from debusine.tasks.piuparts import Piuparts  # noqa: F401
-from debusine.tasks.sbuild import Sbuild  # noqa: F401, I202
-from debusine.tasks.simplesystemimagebuild import (  # noqa: F401, I202
-    SimpleSystemImageBuild,
-)
+from debusine.tasks.assemble_signed_source import AssembleSignedSource
+from debusine.tasks.autopkgtest import Autopkgtest
+from debusine.tasks.blhc import Blhc
+from debusine.tasks.debdiff import DebDiff
+from debusine.tasks.extract_for_signing import ExtractForSigning
+from debusine.tasks.lintian import Lintian
+from debusine.tasks.makesourcepackageupload import MakeSourcePackageUpload
+from debusine.tasks.mergeuploads import MergeUploads
+from debusine.tasks.mmdebstrap import MmDebstrap
+from debusine.tasks.noop import Noop
+from debusine.tasks.piuparts import Piuparts
+from debusine.tasks.sbuild import Sbuild
+from debusine.tasks.simplesystemimagebuild import SimpleSystemImageBuild
 
 # Import the documentation from where the code lives
 __doc__ = cast(str, sys.modules[BaseTask.__module__].__doc__)
 
 __all__ = [
+    "AssembleSignedSource",
+    "Autopkgtest",
     "BaseExternalTask",
     "BaseTask",
     "BaseTaskWithExecutor",
+    "Blhc",
+    "DebDiff",
+    "ExtractForSigning",
+    "Lintian",
+    "MakeSourcePackageUpload",
+    "MergeUploads",
+    "MmDebstrap",
+    "Noop",
+    "Piuparts",
     "RunCommandTask",
+    "Sbuild",
+    "SimpleSystemImageBuild",
     "TaskConfigError",
     "get_environment",
 ]

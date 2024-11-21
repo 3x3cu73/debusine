@@ -9,9 +9,9 @@
 
 """Views for debusine."""
 
-from debusine.web.views.autopkgtest import AutopkgtestView  # noqa: F401
-from debusine.web.views.lintian import LintianView  # noqa: F401
-from debusine.web.views.views import (  # noqa: F401
+from debusine.web.views.autopkgtest import AutopkgtestView
+from debusine.web.views.lintian import LintianView
+from debusine.web.views.views import (
     HomepageView,
     LogoutView,
     UserTokenCreateView,
@@ -19,3 +19,14 @@ from debusine.web.views.views import (  # noqa: F401
     UserTokenListView,
     UserTokenUpdateView,
 )
+
+__all__ = [
+    "AutopkgtestView",
+    "HomepageView",
+    "LintianView",
+    "LogoutView",
+    "UserTokenCreateView",
+    "UserTokenDeleteView",
+    "UserTokenListView",
+    "UserTokenUpdateView",
+]
