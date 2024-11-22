@@ -36,6 +36,8 @@ cp /etc/ssl/certs/ssl-cert-snakeoil.pem \
 	"/usr/local/share/ca-certificates/$(hostname -f).crt"
 update-ca-certificates
 
+systemctl reset-failed debusine-server-migrate
+systemctl restart debusine-server-migrate
 systemctl restart debusine-server
 systemctl restart debusine-server-celery
 systemctl restart debusine-server-periodic-tasks
