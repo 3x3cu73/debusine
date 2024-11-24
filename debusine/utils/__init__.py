@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
 
 
-def calculate_hash(file_path: Path, hash_name: str):
+def calculate_hash(file_path: Path, hash_name: str) -> bytes:
     """Return hash (using algorithm hash_name) of file."""
     hasher = hashlib.new(hash_name)
 
@@ -38,7 +38,7 @@ def calculate_hash(file_path: Path, hash_name: str):
     return hasher.digest()
 
 
-def _error_message_invalid_header(header_name, header_value):
+def _error_message_invalid_header(header_name: str, header_value: str) -> str:
     return f'Invalid {header_name} header: "{header_value}"'
 
 
