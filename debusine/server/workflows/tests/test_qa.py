@@ -139,6 +139,7 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             autopkgtest.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [
@@ -310,6 +311,7 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             autopkgtest.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_i386.id}@artifacts"],
@@ -354,6 +356,7 @@ class QAWorkflowTests(TestCase):
         self.assertEqual(
             autopkgtest.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "binary_artifacts": [f"{binary_artifact_amd.id}@artifacts"],

@@ -447,6 +447,78 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         children = list(WorkRequest.objects.filter(parent=wr))
         self.assertEqual(len(children), len(expected_children))
 
+    def test_create_work_request_arch_all_host_architecture(self) -> None:
+        """Test using a non-default `arch_all_host_architecture`."""
+        environments = self.playground.create_debian_environments_collection()
+        tarballs = {
+            arch: self.create_artifact(
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data={
+                    "codename": "bookworm",
+                    "architecture": arch,
+                    "variant": "apt",
+                    "with_dev": True,
+                },
+            )[0]
+            for arch in ("amd64", "s390x")
+        }
+        for arch in ("amd64", "s390x"):
+            environments.manager.add_artifact(
+                tarballs[arch],
+                user=self.playground.get_default_user(),
+                variables={"backend": "unshare"},
+            )
+        source = self.create_source_package(
+            "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
+        )
+        template = self.create_sbuild_template()
+        wr = WorkRequest.objects.create_workflow(
+            template=template,
+            data={
+                "input": {
+                    "source_artifact": source.pk,
+                },
+                "backend": "unshare",
+                "target_distribution": "debian:bookworm",
+                "architectures": ["all", "amd64", "s390x"],
+                "arch_all_host_architecture": "s390x",
+            },
+            created_by=self.playground.get_default_user(),
+        )
+        self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
+        wr.mark_running()
+        orchestrate_workflow(wr)
+
+        expected_children = [
+            (
+                "all",
+                {
+                    "build_components": ["all"],
+                    "build_profiles": None,
+                    "host_architecture": "s390x",
+                },
+            ),
+            (
+                "amd64",
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "amd64",
+                },
+            ),
+            (
+                "s390x",
+                {
+                    "build_components": ["any"],
+                    "build_profiles": None,
+                    "host_architecture": "s390x",
+                },
+            ),
+        ]
+
+        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
+        self.assertEqual(len(children), len(expected_children))
+
     def test_create_work_request_retain_build_logs(self) -> None:
         """Test retaining build logs in a collection."""
         environments = self.playground.create_debian_environments_collection()

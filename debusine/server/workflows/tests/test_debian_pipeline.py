@@ -138,6 +138,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             sbuild.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -211,6 +212,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             sbuild.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["all", "amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
@@ -391,6 +393,7 @@ class DebianPipelineWorkflowTests(TestCase):
         self.assertEqual(
             sbuild.task_data,
             {
+                "arch_all_host_architecture": "amd64",
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,

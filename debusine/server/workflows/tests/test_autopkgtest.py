@@ -161,6 +161,20 @@ class AutopkgtestWorkflowTests(TestCase):
 
         self.assertEqual(w.architectures, {"amd64"})
 
+    def test_architectures_arch_indep_only_arch_all_host_architecture(
+        self,
+    ) -> None:
+        """Workflow honours `arch_all_host_architecture`."""
+        w = self.create_autopkgtest_workflow(
+            extra_task_data={
+                "binary_artifacts": ["internal@collections/name:build-all"],
+                "arch_all_host_architecture": "s390x",
+            }
+        )
+        self.add_uploads(w.work_request, ["all"])
+
+        self.assertEqual(w.architectures, {"s390x"})
+
     def test_architectures_intersect_task_data(self) -> None:
         """Setting architectures in task data constrains the set."""
         architectures = ("amd64", "arm64", "i386")
