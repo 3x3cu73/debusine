@@ -27,7 +27,10 @@ class Client:
 
     @staticmethod
     def execute_command(
-        command: str, *args: Any, stdin=None, timeout=None
+        command: str,
+        *args: Any,
+        stdin: str | None = None,
+        timeout: float | None = None,
     ) -> RunResult:
         """
         Execute a debusine client command.

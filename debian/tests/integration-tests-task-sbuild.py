@@ -110,7 +110,7 @@ class IntegrationTaskSbuildTests(
 
         self.submit_verify_work_request(task_data)
 
-    def submit_verify_work_request(self, task_data: str):
+    def submit_verify_work_request(self, task_data: str) -> None:
         """Client submit a sbuild work request and assert results."""
         # Client submits a work-request
         work_request_id = Client.execute_command(
@@ -238,7 +238,7 @@ class IntegrationTaskSbuildTests(
         return self._sbuild_changes_file_path
 
     @staticmethod
-    def search_file_in_tmp(file_name):
+    def search_file_in_tmp(file_name: str) -> str | None:
         """Return the absolute file path for file_name in /tmp or None."""
         for file in glob.glob('/tmp/**', recursive=True):
             if file.endswith(file_name):

@@ -43,7 +43,7 @@ class IntegrationTaskLintianTests(
 
     TASK_NAME = "lintian"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
         # integration-tests.py is launched the debusine-server might not be

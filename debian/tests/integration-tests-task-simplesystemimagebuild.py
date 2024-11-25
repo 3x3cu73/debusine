@@ -44,7 +44,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
 
     TASK_NAME = "simplesystemimagebuild"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
         # integration-tests-simplesystemimagebuild.py is launched the
@@ -59,7 +59,7 @@ class IntegrationTaskSimpleSystemImageBuildTests(
 
         self.worker = Worker()
 
-    def test_simplesystemimagebuild(self):
+    def test_simplesystemimagebuild(self) -> None:
         """Create a job to build a system image. Verify it built."""
         task_data = {
             "bootstrap_options": {

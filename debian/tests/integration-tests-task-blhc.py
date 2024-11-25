@@ -41,7 +41,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
 
     TASK_NAME = "blhc"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
         # integration-tests.py is launched the debusine-server might not be
@@ -54,7 +54,7 @@ class IntegrationTaskBlhcTests(IntegrationTestHelpersMixin, unittest.TestCase):
             f"are run",
         )
 
-    def test_blhc_input_source_artifact(self):
+    def test_blhc_input_source_artifact(self) -> None:
         """Create blhc job: input is an empty build log."""
         artifact_id = self.create_artifact_build_logs("foo.build", "")
 
