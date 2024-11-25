@@ -17,6 +17,8 @@ from unittest import mock
 
 from django.http.request import HttpHeaders
 from django.http.response import HttpResponseBase, HttpResponseRedirectBase
+from django.template import engines
+from django.test import override_settings
 from django.utils.datastructures import CaseInsensitiveMapping
 from rest_framework import status
 
@@ -35,8 +37,22 @@ from debusine.web.views.files import (
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class FileUITests(unittest.TestCase):
+class FileUITests(TestCase):
     """Tests for the FileUI class."""
+
+    def assertRenders(
+        self, file_ui: FileUI, file_in_artifact: FileInArtifact
+    ) -> None:
+        """Test that the given widget renders without errors."""
+        template = engines["django"].from_string(
+            "{% load debusine %}{% widget widget %}"
+        )
+        setattr(template, "engine", engines["django"])
+        widget = file_ui.widget_class(file_in_artifact, file_ui)
+        # Set DEBUG=True to have render raise exceptions instead of logging
+        # them
+        with override_settings(DEBUG=True):
+            template.render({"widget": widget})
 
     def test_from_file_in_artifact(self) -> None:
         """Test from_file_in_artifact."""
@@ -92,11 +108,15 @@ class FileUITests(unittest.TestCase):
 
         for sub_test in sub_tests:
             with self.subTest(sub_test.filename):
-                file_in_artifact = FileInArtifact(path=sub_test.filename)
-                file_in_artifact.file = File(size=sub_test.size)
+                artifact, _ = self.playground.create_artifact(
+                    paths={sub_test.filename: b"test"}, create_files=True
+                )
+                file_in_artifact = FileInArtifact.objects.get(artifact=artifact)
+                file_in_artifact.file.size = sub_test.size
                 fileui = FileUI.from_file_in_artifact(file_in_artifact)
                 self.assertEqual(fileui.content_type, sub_test.content_type)
                 self.assertEqual(fileui.widget_class, sub_test.widget_class)
+                self.assertRenders(fileui, file_in_artifact)
 
     def test_compressed(self) -> None:
         """Test from_file_in_artifact with a compressed file."""
