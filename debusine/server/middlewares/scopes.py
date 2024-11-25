@@ -39,7 +39,7 @@ class ScopeMiddleware:
         get_response: Callable[
             [django.http.HttpRequest], django.http.HttpResponse
         ],
-    ):
+    ) -> None:
         """Middleware API entry point."""
         self.get_response = get_response
 
@@ -93,7 +93,7 @@ class AuthorizationMiddleware:
         get_response: Callable[
             [django.http.HttpRequest], django.http.HttpResponse
         ],
-    ):
+    ) -> None:
         """Middleware API entry point."""
         self.get_response = get_response
 

@@ -8,7 +8,8 @@
 # contained in the LICENSE file.
 
 """Tests for the TokenLastSeenAtMiddleware."""
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, TYPE_CHECKING
 
 from channels.db import database_sync_to_async
 from django.utils import timezone
@@ -19,11 +20,26 @@ from debusine.server.middlewares.token_last_seen_at import (
 )
 from debusine.test.django import TransactionTestCase
 
+if TYPE_CHECKING:
+    from django.core.handlers.asgi import _ReceiveCallback, _SendCallback
+
+    _ReceiveCallback  # fake usage for vulture
+    _SendCallback  # fake usage for vulture
+
 
 class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
     """Test TokenLastSeenAtMiddlewareChannels."""
 
-    async def test_update_last_seen_at_store_token(self):
+    @classmethod
+    async def _noop_receive(cls) -> dict[str, Any]:  # pragma: no cover
+        """No-op receive callback for testing."""
+        return {}
+
+    @classmethod
+    async def _noop_send(cls, message: Mapping[str, Any]) -> None:
+        """No-op send callback for testing."""
+
+    async def test_update_last_seen_at_store_token(self) -> None:
         """Request with a token updates token's last_seen_at."""
         token = await database_sync_to_async(
             self.playground.create_bare_token
@@ -39,7 +55,11 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
             "headers": [(b"token", token.key.encode("utf-8"))],
         }
 
-        async def mock_app(scope_downstream, receive, send):  # noqa: U100
+        async def mock_app(
+            scope_downstream: dict[str, Any],
+            receive: "_ReceiveCallback",  # noqa: U100
+            send: "_SendCallback",  # noqa: U100
+        ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             await token.arefresh_from_db()
             self.assertEqual(scope_downstream["token"], token)
@@ -50,9 +70,9 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         middleware = TokenLastSeenAtMiddlewareChannels(app=mock_app)
 
-        await middleware(scope_upstream, None, None)
+        await middleware(scope_upstream, self._noop_receive, self._noop_send)
 
-    async def test_update_last_seen_at_store_worker_token(self):
+    async def test_update_last_seen_at_store_worker_token(self) -> None:
         """Request with a token updates token's last_seen_at."""
         token = await database_sync_to_async(
             self.playground.create_worker_token
@@ -68,7 +88,11 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
             "headers": [(b"token", token.key.encode("utf-8"))],
         }
 
-        async def mock_app(scope_downstream, receive, send):  # noqa: U100
+        async def mock_app(
+            scope_downstream: dict[str, Any],
+            receive: "_ReceiveCallback",  # noqa: U100
+            send: "_SendCallback",  # noqa: U100
+        ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             await token.arefresh_from_db()
             self.assertEqual(scope_downstream["token"], token)
@@ -78,24 +102,26 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
 
         middleware = TokenLastSeenAtMiddlewareChannels(app=mock_app)
 
-        await middleware(scope_upstream, None, None)
+        await middleware(scope_upstream, self._noop_receive, self._noop_send)
 
-    async def test_request_without_token(self):
+    async def test_request_without_token(self) -> None:
         """Request without a token."""
         scope_upstream = {"type": "http", "method": "GET", "headers": {}}
 
         async def mock_app(
-            scope_downstream: dict[str, Any], receive, send  # noqa: U100
-        ):
+            scope_downstream: dict[str, Any],
+            receive: "_ReceiveCallback",  # noqa: U100
+            send: "_SendCallback",  # noqa: U100
+        ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertIsNone(scope_downstream["token"])
             self.assertIsNone(context.worker_token)
 
         middleware = TokenLastSeenAtMiddlewareChannels(app=mock_app)
 
-        await middleware(scope_upstream, None, None)
+        await middleware(scope_upstream, self._noop_receive, self._noop_send)
 
-    async def test_request_token_key_does_not_exist(self):
+    async def test_request_token_key_does_not_exist(self) -> None:
         """Request where the Token key in the header does not exist."""
         scope_upstream = {
             "type": "http",
@@ -104,16 +130,18 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
         }
 
         async def mock_app(
-            scope_downstream: dict[str, Any], receive, send  # noqa: U100
-        ):
+            scope_downstream: dict[str, Any],
+            receive: "_ReceiveCallback",  # noqa: U100
+            send: "_SendCallback",  # noqa: U100
+        ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertFalse(hasattr(scope_downstream, "token"))
             self.assertIsNone(context.worker_token)
 
         middleware = TokenLastSeenAtMiddlewareChannels(app=mock_app)
-        await middleware(scope_upstream, None, None)
+        await middleware(scope_upstream, self._noop_receive, self._noop_send)
 
-    async def test_request_token_disabled(self):
+    async def test_request_token_disabled(self) -> None:
         """Request with a disabled Token."""
         token = await database_sync_to_async(
             self.playground.create_worker_token
@@ -126,11 +154,13 @@ class TokenLastSeenAtMiddlewareChannelsTests(TransactionTestCase):
         }
 
         async def mock_app(
-            scope_downstream: dict[str, Any], receive, send  # noqa: U100
-        ):
+            scope_downstream: dict[str, Any],
+            receive: "_ReceiveCallback",  # noqa: U100
+            send: "_SendCallback",  # noqa: U100
+        ) -> None:
             """Mock ASGI app to inspect the modified scope."""
             self.assertEqual(scope_downstream["token"], token)
             self.assertIsNone(context.worker_token)
 
         middleware = TokenLastSeenAtMiddlewareChannels(app=mock_app)
-        await middleware(scope_upstream, None, None)
+        await middleware(scope_upstream, self._noop_receive, self._noop_send)

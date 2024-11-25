@@ -8,13 +8,20 @@
 # contained in the LICENSE file.
 
 """Middleware for updating Worker.last_seen_at."""
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, TYPE_CHECKING
 
 from channels.db import database_sync_to_async
 from django.utils import timezone
 
 from debusine.db.context import context
 from debusine.db.models import Token
+
+if TYPE_CHECKING:
+    from django.core.handlers.asgi import _ReceiveCallback, _SendCallback
+
+    _ReceiveCallback  # fake usage for vulture
+    _SendCallback  # fake usage for vulture
 
 
 class TokenLastSeenAtMiddlewareChannels:
@@ -24,12 +31,18 @@ class TokenLastSeenAtMiddlewareChannels:
     Token available in the scope helps to avoid double lookups.
     """
 
-    def __init__(self, app):
+    def __init__(
+        self,
+        app: Callable[
+            [dict[str, Any], "_ReceiveCallback", "_SendCallback"],
+            Awaitable[None],
+        ],
+    ) -> None:
         """Middleware API entry point."""
         self.app = app
 
     @staticmethod
-    def get_token_header(headers: list[tuple[str, Any]]) -> str | None:
+    def get_token_header(headers: list[tuple[bytes, bytes]]) -> str | None:
         """Return the token key from the headers or None."""
         for header in headers:
             if header[0].lower() == b"token":
@@ -39,9 +52,18 @@ class TokenLastSeenAtMiddlewareChannels:
 
     async def is_worker_token(self, token: Token) -> bool:
         """Check if a token is a worker token."""
-        return await database_sync_to_async(lambda: hasattr(token, "worker"))()
+        is_worker_token = await database_sync_to_async(
+            lambda: hasattr(token, "worker")
+        )()
+        assert isinstance(is_worker_token, bool)
+        return is_worker_token
 
-    async def __call__(self, scope: dict[str, Any], receive, send):
+    async def __call__(
+        self,
+        scope: dict[str, Any],
+        receive: "_ReceiveCallback",
+        send: "_SendCallback",
+    ) -> None:
         """Middleware entry point."""
         # When middleware is modifying the scope, it should make a copy of the
         # scope object before mutating it.

@@ -237,7 +237,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
     tests that do depend on Django code.
     """
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Ensure test methods do not change the global scope."""
         super().setUp()
         self.enterContext(context.local())
