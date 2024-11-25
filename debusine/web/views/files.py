@@ -25,7 +25,7 @@ import pygments.lexers
 from django.http import FileResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
-from django.template.context import Context
+from django.template import Context
 from django.utils.safestring import SafeString
 from django.views.generic.base import View
 from rest_framework import status
