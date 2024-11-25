@@ -95,7 +95,7 @@ class TestAppContext(TestContextBase, TestCase):
         cls.user = cls.playground.get_default_user()
         cls.worker_token = cls.playground.create_worker_token()
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Ensure context is not left dirty by a bug in a previous test."""
         super().setUp()
         context.reset()
@@ -108,10 +108,10 @@ class TestAppContext(TestContextBase, TestCase):
     ) -> Any:
         """Run a callable in an asyncio task."""
 
-        async def _task_main():
+        async def _task_main() -> Any:
             return func(*args, **kwargs)
 
-        async def _async_main():
+        async def _async_main() -> asyncio.Task[Any]:
             return await asyncio.create_task(_task_main())
 
         return asyncio.run(_async_main())
@@ -169,7 +169,7 @@ class TestAppContext(TestContextBase, TestCase):
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
-        def _test():
+        def _test() -> None:
             # Application context is preserved when entering a Task
             self.assert_context_all_set()
             context.reset()
@@ -368,7 +368,7 @@ class TestThread(TestContextBase, TransactionTestCase):
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
-        def _test():
+        def _test() -> None:
             # Application context is cleared when changing Thread
             self.assert_context_initial()
 

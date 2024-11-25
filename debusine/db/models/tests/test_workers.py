@@ -293,7 +293,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         work_request.mark_aborted()
         self.assertFalse(worker.is_busy())
 
-    def test_running_work_requests(self):
+    def test_running_work_requests(self) -> None:
         """The running_work_requests return expected work requests."""
         worker_1 = self.playground.create_worker()
         worker_1.concurrency = 3

@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for model permissions."""
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.contrib.auth.models import AnonymousUser
 from django.db import models
@@ -46,7 +46,7 @@ class MockResource(models.Model):
     class Meta:
         managed = False
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Make space to store last user set."""
         super().__init__(*args, **kwargs)
         self.last_user: PermissionUser = None

@@ -603,6 +603,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         workflow_data = work_request.workflow_data
+        assert workflow_data is not None
         workflow_data.manual_unblock = WorkRequestManualUnblockData(
             log=[
                 WorkRequestManualUnblockLog(

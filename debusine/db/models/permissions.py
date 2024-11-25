@@ -95,9 +95,11 @@ def format_permission_check_error(
     predicate: Callable[[PermissionUser], bool], user: PermissionUser
 ) -> str:
     """Format a permission check error message."""
-    return getattr(predicate, "error_template").format(
-        resource=getattr(predicate, "__self__"), user=user
-    )
+    assert hasattr(predicate, "error_template")
+    error_template = predicate.error_template
+    assert isinstance(error_template, str)
+    assert hasattr(predicate, "__self__")
+    return error_template.format(resource=predicate.__self__, user=user)
 
 
 def get_resource_scope(obj: M) -> Optional["Scope"]:
@@ -116,9 +118,11 @@ def get_resource_scope(obj: M) -> Optional["Scope"]:
             return None
         case _:
             if hasattr(obj, "scope"):
+                assert isinstance(obj.scope, Scope)
                 return obj.scope
 
             if hasattr(obj, "workspace"):
+                assert isinstance(obj.workspace.scope, Scope)
                 return obj.workspace.scope
 
             raise NotImplementedError(
@@ -142,6 +146,7 @@ def get_resource_workspace(obj: M) -> Optional["Workspace"]:
             return obj
         case _:
             if hasattr(obj, "workspace"):
+                assert isinstance(obj.workspace, Workspace)
                 return obj.workspace
 
             raise NotImplementedError(

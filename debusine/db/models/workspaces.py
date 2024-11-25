@@ -158,7 +158,9 @@ class WorkspaceManager(models.Manager["Workspace"]):
                     distinct=True,
                 )
             )
-        return queryset.get(scope=scope, name=name)
+        workspace = queryset.get(scope=scope, name=name)
+        assert isinstance(workspace, Workspace)
+        return workspace
 
 
 DEFAULT_WORKSPACE_NAME = "System"

@@ -244,7 +244,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
             created_by_user=created_by_user,
         )
 
-    def drop_full_history(self, at: datetime):
+    def drop_full_history(self, at: datetime) -> None:
         """
         Drop artifacts from collections after full_history_retention_period.
 

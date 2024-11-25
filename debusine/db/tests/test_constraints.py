@@ -122,7 +122,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         self,
         constraint: JsonDataUniqueConstraint,
         expected_kwargs: dict[str, Any],
-    ):
+    ) -> None:
         """Assert constraint.deconstruct return expected path, args, kwargs."""
         path, args, kwargs = constraint.deconstruct()
         self.assertEqual(

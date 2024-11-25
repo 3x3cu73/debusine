@@ -226,7 +226,7 @@ class Artifact(models.Model):
 
     objects = ArtifactManager.from_queryset(ArtifactQuerySet)()
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that data is valid for this artifact category.
 
@@ -257,7 +257,9 @@ class Artifact(models.Model):
     def create_data(self) -> ArtifactData:
         """Instantiate ArtifactData from data."""
         artifact_cls = LocalArtifact.class_from_category(self.category)
-        return artifact_cls.create_data(self.data)
+        artifact_data = artifact_cls.create_data(self.data)
+        assert isinstance(artifact_data, ArtifactData)
+        return artifact_data
 
     def get_label(self, data: ArtifactData | None = None) -> str:
         """
@@ -271,11 +273,12 @@ class Artifact(models.Model):
             return label
         return str(self.category)
 
-    def effective_expiration_delay(self):
+    def effective_expiration_delay(self) -> timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
             expiration_delay = self.workspace.default_expiration_delay
+        assert expiration_delay is not None
         return expiration_delay
 
     @property
@@ -425,7 +428,7 @@ class FileUpload(models.Model):
 
         return size
 
-    def delete(self, *args, **kwargs):
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         """Schedule deletion of the file in the store."""
         file_path = self.absolute_file_path()
 

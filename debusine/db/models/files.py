@@ -175,7 +175,7 @@ class FileStore(models.Model):
         """Return basic information of FileStore."""
         return f"Id: {self.id} Name: {self.name} Backend: {self.backend}"
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that data is valid for this backend type.
 
@@ -187,7 +187,9 @@ class FileStore(models.Model):
             )
 
         try:
-            self.configuration_validators[self.backend](**self.configuration)
+            self.configuration_validators[
+                _FileStoreBackendChoices(self.backend)
+            ](**self.configuration)
         except (TypeError, ValueError) as e:
             raise ValidationError(
                 {"configuration": f"invalid file store configuration: {e}"}
