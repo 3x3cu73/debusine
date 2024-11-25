@@ -117,16 +117,6 @@ def run(cmd: list[str], *, stdin=None, timeout=None) -> RunResult:
     )
 
 
-def run_background(cmd: list[str]):
-    """Run cmd, assert returncode==0, return subprocess.Popen."""
-    logger.debug('Exec (background): %s', cmd)
-
-    result = subprocess.Popen(cmd)
-
-    assert result.returncode == 0
-    return result
-
-
 def launch_tests(description: str):
     """Parse CLI options and call unittest.main()."""
     parser = argparse.ArgumentParser(description=description)
