@@ -11,6 +11,7 @@
 from typing import ClassVar
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
@@ -18,13 +19,19 @@ from debusine.db.models import Group, Scope, Token, User, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
+    enforce,
     format_permission_check_error,
     get_resource_scope,
     get_resource_workspace,
     permission_check,
     permission_filter,
 )
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 
 @permission_filter
@@ -110,6 +117,18 @@ class PermissionsTests(TestCase):
             format_permission_check_error(self.scope.can_display, self.user),
             "playground cannot display scope debusine",
         )
+
+    def test_enforce(self) -> None:
+        """Test the enforce method."""
+        with override_permission(Scope, "can_display", AllowAll):
+            enforce(self.scope.can_display)
+        with (
+            override_permission(Scope, "can_display", DenyAll),
+            self.assertRaisesRegex(
+                PermissionDenied, "None cannot display scope debusine"
+            ),
+        ):
+            enforce(self.scope.can_display)
 
     def test_permission_check_user_unset(self) -> None:
         """Test the permission_check decorator with no user in context."""
