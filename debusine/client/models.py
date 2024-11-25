@@ -143,7 +143,11 @@ class FileRequest(StrictBaseModel):
         """Return a FileRequest for the file path."""
         return FileRequest(
             size=path.stat().st_size,
-            checksums={"sha256": calculate_hash(path, "sha256").hex()},
+            checksums={
+                "sha256": pydantic.parse_obj_as(
+                    StrMaxLength255, calculate_hash(path, "sha256").hex()
+                )
+            },
             type="file",
         )
 

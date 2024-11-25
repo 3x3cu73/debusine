@@ -47,6 +47,7 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
     RemoteArtifact,
+    StrMaxLength255,
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
@@ -123,7 +124,12 @@ class SignTestMixin:
             {
                 name: FileResponse(
                     size=path.stat().st_size,
-                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
+                    checksums={
+                        "sha256": pydantic.parse_obj_as(
+                            StrMaxLength255,
+                            calculate_hash(path, "sha256").hex(),
+                        )
+                    },
                     type="file",
                     url=example_url,
                 )
