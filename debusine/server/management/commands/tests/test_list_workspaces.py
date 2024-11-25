@@ -84,7 +84,7 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
     def test_list_workspaces_yaml(self) -> None:
         """List workspace command prints yaml workspace information."""
         stdout, stderr, _ = call_command('list_workspaces', "--yaml")
-        data = yaml.load(stdout, yaml.CBaseLoader)
+        data = yaml.safe_load(stdout)
         self.assertEqual(
             data,
             [
@@ -92,29 +92,29 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
                     'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'debusine/System',
-                    'other_file_store': '0',
-                    'public': 'true',
+                    'other_file_store': 0,
+                    'public': True,
                 },
                 {
                     'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'scope2/TestWorkspace2Public',
-                    'other_file_store': '0',
-                    'public': 'true',
+                    'other_file_store': 0,
+                    'public': True,
                 },
                 {
                     'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'scope2/TestWorkspace3WithOtherWorkspaces',
-                    'other_file_store': '1',
-                    'public': 'false',
+                    'other_file_store': 1,
+                    'public': False,
                 },
                 {
                     'default_file_store': 'Default (Memory)',
-                    'expiration': '400',
+                    'expiration': 400,
                     'name': 'scope2/TestWorkspace4WithExpiration',
-                    'other_file_store': '0',
-                    'public': 'false',
+                    'other_file_store': 0,
+                    'public': False,
                 },
             ],
         )

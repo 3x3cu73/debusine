@@ -90,7 +90,7 @@ class DebusineServer:
             ).stdout
 
         token_hash = hashlib.sha256(token.encode()).hexdigest()
-        for worker in yaml.load(list_workers_output, yaml.CBaseLoader):
+        for worker in yaml.safe_load(list_workers_output):
             if worker["hash"] == token_hash:
                 return (
                     bool(worker["connected"]) == connected
