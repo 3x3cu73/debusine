@@ -19,7 +19,7 @@ from debusine.server.management.utils import datetime_to_isoformat
 class ListUsersCommandTests(TestCase):
     """Tests for the list_users command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up new user for the tests."""
         self.user = get_user_model().objects.create_user(
             username="bob", email="bob@bob.com", password="123456"

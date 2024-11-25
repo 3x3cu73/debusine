@@ -18,7 +18,7 @@ from debusine.django.management.tests import call_command
 class ListNotificationChannelsTests(TestCase):
     """Tests for the list_notification_channels command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up new notification channel for the test."""
         data = {
             "from": "sender@debusine.example.org",

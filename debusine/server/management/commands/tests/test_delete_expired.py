@@ -226,7 +226,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
     playground_memory_file_store = False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.out = io.StringIO()
         self.err = io.StringIO()
@@ -640,7 +640,7 @@ class DeleteExpiredArtifactsTests(TestCase):
         The file exist in another Artifact: cannot be deleted.
         """
         fileobj = self.create_file()
-        files_to_delete = [fileobj]
+        files_to_delete = {fileobj}
 
         artifact, _ = self.create_artifact()
         FileInArtifact.objects.create(artifact=artifact, file=fileobj)
@@ -655,7 +655,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 
     playground_memory_file_store = False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
         with context.disable_permission_checks():
@@ -689,7 +689,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
         expected_artifact_relations: int,
         timeout: float,
         err: io.StringIO,
-    ):
+    ) -> None:
         """Assert result of deletion of artifacts when lock table failed."""
         self.assertEqual(Artifact.objects.all().count(), expected_artifacts)
         self.assertEqual(
@@ -722,9 +722,10 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
                 expected_relations = ArtifactRelation.objects.all().count()
 
                 manager = instance._meta.default_manager
+                assert manager is not None
 
                 thread = RunInParallelTransaction(
-                    lambda: manager.select_for_update().get(id=instance.id)
+                    lambda: manager.select_for_update().get(pk=instance.pk)
                 )
 
                 thread.start_transaction()
@@ -744,7 +745,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
                 )
 
     @staticmethod
-    def check_table_locked_for(manager: Manager[Any]):
+    def check_table_locked_for(manager: Manager[Any]) -> bool:
         """
         Call manager.first(). Expect timeout.
 
@@ -766,11 +767,11 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
     def test_tables_locked_on_sweep(self) -> None:
         """Check relevant tables are locked when _sweep() is called."""
 
-        def wait_for_check(*args, **kwargs):
+        def wait_for_check(*args: Any, **kwargs: Any) -> set[File]:
             """Notify that _sweep() is called, wait for the check."""
             sweep_is_called.set()
             wait_for_check_tables_locked.wait()
-            return []
+            return set()
 
         sweep_is_called = threading.Event()
         wait_for_check_tables_locked = threading.Event()
@@ -899,7 +900,7 @@ class DeleteExpiredArtifactsTransactionTests(TransactionTestCase):
 class DeleteExpiredWorkRequestsTests(TestCase):
     """Tests for the DeleteExpiredWorkRequests class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.out = io.StringIO()
         self.err = io.StringIO()

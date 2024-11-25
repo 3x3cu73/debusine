@@ -9,6 +9,10 @@
 
 """debusine-admin command to list tokens. Allows filtering."""
 
+from typing import Any
+
+from django.core.management import CommandParser
+
 from debusine.db.models import Token
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_tokens
@@ -19,12 +23,12 @@ class Command(DebusineBaseCommand):
 
     help = "List tokens. See the options to filter which tokens will be listed"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the list_tokens command."""
         parser.add_argument('--token', help='List only this token')
         parser.add_argument('--username', help='List tokens owner by USERNAME')
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """List the tokens."""
         tokens = Token.objects.get_tokens(
             username=options['username'], key=options['token']

@@ -23,7 +23,7 @@ from debusine.test import TestHelpersMixin
 class ListWorkRequestsCommandTests(TestHelpersMixin, TestCase):
     """Test for list_work_requests management command.."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create a Work Request and a Worker."""
         self.work_request = self.playground.create_work_request(
             task_name="sbuild"

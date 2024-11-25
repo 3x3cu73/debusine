@@ -9,8 +9,10 @@
 
 """debusine-admin command to manage users."""
 
+from typing import Any, NoReturn
+
 from django.contrib.auth import get_user_model
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
@@ -20,7 +22,7 @@ class Command(DebusineBaseCommand):
 
     help = "Manage users"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the manage_user command."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
@@ -29,14 +31,14 @@ class Command(DebusineBaseCommand):
         change_email.add_argument("username", help="Username to modify")
         change_email.add_argument("email", help="New email to set")
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """Manage the user."""
         if options["action"] == "change-email":
             self._change_email(options["username"], options["email"])
         else:  # pragma: no cover
             pass  # pragma: no cover
 
-    def _change_email(self, username: str, email: str):
+    def _change_email(self, username: str, email: str) -> NoReturn:
         try:
             user = get_user_model().objects.get(
                 username=username, is_system=False

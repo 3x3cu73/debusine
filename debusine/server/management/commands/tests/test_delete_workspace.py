@@ -30,7 +30,7 @@ class DeleteWorkspaceCommandTests(TestCase):
     """Tests for the delete_workspace command."""
 
     @context.disable_permission_checks()
-    def create_test_workspace(self):
+    def create_test_workspace(self) -> Workspace:
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
         workspace = self.playground.create_workspace(name="Test", scope=scope)
@@ -125,7 +125,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         workflow.mark_running()
         workflow.save()
 
-        self.assertIsNotNone(workflow.internal_collection)
+        assert workflow.internal_collection is not None
         self.assertEqual(workflow.internal_collection.workflow, workflow)
 
         # TODO: add more kinds of elements to the workspace, to make

@@ -24,7 +24,7 @@ from debusine.test import TestHelpersMixin
 class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
     """Tests for the manage_notification_channel command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.email_data = {
             "from": "debusine@debusine.com",

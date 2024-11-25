@@ -37,7 +37,7 @@ class CreateWorkflowCommandTests(TestCase):
     template: ClassVar[WorkflowTemplate]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
         cls.artifact, _ = cls.playground.create_artifact()

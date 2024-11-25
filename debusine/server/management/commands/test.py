@@ -13,12 +13,14 @@ import os
 import shutil
 import sys
 import tempfile
+from typing import Any
 
 from django.conf import settings
+from django.core.management import CommandParser
 from django.core.management.commands import test
 
 
-def setup_temp_data_directories():
+def setup_temp_data_directories() -> None:
     """
     Create and configure temporary directories for use by the test suite.
 
@@ -47,7 +49,7 @@ def setup_temp_data_directories():
 class Command(test.Command):
     """Decorate 'test' command."""
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Register new --keepdata option, similar to --keepdb."""
         super().add_arguments(parser)
         parser.add_argument(
@@ -56,7 +58,7 @@ class Command(test.Command):
             help="Preserves the test data directory between runs.",
         )
 
-    def handle(self, *args, **kwargs):
+    def handle(self, *args: Any, **kwargs: Any) -> None:
         """Clean-up or keep temporary test directories hierarchy."""
         try:
             super().handle(*args, **kwargs)

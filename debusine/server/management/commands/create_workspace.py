@@ -10,9 +10,10 @@
 """debusine-admin command to create workspaces."""
 
 from datetime import timedelta
+from typing import Any, NoReturn
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
@@ -25,7 +26,7 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new workspace"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument(
             "scope_workspace",
@@ -61,7 +62,9 @@ class Command(DebusineBaseCommand):
         )
 
     @context.disable_permission_checks()
-    def handle(self, scope_workspace: str, *args, **options):
+    def handle(
+        self, scope_workspace: str, *args: Any, **options: Any
+    ) -> NoReturn:
         """Create the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:

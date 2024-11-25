@@ -16,10 +16,11 @@ easier to use in simple automation.
 
 import argparse
 import sys
+from typing import Any, NoReturn
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import (
@@ -39,7 +40,7 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new workflow"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workflow command."""
         parser.add_argument("template_name", help="Template name")
         parser.add_argument(
@@ -60,7 +61,7 @@ class Command(DebusineBaseCommand):
             default="-",
         )
 
-    def cleanup_arguments(self, *args, **options):
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """Clean up objects created by parsing arguments."""
         if options["data"] != sys.stdin:
             options["data"].close()
@@ -83,7 +84,7 @@ class Command(DebusineBaseCommand):
         except Workspace.DoesNotExist:
             raise CommandError(f'Workspace {name!r} not found', returncode=3)
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the workflow."""
         template_name = options["template_name"]
         created_by_name = options["created_by"]

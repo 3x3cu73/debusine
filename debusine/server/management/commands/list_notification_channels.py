@@ -9,6 +9,8 @@
 
 """debusine-admin command to list notification channels."""
 
+from typing import Any, NoReturn
+
 from debusine.db.models import NotificationChannel
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_notification_channels
@@ -19,7 +21,7 @@ class Command(DebusineBaseCommand):
 
     help = "List notification channels"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """List notification channels."""
         notification_channels = NotificationChannel.objects.all()
         print_notification_channels(self.stdout, notification_channels)

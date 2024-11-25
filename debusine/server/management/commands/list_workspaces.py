@@ -9,6 +9,8 @@
 
 """debusine-admin command to list workspaces."""
 
+from typing import Any
+
 from debusine.db.models import Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_workspaces
@@ -19,7 +21,7 @@ class Command(DebusineBaseCommand):
 
     help = "List all the workspaces"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """List the workspaces."""
         workspaces = Workspace.objects.all()
         print_workspaces(self.stdout, workspaces)

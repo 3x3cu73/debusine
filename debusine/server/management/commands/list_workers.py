@@ -9,6 +9,8 @@
 
 """debusine-admin command to list workers."""
 
+from typing import Any
+
 from debusine.db.models import Worker
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_workers
@@ -19,7 +21,7 @@ class Command(DebusineBaseCommand):
 
     help = "List all the workers"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """List the workers."""
         workers = Worker.objects.all()
         print_workers(self.stdout, workers)

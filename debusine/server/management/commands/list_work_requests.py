@@ -9,6 +9,8 @@
 
 """debusine-admin command to list work requests."""
 
+from typing import Any
+
 from debusine.db.models import WorkRequest
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import print_work_requests
@@ -19,7 +21,7 @@ class Command(DebusineBaseCommand):
 
     help = "List work requests. Sorted by 'created_at'"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """List the work requests."""
         work_requests = WorkRequest.objects.all().order_by('created_at')
         print_work_requests(self.stdout, work_requests)

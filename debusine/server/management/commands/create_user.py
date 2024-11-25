@@ -11,10 +11,11 @@
 
 import secrets
 import string
+from typing import Any, NoReturn
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.db import IntegrityError, transaction
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -25,18 +26,18 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new user. Output generated password on the stdout"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_user command."""
         parser.add_argument("username", help="Username")
         parser.add_argument("email", help="Email for the user")
 
     @staticmethod
-    def _generate_password():
+    def _generate_password() -> str:
         characters = string.ascii_letters + string.digits + string.punctuation
         length = 16
         return "".join(secrets.choice(characters) for i in range(length))
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the user."""
         password = self._generate_password()
         with transaction.atomic():
