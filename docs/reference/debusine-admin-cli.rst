@@ -107,17 +107,19 @@ List workers with information:
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin list_workers
-  Name                                     Registered                        Connected                         Token hash                                                        Enabled
-  ---------------------------------------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
-  debusine                                 2023-10-02T14:13:12.342630+00:00  2024-01-10T10:41:46.716838+00:00  34c9c6d7ae395323c2ec6050cf4513bbf1fa9947701a0d7ba402ceba2e702c2f  False
-  ansible                                  2023-12-20T15:03:36.008399+00:00  -                                 0d5cbfe1539b189e2108ffefe7458b7651a6a688ca408d9568886c883693a7fc  True
-
-  Number of workers: 2
+             ╷          ╷                                  ╷                                  ╷                                                                  ╷
+   Name      │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
+  ═══════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
+   saturn    │ external │ 2024-11-15T13:23:30.200968+00:00 │ 2024-11-15T14:02:30.105791+00:00 │ f299978eb7687291a6149df2b47e91e21891e5a04f2d41363617b2582a81e4ce │ True
+   mars      │ external │ 2024-11-16T14:24:31.390558+00:00 │ -                                │ 7cff1b6b968bc2db06aec9cf4557ecc9e6c63356e2ade73c2c47c1d7015214a0 │ True
+   mercury   │ external │ 2024-11-17T15:25:32.473994+00:00 │ -                                │ 6eff3aee879ad9c953f8f12bf0fe8544126ec80eab0867aa205413db6fcbeed2 │ False
 
 If a worker is not connected at this time: the ``Connected`` column has ``-``.
 If it's connected: it has the time that connected.
 
 Workers can be enabled or disabled using the command ``manage_worker``.
+
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 Managing users
 --------------
@@ -179,11 +181,13 @@ List the users with their `email` and `date_joined`.
 
   $ sudo -u debusine-server debusine-admin list_users
 
-  username                  email              date_joined
-  ------------------------  ------------------ ---------------------------------
-  john.doe                  johnd@example.org   2024-01-10T14:10:52.667568+00:00
+              ╷                   ╷
+   User       │ Email             │ Joined
+  ════════════╪═══════════════════╪══════════════════════════════════
+   john.doe   │ john@example.org  │ 2024-11-12T17:06:55.058340+00:00
+              ╵                   ╵
 
-  Number of users: 1
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 
 Manage workspaces
@@ -225,12 +229,14 @@ List the workspaces with information:
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin list_workspaces
-  Name             Public    Default Expiration Delay (days)    Default File Store      # Other File Stores
-  ---------------  --------  ---------------------------------  --------------------  ---------------------
-  debusine/System  True      Never                              Default (Local)                           0
-  debian/Debian    False     Never                              Default (Local)                           0
+                   ╷        ╷                                 ╷                    ╷
+   Name            │ Public │ Default Expiration Delay (days) │ Default File Store │ # Other File Stores
+  ═════════════════╪════════╪═════════════════════════════════╪════════════════════╪═════════════════════
+   debusine/System │ True   │ Never                           │ Default (Local)    │ 0
+   debusine/Debian │ False  │ Never                           │ Default (Local)    │ 0
+                   ╵        ╵                                 ╵                    ╵
 
-  Number of workspaces: 2
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 Manage work requests
 --------------------
@@ -244,12 +250,15 @@ using the web interface of debusine.
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin list_work_requests
-  id  worker                                   created_at                        started_at                        completed_at                      status     result
-  ----  ---------------------------------------  --------------------------------  --------------------------------  --------------------------------  ---------  --------
-  1  debusine                                 2023-10-02T14:17:54.213857+00:00  2023-10-02T14:17:54.291425+00:00  2023-10-02T14:18:58.489656+00:00  completed  success
-  2  ansible-worker-2                         2023-10-06T10:04:06.731566+00:00  2023-10-06T10:04:06.806152+00:00  2023-10-06T10:05:07.050323+00:00  completed  success
+      ╷                 ╷                                  ╷                                  ╷                                  ╷           ╷
+   ID │ Worker          │ Created                          │ Started                          │ Completed                        │ Status    │ Result
+  ════╪═════════════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════╪═══════════╪═════════
+   49 │ computer-lan-17 │ 2024-11-15T13:37:56.251136+00:00 │ 2024-11-15T13:37:56.289533+00:00 │ 2024-11-15T13:37:56.351906+00:00 │ completed │ success
+   50 │ computer-lan-18 │ 2024-11-15T13:37:56.415081+00:00 │ 2024-11-15T13:37:56.446717+00:00 │ 2024-11-15T13:37:56.479520+00:00 │ completed │ success
+   51 │ computer-lan-19 │ 2024-11-15T13:37:56.499152+00:00 │ 2024-11-15T13:37:56.526519+00:00 │ 2024-11-15T13:37:56.582989+00:00 │ completed │ success
+   52 │ -               │ 2024-11-15T13:37:56.959527+00:00 │ -                                │ -                                │ completed │ success
 
-  Number of work requests: 2
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 .. _debusine-admin-notification-channels:
 
@@ -305,11 +314,13 @@ List the notification channels with their information.
 
   $ sudo -u debusine-server debusine-admin list_notification_channels
 
-  name        method    data
-  ----------  --------  -----------------------------------------------------------
-  Debian-LTS  email     {'to': ['lts222@example.com'], 'from': 'admin@example.com'}
+               ╷        ╷
+   Name        │ Method │ Data
+  ═════════════╪════════╪═════════════════════════════════════════════════════════════
+   Debian-LTS  │ email  │ {'to': ['lts222@example.com'], 'from': 'admin@example.com'}
+               ╵        ╵
 
-  Number of notification channels: 1
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 ``delete_notification_channel``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -351,6 +362,8 @@ or ``--token``, for example:
 
   $ sudo -u debusine-server debusine-admin list_tokens --owner OWNER
   $ sudo -u debusine-server debusine-admin list_tokens --token TOKEN
+
+You can get a machine-readable version of this output with the ``--yaml`` option.
 
 ``delete_tokens``
 ~~~~~~~~~~~~~~~~~

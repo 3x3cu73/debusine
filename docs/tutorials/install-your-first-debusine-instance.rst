@@ -31,7 +31,7 @@ If you have never used Incus, you have to install it and configure it:
    Be sure to add user(s) to either the 'incus-admin' group for full
    administrative access or the 'incus' group for restricted access,
    then have them logout and back in to properly setup their access.
-   
+
    $ sudo incus admin init --auto
 
 .. warning::
@@ -245,12 +245,12 @@ Finally, you approve the worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin list_workers
-   Name               Type      Registered                        Connected                         Token hash                                                        Enabled
-   -----------------  --------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
-   celery             celery    2024-10-21T16:35:51.794049+00:00  2024-10-21T16:35:57.421756+00:00  -                                                                 True
-   debusine-internal  external  2024-10-21T16:38:35.055060+00:00  -                                 f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad  False
-
-   Number of workers: 2
+                      ╷          ╷                                  ╷                                  ╷                                                                  ╷
+    Name              │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
+   ═══════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
+    celery            │ celery   │ 2024-10-21T16:35:51.794049+00:00 │ 2024-10-21T16:35:57.421756+00:00 │ -                                                                │ True
+    debusine-internal │ external │ 2024-10-21T16:38:35.055060+00:00 │ -                                │ f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad │ False
+                      ╵          ╵                                  ╵                                  ╵                                                                  ╵
    root@debusine:~# sudo -u debusine-server \
         debusine-admin manage_worker enable debusine-internal
 
@@ -295,13 +295,13 @@ Approve the signing worker on the server side:
 .. code-block:: console
 
    root@debusine:~# sudo -u debusine-server debusine-admin list_workers
-   Name                 Type      Registered                        Connected                         Token hash                                                        Enabled
-   -------------------  --------  --------------------------------  --------------------------------  ----------------------------------------------------------------  ---------
-   celery               celery    2024-10-21T16:35:51.794049+00:00  2024-10-21T16:35:57.421756+00:00  -                                                                 True
-   debusine-internal    external  2024-10-21T16:38:35.055060+00:00  2024-10-21T16:39:31.317862+00:00  f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad  True
-   debusine-internal-2  signing   2024-10-21T16:39:57.351233+00:00  -                                 568cd68b5834da9bf223c7760226ff739caf2a461dbff2b524c35da26db2f280  False
-
-   Number of workers: 3
+                        ╷          ╷                                  ╷                                  ╷                                                                  ╷
+    Name                │ Type     │ Registered                       │ Connected                        │ Token hash (do not copy)                                         │ Enabled
+   ═════════════════════╪══════════╪══════════════════════════════════╪══════════════════════════════════╪══════════════════════════════════════════════════════════════════╪═════════
+    celery              │ celery   │ 2024-10-21T16:35:51.794049+00:00 │ 2024-10-21T16:35:57.421756+00:00 │ -                                                                │ True
+    debusine-internal   │ external │ 2024-10-21T16:38:35.055060+00:00 │ 2024-10-21T16:39:31.317862+00:00 │ f91c098316e728ff90d47ac504179460a0d50501b955b5f9f8a3b72ddfd67dad │ True
+    debusine-internal-2 │ signing  │ 2024-10-21T16:39:57.351233+00:00 │ -                                │ 568cd68b5834da9bf223c7760226ff739caf2a461dbff2b524c35da26db2f280 │ False
+                        ╵          ╵                                  ╵                                  ╵                                                                  ╵
    root@debusine:~# sudo -u debusine-server \
         debusine-admin manage_worker --worker-type signing enable debusine-internal-2
 

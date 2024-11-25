@@ -15,7 +15,7 @@ from django.core.management import CommandError, CommandParser
 
 from debusine.db.models import Token
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import print_tokens
+from debusine.server.management.utils import Tokens
 
 
 class Command(DebusineBaseCommand):
@@ -55,8 +55,7 @@ class Command(DebusineBaseCommand):
             else:
                 raise CommandError(error_message, returncode=3)
 
-        print_tokens(self.stdout, tokens)
-        self.stdout.write()
+        Tokens(yaml=False).print(tokens, self.stdout)
 
         deletion_confirmed = False
         deletion_forced = options['yes']

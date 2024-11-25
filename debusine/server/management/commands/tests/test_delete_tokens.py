@@ -12,26 +12,25 @@
 import io
 
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import Token
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.server.management.commands.tests.utils import TabularOutputTests
+from debusine.test.django import TestCase
 
 
-class DeleteTokensCommandTests(TestHelpersMixin, TestCase):
+class DeleteTokensCommandTests(TabularOutputTests, TestCase):
     """Tests for the delete_tokens command."""
 
     def test_delete_tokens(self) -> None:
         """delete_tokens deletes the token and prints the deleted key."""
         token = Token.objects.create()
 
-        stdout, stderr, _ = call_command(
-            'delete_tokens', '--yes', '--token', token.key
-        )
-
-        self.assertEqual(Token.objects.filter(hash=token.hash).count(), 0)
-        self.assertIn(token.hash, stdout)
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command(
+                'delete_tokens', '--yes', '--token', token.key
+            )
+        self.assertEqual(output.col(0), [token.hash])
 
     def test_delete_tokens_no_tokens(self) -> None:
         """delete_tokens does not exist: raise CommandError."""

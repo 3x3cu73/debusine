@@ -103,7 +103,7 @@ repos:
           - requests-oauthlib
           - requests-toolbelt
           - responses
-          - tabulate
+          - rich
           - tenacity
           # Dependencies specific to mypy.
           - django-stubs[compatible-mypy]
@@ -116,7 +116,6 @@ repos:
           - types-python-dateutil
           - types-PyYAML
           - types-requests
-          - types-tabulate
   - repo: https://github.com/shellcheck-py/shellcheck-py
     rev: v0.10.0.1
     hooks:

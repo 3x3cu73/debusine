@@ -13,7 +13,7 @@ from typing import Any, NoReturn
 
 from debusine.db.models import NotificationChannel
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import print_notification_channels
+from debusine.server.management.utils import NotificationChannels
 
 
 class Command(DebusineBaseCommand):
@@ -21,8 +21,16 @@ class Command(DebusineBaseCommand):
 
     help = "List notification channels"
 
+    def add_arguments(self, parser):
+        """Add CLI arguments for the list_tokens command."""
+        parser.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """List notification channels."""
         notification_channels = NotificationChannel.objects.all()
-        print_notification_channels(self.stdout, notification_channels)
+        NotificationChannels(options["yaml"]).print(
+            notification_channels, self.stdout
+        )
         raise SystemExit(0)
