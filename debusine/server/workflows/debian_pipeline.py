@@ -186,6 +186,7 @@ class DebianPipelineWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
                 environment_variant=environment_variant,
                 signing_template_names=signing_template_names,
             ).dict(exclude_unset=True),

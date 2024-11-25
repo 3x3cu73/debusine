@@ -105,6 +105,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             ).dict(exclude_unset=True),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",

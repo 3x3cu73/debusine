@@ -113,9 +113,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         `architecture` may be "all".
         """
-        # TODO (#358): un-hardcode "amd64" default,
-        # possibly support XS-Build-Indep-Architecture
-        return "amd64" if architecture == "all" else architecture
+        # TODO (#358): possibly support XS-Build-Indep-Architecture
+        return (
+            self.data.arch_all_host_architecture
+            if architecture == "all"
+            else architecture
+        )
 
     def _get_environment_lookup(self) -> str:
         """

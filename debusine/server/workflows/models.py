@@ -114,6 +114,7 @@ class SbuildWorkflowData(BaseWorkflowData):
         min_items=1,
         unique_items=True,
     )
+    arch_all_host_architecture: str = "amd64"
     environment_variant: str | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
@@ -221,6 +222,7 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     codename: str
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(default_factory=list)
+    arch_all_host_architecture: str = "amd64"
 
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
