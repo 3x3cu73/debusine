@@ -10,8 +10,9 @@
 """debusine-admin command to manage workspaces."""
 
 from datetime import timedelta
+from typing import Any, NoReturn
 
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 
 from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -22,7 +23,7 @@ class Command(DebusineBaseCommand):
 
     help = "Manage workspaces"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the manage_workspace command."""
         parser.add_argument(
             "scope_workspace",
@@ -51,7 +52,9 @@ class Command(DebusineBaseCommand):
             help="Name of the default file store to use for this workspace",
         )
 
-    def handle(self, scope_workspace, *args, **options):
+    def handle(
+        self, scope_workspace: str, *args: Any, **options: Any
+    ) -> NoReturn:
         """Manage the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:

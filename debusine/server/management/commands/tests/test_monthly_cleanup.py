@@ -12,6 +12,7 @@
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TypedDict
 from unittest import mock
 
 from django.test import TestCase
@@ -24,12 +25,20 @@ from debusine.server.management.commands.monthly_cleanup import Command
 from debusine.test import TestHelpersMixin
 
 
+class _FilesAndDirectories(TypedDict):
+    """Dictionary containing files and directories for testing."""
+
+    root: Path
+    files: set[Path]
+    directories: set[Path]
+
+
 class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
     """Tests for monthly_cleanup command."""
 
     playground_memory_file_store = False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set common objects and settings."""
         # Using override_settings does not work (perhaps because it's a
         # lambda calculated setting)
@@ -51,7 +60,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         self.original_upload_directory = settings.DEBUSINE_STORE_DIRECTORY
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.debusine_upload_directory
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Restore settings."""
         settings.DEBUSINE_STORE_DIRECTORY = (
             self.original_debusine_store_directory
@@ -394,7 +403,7 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(exitcode, 1)
 
-    def _create_files_and_directories(self):
+    def _create_files_and_directories(self) -> _FilesAndDirectories:
         root = self.create_temporary_directory()
 
         files = {
@@ -473,6 +482,6 @@ class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
         )
 
     @staticmethod
-    def _set_modified_time_two_days_ago(path: Path):
+    def _set_modified_time_two_days_ago(path: Path) -> None:
         two_days_ago = (datetime.now() - timedelta(days=2)).timestamp()
         os.utime(path, (two_days_ago, two_days_ago))

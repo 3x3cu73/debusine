@@ -12,7 +12,9 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any, NoReturn
 
+from django.core.management import CommandParser
 from django.utils import timezone
 
 from debusine.db.models import FileInStore, FileStore, FileUpload
@@ -25,7 +27,7 @@ class Command(DebusineBaseCommand):
 
     help = "Report and fix inconsistencies in Debusine's DB and storage"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the monthly_cleanup command."""
         parser.add_argument(
             "--dry-run",
@@ -33,7 +35,7 @@ class Command(DebusineBaseCommand):
             action="store_true",
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Run the checks and fixes."""
         dry_run = options["dry_run"]
         self._fix_files_store_directory(dry_run=dry_run)
@@ -54,7 +56,7 @@ class Command(DebusineBaseCommand):
             )
         )
 
-    def _fix_files_store_directory(self, *, dry_run: bool):
+    def _fix_files_store_directory(self, *, dry_run: bool) -> None:
         """Fix files in the store directory that are not used by the DB."""
         self.print_verbose("Checking orphan files from stores")
         store_directory_files = self._list_directory(
@@ -81,7 +83,7 @@ class Command(DebusineBaseCommand):
 
     def _delete_empty_directories_in_the_store_directory(
         self, *, dry_run: bool
-    ):
+    ) -> None:
         """
         Delete empty directories in the store directory.
 
@@ -109,7 +111,7 @@ class Command(DebusineBaseCommand):
             filters=[self._path_older_than_one_day],
         )
 
-        def path_length(directory):
+        def path_length(directory: Path) -> int:
             return len(str(directory))
 
         store_directories_sorted = sorted(
@@ -128,7 +130,7 @@ class Command(DebusineBaseCommand):
                     continue
             self.print_verbose(f"Deleted empty directory {directory}")
 
-    def _delete_unfinished_uploads(self, *, dry_run: bool):
+    def _delete_unfinished_uploads(self, *, dry_run: bool) -> None:
         """Delete from DB and disk uploads that started more than 1 day ago."""
         self.print_verbose("Checking unfinished file uploads")
 
@@ -145,7 +147,9 @@ class Command(DebusineBaseCommand):
 
             self.print_verbose(f"Deleted unfinished upload {file_upload}")
 
-    def _delete_orphan_files_from_upload_directory(self, *, dry_run: bool):
+    def _delete_orphan_files_from_upload_directory(
+        self, *, dry_run: bool
+    ) -> None:
         """Delete files from the upload directory that are not referenced."""
         self.print_verbose("Checking orphan files in upload directory")
 
@@ -202,7 +206,7 @@ class Command(DebusineBaseCommand):
 
         return files_in_db
 
-    def _report_missing_files_referenced_by_db_file_upload(self):
+    def _report_missing_files_referenced_by_db_file_upload(self) -> bool:
         """Report DB referencing upload files that do not exist in disk."""
         self.print_verbose("Checking missing files from upload")
 
@@ -239,7 +243,7 @@ class Command(DebusineBaseCommand):
                 'are incompatible'
             )
 
-        final_filters = []
+        final_filters: list[Callable[[Path], bool]] = []
 
         if files_only:
             final_filters.append(lambda x: x.is_file())

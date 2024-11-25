@@ -9,7 +9,9 @@
 
 """debusine-admin command to delete workspaces."""
 
-from django.core.management import CommandError
+from typing import Any
+
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 from django.db.models import Q
 
@@ -37,7 +39,7 @@ class Command(DebusineBaseCommand):
         "before deletion"
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument(
             "scope_workspace",
@@ -54,8 +56,8 @@ class Command(DebusineBaseCommand):
         )
 
     def handle(
-        self, *, scope_workspace: str, yes: bool, force: bool, **options
-    ):
+        self, *, scope_workspace: str, yes: bool, force: bool, **options: Any
+    ) -> None:
         """Delete the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:

@@ -15,10 +15,10 @@ them idempotent.
 """
 
 from collections.abc import Callable
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.core.management.base import OutputWrapper
 from django.db import transaction
 
@@ -43,7 +43,7 @@ class Command(DebusineBaseCommand):
 
     help = "Manage groups"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
@@ -132,7 +132,7 @@ class Command(DebusineBaseCommand):
             )
         return users
 
-    def handle(self, *args, **options) -> NoReturn:
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
         func = cast(
             Callable[..., NoReturn],
@@ -145,7 +145,7 @@ class Command(DebusineBaseCommand):
 
         func(*args, **options)
 
-    def handle_create(self, *, scope_group: str, **options) -> NoReturn:
+    def handle_create(self, *, scope_group: str, **options: Any) -> NoReturn:
         """
         Create a group, specified as scope/name.
 
@@ -166,7 +166,7 @@ class Command(DebusineBaseCommand):
         raise SystemExit(0)
 
     def handle_rename(
-        self, *, scope_group: str, name: str, **options
+        self, *, scope_group: str, name: str, **options: Any
     ) -> NoReturn:
         """Rename a group."""
         scope, group = self.get_scope_and_group(scope_group)
@@ -186,7 +186,7 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
-    def handle_delete(self, *, scope_group: str, **options) -> NoReturn:
+    def handle_delete(self, *, scope_group: str, **options: Any) -> NoReturn:
         """Delete a group."""
         scope, group_name = self.get_scope_and_group_name(scope_group)
 
@@ -199,7 +199,7 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
-    def handle_members(self, *, scope_group: str, **options) -> NoReturn:
+    def handle_members(self, *, scope_group: str, **options: Any) -> NoReturn:
         """Manage group membership."""
         scope, group = self.get_scope_and_group(scope_group)
 

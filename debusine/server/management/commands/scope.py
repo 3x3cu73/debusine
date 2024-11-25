@@ -15,10 +15,10 @@ them idempotent.
 """
 
 from collections.abc import Callable
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import Group, Scope
@@ -31,7 +31,7 @@ class Command(DebusineBaseCommand):
 
     help = "Manage scopes"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
@@ -58,7 +58,7 @@ class Command(DebusineBaseCommand):
         except Scope.DoesNotExist:
             raise CommandError(f"Scope {name!r} not found", returncode=3)
 
-    def handle(self, *args, **options) -> NoReturn:
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
         func = cast(
             Callable[..., NoReturn],
@@ -72,7 +72,7 @@ class Command(DebusineBaseCommand):
         func(*args, **options)
 
     def handle_create(
-        self, *, name: str, with_owners_group: str | None = None, **options
+        self, *, name: str, with_owners_group: str | None = None, **options: Any
     ) -> NoReturn:
         """
         Create a scope, initialized with an Owners group.
@@ -100,7 +100,9 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
-    def handle_rename(self, *, scope: str, name: str, **options) -> NoReturn:
+    def handle_rename(
+        self, *, scope: str, name: str, **options: Any
+    ) -> NoReturn:
         """Rename a scope."""
         s = self.get_scope(scope)
 

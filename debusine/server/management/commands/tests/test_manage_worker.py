@@ -9,6 +9,7 @@
 
 """Tests for the management command manage_worker."""
 import datetime
+from typing import ClassVar
 
 from django.core.management import CommandError
 from django.utils import timezone
@@ -22,26 +23,31 @@ from debusine.test.django import TestCase
 class ManageWorkerCommandTests(TestCase):
     """Tests for manage_worker command."""
 
-    def setUp(self):
+    token: ClassVar[Token]
+    worker: ClassVar[Worker]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up a default token and worker."""
-        token = Token.objects.create()
-        self.worker = Worker.objects.create(
-            name='worker-a', token=token, registered_at=timezone.now()
+        super().setUpTestData()
+        cls.token = Token.objects.create()
+        cls.worker = Worker.objects.create(
+            name='worker-a', token=cls.token, registered_at=timezone.now()
         )
 
     def test_enable_worker(self) -> None:
         """'manage_worker enable <worker> enables the worker."""
-        self.assertFalse(self.worker.token.enabled)
+        self.assertFalse(self.token.enabled)
 
         call_command('manage_worker', 'enable', self.worker.name)
 
-        self.worker.token.refresh_from_db()
-        self.assertTrue(self.worker.token.enabled)
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.enabled)
 
     def test_disable_worker(self) -> None:
         """manage_worker disable <worker> disables the worker."""
-        self.worker.token.enable()
-        self.worker.token.refresh_from_db()
+        self.token.enable()
+        self.token.refresh_from_db()
 
         work_request_running = self.playground.create_work_request(
             worker=self.worker,
@@ -59,13 +65,13 @@ class ManageWorkerCommandTests(TestCase):
             started_at=timezone.now(),
         )
 
-        self.assertTrue(self.worker.token.enabled)
+        self.assertTrue(self.token.enabled)
 
         call_command('manage_worker', 'disable', self.worker.name)
 
         # Worker is disabled
-        self.worker.token.refresh_from_db()
-        self.assertFalse(self.worker.token.enabled)
+        self.token.refresh_from_db()
+        self.assertFalse(self.token.enabled)
 
         # work requests in running or pending status are not assigned
         # to the worker anymore
@@ -105,7 +111,7 @@ class ManageWorkerCommandTests(TestCase):
         """Signing workers can be enabled with an option."""
         self.worker.worker_type = WorkerType.SIGNING
         self.worker.save()
-        self.assertFalse(self.worker.token.enabled)
+        self.assertFalse(self.token.enabled)
 
         call_command(
             "manage_worker",
@@ -115,5 +121,5 @@ class ManageWorkerCommandTests(TestCase):
             self.worker.name,
         )
 
-        self.worker.token.refresh_from_db()
-        self.assertTrue(self.worker.token.enabled)
+        self.token.refresh_from_db()
+        self.assertTrue(self.token.enabled)

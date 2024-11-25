@@ -22,7 +22,7 @@ from debusine.test import TestHelpersMixin
 class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
     """Tests for the create_notification_channel command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.yaml_data = yaml.safe_dump(
             {"from": "debusine@debusine.com", "to": ["lts@debusine.com"]}

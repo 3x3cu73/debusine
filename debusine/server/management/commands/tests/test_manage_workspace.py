@@ -27,7 +27,7 @@ class ManageWorkspaceCommandTests(TestCase):
 
     @classmethod
     @context.disable_permission_checks()
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="scope")

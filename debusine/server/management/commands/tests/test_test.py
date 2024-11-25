@@ -24,7 +24,7 @@ from debusine.test import TestHelpersMixin
 class TestCommandTests(TestHelpersMixin, TestCase):
     """Tests for test command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Save settings."""
         self.original_settings = {
             'DEBUSINE_DATA_PATH': '',
@@ -36,7 +36,7 @@ class TestCommandTests(TestHelpersMixin, TestCase):
         for key in self.original_settings.keys():
             self.original_settings[key] = getattr(settings, key)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Restore settings."""
         for key in self.original_settings.keys():
             setattr(settings, key, self.original_settings[key])

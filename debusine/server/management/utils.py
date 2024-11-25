@@ -9,10 +9,23 @@
 
 """Utility methods used in management module."""
 
+import io
+from datetime import datetime
+
+from django.db.models import QuerySet
 from tabulate import tabulate
 
+from debusine.db.models import (
+    NotificationChannel,
+    Token,
+    User,
+    WorkRequest,
+    Worker,
+    Workspace,
+)
 
-def print_tokens(output_file, tokens):
+
+def print_tokens(output_file: io.TextIOBase, tokens: QuerySet[Token]) -> None:
     """Print tokens (table formatted) to output_file."""
     headers = [
         'Token hash (do not copy)',
@@ -35,11 +48,13 @@ def print_tokens(output_file, tokens):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f'Number of tokens: {len(table)}')
 
 
-def print_workers(output_file, workers):
+def print_workers(
+    output_file: io.TextIOBase, workers: QuerySet[Worker]
+) -> None:
     """Print workers (table formatted) to output_file."""
     headers = [
         'Name',
@@ -65,11 +80,13 @@ def print_workers(output_file, workers):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f'Number of workers: {len(table)}')
 
 
-def print_workspaces(output_file, workspaces):
+def print_workspaces(
+    output_file: io.TextIOBase, workspaces: QuerySet[Workspace]
+) -> None:
     """Print workspaces (table formatted) to output_file."""
     headers = [
         'Name',
@@ -96,11 +113,13 @@ def print_workspaces(output_file, workspaces):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f'Number of workspaces: {len(table)}')
 
 
-def print_work_requests(output_file, work_requests):
+def print_work_requests(
+    output_file: io.TextIOBase, work_requests: QuerySet[WorkRequest]
+) -> None:
     """Print work_requests formatted as a table to output_file."""
     headers = [
         "id",
@@ -129,11 +148,11 @@ def print_work_requests(output_file, work_requests):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f'Number of work requests: {len(table)}')
 
 
-def print_users(output_file, users):
+def print_users(output_file: io.TextIOBase, users: QuerySet[User]) -> None:
     """Print users formatted as a table to output_file."""
     headers = ["username", "email", "date_joined"]
 
@@ -145,11 +164,14 @@ def print_users(output_file, users):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f"Number of users: {len(table)}")
 
 
-def print_notification_channels(output_file, notification_channels):
+def print_notification_channels(
+    output_file: io.TextIOBase,
+    notification_channels: QuerySet[NotificationChannel],
+) -> None:
     """Print notification channels formatted as a table to output_file."""
     headers = ["name", "method", "data"]
 
@@ -165,11 +187,11 @@ def print_notification_channels(output_file, notification_channels):
         )
 
     output_file.write(tabulate(table, headers))
-    output_file.write()
+    output_file.write("")
     output_file.write(f"Number of notification channels: {len(table)}")
 
 
-def datetime_to_isoformat(date_time) -> str:
+def datetime_to_isoformat(date_time: datetime | None) -> str:
     """Return date_time.isoformat() or - if it was None."""
     if date_time is None:
         return "-"
@@ -177,7 +199,7 @@ def datetime_to_isoformat(date_time) -> str:
     return date_time.isoformat()
 
 
-def value_or_dash(value):
+def value_or_dash(value: str | None) -> str:
     """Return the value if it is not None or -."""
     if value is None:
         return "-"

@@ -20,7 +20,7 @@ from debusine.django.management.tests import call_command
 class ManageUserCommandTests(TestCase):
     """Tests for manage_user management command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create a default User."""
         self.user = get_user_model().objects.create_user(
             username="bob", password="123456"

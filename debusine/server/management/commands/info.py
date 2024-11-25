@@ -12,6 +12,7 @@
 import shutil
 import socket
 import textwrap
+from typing import Any, NoReturn
 
 from django.conf import settings
 
@@ -23,12 +24,12 @@ class Command(DebusineBaseCommand):
 
     help = "Show server configuration to help deploy"
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Show server configuration."""
         cols, lines = shutil.get_terminal_size()
         wrapper = textwrap.TextWrapper(width=cols)
 
-        def wprint(text: str):
+        def wprint(text: str) -> None:
             self.stdout.write("\n".join(wrapper.wrap(text)))
 
         self.stdout.write()

@@ -9,7 +9,9 @@
 
 """debusine-admin command to delete tokens. Allows filtering."""
 
-from django.core.management.base import CommandError
+from typing import Any
+
+from django.core.management import CommandError, CommandParser
 
 from debusine.db.models import Token
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -24,7 +26,7 @@ class Command(DebusineBaseCommand):
         "before deletion"
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the remove_tokens command."""
         parser.add_argument(
             '--yes', action='store_true', help='Skips confirmation of deletion'
@@ -39,7 +41,7 @@ class Command(DebusineBaseCommand):
             '--username', help='Deletes tokens owned by USERNAME'
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """Delete (if selected and confirmed) tokens."""
         tokens = Token.objects.get_tokens(
             username=options['username'], key=options['token']

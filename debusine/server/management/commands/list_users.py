@@ -9,6 +9,8 @@
 
 """debusine-admin command to list work requests."""
 
+from typing import Any, NoReturn
+
 from django.contrib.auth import get_user_model
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -20,7 +22,7 @@ class Command(DebusineBaseCommand):
 
     help = "List users sorted by date joined."
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """List users."""
         users = get_user_model().objects.filter(is_system=False)
         print_users(self.stdout, users)

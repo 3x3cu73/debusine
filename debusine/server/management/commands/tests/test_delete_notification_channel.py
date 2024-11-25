@@ -19,7 +19,7 @@ from debusine.django.management.tests import call_command
 class DeleteNotificationChannelTests(TestCase):
     """Tests for the delete_notification_channel command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.email_data = {
             "from": "debusine@debusine.com",

@@ -12,6 +12,7 @@
 import io
 import os
 import re
+from typing import NoReturn
 from unittest.mock import patch
 
 from django.core.management import CommandError
@@ -28,7 +29,7 @@ from debusine.test import TestHelpersMixin
 class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
     """Test for edit_worker_metadata command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create a default Token and Worker."""
         self.token = Token.objects.create()
         self.worker = Worker.objects.create_with_fqdn(
@@ -137,7 +138,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_valid_file_contents(file_path):
+        def _set_valid_file_contents(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('distributions:\n - buster\n - bullseye')
 
@@ -191,7 +192,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_invalid_file_contents(file_path):
+        def _set_invalid_file_contents(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('"')
 
@@ -240,11 +241,11 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_empty_yaml(file_path):
+        def _set_empty_yaml(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('')
 
-        def _assert_not_called():
+        def _assert_not_called() -> NoReturn:
             self.fail("should not have been called")  # pragma: no cover
 
         with (
@@ -272,7 +273,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _verify_and_edit(file_path):
+        def _verify_and_edit(file_path: str) -> None:
             """
             Write test YAML into file_path.
 
