@@ -44,7 +44,7 @@ class IntegrationTaskAutopkgtestTests(
 
     TASK_NAME = "autopkgtest"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
         # integration-tests-autopkgtest.py is launched the debusine-server

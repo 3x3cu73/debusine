@@ -36,7 +36,7 @@ class RunResult:
 
     def __init__(
         self, stdout: str, stderr: str, returncode: int, cmd: list[str]
-    ):
+    ) -> None:
         """Initialize RunResult."""
         self.stdout = stdout
         self.stderr = stderr
@@ -86,27 +86,25 @@ class RunResult:
         return self._parsed_stdout_contents[key]
 
 
-def run_as(user: str, cmd: list[str], *, stdin=None) -> RunResult:
+def run_as(user: str, cmd: list[str], *, stdin: str | None = None) -> RunResult:
     """Run cmd as user using sudo."""
     cmd = ['sudo', '-u', user] + cmd
 
     return run(cmd, stdin=stdin)
 
 
-def run(cmd: list[str], *, stdin=None, timeout=None) -> RunResult:
+def run(
+    cmd: list[str], *, stdin: str | None = None, timeout: float | None = None
+) -> RunResult:
     """Run cmd with stdin, return subprocess.CompletedProcess."""
-    kwargs = {}
-    if stdin is not None:
-        kwargs['input'] = stdin
-
     logger.debug('Exec: %s (stdin: %s)', cmd, stdin)
 
     completed_process = subprocess.run(
         cmd,
-        universal_newlines=True,
+        text=True,
         capture_output=True,
+        input=stdin,
         timeout=timeout,
-        **kwargs,
     )
 
     return RunResult(
@@ -117,7 +115,7 @@ def run(cmd: list[str], *, stdin=None, timeout=None) -> RunResult:
     )
 
 
-def launch_tests(description: str):
+def launch_tests(description: str) -> None:
     """Parse CLI options and call unittest.main()."""
     parser = argparse.ArgumentParser(description=description)
 

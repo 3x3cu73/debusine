@@ -85,7 +85,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             data_yaml = temp_path / "artifact-data.yaml"
             data_yaml.write_text(yaml.safe_dump(data))
 
-            return Client.execute_command(
+            artifact_id = Client.execute_command(
                 "create-artifact",
                 artifact_type,
                 "--workspace",
@@ -97,6 +97,8 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
                 "--upload",
                 *files,
             )["artifact_id"]
+            assert isinstance(artifact_id, int)
+            return artifact_id
 
     @classmethod
     def _create_apt_artifact(
@@ -174,12 +176,14 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             changes_file = temp_path / f"{package_names[0]}.changes"
             cls.write_changes_file(changes_file, files)
 
-            return Client.execute_command(
+            artifact_id = Client.execute_command(
                 "import-debian-artifact",
                 "--workspace",
                 "System",
                 changes_file,
             )["artifact_id"]
+            assert isinstance(artifact_id, int)
+            return artifact_id
 
     @classmethod
     def create_artifact_build_logs(cls, filename: str, contents: str) -> int:
@@ -227,7 +231,7 @@ class IntegrationTestHelpersMixin(TestHelpersMixin):
             )
 
     @staticmethod
-    def print_work_request_debug_logs(work_request_id: int):
+    def print_work_request_debug_logs(work_request_id: int) -> None:
         """Print work request's log's - used for debugging."""
         work_request = Client.execute_command(
             "show-work-request", work_request_id

@@ -81,7 +81,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         signing_key_artifact: ArtifactResponse,
         image_data: bytes,
         signed_file: FileResponse,
-    ):
+    ) -> None:
         """Verify a signed file against its UEFI signing key."""
         with cls._temporary_directory() as temp_path:
             (certificate := temp_path / "uefi.crt").write_bytes(

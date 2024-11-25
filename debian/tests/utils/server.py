@@ -25,14 +25,14 @@ class DebusineServer:
     """Interacts with the debusine-server: execute debusine-admin commands."""
 
     @staticmethod
-    def wait_for_server_ready():
+    def wait_for_server_ready() -> bool:
         """
         Wait up to 30 seconds for the server to be ready.
 
         Return True/False depending on if the server is ready or not.
         """
 
-        def is_ready():
+        def is_ready() -> bool:
             """Return True if {self._api_url}/ is available."""
             response = requests.get(f"{Configuration.get_base_url()}/")
             return response.status_code < 400
@@ -46,7 +46,10 @@ class DebusineServer:
 
     @staticmethod
     def execute_command(
-        command, *args, user=Configuration.DEBUSINE_SERVER_USER, stdin=None
+        command: str,
+        *args: str,
+        user: str = Configuration.DEBUSINE_SERVER_USER,
+        stdin: str | None = None,
     ) -> RunResult:
         """Execute a debusine server management command."""
         cmd = ["debusine-admin"] + [command] + [*args]
@@ -56,7 +59,11 @@ class DebusineServer:
 
     @classmethod
     def verify_worker(
-        cls, token: str, connected: bool, enabled: bool, list_workers=None
+        cls,
+        token: str,
+        connected: bool,
+        enabled: bool,
+        list_workers: str | None = None,
     ) -> bool:
         """
         Return True if list_workers has token with the specified state.
@@ -98,7 +105,7 @@ class DebusineServer:
         return re.search(regexp, list_workers) is not None
 
     @classmethod
-    def wait_for_worker_connected(cls, token):
+    def wait_for_worker_connected(cls, token: str) -> bool:
         """Wait up to 30 seconds for the worker to be connected."""
 
         def token_is_connected() -> bool:
