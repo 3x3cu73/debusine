@@ -15,7 +15,7 @@ from pathlib import Path
 from shutil import rmtree
 from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
-from typing import cast
+from typing import Any, cast
 from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
 import yaml
@@ -49,23 +49,29 @@ class RunIncusCmdTest(TestCase):
     """Unit tests for run_incus_cmd."""
 
     @patch("debusine.tasks.executors.incus.check_output")
-    def test_run_incus_cmd(self, check_output) -> None:
+    def test_run_incus_cmd(self, check_output: MagicMock) -> None:
         """Test that run_incus_cmd is a thin wrapper around check_output."""
         check_output.return_value = "output"
         output = run_incus_cmd("testing", "123")
         self.assertEqual(output, "output")
         check_output.assert_called_with(
-            ["incus", "testing", "123"], encoding="utf-8"
+            ["incus", "testing", "123"],
+            text=True,
+            encoding="utf-8",
+            stderr=None,
         )
 
     @patch("debusine.tasks.executors.incus.check_output")
-    def test_run_incus_cmd_suppress_stderr(self, check_output) -> None:
+    def test_run_incus_cmd_suppress_stderr(
+        self, check_output: MagicMock
+    ) -> None:
         """Test that run_incus_cmd can suppress stderr."""
         check_output.return_value = "output"
         output = run_incus_cmd("testing", "123", suppress_stderr=True)
         self.assertEqual(output, "output")
         check_output.assert_called_with(
             ["incus", "testing", "123"],
+            text=True,
             encoding="utf-8",
             stderr=DEVNULL,
         )
@@ -155,7 +161,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         return path
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_image_in_cache_uncached(self, run_incus_cmd) -> None:
+    def test_image_in_cache_uncached(self, run_incus_cmd: MagicMock) -> None:
         """Test that image_in_cache fails to find a cached image."""
         run_incus_cmd.side_effect = CalledProcessError(
             cmd=["incus"], returncode=1
@@ -166,7 +172,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_image_in_cache_cached(self, run_incus_cmd) -> None:
+    def test_image_in_cache_cached(self, run_incus_cmd: MagicMock) -> None:
         """Test that image_in_cache finds cached image."""
         run_incus_cmd.return_value = "Fingerprint: abc123\n"
         self.assertTrue(self.image_cache.image_in_cache(self.artifact))
@@ -175,7 +181,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_process_downloaded_image(self, run_incus_cmd) -> None:
+    def test_process_downloaded_image(self, run_incus_cmd: MagicMock) -> None:
         """
         Test that process_downloaded_image calls build_incus_image and uploads.
 
@@ -451,7 +457,7 @@ class IncusVMImageCacheTests(IncusImageCacheCommonTests):
         self.assertEqual(image, b"qcow!")
 
     @patch("debusine.tasks.executors.incus.check_call")
-    def test_prepare_raw_incus_image(self, check_call) -> None:
+    def test_prepare_raw_incus_image(self, check_call: MagicMock) -> None:
         """Test that prepare converts raw images."""
         self.artifact.data["image_format"] = "raw"
         self.artifact.data["filename"] = "image.tar.xz"
@@ -600,7 +606,7 @@ class IncusExecutorCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
             self.debusine_api, create_image=True, system_image=self.uses_images
         )
 
-        def fake_run_incus_cmd(*args: str, **kwargs) -> str:
+        def fake_run_incus_cmd(*args: str, **kwargs: Any) -> str:
             """Fake for run_incus_cmd."""
             if args == ("image", "info", "artifact/42"):
                 raise CalledProcessError(cmd=("incus",) + args, returncode=1)
@@ -638,7 +644,7 @@ class IncusExecutorCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.assertIsInstance(incus_instance, IncusInstance)
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_clean_up_image(self, run_incus_cmd) -> None:
+    def test_clean_up_image(self, run_incus_cmd: MagicMock) -> None:
         """Test that IncusImageCache.clean_up_image removes incus images."""
         assert issubclass(self.executor_cls, IncusExecutorMixin)
         self.executor_cls.clean_up_image(42)
@@ -813,11 +819,11 @@ class IncusInstanceTests(TestCase):
         self._spin_until_started_mock.assert_called_once_with()
 
     @patch("subprocess.run")
-    def test_spin_until_started(self, run) -> None:
+    def test_spin_until_started(self, run: MagicMock) -> None:
         """Test that spin_until_started() spins until it succeeds."""
         count = 0
 
-        def fake_run(args: list[str], **kwargs) -> CompletedProcess[str]:
+        def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
             """
             Fake for subprocess.run().
 
@@ -870,11 +876,13 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
-    def test_spin_until_started_unexpected_failure(self, run) -> None:
+    def test_spin_until_started_unexpected_failure(
+        self, run: MagicMock
+    ) -> None:
         """Test that spin_until_started() may raise InstanceNotRunning."""
         count = 0
 
-        def fake_run(args: list[str], **kwargs) -> CompletedProcess[str]:
+        def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
             """
             Fake for subprocess.run().
 
@@ -1010,7 +1018,7 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
-    def test_run(self, run) -> None:
+    def test_run(self, run: MagicMock) -> None:
         """Test that run() executes commands as root."""
         self.patch_spin_until_started()
         self.instance.start()
@@ -1029,7 +1037,7 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
-    def test_run_as_root(self, run) -> None:
+    def test_run_as_root(self, run: MagicMock) -> None:
         """Test that run() executes commands as non-root."""
         self.patch_spin_until_started()
         self.instance.start()

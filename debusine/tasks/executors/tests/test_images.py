@@ -34,7 +34,7 @@ from debusine.test import TestHelpersMixin
 class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
     """Common setup for unit tests of ImageCache class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the Debusine API for tests."""
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = ImageCache(
@@ -95,7 +95,7 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
 class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
     """Unit tests for ImageCache class that work with images."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the cache directory for tests."""
         super().setUp()
         self.cache_path = Path(mkdtemp(prefix="debusine-testsuite-images-"))
@@ -105,7 +105,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self.process_downloaded_image_mock = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def patch_download_image_artifact(self):
+    def patch_download_image_artifact(self) -> None:
         """Mock ImageCache._download_image_artifact()."""
         patcher = patch.object(self.image_cache, "_download_image_artifact")
         self._download_image_artifact_mock = patcher.start()
@@ -180,7 +180,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
             artifact_id: int,  # noqa: U100
             path_in_artifact: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             destination.write_bytes(b"downloaded!")
 
         self.debusine_api.download_artifact_file.side_effect = download_tarball
@@ -303,7 +303,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         artifact_id: int,
         timestamp: datetime | None = None,
         backends: set[str] | None = None,
-    ):
+    ) -> None:
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
             timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)

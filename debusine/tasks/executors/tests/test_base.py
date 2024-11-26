@@ -93,7 +93,7 @@ class ExecutorTests(TestCase):
 class InstanceTests(TestCase):
     """Unit tests for the Instance basic interface."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Configure a test instance."""
         self.instance = TestInstance()
 

@@ -21,13 +21,10 @@ from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ImageNotDownloadedError,
+    InstanceNotRunning,
     executor_class,
 )
-from debusine.tasks.executors.unshare import (
-    InstanceNotRunning,
-    UnshareExecutor,
-    UnshareInstance,
-)
+from debusine.tasks.executors.unshare import UnshareExecutor, UnshareInstance
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
 from debusine.test import TestHelpersMixin
 
@@ -37,7 +34,7 @@ class UnshareExecutorTests(
 ):
     """Unit tests for UnshareExecutor."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the Debusine API for tests."""
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(self.debusine_api)
@@ -129,7 +126,7 @@ class UnshareExecutorTests(
 class UnshareInstanceTests(TestHelpersMixin, TestCase):
     """Tests for UnshareInstance class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.image_file = self.create_temporary_file()
 
@@ -140,7 +137,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
             self.run_unshare_command_mocked,
         ) = self.patch_run_unshare_command()
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Remove any unpacked instances during tests."""
         if self.instance._extracted:
             rmtree(self.instance._extracted)
@@ -164,6 +161,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         self.instance.start()
 
+        assert self.instance._extracted is not None
         self.assertEqual(
             stat.S_IMODE(self.instance._extracted.stat().st_mode), 0o755
         )
@@ -197,6 +195,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.instance.start()
 
         extracted = self.instance._extracted
+        assert extracted is not None
         root = self.instance._root
 
         self.instance.stop()
@@ -329,7 +328,7 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(actual, self.run_unshare_command_mocked.return_value)
 
-    def patch_unshare_command_args(self, command: str, args: list[str]):
+    def patch_unshare_command_args(self, command: str, args: list[str]) -> None:
         """Patch UnshareExecutor._unshare_command and _unshare_default_args."""
         unshare_command = mock.patch(
             "debusine.tasks.executors.unshare."
@@ -391,11 +390,9 @@ class UnshareInstanceTests(TestHelpersMixin, TestCase):
         self.assertEqual(self.instance._root, self.instance._extracted / "root")
 
     def test_root_raise_runtime_error(self) -> None:
-        """_root property returns self._extracted / root."""
+        """start() must be called before using _root property."""
         msg_starts_with = (
             r"^UnshareInstance.start\(\) must be called before using _root$"
         )
         with self.assertRaisesRegex(InstanceNotRunning, msg_starts_with):
-            self.assertEqual(
-                self.instance._root, self.instance._extracted / "root"
-            )
+            self.instance._root
