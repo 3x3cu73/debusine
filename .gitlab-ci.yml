@@ -187,7 +187,8 @@ piuparts:
   extends: .test-piuparts
   before_script:
     - ci/pin-django-from-bookworm-backports.sh
-  allow_failure: true
+  variables:
+    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-django-from-bookworm-backports.sh
 
 aptly:
   extends: .publish-aptly
