@@ -252,7 +252,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
-        def populate():
+        def populate() -> None:
             wr.create_child("noop")
 
         with mock.patch(
@@ -415,7 +415,7 @@ class OrchestrateWorkflowTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
-        def populate():
+        def populate() -> None:
             children = [wr.create_child("noop") for _ in range(2)]
             children[1].add_dependency(children[0])
 

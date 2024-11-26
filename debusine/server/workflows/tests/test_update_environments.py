@@ -37,7 +37,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             task_data=task_data or {},
         )
 
-    def test_create_orchestrator(self):
+    def test_create_orchestrator(self) -> None:
         """Instantiate an UpdateEnvironmentsWorkflow."""
         wr = WorkRequest(
             task_data={
@@ -59,7 +59,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w.data.targets[0].architectures, ["amd64"])
         self.assertEqual(w.data.targets[0].mmdebstrap_template, {})
 
-    def test_create_work_requests(self):
+    def test_create_work_requests(self) -> None:
         """Create specified work requests."""
         template = self.create_update_environments_template(
             task_data={
@@ -241,7 +241,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
         orchestrator.populate()
         self.assertEqual(wr.children.count(), 3)
 
-    def test_event_reaction(self):
+    def test_event_reaction(self) -> None:
         """The event reaction created by the workflow can be handled."""
         template = self.create_update_environments_template(
             task_data={
@@ -279,12 +279,11 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
 
         child.mark_completed(WorkRequest.Results.SUCCESS)
 
-        self.assertEqual(
-            collection.manager.lookup(
-                "match:format=tarball:codename=bookworm:architecture=amd64"
-            ).artifact,
-            tarball,
+        item = collection.manager.lookup(
+            "match:format=tarball:codename=bookworm:architecture=amd64"
         )
+        assert item is not None
+        self.assertEqual(item.artifact, tarball)
 
     def test_label(self) -> None:
         """Test get_label."""

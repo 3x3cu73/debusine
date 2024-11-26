@@ -105,7 +105,7 @@ class LintianWorkflowTests(TestCase):
         return artifact
 
     @preserve_task_registry()
-    def test_populate(self):
+    def test_populate(self) -> None:
         """Test populate."""
         architectures = ("amd64", "i386", "all")
 
@@ -139,7 +139,7 @@ class LintianWorkflowTests(TestCase):
         # architecture "all" does not have a lintian job
         self.assertEqual(lintians.count(), len(architectures) - 1)
 
-        collection_id = root.internal_collection.id
+        collection_id = root.internal_collection_id
 
         for architecture in architectures:
             if architecture == "all":
@@ -181,15 +181,17 @@ class LintianWorkflowTests(TestCase):
 
             self.assertQuerySetEqual(
                 lintian.dependencies.all(),
-                WorkRequest.objects.filter(
-                    task_name="sbuild",
-                    task_data__host_architecture__in=(architecture, "all"),
+                set(
+                    WorkRequest.objects.filter(
+                        task_name="sbuild",
+                        task_data__host_architecture__in=(architecture, "all"),
+                    )
                 ),
                 ordered=False,
             )
 
     @preserve_task_registry()
-    def test_populate_without_architectures(self):
+    def test_populate_without_architectures(self) -> None:
         """Test populate."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -231,7 +233,7 @@ class LintianWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
-    def test_orchestrate_idempotent(self):
+    def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
         source = self.playground.create_source_artifact(name="hello")
         binary = self.create_binary_package("hello", "1.0.0", "all")
@@ -259,7 +261,7 @@ class LintianWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label."""
         w = self.create_lintian_workflow(extra_task_data={})
         self.assertEqual(w.get_label(), "run lintian")

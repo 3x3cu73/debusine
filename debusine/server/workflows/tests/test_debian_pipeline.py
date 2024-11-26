@@ -80,7 +80,7 @@ class DebianPipelineWorkflowTests(TestCase):
 
         return wr
 
-    def test_populate_use_available_architectures(self):
+    def test_populate_use_available_architectures(self) -> None:
         """
         Test populate use available architectures.
 
@@ -119,7 +119,7 @@ class DebianPipelineWorkflowTests(TestCase):
             sbuild.task_data["architectures"], ["all", "amd64", "i386"]
         )
 
-    def test_populate_sbuild(self):
+    def test_populate_sbuild(self) -> None:
         """Test populate create sbuild."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -190,7 +190,7 @@ class DebianPipelineWorkflowTests(TestCase):
             # Children are sub-workflows, so go straight to RUNNING.
             self.assertEqual(child.status, WorkRequest.Statuses.RUNNING)
 
-    def test_populate_qa_with_sbuild_subset(self):
+    def test_populate_qa_with_sbuild_subset(self) -> None:
         """`sbuild` may only create a subset of the requested architectures."""
         source_artifact = self.playground.create_source_artifact(name="hello")
         self.assertEqual(
@@ -255,7 +255,7 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
-    def test_populate_qa_lintian(self):
+    def test_populate_qa_lintian(self) -> None:
         """Test populate create qa: lintian enabled."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -294,7 +294,7 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
-    def test_populate_qa_autopkgtest(self):
+    def test_populate_qa_autopkgtest(self) -> None:
         """Test populate create qa: autopkgtest enabled."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -334,7 +334,7 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
-    def test_populate_qa_piuparts(self):
+    def test_populate_qa_piuparts(self) -> None:
         """Test populate create qa: piuparts enabled."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -374,7 +374,7 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
-    def test_populate_architectures_allow_deny(self):
+    def test_populate_architectures_allow_deny(self) -> None:
         """Populate uses architectures, architectures_allow/deny."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -403,7 +403,9 @@ class DebianPipelineWorkflowTests(TestCase):
             },
         )
 
-    def test_populate_make_signed_source_missing_signed_source_purpose(self):
+    def test_populate_make_signed_source_missing_signed_source_purpose(
+        self,
+    ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -421,7 +423,9 @@ class DebianPipelineWorkflowTests(TestCase):
                 }
             )
 
-    def test_populate_make_signed_source_missing_make_signed_source_key(self):
+    def test_populate_make_signed_source_missing_make_signed_source_key(
+        self,
+    ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -440,7 +444,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 }
             )
 
-    def test_populate_make_signed_source(self):
+    def test_populate_make_signed_source(self) -> None:
         """Populate create a make_signed_source workflow."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -538,7 +542,7 @@ class DebianPipelineWorkflowTests(TestCase):
         for child in make_signed_source.children.all():
             self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
-    def test_populate_package_upload(self):
+    def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -618,7 +622,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 ),
             )
 
-    def test_populate_upload_package_no_include_source_binaries(self):
+    def test_populate_upload_package_no_include_source_binaries(self) -> None:
         """Populate create upload_workflow without source neither binaries."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -667,7 +671,7 @@ class DebianPipelineWorkflowTests(TestCase):
             {"display_name": "package upload", "step": "package_upload"},
         )
 
-    def test_populate_package_upload_delayed(self):
+    def test_populate_package_upload_delayed(self) -> None:
         """Populate an upload_package workflow for a delayed upload."""
         source_artifact = self.playground.create_source_artifact(name="hello")
 
@@ -744,7 +748,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 ),
             )
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label."""
         w = self.create_debian_pipeline_workflow(extra_task_data={})
         self.assertEqual(w.get_label(), "run Debian pipeline")

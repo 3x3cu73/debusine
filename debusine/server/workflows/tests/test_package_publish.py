@@ -30,7 +30,7 @@ class PackagePublishWorkflowTests(TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
@@ -294,7 +294,7 @@ class PackagePublishWorkflowTests(TestCase):
             },
         )
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_package_publish_workflow(
             {

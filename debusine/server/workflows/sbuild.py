@@ -244,7 +244,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         *,
         environment: str | None = None,
         distribution: str | None = None,
-    ):
+    ) -> None:
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         host_architecture = self._get_host_architecture(architecture)

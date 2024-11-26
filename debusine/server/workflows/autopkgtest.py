@@ -33,7 +33,7 @@ class AutopkgtestWorkflow(
 
     TASK_NAME = "autopkgtest"
 
-    def __init__(self, work_request: "WorkRequest"):
+    def __init__(self, work_request: "WorkRequest") -> None:
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:

@@ -18,6 +18,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
 )
 from debusine.db.models import (
+    Artifact,
     CollectionItem,
     WorkRequest,
     WorkflowTemplate,
@@ -34,7 +35,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def create_sbuild_template(
         self, name: str = "sbuild", task_data: dict[str, Any] | None = None
-    ):
+    ) -> WorkflowTemplate:
         """Create a sbuild WorkflowTemplate."""
         return WorkflowTemplate.objects.create(
             name=name,
@@ -43,7 +44,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             task_data=task_data or {},
         )
 
-    def test_create_orchestrator(self):
+    def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
         task_data = {
             "input": {
@@ -72,9 +73,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             workspace=default_workspace(),
         )
         w = SbuildWorkflow(wr)
+        assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
 
-    def test_validate_input(self):
+    def test_validate_input(self) -> None:
         """Test that validate_input passes a valid case."""
         user = self.playground.get_default_user()
 
@@ -722,7 +724,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             child.event_reactions_json["on_failure"],
         )
 
-    def test_create_work_request_signing_template_names(self):
+    def test_create_work_request_signing_template_names(self) -> None:
         """Test signing template handling."""
         environments = self.playground.create_debian_environments_collection()
         tarball, _ = self.create_artifact(
@@ -786,16 +788,16 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             child.event_reactions_json["on_success"],
         )
 
-    def test_source_package_error_handling(self):
+    def test_source_package_error_handling(self) -> None:
         """Test source_package error handling."""
         template = self.create_sbuild_template()
 
         def create_orchestrator(
-            source,
-            target_distribution="debian:bookworm",
-            architectures=["amd64"],
-            **kwargs,
-        ):
+            source: Artifact,
+            target_distribution: str = "debian:bookworm",
+            architectures: list[str] = ["amd64"],
+            **kwargs: Any,
+        ) -> SbuildWorkflow:
             user = self.playground.get_default_user()
             workflow = WorkRequest.objects.create_workflow(
                 template=template,
@@ -812,10 +814,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             orchestrator = SbuildWorkflow(workflow)
             return orchestrator
 
-        invalid_artifact, _ = self.create_artifact(category="test")
+        invalid_artifact, _ = self.create_artifact(
+            category=ArtifactCategory.TEST
+        )
         orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
-            ValueError, "source artifact is type 'test'"
+            ValueError, f"source artifact is type '{ArtifactCategory.TEST}'"
         ):
             orchestrator.source_package
 

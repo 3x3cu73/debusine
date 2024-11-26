@@ -104,7 +104,7 @@ class RunWorkflowTaskTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
-        def populate():
+        def populate() -> None:
             wr.create_child("noop")
 
         with mock.patch(
