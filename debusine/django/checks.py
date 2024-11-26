@@ -25,7 +25,7 @@ _migration_commands = (
 )
 
 
-def is_migration_command():
+def is_migration_command() -> bool:
     """Return True if a migration-related command is being run."""
     return sys.argv[1] in _migration_commands
 

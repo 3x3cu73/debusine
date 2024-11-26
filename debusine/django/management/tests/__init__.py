@@ -11,8 +11,9 @@
 
 import io
 import sys
+from collections.abc import Generator
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
-from typing import TextIO
+from typing import Any, TextIO
 
 from django.core.management import call_command as django_call_command
 
@@ -22,7 +23,7 @@ def call_command(
     *args: str,
     verbosity: int = 0,
     stdin: TextIO = sys.stdin,
-    **kwargs,
+    **kwargs: Any,
 ) -> tuple[str, str, int | str]:
     """
     Call command cmd with arguments.
@@ -53,7 +54,7 @@ def call_command(
 
 
 @contextmanager
-def _redirect_stdin(new_stdin: TextIO):
+def _redirect_stdin(new_stdin: TextIO) -> Generator[None, None, None]:
     """Context manager to temporarily redirect stdin."""
     old_stdin = sys.stdin
     sys.stdin = new_stdin
