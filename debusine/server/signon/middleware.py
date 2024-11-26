@@ -63,7 +63,9 @@ class SignonMiddleware:
 
         self.get_response = get_response
 
-    def __call__(self, request: django.http.HttpRequest):
+    def __call__(
+        self, request: django.http.HttpRequest
+    ) -> django.http.HttpResponse:
         """Middleware API entry point."""
         # AuthenticationMiddleware is required so that request.user exists.
         if not hasattr(request, 'user'):

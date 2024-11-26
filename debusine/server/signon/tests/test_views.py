@@ -14,8 +14,8 @@ import contextlib
 import datetime
 import html
 import re
-from collections.abc import Sequence
-from typing import Any, cast
+from collections.abc import Generator, Sequence
+from typing import Any, TYPE_CHECKING, cast
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
@@ -26,11 +26,15 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
 
-from debusine.db.models import Identity
+from debusine.db.models import Identity, User
 from debusine.server.signon import providers
 from debusine.server.signon.middleware import RequestSignonProtocol
+from debusine.server.signon.providers import BoundOIDCProvider
 from debusine.server.signon.signon import Signon
 from debusine.server.signon.tests.test_signon import MockSession
+
+if TYPE_CHECKING:
+    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 @override_settings(
@@ -47,7 +51,9 @@ from debusine.server.signon.tests.test_signon import MockSession
 class SalsaSignonViews(TestCase):
     """Test Signon views."""
 
-    def _collect_urls(self, response, match_re: str) -> list[str]:
+    def _collect_urls(
+        self, response: "_MonkeyPatchedWSGIResponse", match_re: str
+    ) -> list[str]:
         """Collect external URLs in the response contents."""
         urls: list[str] = []
         re_url = re.compile(b'<a href="([^"]+)"')
@@ -64,11 +70,11 @@ class SalsaSignonViews(TestCase):
 
     def _make_identity(
         self,
-        user=None,
+        user: User | None = None,
         issuer: str = "salsa",
         subject: str | None = None,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> Identity:
         """Create a test identity."""
         if subject is None:
             subject = f"{issuer}@debian.org"
@@ -173,7 +179,7 @@ class SalsaSignonViews(TestCase):
         identity: Identity | None = None,
         options: Sequence[str] = (),
         **claims: Any,
-    ):
+    ) -> Generator[None, None, None]:
         """
         Mock remote authentication.
 
@@ -182,7 +188,7 @@ class SalsaSignonViews(TestCase):
         if identity is not None:
             claims.setdefault("sub", identity.subject)
 
-        def load_tokens(self):
+        def load_tokens(self: BoundOIDCProvider) -> None:
             self.id_token_claims = claims
             self.options = options
 

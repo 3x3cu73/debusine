@@ -13,7 +13,8 @@ import contextlib
 import io
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Generator, Sequence
+from types import SimpleNamespace
 from typing import Any, ClassVar
 from unittest import mock
 
@@ -76,7 +77,7 @@ class SignonProviders(TestCase):
     remote_keyset: ClassVar[jwk.JWKSet]
 
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls) -> None:
         """Create a reusable remote keyset only once for all the tests."""
         super().setUpClass()
         # Keyset used for mocking encrypted communication with the OIDC
@@ -94,7 +95,9 @@ class SignonProviders(TestCase):
         )
 
     @contextlib.contextmanager
-    def mock_load_keyset(self, provider: providers.OIDCProvider):
+    def mock_load_keyset(
+        self, provider: providers.OIDCProvider
+    ) -> Generator[None, None, None]:
         """Do the right mocking setup to prepare loading a remote keyset."""
         # Mock answer with the keyset
         response = requests.Response()
@@ -110,7 +113,9 @@ class SignonProviders(TestCase):
             yield
 
     @contextlib.contextmanager
-    def mock_fetch_token(self, response_token: str, time: int = 123450):
+    def mock_fetch_token(
+        self, response_token: str, time: int = 123450
+    ) -> Generator[None, None, None]:
         """Mock the remote call in OAuth2Session.fetch_token."""
         with mock.patch(
             "requests_oauthlib.OAuth2Session.fetch_token",
@@ -131,7 +136,7 @@ class SignonProviders(TestCase):
         provider: providers.OIDCProvider,
         response_token: str,
         time: int = 123450,
-    ):
+    ) -> Generator[None, None, None]:
         """Do the mocking needed to call load_tokens."""
         with self.mock_load_keyset(provider):
             with self.mock_fetch_token(response_token, time):
@@ -161,7 +166,7 @@ class SignonProviders(TestCase):
         self,
         issuer: str = "salsa",
         claims: dict[str, Any] | None = None,
-    ):
+    ) -> Identity:
         """Create a test identity."""
         subject = f"{issuer}@debian.org"
         if claims is None:
@@ -186,20 +191,40 @@ class SignonProviders(TestCase):
             restrict=restrict,
         )
 
-    def assertSignonStateRemoved(self, request):
+    def assertSignonStateRemoved(
+        self, request: django.http.HttpRequest
+    ) -> None:
         """Ensure that the signon state has been removed from session."""
         self.assertNotIn("signon_state_salsa", request.session)
         self.assertNotIn("signon_state_salsa_options", request.session)
 
     def test_get_setting_undefined(self) -> None:
         """Lookup with no SIGNON_PROVIDERS raises ImproperlyConfigured."""
-        with self.assertRaises(ImproperlyConfigured):
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            "signon provider salsa requested, but SIGNON_PROVIDERS is not "
+            "defined in settings",
+        ):
             providers.get("salsa")
 
     @override_settings(SIGNON_PROVIDERS=[])
     def test_get_empty(self) -> None:
         """Lookup in an empty provider list raises ImproperlyConfigured."""
-        with self.assertRaises(ImproperlyConfigured):
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            "signon provider salsa requested, but not found in "
+            "SIGNON_PROVIDERS setting",
+        ):
+            providers.get("salsa")
+
+    @override_settings(SIGNON_PROVIDERS=[SimpleNamespace(name="salsa")])
+    def test_get_wrong_type(self) -> None:
+        """A provider of the wrong type raises ImproperlyConfigured."""
+        with self.assertRaisesRegex(
+            ImproperlyConfigured,
+            "signon provider salsa requested, but its entry in "
+            "SIGNON_PROVIDERS setting is not a Provider",
+        ):
             providers.get("salsa")
 
     @override_settings(SIGNON_PROVIDERS=[SALSA_PROVIDER, GITLAB_PROVIDER])
@@ -297,7 +322,7 @@ class SignonProviders(TestCase):
         iss: str | None = None,
         aud: str | None = None,
         exp: int = 123456,
-        key=None,
+        key: jwk.JWK | None = None,
     ) -> str:
         """Generate a response token."""
         if iss is None:
@@ -319,7 +344,9 @@ class SignonProviders(TestCase):
         if key is None:
             key = self.remote_key
         response_payload.make_signed_token(key)
-        return response_payload.serialize()
+        response_token = response_payload.serialize()
+        assert isinstance(response_token, str)
+        return response_token
 
     def test_oidc_load_tokens(self) -> None:
         """Tokens are loaded from the auth provider and decoded."""
@@ -515,7 +542,7 @@ class SignonProviders(TestCase):
 
     def assertRestrictValidates(
         self, identity: Identity, restrict: Sequence[str]
-    ):
+    ) -> None:
         """Identity passes this restrict rule."""
         provider = self._make_provider(name=identity.issuer)
         provider.restrict = restrict
@@ -526,7 +553,7 @@ class SignonProviders(TestCase):
         identity: Identity,
         restrict: Sequence[str],
         *regexps: str,
-    ):
+    ) -> None:
         """Identity does not pass this restrict rule."""
         provider = self._make_provider(name=identity.issuer)
         provider.restrict = restrict
