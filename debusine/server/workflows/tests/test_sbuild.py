@@ -199,7 +199,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
             # Create a source package
             source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
+                "hello",
+                "1.0",
+                dsc_fields={
+                    "Binary": "hello, hello-dev",
+                    "Architecture": "all amd64 s390x",
+                },
             )
 
             template = self.create_sbuild_template()
@@ -281,6 +286,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "promise_work_request_id": child.id,
                     "promise_workflow_id": wr.id,
                     "promise_category": ArtifactCategory.UPLOAD,
+                    "binary_names": ["hello", "hello-dev"],
                     "architecture": expected_arch,
                 },
             )
@@ -294,7 +300,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         },
                         "collection": "internal@collections",
                         "name_template": f"signed-source/build-{expected_arch}",
-                        "variables": {"architecture": expected_arch},
+                        "variables": {
+                            "binary_names": ["hello", "hello-dev"],
+                            "architecture": expected_arch,
+                        },
                     },
                 ],
             )
@@ -343,7 +352,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
             # Create a source package
             source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "all amd64 s390x"}
+                "hello",
+                "1.0",
+                dsc_fields={
+                    "Binary": "hello, hello-dev",
+                    "Architecture": "all amd64 s390x",
+                },
             )
 
             template = self.create_sbuild_template()
@@ -424,6 +438,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "promise_work_request_id": child.id,
                     "promise_workflow_id": wr.id,
                     "promise_category": ArtifactCategory.UPLOAD,
+                    "binary_names": ["hello", "hello-dev"],
                     "architecture": expected_arch,
                 },
             )
@@ -437,7 +452,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         },
                         "collection": "internal@collections",
                         "name_template": f"build-{expected_arch}",
-                        "variables": {"architecture": expected_arch},
+                        "variables": {
+                            "binary_names": ["hello", "hello-dev"],
+                            "architecture": expected_arch,
+                        },
                     }
                 ],
             )
@@ -558,7 +576,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
             # Create a source package
             source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+                "hello",
+                "1.0",
+                dsc_fields={
+                    "Binary": "hello, hello-dev",
+                    "Architecture": "amd64",
+                },
             )
 
             template = self.create_sbuild_template()
@@ -608,6 +631,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "promise_work_request_id": child.id,
                 "promise_workflow_id": wr.id,
                 "promise_category": ArtifactCategory.UPLOAD,
+                "binary_names": ["hello", "hello-dev"],
                 "architecture": "amd64",
             },
         )
@@ -636,7 +660,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                     "collection": "internal@collections",
                     "name_template": "build-amd64",
-                    "variables": {"architecture": "amd64"},
+                    "variables": {
+                        "binary_names": ["hello", "hello-dev"],
+                        "architecture": "amd64",
+                    },
                 },
                 {
                     "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
@@ -684,7 +711,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 variables={"backend": "unshare"},
             )
             source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+                "hello",
+                "1.0",
+                dsc_fields={
+                    "Binary": "hello, hello-dev",
+                    "Architecture": "amd64",
+                },
             )
             template = self.create_sbuild_template()
             wr = WorkRequest.objects.create_workflow(
@@ -728,7 +760,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                 "collection": "internal@collections",
                 "name_template": "build-amd64",
-                "variables": {"architecture": "amd64"},
+                "variables": {
+                    "binary_names": ["hello", "hello-dev"],
+                    "architecture": "amd64",
+                },
             },
             child.event_reactions_json["on_success"],
         )
@@ -761,7 +796,12 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 variables={"backend": "unshare"},
             )
             source = self.create_source_package(
-                "hello", "1.0", dsc_fields={"Architecture": "amd64"}
+                "hello",
+                "1.0",
+                dsc_fields={
+                    "Binary": "hello-unsigned",
+                    "Architecture": "amd64",
+                },
             )
             template = self.create_sbuild_template()
             wr = WorkRequest.objects.create_workflow(
@@ -789,7 +829,10 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "artifact_filters": {"category": ArtifactCategory.UPLOAD},
                 "collection": "internal@collections",
                 "name_template": "build-amd64",
-                "variables": {"architecture": "amd64"},
+                "variables": {
+                    "binary_names": ["hello-unsigned"],
+                    "architecture": "amd64",
+                },
             },
             child.event_reactions_json["on_success"],
         )

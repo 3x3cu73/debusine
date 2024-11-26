@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Sbuild Workflow."""
 
+import re
 from functools import cached_property
 
 from debian.debian_support import DpkgArchTable
@@ -17,6 +18,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianSourcePackage,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
@@ -68,13 +70,24 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         return artifact
 
     @cached_property
+    def source_package_data(self) -> DebianSourcePackage:
+        """Parsed source package artifact data."""
+        return SourcePackage.create_data(self.source_package.data)
+
+    @cached_property
+    def binary_names(self) -> list[str]:
+        """Binary names that may be built."""
+        return re.split(
+            r"\s*,\s*", self.source_package_data.dsc_fields.get("Binary", "")
+        )
+
+    @cached_property
     def architectures(self) -> set[str]:
         """Architectures to build."""
         workflow_arches = set(self.data.architectures)
 
-        artifact_data = SourcePackage.create_data(self.source_package.data)
         package_arches = set(
-            artifact_data.dsc_fields.get("Architecture", "").split()
+            self.source_package_data.dsc_fields.get("Architecture", "").split()
         )
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
@@ -277,7 +290,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             wr,
             ArtifactCategory.UPLOAD,
             f"{self.data.prefix}build-{architecture}",
-            data={"architecture": architecture},
+            data={
+                "binary_names": self.binary_names,
+                "architecture": architecture,
+            },
         )
 
         try:
