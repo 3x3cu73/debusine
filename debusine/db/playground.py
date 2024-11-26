@@ -22,6 +22,7 @@ from django.db.models import Model
 from django.test import override_settings
 from django.utils import timezone
 
+from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -573,6 +574,34 @@ class Playground(ArtifactPlayground):
 
         return artifact, files_contents
 
+    def create_artifact_from_local(
+        self,
+        local_artifact: LocalArtifact[Any],
+        *,
+        workspace: Workspace | None = None,
+        expiration_delay: int | None = None,
+        work_request: WorkRequest | None = None,
+        created_by: User | None = None,
+        create_files: bool = False,
+        skip_add_files_in_store: bool = False,
+    ) -> Artifact:
+        """Create an artifact in the database from a `LocalArtifact`."""
+        artifact, _ = self.create_artifact(
+            paths={
+                name: path.read_bytes()
+                for name, path in local_artifact.files.items()
+            },
+            category=local_artifact.category,
+            workspace=workspace or self.get_default_workspace(),
+            data=model_to_json_serializable_dict(local_artifact.data),
+            expiration_delay=expiration_delay,
+            work_request=work_request,
+            created_by=created_by or self.get_default_user(),
+            create_files=create_files,
+            skip_add_files_in_store=skip_add_files_in_store,
+        )
+        return artifact
+
     def create_file_upload(self) -> FileUpload:
         """
         Create a new FileUpload object.
@@ -620,18 +649,12 @@ class Playground(ArtifactPlayground):
             source_package = self.create_source_package(
                 workdir, name=name, version=version
             )
-            source, _ = self.create_artifact(
-                paths={
-                    name: path.read_bytes()
-                    for name, path in source_package.files.items()
-                },
-                category=ArtifactCategory.SOURCE_PACKAGE,
-                workspace=workspace or self.get_default_workspace(),
-                data=model_to_json_serializable_dict(source_package.data),
-                created_by=created_by or self.get_default_user(),
+            return self.create_artifact_from_local(
+                source_package,
+                workspace=workspace,
+                created_by=created_by,
                 create_files=create_files,
             )
-            return source
 
     def create_minimal_binary_packages_artifact(
         self,
@@ -903,12 +926,9 @@ class Playground(ArtifactPlayground):
             binarypackage = self.create_binary_package(
                 workdir, name=name, version=version, architecture=architecture
             )
-            deb_file = next(iter(binarypackage.files.values()))
-            binarypackage_artifact, _ = self.create_artifact(
-                paths={deb_file.name: deb_file.read_bytes()},
-                category=binarypackage.category,
+            binarypackage_artifact = self.create_artifact_from_local(
+                binarypackage,
                 workspace=workspace,
-                data=model_to_json_serializable_dict(binarypackage.data),
                 work_request=work_request,
                 created_by=work_request.created_by,
                 create_files=True,
