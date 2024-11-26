@@ -10,7 +10,7 @@
 """Tests for scope handling in views."""
 
 from collections.abc import Callable
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, Generic, Protocol, TypeVar, cast
 from unittest import mock
 
 import django.http
@@ -32,21 +32,41 @@ from debusine.test.django import TestCase
 MOCK_RESPONSE = django.http.HttpResponse()
 
 
-class MiddlewareTestMixin(TestCase):
+class MiddlewareProtocol(Protocol):
+    """A protocol defining our expectations of middlewares."""
+
+    def __init__(
+        self,
+        get_response: Callable[
+            [django.http.HttpRequest], django.http.HttpResponse
+        ],
+    ) -> None:
+        """Instantiate the middleware."""
+
+    def __call__(
+        self, request: django.http.HttpRequest
+    ) -> django.http.HttpResponse:
+        """Call the middleware."""
+
+
+_M = TypeVar("_M", bound=MiddlewareProtocol)
+
+
+class MiddlewareTestMixin(TestCase, Generic[_M]):
     """Common functions to test middlewares."""
 
-    middleware_class: type
+    middleware_class: type[_M]
 
     scope: ClassVar[Scope]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up a database layout for views."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope("scope")
 
-    def get_middleware(self) -> ScopeMiddleware:
-        """Instantiate a test ScopeMiddleware."""
+    def get_middleware(self) -> _M:
+        """Instantiate a test middleware."""
         return self.middleware_class(
             cast(
                 Callable[[django.http.HttpRequest], django.http.HttpResponse],
@@ -63,7 +83,7 @@ class MiddlewareTestMixin(TestCase):
         return request
 
 
-class ScopeMiddlewareTests(MiddlewareTestMixin):
+class ScopeMiddlewareTests(MiddlewareTestMixin[ScopeMiddleware]):
     """Test ScopeMiddleware."""
 
     middleware_class = ScopeMiddleware
@@ -112,7 +132,9 @@ class ScopeMiddlewareTests(MiddlewareTestMixin):
             self.request_for_path("/wrongscope/")
 
 
-class AuthorizationMiddlewareTests(MiddlewareTestMixin):
+class AuthorizationMiddlewareTests(
+    MiddlewareTestMixin[AuthorizationMiddleware]
+):
     """Test AuthorizationMiddleware."""
 
     middleware_class = AuthorizationMiddleware
@@ -275,7 +297,7 @@ class AuthorizationMiddlewareTests(MiddlewareTestMixin):
         )
         self.assertIsNone(context.user)
 
-    def test_count_queries(self):
+    def test_count_queries(self) -> None:
         """Check the number of queries done to authenticate."""
         token = self.playground.create_worker_token()
         mw = self.get_middleware()

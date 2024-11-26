@@ -9,10 +9,16 @@
 
 """Middleware for maintaining debusine.db.context."""
 
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, TYPE_CHECKING
 
 import django.http
+
+if TYPE_CHECKING:
+    from django.core.handlers.asgi import _ReceiveCallback, _SendCallback
+
+    _ReceiveCallback  # fake usage for vulture
+    _SendCallback  # fake usage for vulture
 
 
 class ContextMiddleware:
@@ -23,7 +29,7 @@ class ContextMiddleware:
         get_response: Callable[
             [django.http.HttpRequest], django.http.HttpResponse
         ],
-    ):
+    ) -> None:
         """Middleware API entry point."""
         self.get_response = get_response
 
@@ -41,11 +47,22 @@ class ContextMiddleware:
 class ContextMiddlewareChannels:
     """Run the app in a private contextvar context."""
 
-    def __init__(self, app):
+    def __init__(
+        self,
+        app: Callable[
+            [dict[str, Any], "_ReceiveCallback", "_SendCallback"],
+            Awaitable[None],
+        ],
+    ) -> None:
         """Middleware API entry point."""
         self.app = app
 
-    async def __call__(self, scope: dict[str, Any], receive, send):
+    async def __call__(
+        self,
+        scope: dict[str, Any],
+        receive: "_ReceiveCallback",
+        send: "_SendCallback",
+    ) -> None:
         """Middleware entry point."""
         from debusine.db.context import context
 
