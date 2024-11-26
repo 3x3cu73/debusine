@@ -117,7 +117,7 @@ class QAWorkflowTests(TestCase):
         return artifact
 
     @preserve_task_registry()
-    def test_populate(self):
+    def test_populate(self) -> None:
         """Test populate."""
         architectures = ["amd64"]
         source_artifact = self.playground.create_source_artifact(name="hello")
@@ -134,7 +134,8 @@ class QAWorkflowTests(TestCase):
             task_name="autopkgtest", task_type=TaskTypes.WORKFLOW
         )
 
-        collection_id = workflow.parent.internal_collection.id
+        assert workflow.parent is not None
+        collection_id = workflow.parent.internal_collection_id
         self.assertEqual(autopkgtest.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
             autopkgtest.task_data,
@@ -157,8 +158,10 @@ class QAWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             autopkgtest.dependencies.all(),
-            WorkRequest.objects.filter(
-                task_name="sbuild", task_data={"host_architecture": "amd64"}
+            set(
+                WorkRequest.objects.filter(
+                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                )
             ),
             ordered=False,
         )
@@ -194,8 +197,10 @@ class QAWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             lintian.dependencies.all(),
-            WorkRequest.objects.filter(
-                task_name="sbuild", task_data={"host_architecture": "amd64"}
+            set(
+                WorkRequest.objects.filter(
+                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                )
             ),
             ordered=False,
         )
@@ -208,7 +213,7 @@ class QAWorkflowTests(TestCase):
             task_name="piuparts", task_type=TaskTypes.WORKFLOW
         )
 
-        collection_id = workflow.parent.internal_collection.id
+        collection_id = workflow.parent.internal_collection_id
 
         self.assertEqual(piuparts.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(
@@ -232,8 +237,10 @@ class QAWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             piuparts.dependencies.all(),
-            WorkRequest.objects.filter(
-                task_name="sbuild", task_data={"host_architecture": "amd64"}
+            set(
+                WorkRequest.objects.filter(
+                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                )
             ),
             ordered=False,
         )
@@ -244,7 +251,7 @@ class QAWorkflowTests(TestCase):
             self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
     @preserve_task_registry()
-    def test_populate_disable_autopkgtest_lintian_piuparts(self):
+    def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact = self.create_binary_packages(
@@ -278,7 +285,7 @@ class QAWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
-    def test_populate_architectures_allowed(self):
+    def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_amd = self.create_binary_packages(
@@ -322,7 +329,7 @@ class QAWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
-    def test_architectures_deny(self):
+    def test_architectures_deny(self) -> None:
         """Populate uses architectures and architectures_denylist."""
         source_artifact = self.playground.create_source_artifact(name="hello")
         binary_artifact_amd = self.create_binary_packages(
@@ -366,7 +373,7 @@ class QAWorkflowTests(TestCase):
             },
         )
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_qa_workflow(extra_task_data={})
         self.assertEqual(w.get_label(), "run QA")

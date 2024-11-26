@@ -18,7 +18,7 @@ from debusine.server.workflows.models import BaseWorkflowData
 class NoopWorkflowTests(TestCase):
     """Unit tests for NoopWorkflow class."""
 
-    def test_create(self):
+    def test_create(self) -> None:
         """Test instantiating a NoopWorkflow."""
         wr = WorkRequest(task_data={}, workspace=default_workspace())
         wf = NoopWorkflow(wr)

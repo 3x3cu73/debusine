@@ -340,7 +340,9 @@ class PackagePublishWorkflowData(BaseWorkflowData):
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def check_one_of_source_or_binary(cls, values):
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Ensure a source or binary artifact is present."""
         if (
             values.get("source_artifact") is None

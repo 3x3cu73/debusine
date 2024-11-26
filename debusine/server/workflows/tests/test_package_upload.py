@@ -75,7 +75,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         return source, binary
 
-    def test_validate_input_source_binary_artifacts_not_set(self):
+    def test_validate_input_source_binary_artifacts_not_set(self) -> None:
         """Invalid: source_artifact and binaries_artifacts not set."""
         w = self.create_package_upload_workflow(extra_task_data={})
 
@@ -85,7 +85,9 @@ class PackageUploadWorkflowTests(TestCase):
         ):
             w.validate_input()
 
-    def test_validate_input_mergeuploads_set_vendor_codename_not_set(self):
+    def test_validate_input_mergeuploads_set_vendor_codename_not_set(
+        self,
+    ) -> None:
         """Raise WorkflowValidationError: vendor and codename required."""
         w = self.create_package_upload_workflow(
             extra_task_data={"merge_uploads": True, "binary_artifacts": [1]}
@@ -98,7 +100,9 @@ class PackageUploadWorkflowTests(TestCase):
         ):
             w.validate_input()
 
-    def test_validate_input_source_package_vendor_codename_not_set(self):
+    def test_validate_input_source_package_vendor_codename_not_set(
+        self,
+    ) -> None:
         """Raise WorkflowValidationError: vendor and codename required."""
         source = self.create_source_package()
 
@@ -264,7 +268,7 @@ class PackageUploadWorkflowTests(TestCase):
             ),
         )
 
-    def test_populate_source_is_package_upload(self):
+    def test_populate_source_is_package_upload(self) -> None:
         """Category source package is UPLOAD: skip makesourcepackageupload."""
         source = self.create_source_package()
         source.category = ArtifactCategory.UPLOAD
@@ -317,7 +321,7 @@ class PackageUploadWorkflowTests(TestCase):
         # Other properties of the created package is tested on different
         # unit tests
 
-    def test_populate_merge_uploads(self):
+    def test_populate_merge_uploads(self) -> None:
         """Test mergeuploads task is created (merge_uploads=True)."""
         (source, binary_1) = self.create_source_binary_artifacts()
 
@@ -327,7 +331,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         CollectionItem.objects.create_from_artifact(
             binary_2,
-            parent_collection=binary_1.parent_collections.first(),
+            parent_collection=binary_1.parent_collections.earliest("id"),
             name="binary-2",
             created_by_user=self.playground.get_default_user(),
             data={},
@@ -368,7 +372,9 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(
             merge_uploads.dependencies.all(),
-            WorkRequest.objects.filter(task_name="makesourcepackageupload"),
+            list(
+                WorkRequest.objects.filter(task_name="makesourcepackageupload")
+            ),
         )
 
         self.assertEqual(
@@ -386,7 +392,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-    def test_upload_debsign(self):
+    def test_upload_debsign(self) -> None:
         """Upload signed artifacts."""
         source, binary = self.create_source_binary_artifacts()
         key, _ = self.create_artifact(category=ArtifactCategory.SIGNING_KEY)
@@ -471,7 +477,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-    def test_upload_externaldebsign(self):
+    def test_upload_externaldebsign(self) -> None:
         """Upload external signed artifacts."""
         source, binary = self.create_source_binary_artifacts()
 
@@ -565,7 +571,7 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-    def test_orchestrate_idempotent(self):
+    def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
         source, binary = self.create_source_binary_artifacts()
 
@@ -582,7 +588,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_package_upload_workflow(
             extra_task_data={

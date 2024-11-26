@@ -43,7 +43,7 @@ class WorkflowTests(TestCase):
     """Unit tests for Workflow class."""
 
     @preserve_task_registry()
-    def test_create(self):
+    def test_create(self) -> None:
         """Test instantiating a Workflow."""
 
         class ExampleWorkflow(
@@ -64,7 +64,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(wf.workspace_name, wr.workspace.name)
 
     @preserve_task_registry()
-    def test_registration(self):
+    def test_registration(self) -> None:
         """Test class subclass registry."""
 
         class ExampleWorkflow(
@@ -109,7 +109,7 @@ class WorkflowTests(TestCase):
         self.assertIn("examplename", BaseTask._sub_tasks[TaskTypes.WORKFLOW])
 
     @preserve_task_registry()
-    def test_provides_artifact(self):
+    def test_provides_artifact(self) -> None:
         """Test provides_artifact() update event_reactions.on_creation."""
 
         class ExampleWorkflow(
@@ -170,7 +170,7 @@ class WorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
-    def test_provides_artifact_raise_value_error(self):
+    def test_provides_artifact_raise_value_error(self) -> None:
         r"""Test requires_artifact() LookupError: key starts with promise\_."""
 
         class ExampleWorkflow(
@@ -196,7 +196,7 @@ class WorkflowTests(TestCase):
             )
 
     @preserve_task_registry()
-    def test_requires_artifact_lookup_single(self):
+    def test_requires_artifact_lookup_single(self) -> None:
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
@@ -248,7 +248,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(child_requires.dependencies.count(), 1)
 
     @preserve_task_registry()
-    def test_requires_artifact_lookup_multiple(self):
+    def test_requires_artifact_lookup_multiple(self) -> None:
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
@@ -261,6 +261,7 @@ class WorkflowTests(TestCase):
                 raise NotImplementedError()
 
         workflow_root = self.playground.create_workflow()
+        assert workflow_root.internal_collection is not None
 
         # Providers that will match
         child_provides_1 = workflow_root.create_child("provider")
@@ -309,7 +310,7 @@ class WorkflowTests(TestCase):
             [child_provides_1, child_provides_2],
         )
 
-    def test_lookup(self):
+    def test_lookup(self) -> None:
         """Test lookup of Workflow orchestrators."""
         self.assertEqual(
             BaseTask.class_from_name(TaskTypes.WORKFLOW, "noop"), NoopWorkflow
@@ -364,7 +365,7 @@ class WorkflowTests(TestCase):
 
         self.assertEqual(Workflow.lookup_result_architecture(result), "i386")
 
-    def test_lookup_result_debian_binary_package(self):
+    def test_lookup_result_debian_binary_package(self) -> None:
         """lookup_result_architecture return arch from a binary package."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
@@ -385,7 +386,7 @@ class WorkflowTests(TestCase):
             "amd64",
         )
 
-    def test_lookup_result_debian_upload(self):
+    def test_lookup_result_debian_upload(self) -> None:
         """lookup_result_architecture return arch from an upload artifact."""
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD,
@@ -445,7 +446,7 @@ class WorkflowTests(TestCase):
         ):
             Workflow.lookup_result_architecture(result)
 
-    def test_lookup_result_architecture_collection_item_invalid(self):
+    def test_lookup_result_architecture_collection_item_invalid(self) -> None:
         """lookup_result_architecture raise error: invalid architecture type."""
         collection = self.playground.create_collection(
             "test", CollectionCategory.TEST
@@ -466,14 +467,14 @@ class WorkflowTests(TestCase):
         ):
             Workflow.lookup_result_architecture(result)
 
-    def test_lookup_result_unexpected_result(self):
+    def test_lookup_result_unexpected_result(self) -> None:
         """lookup_result_architecture raise error: unexpected result."""
         result = LookupResult(result_type=CollectionItem.Types.BARE)
 
         with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
             Workflow.lookup_result_architecture(result)
 
-    def test_work_request_ensure_child(self):
+    def test_work_request_ensure_child(self) -> None:
         """Test work_request_ensure_child create or return work request."""
 
         class ExampleWorkflow(
