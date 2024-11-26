@@ -11,7 +11,7 @@
 """Logic to authenticate a request using signon Providers."""
 import functools
 import logging
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 import django.http
 from django.conf import settings
@@ -38,10 +38,12 @@ class Signon:
     every request. Everything else is loaded only when needed.
     """
 
-    def __init__(self, request: django.http.HttpRequest):
+    def __init__(self, request: django.http.HttpRequest) -> None:
         """Create a Signon object for a request."""
         self.request = request
-        self.providers = getattr(settings, "SIGNON_PROVIDERS", ())
+        self.providers: Sequence[providers.Provider] = getattr(
+            settings, "SIGNON_PROVIDERS", ()
+        )
 
     def status(
         self,
@@ -61,7 +63,7 @@ class Signon:
         """Lazily populate self.identities."""
         return self._compute_identities()
 
-    def logout_identities(self):
+    def logout_identities(self) -> None:
         """Deactivate all active external identities."""
         for provider in self.providers:
             bound = provider.bind(self.request)
@@ -93,7 +95,7 @@ class Signon:
 
         return identities
 
-    def activate_identity(self, identity: Identity, *options: str):
+    def activate_identity(self, identity: Identity, *options: str) -> None:
         """Activate the given identity and update authentication accordingly."""
         if self.request.user.is_authenticated:
             if "bind" not in options:
@@ -121,7 +123,7 @@ class Signon:
 
         self.request.session[f"signon_identity_{identity.issuer}"] = identity.pk
 
-    def _remove_invalid_signon_user(self):
+    def _remove_invalid_signon_user(self) -> None:
         """
         Log out an externally authenticated user.
 

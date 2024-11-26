@@ -15,7 +15,10 @@ from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 
 from debusine.server.signon import providers
-from debusine.server.signon.middleware import SignonMiddleware
+from debusine.server.signon.middleware import (
+    RequestSignonProtocol,
+    SignonMiddleware,
+)
 from debusine.server.signon.signon import Signon
 
 PROVIDERS_CONFIG = [
@@ -39,7 +42,7 @@ class SignonSubclass(Signon):
 class TestMiddleware(TestCase):
     """Test SignonMiddleware."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Provide a mock unauthenticated request for tests."""
         super().setUp()
         self.factory = RequestFactory()
@@ -62,12 +65,12 @@ class TestMiddleware(TestCase):
     def test_all_fine(self) -> None:
         """Test the case where all requirements are met."""
         self.request.user = AnonymousUser()
-        self.assertFalse(hasattr(self.request, "signon"))
+        assert not isinstance(self.request, RequestSignonProtocol)
 
         mw = SignonMiddleware(get_response=mock_get_response)
         mw(self.request)
 
-        self.assertTrue(hasattr(self.request, "signon"))
+        assert isinstance(self.request, RequestSignonProtocol)
         self.assertIsInstance(self.request.signon, Signon)
 
     @override_settings(
