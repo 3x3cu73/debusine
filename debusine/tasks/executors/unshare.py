@@ -258,7 +258,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -267,7 +267,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     def do_run(
@@ -275,7 +275,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.
@@ -318,7 +318,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         *,
         text: Literal[True],
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -328,7 +328,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         *,
         text: Literal[False] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     @classmethod

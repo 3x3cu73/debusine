@@ -78,15 +78,17 @@ TEMPLATES = {
 log = logging.getLogger(__name__)
 
 
-def run_incus_cmd(*args: str, suppress_stderr=False) -> str:
+def run_incus_cmd(*args: str, suppress_stderr: bool = False) -> str:
     """Execute an incus CLI command, return the output."""
     cmd = ["incus"]
     cmd.extend(args)
     log.debug("Executing %r", cmd)
-    kwargs: dict[str, Any] = {"encoding": "utf-8"}
-    if suppress_stderr:
-        kwargs["stderr"] = DEVNULL
-    return check_output(cmd, **kwargs)
+    return check_output(
+        cmd,
+        text=True,
+        encoding="utf-8",
+        stderr=DEVNULL if suppress_stderr else None,
+    )
 
 
 class IncusImageCache(ImageCache):
@@ -529,7 +531,7 @@ class IncusInstance(InstanceInterface):
 
     def _spin_until_started(
         self, sleep_time: float = 0.2, timeout: float = 60.0
-    ):
+    ) -> None:
         """Wait for an instance to become ready."""
         assert self._instance is not None
         start_time = time.monotonic()
@@ -668,7 +670,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -677,7 +679,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     def do_run(
@@ -685,7 +687,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.

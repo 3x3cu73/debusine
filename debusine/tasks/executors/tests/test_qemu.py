@@ -29,7 +29,7 @@ class QemuExecutorTests(
 ):
     """Unit tests for QemuExecutor."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the Debusine API for tests."""
         self.debusine_api = MagicMock(spec=Debusine)
         self.image_artifact = self.mock_image_download(
@@ -45,7 +45,7 @@ class QemuExecutorTests(
 
     @mock.patch("platform.machine")
     @mock.patch("os.access")
-    def test_available(self, access, machine) -> None:
+    def test_available(self, access: MagicMock, machine: MagicMock) -> None:
         """available() returns True if qemu and /dev/kvm are available."""
         access.return_value = True
         machine.return_value = "x86_64"
@@ -54,7 +54,9 @@ class QemuExecutorTests(
 
     @mock.patch("platform.machine")
     @mock.patch("os.access")
-    def test_available_no_qemu(self, access, machine) -> None:
+    def test_available_no_qemu(
+        self, access: MagicMock, machine: MagicMock
+    ) -> None:
         """Test that available() returns False if qemu is not available."""
         access.return_value = True
         machine.return_value = "x86_64"
@@ -63,7 +65,9 @@ class QemuExecutorTests(
 
     @mock.patch("platform.machine")
     @mock.patch("os.access")
-    def test_available_no_kvm(self, access, machine) -> None:
+    def test_available_no_kvm(
+        self, access: MagicMock, machine: MagicMock
+    ) -> None:
         """Test that available() returns False if kvm is not available."""
         access.return_value = False
         machine.return_value = "x86_64"
