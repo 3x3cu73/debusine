@@ -26,6 +26,7 @@ from unittest.mock import MagicMock
 import aiohttp
 import tenacity
 from aiohttp import RequestInfo, WSMessage, WSMsgType
+from aiohttp.client_reqrep import ConnectionKey
 from aiohttp.web import json_response
 from aiohttp.web_exceptions import HTTPForbidden, HTTPInternalServerError
 from multidict import CIMultiDict, CIMultiDictProxy
@@ -151,7 +152,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
         return mocked
 
-    def patch_worker(self, attribute, **kwargs) -> mock.AsyncMock:
+    def patch_worker(self, attribute: str, **kwargs: Any) -> mock.AsyncMock:
         """Patch an attribute of the worker object."""
         patcher = mock.patch.object(self.worker, attribute, autospec=True)
         mocked = patcher.start()
@@ -368,9 +369,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """Worker cannot connect to the server: server unreachable."""
         self.setup_worker()
         assert self.worker is not None
-        connection_key = mock.create_autospec(
-            spec=aiohttp.client_exceptions.ConnectionKey
-        )
+        connection_key = mock.create_autospec(spec=ConnectionKey)
         mock_post = self.patch_http_method(
             "post",
             side_effect=aiohttp.client_exceptions.ClientConnectorError(
@@ -705,7 +704,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         lock = threading.Lock()
         lock.acquire()
 
-        def wait(sbuild_self) -> None:
+        def wait(sbuild_self: Sbuild) -> None:
             sbuild_self  # fake usage for vulture
             lock.acquire()
             lock.release()
@@ -1229,7 +1228,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertFalse(message_processed)
 
-    def patch_config_handler_fail(self, config_handler) -> MagicMock:
+    def patch_config_handler_fail(
+        self, config_handler: ConfigHandler
+    ) -> MagicMock:
         """
         Patch ConfigHandler._fail and returns mock.
 
@@ -1513,7 +1514,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Noop has been aborted", level=logging.INFO
         ):
-            self.worker._send_task_result(11, None)
+            self.worker._send_task_result(11, concurrent.futures.Future())
 
         work_request_completed_update.assert_not_called()
 

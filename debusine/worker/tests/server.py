@@ -9,6 +9,7 @@
 
 """Test utility classes to help to test the Worker."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
@@ -211,7 +212,10 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
 
             res = ServerConfig.GetNextForWorkerResponse
 
-            responses = {
+            responses: dict[
+                ServerConfig.GetNextForWorkerResponse,
+                Callable[[], web.Response],
+            ] = {
                 res.VALID_WORK_REQUEST: lambda: _create_valid_work_request(),
                 res.NO_WORK_REQUEST_PENDING: lambda: web.json_response(
                     status=HTTPNoContent.status_code

@@ -324,7 +324,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         }
 
     @classmethod
-    def analyze_worker_all_tasks(cls):
+    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
         """
         Return dictionary with metadata for each task in BaseTask._sub_tasks.
 
