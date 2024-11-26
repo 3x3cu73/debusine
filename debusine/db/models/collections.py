@@ -21,9 +21,11 @@ from django.contrib.postgres.fields import RangeOperators
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
+from django.db.models.fields.json import KT
 from django.urls import reverse
 
 from debusine.artifacts.models import (
+    ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
     DebusinePromise,
@@ -493,6 +495,30 @@ class CollectionItem(models.Model):
                             | Q(removed_at__isnull=False)
                         )
                     )
+                ),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                F("parent_collection"),
+                KT("data__package"),
+                KT("data__version"),
+                name="%(app_label)s_ci_suite_source_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.SUITE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                ),
+            ),
+            models.Index(
+                F("parent_collection"),
+                KT("data__srcpkg_name"),
+                KT("data__srcpkg_version"),
+                name="%(app_label)s_ci_suite_binary_source_idx",
+                condition=Q(
+                    parent_category=CollectionCategory.SUITE,
+                    child_type=_CollectionItemTypes.ARTIFACT,
+                    category=ArtifactCategory.BINARY_PACKAGE,
                 ),
             ),
         ]
