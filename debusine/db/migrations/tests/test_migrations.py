@@ -10,7 +10,7 @@
 """Unit tests for the migrations."""
 
 import hashlib
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.auth.hashers import is_password_usable
@@ -33,6 +33,7 @@ from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileStore,
     SYSTEM_USER_NAME,
+    User,
     default_file_store,
     default_workspace,
 )
@@ -67,7 +68,7 @@ class MigrationTests(TestCase):
     """Test migrations."""
 
     @staticmethod
-    def get_test_user_for_apps(apps: StateApps):
+    def get_test_user_for_apps(apps: StateApps) -> User:
         """
         Return a test user.
 
@@ -75,13 +76,14 @@ class MigrationTests(TestCase):
         """
         user_model = apps.get_model("db", "User")
         try:
-            return user_model.objects.get(username="usertest")
+            user = user_model.objects.get(username="usertest")
         except user_model.DoesNotExist:
-            return user_model.objects.create_user(
+            user = user_model.objects.create_user(
                 username="usertest",
                 password="userpassword",
                 email="usertest@example.org",
             )
+        return cast(User, user)
 
     def test_default_store_created(self) -> None:
         """Assert Default FileStore has been created."""

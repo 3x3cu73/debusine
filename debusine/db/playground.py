@@ -414,7 +414,7 @@ class Playground(ArtifactPlayground):
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,
         extra_dynamic_metadata: dict[str, Any] | None = None,
-    ):
+    ) -> Worker:
         """Return a new Worker."""
         token = self.create_bare_token()
         worker = Worker.objects.create_with_fqdn(

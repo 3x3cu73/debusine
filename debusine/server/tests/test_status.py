@@ -272,6 +272,7 @@ class WorkerStatusTests(TestCase):
                 "system:architectures": ["arch3"],
             }
         )
+        assert worker.token is not None
         worker.token.disable()
 
         status = WorkerStatus.get_status()

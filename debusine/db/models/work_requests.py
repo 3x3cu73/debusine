@@ -108,7 +108,7 @@ class WorkflowTemplate(models.Model):
         help_text="Base priority for work requests created from this template",
     )
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that task_name and task data are valid.
 
@@ -155,7 +155,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         step: str,
         display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
-    ):
+    ) -> "WorkRequest":
         """
         Create a workflow callback WorkRequest.
 
@@ -250,7 +250,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         step: str,
         display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
-    ):
+    ) -> "WorkRequest":
         """
         Create a synchronization point WorkRequest.
 
@@ -818,7 +818,7 @@ class WorkRequest(models.Model):
         else:
             return self._retry_supersede()
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that task data is valid for this task name.
 
@@ -1355,7 +1355,7 @@ class WorkRequest(models.Model):
             # We don't know how to unblock this work request automatically.
             return False
 
-    def unblock_reverse_dependencies(self):
+    def unblock_reverse_dependencies(self) -> None:
         """Unblock reverse dependencies."""
         # Shortcuts to keep line length sane
         r = WorkRequest.Results
@@ -1553,11 +1553,12 @@ class WorkRequest(models.Model):
             }
         ).exists()
 
-    def effective_expiration_delay(self):
+    def effective_expiration_delay(self) -> timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
             expiration_delay = self.workspace.default_expiration_delay
+        assert expiration_delay is not None
         return expiration_delay
 
     @property
@@ -1734,14 +1735,14 @@ class NotificationChannel(models.Model):
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that data is valid for the specific method.
 
         :raise ValidationError: for invalid data.
         """
         try:
-            self.data_validators[self.method](**self.data)
+            self.data_validators[self.Methods(self.method)](**self.data)
         except (TypeError, ValueError) as exc:
             raise ValidationError(
                 f"NotificationChannel data is not valid: {exc}"
@@ -1749,11 +1750,11 @@ class NotificationChannel(models.Model):
 
         return super().clean()
 
-    def save(self, *args, **kwargs):
+    def save(self, *args: Any, **kwargs: Any) -> None:
         """Run validators and save the instance."""
         self.full_clean()
         return super().save(*args, **kwargs)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return name."""
         return self.name

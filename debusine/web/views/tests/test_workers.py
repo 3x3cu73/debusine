@@ -105,6 +105,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
     def test_status_disabled(self) -> None:
         """View shows "Disabled" (worker's token is disabled)."""
         worker = self.playground.create_worker()
+        assert worker.token is not None
         worker.token.enabled = False
         worker.token.save()
 

@@ -574,7 +574,7 @@ class WorkRequestTests(TestCase):
 
     def assert_data_must_be_dictionary(
         self, wr: WorkRequest, messages: list[str] | None = None
-    ):
+    ) -> None:
         """Check that a WorkRequest's task_data is a dictionary."""
         if messages is None:
             messages = ["task data must be a dictionary"]
@@ -748,7 +748,7 @@ class WorkRequestTests(TestCase):
     def test_clean_data_task_data_raise_validation_error(self) -> None:
         """Check validation of task data."""
 
-        def make_task_data():
+        def make_task_data() -> dict[str, Any]:
             return {
                 "build_components": ["any", "all"],
                 "host_architecture": "amd64",
@@ -1343,7 +1343,7 @@ class WorkRequestTests(TestCase):
         # Make wr_unretriable unretriable
         orig_check_retry = WorkRequest._check_retry
 
-        def test_check_retry(self) -> None:
+        def test_check_retry(self: WorkRequest) -> None:
             if self.pk == wr_unretriable.pk:
                 raise CannotRetry("expected failure")
             else:
@@ -1413,7 +1413,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr.pk, self.workflow.pk)
         self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
 
-    def test_retry_update_debusine_promise_work_request_id(self):
+    def test_retry_update_debusine_promise_work_request_id(self) -> None:
         """Test retrying updates promise of the expected work request id."""
         user = self.playground.get_default_user()
 
@@ -1428,6 +1428,7 @@ class WorkRequestTests(TestCase):
         )
 
         collection = workflow.internal_collection
+        assert collection is not None
 
         wr_to_retry = self.playground.create_work_request(
             parent=workflow,
@@ -1442,7 +1443,7 @@ class WorkRequestTests(TestCase):
         wr_aborted.mark_aborted()
 
         data = {
-            "promise_workflow_id": wr_to_retry.parent.id,
+            "promise_workflow_id": wr_to_retry.parent_id,
             "promise_category": "something",
         }
         debusine_promise_updated = collection.manager.add_bare_data(
@@ -1536,7 +1537,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr.get_workflow_root(), root)
 
-    def test_is_workflow_root(self):
+    def test_is_workflow_root(self) -> None:
         """Tests for is_workflow_root()."""
         # Standalone work request is not a workflow
         self.assertFalse(self.playground.create_work_request().is_workflow_root)
@@ -2821,7 +2822,7 @@ class WorkflowTemplateTests(TestCase):
 
     def assert_data_must_be_dictionary(
         self, wt: WorkflowTemplate, messages: list[str] | None = None
-    ):
+    ) -> None:
         """Check that a WorkflowTemplate's task_data is a dictionary."""
         if messages is None:
             messages = ["task data must be a dictionary"]

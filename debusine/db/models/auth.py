@@ -12,7 +12,7 @@
 import hashlib
 import re
 import secrets
-from typing import Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -114,7 +114,7 @@ class Token(models.Model):
 
     key: str
 
-    def save(self, *args, **kwargs) -> None:
+    def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the token. If it's a new token it generates a key."""
         if not self.hash:
             self.key = self._generate_key()
@@ -214,7 +214,7 @@ class Identity(models.Model):
     )
     claims = models.JSONField(default=dict)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return str for the object."""
         return f"{self.issuer}:{self.subject}"
 
