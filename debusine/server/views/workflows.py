@@ -33,10 +33,10 @@ from debusine.server.serializers import (
 )
 from debusine.server.views.base import (
     CreateAPIViewBase,
+    DebusineAPIException,
     DestroyAPIViewBase,
     IsTokenUserAuthenticated,
     IsTokenUserAuthenticatedDjangoModelPermissions,
-    ProblemResponse,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
 )
@@ -111,7 +111,7 @@ class WorkflowView(views.APIView):
 
     permission_classes = [IsTokenUserAuthenticated]
 
-    def post(self, request: Request):
+    def post(self, request: Request) -> Response:
         """Create a new workflow from a template."""
         serializer = CreateWorkflowRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -122,8 +122,8 @@ class WorkflowView(views.APIView):
                 workspace=serializer.validated_data["workspace"],
             )
         except WorkflowTemplate.DoesNotExist:
-            return ProblemResponse(
-                "Workflow template not found",
+            raise DebusineAPIException(
+                title="Workflow template not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
