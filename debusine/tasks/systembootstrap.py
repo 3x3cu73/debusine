@@ -125,7 +125,7 @@ class SystemBootstrap(
         return deb822
 
     @classmethod
-    def _write_deb822s(cls, deb822s: list[Deb822], destination: Path):
+    def _write_deb822s(cls, deb822s: list[Deb822], destination: Path) -> None:
         with destination.open("wb") as f:
             for deb822 in deb822s:
                 deb822.dump(f)
@@ -174,6 +174,7 @@ class SystemBootstrap(
         except KeyError:
             raise ValueError(f"Cannot find components in {release_url}")
 
+        assert isinstance(components, list)
         for component in components:
             if re.search("^[A-Za-z][-/A-Za-z]*$", component) is None:
                 raise ValueError(

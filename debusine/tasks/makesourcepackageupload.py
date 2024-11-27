@@ -133,25 +133,18 @@ ls -lh "$2"
         self._prepare_executor_instance()
         return True
 
-    def _cmdline(self):
+    def _cmdline(self) -> list[str]:
         """Build full makesourcepackageupload.sh command line."""
-        cmdline = []
-
-        cmdline += (
+        return [
             "bash",
             "-x",  # trace commands for debug log
             "-e",  # safely stop on error
             str(self._shell_script),
-        )
-
-        cmdline += (
             str(self._dsc_path),
             str(self._changes_path),
             self.data.since_version or "",
             self.data.target_distribution or "",
-        )
-
-        return cmdline
+        ]
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100

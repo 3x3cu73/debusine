@@ -14,6 +14,7 @@ import os
 import tarfile
 from io import BytesIO
 from pathlib import Path
+from typing import BinaryIO
 from unittest import TestCase, mock
 from unittest.mock import MagicMock, call
 
@@ -399,7 +400,9 @@ class PiupartsTaskTests(
             with_dev=False, with_resolvconf_symlink=True
         )
 
-        def fake_mmtarfilter(args, stdin, stdout):  # noqa: U100
+        def fake_mmtarfilter(
+            args: list[str], stdin: BinaryIO, stdout: BinaryIO  # noqa: U100
+        ) -> None:
             """Fake for run() that decompresses the tar."""
             stdout.write(lzma.decompress(stdin.read()))
 

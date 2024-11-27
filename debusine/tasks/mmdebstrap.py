@@ -48,7 +48,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         self._customization_script: Path | None = None
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 

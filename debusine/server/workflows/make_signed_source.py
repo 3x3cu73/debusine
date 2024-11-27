@@ -26,6 +26,7 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     ExtractForSigningData,
     ExtractForSigningInput,
+    LookupDict,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
@@ -64,6 +65,10 @@ class MakeSignedSourceWorkflow(
             )
 
             for signing_template_lookup in signing_templates_lookup:
+                # filter_artifact_lookup always returns a parsed list of
+                # single lookups.
+                assert not isinstance(signing_template_lookup, LookupDict)
+
                 extracted_work_request, extracted_lookup = (
                     self._populate_extract_for_signing(
                         template_artifact=signing_template_lookup,

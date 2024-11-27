@@ -65,7 +65,7 @@ class Sbuild(
     ) -> None:
         """Initialize the sbuild task."""
         super().__init__(task_data, dynamic_task_data)
-        self.chroots = None
+        self.chroots: list[str] | None = None
         self.builder = "sbuild"
 
         # dsc_file Path. Set by self.configure_for_execution()
@@ -123,7 +123,7 @@ class Sbuild(
         )
 
     @staticmethod
-    def _call_dpkg_architecture():  # pragma: no cover
+    def _call_dpkg_architecture() -> str:  # pragma: no cover
         return (
             subprocess.check_output(["dpkg", "--print-architecture"])
             .decode("utf-8")
@@ -131,7 +131,7 @@ class Sbuild(
         )
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
@@ -168,7 +168,7 @@ class Sbuild(
         return True
 
     @staticmethod
-    def _call_schroot_list():  # pragma: no cover
+    def _call_schroot_list() -> str:  # pragma: no cover
         return (
             subprocess.check_output(["schroot", "--list"])
             .decode("utf-8")
@@ -192,7 +192,7 @@ class Sbuild(
                 chroots.append(line[7:-7])
         return chroots
 
-    def _update_chroots_list(self):
+    def _update_chroots_list(self) -> None:
         """
         Populate the self.chroots list, if the list is empty.
 
@@ -202,7 +202,7 @@ class Sbuild(
             return
         self.chroots = self._list_chroots()
 
-    def _verify_schroot(self):
+    def _verify_schroot(self) -> bool:
         """Verify a suitable schroot exists."""
         self._update_chroots_list()
 
@@ -565,7 +565,7 @@ class Sbuild(
         remote_binary_upload: RemoteArtifact | None,
         remote_binary_packages: list[RemoteArtifact],
         remote_signing_input: RemoteArtifact | None,
-    ):
+    ) -> None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 

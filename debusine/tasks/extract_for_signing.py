@@ -74,7 +74,7 @@ class ExtractForSigning(
             return False
 
         executor_available_key = f"executor:{self.backend}:available"
-        return worker_metadata.get(executor_available_key, False)
+        return bool(worker_metadata.get(executor_available_key, False))
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -236,7 +236,11 @@ class ExtractForSigning(
             / "files.json",
             local_files_json_path,
         )
-        return json.loads(local_files_json_path.read_text())
+        manifest = json.loads(local_files_json_path.read_text())
+        # For mypy.  If the manifest isn't a JSON object, we'll get a
+        # run-time error almost immediately afterwards anyway.
+        assert isinstance(manifest, dict)
+        return manifest
 
     def _make_signing_input_artifact(
         self, package: str, metadata: dict[str, Any]

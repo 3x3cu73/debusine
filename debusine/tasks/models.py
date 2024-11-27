@@ -10,11 +10,12 @@
 """Models used by debusine tasks."""
 
 import re
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeAlias, Union
+from typing import Annotated, Any, Generic, Literal, TypeAlias, TypeVar, Union
 
 try:
     import pydantic.v1 as pydantic
@@ -26,9 +27,11 @@ import yaml
 from debusine.artifacts.models import BareDataCategory
 from debusine.client.models import LookupChildType
 
+_Get = TypeVar("_Get", covariant=True)
+
 
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
-class classproperty:
+class classproperty(Generic[_Get]):
     """
     classproperty definition.
 
@@ -36,11 +39,13 @@ class classproperty:
     that can be accessed directly from the class.
     """
 
-    def __init__(self, method=None):
+    def __init__(self, method: Callable[[Any], _Get]) -> None:
         """Define __init__."""
         self.fget = method
 
-    def __get__(self, instance, cls=None):  # noqa:
+    def __get__(
+        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
+    ) -> _Get:
         """Define __get__."""
         return self.fget(cls)
 
@@ -56,8 +61,8 @@ class TaskTypes(StrEnum):
     WAIT = "Wait"
 
     @classproperty
-    def choices(cls):
-        """To be compatible with django.db.models.TextChoice."""
+    def choices(cls) -> list[tuple[str, str]]:
+        """To be compatible with django.db.models.TextChoices."""
         return [(item, item) for item in cls]
 
 
@@ -69,8 +74,8 @@ class WorkerType(StrEnum):
     SIGNING = "signing"
 
     @classproperty
-    def choices(cls):
-        """To be compatible with django.db.models.TextChoice."""
+    def choices(cls) -> list[tuple[str, str]]:
+        """To be compatible with django.db.models.TextChoices."""
         return [(item, item) for item in cls]
 
 
@@ -346,7 +351,9 @@ class LookupMultiple(BaseTaskDataModel):
                 "a list"
             )
 
-    def __iter__(self):
+    def __iter__(  # type: ignore[override]
+        self,
+    ) -> Iterator[LookupSingle | LookupDict]:
         """Iterate over individual lookups."""
         return iter(self.__root__)
 
@@ -587,7 +594,9 @@ class LintianInput(BaseTaskDataModel):
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def check_one_of_source_or_binary(cls, values):
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Ensure a source or binary artifact is present."""
         if values.get("source_artifact") is None and not values.get(
             "binary_artifacts"
@@ -672,7 +681,9 @@ class DebDiffInput(BaseTaskDataModel):
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def check_one_of_source_or_binary(cls, values):
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Ensure only source or binary artifacts are present."""
         if (values.get("source_artifacts") is None) == (
             values.get("binary_artifacts") is None
@@ -969,7 +980,9 @@ class SbuildData(BaseTaskDataWithExecutor):
 
     @pydantic.root_validator
     @classmethod
-    def check_one_of_backend_or_environment(cls, values):
+    def check_one_of_backend_or_environment(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Make sure that backends have the arguments they need."""
         if values.get("backend") == BackendType.SCHROOT:
             if values.get("distribution") is None:
@@ -995,10 +1008,12 @@ class SbuildData(BaseTaskDataWithExecutor):
 
     @pydantic.root_validator
     @classmethod
-    def check_binnmu_against_components(cls, values):
+    def check_binnmu_against_components(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Binnmus are incompatible with architecture-independent builds."""
         if values.get("binnmu") is not None:
-            if SbuildBuildComponent.ALL in values.get("build_components"):
+            if SbuildBuildComponent.ALL in values.get("build_components", []):
                 raise ValueError(
                     "Cannot build architecture-independent packages in a binNMU"
                 )

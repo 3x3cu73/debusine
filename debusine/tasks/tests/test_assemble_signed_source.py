@@ -1100,7 +1100,9 @@ class AssembleSignedSourceTests(
         debusine_mock.upload_artifact.side_effect = upload_artifact
 
         def run(
-            args: list[str], run_as_root: bool = False, **kwargs  # noqa: U100
+            args: list[str],
+            run_as_root: bool = False,  # noqa: U100
+            **kwargs: Any,
         ) -> subprocess.CompletedProcess[AnyStr]:
             if args[0] == "apt-get":
                 return subprocess.CompletedProcess(args, 0)

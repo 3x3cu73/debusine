@@ -38,7 +38,7 @@ from debusine.test.utils import create_artifact_response, create_file_response
 
 
 def _mock_run(
-    args: list[str], run_as_root: bool = False, **kwargs  # noqa: U100
+    args: list[str], run_as_root: bool = False, **kwargs: Any  # noqa: U100
 ) -> subprocess.CompletedProcess[AnyStr]:
     """Mock InstanceInterface.run using subprocess.run."""
     kwargs.setdefault("stdout", subprocess.PIPE)

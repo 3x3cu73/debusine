@@ -128,7 +128,7 @@ class MergeUploads(
 
         return True
 
-    def _cmdline(self):
+    def _cmdline(self) -> list[str]:
         """Build full mergechanges command line."""
         cmdline = ['mergechanges']
 

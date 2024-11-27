@@ -94,7 +94,7 @@ class TaskConfigError(Exception):
         super().__init__(message)
         self.original_exception = original_exception
 
-    def __str__(self):
+    def __str__(self) -> str:
         """
         Return a string representation.
 
@@ -107,7 +107,7 @@ class TaskConfigError(Exception):
                 f"{self.original_exception})"
             )
 
-        return self.args[0]
+        return str(self.args[0])
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -351,6 +351,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         """
         task_architecture = getattr(self.data, "host_architecture", None)
         if task_architecture is not None:
+            assert isinstance(task_architecture, str)
             return task_architecture
         return self.worker_host_architecture
 
@@ -1025,7 +1026,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         log_filename: str,
         run_as_root: bool = False,
         check: bool = True,
-    ):
+    ) -> None:
         """Run cmd within the executor, logging the output to log_name."""
         assert self.executor_instance
         with self.open_debug_log_file(log_filename, mode="ab") as cmd_log:
@@ -1094,7 +1095,7 @@ class RunCommandTask(
     CMD_LOG_SEPARATOR = "--------------------"
     CMD_LOG_FILENAME = "cmd-output.log"
 
-    def run(self, execute_directory) -> bool:
+    def run(self, execute_directory: Path) -> bool:
         """
         Run a single command via the executor.
 
@@ -1152,7 +1153,9 @@ class RunCommandTask(
     def _write_utf8(file: BinaryIO, text: str) -> None:
         file.write(text.encode("utf-8", errors="replace") + b"\n")
 
-    def _write_popen_result(self, file: BinaryIO, p: subprocess.Popen[AnyStr]):
+    def _write_popen_result(
+        self, file: BinaryIO, p: subprocess.Popen[AnyStr]
+    ) -> None:
         self._write_utf8(file, f"\naborted: {self.aborted}")
         self._write_utf8(file, f"returncode: {p.returncode}")
 
@@ -1363,7 +1366,7 @@ class RunCommandTask(
         return popen.wait(timeout)
 
     @staticmethod
-    def _send_signal_pid(pid, signal) -> bool:
+    def _send_signal_pid(pid: int, signal: signal.Signals) -> bool:
         try:
             os.kill(pid, signal)
         except ProcessLookupError:
@@ -1372,7 +1375,7 @@ class RunCommandTask(
         return True
 
     @staticmethod
-    def _send_signal_group(process_group, signal) -> None:
+    def _send_signal_group(process_group: int, signal: signal.Signals) -> None:
         """Send signal to the process group."""
         try:
             os.killpg(process_group, signal)
