@@ -10,7 +10,8 @@
 """DebusineBaseCommand extends BaseCommand with extra functionality."""
 
 import signal
-from typing import Any
+import types
+from typing import Any, NoReturn
 
 import yaml
 from django.core.management import BaseCommand, CommandError
@@ -22,7 +23,7 @@ class DebusineBaseCommand(BaseCommand):
     """Extend Django Base Command with functionality used by Debusine."""
 
     @staticmethod
-    def _exit_handler(signum, frame):
+    def _exit_handler(signum: int, frame: types.FrameType | None) -> NoReturn:
         """
         Exit without printing Python's default stack trace.
 
@@ -34,7 +35,9 @@ class DebusineBaseCommand(BaseCommand):
         signum, frame  # fake usage for vulture
         raise SystemExit(3)
 
-    def cleanup_arguments(self, *args, **options):  # noqa: U100
+    def cleanup_arguments(
+        self, *args: Any, **options: Any  # noqa: U100
+    ) -> None:
         """
         Clean up objects created by parsing arguments.
 
@@ -42,7 +45,7 @@ class DebusineBaseCommand(BaseCommand):
         :py:class:`argparse.FileType`.
         """
 
-    def execute(self, *args, **options):
+    def execute(self, *args: Any, **options: Any) -> None:
         """
         Debusine BaseCommand common functionality.
 
@@ -64,7 +67,7 @@ class DebusineBaseCommand(BaseCommand):
         finally:
             self.cleanup_arguments(*args, **options)
 
-    def print_verbose(self, msg: str):
+    def print_verbose(self, msg: str) -> None:
         r"""Write msg + "\n" to self.stdout if self.verbosity > 1."""
         if self.verbosity > 1:
             self.stdout.write(msg)
