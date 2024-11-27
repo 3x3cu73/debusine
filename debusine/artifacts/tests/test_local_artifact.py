@@ -607,7 +607,6 @@ class UploadTests(TestCase):
             "debusine.artifacts.local_artifact.files_in_meta_file_match_files"
         )
         mocked = patcher.start()
-        mocked.return_value = files
         self.addCleanup(patcher.stop)
 
         self.assertEqual(
@@ -906,6 +905,14 @@ class SourcePackageTests(TestCase):
         self.assertEqual(package.files, expected_files)
         self.assertEqual(package.data, expected_data)
 
+    def test_create_invalid_dsc_raise_value_error(self) -> None:
+        """Raise ValueError: invalid .dsc file."""
+        file = self.create_temporary_file(suffix=".dsc")
+
+        expected_message = fr"{file.name} is not a valid \.dsc file"
+        with self.assertRaisesRegex(ValueError, expected_message):
+            SourcePackage.create(name="hello", version="1.0", files=[file])
+
     def test_files_no_contain_dsc_raise_value_error(self) -> None:
         """Raise ValueError: missing expected .dsc file."""
         file = self.create_temporary_file()
@@ -933,18 +940,15 @@ class SourcePackageTests(TestCase):
 
     def test_files_contains_files_in_dsc_call_implementation(self) -> None:
         """Test files_contains_files_in_dsc call the utils method."""
-        result = {"a": "b"}
+        files = {"a": Path("b")}
         patcher = mock.patch(
             "debusine.artifacts.local_artifact.files_in_meta_file_match_files"
         )
         mocked = patcher.start()
-        mocked.return_value = result
         self.addCleanup(patcher.stop)
 
-        files: dict[str, Path] = {}
-
         self.assertEqual(
-            SourcePackage.files_contains_files_in_dsc(files), result
+            SourcePackage.files_contains_files_in_dsc(files), files
         )
 
         mocked.assert_called_with(".dsc", deb822.Dsc, files)
