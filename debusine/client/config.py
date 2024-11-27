@@ -9,9 +9,12 @@
 
 """Config reader for the debusine clients."""
 
+import os
 import sys
+from collections.abc import MutableMapping
 from configparser import ConfigParser
 from pathlib import Path
+from typing import NoReturn, TextIO
 
 
 class ConfigHandler(ConfigParser):
@@ -29,11 +32,11 @@ class ConfigHandler(ConfigParser):
     def __init__(
         self,
         *,
-        server_name=None,
-        config_file_path=DEFAULT_CONFIG_FILE_PATH,
-        stdout=sys.stdout,
-        stderr=sys.stderr,
-    ):
+        server_name: str | None = None,
+        config_file_path: str | os.PathLike[str] = DEFAULT_CONFIG_FILE_PATH,
+        stdout: TextIO = sys.stdout,
+        stderr: TextIO = sys.stderr,
+    ) -> None:
         """
         Initialize variables and reads the configuration file.
 
@@ -51,7 +54,7 @@ class ConfigHandler(ConfigParser):
         if not self.read(self._config_file_path):
             self._fail(f'Cannot read {self._config_file_path} .')
 
-    def server_configuration(self):
+    def server_configuration(self) -> MutableMapping[str, str]:
         """
         Return the server configuration.
 
@@ -65,12 +68,12 @@ class ConfigHandler(ConfigParser):
 
         return self._server_configuration(server_name)
 
-    def _fail(self, message):
+    def _fail(self, message: str) -> NoReturn:
         """Write message to self._stderr and aborts with exit code 3."""
         self._stderr.write(message + "\n")
         raise SystemExit(3)
 
-    def _default_server_name(self):
+    def _default_server_name(self) -> str:
         """Return default server name or aborts."""
         if 'General' not in self:
             self._fail(
@@ -88,7 +91,9 @@ class ConfigHandler(ConfigParser):
 
         return self['General']['default-server']
 
-    def _server_configuration(self, server_name):
+    def _server_configuration(
+        self, server_name: str
+    ) -> MutableMapping[str, str]:
         """Return configuration for server_name or aborts."""
         section_name = f'server:{server_name}'
 
@@ -105,29 +110,27 @@ class ConfigHandler(ConfigParser):
         return server_configuration
 
     def _ensure_server_configuration(
-        self, server_configuration, server_section_name
-    ):
+        self,
+        server_configuration: MutableMapping[str, str],
+        server_section_name: str,
+    ) -> None:
         """Check keys for server_section_name. Aborts if there are errors."""
         keys = ('api-url', 'scope', 'token')
 
         missing_keys = keys - server_configuration.keys()
 
         if len(missing_keys) > 0:
-            missing_keys = ', '.join(sorted(missing_keys))
             self._fail(
                 f'Missing required keys in the section '
-                f'[{server_section_name}]: {missing_keys} in '
-                f'{self._config_file_path} .'
+                f'[{server_section_name}]: {", ".join(sorted(missing_keys))} '
+                f'in {self._config_file_path} .'
             )
 
         extra_keys = server_configuration.keys() - keys
 
         if len(extra_keys) > 0:
-            extra_keys = ', '.join(sorted(extra_keys))
             self._fail(
                 f'Invalid keys in the section '
-                f'[{server_section_name}]: {extra_keys} in '
-                f'{self._config_file_path} .'
+                f'[{server_section_name}]: {", ".join(sorted(extra_keys))} '
+                f'in {self._config_file_path} .'
             )
-
-        return True

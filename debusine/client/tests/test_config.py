@@ -12,6 +12,7 @@
 import io
 from configparser import ConfigParser
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
 
 from debusine.client.config import ConfigHandler
@@ -53,7 +54,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         return temp_file
 
     def build_config_handler(
-        self, config_parser, **config_kwargs
+        self, config_parser: ConfigParser, **config_kwargs: Any
     ) -> ConfigHandler:
         """Return ConfigHandler for config_parser."""
         temporary_config = self.write_configuration(config_parser)

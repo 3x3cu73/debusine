@@ -31,7 +31,7 @@ class DebusineHttpClient:
 
     def __init__(
         self, api_url: str, token: str | None, scope: str | None = None
-    ):
+    ) -> None:
         """Initialize DebusineHttpClient."""
         self._api_url = api_url
         self._scope = scope
@@ -128,6 +128,26 @@ class DebusineHttpClient:
             expected_statuses=expected_statuses,
         )
 
+    @overload
+    def patch(
+        self,
+        path: str,
+        expected_class: None,
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> None: ...
+
+    @overload
+    def patch(
+        self,
+        path: str,
+        expected_class: type[ClientModel],
+        data: dict[str, Any] | None,
+        *,
+        expected_statuses: list[int] | None = None,
+    ) -> ClientModel: ...
+
     def patch(
         self,
         path: str,
@@ -135,7 +155,7 @@ class DebusineHttpClient:
         data: dict[str, Any] | None,
         *,
         expected_statuses: list[int] | None = None,
-    ):
+    ) -> ClientModel | None:
         """
         Make an HTTP PATCH request to path.
 
@@ -286,7 +306,7 @@ class DebusineHttpClient:
                 f'code: {response.status_code} ({url})'
             )
 
-    def _ensure_session(self):
+    def _ensure_session(self) -> None:
         if self._session is None:
             self._session = requests.Session()
             adapter = requests.adapters.HTTPAdapter(
@@ -306,7 +326,7 @@ class DebusineHttpClient:
             self._session.mount("https://", adapter)
 
     @staticmethod
-    def _debusine_problem(response) -> dict[Any, Any] | None:
+    def _debusine_problem(response: requests.Response) -> dict[Any, Any] | None:
         """If response is an application/problem+json returns the body JSON."""
         if response.headers["content-type"] == "application/problem+json":
             try:
@@ -314,6 +334,7 @@ class DebusineHttpClient:
             except json.JSONDecodeError:
                 return None
 
+            assert isinstance(content, dict)
             return content
 
         return None
