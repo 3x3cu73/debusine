@@ -165,7 +165,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
     @classmethod
     @contextlib.contextmanager
     def _temporary_directory_with_token_file(
-        cls, token
+        cls, token: str
     ) -> Generator[str, None, None]:
         with cls._temporary_config_directory() as temp_directory:
             token_path = os.path.join(temp_directory, 'token')
@@ -377,7 +377,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
 
     @staticmethod
     def create_configuration(
-        directory, configuration: str = '[General]\n'
+        directory: str, configuration: str = '[General]\n'
     ) -> None:
         """
         Create a file named config.ini in directory with configuration_str.
