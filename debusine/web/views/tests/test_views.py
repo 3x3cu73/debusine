@@ -31,6 +31,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.templatetags import debusine as template_debusine
 from debusine.web.views import UserTokenDeleteView
@@ -436,39 +437,31 @@ class UserTokenCreateViewTests(TestCase):
 class UserTokenUpdateViewTests(TestCase):
     """Tests for UserTokenCreateView when editing a token."""
 
-    user: ClassVar[User]
-    token: ClassVar[Token]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Initialize class data."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="testuser", password="testpass", email="user@example.com"
-        )
-        cls.token = Token.objects.create(user=cls.user, comment="A comment")
+    scenario = scenarios.DefaultScopeUser()
 
     def test_edit_token(self) -> None:
         """Get "user:token-edit" to edit a token."""
-        self.client.force_login(self.user)
+        token = self.scenario.user_token
+        self.client.force_login(self.scenario.user)
 
         enabled = True
         comment = "This is a token"
 
         response = self.client.post(
-            reverse("user:token-edit", kwargs={"pk": self.token.pk}),
+            reverse("user:token-edit", kwargs={"pk": token.pk}),
             {"comment": comment, "enabled": enabled},
         )
 
         self.assertRedirects(response, reverse("user:token-list"))
 
-        self.token.refresh_from_db()
+        token.refresh_from_db()
 
-        self.assertEqual(self.token.comment, comment)
-        self.assertEqual(self.token.enabled, enabled)
+        self.assertEqual(token.comment, comment)
+        self.assertEqual(token.enabled, enabled)
 
     def test_get_404_not_found(self) -> None:
         """Get of token/PK/ that exist but belongs to another user: 404."""
+        token = self.scenario.user_token
         user2 = get_user_model().objects.create(
             username="testuser2",
             password="testpass2",
@@ -477,15 +470,16 @@ class UserTokenUpdateViewTests(TestCase):
 
         self.client.force_login(user2)
         response = self.client.get(
-            reverse("user:token-edit", kwargs={"pk": self.token.pk})
+            reverse("user:token-edit", kwargs={"pk": token.pk})
         )
 
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
     def test_put_404_not_found(self) -> None:
         """Put of token/PK/ that exist but belongs to another user: 404."""
+        token = self.scenario.user_token
         user2 = get_user_model().objects.create(
             username="testuser2",
             password="testpass2",
@@ -496,20 +490,21 @@ class UserTokenUpdateViewTests(TestCase):
         comment = "This is the new comment"
         enabled = False
         response = self.client.put(
-            reverse("user:token-edit", kwargs={"pk": self.token.pk}),
+            reverse("user:token-edit", kwargs={"pk": token.pk}),
             {"comment": comment, "enabled": enabled},
         )
 
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
     def test_initial_form(self) -> None:
         """Get request to ensure the form is displayed."""
-        self.client.force_login(self.user)
+        token = self.scenario.user_token
+        self.client.force_login(self.scenario.user)
 
         response = self.client.get(
-            reverse("user:token-edit", kwargs={"pk": self.token.pk})
+            reverse("user:token-edit", kwargs={"pk": token.pk})
         )
 
         self.assertContains(
@@ -523,39 +518,30 @@ class UserTokenUpdateViewTests(TestCase):
         )
         assert isinstance(response, SimpleTemplateResponse)
         self.assertEqual(
-            response.context_data["form"]["comment"].initial, self.token.comment
+            response.context_data["form"]["comment"].initial,
+            token.comment,
         )
 
 
 class UserTokenDeleteViewTests(TestCase):
     """Tests for UserTokenDeleteView."""
 
-    user: ClassVar[User]
-    token: ClassVar[Token]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up objects used in the tests."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="testuser", password="testpass"
-        )
-
-        cls.token = Token.objects.create(user=cls.user)
+    scenario = scenarios.DefaultScopeUser()
 
     def test_get_delete_token_authenticated_user(self) -> None:
         """Get request to delete a token. Token information is returned."""
-        self.client.force_login(self.user)
+        token = self.scenario.user_token
+        self.client.force_login(self.scenario.user)
 
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         expected_contents = (
             "<ul>"
-            f"<li>Comment: {self.token.comment}</li>"
-            f"<li>Enabled: {html_check_icon(self.token.enabled)}</li>"
-            f"<li>Created at: {date_format(self.token.created_at)}</li>"
+            f"<li>Comment: {token.comment}</li>"
+            f"<li>Enabled: {html_check_icon(token.enabled)}</li>"
+            f"<li>Created at: {date_format(token.created_at)}</li>"
             "</ul>"
         )
 
@@ -563,16 +549,17 @@ class UserTokenDeleteViewTests(TestCase):
 
     def test_post_delete_token_authenticated_user(self) -> None:
         """Post request to delete a token. The token is deleted."""
-        self.client.force_login(self.user)
+        token = self.scenario.user_token
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         self.assertRedirects(response, reverse("user:token-list"))
 
         # The token was deleted
-        self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 0)
+        self.assertEqual(Token.objects.filter(pk=token.pk).count(), 0)
 
     def test_get_delete_token_non_authenticated(self) -> None:
         """
@@ -580,8 +567,9 @@ class UserTokenDeleteViewTests(TestCase):
 
         The token is not displayed.
         """
+        token = self.scenario.user_token
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         self.assertContains(
@@ -590,11 +578,11 @@ class UserTokenDeleteViewTests(TestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_403_FORBIDDEN
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
         response = self.client.post(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         self.assertContains(
@@ -603,7 +591,7 @@ class UserTokenDeleteViewTests(TestCase):
             status_code=status.HTTP_403_FORBIDDEN,
         )
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_403_FORBIDDEN
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
     def test_get_post_delete_token_another_user(self) -> None:
@@ -612,6 +600,7 @@ class UserTokenDeleteViewTests(TestCase):
 
         The token is not deleted neither displayed.
         """
+        token = self.scenario.user_token
         user2 = get_user_model().objects.create_user(
             username="testuser2",
             password="testpass2",
@@ -621,24 +610,24 @@ class UserTokenDeleteViewTests(TestCase):
         self.client.force_login(user2)
 
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": self.token.pk})
+            reverse("user:token-delete", kwargs={"pk": token.pk})
         )
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertNotContains(
-            response, self.token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
-        self.assertEqual(Token.objects.filter(pk=self.token.pk).count(), 1)
+        self.assertEqual(Token.objects.filter(pk=token.pk).count(), 1)
 
 
 class WidgetTests(TestCase):

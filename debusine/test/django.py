@@ -12,6 +12,8 @@
 import abc
 import asyncio
 import contextlib
+import copy
+import inspect
 import io
 import itertools
 import unittest
@@ -53,6 +55,7 @@ from debusine.db.models.permissions import (
     get_resource_scope,
     get_resource_workspace,
 )
+from debusine.db.playground.scenarios import Scenario
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
@@ -203,27 +206,6 @@ class JSONResponseProtocol(Protocol):
 
     def json(self) -> Any:
         """Return the body of the response, parsed as JSON."""
-
-
-class PlaygroundMixin:
-    """Playground-specific test case setup."""
-
-    #: set to False if you do not need a playground in your test case
-    playground_needed: bool = True
-
-    #: set to False if you need a playground with a LocalFileStore instead of
-    #: an in-memory version
-    playground_memory_file_store: bool = True
-
-    @classmethod
-    def create_playground(cls) -> Playground:
-        """
-        Create the playground object.
-
-        This method can be overridden by subclasses to create a playground with
-        a different configuration
-        """
-        return Playground(memory_file_store=cls.playground_memory_file_store)
 
 
 class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
@@ -435,6 +417,52 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 self.fail(buf.getvalue())
 
 
+class PlaygroundMixin(BaseDjangoTestCase):
+    """
+    Playground-specific test case setup.
+
+    Class annotations are scanned in test case setup for Scenario instances,
+    which are automatically instantiated and set in the class.
+
+    Scenario instances can be annotated with a dict, which will provide extra
+    arguments passed to playground.scenario(). This can be used, for example,
+    to call ``set_current``::
+
+      scenario: Annotated[ClassVar[DefaultContext], {"set_current": True}]
+    """
+
+    #: set to False if you do not need a playground in your test case
+    playground_needed: bool = True
+
+    #: set to False if you need a playground with a LocalFileStore instead of
+    #: an in-memory version
+    playground_memory_file_store: bool = True
+
+    @classmethod
+    def create_playground(cls) -> Playground:
+        """
+        Create the playground object.
+
+        This method can be overridden by subclasses to create a playground with
+        a different configuration
+        """
+        return Playground(memory_file_store=cls.playground_memory_file_store)
+
+    @classmethod
+    def list_playground_scenarios(
+        cls,
+    ) -> Generator[tuple[str, Scenario], None, None]:
+        """
+        List the scenarios configured in the test case.
+
+        Generate tuples like ``(name, scenario)``.
+        """
+        for name, value in inspect.getmembers(cls):
+            if not isinstance(value, Scenario):
+                continue
+            yield name, value
+
+
 class TransactionTestCase(
     PlaygroundMixin,
     BaseDjangoTestCase,
@@ -451,6 +479,15 @@ class TransactionTestCase(
             # TransactionTestCase does not support setUpTestData, so we need a
             # playground instance per test method
             self.playground = self.enterContext(self.create_playground())
+            # Instantiate playground scenarios
+            for name, scenario in self.__class__.list_playground_scenarios():
+                # Make a copy of the blank scenario in the class
+                method_scenario = copy.deepcopy(scenario)
+                # Instantiate a different one for each test method
+                self.playground.build_scenario(
+                    method_scenario, scenario_name=name, set_current=True
+                )
+                setattr(self, name, method_scenario)
 
 
 class TestCase(
@@ -467,9 +504,25 @@ class TestCase(
         """Create a playground to setup test data."""
         super().setUpTestData()
         if cls.playground_needed:
-            # For TransactionTestCase, setUpTestData is not called, and a
-            # playground will have to be instantiated in setUp instead
             cls.playground = cls.enterClassContext(cls.create_playground())
+            for name, scenario in cls.list_playground_scenarios():
+                # set_current is delayed to the setUp method
+                cls.playground.build_scenario(
+                    scenario, scenario_name=name, set_current=False
+                )
+
+    def setUp(self) -> None:
+        """Create a playground for TransactionTestCase."""
+        super().setUp()
+        if self.playground_needed:
+            for name, scenario in self.playground.scenarios.items():
+                # Replace the class version of the scenario with its deepcopied
+                # version
+                setattr(self, name, scenario)
+                # BaseDjangoTestCase.setUp calls context.reset, so we need to
+                # call set_current here instead of in setUpTestData
+                if scenario.needs_set_current:
+                    scenario.set_current()
 
     @classmethod
     def create_file_in_backend(

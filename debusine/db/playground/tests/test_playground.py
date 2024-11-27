@@ -31,6 +31,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
 )
+from debusine.db.playground import scenarios
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
@@ -843,3 +844,52 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertFalse(token.enabled)
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
+
+    def test_scenario(self) -> None:
+        """Test building a scenario."""
+        playground = Playground()
+        scenario = scenarios.DefaultContext()
+        playground.build_scenario(scenario)
+        self.assertIsNotNone(scenario.scope)
+        self.assertEqual(playground.scenarios, {})
+        self.assertIsNone(context.scope)
+
+    def test_scenario_named(self) -> None:
+        """Test building a named scenario."""
+        playground = Playground()
+        scenario = scenarios.DefaultContext()
+        playground.build_scenario(scenario, scenario_name="test")
+        self.assertIsNotNone(scenario.scope)
+        self.assertEqual(playground.scenarios, {"test": scenario})
+        self.assertIsNone(context.scope)
+
+    def test_scenario_set_current(self) -> None:
+        """Test building a scenario with set_current."""
+        with context.local():
+            playground = Playground()
+            scenario = scenarios.DefaultContext(set_current=True)
+            playground.build_scenario(
+                scenario, scenario_name="test", set_current=True
+            )
+            self.assertEqual(playground.scenarios, {"test": scenario})
+            self.assertEqual(context.scope, scenario.scope)
+
+    def test_scenario_set_current_not_requested(self) -> None:
+        """Test building a scenario with set_current."""
+        with context.local():
+            playground = Playground()
+            scenario = scenarios.DefaultContext()
+            playground.build_scenario(
+                scenario, scenario_name="test", set_current=True
+            )
+            self.assertEqual(playground.scenarios, {"test": scenario})
+            self.assertIsNone(context.scope)
+
+    def test_scenario_set_current_not_yet(self) -> None:
+        """Test building a scenario with set_current."""
+        with context.local():
+            playground = Playground()
+            scenario = scenarios.DefaultContext(set_current=True)
+            playground.build_scenario(scenario, scenario_name="test")
+            self.assertEqual(playground.scenarios, {"test": scenario})
+            self.assertIsNone(context.scope)

@@ -17,25 +17,18 @@ from django.db import IntegrityError
 from django.utils import timezone
 
 from debusine.db.models import Group, Identity, Scope, Token, User, Worker
+from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
 
 class TokenTests(ChannelsHelpersMixin, TestCase):
     """Unit tests of the ``Token`` model."""
 
-    user: ClassVar[User]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="john", email="john@example.com"
-        )
+    scenario = scenarios.DefaultScopeUser()
 
     def test_save(self) -> None:
         """The model creates a Token.key on save or keeps it if it existed."""
-        token = Token.objects.create(user=self.user)
+        token = Token.objects.create(user=self.scenario.user)
 
         self.assertIsNotNone(token.id)
         self.assertEqual(len(token.key), 64)
@@ -46,7 +39,7 @@ class TokenTests(ChannelsHelpersMixin, TestCase):
 
     def test_str(self) -> None:
         """Test Token.__str__."""
-        token = Token.objects.create(user=self.user)
+        token = Token.objects.create(user=self.scenario.user)
         self.assertEqual(token.__str__(), token.hash)
 
     def test_user_field(self) -> None:
