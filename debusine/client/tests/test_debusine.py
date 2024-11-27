@@ -19,10 +19,11 @@ import os
 import stat
 import tarfile
 import textwrap
+import types
 import urllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from unittest import mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -992,7 +993,7 @@ class DebusineTests(TestCase):
         )
 
     def add_get_download_artifact_file_response(
-        self, contents
+        self, contents: bytes
     ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
@@ -1385,14 +1386,19 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         exc = aiohttp.client_exceptions.ClientError(exc_message)
 
         # Mock ws_connect to raise the ClientError exception
-        def mock_ws_connect(*args, **kwargs):
-            class MockWebSocketResponse:
-                async def __aenter__(self):
-                    raise exc
+        class MockWebSocketResponse:
+            async def __aenter__(self) -> NoReturn:
+                raise exc
 
-                async def __aexit__(self, exc_type, exc_val, exc_tb):
-                    pass  # pragma: no cover
+            async def __aexit__(
+                self,
+                exc_type: type[BaseException] | None,
+                exc_val: BaseException | None,
+                exc_tb: types.TracebackType | None,
+            ) -> None:
+                pass  # pragma: no cover
 
+        def mock_ws_connect(*args: Any, **kwargs: Any) -> MockWebSocketResponse:
             return MockWebSocketResponse()
 
         patcher = mock.patch.object(

@@ -91,7 +91,7 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def create_cli(self, argv: list[str], create_config=True) -> Cli:
+    def create_cli(self, argv: list[str], create_config: bool = True) -> Cli:
         """
         Return a Cli object using argv, self.stdout and self.stderr.
 
@@ -429,7 +429,7 @@ class CliTests(BaseCliTests):
     def test_exit_raise_system_exit_0(self) -> None:
         """Cli._exit raise SystemExit(0)."""
         with self.assertRaisesSystemExit(0):
-            Cli._exit(None, None)
+            Cli._exit(signal.SIGINT, None)
 
     def test_print_yaml(self) -> None:
         """Cli._print_yaml prints yaml to stdout."""
@@ -466,7 +466,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def assert_artifact_is_created(
         self,
-        mocked_create_artifact,
+        mocked_create_artifact: MagicMock,
         expected_workspace: str,
         expected_artifact_id: int,
         expected_files_to_upload_count: int,
@@ -516,7 +516,7 @@ class CliCreateArtifactTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
         local_artifact = mocked_create_artifact.call_args[0][1]
-        self.assertIsInstance(local_artifact, LocalArtifact)
+        assert isinstance(local_artifact, LocalArtifact)
 
         return local_artifact
 
@@ -531,8 +531,8 @@ class CliCreateArtifactTests(BaseCliTests):
         data: bytes | None = None,
         data_file: Path | Literal["-"] | None = None,
         stdin: dict[str, Any] | None = None,
-        create_artifact_return_value=None,
-        create_artifact_side_effect=None,
+        create_artifact_return_value: ArtifactResponse | None = None,
+        create_artifact_side_effect: Any = None,
         assert_system_exit_code: int | None = None,
     ) -> tuple[str, str, MagicMock]:
         """
@@ -980,8 +980,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
         id_counter = count(10)
 
         def upload_artifact(
-            self,
-            local_artifact,  # noqa: U100
+            self: Debusine,
+            local_artifact: LocalArtifact[Any],  # noqa: U100
             *,
             workspace: str | None,  # noqa: U100
             expire_at: datetime | None,  # noqa: U100
@@ -1006,7 +1006,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assert_artifacts_are_uploaded(
         self,
-        mocked_upload_artifact,
+        mocked_upload_artifact: MagicMock,
         expected_workspace: str,
         expected_artifacts: int,
         expected_files: int,
@@ -1228,7 +1228,10 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(set(artifact.files), {f"pkg_{deb_version}_all.deb"})
 
     def assertUpload(
-        self, artifact: LocalArtifact[Any], file_names: set[str], binnmu=False
+        self,
+        artifact: LocalArtifact[Any],
+        file_names: set[str],
+        binnmu: bool = False,
     ) -> None:
         """Assert that artifact is an Upload with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.UPLOAD)
@@ -1828,7 +1831,7 @@ class CliWorkRequestListTests(BaseCliTests):
         work_request_response_2 = create_work_request_response(id=2)
 
         def work_request_iter(
-            self,
+            self: Debusine,
         ) -> Generator[WorkRequestResponse, None, None]:
             yield work_request_response_1
             yield work_request_response_2
@@ -2590,7 +2593,7 @@ class CliShowArtifactTests(BaseCliTests):
 class CliShowArtifactRelationsTests(BaseCliTests):
     """Tests for Cli show-artifact-relations."""
 
-    def create_relation_response(self, **kwargs) -> RelationResponse:
+    def create_relation_response(self, **kwargs: Any) -> RelationResponse:
         """Return a RelationResponse. Use defaults for certain fields."""
         defaults: dict[str, Any] = {
             "id": 1,

@@ -10,7 +10,7 @@
 """Models used by debusine client."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -71,7 +71,7 @@ class WorkRequestResponse(StrictBaseModel):
     artifacts: list[int]
     workspace: str
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return representation of the object."""
         return f'WorkRequest: {self.id}'
 
@@ -220,7 +220,7 @@ class RelationsResponse(StrictBaseModel):
     # This model parses a list, not an object/dict.
     __root__: Sequence[RelationResponse]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[RelationResponse]:  # type: ignore[override]
         """Iterate over individual relation responses."""
         return iter(self.__root__)
 
@@ -301,7 +301,7 @@ class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
     # This model parses a list, not an object/dict.
     __root__: Sequence[LSR]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[LSR]:  # type: ignore[override]
         """Iterate over individual results."""
         return iter(self.__root__)
 
@@ -317,4 +317,6 @@ def model_to_json_serializable_dict(
 
     Replace with model_dump() in Pydantic 2.
     """
-    return json.loads(model.json())
+    serializable = json.loads(model.json())
+    assert isinstance(serializable, dict)
+    return serializable
