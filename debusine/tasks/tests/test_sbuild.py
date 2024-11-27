@@ -10,6 +10,7 @@
 """Unit tests for the sbuild task support on the worker client."""
 import itertools
 import textwrap
+import types
 from pathlib import Path
 from typing import Any
 from unittest import TestCase, mock
@@ -787,7 +788,7 @@ class SbuildTaskTests(
 
         mocked.assert_not_called()
 
-    def patch_temporary_directory(self, directories=1) -> list[Path]:
+    def patch_temporary_directory(self, directories: int = 1) -> list[Path]:
         """
         Patch sbuild.tempfile.TemporaryDirectory to return fixed directories.
 
@@ -806,7 +807,12 @@ class SbuildTaskTests(
             def __enter__(self) -> Path:
                 return next(self.paths)
 
-            def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+            def __exit__(
+                self,
+                exc_type: type[BaseException] | None,
+                exc_val: BaseException | None,
+                exc_tb: types.TracebackType | None,
+            ) -> None:
                 exc_type, exc_val, exc_tb  # fake usage for vulture
                 pass
 
@@ -1724,7 +1730,10 @@ broken-packages: 4
         self.assertEqual(debusine_mock.upload_artifact.call_count, len(calls))
 
     def _test_configure_for_execution(
-        self, *, configure_task: dict[str, Any], configure_for_execution_called
+        self,
+        *,
+        configure_task: dict[str, Any],
+        configure_for_execution_called: bool,
     ) -> None:
         """Test configure_for_execution()."""
         # Set the backend
@@ -1875,7 +1884,7 @@ broken-packages: 4
             "relates-to",
         )
 
-    def test_upload_artifacts_search_for_dsc_file(self):
+    def test_upload_artifacts_search_for_dsc_file(self) -> None:
         """
         upload_artifacts() is called with _dsc_file already set.
 
@@ -2076,7 +2085,7 @@ broken-packages: 4
 
     def assert_create_remote_binary_packages_relations(
         self,
-        debusine_mock,
+        debusine_mock: MagicMock,
         artifacts: dict[str, RemoteArtifact],
         *,
         source_artifacts_ids: list[int],

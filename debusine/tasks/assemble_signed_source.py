@@ -89,7 +89,7 @@ class AssembleSignedSource(
             return False
 
         executor_available_key = f"executor:{self.backend}:available"
-        return worker_metadata.get(executor_available_key, False)
+        return bool(worker_metadata.get(executor_available_key, False))
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface

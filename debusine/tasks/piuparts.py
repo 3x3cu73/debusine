@@ -212,7 +212,7 @@ class Piuparts(
         # Use the processed image
         self._base_tar = processed_tar
 
-    def _cmdline(self):
+    def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
         cmdline = []
 

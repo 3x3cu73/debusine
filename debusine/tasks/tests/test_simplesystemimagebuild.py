@@ -85,7 +85,10 @@ class SimpleSystemImageBuildTests(
     ) -> dict[str, Any] | None:
         """Find an action with description in recipe. Return it."""
         for action in recipe["actions"]:
-            if action.get("description") == description:
+            if (
+                isinstance(action, dict)
+                and action.get("description") == description
+            ):
                 return action
         return None
 

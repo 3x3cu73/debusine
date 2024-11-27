@@ -193,6 +193,7 @@ class ExternalTaskHelperMixin(
     def mock_debusine(self: TaskTestProtocol[ExternalTaskClass]) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
+        assert isinstance(debusine_mock, MagicMock)
 
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
@@ -222,7 +223,7 @@ class ExternalTaskHelperMixin(
             artifact_id: int,  # noqa: U100
             filename: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             with tarfile.open(destination, "w:xz") as f:
                 tarinfo = tarfile.TarInfo("./")
                 tarinfo.type = tarfile.DIRTYPE
@@ -238,7 +239,7 @@ class ExternalTaskHelperMixin(
             artifact_id: int,  # noqa: U100
             filename: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             with destination.open("wb") as f:
                 f.write(b"qcow!")
 
@@ -281,7 +282,7 @@ class ExternalTaskHelperMixin(
         )
         mocked = patcher.start()
 
-        def mock_executor_executor_instance():
+        def mock_executor_executor_instance() -> None:
             self.task.executor = MagicMock(spec=ExecutorInterface)
             self.task.executor_instance = MagicMock(spec=UnshareInstance)
             self.task.executor_instance.run.return_value.returncode = 0

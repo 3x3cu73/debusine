@@ -438,7 +438,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
-    def test_init_subclass_no_register_abstract_class(self):
+    def test_init_subclass_no_register_abstract_class(self) -> None:
         """BaseTask.__init_subclass__ does not register abstract classes."""
 
         class Abstract(BaseTask[BaseTaskData, BaseDynamicTaskData], abc.ABC):
@@ -1315,7 +1315,7 @@ class RunCommandTaskTests(
         return mocked
 
     def run_signal_logger(
-        self, task: RunCommandTaskForTesting, options
+        self, task: RunCommandTaskForTesting, options: list[str]
     ) -> int | None:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
@@ -1357,7 +1357,7 @@ class RunCommandTaskTests(
         )
 
     @staticmethod
-    def pid_exist_not_zombie(pid) -> bool:
+    def pid_exist_not_zombie(pid: int) -> bool:
         """Return True if the pid exist and is not a zombie process."""
         try:
             status = psutil.Process(pid).status()
