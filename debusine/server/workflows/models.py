@@ -235,6 +235,27 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     timeout: AutopkgtestTimeout | None = None
 
 
+class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
+    """`reverse_dependencies_autopkgtest` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    suite_collection: LookupSingle
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = []
+    arch_all_host_architecture: str = "amd64"
+    packages_allowlist: list[str] | None = None
+    packages_denylist: list[str] = []
+
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
+
+
 class LintianWorkflowData(BaseWorkflowData):
     """`lintian` workflow data."""
 

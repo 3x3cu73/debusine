@@ -10,7 +10,6 @@ Development blueprints
     permission-predicates
     ui-views
     package-upload
-    reverse-dependencies-autopkgtest
     task-configuration
     task-statistics
     build-instructions

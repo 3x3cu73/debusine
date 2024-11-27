@@ -175,6 +175,27 @@ class Collection(models.Model):
         return f"Id: {self.id} Name: {self.name} Category: {self.category}"
 
 
+class CollectionItemQuerySet(QuerySet["CollectionItem"]):
+    """Custom QuerySet for CollectionItem."""
+
+    def artifacts_in_collection(
+        self, parent_collection: Collection, category: ArtifactCategory
+    ) -> "CollectionItemQuerySet":
+        """
+        Filter to artifacts in a given parent collection.
+
+        This is tuned to use the indexes on :py:class:`CollectionItem`.
+        """
+        return self.filter(
+            parent_collection=parent_collection,
+            # Technically redundant with parent_collection, but clues
+            # PostgreSQL into using the correct index.
+            parent_category=parent_collection.category,
+            child_type=CollectionItem.Types.ARTIFACT,
+            category=category,
+        )
+
+
 class CollectionItemManager(models.Manager["CollectionItem"]):
     """Manager for CollectionItem model."""
 
@@ -294,8 +315,10 @@ class _CollectionItemTypes(models.TextChoices):
 class CollectionItem(models.Model):
     """CollectionItem model."""
 
-    objects = CollectionItemManager()
-    active_objects = CollectionItemActiveManager()
+    objects = CollectionItemManager.from_queryset(CollectionItemQuerySet)()
+    active_objects = CollectionItemActiveManager.from_queryset(
+        CollectionItemQuerySet
+    )()
 
     name = models.CharField(max_length=255)
 

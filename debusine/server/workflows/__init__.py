@@ -24,6 +24,9 @@ from debusine.server.workflows.package_publish import PackagePublishWorkflow
 from debusine.server.workflows.package_upload import PackageUploadWorkflow
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.server.workflows.qa import QAWorkflow
+from debusine.server.workflows.reverse_dependencies_autopkgtest import (
+    ReverseDependenciesAutopkgtestWorkflow,
+)
 from debusine.server.workflows.sbuild import SbuildWorkflow
 from debusine.server.workflows.update_environments import (
     UpdateEnvironmentsWorkflow,
@@ -42,6 +45,7 @@ __all__ = [
     "PackageUploadWorkflow",
     "PiupartsWorkflow",
     "QAWorkflow",
+    "ReverseDependenciesAutopkgtestWorkflow",
     "SbuildWorkflow",
     "UpdateEnvironmentsWorkflow",
     "Workflow",
