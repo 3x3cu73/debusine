@@ -176,7 +176,9 @@ class TestCase(unittest.TestCase):
         return Path(temp_dir.name)
 
     @contextlib.contextmanager
-    def assertRaisesSystemExit(self, exit_code) -> Generator[None, None, None]:
+    def assertRaisesSystemExit(
+        self, exit_code: int
+    ) -> Generator[None, None, None]:
         """Assert that raises SystemExit with the specific exit_code."""
         with self.assertRaisesRegex(
             SystemExit,

@@ -87,11 +87,11 @@ class ProblemResponse(JsonResponse):
 
     def __init__(
         self,
-        title,
-        detail=None,
-        validation_errors=None,
-        status_code=status.HTTP_400_BAD_REQUEST,
-    ):
+        title: str,
+        detail: str | None = None,
+        validation_errors: dict[str, Any] | None = None,
+        status_code: int = status.HTTP_400_BAD_REQUEST,
+    ) -> None:
         """
         Initialize object.
 
@@ -100,7 +100,7 @@ class ProblemResponse(JsonResponse):
         :param validation_errors: if not None, included in the response data.
         :param status_code: HTTP status code for the response.
         """
-        data = {"title": title}
+        data: dict[str, Any] = {"title": title}
 
         if detail is not None:
             data["detail"] = detail
