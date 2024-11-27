@@ -12,6 +12,7 @@ from typing import Any
 from unittest.mock import call, patch
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     CollectionItem,
@@ -100,6 +101,7 @@ class PackageUploadWorkflowTests(TestCase):
         ):
             w.validate_input()
 
+    @context.disable_permission_checks()
     def test_validate_input_source_package_vendor_codename_not_set(
         self,
     ) -> None:
@@ -168,7 +170,8 @@ class PackageUploadWorkflowTests(TestCase):
         -makesourcepackageupload
         -package_upload
         """
-        source = self.create_source_package()
+        with context.disable_permission_checks():
+            source = self.create_source_package()
 
         with patch.object(
             PackageUploadWorkflow,
@@ -270,9 +273,10 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_populate_source_is_package_upload(self) -> None:
         """Category source package is UPLOAD: skip makesourcepackageupload."""
-        source = self.create_source_package()
-        source.category = ArtifactCategory.UPLOAD
-        source.save()
+        with context.disable_permission_checks():
+            source = self.create_source_package()
+            source.category = ArtifactCategory.UPLOAD
+            source.save()
 
         wr = self.orchestrate(
             data={
@@ -304,7 +308,8 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_populate_package_uploads_binaries_only(self) -> None:
         """The workflow create children package uploads: binaries only."""
-        (_, binary) = self.create_source_binary_artifacts()
+        with context.disable_permission_checks():
+            (_, binary) = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -323,20 +328,21 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_populate_merge_uploads(self) -> None:
         """Test mergeuploads task is created (merge_uploads=True)."""
-        (source, binary_1) = self.create_source_binary_artifacts()
+        with context.disable_permission_checks():
+            (source, binary_1) = self.create_source_binary_artifacts()
 
-        binary_2 = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0-1", "1.0-1", "amd64"
-        )
+            binary_2 = self.playground.create_minimal_binary_packages_artifact(
+                "hello", "1.0-1", "1.0-1", "amd64"
+            )
 
-        CollectionItem.objects.create_from_artifact(
-            binary_2,
-            parent_collection=binary_1.parent_collections.earliest("id"),
-            name="binary-2",
-            created_by_user=self.playground.get_default_user(),
-            data={},
-            created_by_workflow=None,
-        )
+            CollectionItem.objects.create_from_artifact(
+                binary_2,
+                parent_collection=binary_1.parent_collections.earliest("id"),
+                name="binary-2",
+                created_by_user=self.playground.get_default_user(),
+                data={},
+                created_by_workflow=None,
+            )
 
         wr = self.orchestrate(
             data={
@@ -394,8 +400,9 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_debsign(self) -> None:
         """Upload signed artifacts."""
-        source, binary = self.create_source_binary_artifacts()
-        key, _ = self.create_artifact(category=ArtifactCategory.SIGNING_KEY)
+        with context.disable_permission_checks():
+            source, binary = self.create_source_binary_artifacts()
+            key, _ = self.create_artifact(category=ArtifactCategory.SIGNING_KEY)
 
         wr = self.orchestrate(
             data={
@@ -479,7 +486,8 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_externaldebsign(self) -> None:
         """Upload external signed artifacts."""
-        source, binary = self.create_source_binary_artifacts()
+        with context.disable_permission_checks():
+            source, binary = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -551,7 +559,8 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_upload_delayed(self) -> None:
         """Upload to a delayed queue."""
-        source = self.create_source_package()
+        with context.disable_permission_checks():
+            source = self.create_source_package()
 
         wr = self.orchestrate(
             data={"source_artifact": source.id, "delayed_days": 3}
@@ -573,7 +582,8 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        source, binary = self.create_source_binary_artifacts()
+        with context.disable_permission_checks():
+            source, binary = self.create_source_binary_artifacts()
 
         wr = self.orchestrate(
             data={
@@ -588,6 +598,7 @@ class PackageUploadWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
+    @context.disable_permission_checks()
     def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_package_upload_workflow(

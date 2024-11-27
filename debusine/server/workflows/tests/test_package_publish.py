@@ -129,7 +129,10 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_source_and_binary(self) -> None:
         """Test population with both source and binary artifacts."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        with context.disable_permission_checks():
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
         target_suite = self.create_suite_collection("bookworm")
         architectures = ("amd64", "i386", "all")
 
@@ -177,7 +180,10 @@ class PackagePublishWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_source_only(self) -> None:
         """Test population with only a source artifact."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        with context.disable_permission_checks():
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
         target_suite = self.create_suite_collection("bookworm")
 
         root = self.orchestrate(

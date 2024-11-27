@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, File
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
@@ -46,6 +47,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
+    @context.disable_permission_checks()
     def create_source_upload(self) -> Artifact:
         """Create a minimal source upload."""
         filenames = [
@@ -80,6 +82,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             PackageUploadDynamicData(input_upload_id=10),
         )
 
+    @context.disable_permission_checks()
     def test_fetch_upload_wrong_category(self) -> None:
         """fetch_upload checks the category of the input.upload artifact."""
         self.task.set_work_request(self.playground.create_work_request())
@@ -103,6 +106,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             "debusine:test\n",
         )
 
+    @context.disable_permission_checks()
     def test_fetch_upload_gathers_upload_paths(self) -> None:
         """fetch_upload gathers information from the input.upload artifact."""
         debian_upload_artifact = self.create_source_upload()
@@ -129,6 +133,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         # The .changes file is sorted to the end of upload_paths.
         self.assertTrue(upload_paths[-1].name.endswith(".changes"))
 
+    @context.disable_permission_checks()
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns False if fetch_upload returned no paths."""
         self.task.set_work_request(self.playground.create_work_request())
@@ -141,6 +146,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
         self.assertFalse(self.task.execute())
 
+    @context.disable_permission_checks()
     def test_execute_ftp(self) -> None:
         """execute() can make an upload using FTP."""
         username = "user"
@@ -171,6 +177,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 path.read_bytes(),
             )
 
+    @context.disable_permission_checks()
     def test_execute_ftp_no_path(self) -> None:
         """execute() handles FTP URLs with no path."""
         username = "user"
@@ -200,6 +207,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 path.read_bytes(),
             )
 
+    @context.disable_permission_checks()
     def test_execute_ftp_delayed(self) -> None:
         """execute() can make a delayed upload using FTP."""
         username = "user"
@@ -274,6 +282,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
         )
 
+    @context.disable_permission_checks()
     def test_execute_sftp(self) -> None:
         """execute() can make an upload using SFTP."""
         queue_directory = self.create_temporary_directory()
@@ -312,6 +321,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 (queue_directory / path.name).read_bytes(), path.read_bytes()
             )
 
+    @context.disable_permission_checks()
     def test_execute_sftp_delayed(self) -> None:
         """execute() can make a delayed upload using SFTP."""
         queue_directory = self.create_temporary_directory()
@@ -393,6 +403,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
         )
 
+    @context.disable_permission_checks()
     def test_execute_end_to_end(self) -> None:
         """End-to-end execution works."""
         username = "user"

@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
 )
 from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import CollectionItem, default_workspace
 from debusine.server.collections import (
     DebianPackageBuildLogsManager,
@@ -194,6 +195,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item.removed_at)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_no_variables(self) -> None:
         """`do_add_artifact` requires variables."""
         artifact, _ = self.create_artifact(
@@ -208,6 +210,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
                 artifact, user=self.user, workflow=self.workflow
             )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises an error for duplicate names."""
         work_request = self.playground.create_work_request()
@@ -239,6 +242,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
                 variables=data,
             )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_override_srcpkg_name_version(self) -> None:
         """
         `do_add_artifact` can override the source package name/version.
@@ -269,6 +273,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         )
         self.assertEqual(item.data, data)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_different_work_request_ids(self) -> None:
         """Adding artifacts with different work request IDs is OK."""
         work_request_1 = self.playground.create_work_request()
@@ -308,6 +313,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ],
         )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace_bare_data(self) -> None:
         """`do_add_artifact` can replace an existing bare data item."""
         work_request = self.playground.create_work_request()
@@ -356,6 +362,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item_new.data, data)
         self.assertIsNone(item_new.removed_at)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace_artifact(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         worker_1 = self.playground.create_worker()
@@ -406,6 +413,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item_new.data, {**data, "worker": worker_2.name})
         self.assertIsNone(item_new.removed_at)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         work_request = self.playground.create_work_request()
@@ -435,6 +443,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(item.artifact, artifact)
         self.assertEqual(item.data, data)
 
+    @context.disable_permission_checks()
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the item."""
         work_request = self.playground.create_work_request()
@@ -475,6 +484,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
                 "invalid", "foo", workspace=self.workspace, user=self.user
             )
 
+    @context.disable_permission_checks()
     def test_do_lookup_filter_same_work_request_single(self) -> None:
         """`do_lookup_filter`: `same_work_request` with a single lookup."""
         work_requests = [
@@ -543,6 +553,7 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             ],
         )
 
+    @context.disable_permission_checks()
     def test_do_lookup_filter_same_work_request_multiple(self) -> None:
         """`do_lookup_filter`: `same_work_request` with a multiple lookup."""
         work_requests = [

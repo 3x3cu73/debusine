@@ -16,6 +16,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -137,6 +138,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteLintianManager(collection)
 
+    @context.disable_permission_checks()
     def test_get_related_source_package_direct(self) -> None:
         """Analysis relates directly to a source package."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -154,6 +156,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
+    @context.disable_permission_checks()
     def test_get_related_source_package_via_binary_package(self) -> None:
         """Analysis relates to a source package via `debian:binary-package`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -177,6 +180,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
+    @context.disable_permission_checks()
     def test_get_related_source_package_via_binary_packages(self) -> None:
         """Analysis relates to a source package via `debian:binary-packages`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -204,6 +208,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             source_package_artifact,
         )
 
+    @context.disable_permission_checks()
     def test_get_related_source_package_via_upload(self) -> None:
         """Analysis relates to a source package via `debian:upload`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -295,6 +300,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
                 }
             )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact(self) -> None:
         """`do_add_artifact` adds the artifact."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -319,6 +325,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             {"package": "hello", "version": "1.0", "architecture": "source"},
         )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises error: duplicated CollectionItem data."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -346,6 +353,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(lintian_artifact_2, user=self.user)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_no_related_source_package(self) -> None:
         """`do_add_artifact` raises error: no related source package."""
         summary = {
@@ -361,6 +369,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(lintian_artifact, user=self.user)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_multiple_related_source_packages(self) -> None:
         """`do_add_artifact` raises error: multiple related source packages."""
         source_package_artifact_1 = self.create_source_package("hello", "1.0")
@@ -388,6 +397,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         ):
             self.manager.add_artifact(lintian_artifact, user=self.user)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_derived_from(self) -> None:
         """`do_add_artifact` stores derived-from information if given."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -422,6 +432,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
             collection_item.data["derived_from"], [source_package_item.id]
         )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -455,6 +466,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item2.artifact, lintian_artifact2)
         self.assertIsNone(collection_item2.removed_at)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -474,6 +486,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         self.assertEqual(collection_item.name, "hello_1.0_source")
         self.assertEqual(collection_item.artifact, lintian_artifact)
 
+    @context.disable_permission_checks()
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the artifact."""
         source_package_artifact = self.create_source_package("hello", "1.0")
@@ -551,6 +564,7 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("latest:hello_source"))
 
+    @context.disable_permission_checks()
     def test_lookup_return_matching_collection_item(self) -> None:
         """`lookup` returns a matching collection item."""
         items: list[CollectionItem] = []

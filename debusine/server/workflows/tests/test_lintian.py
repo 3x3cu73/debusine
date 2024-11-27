@@ -9,9 +9,10 @@
 
 """Unit tests for the lintian workflow."""
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
@@ -25,6 +26,18 @@ from debusine.test.utils import preserve_task_registry
 class LintianWorkflowTests(TestCase):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
+    source_artifact: ClassVar[Artifact]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+
+    @context.disable_permission_checks()
     def create_lintian_workflow(
         self,
         *,
@@ -89,6 +102,7 @@ class LintianWorkflowTests(TestCase):
 
         return root
 
+    @context.disable_permission_checks()
     def create_binary_package(
         self, srcpkg_name: str, srcpkg_version: str, architecture: str
     ) -> Artifact:
@@ -109,14 +123,12 @@ class LintianWorkflowTests(TestCase):
         """Test populate."""
         architectures = ("amd64", "i386", "all")
 
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         self.create_binary_package("hello", "1.0.0", "arm64")
 
         root = self.orchestrate(
             task_data={
                 "architectures": architectures,
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "binary_artifacts": [
                     f"internal@collections/name:build-{arch}"
                     for arch in architectures
@@ -163,7 +175,7 @@ class LintianWorkflowTests(TestCase):
                                 for arch in (architecture, "all")
                             ]
                         ),
-                        "source_artifact": source_artifact.id,
+                        "source_artifact": self.source_artifact.id,
                     },
                     "backend": BackendType.SCHROOT,
                     "output": {},
@@ -193,13 +205,11 @@ class LintianWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_without_architectures(self) -> None:
         """Test populate."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         binary_artifact = self.create_binary_package("hello", "1.0.0", "all")
 
         root = self.orchestrate(
             task_data={
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "binary_artifacts": [binary_artifact.id],
                 "vendor": "debian",
                 "codename": "trixie",
@@ -224,7 +234,7 @@ class LintianWorkflowTests(TestCase):
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                    "source_artifact": source_artifact.id,
+                    "source_artifact": self.source_artifact.id,
                 },
                 "backend": BackendType.UNSHARE,
                 "output": {},
@@ -235,7 +245,6 @@ class LintianWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        source = self.playground.create_source_artifact(name="hello")
         binary = self.create_binary_package("hello", "1.0.0", "all")
 
         wr = WorkRequest.objects.create_workflow(
@@ -245,7 +254,7 @@ class LintianWorkflowTests(TestCase):
                 task_name="lintian",
             ),
             data={
-                "source_artifact": source.id,
+                "source_artifact": self.source_artifact.id,
                 "binary_artifacts": [binary.id],
                 "vendor": "debian",
                 "codename": "trixie",

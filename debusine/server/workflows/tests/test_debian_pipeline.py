@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the debian pipeline workflow."""
-from typing import Any
+from typing import Any, ClassVar
 from unittest.mock import call, patch
 
 from debusine.artifacts.models import (
@@ -17,7 +17,8 @@ from debusine.artifacts.models import (
     KeyPurpose,
 )
 from debusine.client.models import LookupChildType
-from debusine.db.models import WorkRequest, WorkflowTemplate
+from debusine.db.context import context
+from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
 from debusine.server.workflows import DebianPipelineWorkflow
 from debusine.server.workflows.base import (
     WorkflowRunError,
@@ -34,6 +35,17 @@ from debusine.test.django import TestCase
 
 class DebianPipelineWorkflowTests(TestCase):
     """Unit tests for :py:class:`DebianPipelineWorkflow`."""
+
+    source_artifact: ClassVar[Artifact]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
 
     def create_debian_pipeline_workflow(
         self, *, extra_task_data: dict[str, Any]
@@ -87,25 +99,24 @@ class DebianPipelineWorkflowTests(TestCase):
         The user didn't specify "architectures", DebianPipelineWorkflow
         checks available architectures and "all" and use them.
         """
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
-        collection = self.playground.create_collection(
-            "debian",
-            CollectionCategory.ENVIRONMENTS,
-            workspace=self.playground.get_default_workspace(),
-        )
-        for arch in ["amd64", "i386"]:
-            artifact, _ = self.create_artifact(
-                category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"codename": "bookworm", "architecture": arch},
+        with context.disable_permission_checks():
+            collection = self.playground.create_collection(
+                "debian",
+                CollectionCategory.ENVIRONMENTS,
+                workspace=self.playground.get_default_workspace(),
             )
-            collection.manager.add_artifact(
-                artifact, user=self.playground.get_default_user()
-            )
+            for arch in ["amd64", "i386"]:
+                artifact, _ = self.create_artifact(
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data={"codename": "bookworm", "architecture": arch},
+                )
+                collection.manager.add_artifact(
+                    artifact, user=self.playground.get_default_user()
+                )
 
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
                 "codename": "bookworm",
             }
@@ -121,12 +132,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_sbuild(self) -> None:
         """Test populate create sbuild."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
             }
         )
 
@@ -142,7 +151,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
-                "input": {"source_artifact": source_artifact.id},
+                "input": {"source_artifact": self.source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
             },
@@ -192,15 +201,14 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_qa_with_sbuild_subset(self) -> None:
         """`sbuild` may only create a subset of the requested architectures."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
         self.assertEqual(
-            source_artifact.data["dsc_fields"]["Architecture"], "any"
+            self.source_artifact.data["dsc_fields"]["Architecture"], "any"
         )
 
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["all", "amd64"],
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": f"{self.source_artifact.id}@artifacts",
                 "enable_lintian": True,
             }
         )
@@ -216,7 +224,9 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["all", "amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
-                "input": {"source_artifact": f"{source_artifact.id}@artifacts"},
+                "input": {
+                    "source_artifact": f"{self.source_artifact.id}@artifacts"
+                },
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
             },
@@ -250,19 +260,17 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": f"{source_artifact.id}@artifacts",
+                "source_artifact": f"{self.source_artifact.id}@artifacts",
                 "vendor": "debian",
             },
         )
 
     def test_populate_qa_lintian(self) -> None:
         """Test populate create qa: lintian enabled."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "enable_lintian": True,
             }
         )
@@ -289,19 +297,17 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
         )
 
     def test_populate_qa_autopkgtest(self) -> None:
         """Test populate create qa: autopkgtest enabled."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "enable_autopkgtest": True,
             }
         )
@@ -329,19 +335,17 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
         )
 
     def test_populate_qa_piuparts(self) -> None:
         """Test populate create qa: piuparts enabled."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "enable_piuparts": True,
             }
         )
@@ -369,18 +373,16 @@ class DebianPipelineWorkflowTests(TestCase):
                 "lintian_backend": BackendType.AUTO,
                 "lintian_fail_on_severity": "none",
                 "piuparts_backend": BackendType.AUTO,
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "vendor": "debian",
             },
         )
 
     def test_populate_architectures_allow_deny(self) -> None:
         """Populate uses architectures, architectures_allow/deny."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "architectures": ["amd64", "i386", "arm64"],
                 "architectures_allowlist": ["amd64", "i386"],
                 "architectures_denylist": ["amd64"],
@@ -397,7 +399,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
-                "input": {"source_artifact": source_artifact.id},
+                "input": {"source_artifact": self.source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
             },
@@ -407,8 +409,6 @@ class DebianPipelineWorkflowTests(TestCase):
         self,
     ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         msg = (
             'orchestrator failed: "make_signed_source_purpose" must be '
             'set when signing the source'
@@ -416,7 +416,7 @@ class DebianPipelineWorkflowTests(TestCase):
         with self.assertRaisesRegex(WorkflowRunError, msg):
             self.orchestrate(
                 extra_data={
-                    "source_artifact": source_artifact.id,
+                    "source_artifact": self.source_artifact.id,
                     "architectures": ["amd64"],
                     "enable_make_signed_source": True,
                     "signing_template_names": {"amd64": ["hello"]},
@@ -427,8 +427,6 @@ class DebianPipelineWorkflowTests(TestCase):
         self,
     ) -> None:
         """Populate raise WorkflowRunError: missing required field."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         msg = (
             'orchestrator failed: "make_signed_source_key" must be set '
             'when signing the source'
@@ -436,7 +434,7 @@ class DebianPipelineWorkflowTests(TestCase):
         with self.assertRaisesRegex(WorkflowRunError, msg):
             self.orchestrate(
                 extra_data={
-                    "source_artifact": source_artifact.id,
+                    "source_artifact": self.source_artifact.id,
                     "architectures": ["amd64"],
                     "enable_make_signed_source": True,
                     "make_signed_source_purpose": KeyPurpose.OPENPGP,
@@ -446,8 +444,6 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_make_signed_source(self) -> None:
         """Populate create a make_signed_source workflow."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         with patch.object(
             DebianPipelineWorkflow,
             "requires_artifact",
@@ -456,7 +452,7 @@ class DebianPipelineWorkflowTests(TestCase):
             workflow = self.orchestrate(
                 extra_data={
                     "architectures": ["amd64"],
-                    "source_artifact": source_artifact.id,
+                    "source_artifact": self.source_artifact.id,
                     "enable_make_signed_source": True,
                     "make_signed_source_purpose": KeyPurpose.OPENPGP,
                     "signing_template_names": {
@@ -544,11 +540,9 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "architectures": ["amd64", "i386"],
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
@@ -587,7 +581,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "merge_uploads": False,
                 "require_signature": True,
                 "since_version": "1.1",
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "target": "ftp://user@example.org/pub/UploadQueue1/",
                 "target_distribution": "debian:testing",
                 "vendor": "debian",
@@ -624,12 +618,10 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_upload_package_no_include_source_binaries(self) -> None:
         """Populate create upload_workflow without source neither binaries."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
                 "architectures": ["amd64"],
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},
@@ -673,11 +665,9 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_package_upload_delayed(self) -> None:
         """Populate an upload_package workflow for a delayed upload."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         workflow = self.orchestrate(
             extra_data={
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "architectures": ["amd64", "i386"],
                 "enable_upload": True,
                 "vendor": "debian",
@@ -713,7 +703,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "merge_uploads": False,
                 "require_signature": True,
                 "since_version": "1.1",
-                "source_artifact": source_artifact.id,
+                "source_artifact": self.source_artifact.id,
                 "target": "ftp://user@example.org/pub/UploadQueue1/",
                 "target_distribution": "debian:testing",
                 "vendor": "debian",

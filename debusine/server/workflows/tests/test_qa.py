@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import QAWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
@@ -119,8 +120,11 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        architectures = ["amd64"]
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        with context.disable_permission_checks():
+            architectures = ["amd64"]
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
 
         workflow = self.orchestrate(
             extra_data={
@@ -253,10 +257,13 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "amd64"
-        )
+        with context.disable_permission_checks():
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
+            binary_artifact = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "amd64"
+            )
         workflow = self.orchestrate(
             extra_data={
                 "source_artifact": source_artifact.id,
@@ -287,16 +294,19 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate_architectures_allowed(self) -> None:
         """Populate uses architectures and architectures_allowed."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact_amd = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "amd64"
-        )
-        binary_artifact_i386 = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "i386"
-        )
-        binary_artifact_arm64 = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "arm64"
-        )
+        with context.disable_permission_checks():
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
+            binary_artifact_amd = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "amd64"
+            )
+            binary_artifact_i386 = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "i386"
+            )
+            binary_artifact_arm64 = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "arm64"
+            )
 
         workflow = self.orchestrate(
             extra_data={
@@ -331,16 +341,19 @@ class QAWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_architectures_deny(self) -> None:
         """Populate uses architectures and architectures_denylist."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-        binary_artifact_amd = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "amd64"
-        )
-        binary_artifact_i386 = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "i386"
-        )
-        binary_artifact_arm64 = self.create_binary_packages(
-            "hello", "hello", "1.0.0", "arm64"
-        )
+        with context.disable_permission_checks():
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
+            binary_artifact_amd = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "amd64"
+            )
+            binary_artifact_i386 = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "i386"
+            )
+            binary_artifact_arm64 = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "arm64"
+            )
 
         workflow = self.orchestrate(
             extra_data={

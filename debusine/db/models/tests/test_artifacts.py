@@ -16,7 +16,7 @@ from typing import ClassVar
 import django.db.utils
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
@@ -63,9 +63,12 @@ class ArtifactManagerTests(TestCase):
         local_artifact = WorkRequestDebugLogs.create(files=paths)
         work_request = self.playground.create_work_request()
 
-        artifact = Artifact.objects.create_from_local_artifact(
-            local_artifact, self.workspace, created_by_work_request=work_request
-        )
+        with context.disable_permission_checks():
+            artifact = Artifact.objects.create_from_local_artifact(
+                local_artifact,
+                self.workspace,
+                created_by_work_request=work_request,
+            )
 
         self.assertEqual(artifact.category, local_artifact.category)
         self.assertEqual(artifact.workspace, self.workspace)
@@ -80,6 +83,7 @@ class ArtifactManagerTests(TestCase):
             with file_store.get_stream(file_in_artifact.file) as file:
                 self.assertEqual(file.read(), path.read_bytes())
 
+    @context.disable_permission_checks()
     def test_not_expired_return_not_expired_artifacts(self) -> None:
         """not_expired() return only the not expired artifacts."""
         artifact_1 = Artifact.objects.create(
@@ -100,6 +104,7 @@ class ArtifactManagerTests(TestCase):
             ordered=False,
         )
 
+    @context.disable_permission_checks()
     def test_expired_return_expired_artifacts(self) -> None:
         """expired() return only the expired artifacts."""
         artifact_1 = Artifact.objects.create(
@@ -136,6 +141,21 @@ class ArtifactTests(TestCase):
         cls.user = cls.playground.get_default_user()
         cls.workspace = cls.playground.get_default_workspace()
 
+    def test_save_permissions(self) -> None:
+        """Test permission checks on save."""
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            Artifact.objects.create(workspace=self.workspace)
+
+        with (
+            override_permission(Workspace, "can_create_artifacts", DenyAll),
+            self.assertRaisesRegex(
+                PermissionDenied,
+                r"None cannot create artifacts in debusine/System",
+            ),
+        ):
+            Artifact.objects.create(workspace=self.workspace)
+
+    @context.disable_permission_checks()
     def test_default_values_of_fields(self) -> None:
         """Define the fields of the models and test their default values."""
         artifact = Artifact()
@@ -168,6 +188,7 @@ class ArtifactTests(TestCase):
         # By default, the created_by is None
         self.assertIsNone(artifact.created_by)
 
+    @context.disable_permission_checks()
     def test_expired(self) -> None:
         """Test Artifact.expired() method."""
         artifact = Artifact()
@@ -183,6 +204,7 @@ class ArtifactTests(TestCase):
         artifact.expiration_delay = timedelta(days=1)
         self.assertFalse(artifact.expired(timezone.now()))
 
+    @context.disable_permission_checks()
     def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
         self.assertEqual(self.workspace.default_expiration_delay, timedelta(0))
@@ -200,6 +222,7 @@ class ArtifactTests(TestCase):
             (artifact.expire_at - test_creation_time).days, delta.days
         )
 
+    @context.disable_permission_checks()
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
         artifact = Artifact.objects.create(workspace=self.workspace)
@@ -210,6 +233,7 @@ class ArtifactTests(TestCase):
             f"Workspace: {artifact.workspace.id}",
         )
 
+    @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
         artifact = Artifact.objects.create(workspace=self.workspace)
@@ -226,11 +250,12 @@ class ArtifactTests(TestCase):
 
     def test_data_validation_error(self) -> None:
         """Assert that ValidationError is raised if data is not valid."""
-        artifact = Artifact.objects.create(
-            category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-            workspace=self.workspace,
-            data=[],
-        )
+        with context.disable_permission_checks():
+            artifact = Artifact.objects.create(
+                category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
+                workspace=self.workspace,
+                data=[],
+            )
         with self.assertRaises(ValidationError) as raised:
             artifact.full_clean()
         self.assertEqual(
@@ -258,6 +283,7 @@ class ArtifactTests(TestCase):
             r" 3 validation errors for DebianPackageBuildLog\n",
         )
 
+    @context.disable_permission_checks()
     def test_get_label_from_data(self) -> None:
         """Test getting artifact label from its data."""
         artifact = Artifact.objects.create(
@@ -272,6 +298,7 @@ class ArtifactTests(TestCase):
         )
         self.assertEqual(artifact.get_label(), "test_1.0-1")
 
+    @context.disable_permission_checks()
     def test_get_label_from_category(self) -> None:
         """Test defaults for artifact label."""
         artifact = Artifact.objects.create(
@@ -283,6 +310,7 @@ class ArtifactTests(TestCase):
             artifact.get_label(), "debusine:work-request-debug-logs"
         )
 
+    @context.disable_permission_checks()
     def test_get_label_from_data_reuse_model(self) -> None:
         """Test getting artifact label reusing the model instance."""
         artifact = Artifact.objects.create(
@@ -301,7 +329,8 @@ class ArtifactTests(TestCase):
 
     def test_in_current_scope(self) -> None:
         """Test the in_current_scope() QuerySet filter."""
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        with context.disable_permission_checks():
+            artifact = Artifact.objects.create(workspace=self.workspace)
 
         with context.local():
             context.set_scope(self.scope)
@@ -327,7 +356,8 @@ class ArtifactTests(TestCase):
 
     def test_in_current_workspace(self) -> None:
         """Test the in_current_workspace() QuerySet filter."""
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        with context.disable_permission_checks():
+            artifact = Artifact.objects.create(workspace=self.workspace)
         context.set_scope(self.scope)
         context.set_user(self.user)
 
@@ -358,7 +388,8 @@ class ArtifactTests(TestCase):
 
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate on public workspaces."""
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        with context.disable_permission_checks():
+            artifact = Artifact.objects.create(workspace=self.workspace)
         with override_permission(Workspace, "can_display", AllowAll):
             self.assertPermission(
                 "can_display",
@@ -396,6 +427,7 @@ class FileInArtifactTests(TestCase):
             artifact=artifact, file=fileobj, path=path
         )
 
+    @context.disable_permission_checks()
     def test_artifact_path_unique_constraint(self) -> None:
         """Test two FileInArtifact cannot have the same artifact and path."""
         artifact, _ = self.create_artifact()
@@ -411,6 +443,7 @@ class FileInArtifactTests(TestCase):
         ):
             self.create_file_in_artifact(file2, artifact, "/usr/bin/test")
 
+    @context.disable_permission_checks()
     def test_str(self) -> None:
         """Test FileInArtifact.__str__."""
         file_in_artifact = self.create_file_in_artifact()
@@ -423,6 +456,7 @@ class FileInArtifactTests(TestCase):
             f"File: {file_in_artifact.file.id}",
         )
 
+    @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
         """Test FileInArtifact.get_absolute_url."""
         file_in_artifact = self.create_file_in_artifact()
@@ -432,6 +466,7 @@ class FileInArtifactTests(TestCase):
             f"{file_in_artifact.id}//usr/bin/test",
         )
 
+    @context.disable_permission_checks()
     def test_get_absolute_url_raw(self) -> None:
         """Test FileInArtifact.get_absolute_url_raw."""
         file_in_artifact = self.create_file_in_artifact()
@@ -445,6 +480,7 @@ class FileInArtifactTests(TestCase):
 class FileUploadTests(TestCase):
     """Tests for FileUpload class."""
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up basic objects for the tests."""
         self.file_upload = self.create_file_upload()
@@ -463,6 +499,7 @@ class FileUploadTests(TestCase):
         ):
             FileUpload.current_size(self.artifact, wrong_path)
 
+    @context.disable_permission_checks()
     def test_current_size_raise_no_fileupload_for_file_in_artifact(
         self,
     ) -> None:
@@ -549,6 +586,7 @@ class FileUploadTests(TestCase):
 class ArtifactRelationTests(TestCase):
     """Implement ArtifactRelation tests."""
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test object."""
         self.artifact_1, _ = self.create_artifact()

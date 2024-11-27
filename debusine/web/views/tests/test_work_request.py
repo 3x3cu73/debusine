@@ -102,9 +102,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
-        artifact, _ = self.create_artifact()
-        artifact.created_by_work_request = self.work_request
-        artifact.save()
+        with context.disable_permission_checks():
+            artifact, _ = self.create_artifact()
+            artifact.created_by_work_request = self.work_request
+            artifact.save()
 
         response = self.client.get(self.work_request.get_absolute_url())
 
@@ -252,6 +253,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             ["10\xa0minutes"],
         )
 
+    @context.disable_permission_checks()
     def make_work_request_lintian(self, work_request: WorkRequest) -> None:
         """Change work_request to "lintian", create source artifact."""
         work_request.task_name = "lintian"
@@ -1065,9 +1067,10 @@ class WorkRequestCreateViewTests(TestCase):
 
     def test_create_work_request(self) -> None:
         """Post to "work_requests:create" to create a work request."""
+        with context.disable_permission_checks():
+            source_artifact, _ = self.playground.create_artifact()
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
-        source_artifact, _ = self.playground.create_artifact()
         name = "sbuild"
 
         task_data_yaml = textwrap.dedent(
@@ -1160,10 +1163,12 @@ class WorkRequestCreateViewTests(TestCase):
 
     def test_create_work_request_invalid_task_data(self) -> None:
         """Test form invalid due to some_method raising a ValidationError."""
+        with context.disable_permission_checks():
+            source_artifact, _ = self.playground.create_artifact()
+
         self.client.force_login(self.user)
         workspace = Workspace.objects.earliest("id")
         name = "sbuild"
-        source_artifact, _ = self.playground.create_artifact()
 
         task_data_yaml = textwrap.dedent(
             """

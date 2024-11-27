@@ -17,6 +17,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -113,6 +114,7 @@ class CollectionManagerInterfaceTests(TestCase):
             replace=False,
         )
 
+    @context.disable_permission_checks()
     def test_add_artifact(self) -> None:
         """Test add_artifact() call do_add_artifact()."""
         category = ArtifactCategory.TEST
@@ -132,6 +134,7 @@ class CollectionManagerInterfaceTests(TestCase):
             replace=False,
         )
 
+    @context.disable_permission_checks()
     def test_add_artifact_invalid_category_raise_item_addition_error(
         self,
     ) -> None:
@@ -153,6 +156,7 @@ class CollectionManagerInterfaceTests(TestCase):
             user=self.user,
         )
 
+    @context.disable_permission_checks()
     def test_add_artifact_any_category_valid(self) -> None:
         """If VALID_ARTIFACT_CATEGORIES is None, any category is valid."""
         category = ArtifactCategory.TEST
@@ -247,6 +251,7 @@ class CollectionManagerInterfaceTests(TestCase):
             "test", user=self.user, workflow=self.workflow
         )
 
+    @context.disable_permission_checks()
     def test_remove_artifact(self) -> None:
         """Test remove_artifact() call do_remove_artifact()."""
         artifact, _ = self.create_artifact()
@@ -273,6 +278,7 @@ class CollectionManagerInterfaceTests(TestCase):
             collection, user=self.user, workflow=self.workflow
         )
 
+    @context.disable_permission_checks()
     def test_do_remove_child_types_artifact(self) -> None:
         """Test do_remove_child_types() call do_remove_artifact()."""
         artifact, _ = self.create_artifact()

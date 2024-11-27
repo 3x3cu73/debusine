@@ -232,6 +232,7 @@ class CopyCollectionItemsTests(TestCase):
             ).exists()
         )
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact(self) -> None:
         """Copy an artifact item."""
         work_request = self.playground.create_work_request(
@@ -312,6 +313,7 @@ class CopyCollectionItemsTests(TestCase):
                 source_items[0], self.target_build_logs, user=self.user
             )
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact_with_unembargo(self) -> None:
         """Copying an artifact from private to public can unembargo it."""
         work_request = self.playground.create_work_request(
@@ -351,6 +353,7 @@ class CopyCollectionItemsTests(TestCase):
         assert copied_artifact is not None
         self.assertEqual(copied_artifact.workspace, self.target_workspace)
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact_variables(self) -> None:
         """Pass additional variables while copying an artifact."""
         self.create_build_log(extra_data={"nested": {"foo": "bar"}})
@@ -401,6 +404,7 @@ class CopyCollectionItemsTests(TestCase):
                 variables={"$key": "nonexistent"},
             )
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact_incomplete_file(self) -> None:
         """We cannot copy artifacts with incomplete files."""
         artifact_item = self.create_build_log(skip_add_files_in_store=True)
@@ -418,6 +422,7 @@ class CopyCollectionItemsTests(TestCase):
                 source_items[0], self.target_build_logs, user=self.user
             )
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact_not_in_any_file_store(self) -> None:
         """We cannot copy artifacts that are not in any file store."""
         artifact_item = self.create_build_log()
@@ -436,6 +441,7 @@ class CopyCollectionItemsTests(TestCase):
                 source_items[0], self.target_build_logs, user=self.user
             )
 
+    @context.disable_permission_checks()
     def test_copy_item_artifact_different_file_store(self) -> None:
         """Copy artifact file contents from a different file store."""
         self.source_workspace.default_file_store = FileStore.objects.create(
@@ -498,6 +504,7 @@ class CopyCollectionItemsTests(TestCase):
         ):
             self.assertEqual(target_file.read(), source_file.read())
 
+    @context.disable_permission_checks()
     def test_execute(self) -> None:
         """The task copies all the given items."""
         # Partially simulate a package build in a workflow, and add the

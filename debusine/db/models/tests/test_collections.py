@@ -182,6 +182,7 @@ class CollectionTests(TestCase):
         )
         self.assertEqual(type(collection.manager), DebianSuiteManager)
 
+    @context.disable_permission_checks()
     def test_child_items_artifacts_collections(self) -> None:
         """Child items returns expected CollectionItems, artifacts, etc."""
         collection_parent_1 = Collection.objects.create(
@@ -378,6 +379,7 @@ class CollectionItemManagerTests(TestCase):
                 created_by_workflow=self.workflow,
             )
 
+    @context.disable_permission_checks()
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
@@ -432,6 +434,7 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
+    @context.disable_permission_checks()
     def test_drop_full_history(self) -> None:
         """Verify drop_full_history method."""
         data = {"a": "b"}
@@ -483,6 +486,7 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
+    @context.disable_permission_checks()
     def test_drop_full_history_no_retention_period(self) -> None:
         """Verify drop_full_history method without retention_period."""
         data = {"a": "b"}
@@ -531,6 +535,7 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
+    @context.disable_permission_checks()
     def test_drop_metadata(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
@@ -583,6 +588,7 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep)
 
+    @context.disable_permission_checks()
     def test_drop_metadata_no_retention_period(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
@@ -635,6 +641,7 @@ class CollectionItemManagerTests(TestCase):
 class CollectionItemTests(TestCase):
     """Tests for CollectionItem class."""
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Create objects for the tests."""
         self.artifact, _ = self.create_artifact()
@@ -900,6 +907,7 @@ class CollectionItemTests(TestCase):
                 created_by_user=self.user,
             )
 
+    @context.disable_permission_checks()
     def test_debian_environments_no_more_than_one_codename_architecture(
         self,
     ) -> None:

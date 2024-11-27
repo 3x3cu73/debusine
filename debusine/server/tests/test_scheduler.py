@@ -158,6 +158,7 @@ class TaskDatabaseTests(TestCase):
             task_name="noop", workspace=cls.workspace
         )
 
+    @context.disable_permission_checks()
     def test_lookup_single_artifact(self) -> None:
         """Look up a single artifact."""
         collection = self.playground.create_collection(
@@ -192,6 +193,7 @@ class TaskDatabaseTests(TestCase):
         ):
             task_db.lookup_single_artifact("debian/match:codename=bookworm")
 
+    @context.disable_permission_checks()
     def test_lookup_multiple_artifacts(self) -> None:
         """Look up multiple artifacts."""
         collection = self.playground.create_collection(
