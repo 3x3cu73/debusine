@@ -441,7 +441,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         """Exercise all the checks done by assertResponseProblem()."""
         for response, title, detail_pattern, expected_regex in (
             (
-                ProblemResponse({}, status_code=status.HTTP_200_OK),
+                ProblemResponse("title", status_code=status.HTTP_200_OK),
                 "title",
                 "detail",
                 "response status 200 != 400",
