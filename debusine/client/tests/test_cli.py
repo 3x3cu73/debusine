@@ -24,7 +24,7 @@ from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, NoReturn
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -187,14 +187,6 @@ class BaseCliTests(TestHelpersMixin, TestCase):
 
         return mocked
 
-    def patch_api_call_or_fail(self, cli: Cli) -> MagicMock:
-        """Patch cli._api_call_or_fail. Return its mock."""
-        patcher = mock.patch.object(cli, "_api_call_or_fail", autospec=True)
-        mocked = patcher.start()
-        self.addCleanup(patcher.stop)
-
-        return mocked
-
 
 class CliTests(BaseCliTests):
     """Tests for the debusine command line interface generic functionality."""
@@ -336,13 +328,12 @@ class CliTests(BaseCliTests):
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseNotFound() -> None:
-            raise NotFoundError('Not found')
+        def raiseNotFound() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise NotFoundError("Not found")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseNotFound],
-            assert_system_exit_code=3,
+            raiseNotFound, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Not found\n")
@@ -351,13 +342,12 @@ class CliTests(BaseCliTests):
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseUnexpectedResponseError() -> None:
-            raise exceptions.UnexpectedResponseError('Not available')
+        def raiseUnexpectedResponseError() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise exceptions.UnexpectedResponseError("Not available")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            [raiseUnexpectedResponseError],
-            assert_system_exit_code=3,
+            raiseUnexpectedResponseError, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Not available\n")
@@ -370,13 +360,12 @@ class CliTests(BaseCliTests):
         """
         cli = self.create_cli([], create_config=False)
 
-        def raiseClientForbiddenError() -> None:
-            raise exceptions.ClientForbiddenError('Invalid token')
+        def raiseClientForbiddenError() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise exceptions.ClientForbiddenError("Invalid token")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientForbiddenError],
-            assert_system_exit_code=3,
+            raiseClientForbiddenError, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Server rejected connection: Invalid token\n")
@@ -390,12 +379,11 @@ class CliTests(BaseCliTests):
         cli = self.create_cli([], create_config=False)
 
         def raiseClientConnectionError() -> None:
-            raise exceptions.ClientConnectionError('Connection refused')
+            with cli._api_call_or_fail():
+                raise exceptions.ClientConnectionError("Connection refused")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientConnectionError],
-            assert_system_exit_code=3,
+            raiseClientConnectionError, assert_system_exit_code=3
         )
 
         self.assertEqual(
@@ -407,11 +395,12 @@ class CliTests(BaseCliTests):
         """
         _api_call_or_fail print error message.
 
-        ClientConnectionError was raised.
+        No exception was raised.
         """
         cli = self.create_cli([], create_config=False)
 
-        data = cli._api_call_or_fail(lambda: 'some data from the server')
+        with cli._api_call_or_fail():
+            data = "some data from the server"
 
         self.assertEqual(data, 'some data from the server')
 
@@ -2569,17 +2558,19 @@ class CliShowArtifactTests(BaseCliTests):
         """Test show-artifact shows the information."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.artifact_get.return_value = (
+            create_artifact_response(id=artifact_id)
+        )
         cli = self.create_cli(["show-artifact", str(artifact_id)])
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = create_artifact_response(
-            id=artifact_id
-        )
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        stderr, stdout = self.capture_output(cli.execute)
-
-        api_call_or_fail_mocked.assert_called_with(
-            debusine.return_value.artifact_get, int(artifact_id)
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.artifact_get.assert_called_once_with(
+            int(artifact_id)
         )
 
         self.assertEqual(stderr, "")
@@ -2588,7 +2579,7 @@ class CliShowArtifactTests(BaseCliTests):
             Cli._print_yaml,
             [
                 model_to_json_serializable_dict(
-                    api_call_or_fail_mocked.return_value
+                    debusine.return_value.artifact_get.return_value
                 )
             ],
         )
@@ -2621,21 +2612,26 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         """Test show-artifact-relations shows all relations."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.relation_list.return_value = (
+            self.create_relations_response(
+                self.create_relation_response(
+                    id=1, artifact=artifact_id, target=15
+                ),
+                self.create_relation_response(
+                    id=2, artifact=artifact_id, target=16
+                ),
+            )
+        )
         cli = self.create_cli(["show-artifact-relations", str(artifact_id)])
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = self.create_relations_response(
-            self.create_relation_response(
-                id=1, artifact=artifact_id, target=15
-            ),
-            self.create_relation_response(
-                id=2, artifact=artifact_id, target=16
-            ),
-        )
-        stderr, stdout = self.capture_output(cli.execute)
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        api_call_or_fail_mocked.assert_called_once_with(
-            debusine.return_value.relation_list, artifact_id=int(artifact_id)
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.relation_list.assert_called_once_with(
+            artifact_id=int(artifact_id)
         )
 
         self.assertEqual(stderr, "")
@@ -2666,20 +2662,28 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         """Test show-artifact-relations shows reverse relations."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.relation_list.return_value = (
+            self.create_relations_response(
+                self.create_relation_response(
+                    id=3, artifact=8, target=artifact_id
+                ),
+                self.create_relation_response(
+                    id=4, artifact=9, target=artifact_id
+                ),
+            )
+        )
         cli = self.create_cli(
             ["show-artifact-relations", str(artifact_id), "--reverse"]
         )
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = self.create_relations_response(
-            self.create_relation_response(id=3, artifact=8, target=artifact_id),
-            self.create_relation_response(id=4, artifact=9, target=artifact_id),
-        )
-        stderr, stdout = self.capture_output(cli.execute)
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        api_call_or_fail_mocked.assert_called_once_with(
-            debusine.return_value.relation_list,
-            target_id=int(artifact_id),
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.relation_list.assert_called_once_with(
+            target_id=int(artifact_id)
         )
 
         self.assertEqual(stderr, "")

@@ -20,12 +20,13 @@ import signal
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import yaml
 from dateutil.parser import isoparse
@@ -532,7 +533,7 @@ class Cli:
         print(output, end="")
 
     @staticmethod
-    def _fail(error, *, summary=None):
+    def _fail(error, *, summary=None) -> NoReturn:
         print(error, file=sys.stderr)
         if summary is not None:
             print(summary, file=sys.stderr)
@@ -540,25 +541,24 @@ class Cli:
 
     def _list_work_requests(self, debusine: Debusine, limit: int):
         """List up to limit most recent work requests."""
-        work_requests = self._api_call_or_fail(
-            lambda: list(islice(debusine.work_request_iter(), limit))
-        )
+        with self._api_call_or_fail():
+            work_requests = list(islice(debusine.work_request_iter(), limit))
         result = {
             "results": [work_request.dict() for work_request in work_requests]
         }
         self._print_yaml(result)
 
-    def _show_work_request(self, debusine, work_request_id):
+    def _show_work_request(
+        self, debusine: Debusine, work_request_id: int
+    ) -> None:
         """Print the task information for work_request_id."""
-        work_request = self._api_call_or_fail(
-            debusine.work_request_get, work_request_id
-        )
+        with self._api_call_or_fail():
+            work_request = debusine.work_request_get(work_request_id)
 
         artifacts_information = []
         for artifact_id in work_request.artifacts:
-            artifact_information = self._api_call_or_fail(
-                debusine.artifact_get, artifact_id
-            )
+            with self._api_call_or_fail():
+                artifact_information = debusine.artifact_get(artifact_id)
             artifacts_information.append(
                 model_to_json_serializable_dict(artifact_information)
             )
@@ -587,9 +587,10 @@ class Cli:
         )
 
         try:
-            work_request_created = self._api_call_or_fail(
-                debusine.work_request_create, work_request
-            )
+            with self._api_call_or_fail():
+                work_request_created = debusine.work_request_create(
+                    work_request
+                )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
         else:
@@ -613,11 +614,10 @@ class Cli:
         if priority_adjustment is None:
             self._fail("Error: no changes specified")
 
-        self._api_call_or_fail(
-            debusine.work_request_update,
-            work_request_id,
-            priority_adjustment=priority_adjustment,
-        )
+        with self._api_call_or_fail():
+            debusine.work_request_update(
+                work_request_id, priority_adjustment=priority_adjustment
+            )
 
     def _retry_work_request(
         self,
@@ -625,10 +625,8 @@ class Cli:
         work_request_id: int,
     ) -> None:
         """Retry an aborted/failed work request."""
-        self._api_call_or_fail(
-            debusine.work_request_retry,
-            work_request_id,
-        )
+        with self._api_call_or_fail():
+            debusine.work_request_retry(work_request_id)
 
     def _provide_signature_debsign(
         self,
@@ -639,14 +637,15 @@ class Cli:
         """Provide a work request with an external signature using `debsign`."""
         # Get a version of the work request with its dynamic task data
         # resolved.
-        work_request = self._api_call_or_fail(
-            debusine.work_request_external_debsign_get, work_request.id
-        )
+        with self._api_call_or_fail():
+            work_request = debusine.work_request_external_debsign_get(
+                work_request.id
+            )
         assert work_request.dynamic_task_data is not None
-        unsigned = self._api_call_or_fail(
-            debusine.artifact_get,
-            work_request.dynamic_task_data["unsigned_id"],
-        )
+        with self._api_call_or_fail():
+            unsigned = debusine.artifact_get(
+                work_request.dynamic_task_data["unsigned_id"]
+            )
 
         with tempfile.TemporaryDirectory(
             prefix="debusine-debsign-"
@@ -662,9 +661,8 @@ class Cli:
                     or name.endswith(".dsc")
                     or name.endswith(".buildinfo")
                 ):
-                    self._api_call_or_fail(
-                        debusine.download_artifact_file, unsigned, name, path
-                    )
+                    with self._api_call_or_fail():
+                        debusine.download_artifact_file(unsigned, name, path)
             # Upload artifacts are guaranteed to have exactly one .changes
             # file.
             [changes_path] = [
@@ -682,29 +680,27 @@ class Cli:
             signed_local = Upload.create(
                 changes_file=changes_path, allow_remote=True
             )
-            signed_remote = self._api_call_or_fail(
-                debusine.upload_artifact,
-                signed_local,
-                workspace=unsigned.workspace,
-            )
+            with self._api_call_or_fail():
+                signed_remote = debusine.upload_artifact(
+                    signed_local, workspace=unsigned.workspace
+                )
 
             # Complete the work request using the signed artifact.
-            self._api_call_or_fail(
-                debusine.work_request_external_debsign_complete,
-                work_request.id,
-                WorkRequestExternalDebsignRequest(
-                    signed_artifact=signed_remote.id
-                ),
-            )
+            with self._api_call_or_fail():
+                debusine.work_request_external_debsign_complete(
+                    work_request.id,
+                    WorkRequestExternalDebsignRequest(
+                        signed_artifact=signed_remote.id
+                    ),
+                )
 
     def _provide_signature(
         self, debusine: Debusine, work_request_id: int, extra_args: list[str]
     ) -> None:
         """Provide a work request with an external signature."""
         # Find out what kind of work request we're dealing with.
-        work_request = self._api_call_or_fail(
-            debusine.work_request_get, work_request_id
-        )
+        with self._api_call_or_fail():
+            work_request = debusine.work_request_get(work_request_id)
         match (work_request.task_type, work_request.task_name):
             case "Wait", "externaldebsign":
                 self._provide_signature_debsign(
@@ -738,9 +734,10 @@ class Cli:
         )
 
         try:
-            workflow_template_created = self._api_call_or_fail(
-                debusine.workflow_template_create, workflow_template
-            )
+            with self._api_call_or_fail():
+                workflow_template_created = debusine.workflow_template_create(
+                    workflow_template
+                )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
         else:
@@ -787,9 +784,8 @@ class Cli:
         )
 
         try:
-            workflow_created = self._api_call_or_fail(
-                debusine.workflow_create, workflow
-            )
+            with self._api_call_or_fail():
+                workflow_created = debusine.workflow_create(workflow)
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
         else:
@@ -817,9 +813,10 @@ class Cli:
             task_data=data,
         )
 
-    def _api_call_or_fail(self, method, *args, **kwargs):
+    @contextmanager
+    def _api_call_or_fail(self) -> Generator[None, None, None]:
         """
-        Call method with args and kwargs.
+        Context manager to handle failures from calling a method.
 
         :raises: exceptions.NotFoundError: server returned 404.
         :raises: UnexpectedResponseError: e.g. invalid JSON.
@@ -828,7 +825,7 @@ class Cli:
           reports an error.
         """
         try:
-            result = method(*args, **kwargs)
+            yield
         except exceptions.NotFoundError as exc:
             self._fail(exc)
         except exceptions.UnexpectedResponseError as exc:
@@ -837,8 +834,6 @@ class Cli:
             self._fail(f'Server rejected connection: {server_error}')
         except exceptions.ClientConnectionError as client_error:
             self._fail(f'Error connecting to debusine: {client_error}')
-
-        return result
 
     @classmethod
     def _parse_yaml_data(cls, data_yaml: str | None) -> dict[str, Any]:
@@ -892,12 +887,10 @@ class Cli:
             self._fail(f"Cannot create artifact: {exc}")
 
         try:
-            artifact_created = self._api_call_or_fail(
-                debusine.artifact_create,
-                local_artifact,
-                workspace=workspace,
-                expire_at=expire_at,
-            )
+            with self._api_call_or_fail():
+                artifact_created = debusine.artifact_create(
+                    local_artifact, workspace=workspace, expire_at=expire_at
+                )
         except DebusineError as err:
             output = {"result": "failure", "error": err.asdict()}
             self._print_yaml(output)
@@ -919,11 +912,8 @@ class Cli:
                 ]
 
             self._print_yaml(output)
-            self._api_call_or_fail(
-                debusine.upload_files,
-                artifact_created.id,
-                files_to_upload,
-            )
+            with self._api_call_or_fail():
+                debusine.upload_files(artifact_created.id, files_to_upload)
 
     def _prepare_changes_for_upload(
         self, changes: Path
@@ -1036,12 +1026,10 @@ class Cli:
                         f"imported with this command. {path} is not supported."
                     )
                 for artifact in artifacts:
-                    remote_artifact = self._api_call_or_fail(
-                        debusine.upload_artifact,
-                        artifact,
-                        workspace=workspace,
-                        expire_at=expire_at,
-                    )
+                    with self._api_call_or_fail():
+                        remote_artifact = debusine.upload_artifact(
+                            artifact, workspace=workspace, expire_at=expire_at
+                        )
                     uploaded.append(remote_artifact)
             primary_artifact = uploaded[0]
             result = {
@@ -1054,21 +1042,17 @@ class Cli:
                 "artifact_id": primary_artifact.id,
             }
             for related_artifact in uploaded[1:]:
-                self._api_call_or_fail(
-                    debusine.relation_create,
-                    primary_artifact.id,
-                    related_artifact.id,
-                    "extends",
-                )
+                with self._api_call_or_fail():
+                    debusine.relation_create(
+                        primary_artifact.id, related_artifact.id, "extends"
+                    )
                 result.setdefault("extends", []).append(
                     {"artifact_id": related_artifact.id}
                 )
-                self._api_call_or_fail(
-                    debusine.relation_create,
-                    primary_artifact.id,
-                    related_artifact.id,
-                    "relates-to",
-                )
+                with self._api_call_or_fail():
+                    debusine.relation_create(
+                        primary_artifact.id, related_artifact.id, "relates-to"
+                    )
                 result.setdefault("relates_to", []).append(
                     {"artifact_id": related_artifact.id}
                 )
@@ -1095,28 +1079,24 @@ class Cli:
         if not os.access(target_directory, os.W_OK):
             self._fail(f"Error: Cannot write to {target_directory}")
 
-        self._api_call_or_fail(
-            debusine.download_artifact,
-            artifact_id,
-            destination=target_directory,
-            tarball=tarball,
-        )
+        with self._api_call_or_fail():
+            debusine.download_artifact(
+                artifact_id, destination=target_directory, tarball=tarball
+            )
 
     def _show_artifact(self, debusine: Debusine, artifact_id: int):
-        artifact = self._api_call_or_fail(debusine.artifact_get, artifact_id)
+        with self._api_call_or_fail():
+            artifact = debusine.artifact_get(artifact_id)
         self._print_yaml(model_to_json_serializable_dict(artifact))
 
     def _show_artifact_relations(
         self, debusine: Debusine, artifact_id: int, reverse: bool
     ) -> None:
-        if reverse:
-            models = self._api_call_or_fail(
-                debusine.relation_list, target_id=artifact_id
-            )
-        else:
-            models = self._api_call_or_fail(
-                debusine.relation_list, artifact_id=artifact_id
-            )
+        with self._api_call_or_fail():
+            if reverse:
+                models = debusine.relation_list(target_id=artifact_id)
+            else:
+                models = debusine.relation_list(artifact_id=artifact_id)
 
         relations = [model_to_json_serializable_dict(model) for model in models]
         self._print_yaml(relations)
