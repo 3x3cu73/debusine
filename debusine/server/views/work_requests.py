@@ -46,13 +46,13 @@ from debusine.server.serializers import (
 )
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
+    DebusineAPIException,
     GenericAPIViewBase,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
     IsTokenUserAuthenticatedDjangoModelPermissions,
     ListAPIViewBase,
-    ProblemResponse,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
 )
@@ -98,7 +98,7 @@ class WorkRequestView(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
         )
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """Create a new work request."""
         data = request.data.copy()
 
@@ -127,8 +127,9 @@ class WorkRequestView(
                 errors,
             )
 
-            return ProblemResponse(
-                "Cannot deserialize work request", validation_errors=errors
+            raise DebusineAPIException(
+                title="Cannot deserialize work request",
+                validation_errors=errors,
             )
 
         # only accept send-notification actions
@@ -137,8 +138,8 @@ class WorkRequestView(
         ).items():
             for action in reactions:
                 if action["action"] != ActionTypes.SEND_NOTIFICATION:
-                    return ProblemResponse(
-                        "Invalid event_reactions",
+                    raise DebusineAPIException(
+                        title="Invalid event_reactions",
                         detail=(
                             f"Action type {action['action']!r} is not allowed "
                             f"here"
@@ -146,8 +147,8 @@ class WorkRequestView(
                     )
 
         if len(non_existing_channels := self._non_existing_channels(data)) > 0:
-            return ProblemResponse(
-                f"Non-existing channels: {sorted(non_existing_channels)}"
+            raise DebusineAPIException(
+                title=f"Non-existing channels: {sorted(non_existing_channels)}"
             )
 
         task_name = data['task_name']
@@ -172,10 +173,12 @@ class WorkRequestView(
                 "Error creating work request: task name is not registered: %s",
                 task_name,
             )
-            return ProblemResponse(
-                "Cannot create work request: task name is not registered",
-                detail=f'Task name: "{task_name}". '
-                f"Registered task names: {valid_task_names}",
+            raise DebusineAPIException(
+                title="Cannot create work request: task name is not registered",
+                detail=(
+                    f'Task name: "{task_name}". '
+                    f"Registered task names: {valid_task_names}"
+                ),
             )
 
         # Return an error if compute_dynamic_data() raise an exception
@@ -190,8 +193,10 @@ class WorkRequestView(
             w.get_task().compute_dynamic_data(TaskDatabase(w))
         except Exception as exc:
             transaction.set_rollback(True)
-            return ProblemResponse(
-                "Cannot create work request: error computing dynamic data",
+            raise DebusineAPIException(
+                title=(
+                    "Cannot create work request: error computing dynamic data"
+                ),
                 detail=f"Task data: {w.task_data} Error: {exc}",
             )
 
@@ -219,11 +224,7 @@ class WorkRequestView(
 
         return non_existing_channels
 
-    # TODO: We can't declare the return type properly here because the
-    # return type of UpdateAPIView.patch is rest_framework.response.Response
-    # and ProblemResponse isn't a subtype of that.  It works anyway, but
-    # needs to be fixed somehow.
-    def patch(self, request: Request, *args: Any, **kwargs: Any):
+    def patch(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Update properties of a work request."""
         # Only a subset of properties may be patched.
         work_request_deserialized = WorkRequestUpdateSerializer(
@@ -256,8 +257,8 @@ class WorkRequestView(
             ):
                 pass
             else:
-                return ProblemResponse(
-                    "You are not permitted to set priority adjustments",
+                raise DebusineAPIException(
+                    title="You are not permitted to set priority adjustments",
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -269,7 +270,7 @@ class WorkRequestRetryView(APIView):
 
     permission_classes = [IsTokenUserAuthenticated]
 
-    def post(self, *args, **kwargs):
+    def post(self, *args, **kwargs) -> Response:
         """Retry a work request."""
         try:
             work_request = WorkRequest.objects.get(
@@ -284,8 +285,8 @@ class WorkRequestRetryView(APIView):
         try:
             new_work_request = work_request.retry()
         except CannotRetry as e:
-            return ProblemResponse(
-                "Cannot retry work request",
+            raise DebusineAPIException(
+                title="Cannot retry work request",
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=str(e),
             )
@@ -319,7 +320,7 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
     # the ability to edit manual unblocks only in certain contexts.
     permission_classes = [WorkRequestUnblockViewPermissions]
     serializer_class = WorkRequestUnblockSerializer
-    queryset = WorkRequest.objects
+    queryset = WorkRequest.objects.all()
     lookup_url_kwarg = "work_request_id"
 
     def get_object(self) -> WorkRequest:
@@ -329,9 +330,7 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
         except Http404 as exc:
             raise NotFound(str(exc))
 
-    def post(
-        self, request: Request, *args: Any, **kwargs: Any
-    ) -> HttpResponseBase:
+    def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Edit a manual unblock."""
         work_request = self.get_object()
         serializer = self.get_serializer(data=request.data)
@@ -350,7 +349,7 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
                 user=token.user, notes=notes, action=action
             )
         except CannotUnblock as e:
-            return ProblemResponse(str(e))
+            raise DebusineAPIException(title=str(e))
 
         return Response(
             WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
@@ -383,7 +382,7 @@ class WorkRequestExternalDebsignView(RetrieveAPIViewBase[WorkRequest]):
         IsGet | IsWorkRequestCreator,
     ]
     serializer_class = WorkRequestExternalDebsignSerializer
-    queryset = WorkRequest.objects
+    queryset = WorkRequest.objects.all()
     lookup_url_kwarg = "work_request_id"
 
     def get_object(self) -> WorkRequest:

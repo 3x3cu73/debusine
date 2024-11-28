@@ -12,6 +12,7 @@
 import logging
 
 from rest_framework import status, views
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
@@ -20,7 +21,10 @@ from debusine.server.serializers import (
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.server.views.base import IsWorkerAuthenticated, ProblemResponse
+from debusine.server.views.base import (
+    DebusineAPIException,
+    IsWorkerAuthenticated,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,13 +32,13 @@ logger = logging.getLogger(__name__)
 class RegisterView(views.APIView):
     """View used by workers to register to debusine."""
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """Worker registers (sends token and fqdn)."""
         worker_register = WorkerRegisterSerializer(data=request.data)
 
         if not worker_register.is_valid():
-            return ProblemResponse(
-                "Cannot deserialize worker",
+            raise DebusineAPIException(
+                title="Cannot deserialize worker",
                 validation_errors=worker_register.errors,
             )
 
@@ -84,7 +88,7 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def put(self, request, work_request_id: int):
+    def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
@@ -92,8 +96,8 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:
-            return ProblemResponse(
-                "Work request not found",
+            raise DebusineAPIException(
+                title="Work request not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
@@ -109,13 +113,13 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
                 content = None
                 status_code = status.HTTP_200_OK
             else:
-                return ProblemResponse(
-                    "Cannot change work request as completed",
+                raise DebusineAPIException(
+                    title="Cannot change work request as completed",
                     validation_errors=work_request_completed_serializer.errors,
                 )
         else:
-            return ProblemResponse(
-                "Invalid worker to update the work request",
+            raise DebusineAPIException(
+                title="Invalid worker to update the work request",
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
 

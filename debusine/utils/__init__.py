@@ -12,7 +12,7 @@
 import hashlib
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import GenericAlias
 from typing import Any, TYPE_CHECKING, Union, get_args, get_origin
@@ -59,7 +59,7 @@ def parse_range_header(
 
 
 def parse_content_range_header(
-    headers: dict[str, str]
+    headers: Mapping[str, str]
 ) -> dict[str, int | str | None] | None:
     """Parse headers["Content-Range"]. Return dictionary with information."""
     header_name = "Content-Range"

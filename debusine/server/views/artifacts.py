@@ -18,7 +18,6 @@ from typing import Any, Generic, TypeVar
 
 from django.conf import settings
 from django.db.models import Model
-from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status, views
 from rest_framework.parsers import BaseParser, JSONParser
@@ -44,10 +43,10 @@ from debusine.server.serializers import (
 from debusine.server.views.base import (
     BaseAPIView,
     CreateAPIViewBase,
+    DebusineAPIException,
     DestroyAPIViewBase,
     IsTokenAuthenticated,
     ListAPIViewBase,
-    ProblemResponse,
 )
 from debusine.utils import parse_content_range_header
 
@@ -57,13 +56,13 @@ logger = logging.getLogger(__name__)
 class ArtifactView(BaseAPIView):
     """View used to get or create artifacts."""
 
-    def get(self, request, artifact_id: int):
+    def get(self, request: Request, artifact_id: int) -> Response:
         """Return information of artifact_id."""
         try:
             artifact = Artifact.objects.get(id=artifact_id)
         except Artifact.DoesNotExist:
-            return ProblemResponse(
-                f"Artifact {artifact_id} not found",
+            raise DebusineAPIException(
+                title=f"Artifact {artifact_id} not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
@@ -118,7 +117,7 @@ class ArtifactView(BaseAPIView):
             file_in_artifact.complete = True
             file_in_artifact.save()
 
-    def post(self, request: Request) -> HttpResponse:
+    def post(self, request: Request) -> Response:
         """Create a new artifact."""
         data = request.data.copy()
 
@@ -132,8 +131,8 @@ class ArtifactView(BaseAPIView):
 
         artifact_deserialized = ArtifactSerializer(data=data)
         if not artifact_deserialized.is_valid():
-            return ProblemResponse(
-                "Cannot deserialize artifact",
+            raise DebusineAPIException(
+                title="Cannot deserialize artifact",
                 validation_errors=artifact_deserialized.errors,
             )
 
@@ -149,24 +148,28 @@ class ArtifactView(BaseAPIView):
 
         if work_request_id is not None:
             if not context.worker_token:
-                return ProblemResponse(
-                    "work_request field can only be used by a request with a "
-                    "token from a Worker",
+                raise DebusineAPIException(
+                    title=(
+                        "work_request field can only be used by a request with "
+                        "a token from a Worker"
+                    ),
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
 
             try:
                 work_request = WorkRequest.objects.get(id=work_request_id)
             except WorkRequest.DoesNotExist:
-                return ProblemResponse(
-                    f"WorkRequest {work_request_id} does not exist"
+                raise DebusineAPIException(
+                    title=f"WorkRequest {work_request_id} does not exist"
                 )
         elif context.user is not None and context.user.is_authenticated:
             created_by = context.user
         else:
-            return ProblemResponse(
-                "If work_request field is empty the WorkRequest must be "
-                "created using a Token associated to a user",
+            raise DebusineAPIException(
+                title=(
+                    "If work_request field is empty the WorkRequest must be "
+                    "created using a Token associated to a user"
+                ),
                 status_code=status.HTTP_403_FORBIDDEN,
             )
 
@@ -295,7 +298,9 @@ class UploadFileView(views.APIView):
         return {"Range": f"bytes={start}-{end}"}
 
     @classmethod
-    def _file_status_response(cls, file_in_artifact, range_file_size):
+    def _file_status_response(
+        cls, file_in_artifact: FileInArtifact, range_file_size: int | str
+    ) -> Response:
         """
         Return response with the status of a file (completed or missing range).
 
@@ -316,10 +321,12 @@ class UploadFileView(views.APIView):
         if range_file_size != "*" and range_file_size != file_in_db_size:
             # Client reported a size in Content-Range that is not
             # what was expected
-            return ProblemResponse(
-                "Invalid file size in Content-Range header. "
-                f"Expected {file_in_db_size} "
-                f"received {range_file_size}"
+            raise DebusineAPIException(
+                title=(
+                    "Invalid file size in Content-Range header. "
+                    f"Expected {file_in_db_size} "
+                    f"received {range_file_size}"
+                )
             )
 
         current_size = FileUpload.current_size(
@@ -338,7 +345,9 @@ class UploadFileView(views.APIView):
                 headers=cls._range_header(0, current_size),
             )
 
-    def put(self, request, artifact_id: int, file_path: str):
+    def put(
+        self, request: Request, artifact_id: int, file_path: str
+    ) -> Response:
         """Receive file to be uploaded or request uploaded content-range."""
         try:
             file_in_artifact = _get_file_in_artifact_or_raise_value_error(
@@ -346,20 +355,21 @@ class UploadFileView(views.APIView):
                 file_path,
             )
         except ValueError as exc:
-            return ProblemResponse(
-                str(exc), status_code=status.HTTP_404_NOT_FOUND
+            raise DebusineAPIException(
+                title=str(exc), status_code=status.HTTP_404_NOT_FOUND
             )
 
         try:
             content_range = parse_content_range_header(request.headers)
         except ValueError as exc:
-            return ProblemResponse(str(exc))
+            raise DebusineAPIException(title=str(exc))
 
         artifact = file_in_artifact.artifact
 
         if content_range is not None and content_range["start"] == "*":
             # Client would like to know the status of a file
             # (which parts have been uploaded)
+            assert content_range["size"] is not None
             return self._file_status_response(
                 file_in_artifact, content_range["size"]
             )
@@ -368,12 +378,13 @@ class UploadFileView(views.APIView):
             # File was already uploaded
             return Response(status=status.HTTP_201_CREATED)
 
-        request.file_in_artifact = file_in_artifact
+        setattr(request, "file_in_artifact", file_in_artifact)
         # request.data use the FileUploadParser
         try:
-            file_upload: FileUpload = request.data
+            file_upload = request.data
         except ValueError as value_error:
-            return ProblemResponse(str(value_error))
+            raise DebusineAPIException(title=str(value_error))
+        assert isinstance(file_upload, FileUpload)
 
         current_size = FileUpload.current_size(
             artifact=artifact, path_in_artifact=file_path
@@ -388,12 +399,13 @@ class UploadFileView(views.APIView):
             # File is uploaded: create the file in the storage
             # Will return HTTP 201 Created (or HTTP 409 Conflict if the
             # expected hash does not match, the client will need to re-upload)
-            response = self.create_file_in_storage(file_upload)
-            file_upload.delete()
-            return response
+            try:
+                return self.create_file_in_storage(file_upload)
+            finally:
+                file_upload.delete()
 
     @staticmethod
-    def create_file_in_storage(file_upload: FileUpload):
+    def create_file_in_storage(file_upload: FileUpload) -> Response:
         """
         Add file_upload to the artifact's default store.
 
@@ -409,10 +421,12 @@ class UploadFileView(views.APIView):
 
         expected_file_hash_digest = file_in_artifact.file.hash_digest
         if file_in_artifact.file.hash_digest.hex() != hash_digest.hex():
-            return ProblemResponse(
-                "Invalid file hash. Expected: "
-                f"{expected_file_hash_digest.hex()} "
-                f"Received: {hash_digest.hex()}",
+            raise DebusineAPIException(
+                title=(
+                    "Invalid file hash. Expected: "
+                    f"{expected_file_hash_digest.hex()} "
+                    f"Received: {hash_digest.hex()}"
+                ),
                 status_code=status.HTTP_409_CONFLICT,
             )
 
@@ -495,9 +509,9 @@ class ArtifactRelationsView(
     serializer_class = ArtifactRelationResponseSerializer
     parser_classes = [JSONParser]
     pagination_class = None
-    queryset = ArtifactRelation.objects
+    queryset = ArtifactRelation.objects.all()
 
-    def get(self, request, *args, **kwargs):
+    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Return list of ArtifactRelations for artifact or target_artifact."""
         artifact_id = request.GET.get("artifact", None)
         target_artifact_id = request.GET.get("target_artifact", None)
@@ -509,14 +523,14 @@ class ArtifactRelationsView(
             filter_kwargs = {"target_id": target_artifact_id}
             required_artifact_id = target_artifact_id
         else:
-            return ProblemResponse(
-                '"artifact" or "target_artifact" parameter are mandatory'
+            raise DebusineAPIException(
+                title='"artifact" or "target_artifact" parameter are mandatory'
             )
         try:
             Artifact.objects.get(id=required_artifact_id)
         except Artifact.DoesNotExist:
-            return ProblemResponse(
-                f"Artifact {required_artifact_id} not found",
+            raise DebusineAPIException(
+                title=f"Artifact {required_artifact_id} not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
