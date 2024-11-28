@@ -31,6 +31,7 @@ from debusine.artifacts.models import (
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import model_to_json_serializable_dict
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -87,6 +88,7 @@ class Playground(ArtifactPlayground):
         self.default_user_password = default_user_password
         self.default_user_email = default_user_email
 
+    @context.disable_permission_checks()
     def get_default_user(self) -> User:
         """Return the default user for playground methods."""
         try:
@@ -101,6 +103,7 @@ class Playground(ArtifactPlayground):
                 user.save()
         return user
 
+    @context.disable_permission_checks()
     def get_default_file_store(self) -> FileStore:
         """Get the default file store used."""
         try:
@@ -121,10 +124,12 @@ class Playground(ArtifactPlayground):
         # return self.get_or_create_scope(name="tests")
         return self.get_or_create_scope(name=settings.DEBUSINE_DEFAULT_SCOPE)
 
+    @context.disable_permission_checks()
     def get_default_workspace(self) -> Workspace:
         """Get the default workspace used by create methods."""
         return self.create_workspace()
 
+    @context.disable_permission_checks()
     def add_user_permission(
         self, user: User, model: type[Model], codename: str
     ) -> None:
@@ -136,10 +141,12 @@ class Playground(ArtifactPlayground):
             )
         )
 
+    @context.disable_permission_checks()
     def get_or_create_scope(self, name: str) -> Scope:
         """Create a scope, or return an existing scope."""
         return Scope.objects.get_or_create(name=name)[0]
 
+    @context.disable_permission_checks()
     def create_user(
         self,
         username: str,
@@ -170,6 +177,7 @@ class Playground(ArtifactPlayground):
         name: str | None = None,
     ) -> Group: ...
 
+    @context.disable_permission_checks()
     def create_group_role(
         self,
         resource: Model,
@@ -200,6 +208,7 @@ class Playground(ArtifactPlayground):
             group.users.add(user)
         return group
 
+    @context.disable_permission_checks()
     def create_bare_token(self, enabled: bool = True, **kwargs: Any) -> Token:
         """
         Return an enabled Token.
@@ -213,6 +222,7 @@ class Playground(ArtifactPlayground):
             token.disable()
         return token
 
+    @context.disable_permission_checks()
     def create_worker_token(
         self, worker: Worker | None = None, enabled: bool = True, **kwargs: Any
     ) -> Token:
@@ -234,6 +244,7 @@ class Playground(ArtifactPlayground):
             token.disable()
         return token
 
+    @context.disable_permission_checks()
     def create_user_token(
         self, user: User | None = None, enabled: bool = True, **kwargs: Any
     ) -> Token:
@@ -253,6 +264,7 @@ class Playground(ArtifactPlayground):
             token.disable()
         return token
 
+    @context.disable_permission_checks()
     def create_workspace(
         self,
         *,
@@ -274,6 +286,7 @@ class Playground(ArtifactPlayground):
 
         return workspace
 
+    @context.disable_permission_checks()
     def create_collection(
         self,
         name: str,
@@ -290,6 +303,7 @@ class Playground(ArtifactPlayground):
             data=data or {},
         )
 
+    @context.disable_permission_checks()
     def create_singleton_collection(
         self,
         category: CollectionCategory,
@@ -304,6 +318,7 @@ class Playground(ArtifactPlayground):
             data=data or {},
         )
 
+    @context.disable_permission_checks()
     def create_workflow_template(
         self,
         name: str,
@@ -322,6 +337,7 @@ class Playground(ArtifactPlayground):
             **kwargs,
         )
 
+    @context.disable_permission_checks()
     def create_workflow(
         self,
         task_name: str = "noop",
@@ -346,6 +362,7 @@ class Playground(ArtifactPlayground):
             status=status,
         )
 
+    @context.disable_permission_checks()
     def create_work_request(
         self,
         mark_running: bool = False,
@@ -411,6 +428,7 @@ class Playground(ArtifactPlayground):
 
         return work_request
 
+    @context.disable_permission_checks()
     def create_worker(
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,
@@ -437,6 +455,7 @@ class Playground(ArtifactPlayground):
 
         return worker
 
+    @context.disable_permission_checks()
     def create_file(self, contents: bytes = b"test") -> File:
         """
         Create a File model and return the saved fileobj.
@@ -449,6 +468,7 @@ class Playground(ArtifactPlayground):
         )
         return file
 
+    @context.disable_permission_checks()
     def create_file_in_backend(
         self,
         backend: FileBackendInterface[Any] | None = None,
@@ -468,6 +488,7 @@ class Playground(ArtifactPlayground):
 
             return backend.add_file(Path(fd.name))
 
+    @context.disable_permission_checks()
     def create_bare_data_item(
         self,
         parent_collection: Collection,
@@ -487,6 +508,7 @@ class Playground(ArtifactPlayground):
             created_by_user=created_by_user or self.get_default_user(),
         )
 
+    @context.disable_permission_checks()
     def create_artifact(
         self,
         paths: list[str] | dict[str, bytes] | None = None,
@@ -574,6 +596,7 @@ class Playground(ArtifactPlayground):
 
         return artifact, files_contents
 
+    @context.disable_permission_checks()
     def create_artifact_from_local(
         self,
         local_artifact: LocalArtifact[Any],
@@ -602,6 +625,7 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    @context.disable_permission_checks()
     def create_file_upload(self) -> FileUpload:
         """
         Create a new FileUpload object.
@@ -621,6 +645,7 @@ class Playground(ArtifactPlayground):
             path="temp_file_aaaa",
         )
 
+    @context.disable_permission_checks()
     def create_artifact_relation(
         self,
         artifact: Artifact,
@@ -634,6 +659,7 @@ class Playground(ArtifactPlayground):
             artifact=artifact, target=target, type=relation_type
         )
 
+    @context.disable_permission_checks()
     def create_source_artifact(
         self,
         *,
@@ -656,6 +682,7 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
 
+    @context.disable_permission_checks()
     def create_minimal_binary_packages_artifact(
         self,
         srcpkg_name: str,
@@ -676,6 +703,7 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    @context.disable_permission_checks()
     def create_build_log_artifact(
         self,
         *,
@@ -714,6 +742,7 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    @context.disable_permission_checks()
     def create_debian_environments_collection(
         self, name: str = "debian", *, workspace: Workspace | None = None
     ) -> Collection:
@@ -727,6 +756,7 @@ class Playground(ArtifactPlayground):
         )
         return collection
 
+    @context.disable_permission_checks()
     def create_debian_environment(  # noqa: C901
         self,
         *,
@@ -813,6 +843,7 @@ class Playground(ArtifactPlayground):
         item = manager.add_artifact(environment, user=user, variables=variables)
         return item
 
+    @context.disable_permission_checks()
     def create_sbuild_work_request(
         self,
         *,
@@ -853,6 +884,7 @@ class Playground(ArtifactPlayground):
                 workspace=workspace or self.get_default_workspace(),
             )
 
+    @context.disable_permission_checks()
     def compute_dynamic_data(
         self, work_request: WorkRequest, worker: Worker | None = None
     ) -> None:
@@ -868,6 +900,7 @@ class Playground(ArtifactPlayground):
             work_request.dynamic_task_data = None
         work_request.save()
 
+    @context.disable_permission_checks()
     def simulate_package_build(
         self,
         source: Artifact,
