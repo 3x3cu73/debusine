@@ -13,14 +13,13 @@ die() {
 }
 usage() {
 	test -n "$*" && echo "error: $*" >&2
-	die "usage: $0 [--architecture=|--keyring=|--mirror=|--release=|--rootsize=] <IMAGE> [--] [mmdebstrap OPTIONS]"
+	die "usage: $0 [--architecture=|--mirror=|--release=|--rootsize=] <IMAGE> [--] [mmdebstrap OPTIONS]"
 }
 
 DEBARCH=$(dpkg --print-architecture)
 FAT_SIZE_KIB=$((126*1024))
 HOSTNAME=host
 IMAGE=
-KEYRING=
 MIRROR=
 EFILABEL=efisys
 ROOTLABEL=rootfs
@@ -30,9 +29,6 @@ EXT4_SIZE_KIB=$((10*1024*1024))
 
 opt_architecture() {
 	DEBARCH="$1"
-}
-opt_keyring() {
-	KEYRING="$1"
 }
 opt_mirror() {
 	MIRROR="$1"
@@ -55,11 +51,11 @@ positional_2() {
 
 while test "$#" -gt 0; do
 	case "$1" in
-		--architecture=*|--keyring=*|--mirror=*|--release=*|--rootsize=*)
+		--architecture=*|--mirror=*|--release=*|--rootsize=*)
 			optname="${1%%=*}"
 			"opt_${optname#--}" "${1#*=}"
 		;;
-		--architecture|--keyring|--mirror|--release|--rootsize)
+		--architecture|--mirror|--release|--rootsize)
 			test "$#" -ge 2 || usage "missing argument for $1"
 			"opt_${1#--}" "$2"
 			shift
@@ -166,7 +162,6 @@ case $MIRROR in http://snapshot.debian.org/archive/*|https://snapshot.debian.org
 	;;
 esac
 
-test -n "$KEYRING" && set -- "--keyring=$KEYRING" "$@"
 test -n "$MIRROR" && set -- "$MIRROR" "$@"
 set -- \
 	'--customize-hook=/usr/share/debvm/customize-kernel.sh' \
