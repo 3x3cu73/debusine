@@ -13,7 +13,7 @@ die() {
 }
 usage() {
 	test -n "$*" && echo "error: $*" >&2
-	die "usage: $0 [--architecture=|--keyring=|--mirror=|--release=|--totalsize=] <IMAGE> [--] [mmdebstrap OPTIONS]"
+	die "usage: $0 [--architecture=|--keyring=|--mirror=|--release=|--rootsize=] <IMAGE> [--] [mmdebstrap OPTIONS]"
 }
 
 DEBARCH=$(dpkg --print-architecture)
@@ -26,7 +26,7 @@ EFILABEL=efisys
 ROOTLABEL=rootfs
 
 RELEASE=unstable
-TOT_SIZE_KIB=$((10*1024*1024))
+EXT4_SIZE_KIB=$((10*1024*1024))
 
 opt_architecture() {
 	DEBARCH="$1"
@@ -40,8 +40,8 @@ opt_mirror() {
 opt_release() {
 	RELEASE="$1"
 }
-opt_totalsize() {
-	TOT_SIZE_KIB="$(numfmt --to=none --to-unit=Ki --from=iec "$1")" ||
+opt_rootsize() {
+	EXT4_SIZE_KIB="$(numfmt --to=none --to-unit=Ki --from=iec "$1")" ||
 		die "failed to parse size '$1'"
 }
 
@@ -55,11 +55,11 @@ positional_2() {
 
 while test "$#" -gt 0; do
 	case "$1" in
-		--architecture=*|--keyring=*|--mirror=*|--release=*|--size=*)
+		--architecture=*|--keyring=*|--mirror=*|--release=*|--rootsize=*)
 			optname="${1%%=*}"
 			"opt_${optname#--}" "${1#*=}"
 		;;
-		--architecture|--keyring|--mirror|--release|--size)
+		--architecture|--keyring|--mirror|--release|--rootsize)
 			test "$#" -ge 2 || usage "missing argument for $1"
 			"opt_${1#--}" "$2"
 			shift
@@ -88,7 +88,7 @@ GPT_FRONT_SIZE_KIB=1024
 FAT_OFFSET_KIB=$GPT_FRONT_SIZE_KIB
 #  * Main ext4 root partition. Compute as remaining size.
 EXT4_OFFSET_KIB=$((FAT_OFFSET_KIB + FAT_SIZE_KIB))
-EXT4_SIZE_KIB=$((TOT_SIZE_KIB - EXT4_OFFSET_KIB - GPT_BACK_SIZE_KIB))
+TOT_SIZE_KIB=$((EXT4_SIZE_KIB + EXT4_OFFSET_KIB - GPT_BACK_SIZE_KIB))
 #  * GPT backup table in the back. Oversize to align.
 GPT_BACK_SIZE_KIB=1024
 
