@@ -1,1 +1,3 @@
 usr/bin/debusine-worker
+bin/debefivm-create /usr/bin
+bin/mini-ukify /usr/bin
