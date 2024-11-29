@@ -14,6 +14,7 @@ import tempfile
 from datetime import timedelta
 from ftplib import FTP
 from pathlib import Path
+from typing import cast
 
 import tenacity
 from fabric import Connection
@@ -104,7 +105,14 @@ class PackageUpload(
                 f"{full_target.rstrip('/')}/"
                 f"DELAYED/{self.data.delayed_days}-day"
             )
-        return pydantic.parse_obj_as(PackageUploadTarget, full_target)
+        # TODO: mypy should be able to recognize that this returns an
+        # instance of PackageUploadTarget, but for some reason it can't.
+        # Maybe the pydantic v2 API will fix this once we're able to switch
+        # to it?
+        return cast(
+            PackageUploadTarget,
+            pydantic.parse_obj_as(PackageUploadTarget, full_target),
+        )
 
     @tenacity.retry(
         stop=tenacity.stop_after_attempt(3),

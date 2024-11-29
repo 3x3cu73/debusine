@@ -311,7 +311,7 @@ class APTMirror(BaseServerTask[APTMirrorData, BaseDynamicTaskData]):
         name: str,
         binary: Packages,
         component: str,
-    ):
+    ) -> None:
         """Download a binary package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None

@@ -53,7 +53,7 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
         self.workspace_name = work_request.workspace.name
         self.worker_host_architecture = host_architecture()
 
-    def _upload_work_request_debug_logs(self):
+    def _upload_work_request_debug_logs(self) -> None:
         """
         Create a WorkRequestDebugLogs artifact and upload the logs.
 
@@ -70,6 +70,7 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
             files=Path(self._debug_log_files_directory.name).glob("*")
         )
 
+        assert self.workspace is not None
         artifact = Artifact.objects.create_from_local_artifact(
             work_request_debug_logs,
             self.workspace,

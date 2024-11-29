@@ -55,13 +55,13 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         self.task2 = TestBaseServerTask2({"foo": "bar"})
         self.worker_metadata = {"system:worker_type": WorkerType.CELERY}
 
-    def test_can_run_on_no_version(self):
+    def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
         self.assertEqual(self.task.can_run_on(metadata), True)
 
-    def test_can_run_on_with_different_versions(self):
+    def test_can_run_on_with_different_versions(self) -> None:
         """Ensure can_run_on returns False if versions differ."""
         self.assertIsNone(self.task.TASK_VERSION)
         metadata = {**self.worker_metadata, **self.task.analyze_worker()}
@@ -84,7 +84,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts: list[Artifact] | None = None
-    ):
+    ) -> list[tuple[str, bytes]]:
         """Setup for upload_work_request_debug_logs tests."""  # noqa: D401
         # Add a file to be uploaded
         with self.task.open_debug_log_file("test.log") as file:
@@ -133,7 +133,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         return artifact
 
     @context.disable_permission_checks()
-    def test_upload_work_request_debug_logs_with_relation(self):
+    def test_upload_work_request_debug_logs_with_relation(self) -> None:
         """
         Artifact is created and uploaded. Relation is created.
 
@@ -143,6 +143,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         expected_files = self.setup_upload_work_request_debug_logs(
             [source_artifact]
         )
+        assert self.task.work_request is not None
 
         self.task._upload_work_request_debug_logs()
 
@@ -158,9 +159,10 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
         self.assertEqual(relation.type, ArtifactRelation.Relations.RELATES_TO)
 
     @context.disable_permission_checks()
-    def test_upload_work_request_debug_logs(self):
+    def test_upload_work_request_debug_logs(self) -> None:
         """Artifact is created and uploaded."""
         expected_files = self.setup_upload_work_request_debug_logs()
+        assert self.task.work_request is not None
 
         self.task._upload_work_request_debug_logs()
 
@@ -168,7 +170,7 @@ class BaseServerTaskTests(TestHelpersMixin, TestCase):
             self.task.work_request, expected_files
         )
 
-    def test_upload_work_request_no_log_files(self):
+    def test_upload_work_request_no_log_files(self) -> None:
         """No log files: no artifact created."""
         self.task._upload_work_request_debug_logs()
 

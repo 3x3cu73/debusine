@@ -18,24 +18,24 @@ from debusine.tasks import TaskConfigError
 class ServerNoopTaskTests(TestCase):
     """Test the servernoop task."""
 
-    def test_execute_result_true(self):
+    def test_execute_result_true(self) -> None:
         """If result=True, the task returns True."""
         noop = ServerNoop({"result": True})
         self.assertTrue(noop.execute())
 
-    def test_execute_result_false(self):
+    def test_execute_result_false(self) -> None:
         """If result=False, the task returns False."""
         noop = ServerNoop({"result": False})
         self.assertFalse(noop.execute())
 
-    def test_execute_exception(self):
+    def test_execute_exception(self) -> None:
         """If exception=True, the task raises an exception."""
         noop = ServerNoop({"exception": True})
         self.assertRaisesRegex(
             RuntimeError, "Client requested an exception", noop.execute
         )
 
-    def test_no_additional_properties(self):
+    def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):

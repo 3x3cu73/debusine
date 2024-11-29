@@ -11,17 +11,24 @@
 
 from unittest import TestCase
 
+try:
+    import pydantic.v1 as pydantic
+except ImportError:
+    import pydantic as pydantic  # type: ignore
+
 from debusine.server.tasks.models import APTMirrorData
 
 
 class APTMirrorDataTests(TestCase):
     """Tests for APTMirror task data."""
 
-    def test_flat_repository(self):
+    def test_flat_repository(self) -> None:
         """A flat repository must not have components."""
         APTMirrorData(
             collection="example",
-            url="https://deb.example.org/",
+            url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://deb.example.org/"
+            ),
             suite="./",
             architectures=["amd64"],
         )
@@ -32,17 +39,21 @@ class APTMirrorDataTests(TestCase):
         ):
             APTMirrorData(
                 collection="example",
-                url="https://deb.example.org/",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://deb.example.org/"
+                ),
                 suite="./",
                 components=["main"],
                 architectures=["amd64"],
             )
 
-    def test_non_flat_repository(self):
+    def test_non_flat_repository(self) -> None:
         """A non-flat repository must have components."""
         APTMirrorData(
             collection="debian/bookworm",
-            url="https://deb.debian.org/debian",
+            url=pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://deb.debian.org/debian"
+            ),
             suite="bookworm",
             components=["main"],
             architectures=["amd64"],
@@ -54,7 +65,9 @@ class APTMirrorDataTests(TestCase):
         ):
             APTMirrorData(
                 collection="debian/bookworm",
-                url="https://deb.debian.org/debian",
+                url=pydantic.parse_obj_as(
+                    pydantic.AnyUrl, "https://deb.debian.org/debian"
+                ),
                 suite="bookworm",
                 architectures=["amd64"],
             )
