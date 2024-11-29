@@ -350,6 +350,27 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 ),
             )
 
+    def get_available_architectures(
+        self, *, vendor: str, codename: str
+    ) -> set[str]:
+        """Get architectures available for use with this vendor/codename."""
+        architectures = set()
+
+        for result in lookup_multiple(
+            LookupMultiple.parse_obj(
+                {"collection": vendor, "data__codename": codename}
+            ),
+            self.workspace,
+            user=self.work_request.created_by,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            expect_type=LookupChildType.ARTIFACT,
+        ):
+            architectures.add(result.artifact.data.get("architecture"))
+
+        architectures.add("all")
+
+        return architectures
+
     @staticmethod
     def lookup_result_architecture(result: LookupResult) -> str:
         """Get architecture from result of looking up an artifact."""

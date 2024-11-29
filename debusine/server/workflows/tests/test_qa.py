@@ -11,7 +11,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import QAWorkflow
@@ -130,6 +130,7 @@ class QAWorkflowTests(TestCase):
             extra_data={
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "architectures": ["amd64"],
             },
             architectures=architectures,
         )
@@ -255,6 +256,49 @@ class QAWorkflowTests(TestCase):
             self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
 
     @preserve_task_registry()
+    def test_populate_use_available_architectures(self) -> None:
+        """
+        Test populate uses available architectures.
+
+        The user didn't specify "architectures", so QAWorkflow checks
+        available architectures and "all" and uses them.
+        """
+        with context.disable_permission_checks():
+            collection = self.playground.create_collection(
+                "debian",
+                CollectionCategory.ENVIRONMENTS,
+                workspace=self.playground.get_default_workspace(),
+            )
+            for arch in ["amd64", "i386"]:
+                artifact, _ = self.create_artifact(
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data={"codename": "bookworm", "architecture": arch},
+                )
+                collection.manager.add_artifact(
+                    artifact, user=self.playground.get_default_user()
+                )
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
+            binary_artifact = self.create_binary_packages(
+                "hello", "hello", "1.0.0", "amd64"
+            )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [binary_artifact.id],
+            }
+        )
+
+        autopkgtest = workflow.children.get(
+            task_name="autopkgtest", task_type=TaskTypes.WORKFLOW
+        )
+        self.assertEqual(
+            autopkgtest.task_data["architectures"], ["all", "amd64", "i386"]
+        )
+
+    @preserve_task_registry()
     def test_populate_disable_autopkgtest_lintian_piuparts(self) -> None:
         """Populate does not create autopkgtest, lintian nor piuparts."""
         with context.disable_permission_checks():
@@ -268,6 +312,7 @@ class QAWorkflowTests(TestCase):
             extra_data={
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": [binary_artifact.id],
+                "architectures": ["amd64"],
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": False,

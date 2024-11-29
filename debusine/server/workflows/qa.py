@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """qa workflow."""
+
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -34,10 +35,12 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
     def populate(self) -> None:
         """Create work requests."""
-        architectures = set(self.get_architectures(self.data.binary_artifacts))
-
         if (data_archs := self.data.architectures) is not None:
-            architectures.intersection_update(data_archs)
+            architectures = set(data_archs)
+        else:
+            architectures = self.get_available_architectures(
+                vendor=self.data.vendor, codename=self.data.codename
+            )
 
         if (
             data_archs_allowlist := self.data.architectures_allowlist
@@ -48,6 +51,8 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             data_archs_denylist := self.data.architectures_denylist
         ) is not None:
             architectures.difference_update(data_archs_denylist)
+
+        effective_architectures = sorted(architectures)
 
         filtered_binary_artifacts = self.filter_artifact_lookup(
             self.data.binary_artifacts, architectures
@@ -60,7 +65,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
-                architectures=list(architectures),
+                architectures=effective_architectures,
             )
 
         if self.data.enable_lintian:
@@ -70,7 +75,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.lintian_backend,
-                architectures=list(architectures),
+                architectures=effective_architectures,
                 fail_on_severity=self.data.lintian_fail_on_severity,
             )
 
@@ -79,7 +84,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 binary_artifacts=filtered_binary_artifacts,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
-                architectures=list(architectures),
+                architectures=effective_architectures,
                 backend=self.data.piuparts_backend,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
             )
