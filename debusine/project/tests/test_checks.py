@@ -269,7 +269,9 @@ class ChecksTests(TestHelpersMixin, TestCase):
     def test_all_migrations_applied(self) -> None:
         """all_migrations_applied() do not return any error."""
         self.assertEqual(
-            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            common_checks.all_migrations_applied(
+                "debusine-admin", app_configs=None
+            ),
             [],
         )
 
@@ -314,7 +316,9 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(
-            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            common_checks.all_migrations_applied(
+                "debusine-admin", app_configs=None
+            ),
             [expected_error],
         )
 
@@ -347,7 +351,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(
-                    checks.all_migrations_applied(
+                    common_checks.all_migrations_applied(
                         "debusine-admin", app_configs=None
                     ),
                     [],
