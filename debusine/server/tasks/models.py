@@ -45,7 +45,9 @@ class APTMirrorData(BaseTaskData):
 
     @pydantic.root_validator
     @classmethod
-    def check_suite_components_consistency(cls, values):
+    def check_suite_components_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Components are only allowed/required for non-flat repositories."""
         if values["suite"].endswith("/"):
             if values.get("components") is not None:
