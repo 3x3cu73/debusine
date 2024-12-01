@@ -128,6 +128,24 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         constraints |= ROLES(user, Workspace.Roles.OWNER)
         return self.filter(constraints)
 
+    @permission_filter
+    def can_create_arbitrary_work_requests(
+        self, user: PermissionUser
+    ) -> "WorkspaceQuerySet[A]":
+        """Workspaces where the user can create arbitrary work requests."""
+        assert user is not None  # Enforced by decorator
+        # Workers can never create arbitrary work requests
+        if context.worker_token:
+            return self.none()
+        if not user.is_authenticated:
+            return self.none()
+        # Delegate to scope ownership
+        owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
+        constraints = Q(scope__in=owned_scopes)
+        # Add owned workspaces
+        constraints |= ROLES(user, Workspace.Roles.OWNER)
+        return self.filter(constraints)
+
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
@@ -343,6 +361,36 @@ class Workspace(models.Model):
                 return True
         return (
             Workspace.objects.can_create_artifacts(user)
+            .filter(pk=self.pk)
+            .exists()
+        )
+
+    @permission_check(
+        "{user} cannot create arbitrary work requests in {resource}"
+    )
+    def can_create_arbitrary_work_requests(self, user: PermissionUser) -> bool:
+        """Check if the user can create arbitrary work requests."""
+        assert user is not None  # enforced by decorator
+        # Workers can never create arbitrary work requests
+        if context.worker_token:
+            return False
+        # Anonymous users cannot create artifacts
+        if not user.is_authenticated:
+            return False
+        # Shortcuts to avoid hitting the database for common cases
+        if user == context.user:
+            if (
+                self == context.workspace
+                and Workspace.Roles.OWNER in context.workspace_roles
+            ):
+                return True
+            if (
+                self.scope == context.scope
+                and Scope.Roles.OWNER in context.scope_roles
+            ):
+                return True
+        return (
+            Workspace.objects.can_create_arbitrary_work_requests(user)
             .filter(pk=self.pk)
             .exists()
         )
