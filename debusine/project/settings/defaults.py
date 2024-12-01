@@ -110,6 +110,12 @@ DEBUG = False
 BASE_DIR = dirname(dirname(dirname(dirname(__file__))))
 DEBUSINE_DATA_PATH = os.path.join(BASE_DIR, 'data')
 
+DEBUSINE_CACHE_DIRECTORY: str
+DEBUSINE_TEMPLATE_DIRECTORY: str
+DEBUSINE_LOG_DIRECTORY: str
+DEBUSINE_UPLOAD_DIRECTORY: str
+DEBUSINE_STORE_DIRECTORY: str
+
 # Local time zone for this installation. Choices can be found here:
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
 # although not all choices may be available on all operating systems.

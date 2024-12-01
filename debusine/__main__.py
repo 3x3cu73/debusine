@@ -15,7 +15,7 @@ import sys
 from django.core.exceptions import ImproperlyConfigured
 
 
-def main():
+def main() -> None:
     """Run a management command."""
     basename = os.path.basename(sys.argv[0])
 
