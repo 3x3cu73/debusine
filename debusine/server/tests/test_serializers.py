@@ -10,6 +10,7 @@
 """Tests for serializers."""
 
 from datetime import datetime, timezone
+from typing import Any
 
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -42,7 +43,7 @@ from debusine.test import TestHelpersMixin, utils
 class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
     """Tests for WorkRequestSerializer."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.token = self.playground.create_user_token()
 
@@ -65,7 +66,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 
         self.workspace = self.work_request.workspace
 
-    def test_expected_fields(self):
+    def test_expected_fields(self) -> None:
         """Serializer returns the expected fields."""
         self.assertCountEqual(
             self.work_request_serializer.data.keys(),
@@ -93,7 +94,9 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
         )
 
     @context.disable_permission_checks()
-    def test_serialize_include_artifact_ids_created_by_work_request(self):
+    def test_serialize_include_artifact_ids_created_by_work_request(
+        self,
+    ) -> None:
         """Assert serialized WorkRequest include artifact ids created by it."""
         artifact_1, _ = self.create_artifact(work_request=self.work_request)
         artifact_2, _ = self.create_artifact(work_request=self.work_request)
@@ -103,8 +106,12 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
         )
 
     def assert_is_valid(
-        self, data, only_fields, is_valid_expected, errors=None
-    ):
+        self,
+        data: dict[str, Any],
+        only_fields: list[str] | None,
+        is_valid_expected: bool,
+        errors: dict[str, Any] | None = None,
+    ) -> None:
         """Validate data using only_fields and expects is_valid_expected."""
         work_request_serializer = WorkRequestSerializer(
             data=data, only_fields=only_fields
@@ -114,7 +121,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
         if errors is not None:
             self.assertEqual(work_request_serializer.errors, errors)
 
-    def test_validate_only_fields_invalid(self):
+    def test_validate_only_fields_invalid(self) -> None:
         """Use only_fields with an extra field."""
         data = {
             'task_name': 'sbuild',
@@ -123,7 +130,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'unwanted_field2': 'for testing',
             'binnmu': {'changelog': 'not allowed here', 'suffix': '+b1'},
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         errors = {
             'non_field_errors': [
@@ -141,28 +148,28 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             errors,
         )
 
-    def test_validate_only_fields_valid(self):
+    def test_validate_only_fields_valid(self) -> None:
         """Use only_fields with an extra field in data."""
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         self.assert_is_valid(
             data, ['task_name', 'task_data', 'workspace', 'created_by'], True
         )
 
-    def test_validate_without_only_fields(self):
+    def test_validate_without_only_fields(self) -> None:
         """is_valid() return True: not using only_fields."""
         data = {
             'task_name': 'sbuild',
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         self.assert_is_valid(data, None, True)
 
-    def test_serialized_workspace_name(self):
+    def test_serialized_workspace_name(self) -> None:
         """Serialized work request has workspace name."""
         work_request_serialized = WorkRequestSerializer(self.work_request).data
 
@@ -174,7 +181,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
 class WorkerRegisterSerializerTests(TestCase):
     """Test for WorkerRegisterSerializer class."""
 
-    def test_expected_fields(self):
+    def test_expected_fields(self) -> None:
         """Expected fields are defined in the serializer."""
         worker_register_serializer = WorkerRegisterSerializer()
         data = worker_register_serializer.data
@@ -185,7 +192,7 @@ class WorkerRegisterSerializerTests(TestCase):
 class WorkRequestCompletedSerializerTests(TestCase):
     """Test for WorkRequestCompletedSerializer class."""
 
-    def test_accept_success(self):
+    def test_accept_success(self) -> None:
         """Serializer accept {"result": "success" }."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'success'}
@@ -196,7 +203,7 @@ class WorkRequestCompletedSerializerTests(TestCase):
             'success',
         )
 
-    def test_not_accept_unknown_result(self):
+    def test_not_accept_unknown_result(self) -> None:
         """Serializer does not accept unrecognised result."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'something'}
@@ -204,7 +211,7 @@ class WorkRequestCompletedSerializerTests(TestCase):
         self.assertFalse(work_request_completed_serializer.is_valid())
 
 
-def serialized_file():
+def serialized_file() -> dict[str, Any]:
     """Return a file."""
     return {
         "type": "file",
@@ -220,7 +227,7 @@ def serialized_file():
 class FileSerializerTests(TestCase):
     """Test for FileSerializer class."""
 
-    def test_serializer_with_valid_data(self):
+    def test_serializer_with_valid_data(self) -> None:
         """Test File serializer (valid data)."""
         data = serialized_file()
 
@@ -229,7 +236,7 @@ class FileSerializerTests(TestCase):
         self.assertTrue(file_serializer.is_valid())
         self.assertEqual(file_serializer.validated_data, data)
 
-    def test_is_valid_false_missing_file_type(self):
+    def test_is_valid_false_missing_file_type(self) -> None:
         """Test FileSerializer (invalid data, no file_type)."""
         data = serialized_file()
 
@@ -239,7 +246,7 @@ class FileSerializerTests(TestCase):
 
         self.assertFalse(file_serializer.is_valid())
 
-    def test_is_valid_false_invalid_file_type(self):
+    def test_is_valid_false_invalid_file_type(self) -> None:
         """Test FileSerializer (invalid file type)."""
         file = serialized_file()
 
@@ -249,7 +256,7 @@ class FileSerializerTests(TestCase):
 
         self.assertFalse(file_serializer.is_valid())
 
-    def test_is_valid_false_invalid_file_size(self):
+    def test_is_valid_false_invalid_file_size(self) -> None:
         """Test FileSerializer (size must be positive)."""
         file = serialized_file()
 
@@ -263,7 +270,7 @@ class FileSerializerTests(TestCase):
 class FileSerializerResponseTests(TestCase):
     """Tests for FileSerializerResponse."""
 
-    def test_url(self):
+    def test_url(self) -> None:
         """It has the URL of the file."""
         file = serialized_file()
         file["url"] = "https://example.com/some/URL"
@@ -274,7 +281,7 @@ class FileSerializerResponseTests(TestCase):
 class ArtifactSerializerTests(TestCase):
     """Test for ArtifactSerializer class."""
 
-    def test_is_valid_true(self):
+    def test_is_valid_true(self) -> None:
         """Test Artifact serializer (valid data)."""
         category = "artifact-test"
 
@@ -292,7 +299,7 @@ class ArtifactSerializerTests(TestCase):
             artifact_serializer.validated_data, serialized_artifact
         )
 
-    def test_is_valid_true_no_work_request(self):
+    def test_is_valid_true_no_work_request(self) -> None:
         """Test Artifact serializer (valid data) with no work_request."""
         category = "artifact-test"
 
@@ -306,7 +313,7 @@ class ArtifactSerializerTests(TestCase):
         self.assertTrue(artifact_serializer.is_valid())
         self.assertNotIn("work_space", artifact_serializer.validated_data)
 
-    def test_is_valid_true_work_request_is_none(self):
+    def test_is_valid_true_work_request_is_none(self) -> None:
         """Test Artifact serializer (valid data) with work_request=None."""
         category = "artifact-test"
 
@@ -326,7 +333,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
     """Tests for ArtifactSerializerResponse class."""
 
     @context.disable_permission_checks()
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.files_to_add = ["Makefile", "README.txt"]
         self.artifact, self.files = self.create_artifact(
@@ -334,7 +341,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_from_artifact(self):
+    def test_from_artifact(self) -> None:
         """from_artifact() return the expected ArtifactSerializerResponse."""
         host = "example.com"
         request = RequestFactory().get("/test", HTTP_HOST=host)
@@ -387,7 +394,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_build_absolute_download_url(self):
+    def test_build_absolute_download_url(self) -> None:
         """_download_url() return the expected URL."""
         host = "example.com"
 
@@ -470,7 +477,7 @@ class LookupMultipleSerializerTests(TestHelpersMixin, TestCase):
 class WorkflowTemplateSerializerTests(TestCase):
     """Tests for WorkflowTemplateSerializer."""
 
-    def test_valid_data(self):
+    def test_valid_data(self) -> None:
         """Test valid data."""
         data = {
             "name": "wt",
@@ -486,7 +493,7 @@ class WorkflowTemplateSerializerTests(TestCase):
             {**data, "workspace": default_workspace()},
         )
 
-    def test_invalid_task_name(self):
+    def test_invalid_task_name(self) -> None:
         """The serializer rejects an invalid task name."""
         data = {
             "name": "wt",

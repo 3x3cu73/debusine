@@ -10,6 +10,7 @@
 """Unit tests for Celery integration."""
 
 import logging
+from typing import Any
 from unittest import mock
 
 from django.db import connections, transaction
@@ -54,17 +55,17 @@ class TestTaskManagingTransactions(
 class RunServerTaskTests(TestCase):
     """Unit tests for :py:func:`run_server_task`."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Create common objects."""
         self.worker = Worker.objects.get_or_create_celery()
 
-    def create_assigned_work_request(self, **kwargs):
+    def create_assigned_work_request(self, **kwargs: Any) -> WorkRequest:
         """Create a work request and assign it to self.worker."""
         work_request = self.playground.create_work_request(**kwargs)
         work_request.assign_worker(self.worker)
         return work_request
 
-    def test_no_work_request(self):
+    def test_no_work_request(self) -> None:
         """The Celery task fails if the work request does not exist."""
         work_request_id = self.playground.create_work_request().id + 1
         with self.assertLogsContains(
@@ -90,7 +91,7 @@ class RunServerTaskTests(TestCase):
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, WorkRequestNotPending)
 
-    def test_bad_task_name(self):
+    def test_bad_task_name(self) -> None:
         """The Celery task fails if the work request has a bad task name."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER, task_name="nonexistent"
@@ -112,7 +113,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
 
-    def test_bad_task_data(self):
+    def test_bad_task_data(self) -> None:
         """The Celery task fails if the work request has bad task data."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
@@ -136,7 +137,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
 
-    def test_external_task(self):
+    def test_external_task(self) -> None:
         """The Celery task fails if asked to run an external task."""
         work_request = self.create_assigned_work_request(
             task_name="noop", task_data={"result": True}
@@ -158,7 +159,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
 
-    def test_task_raises_exception(self):
+    def test_task_raises_exception(self) -> None:
         """The Celery task fails if the task raises an exception."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
@@ -183,7 +184,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
 
-    def test_task_aborted(self):
+    def test_task_aborted(self) -> None:
         """If the task is aborted, the Celery task logs but does not fail."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER, task_name="servernoop"
@@ -209,7 +210,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(work_request.result, WorkRequest.Results.NONE)
 
-    def test_task_returns_false(self):
+    def test_task_returns_false(self) -> None:
         """If the task returns False, the Celery task records that."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
@@ -226,7 +227,7 @@ class RunServerTaskTests(TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.FAILURE)
 
-    def test_task_returns_true(self):
+    def test_task_returns_true(self) -> None:
         """If the task returns True, the Celery task records that."""
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
@@ -247,7 +248,7 @@ class RunServerTaskTests(TestCase):
 class RunServerTaskTransactionTests(TransactionTestCase):
     """Unit tests for :py:func:`run_server_task`."""
 
-    def test_task_not_managing_transactions(self):
+    def test_task_not_managing_transactions(self) -> None:
         """An atomic block is used for tasks that do not manage transactions."""
         with context.disable_permission_checks():
             worker = Worker.objects.get_or_create_celery()
@@ -261,7 +262,7 @@ class RunServerTaskTransactionTests(TransactionTestCase):
         self.assertFalse(result.failed())
         self.assertTrue(result.result)
 
-    def test_task_managing_transactions(self):
+    def test_task_managing_transactions(self) -> None:
         """An atomic block is not used for tasks that manage transactions."""
         worker = Worker.objects.get_or_create_celery()
         with context.disable_permission_checks():
