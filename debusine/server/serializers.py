@@ -12,6 +12,8 @@
 from collections.abc import Callable
 from typing import Any, Never
 
+from django.http import HttpRequest
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -19,7 +21,6 @@ except ImportError:
 
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
-from rest_framework.request import Request
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
@@ -367,14 +368,14 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
     @staticmethod
     def _build_absolute_download_url(
-        artifact: Artifact, request: Request
+        artifact: Artifact, request: HttpRequest
     ) -> str:
         """Return URL to download the artifact (without the archive format)."""
         return request.build_absolute_uri(artifact.get_absolute_url_download())
 
     @classmethod
     def from_artifact(
-        cls, artifact: Artifact, request: Request
+        cls, artifact: Artifact, request: HttpRequest
     ) -> "ArtifactSerializerResponse":
         """Given an artifact and request return ArtifactSerializerResponse."""
         serialized = ArtifactSerializerResponse(artifact)

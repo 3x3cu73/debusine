@@ -26,7 +26,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
     playground_memory_file_store = False
 
     @context.disable_permission_checks()
-    def test_tar_small_chunks(self):
+    def test_tar_small_chunks(self) -> None:
         """Assert that TarArtifact return data in small chunks."""
         file_paths = ["README"]
 
@@ -44,7 +44,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         self.assertTrue(tar_artifact._tar_file.closed)
 
     @context.disable_permission_checks()
-    def test_tar_subdirectory(self):
+    def test_tar_subdirectory(self) -> None:
         """Test creating a tar for an artifact, only files from a subdir."""
         file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
 
@@ -66,7 +66,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         self.assertTrue(tar_artifact._tar_file.closed)
 
     @context.disable_permission_checks()
-    def test_tar(self):
+    def test_tar(self) -> None:
         """Test creating a tar for an artifact."""
         file_paths = ["README", "README2", "doc/README3"]
 
@@ -97,10 +97,9 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         # Assert file's contents are correct
         for path in file_paths:
-            self.assertEqual(
-                tar_file.extractfile(path).read(),
-                files_contents[path],
-            )
+            file = tar_file.extractfile(path)
+            assert file is not None
+            self.assertEqual(file.read(), files_contents[path])
 
         # Assert file names are ordered
         self.assertEqual(
@@ -123,7 +122,7 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
         self.assertTrue(tar_artifact._tar_file.closed)
 
     @context.disable_permission_checks()
-    def test_next_raise_stop_iteration_file_not_found(self):
+    def test_next_raise_stop_iteration_file_not_found(self) -> None:
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]
 
@@ -135,9 +134,10 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
             artifact.workspace.default_file_store.get_backend_object()
         )
 
-        fileobj = artifact.fileinartifact_set.all().first().file
+        fileobj = artifact.fileinartifact_set.all()[0].file
 
         local_path = file_backend.get_local_path(fileobj)
+        assert local_path is not None
         local_path.unlink()
 
         tar_artifact = TarArtifact(artifact=artifact)

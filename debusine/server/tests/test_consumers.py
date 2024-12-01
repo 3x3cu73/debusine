@@ -11,7 +11,7 @@
 
 import asyncio
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 from unittest import mock
 from unittest.mock import PropertyMock
 from urllib.parse import urlencode
@@ -36,19 +36,23 @@ from debusine.server.middlewares.token_last_seen_at import (
     TokenLastSeenAtMiddlewareChannels,
 )
 from debusine.server.routing import websocket_urlpatterns
-from debusine.test.django import TestCase, TransactionTestCase
+from debusine.test.django import (
+    BaseDjangoTestCase,
+    TestCase,
+    TransactionTestCase,
+)
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
 
 class WebSocketURLTests(TestCase):
     """Tests for websocket_urlpatterns."""
 
-    def test_websocket_urlpatterns(self):
+    def test_websocket_urlpatterns(self) -> None:
         """Ensure websocket_urlpatterns provides a valid URLRouter config."""
         URLRouter(websocket_urlpatterns)
 
 
-class WorkerConsumerMixin:
+class WorkerConsumerMixin(BaseDjangoTestCase):
     """Methods used by different WorkerConsumer tests classes."""
 
     CONNECTED_PAYLOAD = {
@@ -66,15 +70,18 @@ class WorkerConsumerMixin:
         "text": "work_request_available",
     }
 
-    @database_sync_to_async
-    def acreate_worker(self):
+    # mypy complains that database_sync_to_async is untyped, which is true,
+    # but we can't fix that here.
+    @database_sync_to_async  # type: ignore[misc]
+    def acreate_worker(self) -> Worker:
         """Async version to return a new Worker."""
         return self._create_worker()
 
-    def _create_worker(self):
+    def _create_worker(self) -> Worker:
         """Return a new Worker."""
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", token=self.playground.create_bare_token()
+            "computer.lan",
+            token=cast(TestCase, self).playground.create_bare_token(),
         )
         worker.set_dynamic_metadata(
             {
@@ -91,7 +98,7 @@ class WorkerConsumerMixin:
         *,
         token_key: str | None = None,
         wait_for_fully_connected: bool = True,
-    ):
+    ) -> WebsocketCommunicator:
         """Return WebsocketCommunicator to api/ws/1.0/worker/connect/."""
         headers = [(b'User-Agent', b'A user agent')]
 
@@ -107,17 +114,19 @@ class WorkerConsumerMixin:
         )
 
         connected, subprotocol = await communicator.connect()
-        cast(TestCase, self).assertTrue(connected)
+        self.assertTrue(connected)
 
         if wait_for_fully_connected:
-            cast(TestCase, self).assertEqual(
+            self.assertEqual(
                 await communicator.receive_json_from(timeout=3),
                 self.CONNECTED_PAYLOAD,
             )
 
         return communicator
 
-    async def connect_to_new_worker(self):
+    async def connect_to_new_worker(
+        self,
+    ) -> tuple[WebsocketCommunicator, Worker]:
         """Return a communicator connected to a new worker."""
         worker = await self.acreate_worker()
         communicator = await self.connect(token_key=worker.token.key)
@@ -131,7 +140,7 @@ class WorkerConsumerMixin:
 
         return communicator, worker
 
-    def assertTaskExists(self, task_name):  # pragma: no cover
+    def assertTaskExists(self, task_name: str) -> None:  # pragma: no cover
         """Fail if task_name is not in asyncio.all_tasks()."""
         for task in asyncio.all_tasks():
             if task.get_name() == task_name:
@@ -139,20 +148,24 @@ class WorkerConsumerMixin:
 
         self.fail(f"Asynchronous task '{task_name}' does not exist")
 
-    def assertTaskNotExists(self, task_name):  # pragma: no cover
+    def assertTaskNotExists(self, task_name: str) -> None:  # pragma: no cover
         """Fail if task_name is in asyncio.all_tasks()."""
         for task in asyncio.all_tasks():
             if task.get_name() == task_name:
                 self.fail(f"Asynchronous task '{task_name}' does exist")
 
-    async def assertRequestDynamicMetadata(self, communicator):
+    async def assertRequestDynamicMetadata(
+        self, communicator: WebsocketCommunicator
+    ) -> None:
         """Assert the next communicator msg is request for dynamic metadata."""
         self.assertEqual(
             await communicator.receive_json_from(),
             self.REQUEST_DYNAMIC_METADATA_PAYLOAD,
         )
 
-    def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(self):
+    def patch_workerconsumer_REQUEST_DYNAMIC_METADATA_SECONDS_fast(
+        self,
+    ) -> mock.MagicMock:
         """Patch WorkerConsumer.REQUEST_DYNAMIC_METADATA_SECONDS to be fast."""
         patcher = mock.patch(
             'debusine.server.consumers.'
@@ -171,7 +184,7 @@ class WorkerConsumerMixin:
         token_key: str | None,
         reason: str,
         reason_code: str | None = None,
-    ):
+    ) -> None:
         """Assert that the client is rejected with a reason."""
         communicator = await self.connect(
             token_key=token_key, wait_for_fully_connected=False
@@ -184,11 +197,9 @@ class WorkerConsumerMixin:
         if reason_code is not None:
             msg["reason_code"] = reason_code
 
-        cast(TestCase, self).assertEqual(
-            await communicator.receive_json_from(), msg
-        )
+        self.assertEqual(await communicator.receive_json_from(), msg)
 
-        cast(TestCase, self).assertEqual(
+        self.assertEqual(
             await communicator.receive_output(), {'type': 'websocket.close'}
         )
 
@@ -204,7 +215,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
     https://github.com/django/channels/issues/1091#issuecomment-701361358
     """
 
-    async def test_disconnect(self):
+    async def test_disconnect(self) -> None:
         """Disconnect marks the Worker as disconnected."""
         communicator, worker = await self.connect_to_new_worker()
 
@@ -214,7 +225,9 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         self.assertFalse(worker.connected())
 
-    async def assert_messages_send_on_connect(self, token_key, expected_msgs):
+    async def assert_messages_send_on_connect(
+        self, token_key: str, expected_msgs: list[dict[str, str]]
+    ) -> None:
         """
         Connect authenticating with token_key and expects expected_msgs.
 
@@ -238,7 +251,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_valid_token(self):
+    async def test_connect_valid_token(self) -> None:
         """Connect succeeds and a request for dynamic metadata is received."""
         worker = await self.acreate_worker()
 
@@ -246,7 +259,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             worker.token.key, [self.REQUEST_DYNAMIC_METADATA_PAYLOAD]
         )
 
-    async def test_connected_send_work_request_available_running(self):
+    async def test_connected_send_work_request_available_running(self) -> None:
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
@@ -263,7 +276,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             ],
         )
 
-    async def test_connected_send_work_request_available_pending(self):
+    async def test_connected_send_work_request_available_pending(self) -> None:
         """Connect succeeds and consumer send expected two messages."""
         worker = await self.acreate_worker()
 
@@ -280,7 +293,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             ],
         )
 
-    async def test_connected_token_without_worker(self):
+    async def test_connected_token_without_worker(self) -> None:
         """
         Connect succeeds and an error message is returned.
 
@@ -297,7 +310,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             reason_code="TOKEN_DISABLED",
         )
 
-    async def test_connected_token_not_enabled(self):
+    async def test_connected_token_not_enabled(self) -> None:
         """
         Connect succeeds and an error message is returned.
 
@@ -312,7 +325,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
             reason_code="TOKEN_DISABLED",
         )
 
-    async def test_disconnect_cancel_request_dynamic_metadata(self):
+    async def test_disconnect_cancel_request_dynamic_metadata(self) -> None:
         """Disconnect cancels the dynamic metadata refresher."""
         self.assertTaskNotExists('dynamic_metadata_refresher')
 
@@ -386,7 +399,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         )
         self.assertFalse(worker.connected())
 
-    async def test_request_dynamic_metadata_after_connect(self):
+    async def test_request_dynamic_metadata_after_connect(self) -> None:
         """Debusine sends request_dynamic_metadata_updated after connect."""
         worker = await self.acreate_worker()
 
@@ -410,7 +423,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_redis_not_available(self):
+    async def test_connect_redis_not_available(self) -> None:
         """
         Connect succeeds and an error message is returned.
 
@@ -436,13 +449,17 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
         await self.assert_client_rejected(token.key, 'Service unavailable')
         mocked.assert_called()
 
-    async def test_worker_disabled(self):
+    async def test_worker_disabled(self) -> None:
         """Worker is disabled and msg disconnection msg sent to the worker."""
         communicator, worker = await self.connect_to_new_worker()
 
         await communicator.send_input({"type": "worker.disabled"})
 
-        hash_ = await database_sync_to_async(lambda: worker.token.hash)()
+        def get_token_hash() -> str:
+            assert worker.token is not None
+            return worker.token.hash
+
+        hash_ = await database_sync_to_async(get_token_hash)()
 
         self.assertEqual(
             await communicator.receive_json_from(),
@@ -455,11 +472,11 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_work_request_assigned(self):
+    async def test_work_request_assigned(self) -> None:
         """Assert it sends message to the worker."""
         communicator, worker = await self.connect_to_new_worker()
 
-        def assign_work_request(worker):
+        def assign_work_request(worker: Worker) -> None:
             work_request = self.playground.create_work_request(
                 task_name="sbuild"
             )
@@ -475,7 +492,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_invalid_token(self):
+    async def test_connect_invalid_token(self) -> None:
         """
         Connect succeeds and an error message is returned.
 
@@ -491,7 +508,7 @@ class WorkerConsumerTransactionTests(WorkerConsumerMixin, TransactionTestCase):
 class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
     """Tests for the WorkerConsumer class."""
 
-    async def test_connect_without_token(self):
+    async def test_connect_without_token(self) -> None:
         """
         Connect succeeds and an error message is returned.
 
@@ -503,7 +520,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
             reason_code="TOKEN_DISABLED",
         )
 
-    def test_get_header_value_key_found(self):
+    def test_get_header_value_key_found(self) -> None:
         """WorkerConsumer.get_header_value return the key (str)."""
         worker = WorkerConsumer()
 
@@ -513,7 +530,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
         self.assertEqual(worker.get_header_value('token'), token)
 
-    def test_get_header_value_key_not_found(self):
+    def test_get_header_value_key_not_found(self) -> None:
         """WorkerConsumer.get_header_value return None when key not found."""
         worker = WorkerConsumer()
 
@@ -521,7 +538,7 @@ class WorkerConsumerTests(WorkerConsumerMixin, TestCase):
 
         self.assertIsNone(worker.get_header_value('token'))
 
-    async def test_disconnect_while_not_connected(self):
+    async def test_disconnect_while_not_connected(self) -> None:
         """
         WorkerConsumer.disconnect returns without exceptions.
 
@@ -540,7 +557,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         "text": "connected",
     }
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         super().setUp()
         self.token = self.playground.create_user_token()
@@ -549,9 +566,9 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         self,
         *,
         token_key: str | None = None,
-        query_params: dict[str, str] = {},
+        query_params: dict[str, Any] = {},
         wait_for_fully_connected: bool = True,
-    ):
+    ) -> WebsocketCommunicator:
         """Connect to the WorkRequestCompleted endpoint."""
         headers = [(b"User-Agent", b"A user agent")]
 
@@ -579,7 +596,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         return communicator
 
-    async def test_connect(self):
+    async def test_connect(self) -> None:
         """Connect to receive notifications that a Work Request completed."""
         communicator = await self.connect(token_key=self.token.key)
 
@@ -587,7 +604,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_disconnect(self):
+    async def test_disconnect(self) -> None:
         """Ensure we clean-up, cf. #225."""
         consumer = consumers.OnWorkRequestCompletedConsumer()
 
@@ -600,7 +617,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             "work_request_completed", consumer.channel_name
         )
 
-    async def test_connect_rejected_no_token_header(self):
+    async def test_connect_rejected_no_token_header(self) -> None:
         """Connect is rejected: no token was provided."""
         communicator = await self.connect(wait_for_fully_connected=False)
 
@@ -615,7 +632,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_rejected_workspace_not_found(self):
+    async def test_connect_rejected_workspace_not_found(self) -> None:
         """Connect is rejected: workspace is not found."""
         communicator = await self.connect(
             token_key=self.token.key,
@@ -633,7 +650,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_receive_greater_than_last_modified(self):
+    async def test_connect_receive_greater_than_last_modified(self) -> None:
         """
         Consumer filter out WorkRequest that completed_at < completed_at_since.
 
@@ -694,7 +711,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_receive_no_include_last_modified(self):
+    async def test_connect_receive_no_include_last_modified(self) -> None:
         """
         Consumer filter out WorkRequest that completed_at == completed_at_since.
 
@@ -722,7 +739,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_connect_receive_include_last_modified(self):
+    async def test_connect_receive_include_last_modified(self) -> None:
         """
         Consumer return 2 WorkRequests with completed_at == completed_at_since.
 
@@ -802,7 +819,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         self, workspace: Workspace
     ) -> WorkRequest:
         """Create an sbuild work request."""
-        return await database_sync_to_async(
+        work_request = await database_sync_to_async(
             self.playground.create_work_request
         )(
             task_name="sbuild",
@@ -820,8 +837,10 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
                 "build_components": ["any", "all"],
             },
         )
+        assert isinstance(work_request, WorkRequest)
+        return work_request
 
-    async def test_work_request_completed_selected_workspace(self):
+    async def test_work_request_completed_selected_workspace(self) -> None:
         """Notification is received: from a monitored workspace."""
         with context.disable_permission_checks():
             workspace_name = "lts"
@@ -840,6 +859,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
         self.assertTrue(await communicator.receive_nothing())
 
         work_request = await self.create_sbuild_work_request(workspace)
+        assert work_request.completed_at is not None
 
         actual = await communicator.receive_json_from()
         self.assertEqual(
@@ -857,7 +877,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_work_request_completed_workspace_not_monitored(self):
+    async def test_work_request_completed_workspace_not_monitored(self) -> None:
         """Notification not received: from a non-monitored workspace."""
         # Need to exist when connecting
         with context.disable_permission_checks():
@@ -891,7 +911,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
 
         await communicator.disconnect()
 
-    async def test_work_request_completed_no_workspace_specified(self):
+    async def test_work_request_completed_no_workspace_specified(self) -> None:
         """Notification is received: all workspaces are monitored."""
         communicator = await self.connect(token_key=self.token.key)
 
@@ -903,6 +923,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             )()
 
         work_request = await self.create_sbuild_work_request(workspace)
+        assert work_request.completed_at is not None
 
         actual = await communicator.receive_json_from()
         self.assertEqual(
