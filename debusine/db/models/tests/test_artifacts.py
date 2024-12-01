@@ -11,7 +11,6 @@
 
 from datetime import timedelta
 from pathlib import Path
-from typing import ClassVar
 
 import django.db.utils
 from django.conf import settings
@@ -30,9 +29,9 @@ from debusine.db.models import (
     FileInArtifact,
     FileUpload,
     Scope,
-    User,
     Workspace,
 )
+from debusine.db.playground.scenarios import DefaultContext
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -45,14 +44,7 @@ from debusine.test.utils import data_generator
 class ArtifactManagerTests(TestCase):
     """Tests for the ArtifactManager class."""
 
-    workspace: ClassVar[Workspace]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        super().setUpTestData()
-        with context.disable_permission_checks():
-            cls.workspace = cls.playground.create_workspace(name="test")
+    scenario = DefaultContext()
 
     def test_create_from_local_artifact(self) -> None:
         """create_from_local_artifact() creates a matching Artifact."""
@@ -66,16 +58,18 @@ class ArtifactManagerTests(TestCase):
         with context.disable_permission_checks():
             artifact = Artifact.objects.create_from_local_artifact(
                 local_artifact,
-                self.workspace,
+                self.scenario.workspace,
                 created_by_work_request=work_request,
             )
 
         self.assertEqual(artifact.category, local_artifact.category)
-        self.assertEqual(artifact.workspace, self.workspace)
+        self.assertEqual(artifact.workspace, self.scenario.workspace)
         self.assertEqual(artifact.data, local_artifact.data)
         self.assertEqual(artifact.created_by_work_request, work_request)
         self.assertEqual(artifact.fileinartifact_set.count(), 2)
-        file_store = self.workspace.default_file_store.get_backend_object()
+        file_store = (
+            self.scenario.workspace.default_file_store.get_backend_object()
+        )
         for file_in_artifact, path in zip(
             artifact.fileinartifact_set.order_by("id"), paths
         ):
@@ -87,15 +81,17 @@ class ArtifactManagerTests(TestCase):
     def test_not_expired_return_not_expired_artifacts(self) -> None:
         """not_expired() return only the not expired artifacts."""
         artifact_1 = Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(days=1)
+            workspace=self.scenario.workspace,
+            expiration_delay=timedelta(days=1),
         )
         artifact_1.created_at = timezone.now() - timedelta(days=2)
         artifact_1.save()
         artifact_2 = Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(days=1)
+            workspace=self.scenario.workspace,
+            expiration_delay=timedelta(days=1),
         )
         artifact_3 = Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -108,16 +104,18 @@ class ArtifactManagerTests(TestCase):
     def test_expired_return_expired_artifacts(self) -> None:
         """expired() return only the expired artifacts."""
         artifact_1 = Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(days=1)
+            workspace=self.scenario.workspace,
+            expiration_delay=timedelta(days=1),
         )
         artifact_1.created_at = timezone.now() - timedelta(days=2)
         artifact_1.save()
 
         Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(days=1)
+            workspace=self.scenario.workspace,
+            expiration_delay=timedelta(days=1),
         )
         Artifact.objects.create(
-            workspace=self.workspace, expiration_delay=timedelta(0)
+            workspace=self.scenario.workspace, expiration_delay=timedelta(0)
         )
 
         self.assertQuerySetEqual(
@@ -128,23 +126,12 @@ class ArtifactManagerTests(TestCase):
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
 
-    user: ClassVar[User]
-    scope: ClassVar[Scope]
-    workspace: ClassVar[Workspace]
-
-    @classmethod
-    @context.disable_permission_checks()
-    def setUpTestData(cls) -> None:
-        """Set up common data for tests."""
-        super().setUpTestData()
-        cls.scope = cls.playground.default_scope
-        cls.user = cls.playground.get_default_user()
-        cls.workspace = cls.playground.get_default_workspace()
+    scenario = DefaultContext()
 
     def test_save_permissions(self) -> None:
         """Test permission checks on save."""
         with override_permission(Workspace, "can_create_artifacts", AllowAll):
-            Artifact.objects.create(workspace=self.workspace)
+            Artifact.objects.create(workspace=self.scenario.workspace)
 
         with (
             override_permission(Workspace, "can_create_artifacts", DenyAll),
@@ -153,7 +140,7 @@ class ArtifactTests(TestCase):
                 r"None cannot create artifacts in debusine/System",
             ),
         ):
-            Artifact.objects.create(workspace=self.workspace)
+            Artifact.objects.create(workspace=self.scenario.workspace)
 
     @context.disable_permission_checks()
     def test_default_values_of_fields(self) -> None:
@@ -207,8 +194,10 @@ class ArtifactTests(TestCase):
     @context.disable_permission_checks()
     def test_default_expiration(self) -> None:
         """Test workspace's default_expiration_delay."""
-        self.assertEqual(self.workspace.default_expiration_delay, timedelta(0))
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        self.assertEqual(
+            self.scenario.workspace.default_expiration_delay, timedelta(0)
+        )
+        artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertIsNone(artifact.expiration_delay)
 
         with context.disable_permission_checks():
@@ -225,7 +214,7 @@ class ArtifactTests(TestCase):
     @context.disable_permission_checks()
     def test_str(self) -> None:
         """Test for Artifact.__str__."""
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertEqual(
             artifact.__str__(),
             f"Id: {artifact.id} "
@@ -236,7 +225,7 @@ class ArtifactTests(TestCase):
     @context.disable_permission_checks()
     def test_get_absolute_url(self) -> None:
         """Test for Artifact.get_absolute_url."""
-        artifact = Artifact.objects.create(workspace=self.workspace)
+        artifact = Artifact.objects.create(workspace=self.scenario.workspace)
         self.assertEqual(
             artifact.get_absolute_url(),
             reverse(
@@ -250,10 +239,10 @@ class ArtifactTests(TestCase):
 
     def test_data_validation_error(self) -> None:
         """Assert that ValidationError is raised if data is not valid."""
-        with context.disable_permission_checks():
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
             artifact = Artifact.objects.create(
                 category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-                workspace=self.workspace,
+                workspace=self.scenario.workspace,
                 data=[],
             )
         with self.assertRaises(ValidationError) as raised:
@@ -288,7 +277,7 @@ class ArtifactTests(TestCase):
         """Test getting artifact label from its data."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             data={
                 "name": "test",
                 "version": "1.0-1",
@@ -303,7 +292,7 @@ class ArtifactTests(TestCase):
         """Test defaults for artifact label."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             data={},
         )
         self.assertEqual(
@@ -315,7 +304,7 @@ class ArtifactTests(TestCase):
         """Test getting artifact label reusing the model instance."""
         artifact = Artifact.objects.create(
             category=ArtifactCategory.SOURCE_PACKAGE,
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
             data={
                 "name": "test",
                 "version": "1.0-1",
@@ -329,11 +318,13 @@ class ArtifactTests(TestCase):
 
     def test_in_current_scope(self) -> None:
         """Test the in_current_scope() QuerySet filter."""
-        with context.disable_permission_checks():
-            artifact = Artifact.objects.create(workspace=self.workspace)
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
 
         with context.local():
-            context.set_scope(self.scope)
+            context.set_scope(self.scenario.scope)
             self.assertQuerySetEqual(
                 Artifact.objects.in_current_scope(),
                 [artifact],
@@ -356,13 +347,15 @@ class ArtifactTests(TestCase):
 
     def test_in_current_workspace(self) -> None:
         """Test the in_current_workspace() QuerySet filter."""
-        with context.disable_permission_checks():
-            artifact = Artifact.objects.create(workspace=self.workspace)
-        context.set_scope(self.scope)
-        context.set_user(self.user)
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
 
         with context.local():
-            self.workspace.set_current()
+            self.scenario.workspace.set_current()
             self.assertQuerySetEqual(
                 Artifact.objects.in_current_workspace(),
                 [artifact],
@@ -388,18 +381,20 @@ class ArtifactTests(TestCase):
 
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate on public workspaces."""
-        with context.disable_permission_checks():
-            artifact = Artifact.objects.create(workspace=self.workspace)
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
         with override_permission(Workspace, "can_display", AllowAll):
             self.assertPermission(
                 "can_display",
-                users=(AnonymousUser(), self.user),
+                users=(AnonymousUser(), self.scenario.user),
                 allowed=artifact,
             )
         with override_permission(Workspace, "can_display", DenyAll):
             self.assertPermission(
                 "can_display",
-                users=(AnonymousUser(), self.user),
+                users=(AnonymousUser(), self.scenario.user),
                 denied=artifact,
             )
 

@@ -13,7 +13,7 @@ import tempfile
 from datetime import timedelta
 from functools import cached_property
 from pathlib import Path
-from typing import Any, overload
+from typing import Any, TYPE_CHECKING, overload
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -68,6 +68,9 @@ from debusine.tasks.models import (
     WorkerType,
 )
 
+if TYPE_CHECKING:
+    from debusine.db.playground.scenarios import Scenario
+
 
 class Playground(ArtifactPlayground):
     """Generate data scenarios for the database."""
@@ -87,6 +90,11 @@ class Playground(ArtifactPlayground):
         self.default_username = default_username
         self.default_user_password = default_user_password
         self.default_user_email = default_user_email
+        # Registry of scenarios created by this playground.
+        #
+        # This can be used when instantiating multiple scenarios, allowing one
+        # to access previously built ones
+        self.scenarios: dict[str, "Scenario"] = {}
 
     @context.disable_permission_checks()
     def get_default_user(self) -> User:
@@ -127,7 +135,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def get_default_workspace(self) -> Workspace:
         """Get the default workspace used by create methods."""
-        return self.create_workspace()
+        return self.create_workspace(public=True)
 
     @context.disable_permission_checks()
     def add_user_permission(
@@ -994,3 +1002,29 @@ class Playground(ArtifactPlayground):
             work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
         return work_request
+
+    @context.disable_permission_checks()
+    def build_scenario(
+        self,
+        scenario: "Scenario",
+        /,
+        scenario_name: str | None = None,
+        set_current: bool = False,
+        **kwargs: Any,
+    ) -> None:
+        """
+        Build a test scenario.
+
+        Keyword arguments are forwarded to the scenario constructor.
+
+        :param scenario: scenario instance to build
+        :param scenario_name: if set, register the result in self.scenarios
+        :param set_current: set to True to set the current context from the
+                            scenario
+        :return: the scenario instance
+        """
+        scenario.build(self)
+        if scenario_name is not None:
+            self.scenarios[scenario_name] = scenario
+        if set_current and scenario.needs_set_current:
+            scenario.set_current()
