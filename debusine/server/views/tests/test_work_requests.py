@@ -11,6 +11,7 @@
 
 import re
 from base64 import b64encode
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
 from datetime import timezone as tz
@@ -56,7 +57,7 @@ class WorkRequestTestCase(TestCase):
         response: TestResponseType,
         work_request: WorkRequest,
         dynamic_task_data: dict[str, Any] | None = None,
-    ):
+    ) -> None:
         """Ensure the json data corresponds to the supplied work request."""
 
         def _timestamp(ts: datetime | None) -> str | None:
@@ -105,7 +106,7 @@ class WorkRequestTestCase(TestCase):
         work_requests: list[WorkRequest],
         start: int = 0,
         page_size: int | None = None,
-    ):
+    ) -> None:
         """Ensure the json data corresponds to this list of work requests."""
 
         def _timestamp(ts: datetime | None) -> str | None:
@@ -188,7 +189,9 @@ class WorkRequestTestCase(TestCase):
             },
         )
 
-    def assert_response_work_request_id_exists(self, response):
+    def assert_response_work_request_id_exists(
+        self, response: TestResponseType
+    ) -> None:
         """Assert that there is a WorkRequest with id == response["id"]."""
         work_request_id = response.json()["id"]
         self.assertTrue(WorkRequest.objects.filter(id=work_request_id).exists())
@@ -199,7 +202,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     artifact: Artifact
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common data."""
         super().setUp()
         self.worker_01 = Worker.objects.create_with_fqdn(
@@ -230,7 +233,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
         self.work_request_01.save()
 
-    def create_superuser_token(self):
+    def create_superuser_token(self) -> Token:
         """Create a token for a superuser."""
         user = get_user_model().objects.create_superuser(
             username="testsuperuser",
@@ -297,6 +300,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_success(self) -> None:
         """Return HTTP 200 and the correct information for the WorkRequest."""
+        assert self.worker_01.token is not None
         self.create_test_work_request()
 
         response = self.client.get(
@@ -312,6 +316,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_get_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
+        assert self.worker_01.token is not None
         self.create_test_work_request()
 
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
@@ -333,7 +338,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         *,
         workspace_name: str | None = None,
         input_artifact_id: int | None = None,
-    ):
+    ) -> None:
         """Client POST a WorkRequest and verifies it gets created."""
         work_request_serialized = {
             'task_name': 'sbuild',
@@ -560,6 +565,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_empty(self) -> None:
         """Return an empty list if there are no work requests."""
+        assert self.worker_01.token is not None
         response = self.client.get(
             reverse('api:work-requests'),
             headers={"token": self.worker_01.token.key},
@@ -570,6 +576,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_one_page(self) -> None:
         """Return a single page if there are only a few work requests."""
+        assert self.worker_01.token is not None
         work_requests: list[WorkRequest] = []
         for _ in range(3):
             work_request = self.playground.create_work_request(
@@ -592,6 +599,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_list_work_request_multiple_pages(self) -> None:
         """Return multiple pages if there are many work requests."""
+        assert self.worker_01.token is not None
         work_requests: list[WorkRequest] = []
         for _ in range(10):
             work_request = self.playground.create_work_request(
@@ -779,7 +787,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
     @contextmanager
-    def assert_work_request_count_unchanged(self):
+    def assert_work_request_count_unchanged(
+        self,
+    ) -> Generator[None, None, None]:
         """Context manager to assert count of WorkRequests is unchanged."""
         initial_count = WorkRequest.objects.count()
         try:
@@ -795,7 +805,7 @@ class WorkRequestRetryViewTests(TestCase):
     token: ClassVar[Token]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
         cls.work_request = cls.playground.create_work_request(task_name="noop")

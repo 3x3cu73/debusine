@@ -30,11 +30,12 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
-from django.views import View
 from rest_framework import status
+from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import APIClient
+from rest_framework.views import APIView
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
@@ -192,13 +193,19 @@ class RegisterViewTests(TestCase):
 class GetNextWorkRequestViewTests(WorkRequestTestCase):
     """Tests for GetNextWorkRequestView."""
 
-    def setUp(self):
-        """Set up common data."""
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.playground.create_bare_token()
-        )
+    token: ClassVar[Token]
+    worker: ClassVar[Worker]
 
-    def create_work_request(self, status, created_at):
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.token = cls.playground.create_bare_token()
+        cls.worker = Worker.objects.create_with_fqdn("worker-test", cls.token)
+
+    def create_work_request(
+        self, status: WorkRequest.Statuses, created_at: datetime
+    ) -> WorkRequest:
         """Return a new work_request as specified by the parameters."""
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
@@ -239,7 +246,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -256,7 +263,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         # Assert that we got the WorkRequest running
@@ -282,7 +289,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # Request
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_01)
@@ -303,7 +310,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         # New request to check the new order
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         self.check_response_for_work_request(response, work_request_pending_02)
@@ -312,7 +319,7 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         """Assert debusine sends HTTP 204 when nothing assigned to Worker."""
         response = self.client.get(
             reverse('api:work-request-get-next'),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
@@ -337,16 +344,21 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
 class UpdateWorkRequestAsCompletedTests(TestCase):
     """Tests for UpdateWorkRequestAsCompleted class."""
 
-    def setUp(self):
+    token: ClassVar[Token]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up common data."""
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-test", self.playground.create_bare_token()
-        )
+        super().setUpTestData()
+        cls.token = cls.playground.create_bare_token()
+        cls.worker = Worker.objects.create_with_fqdn("worker-test", cls.token)
 
         task_data = {'to_be_written': 'something', 'architecture': 'test'}
 
-        self.work_request = self.playground.create_work_request(
-            worker=self.worker,
+        cls.work_request = cls.playground.create_work_request(
+            worker=cls.worker,
             task_name='sbuild',
             task_data=task_data,
             status=WorkRequest.Statuses.PENDING,
@@ -359,7 +371,9 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             UpdateWorkRequestAsCompletedView.permission_classes,
         )
 
-    def put_api_work_request_completed(self, result):
+    def put_api_work_request_completed(
+        self, result: WorkRequest.Results
+    ) -> None:
         """Assert Worker can update WorkRequest result to completed-success."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
@@ -370,7 +384,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": result},
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
 
@@ -400,7 +414,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': max_id + 1},
             ),
             data={"result": WorkRequest.Results.SUCCESS},
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
 
@@ -421,7 +435,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 kwargs={'work_request_id': self.work_request.id},
             ),
             data={"result": "something not recognised"},
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
             content_type="application/json",
         )
 
@@ -450,7 +464,7 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
                 'api:work-request-completed',
                 kwargs={'work_request_id': another_work_request.id},
             ),
-            headers={"token": self.worker.token.key},
+            headers={"token": self.token.key},
         )
 
         self.assertResponseProblem(
@@ -464,7 +478,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
     """Tests for DynamicMetadata."""
 
     @context.disable_permission_checks()
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.worker_01 = Worker.objects.create_with_fqdn(
             'worker-01-lan', self.playground.create_bare_token()
@@ -482,6 +496,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
 
     def test_update_metadata_success(self) -> None:
         """Worker's dynamic_metadata is updated."""
+        assert self.worker_01.token is not None
         self.assertEqual(self.worker_01.dynamic_metadata, {})
         self.assertEqual(self.worker_02.dynamic_metadata, {})
 
@@ -498,6 +513,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
 
         self.assertEqual(self.worker_01.dynamic_metadata, metadata)
+        assert self.worker_01.dynamic_metadata_updated_at is not None
         self.assertLessEqual(
             self.worker_01.dynamic_metadata_updated_at, timezone.now()
         )
@@ -888,7 +904,9 @@ class ArtifactTests(TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_create_artifact_fails_no_work_request_id_and_worker_token(self):
+    def test_create_artifact_fails_no_work_request_id_and_worker_token(
+        self,
+    ) -> None:
         """
         Artifact cannot be created.
 
@@ -1100,7 +1118,7 @@ class ArtifactTests(TestCase):
 class IsWorkerAuthenticatedTests(TestCase):
     """Tests for IsWorkerAuthenticated."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.is_worker_authenticated = IsWorkerAuthenticated()
         self.request = Request(HttpRequest())
@@ -1109,7 +1127,7 @@ class IsWorkerAuthenticatedTests(TestCase):
         """IsWorkerAuthenticated.has_permission() return True: valid token."""
         self.request.auth = self.playground.create_worker_token()
         self.assertTrue(
-            self.is_worker_authenticated.has_permission(self.request, None)
+            self.is_worker_authenticated.has_permission(self.request, APIView())
         )
 
     def test_request_with_non_existing_token_no_permission(self) -> None:
@@ -1120,7 +1138,7 @@ class IsWorkerAuthenticatedTests(TestCase):
         """
         self.request.auth = None
         self.assertFalse(
-            self.is_worker_authenticated.has_permission(self.request, None)
+            self.is_worker_authenticated.has_permission(self.request, APIView())
         )
 
     def test_request_with_token_no_associated_worker_no_permission(
@@ -1129,14 +1147,14 @@ class IsWorkerAuthenticatedTests(TestCase):
         """IsWorkerAuthenticated.has_permission() return False: no worker."""
         self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
-            self.is_worker_authenticated.has_permission(self.request, None)
+            self.is_worker_authenticated.has_permission(self.request, APIView())
         )
 
 
 class IsTokenAuthenticatedTests(TestCase):
     """Tests for IsTokenAuthenticated."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.is_token_authenticated = IsTokenAuthenticated()
         self.request = Request(HttpRequest())
@@ -1145,14 +1163,14 @@ class IsTokenAuthenticatedTests(TestCase):
         """IsTokenAuthenticated.has_permission() return True: valid token."""
         self.request.auth = self.playground.create_worker_token()
         self.assertTrue(
-            self.is_token_authenticated.has_permission(self.request, None)
+            self.is_token_authenticated.has_permission(self.request, APIView())
         )
 
     def test_request_with_non_existing_token_no_permission(self) -> None:
         """IsTokenAuthenticated.has_permission() return False: invalid token."""
         self.request.auth = None
         self.assertFalse(
-            self.is_token_authenticated.has_permission(self.request, None)
+            self.is_token_authenticated.has_permission(self.request, APIView())
         )
 
     def test_request_with_disabled_token_no_permission(self) -> None:
@@ -1163,14 +1181,14 @@ class IsTokenAuthenticatedTests(TestCase):
         """
         self.request.auth = Token.objects.create()
         self.assertFalse(
-            self.is_token_authenticated.has_permission(self.request, None)
+            self.is_token_authenticated.has_permission(self.request, APIView())
         )
 
 
 class IsTokenUserAuthenticatedTests(TestCase):
     """Tests for IsTokenUserAuthenticated class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.is_token_user_authenticated = IsTokenUserAuthenticated()
         self.request = Request(HttpRequest())
@@ -1180,35 +1198,43 @@ class IsTokenUserAuthenticatedTests(TestCase):
         self.request.auth = Token.objects.create()
         self.assertFalse(self.request.auth.enabled)
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(self.request, None)
+            self.is_token_user_authenticated.has_permission(
+                self.request, APIView()
+            )
         )
 
     def test_request_non_existing_token(self) -> None:
         """Request without a token."""
         self.request.auth = None
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(self.request, None)
+            self.is_token_user_authenticated.has_permission(
+                self.request, APIView()
+            )
         )
 
     def test_request_enabled_token_without_user(self) -> None:
         """Request with a Token that does not have a user: permission denied."""
         self.request.auth = self.playground.create_bare_token()
         self.assertFalse(
-            self.is_token_user_authenticated.has_permission(self.request, None)
+            self.is_token_user_authenticated.has_permission(
+                self.request, APIView()
+            )
         )
 
     def test_request_enabled_token_with_user(self) -> None:
         """Request with a Token that does have a user: permission granted.."""
         self.request.auth = self.playground.create_user_token()
         self.assertTrue(
-            self.is_token_user_authenticated.has_permission(self.request, None)
+            self.is_token_user_authenticated.has_permission(
+                self.request, APIView()
+            )
         )
 
 
 class IsUserAuthenticatedTests(TestCase):
     """Tests for IsUserAuthenticated class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.is_user_authenticated = IsUserAuthenticated()
         self.http_request = Request(HttpRequest())
@@ -1218,7 +1244,9 @@ class IsUserAuthenticatedTests(TestCase):
         self.http_request.user = AnonymousUser()
 
         self.assertFalse(
-            self.is_user_authenticated.has_permission(self.http_request, None)
+            self.is_user_authenticated.has_permission(
+                self.http_request, APIView()
+            )
         )
 
     def test_user_is_authenticated(self) -> None:
@@ -1232,14 +1260,16 @@ class IsUserAuthenticatedTests(TestCase):
         self.http_request.user = user
 
         self.assertTrue(
-            self.is_user_authenticated.has_permission(self.http_request, None)
+            self.is_user_authenticated.has_permission(
+                self.http_request, APIView()
+            )
         )
 
 
 class IsGetTests(TestCase):
     """Tests for IsGet."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up tests."""
         self.is_get = IsGet()
         self.http_request = Request(HttpRequest())
@@ -1248,20 +1278,24 @@ class IsGetTests(TestCase):
         """Request method is GET. Return True."""
         self.http_request.method = "GET"
 
-        self.assertTrue(self.is_get.has_permission(self.http_request, None))
+        self.assertTrue(
+            self.is_get.has_permission(self.http_request, APIView())
+        )
 
     def test_request_is_post(self) -> None:
         """Request method is POST. Return False."""
         self.http_request.method = "POST"
 
-        self.assertFalse(self.is_get.has_permission(self.http_request, None))
+        self.assertFalse(
+            self.is_get.has_permission(self.http_request, APIView())
+        )
 
 
 class UploadFileViewTests(TestCase):
     """Tests for UploadFileView class."""
 
     @context.disable_permission_checks()
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up objects for the tests."""
         self.token = self.playground.create_worker_token()
         self.path_in_artifact = "README"
@@ -1278,7 +1312,7 @@ class UploadFileViewTests(TestCase):
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
         )
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """If FileUpload for the file exist: delete it."""
         try:
             file_upload = FileUpload.objects.get(
@@ -1291,7 +1325,7 @@ class UploadFileViewTests(TestCase):
             file_upload.delete()
 
     @staticmethod
-    def hash_data(data):
+    def hash_data(data: bytes) -> str:
         """Return hex digest in hex of data."""
         hasher = hashlib.new(File.current_hash_algorithm)
         hasher.update(data)
@@ -1313,8 +1347,8 @@ class UploadFileViewTests(TestCase):
         path_in_artifact: str | None = None,
         artifact_id: int | None = None,
         forced_data: bytes | None = None,
-        include_data=True,
-    ):
+        include_data: bool = True,
+    ) -> TestResponseType:
         """
         Upload file to debusine using the API.
 
@@ -1666,7 +1700,9 @@ class UploadFileViewTests(TestCase):
         self.file_in_artifact.refresh_from_db()
         self.assertTrue(self.file_in_artifact.complete)
 
-    def create_file_uploaded(self, upload_size=None) -> FileUpload:
+    def create_file_uploaded(
+        self, upload_size: int | None = None
+    ) -> FileUpload:
         """
         Create an uploaded file (FileUpload and write data).
 
@@ -1937,58 +1973,61 @@ class UploadFileViewTests(TestCase):
 class ValidatePermissionsMixinTests(TestCase):
     """Tests for ValidatePermissionsMixin."""
 
-    class AllowedPermission:
+    class AllowedPermission(BasePermission):
         """Class that has_permission() return True."""
 
-        def has_permission(self, request, view):  # noqa: U100
+        def has_permission(
+            self, request: Request, view: APIView  # noqa: U100
+        ) -> bool:
             """Return True."""
             return True
 
-    class DeniedPermission:
+    class DeniedPermission(BasePermission):
         """Class that has_permission() return True."""
 
-        def has_permission(self, request, view):  # noqa: U100
+        def has_permission(
+            self, request: Request, view: APIView  # noqa: U100
+        ) -> bool:
             """Return False."""
             return False
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test objects."""
 
-        class ValidatePermissionView(ValidatePermissionsMixin, View):
+        class ValidatePermissionView(ValidatePermissionsMixin, APIView):
             pass
 
         self.permissions_mixin = ValidatePermissionView()
         self.permissions_mixin.permission_classes = []
-        self.permissions_mixin.request = None
 
     def test_no_permissions(self) -> None:
         """Do not raise PermissionDenied if no permission_classes."""
-        self.permissions_mixin.check_permissions()
+        self.permissions_mixin._check_permissions(HttpRequest())
 
     def test_raise_permission_denied(self) -> None:
         """Raise PermissionDenied: permission is denied."""
-        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
+        self.permissions_mixin.permission_classes = [self.DeniedPermission]
 
         with self.assertRaises(PermissionDenied):
-            self.permissions_mixin.check_permissions()
+            self.permissions_mixin._check_permissions(HttpRequest())
 
     def test_permission_allowed(self) -> None:
         """Do not raise PermissionDenied: permissions is not denied."""
-        self.permissions_mixin.permission_classes.append(self.AllowedPermission)
-        self.permissions_mixin.check_permissions()
+        self.permissions_mixin.permission_classes = [self.AllowedPermission]
+        self.permissions_mixin._check_permissions(HttpRequest())
 
     def test_permission_denied_message(self) -> None:
         """The message is included in the exception."""
         message = "Cannot browse artifact"
-        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
+        self.permissions_mixin.permission_classes = [self.DeniedPermission]
         self.permissions_mixin.permission_denied_message = message
 
         with self.assertRaisesRegex(PermissionDenied, message):
-            self.permissions_mixin.check_permissions()
+            self.permissions_mixin._check_permissions(HttpRequest())
 
     def test_dispatch_raise_permission_denied(self) -> None:
         """dispatch() raise PermissionDenied()."""
-        self.permissions_mixin.permission_classes.append(self.DeniedPermission)
+        self.permissions_mixin.permission_classes = [self.DeniedPermission]
 
         request = RequestFactory().get("/url/")
         with self.assertRaises(PermissionDenied):
@@ -1999,7 +2038,7 @@ class ArtifactRelationsViewTests(TestCase):
     """Tests for ArtifactRelationsView class."""
 
     @context.disable_permission_checks()
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize object."""
         workspace = default_workspace()
         self.artifact = Artifact.objects.create(
@@ -2017,7 +2056,7 @@ class ArtifactRelationsViewTests(TestCase):
         artifact_id: int | None,
         target_artifact_id: int | None,
         body: dict[str, Any] | None = None,
-    ):
+    ) -> HttpResponseBase:
         """
         Call method with reverse("api:artifact-relation-list").
 
@@ -2042,7 +2081,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         query_string = urlencode(params)
 
-        return method(
+        response = method(
             reverse(
                 "api:artifact-relation-list",
             )
@@ -2050,13 +2089,15 @@ class ArtifactRelationsViewTests(TestCase):
             *post_args,
             **post_kwargs,
         )
+        assert isinstance(response, HttpResponseBase)
+        return response
 
     def get_relations(
         self,
         *,
         artifact_id: int | None = None,
         target_artifact_id: int | None = None,
-    ):
+    ) -> HttpResponseBase:
         """
         Make an HTTP GET request to api:artifact-relation-list URL.
 
@@ -2069,7 +2110,9 @@ class ArtifactRelationsViewTests(TestCase):
             target_artifact_id=target_artifact_id,
         )
 
-    def post_relation(self, body=None):
+    def post_relation(
+        self, body: dict[str, Any] | None = None
+    ) -> HttpResponseBase:
         """
         Make an HTTP POST request to api:artifact-relation-list URL.
 
@@ -2082,7 +2125,7 @@ class ArtifactRelationsViewTests(TestCase):
             body=body,
         )
 
-    def delete_relation(self, artifact_relation_id: int):
+    def delete_relation(self, artifact_relation_id: int) -> TestResponseType:
         """Make an HTTP DELETE request to api:artifact-relation-detail URL."""
         return self.client.delete(
             reverse(
@@ -2121,7 +2164,7 @@ class ArtifactRelationsViewTests(TestCase):
             response, '"artifact" or "target_artifact" parameter are mandatory'
         )
 
-    def create_relations(self):
+    def create_relations(self) -> None:
         """Create two relations to be used in the tests."""
         ArtifactRelation.objects.create(
             artifact=self.artifact,
@@ -2155,6 +2198,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        assert isinstance(response, JSONResponseProtocol)
         self.assertEqual(
             len(response.json()), self.artifact_target.targeted_by.count()
         )
@@ -2174,6 +2218,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        assert isinstance(response, JSONResponseProtocol)
         self.assertEqual(
             len(response.json()), ArtifactRelation.objects.all().count()
         )
@@ -2222,6 +2267,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         response = self.post_relation(body=relation)
 
+        assert isinstance(response, JSONResponseProtocol)
         response_data = response.json()
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -2254,6 +2300,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         relation["id"] = artifact_relation.id
+        assert isinstance(response, JSONResponseProtocol)
         self.assertEqual(response.json(), relation)
 
     def test_post_400_invalid_target_id(self) -> None:
@@ -2397,7 +2444,7 @@ class LookupSingleViewTests(TestCase):
         lookup: int | str,
         expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
-    ):
+    ) -> TestResponseType:
         """Make a lookup request."""
         data = {
             "lookup": lookup,
@@ -2659,7 +2706,7 @@ class LookupMultipleViewTests(TestCase):
         lookup: dict[str, Any] | list[str | dict[str, Any]],
         expect_type: LookupChildType,
         default_category: CollectionCategory | None = None,
-    ):
+    ) -> TestResponseType:
         """Make a lookup request."""
         data = {
             "lookup": lookup,
@@ -2924,7 +2971,7 @@ class LookupMultipleViewTests(TestCase):
 class WorkflowTemplateViewTests(TestCase):
     """Tests for WorkflowTemplate."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.client = APIClient()
         self.token = self.playground.create_user_token()
@@ -3051,6 +3098,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_success(self) -> None:
         """Create a new workflow template."""
+        assert self.token.user is not None
         self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
@@ -3078,6 +3126,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self) -> None:
         """Create a new workflow template in a non-default workspace."""
+        assert self.token.user is not None
         self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
@@ -3104,6 +3153,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_without_permissions(self) -> None:
         """Unprivileged users may not create with positive priorities."""
+        assert self.token.user is not None
         self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
@@ -3126,6 +3176,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_with_permissions(self) -> None:
         """Privileged users may create with positive priorities."""
+        assert self.token.user is not None
         self.playground.add_user_permission(
             self.token.user, WorkflowTemplate, "add_workflowtemplate"
         )
@@ -3170,6 +3221,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_success(self) -> None:
         """Update a workflow template."""
+        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
@@ -3191,6 +3243,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_positive_priority_without_permissions(self) -> None:
         """Unprivileged users may not update with positive priorities."""
+        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
@@ -3209,6 +3262,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_positive_priority_with_permissions(self) -> None:
         """Privileged users may update with positive priorities."""
+        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
@@ -3242,6 +3296,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_delete_success(self) -> None:
         """Delete a workflow template."""
+        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
@@ -3259,7 +3314,7 @@ class WorkflowTemplateViewTests(TestCase):
 class WorkflowViewTests(TestCase):
     """Tests for WorkflowView."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up common objects."""
         self.client = APIClient()
         self.token = self.playground.create_user_token()
@@ -3311,7 +3366,7 @@ class WorkflowViewTests(TestCase):
             response.json(),
             {
                 "workspace": DEFAULT_WORKSPACE_NAME,
-                "created_by": self.token.user.id,
+                "created_by": self.token.user_id,
                 "task_type": TaskTypes.WORKFLOW,
                 "task_name": "sbuild",
                 "task_data": {

@@ -9,11 +9,11 @@
 
 """Views for the server application: base infrastructure."""
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
-from django.http import JsonResponse
+from django.http import HttpRequest, JsonResponse
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
@@ -38,6 +38,9 @@ from debusine.db.models.permissions import (
 )
 
 if TYPE_CHECKING:
+    from rest_framework.permissions import _PermissionClass
+
+    _PermissionClass  # fake usage for vulture
     CreateAPIViewBase = CreateAPIView
     DestroyAPIViewBase = DestroyAPIView
     GenericAPIViewBase = GenericAPIView
@@ -218,7 +221,7 @@ class IsGet(BasePermission):
 
 class ValidatePermissionsMixin:
     """
-    Mixin implementing check_permissions() for the Views.
+    Mixin implementing _check_permissions() for the Views.
 
     To use it:
         class YourView(ValidatePermissionsMixin, View):
@@ -229,7 +232,10 @@ class ValidatePermissionsMixin:
     proceed.
     """
 
-    def check_permissions(self):
+    permission_classes: Sequence["_PermissionClass"]
+    permission_denied_message: str | None = None
+
+    def _check_permissions(self, request: HttpRequest) -> None:
         """
         Raise PermissionDenied() if one permission does not allow access.
 
@@ -240,13 +246,19 @@ class ValidatePermissionsMixin:
         """
         for permission_class in self.permission_classes:
             permission = permission_class()
-            if not permission.has_permission(self.request, self):
-                message = getattr(self, "permission_denied_message", None)
-                raise PermissionDenied(message)
+            # TODO: This arg-type ignore is cheating slightly, because we
+            # also use this mixin in a few places under debusine.web where
+            # it's mixed in with View rather than APIView.  However, it
+            # isn't obvious how to fix that, and it doesn't cause a
+            # practical problem right now.
+            if not permission.has_permission(
+                request, self  # type: ignore[arg-type]
+            ):
+                raise PermissionDenied(self.permission_denied_message)
 
     def dispatch(self, request, *args, **kwargs):
         """Check permissions for any request method (GET, POST, PUT, etc.)."""
-        self.check_permissions()
+        self._check_permissions(request)
 
         return super().dispatch(request, *args, **kwargs)
 

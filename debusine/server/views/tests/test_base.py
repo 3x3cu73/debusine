@@ -112,7 +112,9 @@ class TestWhoami(TestCase):
 
         response = client.get(reverse("api:whoami"), headers=headers)
         if hasattr(response, "data"):
-            return getattr(response, "data")
+            data = getattr(response, "data")
+            assert isinstance(data, dict)
+            return data
         else:
             return response
 
