@@ -17,11 +17,13 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import (
     Any,
+    Generic,
     Literal,
     Optional,
     Self,
     TYPE_CHECKING,
     TypeAlias,
+    TypeVar,
     assert_never,
     overload,
 )
@@ -37,7 +39,15 @@ from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import CollectionItem
+from debusine.db.models.permissions import (
+    PermissionUser,
+    permission_check,
+    permission_filter,
+)
+from debusine.db.models.scopes import Scope
+from debusine.db.models.workspaces import WORKSPACE_ROLES, Workspace
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -67,6 +77,8 @@ else:
     TypedModelMeta = object
 
 logger = logging.getLogger(__name__)
+
+A = TypeVar("A")
 
 
 class CannotRetry(Exception):
@@ -145,8 +157,56 @@ class _WorkRequestStatuses(models.TextChoices):
     BLOCKED = "blocked", "Blocked"
 
 
+class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
+    """Custom QuerySet for WorkRequest."""
+
+    def in_current_scope(self) -> "WorkRequestQuerySet[A]":
+        """Filter to work requests in the current scope."""
+        return self.filter(workspace__scope=context.require_scope())
+
+    def in_current_workspace(self) -> "WorkRequestQuerySet[A]":
+        """Filter to work requests in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter
+    def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be retried."""
+        # Delegate to workspace can_display check
+        # TODO: this encodes the status quo, and for now acts as a placeholder
+        # for a later implementation of a more accurate check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter
+    def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be unblocked."""
+        assert user is not None  # enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return self.none()
+
+        # Delegate to workspace/scope ownership
+        return self.filter(
+            WORKSPACE_ROLES(
+                user,
+                scope=[Scope.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER],
+                member="workspace",
+            )
+        ).distinct()
+
+
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkRequestQuerySet(self.model, using=self._db)
 
     def create_workflow_callback(
         self,
@@ -407,7 +467,7 @@ class WorkRequest(models.Model):
     ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
     """
 
-    objects = WorkRequestManager()
+    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
 
     Statuses: TypeAlias = _WorkRequestStatuses
 
@@ -570,6 +630,34 @@ class WorkRequest(models.Model):
             self.process_event_reactions("on_creation")
         super().save(*args, **kwargs)
 
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the work request can be displayed."""
+        # Delegate to workspace can_display check
+        return self.workspace.can_display(user)
+
+    @permission_check("{user} cannot retry {resource}")
+    def can_retry(self, user: PermissionUser) -> bool:
+        """Check if the work request can be retried."""
+        # Delegate to workspace can_display check
+        # TODO: this encodes the status quo, and for now acts as a placeholder
+        # for a later implementation of a more accurate check
+        return self.workspace.can_display(user)
+
+    @permission_check("{user} cannot unblock {resource}")
+    def can_unblock(self, user: PermissionUser) -> bool:
+        """Check if the work request can be unblocked."""
+        assert user is not None  # enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return False
+        # Shortcuts to avoid hitting the database for common cases
+        if user == context.user and self.workspace == context.workspace:
+            return self.workspace.context_has_role(
+                Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
+            )
+        return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
+
     @property
     def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
         """Access workflow_data_json as a python structure."""
@@ -662,7 +750,7 @@ class WorkRequest(models.Model):
             and self.result == WorkRequest.Results.FAILURE
         )
 
-    def _check_retry(self) -> None:
+    def _verify_retry(self) -> None:
         """
         Check if a work request can be retried.
 
@@ -692,10 +780,10 @@ class WorkRequest(models.Model):
         if not self.can_satisfy_dynamic_data():
             raise CannotRetry("Task dependencies cannot be satisfied")
 
-    def can_retry(self) -> bool:
+    def verify_retry(self) -> bool:
         """Check if this work request can be retried."""
         try:
-            self._check_retry()
+            self._verify_retry()
         except CannotRetry:
             return False
         return True
@@ -811,7 +899,7 @@ class WorkRequest(models.Model):
 
     def retry(self) -> "WorkRequest":
         """Create a WorkRequest that supersedes this one."""
-        self._check_retry()
+        self._verify_retry()
 
         if self.task_type == TaskTypes.WORKFLOW:
             return self._retry_workflow()

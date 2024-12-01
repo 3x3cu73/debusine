@@ -163,10 +163,8 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     ) -> "WorkspaceQuerySet[A]":
         """Workspaces where the user can create arbitrary work requests."""
         assert user is not None  # Enforced by decorator
-        # Workers can never create arbitrary work requests
-        if context.worker_token:
-            return self.none()
-        if not user.is_authenticated:
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
             return self.none()
         return self.filter(
             WORKSPACE_ROLES(
@@ -401,29 +399,35 @@ class Workspace(models.Model):
     def can_create_arbitrary_work_requests(self, user: PermissionUser) -> bool:
         """Check if the user can create arbitrary work requests."""
         assert user is not None  # enforced by decorator
-        # Workers can never create arbitrary work requests
-        if context.worker_token:
-            return False
-        # Anonymous users cannot create artifacts
-        if not user.is_authenticated:
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
             return False
         # Shortcuts to avoid hitting the database for common cases
-        if user == context.user:
-            if (
-                self == context.workspace
-                and Workspace.Roles.OWNER in context.workspace_roles
-            ):
-                return True
-            if (
-                self.scope == context.scope
-                and Scope.Roles.OWNER in context.scope_roles
-            ):
-                return True
+        if user == context.user and self == context.workspace:
+            return self.context_has_role(
+                Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
+            )
         return (
             Workspace.objects.can_create_arbitrary_work_requests(user)
             .filter(pk=self.pk)
             .exists()
         )
+
+    def context_has_role(
+        self,
+        roles: WorkspaceRoles | Sequence[WorkspaceRoles],
+        *,
+        scope_roles: ScopeRoles | Sequence[ScopeRoles],
+    ) -> bool:
+        """Check if the current user has at least one of the given roles."""
+        if scope_roles and self.scope.context_has_role(scope_roles):
+            return True
+        if isinstance(roles, WorkspaceRoles):
+            roles = (roles,)
+        for role in roles:
+            if role in context.workspace_roles:
+                return True
+        return False
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"

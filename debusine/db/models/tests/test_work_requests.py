@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from asgiref.sync import sync_to_async
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
@@ -32,18 +33,20 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
     CollectionItem,
+    Scope,
     Token,
-    User,
     WorkRequest,
     Worker,
     WorkflowTemplate,
+    Workspace,
     default_workspace,
 )
 from debusine.db.models.work_requests import CannotRetry, InternalTaskError
+from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
@@ -68,7 +71,13 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
-from debusine.test.django import ChannelsHelpersMixin, TestCase
+from debusine.test.django import (
+    AllowAll,
+    ChannelsHelpersMixin,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 from debusine.test.utils import preserve_task_registry
 
 
@@ -555,7 +564,7 @@ class WorkRequestManagerTests(TestCase):
 class WorkRequestTests(TestCase):
     """Tests for the WorkRequest class."""
 
-    user: ClassVar[User]
+    scenario = scenarios.DefaultContext()
     template: ClassVar[WorkflowTemplate]
     workflow: ClassVar[WorkRequest]
 
@@ -563,13 +572,12 @@ class WorkRequestTests(TestCase):
     def setUpTestData(cls) -> None:
         """Add a sample user to the test fixture."""
         super().setUpTestData()
-        cls.user = cls.playground.get_default_user()
         cls.template = cls.playground.create_workflow_template(
             name="test",
             task_name="noop",
         )
         cls.workflow = WorkRequest.objects.create_workflow(
-            template=cls.template, data={}, created_by=cls.user
+            template=cls.template, data={}, created_by=cls.scenario.user
         )
 
     def assert_data_must_be_dictionary(
@@ -589,7 +597,7 @@ class WorkRequestTests(TestCase):
         """Ensure that task_data is a dict."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_name="noop",
             task_data={},
         )
@@ -620,7 +628,7 @@ class WorkRequestTests(TestCase):
         """Check validation of worker task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_name="noop",
             task_data={},
         )
@@ -652,7 +660,7 @@ class WorkRequestTests(TestCase):
         """Check validation of server task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_type=TaskTypes.SERVER,
             task_name="servernoop",
             task_data={},
@@ -672,7 +680,7 @@ class WorkRequestTests(TestCase):
         """Check validation of internal task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_type=TaskTypes.INTERNAL,
             task_name="synchronization_point",
             task_data={},
@@ -698,7 +706,7 @@ class WorkRequestTests(TestCase):
         """Check validation of workflow task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_type=TaskTypes.WORKFLOW,
             task_name="servernoop",
             task_data={},
@@ -717,7 +725,7 @@ class WorkRequestTests(TestCase):
         """Check validation of signing task names."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_type=TaskTypes.SIGNING,
             task_name="generatekey",
             task_data={"purpose": "uefi", "description": "A UEFI key"},
@@ -737,7 +745,7 @@ class WorkRequestTests(TestCase):
         """An invalid work request task type is rejected."""
         wr = WorkRequest.objects.create(
             workspace=default_workspace(),
-            created_by=self.user,
+            created_by=self.scenario.user,
             task_type="invalid",
             task_name="noop",
             task_data={},
@@ -761,7 +769,7 @@ class WorkRequestTests(TestCase):
             }
 
         wr = WorkRequest.objects.create(
-            created_by=self.user,
+            created_by=self.scenario.user,
             workspace=default_workspace(),
             task_name="sbuild",
             task_data=make_task_data(),
@@ -787,7 +795,7 @@ class WorkRequestTests(TestCase):
     def test_clean_workflow_data_raise_validation_error(self) -> None:
         """Check validation of workflow data."""
         wr = WorkRequest.objects.create(
-            created_by=self.user,
+            created_by=self.scenario.user,
             workspace=default_workspace(),
             task_type=TaskTypes.WORKFLOW,
             task_name="noop",
@@ -805,7 +813,7 @@ class WorkRequestTests(TestCase):
     def test_workflow_data_accessors(self) -> None:
         """Test the custom pydantic accessors for workflow_data."""
         common_args = {
-            "created_by": self.user,
+            "created_by": self.scenario.user,
             "workspace": default_workspace(),
             "task_type": TaskTypes.WORKER,
             "task_name": "noop",
@@ -901,22 +909,22 @@ class WorkRequestTests(TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
-    def test_cant_retry_superseded(self) -> None:
+    def test_verify_retry_superseded(self) -> None:
         """Superseded work requests cannot be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.save()
-        self.assertTrue(wr.can_retry())
+        self.assertTrue(wr.verify_retry())
 
         wr1 = self.workflow.create_child("noop")
         wr1.supersedes = wr
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(
             CannotRetry, r"^Cannot retry old superseded tasks$"
         ):
             wr.retry()
 
-    def test_can_retry_aborted_failed(self) -> None:
+    def test_verify_retry_aborted_failed(self) -> None:
         """Only aborted/failed work requests can be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
@@ -925,39 +933,39 @@ class WorkRequestTests(TestCase):
 
         msg = r"^Only aborted or failed tasks can be retried$"
 
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
         wr.status = WorkRequest.Statuses.COMPLETED
         wr.result = WorkRequest.Results.ERROR
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
         wr.status = WorkRequest.Statuses.PENDING
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
         wr.status = WorkRequest.Statuses.RUNNING
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
         wr.status = WorkRequest.Statuses.BLOCKED
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
-    def test_can_retry_task_type(self) -> None:
+    def test_verify_retry_task_type(self) -> None:
         """Only some task types can be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.COMPLETED
@@ -973,24 +981,24 @@ class WorkRequestTests(TestCase):
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
-    def test_cant_retry_invalid_task_data(self) -> None:
+    def test_verify_retry_invalid_task_data(self) -> None:
         """Work request with invalid task data cannot be retried."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
         wr.result = WorkRequest.Results.NONE
         wr.task_name = "sbuild"
         wr.save()
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         msg = "^Task dependencies cannot be satisfied$"
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
     @preserve_task_registry()
-    def test_cant_retry_if_lookups_fail(self) -> None:
+    def test_verify_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
         wr = self.workflow.create_child("noop")
         wr.status = WorkRequest.Statuses.ABORTED
@@ -1020,7 +1028,7 @@ class WorkRequestTests(TestCase):
             status=WorkRequest.Statuses.ABORTED,
         )
 
-        self.assertFalse(wr.can_retry())
+        self.assertFalse(wr.verify_retry())
         msg = r"^Task dependencies cannot be satisfied$"
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
@@ -1031,9 +1039,9 @@ class WorkRequestTests(TestCase):
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"architecture": "amd64", "codename": "bookworm"},
             )
-        collection.manager.add_artifact(tarball, user=self.user)
+        collection.manager.add_artifact(tarball, user=self.scenario.user)
 
-        self.assertTrue(wr.can_retry())
+        self.assertTrue(wr.verify_retry())
         wr.retry()
 
     def test_retry_supersede(self) -> None:
@@ -1065,7 +1073,7 @@ class WorkRequestTests(TestCase):
         wr_failed.dependencies.add(wr_fdep1)
 
         # wr_failed gets retried
-        self.assertTrue(wr_failed.can_retry())
+        self.assertTrue(wr_failed.verify_retry())
         wr_new = wr_failed.retry()
 
         self.assertEqual(wr_new.workspace, wr_failed.workspace)
@@ -1222,7 +1230,7 @@ class WorkRequestTests(TestCase):
             status=WorkRequest.Statuses.ABORTED,
         )
 
-        self.assertTrue(wr_aborted.can_retry())
+        self.assertTrue(wr_aborted.verify_retry())
         wr_aborted.retry()
 
     def test_retry_empty_workflow(self) -> None:
@@ -1342,7 +1350,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.ABORTED)
 
         # Make wr_unretriable unretriable
-        orig_check_retry = WorkRequest._check_retry
+        orig_check_retry = WorkRequest._verify_retry
 
         def test_check_retry(self: WorkRequest) -> None:
             if self.pk == wr_unretriable.pk:
@@ -1354,7 +1362,7 @@ class WorkRequestTests(TestCase):
             with transaction.atomic():
                 with (
                     mock.patch(
-                        "debusine.db.models.WorkRequest._check_retry",
+                        "debusine.db.models.WorkRequest._verify_retry",
                         side_effect=test_check_retry,
                         autospec=True,
                     ),
@@ -1739,6 +1747,128 @@ class WorkRequestTests(TestCase):
         )
         task = Noop({})
         self.assertEqual(wr.get_label(task), "noop")
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_scope(),
+                [self.workflow],
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_scope(),
+                [],
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            WorkRequest.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        with context.local():
+            self.playground.get_default_workspace().set_current()
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_workspace(),
+                [self.workflow],
+            )
+
+        with context.disable_permission_checks():
+            workspace1 = self.playground.create_workspace(
+                name="other", public=True
+            )
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_workspace(),
+                [],
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            WorkRequest.objects.in_current_workspace()
+
+    def test_can_display_delegate_to_workspace(self) -> None:
+        """Test the can_display predicate delegating to containing workspace."""
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                allowed=self.workflow,
+            )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=self.workflow,
+            )
+
+    def test_can_retry_delegate_to_workspace(self) -> None:
+        """Test the can_retry predicate delegating to containing workspace."""
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_retry",
+                users=(AnonymousUser(), self.scenario.user),
+                allowed=self.workflow,
+            )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_retry",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=self.workflow,
+            )
+
+    def test_can_unblock(self) -> None:
+        """Test the can_unblock predicate."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+        )
+
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.scenario.workspace, Workspace.Roles.OWNER, workspace_owner
+        )
+
+        # Anonymous and not-owners not allowed
+        self.assertPermission(
+            "can_unblock",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=self.workflow,
+        )
+        # Workers not allowed
+        self.assertPermission(
+            "can_unblock",
+            users=None,
+            token=self.playground.create_worker_token(),
+            denied=self.workflow,
+        )
+        # Scope owner has access
+        self.assertPermission(
+            "can_unblock",
+            users=scope_owner,
+            allowed=[self.workflow],
+        )
+        # Workspace owner has access
+        self.assertPermission(
+            "can_unblock",
+            users=workspace_owner,
+            allowed=[self.workflow],
+        )
 
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):

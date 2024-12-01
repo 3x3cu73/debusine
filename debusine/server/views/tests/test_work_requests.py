@@ -862,7 +862,7 @@ class WorkRequestRetryViewTests(TestCase):
 
     def test_post_cannot_retry(self) -> None:
         """Target work request cannot be retried."""
-        self.assertFalse(self.work_request.can_retry())
+        self.assertFalse(self.work_request.verify_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
@@ -877,7 +877,7 @@ class WorkRequestRetryViewTests(TestCase):
         self.work_request.status = WorkRequest.Statuses.ABORTED
         self.work_request.save()
         self.assertFalse(hasattr(self.work_request, "superseded"))
-        self.assertTrue(self.work_request.can_retry())
+        self.assertTrue(self.work_request.verify_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
