@@ -15,7 +15,15 @@ import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import GenericAlias
-from typing import Any, TYPE_CHECKING, Union, get_args, get_origin
+from typing import (
+    Any,
+    Literal,
+    TYPE_CHECKING,
+    TypedDict,
+    Union,
+    get_args,
+    get_origin,
+)
 
 from requests.structures import CaseInsensitiveDict
 
@@ -58,9 +66,17 @@ def parse_range_header(
     raise ValueError(_error_message_invalid_header(header_name, header_value))
 
 
+class ParsedContentRange(TypedDict):
+    """A parsed Content-Range header."""
+
+    start: int | Literal["*"]
+    end: int | None
+    size: int | Literal["*"]
+
+
 def parse_content_range_header(
     headers: Mapping[str, str]
-) -> dict[str, int | str | None] | None:
+) -> ParsedContentRange | None:
     """Parse headers["Content-Range"]. Return dictionary with information."""
     header_name = "Content-Range"
     header_value = headers.get("Content-Range")

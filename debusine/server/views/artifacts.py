@@ -13,8 +13,9 @@ import binascii
 import copy
 import logging
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, IO, Literal, TypeVar
 
 from django.conf import settings
 from django.db.models import Model
@@ -199,21 +200,28 @@ class FileUploadParser(BaseParser):
     media_type = "*/*"
 
     @staticmethod
-    def _raise_error_if_gap_in_file(content_range, temporary_file_path):
-        if content_range is None:
-            return
-
+    def _raise_error_if_gap_in_file(
+        range_start: int, temporary_file_path: Path
+    ) -> None:
         uploaded_size = Path(temporary_file_path).stat().st_size
-        if uploaded_size < content_range["start"]:
+        if uploaded_size < range_start:
             raise ValueError(
                 f"Server had received {uploaded_size} bytes of the file. "
-                f"New upload starts at {content_range['start']}. "
+                f"New upload starts at {range_start}. "
                 f"Please continue from {uploaded_size}"
             )
 
-    def parse(self, stream, media_type=None, parser_context=None):
+    # TODO: Can we avoid overriding the return type of BaseParser.parse?  It
+    # doesn't seem to cause a practical problem, but is a bit odd.
+    def parse(  # type: ignore[override]
+        self,
+        stream: IO[Any],
+        media_type: str | None = None,
+        parser_context: Mapping[str, Any] | None = None,
+    ) -> FileUpload:
         """Upload a file to an artifact."""
         media_type  # fake usage for vulture
+        assert parser_context is not None
         file_in_artifact = parser_context["request"].file_in_artifact
 
         range_start = 0
@@ -224,6 +232,9 @@ class FileUploadParser(BaseParser):
         )
 
         if content_range is not None:
+            # Checked by UploadFileView.put.
+            assert content_range["start"] != "*"
+
             range_start = content_range["start"]
             range_end = content_range["end"]
 
@@ -233,12 +244,13 @@ class FileUploadParser(BaseParser):
                 f"file size ({file_size})"
             )
 
+        uploads_file: IO[bytes]
         try:
             file_upload = FileUpload.objects.get(
                 file_in_artifact=file_in_artifact
             )
             temporary_file_path = file_upload.absolute_file_path()
-            self._raise_error_if_gap_in_file(content_range, temporary_file_path)
+            self._raise_error_if_gap_in_file(range_start, temporary_file_path)
             uploads_file = open(temporary_file_path, "r+b")
         except FileUpload.DoesNotExist:
             uploads_file = tempfile.NamedTemporaryFile(
@@ -299,7 +311,9 @@ class UploadFileView(views.APIView):
 
     @classmethod
     def _file_status_response(
-        cls, file_in_artifact: FileInArtifact, range_file_size: int | str
+        cls,
+        file_in_artifact: FileInArtifact,
+        range_file_size: int | Literal["*"],
     ) -> Response:
         """
         Return response with the status of a file (completed or missing range).
