@@ -299,6 +299,7 @@ class TestCase(unittest.TestCase):
         cls,
         path: Path,
         files: list[Path],
+        binaries: list[str] | None = None,
         version: str = "2.10-5",
         binnmu: bool = False,
     ) -> dict[str, Any]:
@@ -308,6 +309,7 @@ class TestCase(unittest.TestCase):
             path,
             files,
             format_version="1.8",
+            binaries=binaries,
             version=version,
             binnmu=binnmu,
         )

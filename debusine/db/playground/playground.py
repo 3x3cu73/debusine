@@ -13,7 +13,7 @@ import tempfile
 from datetime import timedelta
 from functools import cached_property
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, overload
+from typing import Any, TYPE_CHECKING, assert_never, overload
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -25,6 +25,7 @@ from django.utils import timezone
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
+    ArtifactData,
     BareDataCategory,
     CollectionCategory,
     DebianPackageBuildLog,
@@ -524,7 +525,7 @@ class Playground(ArtifactPlayground):
         *,
         category: ArtifactCategory = ArtifactCategory.TEST,
         workspace: Workspace | None = None,
-        data: dict[str, Any] | None = None,
+        data: ArtifactData | dict[str, Any] | None = None,
         expiration_delay: int | None = None,
         work_request: WorkRequest | None = None,
         created_by: User | None = None,
@@ -560,10 +561,20 @@ class Playground(ArtifactPlayground):
         if workspace is None:
             workspace = self.get_default_workspace()
 
+        match data:
+            case ArtifactData():
+                raw_data = model_to_json_serializable_dict(data)
+            case dict():
+                raw_data = data
+            case None:
+                raw_data = {}
+            case _ as unreachable:
+                assert_never(unreachable)
+
         artifact = Artifact.objects.create(
             category=category,
             workspace=workspace,
-            data=data or {},
+            data=raw_data,
             expiration_delay=(
                 timedelta(expiration_delay)
                 if expiration_delay is not None
@@ -624,7 +635,7 @@ class Playground(ArtifactPlayground):
             },
             category=local_artifact.category,
             workspace=workspace or self.get_default_workspace(),
-            data=model_to_json_serializable_dict(local_artifact.data),
+            data=local_artifact.data,
             expiration_delay=expiration_delay,
             work_request=work_request,
             created_by=created_by or self.get_default_user(),

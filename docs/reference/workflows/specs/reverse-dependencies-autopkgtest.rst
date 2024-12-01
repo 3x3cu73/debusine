@@ -1,7 +1,3 @@
-================================================
-Scheduling autopkgtests for reverse-dependencies
-================================================
-
 .. _workflow-reverse-dependencies-autopkgtest:
 
 Workflow ``reverse_dependencies_autopkgtest``
@@ -88,3 +84,10 @@ and arm64 will provide the items ``debusine_0.5.0/autopkgtest-amd64`` and
 
     This workflow does not currently handle checking for regressions against
     a base reference.
+
+.. todo::
+
+    Reverse-dependencies are not currently restricted by version (e.g. due
+    to versioned dependencies) or architecture (e.g. due to
+    architecture-restricted dependencies, or the ``architectures`` field in
+    task data).

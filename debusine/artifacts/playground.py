@@ -37,6 +37,7 @@ class ArtifactPlayground:
         destdir: Path,
         *,
         name: str = "hello",
+        binaries: list[str] | None = None,
         version: str = "1.0-1",
     ) -> SourcePackage:
         """Create a SourcePackage artifact."""
@@ -51,7 +52,12 @@ class ArtifactPlayground:
         for source in sources:
             (destdir / source).write_bytes(source.name.encode())
         cls.write_deb822_file(
-            deb822.Dsc, dsc, sources, source=name, version=version
+            deb822.Dsc,
+            dsc,
+            sources,
+            source=name,
+            binaries=binaries,
+            version=version,
         )
         return SourcePackage.create(
             name=name, version=version, files=[dsc] + sources
@@ -178,6 +184,7 @@ class ArtifactPlayground:
         *,
         format_version: str = "3.0 (quilt)",
         source: str = "hello-traditional",
+        binaries: list[str] | None = None,
         version: str,
         binnmu: bool = False,
         maintainer: str = "Example Maintainer <example@example.org>",
@@ -201,6 +208,8 @@ class ArtifactPlayground:
                     " only Dsc and Changes are supported"
                 )
 
+        if binaries is None:
+            binaries = [source]
         if binnmu:
             source += f" ({version})"
             version += "+b1"
@@ -210,7 +219,7 @@ class ArtifactPlayground:
                 f"""\
                 Format: {format_version}
                 Source: {source}
-                Binary: {source}
+                Binary: {', '.join(binaries)}
                 Architecture: {' '.join(sorted(architectures))}
                 Version: {version}
                 Maintainer: {maintainer}
