@@ -292,12 +292,31 @@ class QAWorkflowData(BaseWorkflowData):
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
 
+    enable_reverse_dependencies_autopkgtest: bool = False
+    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
+
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
     lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_reverse_dependencies_autopkgtest_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of reverse-dependencies-autopkgtest options."""
+        if (
+            values.get("enable_reverse_dependencies_autopkgtest")
+            and values.get("reverse_dependencies_autopkgtest_suite") is None
+        ):
+            raise ValueError(
+                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
 
 
 class DebianPipelineWorkflowData(BaseWorkflowData):
@@ -321,6 +340,9 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
 
+    enable_reverse_dependencies_autopkgtest: bool = False
+    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
+
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
     lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
@@ -334,7 +356,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_upload: bool = False
 
-    upload_key: LookupSingle | None
+    upload_key: LookupSingle | None = None
     upload_require_signature: bool = True
     upload_include_source: bool = True
     upload_include_binaries: bool = True
@@ -345,6 +367,22 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
         "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
     )
     upload_delayed_days: int | None = None
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_reverse_dependencies_autopkgtest_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of reverse-dependencies-autopkgtest options."""
+        if (
+            values.get("enable_reverse_dependencies_autopkgtest")
+            and values.get("reverse_dependencies_autopkgtest_suite") is None
+        ):
+            raise ValueError(
+                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
 
 
 class PackagePublishWorkflowData(BaseWorkflowData):

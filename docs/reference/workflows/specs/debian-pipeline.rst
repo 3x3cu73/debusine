@@ -56,8 +56,8 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     autopkgtest tasks
   * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
 
-  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to True):
-    whether to include autopkgtest tasks for reverse-dependencies
+  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
+    False): whether to include autopkgtest tasks for reverse-dependencies
   * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
     required if ``enable_reverse_dependencies_autopkgtest`` is True): the
     ``debian:suite`` collection to search for reverse-dependencies; once we

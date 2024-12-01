@@ -11,9 +11,15 @@
 from collections.abc import Sequence
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianBinaryPackage,
+    DebianSourcePackage,
+)
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
+from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.workflows import QAWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import BaseWorkflowData
@@ -73,7 +79,10 @@ class QAWorkflowTests(TestCase):
                             child,
                             ArtifactCategory.BINARY_PACKAGE,
                             f"build-{arch}",
-                            data={"architecture": arch},
+                            data={
+                                "binary_names": ["hello"],
+                                "architecture": arch,
+                            },
                         )
 
                 data = {
@@ -175,6 +184,13 @@ class QAWorkflowTests(TestCase):
         self.assertTrue(autopkgtest.children.exists())
         for child in autopkgtest.children.all():
             self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
+
+        self.assertFalse(
+            workflow.children.filter(
+                task_name="reverse_dependencies_autopkgtest",
+                task_type=TaskTypes.WORKFLOW,
+            ).exists()
+        )
 
         lintian = workflow.children.get(
             task_name="lintian", task_type=TaskTypes.WORKFLOW
@@ -326,14 +342,135 @@ class QAWorkflowTests(TestCase):
         )
         self.assertFalse(
             workflow.children.filter(
+                task_name="reverse_dependencies_autopkgtest",
+                task_type=TaskTypes.WORKFLOW,
+            ).exists()
+        )
+        self.assertFalse(
+            workflow.children.filter(
                 task_name="lintian", task_type=TaskTypes.WORKFLOW
             ).exists()
         )
-
         self.assertFalse(
             workflow.children.filter(
                 task_name="piuparts", task_type=TaskTypes.WORKFLOW
             ).exists()
+        )
+
+    @preserve_task_registry()
+    def test_populate_enable_reverse_dependencies_autopkgtest(self) -> None:
+        """Populate can enable reverse_dependencies_autopkgtest."""
+        with context.disable_permission_checks():
+            architectures = ["amd64"]
+            source_artifact = self.playground.create_source_artifact(
+                name="hello"
+            )
+            sid = self.playground.create_collection(
+                name="sid", category=CollectionCategory.SUITE
+            )
+            assert isinstance(sid.manager, DebianSuiteManager)
+            dep_source_artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=DebianSourcePackage(
+                    name="depends",
+                    version="1",
+                    type="dpkg",
+                    dsc_fields={
+                        "Package": "depends",
+                        "Version": "1",
+                        "Testsuite": "autopkgtest",
+                    },
+                ),
+            )
+            sid.manager.add_source_package(
+                dep_source_artifact,
+                user=self.playground.get_default_user(),
+                component="main",
+                section="devel",
+            )
+            dep_binary_artifact, _ = self.playground.create_artifact(
+                category=ArtifactCategory.BINARY_PACKAGE,
+                data=DebianBinaryPackage(
+                    srcpkg_name="depends",
+                    srcpkg_version="1",
+                    deb_fields={
+                        "Package": "depends",
+                        "Version": "1",
+                        "Architecture": "all",
+                        "Depends": "hello",
+                    },
+                    deb_control_files=[],
+                ),
+            )
+            sid.manager.add_binary_package(
+                dep_binary_artifact,
+                user=self.playground.get_default_user(),
+                component="main",
+                section="devel",
+                priority="optional",
+            )
+
+        workflow = self.orchestrate(
+            extra_data={
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": ["internal@collections/name:build-amd64"],
+                "architectures": ["amd64"],
+                "enable_reverse_dependencies_autopkgtest": True,
+                "reverse_dependencies_autopkgtest_suite": (
+                    f"sid@{CollectionCategory.SUITE}"
+                ),
+            },
+            architectures=architectures,
+        )
+
+        rdep_autopkgtest = workflow.children.get(
+            task_name="reverse_dependencies_autopkgtest",
+            task_type=TaskTypes.WORKFLOW,
+        )
+
+        assert workflow.parent is not None
+        collection_id = workflow.parent.internal_collection_id
+        self.assertEqual(rdep_autopkgtest.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            rdep_autopkgtest.task_data,
+            {
+                "source_artifact": source_artifact.id,
+                "binary_artifacts": [
+                    f"{collection_id}@collections/name:build-amd64"
+                ],
+                "suite_collection": f"sid@{CollectionCategory.SUITE}",
+                "vendor": "debian",
+                "codename": "bookworm",
+                "backend": BackendType.AUTO,
+                "architectures": ["amd64"],
+                "arch_all_host_architecture": "amd64",
+            },
+        )
+        self.assertEqual(
+            rdep_autopkgtest.workflow_data_json,
+            {
+                "display_name": "autopkgtests of reverse-dependencies",
+                "step": "reverse-dependencies-autopkgtest",
+            },
+        )
+
+        self.assertQuerySetEqual(
+            rdep_autopkgtest.dependencies.all(),
+            set(
+                WorkRequest.objects.filter(
+                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                )
+            ),
+            ordered=False,
+        )
+
+        # ReverseDependenciesAutopkgtestWorkflow.populate() was called and
+        # created its sub-workflow.
+        autopkgtest = rdep_autopkgtest.children.get()
+        self.assertEqual(autopkgtest.status, WorkRequest.Statuses.RUNNING)
+        self.assertEqual(
+            autopkgtest.task_data["source_artifact"],
+            "sid@debian:suite/source-version:depends_1",
         )
 
     @preserve_task_registry()
