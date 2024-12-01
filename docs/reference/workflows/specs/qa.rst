@@ -65,8 +65,9 @@ in :ref:`promises <bare-data-promise>`, and in that case the workflow adds
 corresponding dependencies.  Binary promises must include an
 ``architecture`` field in their data.
 
-The list of architectures to run on is the list of architectures from
-``binary_artifacts``, intersecting ``{architectures}`` if set, intersecting
+The effective set of architectures is ``{architectures}`` (defaulting to all
+architectures supported by this debusine instance and the
+``{vendor}:{codename}`` suite, plus ``all``), intersecting
 ``{architectures_allowlist}`` if set, and subtracting
 ``{architectures_denylist}`` if set.
 
@@ -90,7 +91,7 @@ based on its own task data:
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
-  * ``architectures``: ``{architectures}``
+  * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 * if ``enable_reverse_dependencies_autopkgtest`` is set, a
@@ -104,7 +105,7 @@ based on its own task data:
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
   * ``backend``: ``{autopkgtest_backend}``
-  * ``architectures``: ``{architectures}``
+  * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 * if ``enable_lintian`` is set, a :ref:`lintian sub-workflow
@@ -117,7 +118,7 @@ based on its own task data:
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
   * ``backend``: ``{lintian_backend}``
-  * ``architectures``: ``{architectures}``
+  * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
   * ``fail_on_severity``: ``{lintian_fail_on_severity}``
 
@@ -130,7 +131,7 @@ based on its own task data:
   * ``vendor``: ``{vendor}``
   * ``codename``: ``{codename}``
   * ``backend``: ``{piuparts_backend}``
-  * ``architectures``: ``{architectures}``
+  * ``architectures``: the effective set of architectures
   * ``arch_all_host_architecture``: ``{arch_all_host_architecture}``
 
 .. todo::

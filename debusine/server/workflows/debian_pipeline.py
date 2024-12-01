@@ -15,9 +15,9 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import CollectionCategory, KeyPurpose
+from debusine.artifacts.models import KeyPurpose
 from debusine.client.models import LookupChildType
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import Workflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
@@ -52,24 +52,9 @@ class DebianPipelineWorkflow(
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
         else:
-            # Check available architectures
-            architectures = set()
-
-            for result in lookup_multiple(
-                LookupMultiple.parse_obj(
-                    {
-                        "collection": self.data.vendor,
-                        "data__codename": self.data.codename,
-                    }
-                ),
-                self.workspace,
-                user=self.work_request.created_by,
-                default_category=CollectionCategory.ENVIRONMENTS,
-                expect_type=LookupChildType.ARTIFACT,
-            ):
-                architectures.add(result.artifact.data.get("architecture"))
-
-            architectures.add("all")
+            architectures = self.get_available_architectures(
+                vendor=self.data.vendor, codename=self.data.codename
+            )
 
         if (
             data_archs_allowlist := self.data.architectures_allowlist
