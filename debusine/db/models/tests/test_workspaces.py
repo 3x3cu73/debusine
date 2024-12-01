@@ -1075,6 +1075,153 @@ class WorkspaceTests(TestCase):
             token=self.playground.create_worker_token(),
         )
 
+    def test_can_create_arbitrary_work_requests_public(self) -> None:
+        """Test can_create_arbitrary_work_requests on public workspaces."""
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=(AnonymousUser(), self.user),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+
+    def test_can_create_arbitrary_work_requests_current(self) -> None:
+        """Test can_create_arbitrary_work_requests on the current workspace."""
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER, self.user, user1
+        )
+
+        context.set_scope(self.scope)
+        context.set_user(self.user)
+        self.a.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertTrue(
+                self.a.can_create_arbitrary_work_requests(self.user)
+            )
+
+        with self.assertNumQueries(1):
+            self.assertTrue(self.a.can_create_arbitrary_work_requests(user1))
+
+    def test_can_create_arbitrary_work_requests_delegate_to_scope(self) -> None:
+        """Test can_create_arbitrary_work_requests for scope owners."""
+        scope_owners = self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER
+        )
+
+        # Initially, permission is not granted
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=(AnonymousUser(), self.user),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+
+        # User becomes an owner of the _scope_
+        scope_owners.users.add(self.user)
+
+        # Permission is now granted
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=self.user,
+            allowed=[self.a, self.b, self.c, self.d, self.system],
+        )
+        # Same, but with context set, to use shortcuts
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            self.assertTrue(
+                self.a.can_create_arbitrary_work_requests(self.user)
+            )
+
+        # AnonymousUser still cannot access
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=AnonymousUser(),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            self.assertFalse(
+                self.a.can_create_arbitrary_work_requests(AnonymousUser())
+            )
+
+    def test_can_create_arbitrary_work_requests_owned(self) -> None:
+        """Test can_create_arbitrary_work_requests owned workspace."""
+        workspace_owners = self.playground.create_group_role(
+            self.a, Workspace.Roles.OWNER
+        )
+
+        # Initially, permission is not granted
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=(AnonymousUser(), self.user),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+
+        # User becomes an owner of the _workspace_
+        workspace_owners.users.add(self.user)
+
+        # Permission is now granted
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=self.user,
+            allowed=[self.a],
+            denied=[self.b, self.c, self.d, self.system],
+        )
+        # Same, but with context set, to use shortcuts
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(self.user)
+            self.assertTrue(
+                self.a.can_create_arbitrary_work_requests(self.user)
+            )
+
+        # AnonymousUser still cannot access
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=AnonymousUser(),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+        with context.local():
+            context.reset()
+            context.set_scope(self.scope)
+            context.set_user(AnonymousUser())
+            self.assertFalse(
+                self.a.can_create_arbitrary_work_requests(AnonymousUser())
+            )
+
+    def test_can_create_arbitrary_work_requests_with_token(self) -> None:
+        """Test can_create_arbitrary_work_requests with a worker token."""
+        self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER, self.user
+        )
+
+        # Anonymous cannot
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=AnonymousUser(),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+        )
+
+        # User can
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=self.user,
+            allowed=[self.a, self.b, self.c, self.d, self.system],
+        )
+
+        # A worker token cannot in any case
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=(None, AnonymousUser(), self.user),
+            denied=[self.a, self.b, self.c, self.d, self.system],
+            token=self.playground.create_worker_token(),
+        )
+
 
 class WorkspaceRoleTests(TestCase):
     """Tests for the WorkspaceRole class."""
