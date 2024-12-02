@@ -397,7 +397,7 @@ class WorkRequestFormTests(TestCase):
         form = WorkRequestForm(user=self.user)
 
         task_names = [
-            [name, name]
+            (name, name)
             for name in sorted(BaseTask.worker_task_names())
             if "internal" not in name
         ]
@@ -416,7 +416,7 @@ class WorkRequestFormTests(TestCase):
         form = WorkRequestForm(user=user)
 
         task_names = [
-            [name, name]
+            (name, name)
             for name in sorted(
                 BaseTask.task_names(TaskTypes.WORKER)
                 + BaseTask.task_names(TaskTypes.SERVER)
@@ -580,6 +580,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         for category in sorted(ArtifactCategory):
             choices.append((str(category), str(category)))
 
+        assert isinstance(form.fields["category"], forms.ChoiceField)
         self.assertEqual(form.fields["category"].choices, choices)
 
     def test_file_zero_bytes(self) -> None:
