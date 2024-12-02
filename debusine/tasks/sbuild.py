@@ -274,6 +274,9 @@ class Sbuild(
         cmd = [
             self.builder,
             "--purge-deps=never",
+            # Use a higher-level workflow instead to run both sbuild and
+            # lintian, such as debian_pipeline.
+            "--no-run-lintian",
         ]
         if "any" in self.data.build_components:
             cmd.append("--arch-any")
