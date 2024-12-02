@@ -70,7 +70,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         tree = self.assertHTMLValid(response)
 
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert names
         self.assertHTMLContentsEquivalent(
@@ -112,7 +112,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("workers:list"))
 
         tree = self.assertHTMLValid(response)
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
             table.tbody.tr[0].td[2],
@@ -127,7 +127,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("workers:list"))
 
         tree = self.assertHTMLValid(response)
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
             table.tbody.tr[0].td[2],
@@ -141,7 +141,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("workers:list"))
 
         tree = self.assertHTMLValid(response)
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         self.assertHTMLContentsEquivalent(
             table.tbody.tr[0].td[2],
@@ -182,8 +182,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         tree = self.assertHTMLValid(response)
-
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
         external_running = '<td>Private Task<br/></td>'
@@ -216,7 +215,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         tree = self.assertHTMLValid(response)
 
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Assert status for external worker: "Running ..."
         path = work_request.get_absolute_url()
@@ -233,7 +232,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
         tree = self.assertHTMLValid(response)
 
-        table = tree.xpath("//table[@id='worker-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='worker-list']")
 
         # Last Seen At is "-"
         self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[1], "<td>-</td>")

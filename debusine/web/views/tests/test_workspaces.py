@@ -177,7 +177,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
         self.assertTextContentEqual(
             div, "No workflow templates configured for this workspace."
         )
@@ -193,7 +193,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-        div = tree.xpath("//div[@id='workflow-templates']")[0]
+        div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
         self.assertTextContentEqual(
             div.div.div[0], "Build package (type sbuild, priority 0)"
         )

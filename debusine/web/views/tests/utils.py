@@ -11,7 +11,6 @@
 
 import io
 import re
-import unittest
 from datetime import datetime
 from typing import Any, TypeVar, cast
 
@@ -24,13 +23,13 @@ from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
 
 from debusine.db.models import WorkRequest
-from debusine.test.django import TestResponseType
+from debusine.test.django import BaseDjangoTestCase, TestResponseType
 from debusine.web.utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
 
 
-class ViewTestMixin(unittest.TestCase):
+class ViewTestMixin(BaseDjangoTestCase):
     """TestCase functions used to test Debusine views."""
 
     # LXML does not seem to know about HTML5 structural tags
@@ -104,6 +103,23 @@ class ViewTestMixin(unittest.TestCase):
         errors = self._filter_parser_error_log(parser.error_log)
         self.assertEqual(errors, [])
         return cast(lxml.objectify.ObjectifiedElement, root)
+
+    def assertHasElement(
+        self, tree: lxml.objectify.ObjectifiedElement, xpath: str
+    ) -> lxml.objectify.ObjectifiedElement:
+        """
+        Ensure that the tree has strictly one matching element.
+
+        :param tree: tree to search
+        :param xpath: XPath query to match
+        :returns: resulting element
+        """
+        el = tree.xpath(xpath)
+        if not el:
+            self.fail(f"{xpath!r} not found in tree")
+        if len(el) > 1:
+            self.fail(f"{xpath!r} matched {len(el)} elements instead of one")
+        return el[0]
 
     @staticmethod
     def _normalize_node(node: lxml.objectify.ObjectifiedElement) -> str:

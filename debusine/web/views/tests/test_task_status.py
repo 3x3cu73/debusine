@@ -45,9 +45,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         ).mark_connected()
         response = self.client.get(reverse("task-status"))
         tree = self.assertHTMLValid(response)
-        arch_table = tree.xpath("//table[@id='task-arch-queue']")[0]
-        row = arch_table.tbody.xpath("tr[@id='arch-_none_']")[0]
-        self.assertIsNotNone(row)
+        arch_table = self.assertHasElement(
+            tree, "//table[@id='task-arch-queue']"
+        )
+        self.assertHasElement(arch_table.tbody, "tr[@id='arch-_none_']")
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
     def test_template(self) -> None:
@@ -82,8 +83,10 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         tree = self.assertHTMLValid(response)
 
-        type_table = tree.xpath("//table[@id='task-queue']")[0]
-        row = type_table.tbody.xpath("tr[@id='worker_type-external']")[0]
+        type_table = self.assertHasElement(tree, "//table[@id='task-queue']")
+        row = self.assertHasElement(
+            type_table.tbody, "tr[@id='worker_type-external']"
+        )
         # Columns: type, registered, connected, busy, idle, running, pending
         self.assertHTMLContentsEquivalent(row.td[0], "<td>External</td>")
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
@@ -93,10 +96,12 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         self.assertHTMLContentsEquivalent(row.td[5], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[6], "<td>1</td>")
 
-        arch_table = tree.xpath("//table[@id='task-arch-queue']")[0]
+        arch_table = self.assertHasElement(
+            tree, "//table[@id='task-arch-queue']"
+        )
 
         # First row: architecture amd64, 1 connected worker, 1 work request
-        row = arch_table.tbody.xpath("tr[@id='arch-amd64']")[0]
+        row = self.assertHasElement(arch_table.tbody, "tr[@id='arch-amd64']")
         work_request_list_amd64 = (
             reverse("work_requests:list") + "?status=pending&amp;arch=amd64"
         )
