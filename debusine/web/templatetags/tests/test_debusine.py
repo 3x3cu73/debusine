@@ -136,7 +136,7 @@ class WithscopeTests(TestCase):
             ),
 
 
-class MockPredicate:
+class MockResource:
     """Mock a permission predicate for has_perm tests."""
 
     user: PermissionUser
@@ -145,7 +145,7 @@ class MockPredicate:
         """Store the return value."""
         self.retval = retval
 
-    def __call__(self, user: PermissionUser) -> bool:
+    def predicate(self, user: PermissionUser) -> bool:
         """Store the argument for checking later."""
         self.user = user
         return self.retval
@@ -156,31 +156,31 @@ class HaspermTests(TestCase):
 
     def test_context_user_unset(self) -> None:
         """Test using the default user."""
-        pred = MockPredicate(True)
-        self.assertTrue(has_perm(pred))
-        self.assertIsNone(pred.user)
+        resource = MockResource(True)
+        self.assertTrue(
+            has_perm(resource, "predicate"),  # type: ignore[arg-type]
+        )
+        self.assertIsNone(resource.user)
 
     def test_context_user_anonymous(self) -> None:
         """Test using the default user."""
         context.set_scope(self.playground.default_scope)
         context.set_user(AnonymousUser())
-        pred = MockPredicate(True)
-        self.assertTrue(has_perm(pred))
-        assert pred.user is not None
-        self.assertFalse(pred.user.is_authenticated)
+        resource = MockResource(True)
+        self.assertTrue(
+            has_perm(resource, "predicate"),  # type: ignore[arg-type]
+        )
+        assert resource.user is not None
+        self.assertFalse(resource.user.is_authenticated)
 
     def test_context_user(self) -> None:
         """Test using the default user."""
         user = self.playground.get_default_user()
         context.set_scope(self.playground.default_scope)
         context.set_user(user)
-        pred = MockPredicate(False)
-        self.assertFalse(has_perm(pred))
-        self.assertEqual(pred.user, user)
-
-    def test_user_explicit(self) -> None:
-        """Test using the default user."""
-        user = self.playground.get_default_user()
-        pred = MockPredicate(False)
-        self.assertFalse(has_perm(pred, user))
-        self.assertEqual(pred.user, user)
+        resource = MockResource(False)
+        self.assertFalse(
+            has_perm(resource, "predicate"),  # type: ignore[arg-type]
+        )
+        assert resource.user is not None
+        self.assertEqual(resource.user, user)

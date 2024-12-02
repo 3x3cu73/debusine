@@ -69,7 +69,7 @@
                                        data-bs-toggle="dropdown"
                                        aria-expanded="false">Plumbing</a>
                                     <ul class="dropdown-menu">
-                                        {% if workspace and workspace.can_create_artifacts|has_perm %}
+                                        {% if workspace and workspace|has_perm:"can_create_artifacts" %}
                                             <li>
                                                 <a class="dropdown-item"
                                                    href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
