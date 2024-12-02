@@ -166,6 +166,7 @@ autopkgtest:
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-generic"
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-signing"
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
@@ -178,23 +179,8 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-signing"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--test-name=integration-tests-task-simplesystemimagebuild"
   allow_failure: true
-
-autopkgtest-simplesystemimagebuild:
-  extends: .test-autopkgtest
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - changes:
-        - debian/tests/integration-tests-task-simplesystemimagebuild
-        - debian/tests/integration-tests-task-simplesystemimagebuild.py
-        - debusine/tasks/simplesystemimagebuild.py
-        - debusine/tasks/systemimagebuild.py
-  parallel:
-    matrix:
-      - RELEASE: "bookworm-backports"
-        SALSA_CI_AUTOPKGTEST_ARGS: "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-      - RELEASE: "trixie"
-        SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
 
 piuparts:
   extends: .test-piuparts
