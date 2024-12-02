@@ -11,10 +11,12 @@
 import functools
 import shutil
 import tempfile
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Generic, TYPE_CHECKING, TypeVar, cast
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms import (
@@ -49,6 +51,7 @@ from debusine.db.models import (
     File,
     FileInArtifact,
     Token,
+    User,
     WorkRequest,
     Workspace,
 )
@@ -94,12 +97,14 @@ class DictWithCallback(dict[_KT, _VT], Generic[_KT, _VT]):
     by the callback.
     """
 
-    def __init__(self, callback, *args, **kwargs):
+    def __init__(
+        self, callback: Callable[[_VT], None], *args: Any, **kwargs: Any
+    ) -> None:
         """Create the object."""
         self._callback = callback
         super().__init__(*args, **kwargs)
 
-    def __setitem__(self, key, value):
+    def __setitem__(self, key: _KT, value: _VT) -> None:
         """Call self._callback(value) and set the value."""
         self._callback(value)
         super().__setitem__(key, value)
@@ -112,18 +117,18 @@ class BootstrapMixin:
     This mixin is intended to be used in combination with Django's form classes.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize the mixin."""
         super().__init__(*args, **kwargs)
 
         self._adjust_bootstrap_classes_all_fields()
 
-        self.fields = DictWithCallback[str, Field](
+        self.fields: dict[str, Field] = DictWithCallback(
             self._adjust_bootstrap_for_field, self.fields
         )
 
     @staticmethod
-    def _adjust_bootstrap_for_field(field: Field):
+    def _adjust_bootstrap_for_field(field: Field) -> None:
         """Adjust the CSS class for a field."""
         existing_class = field.widget.attrs.get("class", "")
         bootstrap_class = None
@@ -143,7 +148,7 @@ class BootstrapMixin:
                 f"{existing_class} {bootstrap_class}".strip()
             )
 
-    def _adjust_bootstrap_classes_all_fields(self):
+    def _adjust_bootstrap_classes_all_fields(self) -> None:
         """Adjust the CSS classes of form fields to be Bootstrap-compatible."""
         for field in self.fields.values():
             self._adjust_bootstrap_for_field(field)
@@ -152,7 +157,7 @@ class BootstrapMixin:
 class TokenForm(BootstrapMixin, ModelFormBase[Token]):
     """Form for creating or editing a token."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize TokenForm."""
         self.user = kwargs.pop("user")
         super().__init__(*args, **kwargs)
@@ -161,7 +166,7 @@ class TokenForm(BootstrapMixin, ModelFormBase[Token]):
             # New instance (not loaded from the DB). Set defaults
             self.fields["enabled"].initial = True
 
-    def save(self, commit=True):
+    def save(self, commit: bool = True) -> Token:
         """Save TokenForm."""
         instance = super().save(commit=False)
 
@@ -184,7 +189,9 @@ class TokenForm(BootstrapMixin, ModelFormBase[Token]):
 class WorkspaceChoiceField(ModelChoiceFieldBase[Workspace]):
     """ChoiceField for the workspaces: set the label and order by name."""
 
-    def __init__(self, user, *args, **kwargs):
+    def __init__(
+        self, user: User | AnonymousUser | None, *args: Any, **kwargs: Any
+    ) -> None:
         """Set the queryset."""
         kwargs["queryset"] = Workspace.objects.order_by("name")
 
@@ -209,23 +216,27 @@ class YamlMixin:
     yaml_fields = ["task_data", "some_other_field"]
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """For each self.yaml_fields: create the CharField."""
         super().__init__(*args, **kwargs)
 
+        assert isinstance(self, BaseForm)
+        assert hasattr(self, "yaml_fields")
         for name in self.yaml_fields:
-            self.fields[name] = CharField(widget=Textarea, required=False)
-
-            # This might need to change if it's possible to edit
-            # a form loading data from the database
-            self.fields[name].value = ""
+            self.fields[name] = CharField(
+                widget=Textarea,
+                required=False,
+                # This might need to change if it's possible to edit
+                # a form loading data from the database.
+                initial="",
+            )
 
             self.__setattr__(
                 f"clean_{name}", functools.partial(self._clean_data_yaml, name)
             )
 
-    def _clean_data_yaml(self, field_name: str) -> dict[Any, Any]:
-        """Return dictionary representing the YAML input."""
+    def _clean_data_yaml(self, field_name: str) -> Any:
+        """Return object representing the YAML input."""
         data_yaml = cast(BaseForm, self).cleaned_data[field_name]
 
         try:
@@ -241,7 +252,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
 
     yaml_fields = ["task_data"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize WorkRequestForm."""
         self.user = kwargs.pop("user")
 
@@ -257,7 +268,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         else:
             tasks = BaseTask.worker_task_names()
         self.fields["task_name"] = ChoiceField(
-            choices=lambda: [[name, name] for name in sorted(tasks)]
+            choices=lambda: [(name, name) for name in sorted(tasks)]
         )
 
     def _get_task_type(self, name: str) -> TaskTypes:
@@ -266,7 +277,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
             return TaskTypes.SERVER
         return TaskTypes.WORKER
 
-    def full_clean(self):
+    def full_clean(self) -> None:
         """Make sure task_type is filled."""
         if "task_name" in self.data:
             self.instance.task_type = self._get_task_type(
@@ -274,7 +285,7 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
             )
         super().full_clean()
 
-    def save(self, commit=True):
+    def save(self, commit: bool = True) -> WorkRequest:
         """Save the work request."""
         instance = super().save(commit=False)
         instance.created_by = self.user
@@ -314,12 +325,14 @@ class MultipleFileField(FileField):
     https://docs.djangoproject.com/en/4.2/topics/http/file-uploads/#uploading-multiple-files
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize object: use MultipleFileInput() as a widget."""
         kwargs.setdefault("widget", MultipleFileInput())
         super().__init__(*args, **kwargs, allow_empty_file=True)
 
-    def clean(self, data: list[Any] | tuple[Any, ...], initial=None):
+    def clean(
+        self, data: list[Any] | tuple[Any, ...], initial: Any = None
+    ) -> list[Any]:
         """Call super().clean() for each file."""  # noqa: D402
         single_file_clean = super().clean
         return [single_file_clean(file, initial) for file in data]
@@ -344,6 +357,7 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
         super().__init__(*args, **kwargs)
 
+        assert isinstance(self.fields["category"], ChoiceField)
         self.fields["category"].choices = [
             (artifact_category, artifact_category)
             for artifact_category in sorted(LocalArtifact.artifact_categories())
@@ -351,10 +365,12 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
         # Populated on clean(), used on save()
         self._local_files: dict[str, Path] = {}
-        self._temporary_directory = None
+        self._temporary_directory: tempfile.TemporaryDirectory[str] | None = (
+            None
+        )
 
     @transaction.atomic
-    def save(self, commit=True):
+    def save(self, commit: bool = True) -> Artifact:
         """Create the artifact."""
         instance = super().save(commit=False)
         instance.created_by = self.user
@@ -388,13 +404,14 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
 
         return instance
 
-    def clean(self):
+    def clean(self) -> dict[str, Any]:
         """
         Create a LocalArtifact model and validate it.
 
         :raise ValidationError: if the LocalArtifact model is not valid.
         """
         cleaned_data = super().clean()
+        assert cleaned_data is not None
 
         artifact_category = cleaned_data["category"]
 
@@ -433,11 +450,11 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
                 # need to add a mapping or add errors via
                 # self.add_error(None, ...) which adds the errors on the
                 # top of the form.
-                self.add_error(field_name, error["msg"])
+                self.add_error(str(field_name), error["msg"])
 
         return cleaned_data
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         """Clean up resources."""
         if self._temporary_directory is not None:  # pragma: no cover
             self._temporary_directory.cleanup()
@@ -456,7 +473,7 @@ class CollectionSearchForm(Form):
     name = CharField(required=False)
     historical = BooleanField(required=False)
 
-    def __init__(self, *args, instance: Collection, **kwargs):
+    def __init__(self, *args: Any, instance: Collection, **kwargs: Any) -> None:
         """Initialize category choices from the database."""
         super().__init__(*args, **kwargs)
         self.instance = instance
