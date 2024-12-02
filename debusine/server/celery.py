@@ -31,7 +31,9 @@ class WorkRequestNotPending(Exception):
     """We only run pending work requests."""
 
 
-@shared_task
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task  # type: ignore[misc]
 def run_server_task(work_request_id: int) -> bool:
     """Run a :class:`BaseTask` via Celery."""
     try:

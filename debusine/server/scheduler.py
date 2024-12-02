@@ -11,6 +11,7 @@
 
 import json
 import logging
+from typing import Any
 from uuid import uuid4
 
 import django.db
@@ -33,7 +34,7 @@ from debusine.tasks.models import TaskTypes
 logger = logging.getLogger(__name__)
 
 
-def _possible_to_schedule_for_worker(worker):
+def _possible_to_schedule_for_worker(worker: Worker) -> bool:
     if worker.is_busy():
         # Worker already has enough work requests assigned; no scheduling
         # needed
@@ -49,7 +50,9 @@ def _possible_to_schedule_for_worker(worker):
 
 
 @receiver(post_save, sender=Worker, dispatch_uid="ScheduleForWorker")
-def _worker_changed(sender, instance: Worker, **kwargs):  # noqa: U100
+def _worker_changed(
+    sender: type[Worker], instance: Worker, **kwargs: Any  # noqa: U100
+) -> None:
     if not getattr(settings, "DISABLE_AUTOMATIC_SCHEDULING", False):
         schedule_for_worker(instance)
 
@@ -269,8 +272,10 @@ def complete_delay_tasks() -> None:
 
 @receiver(post_save, sender=WorkRequest, dispatch_uid="ScheduleForWorkRequest")
 def _work_request_changed(
-    sender, instance: WorkRequest, **kwargs  # noqa: U100
-):
+    sender: type[WorkRequest],  # noqa: U100
+    instance: WorkRequest,
+    **kwargs: Any,
+) -> None:
     if not getattr(
         settings, "DISABLE_AUTOMATIC_SCHEDULING", False
     ) and not hasattr(instance, "_disable_signals"):
@@ -306,7 +311,9 @@ def schedule() -> list[WorkRequest]:
     return result
 
 
-@shared_task()
-def schedule_task():
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task()  # type: ignore[misc]
+def schedule_task() -> None:
     """Run the scheduler as a celery task."""
     schedule()

@@ -56,7 +56,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
         source='event_reactions_json', required=False
     )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """
         Initialize object.
 
@@ -76,7 +76,7 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             .values_list("id", flat=True)
         )
 
-    def validate(self, data):
+    def validate(self, data: Any) -> Any:
         """
         Add extra validation in the WorkRequestSerializer. Used by .is_valid().
 
@@ -88,9 +88,8 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
             wanted_fields = set(self._only_fields)
 
             if unwanted_fields := (fields_in_data - wanted_fields):
-                unwanted_fields = ', '.join(sorted(unwanted_fields))
                 raise serializers.ValidationError(
-                    f'Invalid fields: {unwanted_fields}'
+                    f"Invalid fields: {', '.join(sorted(unwanted_fields))}"
                 )
 
         return data
@@ -135,7 +134,7 @@ class WorkRequestUpdateSerializer(WorkRequestSerializer):
         model = WorkRequest
         fields = ['priority_adjustment']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Ensure that only expected fields are passed."""
         kwargs["only_fields"] = self.Meta.fields
         super().__init__(*args, **kwargs)
@@ -149,7 +148,7 @@ class WorkRequestUnblockSerializer(serializers.Serializer[Never]):
         choices=WorkRequestManualUnblockAction, required=False
     )
 
-    def validate(self, data):
+    def validate(self, data: Any) -> Any:
         """Ensure at least one of notes and action is present."""
         if not data.get("notes") and data.get("action") is None:
             raise serializers.ValidationError(
@@ -362,7 +361,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
         return files
 
-    def _download_tar_gz_url(self, obj) -> str:  # noqa: U100
+    def _download_tar_gz_url(self, obj: Artifact) -> str:  # noqa: U100
         """Based on self._base_download_url return URL to download .tar.gz."""
         return self._base_download_url + "?archive=tar.gz"
 
@@ -491,7 +490,7 @@ class WorkflowTemplateSerializer(serializers.ModelSerializer[WorkflowTemplate]):
             "priority",
         ]
 
-    def validate_task_name(self, value):
+    def validate_task_name(self, value: str) -> str:
         """
         Ensure that task_name is valid.
 

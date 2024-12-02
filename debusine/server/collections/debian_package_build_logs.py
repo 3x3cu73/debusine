@@ -201,7 +201,7 @@ class DebianPackageBuildLogsManager(CollectionManagerInterface):
 
     def do_lookup_filter(
         self,
-        key,
+        key: str,
         value: LookupSingle | LookupMultiple,
         *,
         workspace: Workspace,

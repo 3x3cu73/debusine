@@ -80,7 +80,9 @@ class ExternalDebianSuiteFileBackend(
         file_in_store = FileInStore.objects.get(
             file=db_file, store=self.db_store
         )
-        return self.archive_root_url + file_in_store.data['relative_url']
+        relative_url = file_in_store.data["relative_url"]
+        assert isinstance(relative_url, str)
+        return self.archive_root_url + relative_url
 
     def add_remote_file(
         self,

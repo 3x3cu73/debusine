@@ -14,14 +14,17 @@ import os
 import shutil
 import tarfile
 import tempfile
+from collections.abc import Iterator
 
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, File
 
 
 class TarArtifact:
     """Create a .tar.gz file."""
 
-    def __init__(self, artifact: Artifact, subdirectory: str | None = None):
+    def __init__(
+        self, artifact: Artifact, subdirectory: str | None = None
+    ) -> None:
         """Initialize member variables."""
         self._artifact = artifact
 
@@ -49,7 +52,9 @@ class TarArtifact:
         )
 
     @staticmethod
-    def _get_file_list(artifact, subdirectory):
+    def _get_file_list(
+        artifact: Artifact, subdirectory: str | None
+    ) -> dict[str, File]:
         """Return dictionary of file paths - file objects to be deleted."""
         files = {}
 
@@ -65,11 +70,11 @@ class TarArtifact:
 
         return files
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         """Self is an iterator."""
         return self
 
-    def __next__(self):
+    def __next__(self) -> bytes:
         """
         Return data or raise StopIteration if any exception happened.
 
@@ -88,7 +93,7 @@ class TarArtifact:
             shutil.rmtree(self._temp_directory)
             raise StopIteration
 
-    def next(self):
+    def next(self) -> bytes:
         """Return pending data (from the last added file) and adds a file."""
         data = self._tar_file.read(self._max_chunk_size)
 
@@ -105,9 +110,14 @@ class TarArtifact:
             with self._file_backend.get_stream(fileobj) as file:
                 tarinfo = tarfile.TarInfo(path)
                 tarinfo.size = fileobj.size
-                tarinfo.mtime = self._artifact.created_at.timestamp()
-                self._tar.addfile(tarinfo, file)
-        elif self._tar.closed:
+                mtime = self._artifact.created_at.timestamp()
+                # https://github.com/python/typeshed/pull/12521
+                tarinfo.mtime = mtime  # type: ignore[assignment]
+                # https://github.com/python/typeshed/pull/12961
+                self._tar.addfile(tarinfo, file)  # type: ignore[arg-type]
+        # TODO: TarFile.closed is undocumented.  Should we try to keep track
+        # of its state ourselves instead somehow?
+        elif getattr(self._tar, "closed", False):
             # No data read and the tar file is closed: stop iterating
             raise StopIteration
         elif len(self._files) == 0:
