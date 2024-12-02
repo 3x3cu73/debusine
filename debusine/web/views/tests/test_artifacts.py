@@ -210,13 +210,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             self.assertEqual(sidebar[5].value, "never")
 
     def assertFileList(
-        self, tree: lxml.etree._Element, artifact: Artifact
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
     ) -> None:
         """Ensure there is a file list with all files in the artifact."""
         files = artifact.fileinartifact_set.select_related("file").order_by(
             Lower("path")
         )
-        table = tree.xpath("//table[@id='file-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='file-list']")
 
         for tr, file in zip(table.tbody.tr, files):
             with self.subTest(file.path):
@@ -229,7 +229,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.assertEqual(tr.td[1].get("title"), str(file.file.size))
 
     def assertRelations(
-        self, tree: lxml.etree._Element, artifact: Artifact
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
     ) -> None:
         """Ensure that there is a relation list with all the relations."""
         relations = artifact.relations.all()
@@ -280,7 +280,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
 
     def test_get_success_html_singlefile(self) -> None:
         """View show the content of the only file in the artifact."""
@@ -290,8 +290,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertArtifactSidebarMatches(response, self.artifact)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(len(tree.xpath("//table[@id='file-list']")), 0)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 1)
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertHasElement(tree, "//div[@id='file-contents']")
 
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
@@ -299,9 +299,9 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             artifact, _ = self.create_artifact([])
         response = self._get(artifact.id)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(len(tree.xpath("//table[@id='file-list']")), 0)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
-        no_files = tree.xpath("//p[@id='no-files']")[0]
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
+        no_files = self.assertHasElement(tree, "//p[@id='no-files']")
         self.assertTextContentEqual(
             no_files, "The artifact does not have any files."
         )

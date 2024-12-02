@@ -76,12 +76,10 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
+        h1 = self.assertHasElement(tree, "//h1")
+        self.assertTextContentEqual(h1, "Welcome to debusine!")
 
-        self.assertTextContentEqual(
-            tree.xpath("//h1")[0], "Welcome to debusine!"
-        )
-
-        ul = tree.xpath("//ul[@id='navbar-right']")[0]
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
         self.assertEqual(
             ul.li.a.get("href"),
             reverse("accounts:login") + f"?next={reverse('homepage:homepage')}",
@@ -92,7 +90,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
         self.assertNotContains(response, self.create_work_request_html)
 
-        ul = tree.xpath("//ul[@id='scope-list']")[0]
+        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
         self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
         self.assertTextContentEqual(ul.li.a, "debusine")
 
@@ -108,9 +106,9 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
 
-        ul = tree.xpath("//ul[@id='navbar-right']")[0]
-        self.assertTextContentEqual(ul.li.a, username)
-        ul = tree.xpath("//ul[@id='navbar-user-actions']")[0]
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
+        self.assertTextContentEqual(ul.li.a, user.username)
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
         self.assertEqual(ul.li[-1].a.get("href"), reverse("accounts:logout"))
 
         self.assertContains(response, self.list_your_tokens_html, html=True)
@@ -139,7 +137,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
-        table = tree.xpath("//table[@id='work_request-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='work_request-list']")
         self.assertWorkRequestRow(table.tbody.tr[0], work_request2)
         self.assertWorkRequestRow(table.tbody.tr[1], work_request1)
 
@@ -174,7 +172,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
 
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
-        table = tree.xpath("//table[@id='work_request-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='work_request-list']")
         self.assertWorkRequestRow(table.tbody.tr[0], root)
         self.assertEqual(len(table.tbody.tr), 1)
 
@@ -193,10 +191,11 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             response = self.client.get(reverse("homepage:homepage"))
 
         tree = self.assertHTMLValid(response)
-        div = tree.xpath("//div[@id='user-message-container']")[0]
+        div = self.assertHasElement(tree, "//div[@id='user-message-container']")
         msgdiv = div.div.div
         self.assertEqual(msgdiv.get("class"), "toast")
         self.assertEqual(msgdiv.get("role"), "alert")
+        assert msgdiv.div[1].text is not None
         self.assertEqual(msgdiv.div[1].text.strip(), "Error message")
 
     def test_homepage_scope_list(self) -> None:
@@ -210,8 +209,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             response = self.client.get(reverse("homepage:homepage"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         tree = self.assertHTMLValid(response)
-
-        ul = tree.xpath("//ul[@id='scope-list']")[0]
+        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
         self.assertEqual(
             [self.get_node_text_normalized(li) for li in ul.li],
             ["debusine", "scope2"],
@@ -280,7 +278,7 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         self.client.force_login(self.user)
         response = self.client.get(reverse("user:token-list"))
         tree = self.assertHTMLValid(response)
-        ul = tree.xpath("//ul[@id='navbar-right']")[0]
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
         self.assertTextContentEqual(ul.li.a, "testuser")
 
         self.assertContains(

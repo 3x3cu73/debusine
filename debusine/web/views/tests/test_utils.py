@@ -79,3 +79,17 @@ class TestUtils(ViewTestMixin, TestCase):
             self.assertHTMLContentsEquivalent(
                 node, '<span>so me    na (<abbr title="Ext">E</abbr>)</span>'
             )
+
+    def test_assert_has_element(self) -> None:
+        """Test that assertHasElement works as expected."""
+        tree = lxml.objectify.fromstring("<p><b>this</b> is a <b>test</b></p>")
+
+        p = self.assertHasElement(tree, "//p")
+        self.assertTextContentEqual(p, "this is a test")
+
+        with self.assertRaisesRegex(AssertionError, "'//i' not found in tree"):
+            self.assertHasElement(tree, "//i")
+        with self.assertRaisesRegex(
+            AssertionError, "'//b' matched 2 elements instead of one"
+        ):
+            self.assertHasElement(tree, "//b")
