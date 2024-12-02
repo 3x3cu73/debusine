@@ -41,6 +41,7 @@ class TarArtifact:
         )
 
         self._tar = tarfile.open(tar_file, mode="w|gz")
+        self._tar_closed = False
 
         self._tar_file = open(tar_file, "rb")
 
@@ -115,15 +116,14 @@ class TarArtifact:
                 tarinfo.mtime = mtime  # type: ignore[assignment]
                 # https://github.com/python/typeshed/pull/12961
                 self._tar.addfile(tarinfo, file)  # type: ignore[arg-type]
-        # TODO: TarFile.closed is undocumented.  Should we try to keep track
-        # of its state ourselves instead somehow?
-        elif getattr(self._tar, "closed", False):
+        elif self._tar_closed:
             # No data read and the tar file is closed: stop iterating
             raise StopIteration
         elif len(self._files) == 0:
             # No data read: close the file. On closing the file
             # some more data might be read on the next iteration
             self._tar.close()
+            self._tar_closed = True
         else:
             raise AssertionError  # pragma: no cover
 
