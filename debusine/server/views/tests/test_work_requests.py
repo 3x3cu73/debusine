@@ -14,7 +14,7 @@ from base64 import b64encode
 from contextlib import contextmanager
 from datetime import datetime
 from datetime import timezone as tz
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -40,11 +40,12 @@ from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
-from debusine.test.django import JSONResponseProtocol, TestCase
+from debusine.test.django import (
+    JSONResponseProtocol,
+    TestCase,
+    TestResponseType,
+)
 from debusine.test.utils import date_time_to_isoformat_rest_framework
-
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class WorkRequestTestCase(TestCase):
@@ -52,7 +53,7 @@ class WorkRequestTestCase(TestCase):
 
     def check_response_for_work_request(
         self,
-        response: "_MonkeyPatchedWSGIResponse",
+        response: TestResponseType,
         work_request: WorkRequest,
         dynamic_task_data: dict[str, Any] | None = None,
     ):
@@ -100,7 +101,7 @@ class WorkRequestTestCase(TestCase):
 
     def check_response_for_work_request_list(
         self,
-        response: "_MonkeyPatchedWSGIResponse",
+        response: TestResponseType,
         work_requests: list[WorkRequest],
         start: int = 0,
         page_size: int | None = None,
@@ -242,7 +243,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
         work_request_serialized: dict[str, Any],
         token: Token | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Post work_request to the endpoint api:work-requests."""
         if token is None:
             token = self.token
@@ -805,7 +806,7 @@ class WorkRequestRetryViewTests(TestCase):
         self,
         work_request_id: int | None = None,
         token: Token | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Post work_request to the endpoint api:work-requests."""
         return self.client.post(
             reverse(
@@ -915,7 +916,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         token: Token | None = None,
         notes: str | None = None,
         action: WorkRequestManualUnblockAction | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Post work_request to the endpoint api:work-request-unblock."""
         data: dict[str, str] = {}
         if notes is not None:
@@ -1215,7 +1216,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
     def get(
         self, *, work_request_id: int | None = None, token: Token | None = None
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """
         Get the work request from api:work-request-external-debsign.
 
@@ -1244,7 +1245,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         work_request_id: int | None = None,
         token: Token | None = None,
         signed: Artifact,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """
         Post a signed artifact to api:work-request-external-debsign.
 

@@ -15,7 +15,7 @@ import datetime
 import html
 import re
 from collections.abc import Generator, Sequence
-from typing import Any, TYPE_CHECKING, cast
+from typing import Any, cast
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
@@ -32,9 +32,7 @@ from debusine.server.signon.middleware import RequestSignonProtocol
 from debusine.server.signon.providers import BoundOIDCProvider
 from debusine.server.signon.signon import Signon
 from debusine.server.signon.tests.test_signon import MockSession
-
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
+from debusine.test.django import TestResponseType
 
 
 @override_settings(
@@ -52,7 +50,7 @@ class SalsaSignonViews(TestCase):
     """Test Signon views."""
 
     def _collect_urls(
-        self, response: "_MonkeyPatchedWSGIResponse", match_re: str
+        self, response: TestResponseType, match_re: str
     ) -> list[str]:
         """Collect external URLs in the response contents."""
         urls: list[str] = []

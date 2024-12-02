@@ -15,7 +15,7 @@ import shutil
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar
 from unittest import mock
 from unittest.mock import MagicMock
 
@@ -78,11 +78,12 @@ from debusine.server.views.workers import (
     UpdateWorkerDynamicMetadataView,
 )
 from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
-from debusine.test.django import JSONResponseProtocol, TestCase
+from debusine.test.django import (
+    JSONResponseProtocol,
+    TestCase,
+    TestResponseType,
+)
 from debusine.test.utils import data_generator
-
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class RegisterViewTests(TestCase):
@@ -554,7 +555,7 @@ class ArtifactTests(TestCase):
         token_key: str,
         data: dict[str, Any],
         hostname: str | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """
         Call self.client.post() to api-artifact-create.
 
@@ -3263,9 +3264,7 @@ class WorkflowViewTests(TestCase):
         self.client = APIClient()
         self.token = self.playground.create_user_token()
 
-    def post_workflow(
-        self, data: dict[str, Any]
-    ) -> "_MonkeyPatchedWSGIResponse":
+    def post_workflow(self, data: dict[str, Any]) -> TestResponseType:
         """Post a workflow creation request to api:workflows."""
         return self.client.post(
             reverse("api:workflows"),
