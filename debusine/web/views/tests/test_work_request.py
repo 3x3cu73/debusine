@@ -195,7 +195,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.context["main_ui_shortcuts"], [])
 
-    def test_get_work_request_can_retry(self) -> None:
+    def test_get_work_request_verify_retry(self) -> None:
         """Show the retry link if a work request can be retried."""
         self.work_request.task_name = "noop"
         self.work_request.task_data = {}
@@ -215,11 +215,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request_superseded(self) -> None:
         """Check that superseding/superseded links show up."""
-        self.work_request.status = WorkRequest.Statuses.ABORTED
-        self.work_request.result = WorkRequest.Results.NONE
-        self.work_request.save()
-
-        wr_new = self.work_request.retry()
+        with context.disable_permission_checks():
+            self.work_request.status = WorkRequest.Statuses.ABORTED
+            self.work_request.result = WorkRequest.Results.NONE
+            self.work_request.save()
+            wr_new = self.work_request.retry()
 
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)

@@ -42,9 +42,12 @@ from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
+    AllowAll,
+    DenyAll,
     JSONResponseProtocol,
     TestCase,
     TestResponseType,
+    override_permission,
 )
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
@@ -862,7 +865,8 @@ class WorkRequestRetryViewTests(TestCase):
 
     def test_post_cannot_retry(self) -> None:
         """Target work request cannot be retried."""
-        self.assertFalse(self.work_request.verify_retry())
+        with override_permission(WorkRequest, "can_retry", DenyAll):
+            self.assertFalse(self.work_request.verify_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
@@ -872,6 +876,7 @@ class WorkRequestRetryViewTests(TestCase):
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_post_success(self) -> None:
         """Client POST retries the WorkRequest and the new gets created."""
         self.work_request.status = WorkRequest.Statuses.ABORTED

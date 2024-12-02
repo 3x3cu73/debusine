@@ -43,6 +43,7 @@ from debusine.db.context import context
 from debusine.db.models import CollectionItem
 from debusine.db.models.permissions import (
     PermissionUser,
+    enforce,
     permission_check,
     permission_filter,
 )
@@ -782,6 +783,8 @@ class WorkRequest(models.Model):
 
     def verify_retry(self) -> bool:
         """Check if this work request can be retried."""
+        if not self.can_retry(context.user):
+            return False
         try:
             self._verify_retry()
         except CannotRetry:
@@ -899,6 +902,7 @@ class WorkRequest(models.Model):
 
     def retry(self) -> "WorkRequest":
         """Create a WorkRequest that supersedes this one."""
+        enforce(self.can_retry)
         self._verify_retry()
 
         if self.task_type == TaskTypes.WORKFLOW:
@@ -1295,6 +1299,7 @@ class WorkRequest(models.Model):
                     self.pk,
                 )
 
+    @context.disable_permission_checks()
     def process_retry_with_delays(self, actions: list[EventReaction]) -> None:
         """Retry a work request with delays."""
         # Import here to prevent circular imports
@@ -1481,6 +1486,8 @@ class WorkRequest(models.Model):
             WorkRequestManualUnblockData,
             WorkRequestManualUnblockLog,
         )
+
+        enforce(self.can_unblock)
 
         if self.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
             raise CannotUnblock(
