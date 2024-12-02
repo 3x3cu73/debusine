@@ -124,7 +124,7 @@ if command -v ukify >/dev/null; then
 	UKIFY=ukify
 	UKIFY_VERBOSE=
 else
-	UKIFY=./mini-ukify
+	UKIFY=/usr/share/debusine-worker/mini-ukify
 	UKIFY_VERBOSE=--verbose
 fi
 
