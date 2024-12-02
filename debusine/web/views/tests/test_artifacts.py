@@ -15,7 +15,7 @@ import os.path
 import tarfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar
 
 import lxml
 import yaml
@@ -51,9 +51,6 @@ from debusine.test.django import (
 from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
 
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
-
 
 class PermissionTests(TestCase, abc.ABC):
     """Permission checks common to all other test cases."""
@@ -66,7 +63,7 @@ class PermissionTests(TestCase, abc.ABC):
     @abc.abstractmethod
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Override to perform a get request to drive permission tests."""
 
     def test_check_denied_private_workspace(self) -> None:
@@ -143,7 +140,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -162,7 +159,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     def _get(
         self,
         pk: int | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """GET request on the ArtifactDetail view."""
         if pk is None:
             pk = self.artifact.pk
@@ -178,7 +175,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         )
 
     def assertArtifactSidebarMatches(
-        self, response: "_MonkeyPatchedWSGIResponse", artifact: Artifact
+        self, response: TestResponseType, artifact: Artifact
     ) -> None:
         """Check the artifact sidebar contents."""
         sidebar = response.context["sidebar_items"]
@@ -477,7 +474,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -604,7 +601,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -740,7 +737,7 @@ class DownloadPathViewTests(PermissionTests):
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)

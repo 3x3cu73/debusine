@@ -13,7 +13,7 @@ import io
 import re
 import unittest
 from datetime import datetime
-from typing import Any, TYPE_CHECKING, TypeVar, cast
+from typing import Any, TypeVar, cast
 
 import lxml.etree
 import lxml.objectify
@@ -24,10 +24,8 @@ from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
 
 from debusine.db.models import WorkRequest
+from debusine.test.django import TestResponseType
 from debusine.web.utils import ui_prototype
-
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
 
 ViewClass = TypeVar("ViewClass", bound=View)
 
@@ -90,7 +88,7 @@ class ViewTestMixin(unittest.TestCase):
         return errors
 
     def assertHTMLValid(
-        self, response: "_MonkeyPatchedWSGIResponse"
+        self, response: TestResponseType
     ) -> lxml.objectify.ObjectifiedElement:
         """
         Parse the response contents as HTML and ensure it is valid.
