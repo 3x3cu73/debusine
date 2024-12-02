@@ -13,18 +13,18 @@ from datetime import timedelta
 from typing import ClassVar
 
 import lxml.objectify
-from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Collection, Scope, Workspace
-from debusine.test import TestHelpersMixin
+from debusine.db.playground import scenarios
+from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
+class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestCase):
     """Tests for Workspace views with no workspaces."""
 
     def test_list_no_workspaces(self) -> None:
@@ -38,8 +38,10 @@ class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertContains(response, "No workspaces.", html=True)
 
 
-class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class WorkspaceViewsTests(ViewTestMixin, TestCase):
     """Tests for Workspace views."""
+
+    scenario = scenarios.DefaultScopeUser()
 
     only_public_workspaces_message = (
         "Not authenticated. Only public workspaces are listed."
@@ -84,7 +86,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_list_authenticated_all_workspaces(self) -> None:
         """All Workspaces are listed (request without a user)."""
-        self.client.force_login(self.playground.get_default_user())
+        self.client.force_login(self.scenario.user)
 
         response = self.client.get(reverse("workspaces:list"))
         tree = self.assertHTMLValid(response)
@@ -141,6 +143,13 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
+
+    def test_detail_permissions(self) -> None:
+        """Test permissions on workspace list view."""
+        self.assertSetsCurrentWorkspace(
+            self.workspace_public,
+            self.workspace_public.get_absolute_url(),
+        )
 
     def test_detail_private(self) -> None:
         """Unauthenticated detail view cannot access private workspaces."""

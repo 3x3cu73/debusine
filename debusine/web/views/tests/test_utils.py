@@ -93,3 +93,18 @@ class TestUtils(ViewTestMixin, TestCase):
             AssertionError, "'//b' matched 2 elements instead of one"
         ):
             self.assertHasElement(tree, "//b")
+
+    def test_assert_enforces_permission_target_name(self) -> None:
+        """Test assertEnforcesPermission target_name resolution."""
+        artifact, _ = self.playground.create_artifact()
+
+        self.assertEnforcesPermission(
+            artifact.can_display,
+            artifact.get_absolute_url(),
+            "get_context_data",
+        )
+        self.assertEnforcesPermission(
+            artifact.can_display,
+            artifact.get_absolute_url(),
+            "debusine.web.views.artifacts.ArtifactDetailView.get_context_data",
+        )
