@@ -490,7 +490,7 @@ class SbuildTaskTests(
             ),
         )
 
-    def test_cmdline_starts_with_sbuild_no_clean(self) -> None:
+    def test_cmdline_starts_with_sbuild_purge_never(self) -> None:
         """Test fixed command line parameters."""
         self.configure_task()
         self.patch_executor()
@@ -498,7 +498,7 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
 
         self.assertEqual(cmdline[0], "sbuild")
-        self.assertEqual(cmdline[1], "--no-clean")
+        self.assertEqual(cmdline[1], "--purge-deps=never")
 
     def test_cmdline_contains_arch_parameter(self) -> None:
         """Ensure --arch parameter is computed from data."""
