@@ -211,14 +211,16 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         context["task_data"] = format_yaml(self.object.task_data)
         return context
 
-    def get_template_names(self):
+    def get_template_names(self) -> list[str]:
         """Return the plugin's template_name or the default one."""
         if self._current_view_is_specialized():
-            return WorkRequestPlugin.plugin_for(
+            plugin_class = WorkRequestPlugin.plugin_for(
                 self.object.task_type, self.object.task_name
-            ).template_name
+            )
+            assert plugin_class is not None
+            return [plugin_class.template_name]
 
-        return self.default_template_name
+        return [self.default_template_name]
 
 
 class WorkRequestPlugin:
@@ -230,6 +232,10 @@ class WorkRequestPlugin:
     - Must define "template_name", "task_type", and "task_name"
     - Must implement "get_context_data(work_request)"
     """
+
+    template_name: str
+    task_type: TaskTypes
+    task_name: str
 
     _work_request_plugins: dict[tuple[str, str], type["WorkRequestPlugin"]] = {}
 
