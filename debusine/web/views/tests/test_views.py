@@ -109,7 +109,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
         self.assertTextContentEqual(ul.li.a, user.username)
         ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
-        self.assertEqual(ul.li[-1].a.get("href"), reverse("accounts:logout"))
+        self.assertEqual(ul.li[-1].a.get("href"), reverse("user:logout"))
 
         self.assertContains(response, self.list_your_tokens_html, html=True)
         self.assertContains(response, self.create_work_request_html, html=True)
@@ -240,7 +240,7 @@ class LoginViewTests(TestCase):
 
 
 class LogoutViewTests(TestCase):
-    """Tests for the accounts:logout view."""
+    """Tests for the user:logout view."""
 
     def test_successful_render(self) -> None:
         """
@@ -250,7 +250,7 @@ class LogoutViewTests(TestCase):
         is implemented by Debusine, and it's rendered here to assert that
         no missing template variables and contains the expected strings.
         """
-        response = self.client.post(reverse("accounts:logout"))
+        response = self.client.post(reverse("user:logout"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 

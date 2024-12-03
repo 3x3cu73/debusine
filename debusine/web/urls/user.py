@@ -12,6 +12,7 @@
 from django.urls import path
 
 from debusine.web.views import (
+    LogoutView,
     UserTokenCreateView,
     UserTokenDeleteView,
     UserTokenListView,
@@ -40,5 +41,13 @@ urlpatterns = [
         "token/<int:pk>/delete/",
         UserTokenDeleteView.as_view(),
         name="token-delete",
+    ),
+    path(
+        "logout/",
+        LogoutView.as_view(
+            template_name="account/logged_out.html",
+            extra_context={"is_logout_view": True},
+        ),
+        name="logout",
     ),
 ]
