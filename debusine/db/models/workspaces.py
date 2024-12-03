@@ -417,7 +417,7 @@ class Workspace(models.Model):
         self,
         roles: WorkspaceRoles | Sequence[WorkspaceRoles],
         *,
-        scope_roles: ScopeRoles | Sequence[ScopeRoles],
+        scope_roles: ScopeRoles | Sequence[ScopeRoles] = (),
     ) -> bool:
         """Check if the current user has at least one of the given roles."""
         if scope_roles and self.scope.context_has_role(scope_roles):

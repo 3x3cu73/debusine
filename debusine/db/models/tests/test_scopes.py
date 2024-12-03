@@ -14,9 +14,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import Group, Scope
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 
 
@@ -30,6 +31,8 @@ class ScopeManagerTests(TestCase):
 
 class ScopeTests(TestCase):
     """Tests for the Scope class."""
+
+    scenario = scenarios.DefaultScopeUser()
 
     def test_create(self) -> None:
         """Test basic behavior."""
@@ -126,7 +129,7 @@ class ScopeTests(TestCase):
         scope = Scope.objects.create(name="Scope")
         group = self.playground.create_group_role(scope, ScopeRole.Roles.OWNER)
 
-        user = self.playground.get_default_user()
+        user = self.scenario.user
         self.assertQuerySetEqual(scope.get_roles(user), [])
 
         group.users.add(user)
@@ -142,7 +145,7 @@ class ScopeTests(TestCase):
             scope, ScopeRole.Roles.OWNER, name="Group2"
         )
 
-        user = self.playground.get_default_user()
+        user = self.scenario.user
         self.assertQuerySetEqual(scope.get_roles(user), [])
 
         group1.users.add(user)
@@ -151,11 +154,36 @@ class ScopeTests(TestCase):
         group2.users.add(user)
         self.assertEqual(list(scope.get_roles(user)), [ScopeRole.Roles.OWNER])
 
+    def test_context_has_role_no_context(self) -> None:
+        """Test context_has_role with no context set."""
+        scope = self.scenario.scope
+        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
+            scope.context_has_role(Scope.Roles.OWNER)
+        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
+            scope.context_has_role([Scope.Roles.OWNER])
+
+    def test_context_has_role(self) -> None:
+        """Test context_has_role."""
+        scope = self.scenario.scope
+
+        with context.local():
+            self.scenario.set_current()
+            self.assertFalse(scope.context_has_role(Scope.Roles.OWNER))
+            self.assertFalse(scope.context_has_role([Scope.Roles.OWNER]))
+
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, self.scenario.user
+        )
+        with context.local():
+            self.scenario.set_current()
+            self.assertTrue(scope.context_has_role(Scope.Roles.OWNER))
+            self.assertTrue(scope.context_has_role([Scope.Roles.OWNER]))
+
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
-        scope = self.playground.default_scope
+        scope = self.scenario.scope
         scope2 = Scope.objects.create(name="Scope2")
-        for user in (AnonymousUser(), self.playground.get_default_user()):
+        for user in (AnonymousUser(), self.scenario.user):
             with self.subTest(user=user):
                 self.assertTrue(scope.can_display(user))
                 self.assertTrue(scope2.can_display(user))
@@ -167,18 +195,17 @@ class ScopeTests(TestCase):
 
     def test_can_create_workspace_not_owner(self) -> None:
         """Test can_create_workspace with user not owner."""
-        scope = self.playground.default_scope
-        for user in (AnonymousUser(), self.playground.get_default_user()):
+        for user in (AnonymousUser(), self.scenario.user):
             with self.subTest(user=user):
-                self.assertFalse(scope.can_create_workspace(user))
+                self.assertFalse(self.scenario.scope.can_create_workspace(user))
                 self.assertQuerySetEqual(
                     Scope.objects.can_create_workspace(user), []
                 )
 
     def test_can_create_workspace_owner(self) -> None:
         """Test can_create_workspace with user owner of the scope."""
-        scope = self.playground.default_scope
-        user = self.playground.get_default_user()
+        scope = self.scenario.scope
+        user = self.scenario.user
         self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
         with self.assertNumQueries(1):
             self.assertTrue(scope.can_create_workspace(user))
@@ -188,11 +215,10 @@ class ScopeTests(TestCase):
 
     def test_can_create_workspace_owner_in_context(self) -> None:
         """Test can_create_workspace with current user owner of the scope."""
-        scope = self.playground.default_scope
-        user = self.playground.get_default_user()
+        scope = self.scenario.scope
+        user = self.scenario.user
         self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
-        context.set_scope(scope)
-        context.set_user(user)
+        self.scenario.set_current()
         # Testing the current user can shortcut checking the current roles
         with self.assertNumQueries(0):
             self.assertTrue(scope.can_create_workspace(user))
