@@ -43,8 +43,8 @@ Workflow ``qa``
     autopkgtest tasks
   * ``autopkgtest_backend`` (string, optional): see :ref:`task-autopkgtest`
 
-  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to True):
-    whether to include autopkgtest tasks for reverse-dependencies
+  * ``enable_reverse_dependencies_autopkgtest`` (boolean, defaults to
+    False): whether to include autopkgtest tasks for reverse-dependencies
   * ``reverse_dependencies_autopkgtest_suite`` (:ref:`lookup-single`,
     required if ``enable_reverse_dependencies_autopkgtest`` is True): the
     ``debian:suite`` collection to search for reverse-dependencies; once we
@@ -98,6 +98,7 @@ based on its own task data:
   :ref:`reverse_dependencies_autopkgtest sub-workflow
   <workflow-reverse-dependencies-autopkgtest>`, with task data:
 
+  * ``source_artifact``: ``{source_artifact}``
   * ``binary_artifacts``: the subset of the lookup in this workflow's
     ``binary_artifacts`` for each of ``all`` and the concrete architecture
     in question that exist

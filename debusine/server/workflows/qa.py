@@ -16,6 +16,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     PiupartsWorkflowData,
     QAWorkflowData,
+    ReverseDependenciesAutopkgtestWorkflowData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
@@ -66,6 +67,24 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
                 architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
+            )
+
+        if self.data.enable_reverse_dependencies_autopkgtest:
+            # Checked by
+            # QAWorkflowData.check_reverse_dependencies_autopkgtest_consistency.
+            assert self.data.reverse_dependencies_autopkgtest_suite is not None
+            self._populate_reverse_dependencies_autopkgtest(
+                source_artifact=self.data.source_artifact,
+                binary_artifacts=filtered_binary_artifacts,
+                suite_collection=(
+                    self.data.reverse_dependencies_autopkgtest_suite
+                ),
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                backend=self.data.autopkgtest_backend,
+                architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             )
 
         if self.data.enable_lintian:
@@ -98,6 +117,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         codename: str,
         backend: BackendType,
         architectures: list[str],
+        arch_all_host_architecture: str,
     ) -> None:
         """Create work request for autopkgtest workflow."""
         wr = self.work_request_ensure_child(
@@ -110,11 +130,47 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
-                arch_all_host_architecture=self.data.arch_all_host_architecture,
+                arch_all_host_architecture=arch_all_host_architecture,
             ).dict(exclude_unset=True),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",
                 step="autopkgtest",
+            ),
+        )
+        self.requires_artifact(wr, source_artifact)
+        self.requires_artifact(wr, binary_artifacts)
+
+        orchestrate_workflow(wr)
+
+    def _populate_reverse_dependencies_autopkgtest(
+        self,
+        *,
+        source_artifact: LookupSingle,
+        binary_artifacts: LookupMultiple,
+        suite_collection: LookupSingle,
+        vendor: str,
+        codename: str,
+        backend: BackendType,
+        architectures: list[str],
+        arch_all_host_architecture: str,
+    ) -> None:
+        """Create work request for reverse_dependencies_autopkgtest workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="reverse_dependencies_autopkgtest",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=ReverseDependenciesAutopkgtestWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                suite_collection=suite_collection,
+                vendor=vendor,
+                codename=codename,
+                backend=backend,
+                architectures=architectures,
+                arch_all_host_architecture=arch_all_host_architecture,
+            ).dict(exclude_unset=True),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="autopkgtests of reverse-dependencies",
+                step="reverse-dependencies-autopkgtest",
             ),
         )
         self.requires_artifact(wr, source_artifact)

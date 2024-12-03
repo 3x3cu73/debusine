@@ -90,6 +90,7 @@ class DebianPipelineWorkflow(
 
         if (
             self.data.enable_autopkgtest
+            or self.data.enable_reverse_dependencies_autopkgtest
             or self.data.enable_lintian
             or self.data.enable_piuparts
         ):
@@ -102,6 +103,12 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
+                enable_reverse_dependencies_autopkgtest=(
+                    self.data.enable_reverse_dependencies_autopkgtest
+                ),
+                reverse_dependencies_autopkgtest_suite=(
+                    self.data.reverse_dependencies_autopkgtest_suite
+                ),
                 enable_lintian=self.data.enable_lintian,
                 lintian_backend=self.data.lintian_backend,
                 lintian_fail_on_severity=self.data.lintian_fail_on_severity,
@@ -194,6 +201,8 @@ class DebianPipelineWorkflow(
         arch_all_host_architecture: str,
         enable_autopkgtest: bool,
         autopkgtest_backend: BackendType,
+        enable_reverse_dependencies_autopkgtest: bool,
+        reverse_dependencies_autopkgtest_suite: LookupSingle | None,
         enable_lintian: bool,
         lintian_backend: BackendType,
         lintian_fail_on_severity: LintianFailOnSeverity,
@@ -213,6 +222,12 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=arch_all_host_architecture,
                 enable_autopkgtest=enable_autopkgtest,
                 autopkgtest_backend=autopkgtest_backend,
+                enable_reverse_dependencies_autopkgtest=(
+                    enable_reverse_dependencies_autopkgtest
+                ),
+                reverse_dependencies_autopkgtest_suite=(
+                    reverse_dependencies_autopkgtest_suite
+                ),
                 enable_lintian=enable_lintian,
                 lintian_backend=lintian_backend,
                 lintian_fail_on_severity=lintian_fail_on_severity,
