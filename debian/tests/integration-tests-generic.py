@@ -226,7 +226,7 @@ class IntegrationGenericTests(unittest.TestCase):
         https://salsa.debian.org/freexian-team/debusine/-/issues/563
         """
         s = requests.session()
-        r = s.get(f"{Configuration.get_base_url()}/accounts/login")
+        r = s.get(f"{Configuration.get_base_url()}/-/login")
         html = lxml.html.fromstring(r.content)
         csrftoken = html.xpath(
             """//input[@name="csrfmiddlewaretoken"]/@value"""
@@ -234,16 +234,14 @@ class IntegrationGenericTests(unittest.TestCase):
         with open(os.environ["AUTOPKGTEST_TMP"] + "/test-password.txt") as f:
             password = f.read()[:-1]
         r = s.post(
-            f"{Configuration.get_base_url()}/debusine/accounts/login/",
+            f"{Configuration.get_base_url()}/-/login/",
             {
                 "username": "test-user",
                 "password": password,
                 "csrfmiddlewaretoken": csrftoken,
             },
             # Referer required in https
-            headers={
-                "Referer": f"{Configuration.get_base_url()}/accounts/login"
-            },
+            headers={"Referer": f"{Configuration.get_base_url()}/-/login"},
         )
         html = lxml.html.fromstring(r.content)
         self.assertEqual(r.status_code, 200)

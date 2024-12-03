@@ -82,7 +82,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
         self.assertEqual(
             ul.li.a.get("href"),
-            reverse("accounts:login") + f"?next={reverse('homepage:homepage')}",
+            reverse("login") + f"?next={reverse('homepage:homepage')}",
         )
 
         self.assertFalse(tree.xpath("//ul[@id='navbar-user-actions']"))
@@ -231,7 +231,7 @@ class LoginViewTests(TestCase):
         )
 
         response = self.client.post(
-            reverse("accounts:login"),
+            reverse("login"),
             data={"username": username, "password": password},
         )
 
