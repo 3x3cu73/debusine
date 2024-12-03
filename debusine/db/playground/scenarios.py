@@ -12,7 +12,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING
 
 from debusine.db.context import context
-from debusine.db.models import Scope, Token, User, Workspace
+from debusine.db.models import Group, Scope, Token, User, Workspace
 
 if TYPE_CHECKING:
     from debusine.db.playground.playground import Playground
@@ -67,6 +67,11 @@ class DefaultScopeUser(Scenario):
         """Return a user token for self.user."""
         return self.playground.create_user_token(user=self.user)
 
+    @cached_property
+    def scope_owners(self) -> Group:
+        """Return the group of scope owners."""
+        return self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
+
 
 class DefaultContext(DefaultScopeUser):
     """
@@ -86,3 +91,10 @@ class DefaultContext(DefaultScopeUser):
         """Set the current user and workspace from the scenario."""
         super().set_current()
         self.workspace.set_current()
+
+    @cached_property
+    def workspace_owners(self) -> Group:
+        """Return the group of workspace owners."""
+        return self.playground.create_group_role(
+            self.workspace, Workspace.Roles.OWNER
+        )

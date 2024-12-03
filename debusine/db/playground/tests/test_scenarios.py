@@ -10,6 +10,7 @@
 """Tests for the database playground scenarios."""
 
 from debusine.db.context import context
+from debusine.db.models import Scope, Workspace
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 
@@ -32,6 +33,17 @@ class DefaultScopeUserTest(TestCase):
         self.assertEqual(context.user, scenario.user)
         self.assertIsNone(context.workspace)
 
+    def test_scope_owners(self) -> None:
+        """Test scope_owners."""
+        scenario = scenarios.DefaultScopeUser()
+        scenario.build(self.playground)
+        group = scenario.scope_owners
+        self.assertQuerysetEqual(group.users.all(), [])
+        self.assertEqual(
+            group.scope_roles.get(resource=scenario.scope).role,
+            Scope.Roles.OWNER,
+        )
+
 
 class DefaultContextTest(TestCase):
     """Test DefaultContext scenario."""
@@ -52,3 +64,14 @@ class DefaultContextTest(TestCase):
         self.assertEqual(context.scope, scenario.scope)
         self.assertEqual(context.user, scenario.user)
         self.assertEqual(context.workspace, scenario.workspace)
+
+    def test_workspace_owners(self) -> None:
+        """Test scope_owners."""
+        scenario = scenarios.DefaultContext()
+        scenario.build(self.playground)
+        group = scenario.workspace_owners
+        self.assertQuerysetEqual(group.users.all(), [])
+        self.assertEqual(
+            group.workspace_roles.get(resource=scenario.workspace).role,
+            Workspace.Roles.OWNER,
+        )

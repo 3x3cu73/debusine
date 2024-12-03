@@ -37,6 +37,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
@@ -1296,7 +1297,7 @@ class WorkRequestRetryViewTests(TestCase):
 class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     """Tests for WorkRequestUnblockView."""
 
-    user: ClassVar[User]
+    scenario = scenarios.DefaultContext()
     workflow: ClassVar[WorkRequest]
     work_request: ClassVar[WorkRequest]
 
@@ -1304,12 +1305,11 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Initialize class data."""
         super().setUpTestData()
-        cls.user = cls.playground.get_default_user()
         template = cls.playground.create_workflow_template("test", "noop")
         cls.workflow = WorkRequest.objects.create_workflow(
             template=template,
             data={},
-            created_by=cls.user,
+            created_by=cls.scenario.user,
             status=WorkRequest.Statuses.RUNNING,
         )
         cls.work_request = WorkRequest.objects.create_synchronization_point(
@@ -1327,28 +1327,25 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
                 response = getattr(self.client, method)(
                     self.work_request.get_absolute_url_unblock()
                 )
-
-                self.assertContains(
-                    response,
-                    "You need to be authenticated to review a blocked Work "
-                    "Request",
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    html=True,
+                self.assertEqual(
+                    response.status_code, status.HTTP_403_FORBIDDEN
+                )
+                self.assertEqual(
+                    response.context["exception"],
+                    f"AnonymousUser cannot unblock {self.work_request}",
                 )
 
     def test_without_permission(self) -> None:
         """A special permission is required."""
-        self.client.force_login(self.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock()
         )
-
-        self.assertContains(
-            response,
-            "You need to be authenticated to review a blocked Work Request",
-            status_code=status.HTTP_403_FORBIDDEN,
-            html=True,
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            f"{self.scenario.user} cannot unblock {self.work_request}",
         )
 
     def test_does_not_exist(self) -> None:
@@ -1356,10 +1353,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         pk = self.work_request.pk
         url = self.work_request.get_absolute_url_unblock()
         self.work_request.delete()
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             url,
@@ -1375,10 +1370,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_form(self) -> None:
         """The view returns 400 if the form is invalid."""
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1393,10 +1386,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_invalid_action(self) -> None:
         """The view returns 400 if the action parameter is invalid."""
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1414,10 +1405,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         """The view returns 400 if the work request cannot be unblocked."""
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
         self.work_request.save()
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1434,10 +1423,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_accept(self) -> None:
         """Accept a blocked work request."""
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1451,7 +1438,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertIsNone(manual_unblock.log[0].notes)
         self.assertEqual(
@@ -1460,10 +1447,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_reject(self) -> None:
         """Reject a blocked work request."""
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1477,7 +1462,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[0].notes, "Go away")
         self.assertEqual(
@@ -1486,10 +1471,8 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
-        self.playground.add_user_permission(
-            self.user, WorkRequest, "change_workrequest"
-        )
-        self.client.force_login(self.user)
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.client.force_login(self.scenario.user)
 
         response = self.client.post(
             self.work_request.get_absolute_url_unblock(),
@@ -1503,7 +1486,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[0].notes, "Not sure")
         self.assertIsNone(manual_unblock.log[0].action)

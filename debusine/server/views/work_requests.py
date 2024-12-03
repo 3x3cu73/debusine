@@ -52,7 +52,6 @@ from debusine.server.views.base import (
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
-    IsTokenUserAuthenticatedDjangoModelPermissions,
     ListAPIViewBase,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
@@ -300,28 +299,10 @@ class WorkRequestRetryView(BaseAPIView):
         )
 
 
-class WorkRequestUnblockViewPermissions(
-    IsTokenUserAuthenticatedDjangoModelPermissions
-):
-    """Custom permissions for :py:class:`WorkRequestUnblockView`."""
-
-    perms_map = {
-        **IsTokenUserAuthenticatedDjangoModelPermissions.perms_map,
-        # By default DjangoModelPermissions assumes that POST is used to
-        # create new objects, but in this case we're using it to change an
-        # existing object.
-        "POST": ["%(app_label)s.change_%(model_name)s"],
-    }
-
-
 class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used to unblock a work request awaiting manual approval."""
 
-    # TODO: We should replace this with some finer-grained ACL once we have
-    # that sort of thing.  It would be useful to grant the ability to edit
-    # manual unblocks without being able to freely edit work requests, or
-    # the ability to edit manual unblocks only in certain contexts.
-    permission_classes = [WorkRequestUnblockViewPermissions]
+    permission_classes = [IsTokenUserAuthenticated]
     serializer_class = WorkRequestUnblockSerializer
     queryset = WorkRequest.objects.all()
     lookup_url_kwarg = "work_request_id"
@@ -336,6 +317,8 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """Edit a manual unblock."""
         work_request = self.get_object()
+        self.set_current_workspace(work_request.workspace)
+        self.enforce(work_request.can_unblock)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         notes = serializer.validated_data.get("notes")

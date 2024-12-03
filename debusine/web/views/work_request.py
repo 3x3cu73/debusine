@@ -20,7 +20,6 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.generic.base import View
 from rest_framework import status
-from rest_framework.permissions import DjangoModelPermissions
 
 from debusine.db.context import context
 from debusine.db.models import (
@@ -52,6 +51,24 @@ from debusine.web.views.base import (
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.utils import PaginationMixin, format_yaml
+
+
+class WorkRequestActionView(BaseUIView, View):
+    """Base for work request views."""
+
+    enforce_method = "can_display"
+
+    def setup(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> None:
+        """Set the current workspace."""
+        super().setup(request, *args, **kwargs)
+        try:
+            self.work_request = WorkRequest.objects.get(pk=kwargs["pk"])
+        except WorkRequest.DoesNotExist:
+            raise Http404(f"Work request {kwargs['pk']} not found")
+        self.set_current_workspace(self.work_request.workspace)
+        self.enforce(getattr(self.work_request, self.enforce_method))
 
 
 class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
@@ -461,41 +478,16 @@ class WorkRequestRetryView(ValidatePermissionsMixin, View):
         return redirect(new_work_request.get_absolute_url())
 
 
-class WorkRequestUnblockViewPermissions(DjangoModelPermissions):
-    """Custom permissions for :py:class:`WorkRequestUnblockView`."""
-
-    perms_map = {
-        **DjangoModelPermissions.perms_map,
-        # By default DjangoModelPermissions assumes that POST is used to
-        # create new objects, but in this case we're using it to change an
-        # existing object.
-        "POST": ["%(app_label)s.change_%(model_name)s"],
-    }
-
-
 class WorkRequestUnblockView(
-    ValidatePermissionsMixin, FormMixinBase[WorkRequestUnblockForm], View
+    WorkRequestActionView,
+    FormMixinBase[WorkRequestUnblockForm],
+    View,
 ):
     """Form view for reviewing a work request awaiting manual approval."""
 
-    permission_denied_message = (
-        "You need to be authenticated to review a blocked Work Request"
-    )
-    # TODO: We should replace this with some finer-grained ACL once we have
-    # that sort of thing.  It would be useful to grant the ability to edit
-    # manual unblocks without being able to freely edit work requests, or
-    # the ability to edit manual unblocks only in certain contexts.
-    permission_classes = [WorkRequestUnblockViewPermissions]
-    form_class = WorkRequestUnblockForm
-    queryset = WorkRequest.objects
+    enforce_method = "can_unblock"
 
-    @functools.cached_property
-    def work_request(self) -> WorkRequest:
-        """Return the work request for this request."""
-        try:
-            return WorkRequest.objects.get(pk=self.kwargs["pk"])
-        except WorkRequest.DoesNotExist:
-            raise Http404(f"Work request {self.kwargs['pk']} not found")
+    form_class = WorkRequestUnblockForm
 
     @catch_http_errors
     def post(
