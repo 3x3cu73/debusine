@@ -802,8 +802,8 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     def get_file(
         self,
         *,
-        artifact_id=None,
-        path_file=None,
+        artifact_id: int | None = None,
+        path_file: str | None = None,
     ) -> HttpResponseBase:
         """
         Download file specified in the parameters.
@@ -834,7 +834,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         artifact: Artifact,
         archive: str | None = None,
         subdirectory: str | None = None,
-        **get_kwargs,
+        **get_kwargs: Any,
     ) -> TestResponseType:
         """Request to download an artifact_id."""
         reverse_kwargs: dict[str, Any] = {
@@ -855,7 +855,9 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             headers={"token": self.token.key},
         )
 
-    def assertFileResponse(self, response, status_code) -> None:
+    def assertFileResponse(
+        self, response: HttpResponseBase, status_code: int
+    ) -> None:
         """Assert that response has the expected headers and content."""
         self.assertEqual(response.status_code, status_code)
         headers = response.headers
@@ -876,14 +878,16 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             headers["Content-Disposition"], f'attachment; filename="{filename}"'
         )
 
+        assert hasattr(response, "streaming_content")
         self.assertEqual(
             b"".join(response.streaming_content), response_contents
         )
 
-    def assertResponseDownloadsTree(self, response) -> None:
+    def assertResponseDownloadsTree(self, response: HttpResponseBase) -> None:
         """Ensure response is a tar download of the self.tree artifact."""
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        assert hasattr(response, "streaming_content")
         response_content = io.BytesIO(b"".join(response.streaming_content))
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")

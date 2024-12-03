@@ -64,7 +64,7 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
     def get_artifact(self) -> Artifact:
         """Return the current artifact."""
 
-    def setup(self, request, *args, **kwargs) -> None:
+    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
         """Set the current artifact."""
         super().setup(request, *args, **kwargs)
         self.artifact = self.get_artifact()
@@ -393,7 +393,7 @@ class CreateArtifactView(
     template_name = "web/artifact-create.html"
     form_class = ArtifactForm
 
-    def setup(self, request, *args, **kwargs) -> None:
+    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
         """Check can_create_artifacts permission."""
         super().setup(request, *args, **kwargs)
         if not context.require_workspace().can_create_artifacts(request.user):
@@ -408,8 +408,9 @@ class CreateArtifactView(
         kwargs["workspace"] = context.require_workspace()
         return kwargs
 
-    def get_success_url(self):
+    def get_success_url(self) -> str:
         """Redirect to the view to see the created artifact."""
+        assert self.object is not None
         return self.object.get_absolute_url()
 
     def form_valid(self, form: ArtifactForm) -> HttpResponse:

@@ -131,6 +131,7 @@ class ViewTestMixin(BaseDjangoTestCase):
             self.fail(f"{xpath!r} not found in tree")
         if len(el) > 1:
             self.fail(f"{xpath!r} matched {len(el)} elements instead of one")
+        assert isinstance(el[0], lxml.objectify.ObjectifiedElement)
         return el[0]
 
     @staticmethod
@@ -213,7 +214,7 @@ class ViewTestMixin(BaseDjangoTestCase):
         table = tree.xpath("//table[@id='workspace-list-table']")
         if not table:
             self.fail("page has no workspace list table")
-        return table[0].tbody.tr
+        return list(table[0].tbody.tr)
 
     @ui_prototype
     def collection_list_table_rows(
@@ -223,14 +224,14 @@ class ViewTestMixin(BaseDjangoTestCase):
         table = tree.xpath("//table[@id='collection-list-table']")
         if not table:
             self.fail("page has no collection list table")
-        return table[0].tbody.tr
+        return list(table[0].tbody.tr)
 
     def assertSetsCurrentWorkspace(
         self,
         workspace: Workspace,
         url: str,
         method: str = "get",
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """
         Check that the view sets the current workspace correctly.
@@ -272,7 +273,7 @@ class ViewTestMixin(BaseDjangoTestCase):
         url: str,
         target_name: str,
         method: str = "get",
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         """
         Check that the view enforces the given permission.

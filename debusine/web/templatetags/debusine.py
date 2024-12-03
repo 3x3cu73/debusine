@@ -16,8 +16,10 @@ from typing import Any
 from django import template
 from django.conf import settings
 from django.db.models import Model
-from django.template import Context, Node, TemplateSyntaxError
+from django.template import Context, Node, NodeList, TemplateSyntaxError
+from django.template.base import FilterExpression, Parser, Token
 from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
 import debusine.web.views.utils
 from debusine.db.context import context
@@ -36,11 +38,15 @@ def ui_shortcuts(obj: Model) -> list[UIShortcut]:
     stored = getattr(obj, "_ui_shortcuts", None)
     if stored is None:
         return []
+    # Always set by debusine.web.views.base_rightbar.RightbarUIView, which
+    # has a type annotation ensuring that this is always a list of
+    # UIShortcut instances.
+    assert isinstance(stored, list)
     return stored
 
 
 @register.simple_tag(takes_context=True)
-def widget(context, widget: Widget) -> str:
+def widget(context: Context, widget: Widget) -> str:
     """Render a UI widget."""
     try:
         return widget.render(context)
@@ -62,12 +68,12 @@ def widget(context, widget: Widget) -> str:
 class WithScopeNode(Node):
     """Template node implementing the {% withscope %} tag."""
 
-    def __init__(self, value, nodelist):
+    def __init__(self, value: FilterExpression, nodelist: NodeList) -> None:
         """Store node arguments."""
         self.value = value
         self.nodelist = nodelist
 
-    def render(self, context: Context) -> str:
+    def render(self, context: Context) -> SafeString:
         """Render the template node."""
         from debusine.db.context import context as appcontext
         from debusine.db.models import Scope
@@ -95,7 +101,7 @@ class WithScopeNode(Node):
 
 
 @register.tag
-def withscope(parser, token) -> WithScopeNode:
+def withscope(parser: Parser, token: Token) -> WithScopeNode:
     """Parser for the {% withscope %} tag."""
     bits = token.split_contents()
     if len(bits) == 2:
@@ -113,7 +119,9 @@ def withscope(parser, token) -> WithScopeNode:
 def has_perm(resource: Model, name: str) -> bool:
     """Check a permission predicate."""
     predicate = getattr(resource, name)
-    return predicate(context.user)
+    result = predicate(context.user)
+    assert isinstance(result, bool)
+    return result
 
 
 @register.filter

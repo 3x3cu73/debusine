@@ -11,6 +11,7 @@
 
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
@@ -49,7 +50,9 @@ def catch_http_errors(
     # to be shown to the user
 
     @wraps(view_func)
-    def wrapped(request: HttpRequest, *args, **kwargs) -> HttpResponseBase:
+    def wrapped(
+        request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
         try:
             return view_func(request, *args, **kwargs)
         except HttpError as e:

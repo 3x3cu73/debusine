@@ -119,7 +119,11 @@ class LinenoHtmlFormatter(HtmlFormatter[Any]):
         self, *args: Any, **kwargs: Any
     ) -> Generator[tuple[int, str], None, None]:
         """Count rendered lines."""
-        for val in super().wrap(*args, **kwargs):
+        # mypy complains that pygments.formatters.HtmlFormatter.wrap is
+        # untyped, which is true, but we can't fix that here.
+        for val in super().wrap(
+            *args, **kwargs
+        ):  # type: ignore[no-untyped-call]
             self.line_count += val[0]
             yield val
 
@@ -254,11 +258,7 @@ class FileDownloadMixin(View):
         workspace = file_in_artifact.artifact.workspace
         file_backend = workspace.default_file_store.get_backend_object()
 
-        # Ignore func-returns-value for now: LocalFileBackend.get_url always
-        # returns None, but the backend might be something else in future.
-        url = file_backend.get_url(
-            file_in_artifact.file
-        )  # type: ignore[func-returns-value]
+        url = file_backend.get_url(file_in_artifact.file)
         if url is not None:
             # The client can download the file from the backend
             # TODO: this does not allow to set content-disposition, that is, to

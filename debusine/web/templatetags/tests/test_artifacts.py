@@ -12,9 +12,11 @@
 from unittest import TestCase
 
 from debusine.db.models import Artifact
-from debusine.web.templatetags.artifacts import (
+from debusine.db.models.artifacts import (
     ARTIFACT_CATEGORY_ICON_NAMES,
     ARTIFACT_CATEGORY_SHORT_NAMES,
+)
+from debusine.web.templatetags.artifacts import (
     artifact_category_label,
     artifact_icon_name,
 )

@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 from typing import ClassVar
 
+from django.http import HttpResponseBase
 from django.template.loader import get_template
 from django.test import TestCase
 
@@ -508,7 +509,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def assert_contains_artifact_information(
         self,
-        response,
+        response: HttpResponseBase,
         description: str,
         artifact_lookup: LookupSingle,
         artifact_id: int,
@@ -531,7 +532,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
     def assert_contains_artifacts_information(
         self,
-        response,
+        response: HttpResponseBase,
         description: str,
         artifact_lookup: LookupMultiple,
         artifact_ids: list[int],

@@ -9,10 +9,13 @@
 
 """debusine workspace views."""
 
-from django.db.models import Count
+from typing import Any
+
+from django.db.models import Count, QuerySet
 
 from debusine.db.context import context
 from debusine.db.models import Collection, WorkflowTemplate, Workspace
+from debusine.db.models.workspaces import WorkspaceQuerySet
 from debusine.web.views.base import (
     BaseUIView,
     DetailViewBase,
@@ -29,11 +32,11 @@ class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
     context_object_name = "workspace_list"
     ordering = "name"
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Workspace]:
         """All workspaces for authenticated users or only public ones."""
-        return (
-            super().get_queryset().in_current_scope().can_display(context.user)
-        )
+        queryset = super().get_queryset()
+        assert isinstance(queryset, WorkspaceQuerySet)
+        return queryset.in_current_scope().can_display(context.user)
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
@@ -43,7 +46,9 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     template_name = "web/workspace-detail.html"
     context_object_name = "workspace"
 
-    def get_object(self, queryset=None) -> Workspace:  # noqa: U100
+    def get_object(
+        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+    ) -> Workspace:
         """Return the workspace object to show."""
         # Enforced by WorkspaceView.setup()
         assert context.workspace is not None
@@ -53,7 +58,7 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         """Return the page title."""
         return f"Workspace {self.object.name}"
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
         ctx = super().get_context_data(*args, **kwargs)
 

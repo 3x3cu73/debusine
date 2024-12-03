@@ -9,6 +9,8 @@
 
 """Views related to workers."""
 
+from typing import Any
+
 from debusine.db.models import Worker
 from debusine.tasks.models import WorkerType
 from debusine.web.views.base import ListViewBase
@@ -24,7 +26,7 @@ class WorkersListView(PaginationMixin, ListViewBase[Worker]):
     ordering = "name"
     paginate_by = 50
 
-    def get_ordering(self):
+    def get_ordering(self) -> str:
         """Return field used for sorting."""
         order = self.request.GET.get("order")
         if order in (
@@ -41,7 +43,7 @@ class WorkersListView(PaginationMixin, ListViewBase[Worker]):
 
         return "name"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
         context = super().get_context_data(**kwargs)
 

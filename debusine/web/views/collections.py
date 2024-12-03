@@ -12,7 +12,7 @@
 from functools import cached_property
 from typing import Any
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, QuerySet
 from django.http import Http404
 
 from debusine.db.context import context
@@ -38,7 +38,7 @@ class CollectionListView(WorkspaceView, ListViewBase[Collection]):
     context_object_name = "collection_list"
     ordering = ["category", "name"]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
         return queryset.filter(workspace=context.workspace).exclude(
@@ -55,7 +55,7 @@ class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
     context_object_name = "collection_list"
     ordering = ["name"]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
         return (
@@ -64,7 +64,7 @@ class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
             .filter(category=self.kwargs["ccat"])
         )
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with category."""
         context = super().get_context_data(**kwargs)
         context["category"] = self.kwargs["ccat"]
@@ -75,8 +75,8 @@ class CollectionViewMixin(WorkspaceView, RightbarUIView):
     """Common functions for collection-specific views."""
 
     @cached_property
-    def collection(self):
-        """Workspace for this request."""
+    def collection(self) -> Collection:
+        """Collection for this request."""
         try:
             return Collection.objects.get(
                 workspace=context.workspace,
@@ -97,7 +97,7 @@ class CollectionViewMixin(WorkspaceView, RightbarUIView):
         items.append(sidebar.create_workspace(context.workspace))
         return items
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with collection."""
         context = super().get_context_data(**kwargs)
         context["collection"] = self.collection
@@ -111,12 +111,14 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
     template_name = "web/collection-detail.html"
     context_object_name = "collection"
 
-    def get_object(self, queryset=None) -> Collection:  # noqa: U100
+    def get_object(
+        self, queryset: QuerySet[Collection] | None = None  # noqa: U100
+    ) -> Collection:
         """Return the collection object to show."""
         return self.collection
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
@@ -164,7 +166,7 @@ class CollectionSearchView(
     form_class = CollectionSearchForm
 
     @ui_prototype
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[CollectionItem]:
         """All items belonging to the current collection."""
         queryset = (
             super().get_queryset().filter(parent_collection=self.collection)
@@ -198,7 +200,7 @@ class CollectionSearchView(
         return kwargs
 
     @ui_prototype
-    def get_ordering(self):
+    def get_ordering(self) -> str:
         """Return field used for sorting."""
         order = self.request.GET.get("order")
         if order in ("name", "category", "created_at"):
@@ -209,7 +211,7 @@ class CollectionSearchView(
         return "category"
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         context["collection"] = self.collection
@@ -259,7 +261,9 @@ class CollectionItemDetailView(
         items.append(sidebar.create_created_at(self.object.created_at))
         return items
 
-    def get_object(self, queryset=None) -> CollectionItem:
+    def get_object(
+        self, queryset: QuerySet[CollectionItem] | None = None
+    ) -> CollectionItem:
         """Return the collection object to show."""
         if queryset is None:
             queryset = self.get_queryset()  # pragma: no cover
@@ -275,7 +279,7 @@ class CollectionItemDetailView(
             )
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
