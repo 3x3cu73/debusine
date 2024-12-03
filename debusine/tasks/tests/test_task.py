@@ -1789,6 +1789,11 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
         """Create the shared attributes."""
         self.task = TestBaseTaskWithExecutor({})
 
+    def tearDown(self) -> None:
+        """Delete directory to avoid ResourceWarning."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
+
     def patch_executor(
         self, backend: BackendType, image_category: ExecutorImageCategory
     ) -> MagicMock:
