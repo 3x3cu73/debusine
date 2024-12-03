@@ -58,15 +58,13 @@ class WorkRequestActionView(BaseUIView, View):
 
     enforce_method = "can_display"
 
-    def setup(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
-    ) -> None:
+    def init_view(self) -> None:
         """Set the current workspace."""
-        super().setup(request, *args, **kwargs)
+        super().init_view()
         try:
-            self.work_request = WorkRequest.objects.get(pk=kwargs["pk"])
+            self.work_request = WorkRequest.objects.get(pk=self.kwargs["pk"])
         except WorkRequest.DoesNotExist:
-            raise Http404(f"Work request {kwargs['pk']} not found")
+            raise Http404(f"Work request {self.kwargs['pk']} not found")
         self.set_current_workspace(self.work_request.workspace)
         self.enforce(getattr(self.work_request, self.enforce_method))
 
@@ -286,10 +284,10 @@ class WorkRequestListView(
     context_object_name = "work_request_list"
     paginate_by = 50
 
-    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
+    def init_view(self) -> None:
         """Set workspace if given."""
-        super().setup(request, *args, **kwargs)
-        if workspace_name := request.GET.get("workspace"):
+        super().init_view()
+        if workspace_name := self.request.GET.get("workspace"):
             self.set_current_workspace(workspace_name)
 
     @staticmethod

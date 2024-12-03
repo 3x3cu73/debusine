@@ -50,7 +50,7 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
     ) -> Workspace:
         """Return the workspace object to show."""
-        # Enforced by WorkspaceView.setup()
+        # Enforced by WorkspaceView.init()
         assert context.workspace is not None
         return context.workspace
 

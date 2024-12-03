@@ -16,6 +16,7 @@ from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest
+from django.http.response import HttpResponseBase
 from django.template.context import Context
 from django.views.generic import (
     CreateView,
@@ -83,11 +84,41 @@ class Widget(abc.ABC):
         """Render the element."""
 
 
-class BaseUIView(ContextMixin):
+class BaseUIView(ContextMixin, View):
     """Base class for Debusine web views."""
 
     base_template = "web/_base.html"
     title = ""
+
+    # If a member is defined for these methods
+    http_init_view_method_names = [
+        "get",
+        "post",
+        "put",
+        "patch",
+        "delete",
+        "head",
+    ]
+
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Call self.init_view when appropriate."""
+        assert request.method is not None
+        if (
+            method := request.method.lower()
+        ) in self.http_init_view_method_names:
+            if hasattr(self, method):
+                self.init_view()
+        return super().dispatch(request, *args, **kwargs)
+
+    def init_view(self) -> None:
+        """
+        Initialize the view.
+
+        Call this method to lookup common objects, or perform permission
+        checks.
+        """
 
     def get_title(self) -> str:
         """Get the title for the page."""
@@ -159,7 +190,7 @@ class BaseUIView(ContextMixin):
 class WorkspaceView(BaseUIView, View):
     """Common structure for views under the /<workspace>/ URL namespace."""
 
-    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
+    def init_view(self) -> None:
         """Set the current workspace."""
-        super().setup(request, *args, **kwargs)
+        super().init_view()
         self.set_current_workspace(self.kwargs["wname"])

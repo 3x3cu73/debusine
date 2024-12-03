@@ -64,9 +64,9 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
     def get_artifact(self) -> Artifact:
         """Return the current artifact."""
 
-    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
+    def init_view(self) -> None:
         """Set the current artifact."""
-        super().setup(request, *args, **kwargs)
+        super().init_view()
         self.artifact = self.get_artifact()
         self.enforce(self.artifact.can_display)
 
@@ -393,10 +393,10 @@ class CreateArtifactView(
     template_name = "web/artifact-create.html"
     form_class = ArtifactForm
 
-    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
+    def init_view(self) -> None:
         """Check can_create_artifacts permission."""
-        super().setup(request, *args, **kwargs)
-        if not context.require_workspace().can_create_artifacts(request.user):
+        super().init_view()
+        if not context.require_workspace().can_create_artifacts(context.user):
             raise PermissionDenied(
                 f"User cannot create artifacts on {context.workspace}"
             )
