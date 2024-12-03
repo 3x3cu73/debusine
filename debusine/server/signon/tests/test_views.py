@@ -128,7 +128,7 @@ class SalsaSignonViews(TestCase):
         identity = self._make_identity(user=user)
 
         # Simulate a session with a logged in user
-        url = reverse("accounts:logout")
+        url = reverse("user:logout")
         request = self._make_request(url)
         assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)
@@ -150,7 +150,7 @@ class SalsaSignonViews(TestCase):
         identity = self._make_identity(user=user)
 
         # Simulate a session with a logged in user
-        url = reverse("accounts:logout")
+        url = reverse("user:logout")
         request = self._make_request(url)
         assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)

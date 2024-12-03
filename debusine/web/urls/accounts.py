@@ -14,19 +14,10 @@ from debusine.server.signon.views import (
     BindIdentityView,
     OIDCAuthenticationCallbackView,
 )
-from debusine.web.views import LogoutView
 
 app_name = "accounts"
 
 urlpatterns = [
-    path(
-        "logout/",
-        LogoutView.as_view(
-            template_name="account/logged_out.html",
-            extra_context={"is_logout_view": True},
-        ),
-        name="logout",
-    ),
     path(
         "accounts/oidc_callback/<name>/",
         OIDCAuthenticationCallbackView.as_view(),
