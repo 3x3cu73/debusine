@@ -13,7 +13,7 @@ import logging
 
 from django.db.models import QuerySet
 from django.http import Http404
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.parsers import JSONParser
@@ -32,6 +32,7 @@ from debusine.server.serializers import (
     WorkflowTemplateSerializer,
 )
 from debusine.server.views.base import (
+    BaseAPIView,
     CreateAPIViewBase,
     DebusineAPIException,
     DestroyAPIViewBase,
@@ -49,6 +50,7 @@ class WorkflowTemplateView(
     RetrieveAPIViewBase[WorkflowTemplate],
     UpdateAPIViewBase[WorkflowTemplate],
     DestroyAPIViewBase[WorkflowTemplate],
+    BaseAPIView,
 ):
     """Return, create and delete workflow templates."""
 
@@ -112,7 +114,7 @@ class WorkflowTemplateView(
         super().perform_update(serializer)
 
 
-class WorkflowView(views.APIView):
+class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
     permission_classes = [IsTokenUserAuthenticated]

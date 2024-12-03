@@ -11,7 +11,7 @@
 
 import logging
 
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -22,6 +22,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
 )
 from debusine.server.views.base import (
+    BaseAPIView,
     DebusineAPIException,
     IsWorkerAuthenticated,
 )
@@ -29,7 +30,7 @@ from debusine.server.views.base import (
 logger = logging.getLogger(__name__)
 
 
-class RegisterView(views.APIView):
+class RegisterView(BaseAPIView):
     """View used by workers to register to debusine."""
 
     def post(self, request: Request) -> Response:
@@ -56,7 +57,7 @@ class RegisterView(views.APIView):
         return Response(status=status.HTTP_201_CREATED)
 
 
-class GetNextWorkRequestView(views.APIView):
+class GetNextWorkRequestView(BaseAPIView):
     """View used by workers to request a task."""
 
     permission_classes = [IsWorkerAuthenticated]
@@ -84,7 +85,7 @@ class GetNextWorkRequestView(views.APIView):
         return Response(content, status=status_code)
 
 
-class UpdateWorkRequestAsCompletedView(views.APIView):
+class UpdateWorkRequestAsCompletedView(BaseAPIView):
     """View used by the workers to mark a task as completed."""
 
     permission_classes = [IsWorkerAuthenticated]
@@ -127,7 +128,7 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
         return Response(content, status=status_code)
 
 
-class UpdateWorkerDynamicMetadataView(views.APIView):
+class UpdateWorkerDynamicMetadataView(BaseAPIView):
     """View used by the workers to post dynamic metadata."""
 
     permission_classes = [IsWorkerAuthenticated]

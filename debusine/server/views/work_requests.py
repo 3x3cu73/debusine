@@ -46,6 +46,7 @@ from debusine.server.serializers import (
 )
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
+    BaseAPIView,
     DebusineAPIException,
     GenericAPIViewBase,
     IsGet,
@@ -69,7 +70,7 @@ class WorkRequestPagination(CursorPagination):
 
 
 class WorkRequestView(
-    ListAPIViewBase[WorkRequest], UpdateAPIViewBase[WorkRequest]
+    ListAPIViewBase[WorkRequest], UpdateAPIViewBase[WorkRequest], BaseAPIView
 ):
     """View used by the debusine client to get information of a WorkRequest."""
 
@@ -267,7 +268,7 @@ class WorkRequestView(
         return super().patch(request, *args, **kwargs)
 
 
-class WorkRequestRetryView(APIView):
+class WorkRequestRetryView(BaseAPIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [IsTokenUserAuthenticated]
@@ -313,7 +314,7 @@ class WorkRequestUnblockViewPermissions(
     }
 
 
-class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest]):
+class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used to unblock a work request awaiting manual approval."""
 
     # TODO: We should replace this with some finer-grained ACL once we have
@@ -376,7 +377,9 @@ class IsWorkRequestCreator(BasePermission):
         return True
 
 
-class WorkRequestExternalDebsignView(RetrieveAPIViewBase[WorkRequest]):
+class WorkRequestExternalDebsignView(
+    RetrieveAPIViewBase[WorkRequest], BaseAPIView
+):
     """View used to handle `ExternalDebsign` wait tasks."""
 
     permission_classes = [

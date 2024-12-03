@@ -11,7 +11,7 @@
 
 import logging
 
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,6 +24,7 @@ from debusine.server.serializers import (
     LookupSingleSerializer,
 )
 from debusine.server.views.base import (
+    BaseAPIView,
     DebusineAPIException,
     IsWorkerAuthenticated,
 )
@@ -32,7 +33,7 @@ from debusine.tasks.models import LookupMultiple
 logger = logging.getLogger(__name__)
 
 
-class LookupSingleView(views.APIView):
+class LookupSingleView(BaseAPIView):
     """View used to look up a single collection item."""
 
     permission_classes = [IsWorkerAuthenticated]
@@ -87,7 +88,7 @@ class LookupSingleView(views.APIView):
         )
 
 
-class LookupMultipleView(views.APIView):
+class LookupMultipleView(BaseAPIView):
     """View used to look up multiple collection items."""
 
     permission_classes = [IsWorkerAuthenticated]

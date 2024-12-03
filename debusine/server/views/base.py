@@ -329,7 +329,7 @@ class BaseAPIView(APIView):
             self._raise_workspace_not_found(workspace)
 
 
-class Whoami(APIView):
+class Whoami(BaseAPIView):
     """Simple view that returns the authentication status."""
 
     def get(self, request: Request) -> Response:
