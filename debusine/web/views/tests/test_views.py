@@ -34,7 +34,7 @@ from debusine.db.models import (
 from debusine.db.playground import scenarios
 from debusine.test.django import ListFilter, TestCase, override_permission
 from debusine.web.templatetags import debusine as template_debusine
-from debusine.web.views import UserTokenDeleteView
+from debusine.web.views import HomepageView, UserTokenDeleteView
 from debusine.web.views.base import Widget
 from debusine.web.views.tests.utils import (
     ViewTestMixin,
@@ -179,7 +179,9 @@ class HomepageViewTests(ViewTestMixin, TestCase):
     def test_messages(self) -> None:
         """Messages from django.contrib.messages are displayed."""
 
-        def mocked_get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        def mocked_get_context_data(
+            self: HomepageView, **kwargs: Any
+        ) -> dict[str, Any]:
             messages.error(self.request, "Error message")
             return {}
 
@@ -639,7 +641,7 @@ class WidgetTests(TestCase):
                 return "RENDERED"
 
         self.assertEqual(
-            template_debusine.widget(None, _TestWidget()), "RENDERED"
+            template_debusine.widget(Context(), _TestWidget()), "RENDERED"
         )
 
     def test_render_error(self) -> None:
@@ -652,14 +654,14 @@ class WidgetTests(TestCase):
         with override_settings(DEBUG=False):
             with self.assertLogs("debusine.web") as log:
                 self.assertRegex(
-                    template_debusine.widget(None, _TestWidget()),
+                    template_debusine.widget(Context(), _TestWidget()),
                     "<span class='[^']+'>.+UTC: .+failed to render</span>$",
                 )
             self.assertIn("failed to render", log.output[0].split("\n")[0])
 
         with override_settings(DEBUG=True):
             with self.assertRaises(RuntimeError) as e:
-                template_debusine.widget(None, _TestWidget())
+                template_debusine.widget(Context(), _TestWidget())
             self.assertEqual(str(e.exception), "ERROR")
 
 

@@ -9,7 +9,7 @@
 
 """Unit tests for Autopkgtest work request plugin."""
 
-
+from django.http import HttpResponseBase
 from django.template.loader import get_template
 from django.test import TestCase
 
@@ -506,7 +506,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
 
     def assert_contains_artifact_information(
         self,
-        response,
+        response: HttpResponseBase,
         description: str,
         artifact_lookup: LookupSingle,
         artifact_id: int,
@@ -529,7 +529,7 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
 
     def assert_contains_artifacts_information(
         self,
-        response,
+        response: HttpResponseBase,
         description: str,
         artifact_lookup: LookupMultiple,
         artifact_ids: list[int],

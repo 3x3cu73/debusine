@@ -211,14 +211,16 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
         context["task_data"] = format_yaml(self.object.task_data)
         return context
 
-    def get_template_names(self):
+    def get_template_names(self) -> list[str]:
         """Return the plugin's template_name or the default one."""
         if self._current_view_is_specialized():
-            return WorkRequestPlugin.plugin_for(
+            plugin_class = WorkRequestPlugin.plugin_for(
                 self.object.task_type, self.object.task_name
-            ).template_name
+            )
+            assert plugin_class is not None
+            return [plugin_class.template_name]
 
-        return self.default_template_name
+        return [self.default_template_name]
 
 
 class WorkRequestPlugin:
@@ -231,9 +233,13 @@ class WorkRequestPlugin:
     - Must implement "get_context_data(work_request)"
     """
 
+    template_name: str
+    task_type: TaskTypes
+    task_name: str
+
     _work_request_plugins: dict[tuple[str, str], type["WorkRequestPlugin"]] = {}
 
-    def __init_subclass__(cls, **kwargs):  # noqa: U100
+    def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: U100
         """Register the plugin."""
         cls._work_request_plugins[(cls.task_type, cls.task_name)] = cls
 
@@ -263,7 +269,7 @@ class WorkRequestListView(
     context_object_name = "work_request_list"
     paginate_by = 50
 
-    def setup(self, request, *args, **kwargs) -> None:
+    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
         """Set workspace if given."""
         super().setup(request, *args, **kwargs)
         if workspace_name := request.GET.get("workspace"):
@@ -311,7 +317,7 @@ class WorkRequestListView(
 
         return queryset
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[WorkRequest]:
         """Filter work requests displayed by the workspace GET parameter."""
         queryset = super().get_queryset().exclude(task_type=TaskTypes.INTERNAL)
 
@@ -336,7 +342,9 @@ class WorkRequestListView(
             "blocked": WorkRequest.Statuses.BLOCKED,
         }
 
-        status_value = status_mapping.get(status_param)
+        status_value = (
+            None if status_param is None else status_mapping.get(status_param)
+        )
 
         if status_param is not None and status_value is None:
             messages.warning(
@@ -363,7 +371,7 @@ class WorkRequestListView(
 
         return queryset
 
-    def get_ordering(self):
+    def get_ordering(self) -> str:
         """Return field used for sorting."""
         order = self.request.GET.get("order")
         if order in ("id", "created_at", "task_name", "status", "result"):
@@ -374,7 +382,7 @@ class WorkRequestListView(
 
         return "-created_at"
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add context to the default ListView data."""
         context = super().get_context_data(**kwargs)
 
@@ -404,11 +412,12 @@ class WorkRequestCreateView(
         kwargs["user"] = self.request.user
         return kwargs
 
-    def get_success_url(self):
+    def get_success_url(self) -> str:
         """Redirect to work_requests:detail for the created WorkRequest."""
+        assert self.object is not None
         return self.object.get_absolute_url()
 
-    def form_valid(self, form):
+    def form_valid(self, form: WorkRequestForm) -> HttpResponse:
         """Validate the work request."""
         self.object = form.save(commit=False)
 
@@ -440,7 +449,7 @@ class WorkRequestRetryView(ValidatePermissionsMixin, View):
             raise Http404(f"Work request {self.kwargs['pk']} not found")
 
     def post(
-        self, request: HttpRequest, *args, **kwargs  # noqa: U100
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
     ) -> HttpResponse:
         """Handle POST requests."""
         try:
@@ -490,7 +499,7 @@ class WorkRequestUnblockView(
 
     @catch_http_errors
     def post(
-        self, request: HttpRequest, *args, **kwargs  # noqa: U100
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
     ) -> HttpResponse:
         """Handle POST requests."""
         form = self.get_form()

@@ -9,6 +9,8 @@
 
 """Base for views using the rightbar UI layout."""
 
+from typing import Any
+
 from django.db.models import Model
 
 from debusine.web.views.base import BaseUIView
@@ -43,7 +45,7 @@ class RightbarUIView(BaseUIView):
         """Return a list of sidebar items."""
         return []
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add UI elements to the template context."""
         context = super().get_context_data(**kwargs)
         context["main_ui_shortcuts"] = self.get_main_ui_shortcuts()

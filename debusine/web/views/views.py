@@ -12,12 +12,14 @@
 from typing import Any
 
 from django.contrib.auth import views as auth_views
+from django.db.models import QuerySet
+from django.http import HttpResponse
 from django.template.response import TemplateResponse
 from django.urls import reverse_lazy
 from django.views.generic import TemplateView
 
 from debusine.db.context import context
-from debusine.db.models import Scope, Token, WorkRequest
+from debusine.db.models import Scope, Token, User, WorkRequest
 from debusine.server.signon.views import SignonLogoutMixin
 from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.tasks.models import TaskTypes
@@ -66,7 +68,7 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
     permission_denied_message = "You need to be authenticated to list tokens"
     permission_classes = [IsUserAuthenticated]
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         context["scopes"] = Scope.objects.can_display(
@@ -74,7 +76,7 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
         ).order_by("name")
         return context
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Token]:
         """All tokens for the authenticated user."""
         return Token.objects.filter(user=self.request.user).order_by(
             'created_at'
@@ -98,14 +100,16 @@ class UserTokenCreateView(
         kwargs["user"] = self.request.user
         return kwargs
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Extend the default context: add action."""
         context = super().get_context_data(**kwargs)
         context['action'] = 'Create'
         return context
 
-    def form_valid(self, form):
+    def form_valid(self, form: TokenForm) -> HttpResponse:
         """Validate form and return token created page."""
+        # User must be authenticated before we get here.
+        assert isinstance(self.request.user, User)
         form.instance.user = self.request.user
         token = form.save()
 
@@ -133,11 +137,13 @@ class UserTokenUpdateView(
         kwargs["user"] = self.request.user
         return kwargs
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
+        # User must be authenticated before we get here.
+        assert isinstance(self.request.user, User)
         return super().get_queryset().filter(user=self.request.user)
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Extend the default context: add action."""
         context = super().get_context_data(**kwargs)
         context['action'] = 'Edit'
@@ -157,6 +163,8 @@ class UserTokenDeleteView(
     permission_denied_message = "You need to be authenticated to delete tokens"
     permission_classes = [IsUserAuthenticated]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
+        # User must be authenticated before we get here.
+        assert isinstance(self.request.user, User)
         return super().get_queryset().filter(user=self.request.user)

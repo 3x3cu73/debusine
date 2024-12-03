@@ -12,10 +12,10 @@
 import abc
 import logging
 from collections.abc import Callable
-from typing import NoReturn, TYPE_CHECKING
+from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
-from django.http import Http404
+from django.http import Http404, HttpRequest
 from django.template.context import Context
 from django.views.generic import (
     CreateView,
@@ -97,7 +97,7 @@ class BaseUIView(ContextMixin):
         """Return the name of the base template to use with this view."""
         return self.base_template
 
-    def get_context_data(self, **kwargs):
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """
         Add base template information to the template context.
 
@@ -159,7 +159,7 @@ class BaseUIView(ContextMixin):
 class WorkspaceView(BaseUIView, View):
     """Common structure for views under the /<workspace>/ URL namespace."""
 
-    def setup(self, request, *args, **kwargs) -> None:
+    def setup(self, request: HttpRequest, *args: Any, **kwargs: Any) -> None:
         """Set the current workspace."""
         super().setup(request, *args, **kwargs)
         self.set_current_workspace(self.kwargs["wname"])

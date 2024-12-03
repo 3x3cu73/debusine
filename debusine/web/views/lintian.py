@@ -10,6 +10,7 @@
 """View for Lintian work request."""
 import json
 import uuid
+from collections.abc import Iterable
 from functools import cached_property
 from typing import Any
 
@@ -54,7 +55,7 @@ class LintianView(WorkRequestPlugin):
 
     @classmethod
     def _artifacts_to_tags(
-        cls, artifacts
+        cls, artifacts: Iterable[Artifact]
     ) -> dict[str, dict[str, LintianAnalysisTag]]:
         """
         Receive a list of artifacts and return dict with file names and tags.
@@ -138,12 +139,14 @@ class LintianView(WorkRequestPlugin):
         return tags_with_information
 
     @classmethod
-    def _get_summaries(cls, artifacts) -> list[dict[str, Any]]:
+    def _get_summaries(
+        cls, artifacts: Iterable[Artifact]
+    ) -> list[dict[str, Any]]:
         """Return list of all the artifacts.data["summary"] in artifacts."""
         return [artifact.data["summary"] for artifact in artifacts]
 
     @staticmethod
-    def _get_analyses(artifacts) -> list[dict[str, Any]]:
+    def _get_analyses(artifacts: Iterable[Artifact]) -> list[dict[str, Any]]:
         """Return a list with all the parsed analysis.json in artifacts."""
         analyses: list[dict[str, Any]] = []
 
@@ -166,7 +169,7 @@ class LintianView(WorkRequestPlugin):
         return analyses
 
     @staticmethod
-    def _find_lintian_txt_url_path(artifacts) -> str | None:
+    def _find_lintian_txt_url_path(artifacts: Iterable[Artifact]) -> str | None:
         """
         Return the URL path for the lintian.txt file.
 
@@ -183,7 +186,9 @@ class LintianView(WorkRequestPlugin):
         return None
 
     @classmethod
-    def _count_by_severity(cls, artifacts) -> dict[str, int]:
+    def _count_by_severity(
+        cls, artifacts: Iterable[Artifact]
+    ) -> dict[str, int]:
         tags_count_severity = Lintian.generate_severity_count_zero()
         tags_count_severity["overridden"] = 0
 
