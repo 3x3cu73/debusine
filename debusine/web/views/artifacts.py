@@ -65,11 +65,10 @@ class ArtifactView(WorkspaceView, RightbarUIView, abc.ABC):
         """Return the current artifact."""
 
     def setup(self, request, *args, **kwargs) -> None:
-        """Set the current workspace."""
+        """Set the current artifact."""
         super().setup(request, *args, **kwargs)
         self.artifact = self.get_artifact()
-        if not self.artifact.can_display(request.user):
-            raise PermissionDenied("Artifact cannot be displayed")
+        self.enforce(self.artifact.can_display)
 
     def get_sidebar_items(self) -> list[SidebarItem]:
         """Return a list of sidebar items."""
@@ -266,14 +265,19 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
         "or make a request with a valid Token header"
     )
 
-    @cached_property
-    def artifact(self) -> Artifact:
-        """Return the artifact for this view."""
+    @catch_http_errors
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponseBase:
+        """Enforce permissions and setup common members."""
         artifact_id = self.kwargs["artifact_id"]
         try:
-            return Artifact.objects.get(pk=artifact_id)
+            self.artifact = Artifact.objects.get(pk=artifact_id)
         except Artifact.DoesNotExist:
             raise Http404(f"Artifact {artifact_id} does not exist")
+        self.set_current_workspace(self.artifact.workspace)
+        self.enforce(self.artifact.can_display)
+        return super().dispatch(request, *args, **kwargs)
 
     @cached_property
     def download_format(self) -> DownloadFormat:
@@ -288,15 +292,8 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
                 f"Invalid archive parameter: {archive!r}. Supported: {values}"
             )
 
-    @catch_http_errors
     def get(self, request: HttpRequest, **kwargs: Any) -> HttpResponseBase:
         """Download files from the artifact in .tar.gz."""
-        self.set_current_workspace(self.artifact.workspace)
-        # Use context.user instead of request.user: context.user also supports
-        # user tokens, while request.user requires django-rest-framework to be
-        # set for user tokens. See #586
-        if not self.artifact.can_display(context.user):
-            raise PermissionDenied("Artifact cannot be displayed")
         if not self.path:
             # Download the whole artifact
             return self._get_artifact()

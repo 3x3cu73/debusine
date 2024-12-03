@@ -11,19 +11,31 @@
 
 import io
 import re
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any, TypeVar, cast
+from unittest import mock
 
 import lxml.etree
 import lxml.objectify
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
+from django.urls import resolve
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
+from rest_framework import status
 
-from debusine.db.models import WorkRequest
-from debusine.test.django import BaseDjangoTestCase, TestResponseType
+from debusine.db.context import ContextConsistencyError
+from debusine.db.models import WorkRequest, Workspace
+from debusine.db.models.permissions import PermissionUser
+from debusine.test.django import (
+    AllowAll,
+    BaseDjangoTestCase,
+    DenyAll,
+    TestResponseType,
+    override_permission,
+)
 from debusine.web.utils import ui_prototype
 
 ViewClass = TypeVar("ViewClass", bound=View)
@@ -212,6 +224,103 @@ class ViewTestMixin(BaseDjangoTestCase):
         if not table:
             self.fail("page has no collection list table")
         return table[0].tbody.tr
+
+    def assertSetsCurrentWorkspace(
+        self,
+        workspace: Workspace,
+        url: str,
+        method: str = "get",
+        **kwargs,
+    ) -> None:
+        """
+        Check that the view sets the current workspace correctly.
+
+        :param workspace: Workspace that is supposed to get set
+        :param url: URL of the view to call
+        :param method: HTTP method to use
+        :param kwargs: passed to ``client.{method}``
+        """
+
+        class Reached(BaseException):
+            """Thrown when the target code is reached."""
+
+        with mock.patch(
+            "debusine.db.models.Workspace.set_current",
+            side_effect=ContextConsistencyError("expected fail"),
+        ):
+            response = getattr(self.client, method)(url, **kwargs)
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+            self.assertRegex(
+                response.context["exception"],
+                r"Workspace .+ not found in scope .+",
+            )
+
+        with (
+            self.assertRaises(Reached),
+            mock.patch(
+                "debusine.db.models.Workspace.set_current",
+                autospec=True,
+                side_effect=Reached(),
+            ) as set_current,
+        ):
+            response = getattr(self.client, method)(url, **kwargs)
+        set_current.assert_called_once_with(workspace)
+
+    def assertEnforcesPermission(
+        self,
+        predicate: Callable[[PermissionUser], bool],
+        url: str,
+        target_name: str,
+        method: str = "get",
+        **kwargs,
+    ) -> None:
+        """
+        Check that the view enforces the given permission.
+
+        :param predicate: predicate to check
+        :param url: URL of the view to call
+        :param target_name: name (to be used with mock.patch) of the view
+                       method that gets called after permissions are checked.
+                       If it does not contain any dot, it is intended as a
+                       method of the view class used for ``url``
+        :param method: HTTP method to use
+        :param kwargs: passed to ``client.{method}``
+
+        """
+
+        class Reached(BaseException):
+            """Thrown when the target code is reached."""
+
+        if "." not in target_name:
+            view_class = getattr(resolve(url).func, "view_class")
+            target_name = (
+                f"{view_class.__module__}.{view_class.__qualname__}"
+                f".{target_name}"
+            )
+
+        with (
+            mock.patch(target_name, side_effect=Reached()) as target,
+            override_permission(
+                getattr(predicate, "__self__").__class__,
+                predicate.__name__,
+                AllowAll,
+            ),
+            self.assertRaises(Reached),
+        ):
+            response = getattr(self.client, method)(url, **kwargs)
+        target.assert_called()
+
+        with (
+            mock.patch(target_name, side_effect=Reached()) as target,
+            override_permission(
+                getattr(predicate, "__self__").__class__,
+                predicate.__name__,
+                DenyAll,
+            ),
+        ):
+            response = getattr(self.client, method)(url, **kwargs)
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        target.assert_not_called()
 
 
 def html_check_icon(value: bool) -> str:

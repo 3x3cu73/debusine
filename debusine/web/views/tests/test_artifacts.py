@@ -257,6 +257,17 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.assertEqual(tr.td[1].i.attrib["class"], "bi bi-arrow-left")
                 self.assertEqual(tr.td[3].a.text, relation.artifact.get_label())
 
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        self.assertSetsCurrentWorkspace(
+            self.artifact.workspace, self.artifact.get_absolute_url()
+        )
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            self.artifact.get_absolute_url(),
+            "get_context_data",
+        )
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -345,8 +356,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_source(self) -> None:
         """Check that UI shortcuts for source packages are as expected."""
-        with context.disable_permission_checks():
-            artifact = self.playground.create_source_artifact()
+        artifact = self.playground.create_source_artifact()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -490,6 +500,25 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             **headers,
         )
 
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = reverse(
+            "workspaces:artifacts:detail-file",
+            kwargs={
+                "wname": self.artifact.workspace.name,
+                "artifact_id": self.artifact.id,
+                "file_in_artifact_id": self.file.id,
+                "path": self.file.path,
+            },
+        )
+
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get_context_data",
+        )
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -617,6 +646,16 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             **headers,
         )
 
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = self.file.get_absolute_url_raw()
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get",
+        )
+
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
@@ -691,7 +730,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         )
 
 
-class DownloadPathViewTests(PermissionTests):
+class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     """Tests for the DownloadPathView class."""
 
     playground_memory_file_store = False
@@ -866,6 +905,23 @@ class DownloadPathViewTests(PermissionTests):
         self.assertEqual(
             response.headers["Last-Modified"],
             http_date(self.tree.created_at.timestamp()),
+        )
+
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = reverse(
+            "workspaces:artifacts:download-path",
+            kwargs={
+                "wname": self.artifact.workspace.name,
+                "artifact_id": self.artifact.id,
+                "path": "README",
+            },
+        )
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get",
         )
 
     def test_path_url_does_not_end_in_slash(self) -> None:
