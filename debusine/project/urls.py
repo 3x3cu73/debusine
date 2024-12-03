@@ -86,8 +86,12 @@ def make_urlpatterns(scope: str) -> list[Any]:
         ),
         path(f"{scope}/", include('debusine.web.urls')),
         path(
-            'api-auth/',
-            include('rest_framework.urls', namespace='rest_framework'),
+            'api-auth/<path:path>',
+            RedirectView.as_view(
+                url="/api/auth/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
         ),
         re_path(
             r"^(?P<path>(?:accounts|work-request|workspace|artifact)/.+)",
