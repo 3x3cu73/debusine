@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import TypedDict
 from unittest import mock
 
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.db.context import context
@@ -23,7 +22,7 @@ from debusine.db.models import Artifact, FileInArtifact, FileStore, FileUpload
 from debusine.django.management.tests import call_command
 from debusine.project import settings
 from debusine.server.management.commands.monthly_cleanup import Command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class _FilesAndDirectories(TypedDict):
@@ -34,7 +33,7 @@ class _FilesAndDirectories(TypedDict):
     directories: set[Path]
 
 
-class MonthlyCleanupCommandTests(TestHelpersMixin, TestCase):
+class MonthlyCleanupCommandTests(TestCase):
     """Tests for monthly_cleanup command."""
 
     playground_memory_file_store = False

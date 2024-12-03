@@ -10,8 +10,7 @@
 """Unit tests for base server-side task classes."""
 
 from pathlib import Path
-
-from django.test import TestCase
+from typing import ClassVar
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
@@ -20,7 +19,7 @@ from debusine.server.tasks.base import BaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.tasks.tests.test_task import TestBaseTask2Data
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.worker.system_information import host_architecture
 
 
@@ -46,14 +45,20 @@ class TestBaseServerTask2(
         raise NotImplementedError()
 
 
-class BaseServerTaskTests(TestHelpersMixin, TestCase):
+class BaseServerTaskTests(TestCase):
     """Unit tests for :class:`BaseServerTask`."""
 
-    def setUp(self) -> None:
+    task: ClassVar[TestBaseServerTask]
+    task2: ClassVar[TestBaseServerTask2]
+    worker_metadata: ClassVar[dict[str, WorkerType]]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Create the shared attributes."""
-        self.task = TestBaseServerTask({})
-        self.task2 = TestBaseServerTask2({"foo": "bar"})
-        self.worker_metadata = {"system:worker_type": WorkerType.CELERY}
+        super().setUpTestData()
+        cls.task = TestBaseServerTask({})
+        cls.task2 = TestBaseServerTask2({"foo": "bar"})
+        cls.worker_metadata = {"system:worker_type": WorkerType.CELERY}
 
     def test_can_run_on_no_version(self) -> None:
         """Ensure can_run_on returns True if no version is specified."""

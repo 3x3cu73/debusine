@@ -9,22 +9,26 @@
 
 """Tests for the management command create_notification_channel."""
 import io
+from typing import ClassVar
 
 import yaml
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import NotificationChannel
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CreateNotificationChannelCommandTests(TestHelpersMixin, TestCase):
+class CreateNotificationChannelCommandTests(TestCase):
     """Tests for the create_notification_channel command."""
 
-    def setUp(self) -> None:
+    yaml_data: ClassVar[str]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up test."""
-        self.yaml_data = yaml.safe_dump(
+        super().setUpTestData()
+        cls.yaml_data = yaml.safe_dump(
             {"from": "debusine@debusine.com", "to": ["lts@debusine.com"]}
         )
 

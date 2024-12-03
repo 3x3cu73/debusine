@@ -12,29 +12,31 @@
 import io
 import os
 import re
-from typing import NoReturn
+from typing import ClassVar, NoReturn
 from unittest.mock import patch
 
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import Token, Worker
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
+class EditWorkerMetadataCommandTests(TestCase):
     """Test for edit_worker_metadata command."""
 
-    def setUp(self) -> None:
+    token: ClassVar[Token]
+    worker: ClassVar[Worker]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Create a default Token and Worker."""
-        self.token = Token.objects.create()
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-01.lan", self.token
-        )
+        super().setUpTestData()
+        cls.token = Token.objects.create()
+        cls.worker = Worker.objects.create_with_fqdn("worker-01.lan", cls.token)
 
     def test_set_worker_metadata(self) -> None:
         """Set the worker metadata from the YAML file."""

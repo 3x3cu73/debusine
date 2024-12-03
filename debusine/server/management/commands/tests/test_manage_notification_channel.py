@@ -11,22 +11,26 @@
 
 import copy
 import io
+from typing import Any, ClassVar
 
 import yaml
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import NotificationChannel
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class ManageNotificationChannelTests(TestHelpersMixin, TestCase):
+class ManageNotificationChannelTests(TestCase):
     """Tests for the manage_notification_channel command."""
 
-    def setUp(self) -> None:
+    email_data: ClassVar[dict[str, Any]]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up test."""
-        self.email_data = {
+        super().setUpTestData()
+        cls.email_data = {
             "from": "debusine@debusine.com",
             "to": ["user@example.com"],
         }

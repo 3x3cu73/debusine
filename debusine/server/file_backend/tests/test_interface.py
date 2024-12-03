@@ -10,13 +10,12 @@
 """Tests for the file backend interface."""
 
 from pathlib import Path
-
-from django.test import TestCase
+from typing import ClassVar
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.models import FileBackendConfiguration
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.utils import NotSupportedError
 
 
@@ -64,12 +63,16 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         self.remove_file_calls.append(fileobj)
 
 
-class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
+class FileBackendInterfaceTests(TestCase):
     """Tests for code of FileBackendInterface."""
 
-    def setUp(self) -> None:
+    file_backend: ClassVar[FakeFileBackend]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Initialize file backend to be tested."""
-        self.file_backend = FakeFileBackend()
+        super().setUpTestData()
+        cls.file_backend = FakeFileBackend()
 
     def test_remove_file_not_in_file_backend(self) -> None:
         """

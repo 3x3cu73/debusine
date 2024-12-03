@@ -10,9 +10,9 @@
 """Unit tests for DebianSuiteLintianManager."""
 
 from datetime import datetime
+from typing import ClassVar
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
 from django.utils import timezone
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -22,6 +22,8 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     CollectionItem,
+    User,
+    Workspace,
     default_workspace,
 )
 from debusine.server.collections import (
@@ -30,11 +32,16 @@ from debusine.server.collections import (
     ItemAdditionError,
     ItemRemovalError,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
+class DebianSuiteLintianManagerTests(TestCase):
     """Tests for DebianSuiteLintianManager."""
+
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    collection: ClassVar[Collection]
+    manager: ClassVar[DebianSuiteLintianManager]
 
     basic_summary = {
         "tags_count_by_severity": {},
@@ -44,21 +51,24 @@ class DebianSuiteLintianManagerTests(TestHelpersMixin, TestCase):
         "distribution": "bookworm",
     }
 
-    def setUp(self) -> None:
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
+        super().setUpTestData()
+
+        cls.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
 
-        self.workspace = default_workspace()
+        cls.workspace = default_workspace()
 
-        self.collection = Collection.objects.create(
+        cls.collection = Collection.objects.create(
             name="Debian",
             category=CollectionCategory.SUITE_LINTIAN,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
 
-        self.manager = DebianSuiteLintianManager(collection=self.collection)
+        cls.manager = DebianSuiteLintianManager(collection=cls.collection)
 
     def create_source_package(self, name: str, version: str) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""

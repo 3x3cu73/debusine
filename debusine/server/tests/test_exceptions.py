@@ -13,15 +13,14 @@ import json
 import logging
 from unittest import mock
 
-from django.test import TestCase
 from rest_framework import status
 
 from debusine.server.exceptions import debusine_exception_handler
 from debusine.server.views import DebusineAPIException, ProblemResponse
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DebusineExceptionHandler(TestHelpersMixin, TestCase):
+class DebusineExceptionHandler(TestCase):
     """Tests for debusine_exception_handler."""
 
     def patch_exception_handler(
