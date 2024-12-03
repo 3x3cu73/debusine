@@ -131,7 +131,7 @@ plugins = [
     "mypy_drf_plugin.main",
     "pydantic.mypy",
 ]
-disallow_any_generics = true
+strict = true
 
 [[tool.mypy.overrides]]
 module = "celery.*"
