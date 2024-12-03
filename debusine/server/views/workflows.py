@@ -80,7 +80,9 @@ class WorkflowTemplateView(
         except Http404 as exc:
             raise NotFound(str(exc))
 
-    def _check_permissions(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def _check_permissions(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Only users with appropriate permissions may set priorities."""
         priority = serializer.validated_data.get("priority")
         if priority is not None and priority > 0:
@@ -95,12 +97,16 @@ class WorkflowTemplateView(
                     "You are not permitted to set positive priorities"
                 )
 
-    def perform_create(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def perform_create(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Create a workflow template."""
         self._check_permissions(serializer)
         super().perform_create(serializer)
 
-    def perform_update(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def perform_update(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Update a workflow template."""
         self._check_permissions(serializer)
         super().perform_update(serializer)

@@ -63,7 +63,7 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
         with self.assertPrintsTable() as output:
             stdout, stderr, _ = call_command('list_workspaces')
 
-        def _format_expiration(ws):
+        def _format_expiration(ws: Workspace) -> str:
             if days := ws.default_expiration_delay.days:
                 return str(days)
             return "Never"

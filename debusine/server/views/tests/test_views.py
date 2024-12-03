@@ -12,6 +12,7 @@
 import hashlib
 import secrets
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 from datetime import timezone as tz
 from pathlib import Path
@@ -2051,7 +2052,7 @@ class ArtifactRelationsViewTests(TestCase):
 
     @staticmethod
     def request_relations(
-        method,
+        method: Callable[..., HttpResponseBase],
         *,
         artifact_id: int | None,
         target_artifact_id: int | None,

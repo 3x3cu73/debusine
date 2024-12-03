@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Generic, IO, Literal, TypeVar
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
 from django.utils import timezone
 from rest_framework import status, views
@@ -306,7 +307,7 @@ class UploadFileView(views.APIView):
     permission_classes = [IsTokenAuthenticated]
 
     @staticmethod
-    def _range_header(start, end):
+    def _range_header(start: int, end: int) -> dict[str, str]:
         return {"Range": f"bytes={start}-{end}"}
 
     @classmethod
@@ -482,7 +483,7 @@ T = TypeVar("T", bound=Model, covariant=True)
 class GetOrCreateAPIView(CreateAPIViewBase[T], Generic[T]):
     """Class to create a new object (return 201 created) or return 200."""
 
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """
         Return the object with HTTP 201 (created) or HTTP 200 (already existed).
 
@@ -496,13 +497,15 @@ class GetOrCreateAPIView(CreateAPIViewBase[T], Generic[T]):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        response_status: int
         try:
-            obj = serializer.Meta.model.objects.get(**serializer.validated_data)
+            obj = self.get_queryset().get(**serializer.validated_data)
             response_status = status.HTTP_200_OK
             pk = obj.pk
-        except serializer.Meta.model.DoesNotExist:
+        except ObjectDoesNotExist:
             self.perform_create(serializer)
             response_status = status.HTTP_201_CREATED
+            assert serializer.instance is not None
             pk = serializer.instance.pk
 
         headers = self.get_success_headers(serializer.data)

@@ -81,7 +81,9 @@ class WorkRequestView(
     queryset = WorkRequest.objects.all()
     lookup_url_kwarg = "work_request_id"
 
-    def get(self, request, work_request_id: int | None = None):
+    def get(
+        self, request: Request, work_request_id: int | None = None
+    ) -> Response:
         """Return status information for WorkRequest or not found."""
         if work_request_id is None:
             return super().get(request)
@@ -270,7 +272,7 @@ class WorkRequestRetryView(APIView):
 
     permission_classes = [IsTokenUserAuthenticated]
 
-    def post(self, *args, **kwargs) -> Response:
+    def post(self, *args: Any, **kwargs: Any) -> Response:
         """Retry a work request."""
         try:
             work_request = WorkRequest.objects.get(

@@ -11,6 +11,7 @@
 
 import logging
 import traceback
+from typing import Any
 
 from rest_framework import status
 from rest_framework.views import exception_handler
@@ -21,7 +22,9 @@ from debusine.server.views.base import DebusineAPIException
 logger = logging.getLogger(__name__)
 
 
-def debusine_exception_handler(exc, context):
+def debusine_exception_handler(
+    exc: Exception, context: dict[str, Any]
+) -> ProblemResponse:
     """Return ProblemResponse based on exc, context."""
     match exc:
         case DebusineAPIException():

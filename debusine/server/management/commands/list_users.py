@@ -12,6 +12,7 @@
 from typing import Any, NoReturn
 
 from django.contrib.auth import get_user_model
+from django.core.management import CommandParser
 
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import Users
@@ -22,7 +23,7 @@ class Command(DebusineBaseCommand):
 
     help = "List users sorted by date joined."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the list_tokens command."""
         parser.add_argument(
             '--yaml', action="store_true", help="Machine readable YAML output"

@@ -13,7 +13,8 @@ from collections.abc import Callable, Sequence
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.views import View
 from rest_framework import status
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
@@ -138,22 +139,24 @@ class DebusineAPIException(APIException):
 class IsTokenAuthenticated(BasePermission):
     """Allow access to requests with a valid token."""
 
-    @staticmethod
-    def _enabled_token(token: Token | None) -> bool:
-        return token is not None and token.enabled
-
-    def has_permission(self, request, view):  # noqa: U100
+    def has_permission(
+        self, request: Request, view: APIView  # noqa: U100
+    ) -> bool:
         """Return True if the request is authenticated with a Token."""
-        return self._enabled_token(request.auth)
+        return isinstance(request.auth, Token) and request.auth.enabled
 
 
 class IsTokenUserAuthenticated(IsTokenAuthenticated):
     """Allow access if the request has an enabled Token with associated user."""
 
-    def has_permission(self, request, view):  # noqa: U100
+    def has_permission(
+        self, request: Request, view: APIView  # noqa: U100
+    ) -> bool:
         """Return True if valid token has a User assigned."""
         return (
-            self._enabled_token(request.auth) and request.auth.user is not None
+            isinstance(request.auth, Token)
+            and request.auth.enabled
+            and request.auth.user is not None
         )
 
 
@@ -165,13 +168,14 @@ class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
     checks Token authentication.
     """
 
-    def has_permission(self, request, view):
+    def has_permission(self, request: Request, view: APIView) -> bool:
         """Return True if the user has the right permissions."""
         token = request.auth
         if not token or not token.user:
             return False
 
         queryset = self._queryset(view)
+        assert request.method is not None
         perms = self.get_required_permissions(request.method, queryset.model)
 
         if not token.user.has_perms(perms):
@@ -186,7 +190,9 @@ class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
 class IsUserAuthenticated(BasePermission):
     """Allow access to requests with an authenticated user."""
 
-    def has_permission(self, request, view):  # noqa: U100
+    def has_permission(
+        self, request: Request, view: APIView  # noqa: U100
+    ) -> bool:
         """Return True if the request has an authenticated user."""
         return request.user.is_authenticated
 
@@ -194,7 +200,9 @@ class IsUserAuthenticated(BasePermission):
 class IsWorkerAuthenticated(IsTokenAuthenticated):
     """Allow access to requests with a token assigned to a worker."""
 
-    def has_permission(self, request, view):  # noqa: U100
+    def has_permission(
+        self, request: Request, view: APIView  # noqa: U100
+    ) -> bool:
         """
         Return True if the request is an authenticated worker.
 
@@ -214,7 +222,9 @@ class IsWorkerAuthenticated(IsTokenAuthenticated):
 class IsGet(BasePermission):
     """Allow access if the request's method is GET."""
 
-    def has_permission(self, request, view):  # noqa: U100
+    def has_permission(
+        self, request: Request, view: APIView  # noqa: U100
+    ) -> bool:
         """Return True if request.method == "GET"."""
         return request.method == "GET"
 
@@ -256,11 +266,16 @@ class ValidatePermissionsMixin:
             ):
                 raise PermissionDenied(self.permission_denied_message)
 
-    def dispatch(self, request, *args, **kwargs):
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
         """Check permissions for any request method (GET, POST, PUT, etc.)."""
         self._check_permissions(request)
 
-        return super().dispatch(request, *args, **kwargs)
+        assert isinstance(self, View)
+        # The mixin confuses mypy, but it works as long as it's mixed into a
+        # View.
+        return super().dispatch(request, *args, **kwargs)  # type: ignore
 
 
 class BaseAPIView(APIView):

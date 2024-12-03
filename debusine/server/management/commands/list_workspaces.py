@@ -11,6 +11,8 @@
 
 from typing import Any
 
+from django.core.management import CommandParser
+
 from debusine.db.models import Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import Workspaces
@@ -21,7 +23,7 @@ class Command(DebusineBaseCommand):
 
     help = "List all the workspaces"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the list_tokens command."""
         parser.add_argument(
             '--yaml', action="store_true", help="Machine readable YAML output"

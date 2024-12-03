@@ -9,6 +9,8 @@
 
 """Tests for the file backend interface."""
 
+from pathlib import Path
+
 from django.test import TestCase
 
 from debusine.db.models import File, FileInStore, FileStore
@@ -30,7 +32,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         )
         self.remove_file_calls: list[File] = []
 
-    def add_file(self, local_path, fileobj: File | None = None) -> File:
+    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
         """Add file in the store."""
         fileobj = File.from_local_path(local_path)
         FileInStore.objects.get_or_create(

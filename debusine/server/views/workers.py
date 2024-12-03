@@ -61,7 +61,7 @@ class GetNextWorkRequestView(views.APIView):
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
@@ -71,6 +71,7 @@ class GetNextWorkRequestView(views.APIView):
         if work_request is None:
             work_request = WorkRequest.objects.pending(worker=worker).first()
 
+        status_code: int
         if work_request:
             content = WorkRequestSerializer(work_request).data
             work_request.mark_running()
@@ -131,10 +132,12 @@ class UpdateWorkerDynamicMetadataView(views.APIView):
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def put(self, request):
+    def put(self, request: Request) -> Response:
         """Update Worker dynamic metadata."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+        # Checked by IsWorkerAuthenticated.
+        assert worker is not None
 
         worker.set_dynamic_metadata(request.data)
 
