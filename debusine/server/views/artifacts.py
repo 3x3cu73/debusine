@@ -21,7 +21,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
 from django.utils import timezone
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -300,7 +300,7 @@ class FileUploadParser(BaseParser):
         return file_upload
 
 
-class UploadFileView(views.APIView):
+class UploadFileView(BaseAPIView):
     """View to upload files."""
 
     parser_classes = [FileUploadParser]
@@ -480,7 +480,7 @@ def _get_file_in_artifact_or_raise_value_error(
 T = TypeVar("T", bound=Model, covariant=True)
 
 
-class GetOrCreateAPIView(CreateAPIViewBase[T], Generic[T]):
+class GetOrCreateAPIView(CreateAPIViewBase[T], BaseAPIView, Generic[T]):
     """Class to create a new object (return 201 created) or return 200."""
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
@@ -520,6 +520,7 @@ class ArtifactRelationsView(
     GetOrCreateAPIView[ArtifactRelation],
     DestroyAPIViewBase[ArtifactRelation],
     ListAPIViewBase[ArtifactRelation],
+    BaseAPIView,
 ):
     """Return, create and delete relations between artifacts."""
 

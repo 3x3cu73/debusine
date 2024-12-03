@@ -65,6 +65,7 @@ from debusine.server.serializers import (
 )
 from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.base import (
+    BaseAPIView,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
@@ -1995,7 +1996,7 @@ class ValidatePermissionsMixinTests(TestCase):
     def setUp(self) -> None:
         """Set up test objects."""
 
-        class ValidatePermissionView(ValidatePermissionsMixin, APIView):
+        class ValidatePermissionView(ValidatePermissionsMixin, BaseAPIView):
             pass
 
         self.permissions_mixin = ValidatePermissionView()

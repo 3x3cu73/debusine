@@ -11,14 +11,15 @@
 
 import json
 
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.server.status import WorkerStatus
+from debusine.server.views.base import BaseAPIView
 
 
-class ServiceStatusView(views.APIView):
+class ServiceStatusView(BaseAPIView):
     """View used to get the service status."""
 
     def get(self, request: Request) -> Response:  # noqa: U100
