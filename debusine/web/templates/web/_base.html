@@ -37,12 +37,6 @@
                             <li class="nav-item">
                                 <a class="nav-link" href="{% url "work-requests:list" %}"><span class="bi bi-hammer"></span> Work requests</a>
                             </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url "workers:list" %}">Workers</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url "task-status" %}">Task status</a>
-                            </li>
                             {% if workspace %}
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle"
@@ -152,6 +146,9 @@
             <footer class="mt-3 border-top text-muted text-center">
                 {% block footer %}
                     <p class="mt-2 mb-0">
+                        Status: <a href="{% url "workers:list" %}">Workers</a> • <a href="{% url "task-status" %}">Task status</a>
+                    </p>
+                    <p class="mt-0 mb-0">
                         © 2019-2024 <a href="https://salsa.debian.org/freexian-team/debusine/-/blob/devel/AUTHORS">Debusine Developers</a>
                     </p>
                     <p class="mt-0 mb-0">
