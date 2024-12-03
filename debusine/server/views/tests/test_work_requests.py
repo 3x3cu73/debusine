@@ -459,7 +459,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         with self.assert_work_request_count_unchanged():
             self.assertResponseProblem(
-                response, "Cannot deserialize work request"
+                response,
+                "Cannot deserialize work request",
+                validation_errors_pattern="Invalid fields: result",
             )
 
         assert isinstance(response, JSONResponseProtocol)
@@ -492,9 +494,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with self.assert_work_request_count_unchanged():
             response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Cannot deserialize work request")
-        self.assertIn(
-            "Invalid event_reactions", str(response.json()["validation_errors"])
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize work request",
+            validation_errors_pattern="Invalid event_reactions",
         )
 
     def test_post_work_request_invalid_data(self) -> None:
@@ -506,9 +509,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
         with self.assert_work_request_count_unchanged():
             response = self.post_work_requests(work_request_serialized)
 
-        self.assertResponseProblem(response, "Cannot deserialize work request")
-        self.assertIn(
-            "Invalid event_reactions", str(response.json()["validation_errors"])
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize work request",
+            validation_errors_pattern="Invalid event_reactions",
         )
 
     def test_post_work_request_compute_dynamic_data_raise_exception(
