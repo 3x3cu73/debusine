@@ -237,6 +237,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         response: HttpResponseBase,
         title: str,
         detail_pattern: str | None = None,
+        validation_errors_pattern: str | None = None,
         status_code: int = requests.codes.bad_request,
     ) -> None:
         """
@@ -251,6 +252,9 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         :param detail_pattern: if not None: assertRegex with
            response.data["detail"]. If None checks that response.data does not
            contain "detail".
+        :param validation_errors_pattern: if not None: assertRegex with
+           response.data["validation_errors"]. If None checks that
+           response.data does not contain "validation_errors".
         """
         self.assertEqual(
             response.status_code,
@@ -287,6 +291,28 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
             )
         else:
             self.assertNotIn("detail", data, '"detail" is in the response')
+
+        if validation_errors_pattern is not None:
+            self.assertIn(
+                "validation_errors",
+                data,
+                '"validation_errors" not found in response',
+            )
+            self.assertIsInstance(data["validation_errors"], dict)
+
+            response_validation_errors = str(data["validation_errors"])
+            self.assertRegex(
+                response_validation_errors,
+                validation_errors_pattern,
+                f'Validation errors regexp "{validation_errors_pattern}" did '
+                f'not match "{response_validation_errors}"',
+            )
+        else:
+            self.assertNotIn(
+                "validation_errors",
+                data,
+                '"validation_errors" is in the response',
+            )
 
     @context.local()
     def _test_check_predicate(

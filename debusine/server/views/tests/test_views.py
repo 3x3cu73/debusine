@@ -185,7 +185,13 @@ class RegisterViewTests(TestCase):
 
         response = self.client.post(reverse('api:register'), data)
 
-        self.assertResponseProblem(response, "Cannot deserialize worker")
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize worker",
+            validation_errors_pattern=(
+                r"Ensure this field has no more than .* characters"
+            ),
+        )
         self.assertIsInstance(response.json()["validation_errors"], dict)
 
         self.assertFalse(Worker.objects.filter(name='worker-lan').exists())
@@ -441,9 +447,10 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         )
 
         self.assertResponseProblem(
-            response, "Cannot change work request as completed"
+            response,
+            "Cannot change work request as completed",
+            validation_errors_pattern="something not recognised",
         )
-        self.assertIsInstance(response.json()["validation_errors"], dict)
 
     def test_unauthorized(self) -> None:
         """Assert worker cannot modify a task of another worker."""
@@ -989,7 +996,11 @@ class ArtifactTests(TestCase):
             data=artifact_serialized,
         )
 
-        self.assertResponseProblem(response, "Cannot deserialize artifact")
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize artifact",
+            validation_errors_pattern="This field is required",
+        )
 
     @override_settings(ALLOWED_HOSTS=["*"])
     def test_create_artifact_do_not_reuse_invisible_files(self) -> None:
