@@ -10,6 +10,7 @@
 """Data models for db scopes."""
 
 import re
+from collections.abc import Sequence
 from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
 
 from django.core.exceptions import ValidationError
@@ -144,11 +145,23 @@ class Scope(models.Model):
         # Token is not taken into account here
         if not user.is_authenticated:
             return False
+        # Shortcut to avoid hitting the database for common cases
         if self == context.scope:
-            return Scope.Roles.OWNER in context.scope_roles
+            return self.context_has_role(Scope.Roles.OWNER)
         return (
             Scope.objects.can_create_workspace(user).filter(pk=self.pk).exists()
         )
+
+    def context_has_role(
+        self, roles: ScopeRoles | Sequence[ScopeRoles]
+    ) -> bool:
+        """Check if the current user has at least one of the given roles."""
+        if isinstance(roles, ScopeRoles):
+            roles = (roles,)
+        for role in roles:
+            if role in context.scope_roles:
+                return True
+        return False
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"

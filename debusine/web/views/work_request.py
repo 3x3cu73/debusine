@@ -92,7 +92,7 @@ class WorkRequestDetailView(RightbarUIView, DetailViewBase[WorkRequest]):
     def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""
         actions = super().get_main_ui_shortcuts()
-        if self.request.user.is_authenticated and self.object.can_retry():
+        if self.request.user.is_authenticated and self.object.verify_retry():
             actions.append(ui_shortcuts.create_work_request_retry(self.object))
         return actions
 
