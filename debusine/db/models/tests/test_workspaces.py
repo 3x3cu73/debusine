@@ -19,6 +19,7 @@ from django.db import IntegrityError, transaction
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
+    Artifact,
     Collection,
     FileInArtifact,
     FileInStore,
@@ -30,6 +31,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.auth import User
 from debusine.db.models.workspaces import (
+    WORKSPACE_ROLES,
     WorkspaceChain,
     WorkspaceRole,
     is_valid_workspace_name,
@@ -312,6 +314,94 @@ class WorkspaceTests(TestCase):
             ),
         ):
             Workspace.objects.create(name="test", scope=scope1, **kwargs)
+
+    def test_workspace_roles_empty(self) -> None:
+        """Test the WORKSPACE_ROLES query filter with no args."""
+        with self.assertRaisesRegex(
+            ValueError, r"at least one of scope or workspace needs to be set"
+        ):
+            WORKSPACE_ROLES(self.user)
+
+    def test_workspace_roles(self) -> None:
+        """Test the WORKSPACE_ROLES query filter."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER, scope_owner
+        )
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.system, Workspace.Roles.OWNER, scope_owner, workspace_owner
+        )
+
+        owns_scope = dict(scope=[Scope.Roles.OWNER])
+        owns_workspace = dict(workspace=[Workspace.Roles.OWNER])
+        owns_both = dict(
+            scope=[Scope.Roles.OWNER], workspace=[Workspace.Roles.OWNER]
+        )
+        for user, kwargs, expected in (
+            (self.user, owns_scope, []),
+            (self.user, owns_workspace, []),
+            (self.user, owns_both, []),
+            (
+                scope_owner,
+                owns_scope,
+                [self.system, self.a, self.b, self.c, self.d],
+            ),
+            (scope_owner, owns_workspace, [self.system]),
+            (
+                scope_owner,
+                owns_both,
+                [self.system, self.a, self.b, self.c, self.d],
+            ),
+            (workspace_owner, owns_scope, []),
+            (workspace_owner, owns_workspace, [self.system]),
+            (workspace_owner, owns_both, [self.system]),
+        ):
+            with self.subTest(user=user, kwargs=kwargs):
+                self.assertQuerySetEqual(
+                    Workspace.objects.filter(
+                        WORKSPACE_ROLES(user, **kwargs)
+                    ).distinct(),
+                    expected,
+                    ordered=False,
+                )
+
+    def test_workspace_roles_member(self) -> None:
+        """Test the WORKSPACE_ROLES query filter member argument."""
+        scope_owner = self.playground.create_user("scope_owner")
+        self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER, scope_owner
+        )
+        workspace_owner = self.playground.create_user("workspace_owner")
+        self.playground.create_group_role(
+            self.system, Workspace.Roles.OWNER, scope_owner, workspace_owner
+        )
+        artifact, _ = self.playground.create_artifact()
+
+        owns_scope = dict(scope=[Scope.Roles.OWNER])
+        owns_workspace = dict(workspace=[Workspace.Roles.OWNER])
+        owns_both = dict(
+            scope=[Scope.Roles.OWNER], workspace=[Workspace.Roles.OWNER]
+        )
+
+        for user, kwargs, expected in (
+            (self.user, owns_scope, []),
+            (self.user, owns_workspace, []),
+            (self.user, owns_both, []),
+            (scope_owner, owns_scope, [artifact]),
+            (scope_owner, owns_workspace, [artifact]),
+            (scope_owner, owns_both, [artifact]),
+            (workspace_owner, owns_scope, []),
+            (workspace_owner, owns_workspace, [artifact]),
+            (workspace_owner, owns_both, [artifact]),
+        ):
+            with self.subTest(user=user, kwargs=kwargs):
+                self.assertQuerySetEqual(
+                    Artifact.objects.filter(
+                        WORKSPACE_ROLES(user, member="workspace", **kwargs)
+                    ).distinct(),
+                    expected,
+                )
 
     @context.disable_permission_checks()
     def test_is_file_in_workspace_default_file_store(self) -> None:

@@ -33,7 +33,7 @@ from debusine.db.models.permissions import (
     permission_check,
     permission_filter,
 )
-from debusine.db.models.scopes import Scope
+from debusine.db.models.scopes import Scope, ScopeRoles
 from debusine.utils.typing_utils import copy_signature_from
 
 if TYPE_CHECKING:
@@ -61,6 +61,38 @@ RESERVED_WORKSPACE_NAMES = frozenset(
 
 #: Regexp matching the structure of workspace names
 workspace_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def WORKSPACE_ROLES(
+    user: "User",
+    *,
+    scope: Sequence[ScopeRoles] = (),
+    workspace: Sequence["WorkspaceRoles"] = (),
+    member: str | None = None,
+) -> Q:
+    """
+    Filter workspaces by role.
+
+    It selects elements for which user has at least one of the given scope or
+    workspace roles.
+
+    Note that this does not enforce uniqueness, and it can select a workspace
+    twice if it's both directly owned and part of an owned scope.
+    """
+    result = Q()
+    if member:
+        if scope:
+            result |= ROLES(user, *scope, member=f"{member}__scope")
+        if workspace:
+            result |= ROLES(user, *workspace, member=member)
+    else:
+        if scope:
+            result |= ROLES(user, *scope, member="scope")
+        if workspace:
+            result |= ROLES(user, *workspace)
+    if not result:
+        raise ValueError("at least one of scope or workspace needs to be set")
+    return result
 
 
 def is_valid_workspace_name(value: str) -> bool:
@@ -99,12 +131,12 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         # This is the same check done in Workspace.set_current, and if changed
         # they need to be kept in sync
         if user.is_authenticated:
-            # Delegate to scope ownership
-            owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
-            constraints |= Q(scope__in=owned_scopes)
-            # Add owned workspaces
-            constraints |= ROLES(user, Workspace.Roles.OWNER)
-        return self.filter(constraints)
+            constraints |= WORKSPACE_ROLES(
+                user,
+                scope=[Scope.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER],
+            )
+        return self.filter(constraints).distinct()
 
     @permission_filter
     def can_create_artifacts(
@@ -120,13 +152,10 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             return self.none()
         # TODO: this allows writing to public workspaces. It reflects the
         # status quo, and it may now be what we want in the long term
-        constraints = Q(public=True)
-        # Delegate to scope ownership
-        owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
-        constraints |= Q(scope__in=owned_scopes)
-        # Add owned workspaces
-        constraints |= ROLES(user, Workspace.Roles.OWNER)
-        return self.filter(constraints)
+        constraints = Q(public=True) | WORKSPACE_ROLES(
+            user, scope=[Scope.Roles.OWNER], workspace=[Workspace.Roles.OWNER]
+        )
+        return self.filter(constraints).distinct()
 
     @permission_filter
     def can_create_arbitrary_work_requests(
@@ -139,12 +168,13 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             return self.none()
         if not user.is_authenticated:
             return self.none()
-        # Delegate to scope ownership
-        owned_scopes = Scope.objects.filter(ROLES(user, Scope.Roles.OWNER))
-        constraints = Q(scope__in=owned_scopes)
-        # Add owned workspaces
-        constraints |= ROLES(user, Workspace.Roles.OWNER)
-        return self.filter(constraints)
+        return self.filter(
+            WORKSPACE_ROLES(
+                user,
+                scope=[Scope.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER],
+            )
+        ).distinct()
 
 
 class WorkspaceManager(models.Manager["Workspace"]):
