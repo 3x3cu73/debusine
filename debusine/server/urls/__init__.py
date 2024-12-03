@@ -9,7 +9,7 @@
 
 """URLs for the server application - API."""
 
-from django.urls import path
+from django.urls import include, path
 
 from debusine.server.views.artifacts import (
     ArtifactRelationsView,
@@ -37,6 +37,10 @@ app_name = 'server'
 
 
 urlpatterns = [
+    path(
+        'auth/',
+        include('rest_framework.urls', namespace='rest_framework'),
+    ),
     path(
         '1.0/whoami/',
         Whoami.as_view(),
