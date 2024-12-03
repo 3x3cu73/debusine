@@ -815,6 +815,26 @@ class LegacyRedirectTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_redirect_signon(self) -> None:
+        """Test redirection on the signon URLs."""
+        scope = settings.DEBUSINE_DEFAULT_SCOPE
+        for path, view_name in (
+            ("/accounts/oidc_callback/{name}/", "signon:oidc_callback"),
+            ("/accounts/bind_identity/{name}/", "signon:bind_identity"),
+            ("/{scope}/accounts/oidc_callback/{name}/", "signon:oidc_callback"),
+            ("/{scope}/accounts/bind_identity/{name}/", "signon:bind_identity"),
+        ):
+            for name in ("foo", "bar"):
+                url = path.format(name=name, scope=scope)
+                with self.subTest(url=url):
+                    response = self.client.get(url)
+                    self.assertRedirects(
+                        response,
+                        reverse(view_name, kwargs={"name": name}),
+                        status_code=status.HTTP_301_MOVED_PERMANENTLY,
+                        fetch_redirect_response=False,
+                    )
+
 
 _sort_table_handle = '<span class="order-active">&#9660;</span>'
 

@@ -198,7 +198,7 @@ class BoundOIDCProvider(BoundProvider):
                 # FIXME: the URL name is currently dependent on the way this
                 # module is deployed. This needs rethinking if we want to
                 # publish this as a reusable module
-                reverse("accounts:oidc_callback", args=(self.name,))
+                reverse("signon:oidc_callback", args=(self.name,))
             ),
         )
         self.tokens = None

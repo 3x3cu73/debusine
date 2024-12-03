@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright 2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine login and accounts URLs Configuration."""
+"""debusine signon URLs Configuration."""
 from django.urls import path
 
 from debusine.server.signon.views import (
@@ -15,16 +15,16 @@ from debusine.server.signon.views import (
     OIDCAuthenticationCallbackView,
 )
 
-app_name = "accounts"
+app_name = "signon"
 
 urlpatterns = [
     path(
-        "accounts/oidc_callback/<name>/",
+        "oidc_callback/<name>/",
         OIDCAuthenticationCallbackView.as_view(),
         name="oidc_callback",
     ),
     path(
-        "accounts/bind_identity/<name>/",
+        "bind_identity/<name>/",
         BindIdentityView.as_view(),
         name="bind_identity",
     ),
