@@ -85,12 +85,13 @@ Expected changes
 ================
 
 * Add new filters to the list of work-requests:
+
   * workflow: restrict to work-requests part of the given workflow
   * status: restrict to work requests having one of the listed "status"
   * result: restrict to work requests having one of the listed "result"
   * task_type: restrict to work requests having one of the listed "task_type"
 
-* Modify all WAIT tasks to explicicitly set the ``needs_input`` key in
+* Modify all WAIT tasks to explicitly set the ``needs_input`` key in
   their ``workflow_data`` field of created work requests. This is probably
   done indirectly by the code that creates work requests as a Task object
   doesn't access its associated WorkRequest directly. Or maybe as part of
@@ -111,7 +112,7 @@ Expected changes
 
   * inside a workspace, the menu bar should have a "Workflows" menu entry.
     Clicking the entry brings you to the list of workflows of that
-    workspace. Opening the menu shows you the list of WorflowTemplate
+    workspace. Opening the menu shows you the list of WorkflowTemplate
     and clicking on a specific workflow template brings you to the list of
     workflows filtered to only show this specific template.
 
