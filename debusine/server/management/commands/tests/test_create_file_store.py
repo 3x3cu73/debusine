@@ -13,15 +13,15 @@ import io
 
 import yaml
 from django.core.management import CommandError
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from debusine.db.models import FileStore
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 @override_settings(LANGUAGE_CODE="en-us")
-class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
+class CreateFileStoreCommandTests(TestCase):
     """Tests for the create_file_store command."""
 
     def test_create_from_file(self) -> None:

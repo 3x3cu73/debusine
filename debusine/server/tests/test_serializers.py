@@ -10,19 +10,22 @@
 """Tests for serializers."""
 
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, ClassVar
 
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import (
+    Artifact,
     DEFAULT_WORKSPACE_NAME,
     File,
+    Token,
     WorkRequest,
     Worker,
+    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -37,21 +40,30 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
 )
-from debusine.test import TestHelpersMixin, utils
+from debusine.test import utils
+from debusine.test.django import TestCase
 
 
-class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
+class WorkRequestSerializerTests(TestCase):
     """Tests for WorkRequestSerializer."""
 
-    def setUp(self) -> None:
+    token: ClassVar[Token]
+    work_request: ClassVar[WorkRequest]
+    work_request_serializer: ClassVar[WorkRequestSerializer]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Initialize test."""
-        self.token = self.playground.create_user_token()
+        super().setUpTestData()
+
+        cls.token = cls.playground.create_user_token()
 
         worker = Worker.objects.create_with_fqdn(
-            'worker.lan', token=self.playground.create_bare_token()
+            'worker.lan', token=cls.playground.create_bare_token()
         )
 
-        self.work_request = self.playground.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,
@@ -59,12 +71,12 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             worker=worker,
             task_name='sbuild',
             task_data={'arch': 'x64'},
-            created_by=self.token.user,
+            created_by=cls.token.user,
         )
 
-        self.work_request_serializer = WorkRequestSerializer(self.work_request)
+        cls.work_request_serializer = WorkRequestSerializer(cls.work_request)
 
-        self.workspace = self.work_request.workspace
+        cls.workspace = cls.work_request.workspace
 
     def test_expected_fields(self) -> None:
         """Serializer returns the expected fields."""
@@ -329,15 +341,21 @@ class ArtifactSerializerTests(TestCase):
         self.assertNotIn("work_space", artifact_serializer.validated_data)
 
 
-class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
+class ArtifactSerializerResponseTests(TestCase):
     """Tests for ArtifactSerializerResponse class."""
 
+    files_to_add: list[str]
+    artifact: ClassVar[Artifact]
+    files: ClassVar[dict[str, bytes]]
+
+    @classmethod
     @context.disable_permission_checks()
-    def setUp(self) -> None:
+    def setUpTestData(cls) -> None:
         """Set up test."""
-        self.files_to_add = ["Makefile", "README.txt"]
-        self.artifact, self.files = self.create_artifact(
-            self.files_to_add, create_files=True, skip_add_files_in_store=True
+        super().setUpTestData()
+        cls.files_to_add = ["Makefile", "README.txt"]
+        cls.artifact, cls.files = cls.playground.create_artifact(
+            cls.files_to_add, create_files=True, skip_add_files_in_store=True
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
@@ -410,7 +428,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         self.assertEqual(actual, expected)
 
 
-class LookupSingleSerializerTests(TestHelpersMixin, TestCase):
+class LookupSingleSerializerTests(TestCase):
     """Tests for LookupSingleSerializer."""
 
     def test_expect_type(self) -> None:
@@ -442,7 +460,7 @@ class LookupSingleSerializerTests(TestHelpersMixin, TestCase):
                 )
 
 
-class LookupMultipleSerializerTests(TestHelpersMixin, TestCase):
+class LookupMultipleSerializerTests(TestCase):
     """Tests for LookupMultipleSerializer."""
 
     def test_expect_type(self) -> None:

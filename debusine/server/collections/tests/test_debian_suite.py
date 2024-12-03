@@ -11,10 +11,9 @@
 
 from datetime import datetime
 from operator import itemgetter
-from typing import Any
+from typing import Any, ClassVar
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
@@ -24,11 +23,13 @@ from debusine.db.models import (
     CollectionItem,
     CollectionItemMatchConstraint,
     FileInArtifact,
+    User,
+    Workspace,
     default_workspace,
 )
 from debusine.server.collections import DebianSuiteManager, ItemAdditionError
 from debusine.server.collections.debian_suite import make_pool_filename
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 class MakePoolFilenameTests(TestCase):
@@ -49,24 +50,32 @@ class MakePoolFilenameTests(TestCase):
         )
 
 
-class DebianSuiteManagerTests(TestHelpersMixin, TestCase):
+class DebianSuiteManagerTests(TestCase):
     """Tests for DebianSuiteManager."""
 
-    def setUp(self) -> None:
+    user: ClassVar[User]
+    workspace: ClassVar[Workspace]
+    collection: ClassVar[Collection]
+    manager: ClassVar[DebianSuiteManager]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Set up tests."""
-        self.user = get_user_model().objects.create_user(
+        super().setUpTestData()
+
+        cls.user = get_user_model().objects.create_user(
             username="John", email="john@example.org"
         )
 
-        self.workspace = default_workspace()
+        cls.workspace = default_workspace()
 
-        self.collection = Collection.objects.create(
+        cls.collection = Collection.objects.create(
             name="Debian",
             category=CollectionCategory.SUITE,
-            workspace=self.workspace,
+            workspace=cls.workspace,
         )
 
-        self.manager = DebianSuiteManager(collection=self.collection)
+        cls.manager = DebianSuiteManager(collection=cls.collection)
 
     def create_source_package(
         self, name: str, version: str, paths: list[str]

@@ -22,7 +22,6 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 from debian.deb822 import Packages, Sources
-from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
@@ -40,10 +39,10 @@ from debusine.server.tasks.aptmirror import (
     PlanReplace,
 )
 from debusine.tasks import TaskConfigError
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class APTMirrorTests(TestHelpersMixin, TestCase):
+class APTMirrorTests(TestCase):
     """Test the :py:class:`APTMirror` task."""
 
     def create_suite_collection(self, name: str) -> Collection:

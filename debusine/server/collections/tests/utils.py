@@ -17,10 +17,10 @@ from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CollectionTestMixin(TestHelpersMixin):
+class CollectionTestMixin(TestCase):
     """Utility functions to create test collections."""
 
     def create_source_package(

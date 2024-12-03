@@ -13,14 +13,12 @@ import io
 import tarfile
 from pathlib import Path
 
-from django.test import TestCase
-
 from debusine.db.context import context
 from debusine.server.tar import TarArtifact
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class TarArtifactTests(TestHelpersMixin, TestCase):
+class TarArtifactTests(TestCase):
     """Tests for TarArtifact class."""
 
     playground_memory_file_store = False
