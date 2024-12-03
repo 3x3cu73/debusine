@@ -909,6 +909,7 @@ class WorkRequestTests(TestCase):
         # Supersedes is set to None
         self.assertIsNone(wr1.supersedes)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_superseded(self) -> None:
         """Superseded work requests cannot be retried."""
         wr = self.workflow.create_child("noop")
@@ -924,6 +925,7 @@ class WorkRequestTests(TestCase):
         ):
             wr.retry()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_aborted_failed(self) -> None:
         """Only aborted/failed work requests can be retried."""
         wr = self.workflow.create_child("noop")
@@ -965,6 +967,7 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_task_type(self) -> None:
         """Only some task types can be retried."""
         wr = self.workflow.create_child("noop")
@@ -985,6 +988,7 @@ class WorkRequestTests(TestCase):
         with self.assertRaisesRegex(CannotRetry, msg):
             wr.retry()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_invalid_task_data(self) -> None:
         """Work request with invalid task data cannot be retried."""
         wr = self.workflow.create_child("noop")
@@ -998,6 +1002,7 @@ class WorkRequestTests(TestCase):
             wr.retry()
 
     @preserve_task_registry()
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_verify_retry_if_lookups_fail(self) -> None:
         """Work requests with unsatisfiable lookups can't retry."""
         wr = self.workflow.create_child("noop")
@@ -1044,6 +1049,7 @@ class WorkRequestTests(TestCase):
         self.assertTrue(wr.verify_retry())
         wr.retry()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_supersede(self) -> None:
         """Test behaviour of retry, superseding work requests."""
         # An aborted workflow, with a failed task and one depending on it
@@ -1121,6 +1127,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
         self.assertIsNone(self.workflow.completed_at)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_supersede_blocked_by_dep(self) -> None:
         """A retried work request is BLOCKED if it has incomplete deps."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
@@ -1142,6 +1149,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr.superseded, wr_new)
         self.assertQuerySetEqual(wr_new.dependencies.all(), [wr_dep])
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_supersede_blocked_manual(self) -> None:
         """A retried work request is BLOCKED if it needs manual unblocking."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
@@ -1162,6 +1170,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_new.supersedes, wr)
         self.assertEqual(wr.superseded, wr_new)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_supersede_increments_retry_count(self) -> None:
         """Retrying a task increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
@@ -1178,6 +1187,7 @@ class WorkRequestTests(TestCase):
 
         self.assertEqual(wr_new.workflow_data_json, {"retry_count": 2})
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_in_running_workflow(self) -> None:
         """Test retrying a task in a running workflow."""
         # An aborted workflow, with a failed task and one depending on it
@@ -1199,6 +1209,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.workflow.completed_at, now)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_in_failed_workflow(self) -> None:
         """Test retrying a task in a failed workflow."""
         # An aborted workflow, with a failed task and one depending on it
@@ -1222,6 +1233,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertIsNone(self.workflow.completed_at)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_internal(self) -> None:
         """Internal work requests can be retried."""
         wr_aborted = WorkRequest.objects.create_synchronization_point(
@@ -1233,6 +1245,7 @@ class WorkRequestTests(TestCase):
         self.assertTrue(wr_aborted.verify_retry())
         wr_aborted.retry()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_empty_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
@@ -1247,6 +1260,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(self.workflow.result, WorkRequest.Results.SUCCESS)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
         wr_completed = self.workflow.create_child("noop")
@@ -1301,6 +1315,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(self.workflow.result, WorkRequest.Results.SUCCESS)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow_calls(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
         wr_aborted = self.workflow.create_child("noop")
@@ -1330,6 +1345,7 @@ class WorkRequestTests(TestCase):
         orchestrate_workflow.assert_called_with(self.workflow)
         maybe_finish_workflow.assert_called()
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow_child_fails(self) -> None:
         """Test retrying a workflow with a child that cannot retry."""
         wr_aborted1 = self.workflow.create_child("noop")
@@ -1412,16 +1428,17 @@ class WorkRequestTests(TestCase):
         self.assertEqual(wr_unretriable.status, WorkRequest.Statuses.ABORTED)
         self.assertEqual(wr_aborted2.status, WorkRequest.Statuses.ABORTED)
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_workflow_increments_retry_count(self) -> None:
         """Retrying a workflow increments its retry count."""
         self.workflow.status = WorkRequest.Statuses.ABORTED
         self.workflow.workflow_data = WorkRequestWorkflowData(retry_count=1)
         self.workflow.save()
-
         wr = self.workflow.retry()
         self.assertEqual(wr.pk, self.workflow.pk)
         self.assertEqual(wr.workflow_data_json, {"retry_count": 2})
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_update_debusine_promise_work_request_id(self) -> None:
         """Test retrying updates promise of the expected work request id."""
         user = self.playground.get_default_user()

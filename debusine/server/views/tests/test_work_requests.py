@@ -37,14 +37,18 @@ from debusine.db.models import (
     WorkRequest,
     Worker,
 )
+from debusine.db.playground import scenarios
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
+    AllowAll,
+    DenyAll,
     JSONResponseProtocol,
     TestCase,
     TestResponseType,
+    override_permission,
 )
 from debusine.test.utils import date_time_to_isoformat_rest_framework
 
@@ -866,7 +870,8 @@ class WorkRequestRetryViewTests(TestCase):
 
     def test_post_cannot_retry(self) -> None:
         """Target work request cannot be retried."""
-        self.assertFalse(self.work_request.verify_retry())
+        with override_permission(WorkRequest, "can_retry", DenyAll):
+            self.assertFalse(self.work_request.verify_retry())
         response = self.post()
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertResponseProblem(
@@ -876,6 +881,7 @@ class WorkRequestRetryViewTests(TestCase):
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
+    @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_post_success(self) -> None:
         """Client POST retries the WorkRequest and the new gets created."""
         self.work_request.status = WorkRequest.Statuses.ABORTED
@@ -899,6 +905,7 @@ class WorkRequestRetryViewTests(TestCase):
 class WorkRequestUnblockViewTests(WorkRequestTestCase):
     """Tests for :py:class:`WorkRequestUnblockView`."""
 
+    scenario = scenarios.DefaultContext()
     workflow: ClassVar[WorkRequest]
     work_request: ClassVar[WorkRequest]
     token: ClassVar[Token]
@@ -922,7 +929,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         cls.work_request.unblock_strategy = WorkRequest.UnblockStrategy.MANUAL
         cls.work_request.save()
         # This token would be used by a debusine client using the API
-        cls.token = cls.playground.create_user_token()
+        cls.token = cls.scenario.user_token
 
     def post(
         self,
@@ -977,17 +984,14 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="You do not have permission to perform this action.",
+            f"{self.token.user} cannot unblock {self.work_request.id}",
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
     def test_post_neither_notes_nor_action(self) -> None:
         """At least one of notes and action must be set."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         response = self.post(work_request_id=self.work_request.id)
 
         self.assertResponseProblem(
@@ -999,11 +1003,9 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
-        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
+        self.scenario.workspace_owners.users.add(self.scenario.user)
 
+        max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
         response = self.post(work_request_id=max_id + 1)
 
         self.assertResponseProblem(
@@ -1016,9 +1018,8 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_manual(self) -> None:
         """The work request must have the manual unblock strategy."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
+
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
         self.work_request.save()
 
@@ -1032,9 +1033,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_part_of_workflow(self) -> None:
         """The work request must be part of a workflow."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request = self.playground.create_work_request(
             task_name="noop",
             status=WorkRequest.Statuses.BLOCKED,
@@ -1051,9 +1050,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_not_blocked(self) -> None:
         """The work request must currently be blocked."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
 
@@ -1066,9 +1063,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_accept(self) -> None:
         """Accept a blocked work request."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
             work_request_id=self.work_request.id,
@@ -1094,9 +1089,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject(self) -> None:
         """Reject a blocked work request."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
             work_request_id=self.work_request.id,
@@ -1123,9 +1116,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
             work_request_id=self.work_request.id, notes="Not sure"
@@ -1148,9 +1139,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
     def test_post_reject_retry_accept(self) -> None:
         """Reject a blocked work request, then retry it, then accept it."""
         assert self.token.user is not None
-        self.playground.add_user_permission(
-            self.token.user, WorkRequest, "change_workrequest"
-        )
+        self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
             work_request_id=self.work_request.id,
