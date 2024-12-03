@@ -15,7 +15,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Group, Scope, Token, User, system_user
+from debusine.db.models import Group, Scope, Token, User, Workspace, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
@@ -96,6 +96,23 @@ class PermissionsTests(TestCase):
         self.assertQuerySetEqual(
             Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)),
             [self.scope],
+        )
+
+    def test_ROLES_member(self) -> None:
+        """Test the ROLES Q object with member argument."""
+        workspace = self.playground.get_default_workspace()
+        self.assertQuerySetEqual(
+            Workspace.objects.filter(
+                ROLES(self.user, Scope.Roles.OWNER, member="scope")
+            ),
+            [],
+        )
+        self.group.users.add(self.user)
+        self.assertQuerySetEqual(
+            Workspace.objects.filter(
+                ROLES(self.user, Scope.Roles.OWNER, member="scope")
+            ),
+            [workspace],
         )
 
     def test_permission_error_template(self) -> None:

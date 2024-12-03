@@ -34,9 +34,21 @@ M = TypeVar("M", bound=Model)
 QS = TypeVar("QS", bound=QuerySet[Any, Any])
 
 
-def ROLES(user: "User", *roles: "Roles") -> Q:
-    """Select elements for which user has at least one of the given roles."""
-    return Q(roles__group__users=user, roles__role__in=roles)
+def ROLES(user: "User", /, *roles: "Roles", member: str | None = None) -> Q:
+    """
+    Select elements for which user has at least one of the given roles.
+
+    :param member: if provided, the check is done on the named member resource
+    """
+    if member:
+        return Q(
+            **{
+                f"{member}__roles__group__users": user,
+                f"{member}__roles__role__in": roles,
+            }
+        )
+    else:
+        return Q(roles__group__users=user, roles__role__in=roles)
 
 
 P: TypeAlias = Callable[[M, PermissionUser], bool]
