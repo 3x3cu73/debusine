@@ -22,9 +22,7 @@ class LoginTests(ViewTestMixin, TestCase):
     def test_view(self) -> None:
         """Generic test of the view."""
         next_path = "/workers"
-        response = self.client.get(
-            reverse("accounts:login") + f"?next={next_path}"
-        )
+        response = self.client.get(reverse("login") + f"?next={next_path}")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -49,7 +47,7 @@ class LoginTests(ViewTestMixin, TestCase):
     def test_login_form_errors(self) -> None:
         """If the form has errors: template renders them."""
         response = self.client.post(
-            reverse("accounts:login"), {"username": "", "password": ""}
+            reverse("login"), {"username": "", "password": ""}
         )
 
         self.assertContains(
@@ -62,12 +60,12 @@ class LoginTests(ViewTestMixin, TestCase):
         """
         _base.html do not include ?next=login path.
 
-        URL for accounts:login add is_login_view, _base.html use the variable
+        URL for login add is_login_view, _base.html use the variable
         to not add ?next={next_path}
         """
-        response = self.client.get(reverse("accounts:login"))
+        response = self.client.get(reverse("login"))
 
-        next_path = reverse("accounts:login")
+        next_path = reverse("login")
         self.assertNotContains(response, f"?next={next_path}")
 
 

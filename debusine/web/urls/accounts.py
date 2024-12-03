@@ -8,7 +8,6 @@
 # contained in the LICENSE file.
 
 """debusine login and accounts URLs Configuration."""
-from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from debusine.server.signon.views import (
@@ -20,14 +19,6 @@ from debusine.web.views import LogoutView
 app_name = "accounts"
 
 urlpatterns = [
-    path(
-        "login/",
-        auth_views.LoginView.as_view(
-            template_name="account/login.html",
-            extra_context={"is_login_view": True},
-        ),
-        name="login",
-    ),
     path(
         "logout/",
         LogoutView.as_view(

@@ -95,7 +95,7 @@ class SalsaSignonViews(TestCase):
 
     def test_login_links(self) -> None:
         """Login form shows link to authenticate with salsa."""
-        response = self.client.get(reverse("accounts:login"))
+        response = self.client.get(reverse("login"))
 
         # Collect urls to the salsa provider
         external_urls = self._collect_urls(
