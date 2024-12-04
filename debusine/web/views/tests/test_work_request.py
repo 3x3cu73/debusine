@@ -1322,18 +1322,19 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_not_logged_in(self) -> None:
         """A non-authenticated request cannot review a blocked work request."""
-        for method in ("get", "post"):
-            with self.subTest(method):
-                response = getattr(self.client, method)(
-                    self.work_request.get_absolute_url_unblock()
-                )
-                self.assertEqual(
-                    response.status_code, status.HTTP_403_FORBIDDEN
-                )
-                self.assertEqual(
-                    response.context["exception"],
-                    f"AnonymousUser cannot unblock {self.work_request}",
-                )
+        url = self.work_request.get_absolute_url_unblock()
+
+        response = self.client.get(url)
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            f"AnonymousUser cannot unblock {self.work_request}",
+        )
 
     def test_without_permission(self) -> None:
         """A special permission is required."""
