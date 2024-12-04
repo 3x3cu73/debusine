@@ -9,14 +9,14 @@
 
 """Views for the server application: base infrastructure."""
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import View
-from rest_framework import status
-from rest_framework.exceptions import APIException
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, ErrorDetail
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.generics import (
     CreateAPIView,
@@ -94,7 +94,7 @@ class ProblemResponse(JsonResponse):
         self,
         title: str,
         detail: str | None = None,
-        validation_errors: dict[str, Any] | None = None,
+        validation_errors: Iterable[Any] | None = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> None:
         """
@@ -125,7 +125,7 @@ class DebusineAPIException(APIException):
         self,
         title: str,
         detail: str | None = None,
-        validation_errors: dict[str, Any] | None = None,
+        validation_errors: Iterable[Any] | None = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> None:
         """Initialize with ProblemResponse's arguments."""
@@ -308,6 +308,30 @@ class BaseAPIView(APIView):
             detail=f"Workspace {workspace} not found in scope {context.scope}",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    def raise_deserialization_error(
+        self, serializer: serializers.BaseSerializer[Any], title: str
+    ) -> NoReturn:
+        """
+        Raise a suitable API exception when deserialization fails.
+
+        This ensures that we raise the same error for workspace-not-found
+        failures during deserialization as in other situations.
+        """
+        if (
+            isinstance(serializer, serializers.Serializer)
+            and (workspace_errors := serializer.errors.get("workspace", []))
+            and all(
+                isinstance(error, ErrorDetail)
+                and error.code == "does_not_exist"
+                for error in workspace_errors
+            )
+        ):
+            self._raise_workspace_not_found(serializer.data["workspace"])
+        else:
+            raise DebusineAPIException(
+                title=title, validation_errors=serializer.errors
+            )
 
     def set_current_workspace(
         self,

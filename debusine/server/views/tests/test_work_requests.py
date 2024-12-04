@@ -14,7 +14,6 @@ from base64 import b64encode
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime
-from datetime import timezone as tz
 from typing import Any, ClassVar
 from unittest import mock
 
@@ -32,10 +31,11 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    DEFAULT_WORKSPACE_NAME,
     Token,
     WorkRequest,
     Worker,
+    Workspace,
+    default_workspace,
 )
 from debusine.db.playground import scenarios
 from debusine.server.serializers import WorkRequestSerializer
@@ -99,7 +99,7 @@ class WorkRequestTestCase(TestCase):
                 'status': work_request.status,
                 'result': work_request.result,
                 'artifacts': artifact_ids,
-                'workspace': DEFAULT_WORKSPACE_NAME,
+                'workspace': work_request.workspace.name,
                 'created_by': work_request.created_by.id,
             },
         )
@@ -185,7 +185,7 @@ class WorkRequestTestCase(TestCase):
                             .order_by("id")
                             .values_list("id", flat=True)
                         ),
-                        'workspace': DEFAULT_WORKSPACE_NAME,
+                        'workspace': work_request.workspace.name,
                         'created_by': work_request.created_by.id,
                     }
                     for work_request in work_requests
@@ -194,11 +194,15 @@ class WorkRequestTestCase(TestCase):
         )
 
     def assert_response_work_request_id_exists(
-        self, response: TestResponseType
+        self, response: TestResponseType, workspace: Workspace
     ) -> None:
         """Assert that there is a WorkRequest with id == response["id"]."""
         work_request_id = response.json()["id"]
-        self.assertTrue(WorkRequest.objects.filter(id=work_request_id).exists())
+        self.assertTrue(
+            WorkRequest.objects.filter(
+                id=work_request_id, workspace=workspace
+            ).exists()
+        )
 
 
 class WorkRequestViewTests(WorkRequestTestCase):
@@ -224,18 +228,18 @@ class WorkRequestViewTests(WorkRequestTestCase):
         super().setUpTestData()
         cls.artifact, _ = cls.playground.create_artifact()
 
-    def create_test_work_request(self) -> None:
+    def create_test_work_request(
+        self, workspace: Workspace | None = None
+    ) -> WorkRequest:
         """Create a work request for testing."""
-        self.work_request_01 = self.playground.create_work_request(
+        work_request = self.playground.create_work_request(
             worker=self.worker_01,
             task_name='sbuild',
             task_data={'architecture': 'amd64'},
             status=WorkRequest.Statuses.PENDING,
+            workspace=workspace,
         )
-        self.work_request_01.created_at = datetime(
-            2022, 2, 22, 16, 31, 24, 242244, tz.utc
-        )
-        self.work_request_01.save()
+        return work_request
 
     def create_superuser_token(self) -> Token:
         """Create a token for a superuser."""
@@ -250,15 +254,19 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self,
         work_request_serialized: dict[str, Any],
         token: Token | None = None,
+        scope: str | None = None,
     ) -> TestResponseType:
         """Post work_request to the endpoint api:work-requests."""
         if token is None:
             token = self.token
+        headers = {"Token": token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
 
         response = self.client.post(
             reverse('api:work-requests'),
             data=work_request_serialized,
-            headers={"token": token.key},
+            headers=headers,
             content_type="application/json",
         )
 
@@ -268,12 +276,12 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """An enabled token is needed to request a WorkRequest."""
         self.token.disable()
         self.token.save()
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
 
         response = self.client.get(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             headers={"token": self.token.key},
         )
@@ -305,18 +313,18 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_get_work_request_success(self) -> None:
         """Return HTTP 200 and the correct information for the WorkRequest."""
         assert self.worker_01.token is not None
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
 
         response = self.client.get(
             reverse(
                 'api:work-request-detail',
-                kwargs={'work_request_id': self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             headers={"token": self.worker_01.token.key},
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.check_response_for_work_request(response, self.work_request_01)
+        self.check_response_for_work_request(response, work_request)
 
     def test_get_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
@@ -332,15 +340,59 @@ class WorkRequestViewTests(WorkRequestTestCase):
             headers={"token": self.worker_01.token.key},
         )
 
-        self.assertEqual(
-            response.json(), {'detail': 'Work request id not found'}
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_get_work_request_honours_scope(self) -> None:
+        """Getting a work request looks it up in the current scope."""
+        assert self.worker_01.token is not None
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        work_request = self.create_test_work_request(workspace=workspace)
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.worker_01.token.key,
+                "X-Debusine-Scope": work_request.workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(response, work_request)
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.worker_01.token.key,
+                "X-Debusine-Scope": scope2.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
 
     def verify_post_success(
         self,
         *,
-        workspace_name: str | None = None,
+        workspace: Workspace | None = None,
         input_artifact_id: int | None = None,
     ) -> None:
         """Client POST a WorkRequest and verifies it gets created."""
@@ -356,8 +408,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
             },
         }
 
-        if workspace_name is not None:
-            work_request_serialized['workspace'] = workspace_name
+        if workspace is not None:
+            work_request_serialized["workspace"] = workspace.name
 
         with (
             self.captureOnCommitCallbacks(execute=True),
@@ -365,7 +417,10 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 "debusine.server.scheduler.schedule_task.delay"
             ) as mock_schedule_task_delay,
         ):
-            response = self.post_work_requests(work_request_serialized)
+            response = self.post_work_requests(
+                work_request_serialized,
+                scope=workspace.scope.name if workspace is not None else None,
+            )
         work_request = WorkRequest.objects.latest('created_at')
 
         # Response contains the serialized WorkRequest
@@ -379,11 +434,13 @@ class WorkRequestViewTests(WorkRequestTestCase):
         # A scheduler run was requested via Celery
         mock_schedule_task_delay.assert_called_once()
 
-        expected_workspace_name = workspace_name or DEFAULT_WORKSPACE_NAME
-        self.assertEqual(response.json()["workspace"], expected_workspace_name)
+        expected_workspace = workspace or default_workspace()
+        self.assertEqual(response.json()["workspace"], expected_workspace.name)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assert_response_work_request_id_exists(response)
+        self.assert_response_work_request_id_exists(
+            response, expected_workspace
+        )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_testing(self) -> None:
@@ -395,7 +452,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
             artifact, _ = self.playground.create_artifact(workspace=workspace)
         self.verify_post_success(
-            workspace_name=workspace.name, input_artifact_id=artifact.id
+            workspace=workspace, input_artifact_id=artifact.id
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -408,6 +465,53 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Client POST a WorkRequest without specifying a workspace."""
         self.token = self.create_superuser_token()
         self.verify_post_success()
+
+    @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
+    def test_post_work_request_honours_scope(self) -> None:
+        """POST checks that the workspace is in the current scope."""
+        assert self.worker_01.token is not None
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+
+        for workspace in (workspace1, workspace2):
+            self.verify_post_success(workspace=workspace)
+
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(
+                {"workspace": workspace1.name, "task_name": "noop"},
+                scope=scope3.name,
+            )
+        self.assertResponseProblem(
+            response,
+            "workspace not found",
+            detail_pattern="Workspace common-name not found in scope scope3",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_work_request_no_default_workspace(self) -> None:
+        """POST with no workspace in a scope without a default workspace."""
+        assert self.worker_01.token is not None
+        scope = self.playground.get_or_create_scope("empty-scope")
+
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests(
+                {"task_name": "noop"}, scope=scope.name
+            )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize work request",
+            validation_errors_pattern=(
+                r"'workspace': \['This field is required\.'\]"
+            ),
+        )
 
     def test_post_task_name_invalid(self) -> None:
         """Client POST a WorkRequest its task_name is invalid."""
@@ -450,7 +554,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.post_work_requests(work_request_serialized, token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assert_response_work_request_id_exists(response)
+        self.assert_response_work_request_id_exists(
+            response, default_workspace()
+        )
 
     def test_post_work_request_too_many_fields(self) -> None:
         """Post request with too many fields: returns HTTP 400 and error."""
@@ -585,16 +691,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_list_work_request_one_page(self) -> None:
         """Return a single page if there are only a few work requests."""
         assert self.worker_01.token is not None
-        work_requests: list[WorkRequest] = []
-        for _ in range(3):
-            work_request = self.playground.create_work_request(
-                worker=self.worker_01,
-                task_name='sbuild',
-                task_data={'architecture': 'amd64'},
-                status=WorkRequest.Statuses.PENDING,
-            )
-            work_request.save()
-            work_requests.insert(0, work_request)
+        work_requests = list(
+            reversed([self.create_test_work_request() for _ in range(3)])
+        )
 
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
@@ -605,19 +704,49 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request_list(response, work_requests)
 
+    def test_list_work_request_honours_scope(self) -> None:
+        """Listing work requests filters to the current scope."""
+        assert self.worker_01.token is not None
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="workspace1", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="workspace2", public=True
+        )
+        work_requests: dict[str, list[WorkRequest]] = {}
+        for workspace in (workspace1, workspace2):
+            work_requests[str(workspace)] = list(
+                reversed(
+                    [
+                        self.create_test_work_request(workspace=workspace)
+                        for _ in range(3)
+                    ]
+                )
+            )
+
+        for workspace in (workspace1, workspace2):
+            with mock.patch.object(WorkRequestPagination, "page_size", 5):
+                response = self.client.get(
+                    reverse("api:work-requests"),
+                    headers={
+                        "Token": self.worker_01.token.key,
+                        "X-Debusine-Scope": workspace.scope.name,
+                    },
+                )
+
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.check_response_for_work_request_list(
+                response, work_requests[str(workspace)]
+            )
+
     def test_list_work_request_multiple_pages(self) -> None:
         """Return multiple pages if there are many work requests."""
         assert self.worker_01.token is not None
-        work_requests: list[WorkRequest] = []
-        for _ in range(10):
-            work_request = self.playground.create_work_request(
-                worker=self.worker_01,
-                task_name='sbuild',
-                task_data={'architecture': 'amd64'},
-                status=WorkRequest.Statuses.PENDING,
-            )
-            work_request.save()
-            work_requests.insert(0, work_request)
+        work_requests = list(
+            reversed([self.create_test_work_request() for _ in range(10)])
+        )
 
         with mock.patch.object(WorkRequestPagination, 'page_size', 5):
             response = self.client.get(
@@ -643,7 +772,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_success(self) -> None:
         """Patch a work request and return its new representation."""
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.add_user_permission(
@@ -653,7 +782,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_adjustment": 100},
             headers={"token": token.key},
@@ -661,19 +790,19 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.work_request_01.refresh_from_db()
-        self.assertEqual(self.work_request_01.priority_adjustment, 100)
-        self.check_response_for_work_request(response, self.work_request_01)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.priority_adjustment, 100)
+        self.check_response_for_work_request(response, work_request)
 
     def test_patch_work_request_empty(self) -> None:
         """An empty patch to a work request does nothing."""
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
         token = self.playground.create_user_token()
 
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={},
             headers={"token": token.key},
@@ -681,18 +810,59 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.work_request_01.refresh_from_db()
-        self.assertEqual(self.work_request_01.priority_adjustment, 0)
-        self.check_response_for_work_request(response, self.work_request_01)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.priority_adjustment, 0)
+        self.check_response_for_work_request(response, work_request)
 
-    def test_patch_work_request_anonymous(self) -> None:
-        """Anonymous users may not patch work requests."""
-        self.create_test_work_request()
+    def test_patch_work_request_honours_scope(self) -> None:
+        """Patching a work request looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        work_request = self.create_test_work_request(workspace=workspace)
+        token = self.playground.create_user_token()
 
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": token.key,
+                "X-Debusine-Scope": work_request.workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": token.key,
+                "X-Debusine-Scope": scope2.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_patch_work_request_anonymous(self) -> None:
+        """Anonymous users may not patch work requests."""
+        work_request = self.create_test_work_request()
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_adjustment": -100},
             content_type="application/json",
@@ -707,15 +877,13 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_own_request_negative_adjustment(self) -> None:
         """Users can set negative adjustments on their own work requests."""
-        self.create_test_work_request()
-        token = self.playground.create_user_token(
-            user=self.work_request_01.created_by
-        )
+        work_request = self.create_test_work_request()
+        token = self.playground.create_user_token(user=work_request.created_by)
 
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_adjustment": -100},
             headers={"token": token.key},
@@ -723,21 +891,19 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.work_request_01.refresh_from_db()
-        self.assertEqual(self.work_request_01.priority_adjustment, -100)
-        self.check_response_for_work_request(response, self.work_request_01)
+        work_request.refresh_from_db()
+        self.assertEqual(work_request.priority_adjustment, -100)
+        self.check_response_for_work_request(response, work_request)
 
     def test_patch_work_request_own_request_positive_adjustment(self) -> None:
         """Users cannot set positive adjustments on their own work requests."""
-        self.create_test_work_request()
-        token = self.playground.create_user_token(
-            user=self.work_request_01.created_by
-        )
+        work_request = self.create_test_work_request()
+        token = self.playground.create_user_token(user=work_request.created_by)
 
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_adjustment": 100},
             headers={"token": token.key},
@@ -752,13 +918,13 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_without_permission(self) -> None:
         """Setting positive adjustments requires a special permission."""
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
         token = self.playground.create_user_token()
 
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_adjustment": 100},
             headers={"token": token.key},
@@ -773,7 +939,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_patch_work_request_disallowed_property(self) -> None:
         """Only certain properties of work requests may be patched."""
-        self.create_test_work_request()
+        work_request = self.create_test_work_request()
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.add_user_permission(
@@ -783,7 +949,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         response = self.client.patch(
             reverse(
                 "api:work-request-detail",
-                kwargs={"work_request_id": self.work_request_01.id},
+                kwargs={"work_request_id": work_request.id},
             ),
             data={"priority_base": 100},
             headers={"token": token.key},
@@ -791,7 +957,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
         self.assertResponseProblem(
-            response, "Error", detail_pattern="Invalid fields: priority_base"
+            response,
+            "Cannot deserialize work request update",
+            validation_errors_pattern="Invalid fields: priority_base",
         )
 
     @contextmanager

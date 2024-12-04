@@ -123,7 +123,7 @@ class WorkRequestSerializerTests(TestCase):
         only_fields: list[str] | None,
         is_valid_expected: bool,
         errors: dict[str, Any] | None = None,
-    ) -> None:
+    ) -> WorkRequestSerializer:
         """Validate data using only_fields and expects is_valid_expected."""
         work_request_serializer = WorkRequestSerializer(
             data=data, only_fields=only_fields
@@ -133,8 +133,11 @@ class WorkRequestSerializerTests(TestCase):
         if errors is not None:
             self.assertEqual(work_request_serializer.errors, errors)
 
+        return work_request_serializer
+
     def test_validate_only_fields_invalid(self) -> None:
         """Use only_fields with an extra field."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -162,6 +165,7 @@ class WorkRequestSerializerTests(TestCase):
 
     def test_validate_only_fields_valid(self) -> None:
         """Use only_fields with an extra field in data."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -174,6 +178,7 @@ class WorkRequestSerializerTests(TestCase):
 
     def test_validate_without_only_fields(self) -> None:
         """is_valid() return True: not using only_fields."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'workspace': self.workspace.name,
@@ -188,6 +193,71 @@ class WorkRequestSerializerTests(TestCase):
         self.assertEqual(
             work_request_serialized["workspace"], self.workspace.name
         )
+
+    def test_workspace_name_resolved_in_current_scope(self) -> None:
+        """The given workspace name is resolved in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        data = {
+            "task_name": "sbuild",
+            "workspace": "common-name",
+            "created_by": self.token.user_id,
+        }
+        only_fields = ["task_name", "workspace", "created_by"]
+
+        for workspace in (workspace1, workspace2):
+            with context.local():
+                context.set_scope(workspace.scope)
+                work_request_serializer = self.assert_is_valid(
+                    data, only_fields, True
+                )
+                self.assertEqual(
+                    work_request_serializer.validated_data["workspace"],
+                    workspace,
+                )
+
+        with context.local():
+            context.set_scope(scope3)
+            self.assert_is_valid(data, only_fields, False)
+
+    def test_default_workspace(self) -> None:
+        """Use the default workspace name in the current scope, if it exists."""
+        data = {"task_name": "noop", "created_by": self.token.user_id}
+        only_fields = ["task_name", "workspace", "created_by"]
+
+        with context.local():
+            context.set_scope(self.playground.default_scope)
+            work_request_serializer = self.assert_is_valid(
+                data, only_fields, True
+            )
+            self.assertEqual(
+                work_request_serializer.validated_data["workspace"],
+                self.playground.get_default_workspace(),
+            )
+
+        with context.local():
+            context.set_scope(
+                self.playground.get_or_create_scope("empty-scope")
+            )
+            self.assert_is_valid(
+                data,
+                only_fields,
+                False,
+                {
+                    "workspace": [
+                        ErrorDetail(
+                            string="This field is required.", code="required"
+                        )
+                    ]
+                },
+            )
 
 
 class WorkerRegisterSerializerTests(TestCase):
