@@ -17,7 +17,8 @@ from django.core.management import CommandError, CommandParser
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Collection, FileStore, Scope, Workspace
+from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -60,6 +61,15 @@ class Command(DebusineBaseCommand):
                 "workspace (default: create singleton collections)"
             ),
         )
+        parser.add_argument(
+            "--with-owners-group",
+            type=str,
+            nargs="?",
+            metavar="name",
+            const="Owners",
+            help="Ensure the workspace has the named owners group"
+            " (optional name defaults to 'Owners')",
+        )
 
     @context.disable_permission_checks()
     def handle(
@@ -89,6 +99,12 @@ class Command(DebusineBaseCommand):
             if options["singleton_collections"]:
                 for category in SINGLETON_COLLECTION_CATEGORIES:
                     Collection.objects.create_singleton(category, workspace)
+            if options["with_owners_group"]:
+                # Make sure the workspace has an Owners group
+                admin_group, _ = Group.objects.get_or_create(
+                    scope=scope, name=options["with_owners_group"]
+                )
+                workspace.assign_role(WorkspaceRole.Roles.OWNER, admin_group)
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),

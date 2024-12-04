@@ -15,7 +15,8 @@ from django.core.management import CommandError
 from django.test import override_settings
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
-from debusine.db.models import FileStore, Scope, Workspace
+from debusine.db.models import FileStore, Group, Scope, Workspace
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
@@ -170,5 +171,22 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertQuerySetEqual(
             workspace.collections.values_list("category", flat=True), []
         )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_create_workspace_with_owners_group(self) -> None:
+        """Create a workspace with an owners group."""
+        name = "test"
+        stdout, stderr, exit_code = call_command(
+            "create_workspace",
+            self.scope.name + "/" + name,
+            "--with-owners-group",
+        )
+
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
+
+        admin_group = Group.objects.get(scope=self.scope, name="Owners")
+        role = WorkspaceRole.objects.get(resource=workspace, group=admin_group)
+        self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
