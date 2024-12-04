@@ -251,10 +251,6 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
     """Form for creating a Work Request."""
 
     yaml_fields = ["task_data"]
-    allowed_task_types: list[TaskTypes] = [
-        # TaskTypes.SERVER,
-        TaskTypes.WORKER,
-    ]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize WorkRequestForm."""
@@ -262,37 +258,18 @@ class WorkRequestForm(YamlMixin, BootstrapMixin, ModelFormBase[WorkRequest]):
         self.workspace = kwargs.pop("workspace")
         super().__init__(*args, **kwargs)
 
-        tasks = sum(
-            (BaseTask.task_names(t) for t in self.allowed_task_types), start=[]
-        )
+        tasks = BaseTask.task_names(TaskTypes.WORKER)
         self.fields["task_name"] = ChoiceField(
             choices=lambda: [(name, name) for name in sorted(tasks)]
         )
-
-    def _get_task_type(self, name: str) -> TaskTypes:  # noqa: U100
-        """Infer a task type from a task name."""
-        # if not BaseTask.is_worker_task(name):
-        #     return TaskTypes.SERVER
-        return TaskTypes.WORKER
-
-    def full_clean(self) -> None:
-        """Make sure task_type is filled."""
-        if "task_name" in self.data:
-            self.instance.task_type = self._get_task_type(
-                self.data["task_name"]
-            )
-        super().full_clean()
 
     def save(self, commit: bool = True) -> WorkRequest:
         """Save the work request."""
         instance = super().save(commit=False)
         instance.created_by = self.user
         instance.workspace = self.workspace
-        instance.task_type = self._get_task_type(instance.task_name)
-
         if commit:
             instance.save()
-
         return instance
 
     class Meta:
