@@ -27,6 +27,10 @@ urlpatterns = [
     ),
     path(
         "",
+        include("debusine.web.urls.scopes", namespace="scopes"),
+    ),
+    path(
+        "",
         include("debusine.web.urls.workspaces", namespace="workspaces"),
     ),
 ]

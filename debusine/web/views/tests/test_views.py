@@ -87,7 +87,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
 
         ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
-        self.assertEqual(ul.li.a.get("href"), reverse("workspaces:list"))
+        self.assertEqual(ul.li.a.get("href"), reverse("scopes:detail"))
         self.assertTextContentEqual(ul.li.a, "debusine")
 
     def test_homepage_logged_in(self) -> None:
