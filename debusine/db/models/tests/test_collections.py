@@ -49,7 +49,7 @@ class CollectionManagerTests(TestCase):
     def test_create_singleton(self) -> None:
         """Create a singleton collection."""
         workspace = self.playground.create_workspace(name="test")
-        collection = Collection.objects.create_singleton(
+        collection, _ = Collection.objects.get_or_create_singleton(
             category=CollectionCategory.PACKAGE_BUILD_LOGS,
             workspace=workspace,
         )
@@ -67,7 +67,7 @@ class CollectionManagerTests(TestCase):
             f"'{CollectionCategory.TEST}' is not a singleton collection "
             f"category",
         ):
-            Collection.objects.create_singleton(
+            Collection.objects.get_or_create_singleton(
                 category=CollectionCategory.TEST,
                 workspace=self.scenario.workspace,
             )

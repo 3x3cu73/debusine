@@ -141,9 +141,9 @@ class CreateWorkspaceCommandTests(TestCase):
         with self.assertRaisesRegex(
             CommandError,
             r"^Error creating workspace: "
-            r"Workspace with this Scope and Name already exists\.$",
+            r"'invalid name' is not a valid workspace name$",
         ) as exc:
-            call_command("create_workspace", "different/" + name)
+            call_command("create_workspace", "different/invalid name")
 
         self.assertEqual(exc.exception.returncode, 3)
 

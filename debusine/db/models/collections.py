@@ -111,18 +111,18 @@ class CollectionManager(models.Manager["Collection"]):
         return CollectionQuerySet(self.model, using=self._db)
 
     @staticmethod
-    def create_singleton(
+    def get_or_create_singleton(
         category: CollectionCategory,
         workspace: Workspace,
         *,
         data: dict[str, Any] | None = None,
-    ) -> "Collection":
+    ) -> "tuple[Collection, bool]":
         """Create a singleton collection."""
         if category not in SINGLETON_COLLECTION_CATEGORIES:
             raise ValueError(
                 f"'{category}' is not a singleton collection category"
             )
-        return Collection.objects.create(
+        return Collection.objects.get_or_create(
             name="_", category=category, workspace=workspace, data=data or {}
         )
 

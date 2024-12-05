@@ -79,7 +79,7 @@ class Command(DebusineBaseCommand):
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
             scope = Scope.objects.get(name=scope_name)
-            workspace = Workspace(
+            workspace, _ = Workspace.objects.get_or_create(
                 name=workspace_name,
                 default_file_store=FileStore.default(),
                 scope=scope,
@@ -98,7 +98,9 @@ class Command(DebusineBaseCommand):
             workspace.save()
             if options["singleton_collections"]:
                 for category in SINGLETON_COLLECTION_CATEGORIES:
-                    Collection.objects.create_singleton(category, workspace)
+                    Collection.objects.get_or_create_singleton(
+                        category, workspace
+                    )
             if options["with_owners_group"]:
                 # Make sure the workspace has an Owners group
                 admin_group, _ = Group.objects.get_or_create(
