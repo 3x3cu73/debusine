@@ -321,11 +321,12 @@ class Playground(ArtifactPlayground):
         data: dict[str, Any] | None = None,
     ) -> Collection:
         """Create a singleton collection."""
-        return Collection.objects.create_singleton(
+        ret, _ = Collection.objects.get_or_create_singleton(
             category=category,
             workspace=workspace or self.get_default_workspace(),
             data=data or {},
         )
+        return ret
 
     @context.disable_permission_checks()
     def create_workflow_template(

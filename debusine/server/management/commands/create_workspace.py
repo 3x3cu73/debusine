@@ -17,7 +17,8 @@ from django.core.management import CommandError, CommandParser
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Collection, FileStore, Scope, Workspace
+from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -60,6 +61,14 @@ class Command(DebusineBaseCommand):
                 "workspace (default: create singleton collections)"
             ),
         )
+        parser.add_argument(
+            "--with-owners-group",
+            type=str,
+            nargs="?",
+            metavar="name",
+            help="Name of the owners groups for the workspace"
+            " (optional name defaults to Owners-workspacename)",
+        )
 
     @context.disable_permission_checks()
     def handle(
@@ -69,7 +78,7 @@ class Command(DebusineBaseCommand):
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
             scope = Scope.objects.get(name=scope_name)
-            workspace = Workspace(
+            workspace, _ = Workspace.objects.get_or_create(
                 name=workspace_name,
                 default_file_store=FileStore.default(),
                 scope=scope,
@@ -88,7 +97,18 @@ class Command(DebusineBaseCommand):
             workspace.save()
             if options["singleton_collections"]:
                 for category in SINGLETON_COLLECTION_CATEGORIES:
-                    Collection.objects.create_singleton(category, workspace)
+                    Collection.objects.get_or_create_singleton(
+                        category, workspace
+                    )
+
+            # Make sure the workspace has an Owners group
+            if options["with_owners_group"] is None:
+                options["with_owners_group"] = "Owners-" + workspace_name
+            admin_group = Group.objects.get(
+                scope=scope, name=options["with_owners_group"]
+            )
+
+            workspace.assign_role(WorkspaceRole.Roles.OWNER, admin_group)
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),
@@ -102,6 +122,11 @@ class Command(DebusineBaseCommand):
         except Scope.DoesNotExist:
             raise CommandError(
                 f'Scope "{scope_name}" not found',
+                returncode=3,
+            )
+        except Group.DoesNotExist:
+            raise CommandError(
+                f'Group "{options["with_owners_group"]}" not found',
                 returncode=3,
             )
 
