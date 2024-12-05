@@ -10,14 +10,24 @@
 """Views for the server application: base infrastructure."""
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, NoReturn, TYPE_CHECKING
+from typing import (
+    Any,
+    NoReturn,
+    Protocol,
+    Self,
+    TYPE_CHECKING,
+    TypeVar,
+    runtime_checkable,
+)
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import View
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, ErrorDetail
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
+from rest_framework.filters import BaseFilterBackend
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
@@ -351,6 +361,31 @@ class BaseAPIView(APIView):
             # private workspace exists that the user cannot see
             logging.debug("permission denied on %s reported as 404", workspace)
             self._raise_workspace_not_found(workspace)
+
+
+_M = TypeVar("_M", bound=Model, covariant=True)
+
+
+@runtime_checkable
+class SupportsCanDisplay(Protocol[_M]):
+    """A query set that supports `can_display` filtering."""
+
+    def can_display(self, user: PermissionUser) -> Self:
+        """Keep only objects that can be displayed."""
+
+
+class CanDisplayFilterBackend(BaseFilterBackend):
+    """Filter that only allows objects that can be displayed."""
+
+    def filter_queryset(
+        self,
+        request: Request,  # noqa: U100
+        queryset: QuerySet[_M],
+        view: APIView,  # noqa: U100
+    ) -> QuerySet[_M]:
+        """Keep only objects that can be displayed."""
+        assert isinstance(queryset, SupportsCanDisplay)
+        return queryset.can_display(context.require_user())
 
 
 class Whoami(BaseAPIView):

@@ -208,7 +208,8 @@ class WorkRequestTestCase(TestCase):
 class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
-    artifact: Artifact
+    scenario = scenarios.DefaultContext()
+    artifact: ClassVar[Artifact]
 
     def setUp(self) -> None:
         """Set up common data."""
@@ -389,6 +390,55 @@ class WorkRequestViewTests(WorkRequestTestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def test_get_work_request_private_workspace_unauthorized(self) -> None:
+        """Work requests in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        work_request = self.create_test_work_request(
+            workspace=private_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_work_request_private_workspace_authorized(self) -> None:
+        """Work requests in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        work_request = self.create_test_work_request(
+            workspace=private_workspace
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(response, work_request)
+
     def verify_post_success(
         self,
         *,
@@ -449,6 +499,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
             workspace = self.playground.create_workspace()
             workspace.name = "Testing"
             workspace.save()
+            self.playground.create_group_role(
+                workspace, Workspace.Roles.OWNER, self.scenario.user
+            )
 
             artifact, _ = self.playground.create_artifact(workspace=workspace)
         self.verify_post_success(
@@ -458,18 +511,20 @@ class WorkRequestViewTests(WorkRequestTestCase):
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default(self) -> None:
         """Client POST a WorkRequest without specifying a workspace."""
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_success_workspace_default_superuser(self) -> None:
         """Client POST a WorkRequest without specifying a workspace."""
         self.token = self.create_superuser_token()
+        assert self.token.user is not None
+        self.scenario.workspace_owners.users.add(self.token.user)
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
     def test_post_work_request_honours_scope(self) -> None:
         """POST checks that the workspace is in the current scope."""
-        assert self.worker_01.token is not None
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
         scope3 = self.playground.get_or_create_scope("scope3")
@@ -481,6 +536,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         )
 
         for workspace in (workspace1, workspace2):
+            self.playground.create_group_role(
+                workspace, Workspace.Roles.OWNER, self.scenario.user
+            )
             self.verify_post_success(workspace=workspace)
 
         with self.assert_work_request_count_unchanged():
@@ -513,8 +571,21 @@ class WorkRequestViewTests(WorkRequestTestCase):
             ),
         )
 
+    def test_post_work_request_unauthorized(self) -> None:
+        """POST without the right permission returns 403."""
+        with self.assert_work_request_count_unchanged():
+            response = self.post_work_requests({"task_name": "noop"})
+
+        self.assertResponseProblem(
+            response,
+            f"{self.scenario.user} cannot create arbitrary work requests in "
+            f"{self.scenario.workspace}",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
     def test_post_task_name_invalid(self) -> None:
         """Client POST a WorkRequest its task_name is invalid."""
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request_serialized = {
             'task_name': 'bad-name',
             'task_data': {'foo': 'bar'},
@@ -530,6 +601,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_non_worker_task(self) -> None:
         """Client POST a WorkRequest without enough rights for that type."""
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request_serialized = {
             'task_name': 'servernoop',
             'task_data': {'foo': 'bar'},
@@ -546,6 +618,8 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_post_non_worker_task_superuser(self) -> None:
         """Superusers can POST a server task."""
         token = self.create_superuser_token()
+        assert token.user is not None
+        self.scenario.workspace_owners.users.add(token.user)
 
         work_request_serialized = {
             'task_name': 'servernoop',
@@ -579,6 +653,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_invalid_channel(self) -> None:
         """Post request with an invalid channel: returns HTTP 400 and error."""
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         channel = "non-existing"
         work_request_serialized = {
             "task_name": "sbuild",
@@ -633,6 +708,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         Returns HTTP 400 and error.
         """
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request_serialized = {
             "task_name": "sbuild",
             "task_data": {
@@ -653,6 +729,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
     def test_post_work_request_disallowed_action(self) -> None:
         """Action other than send-notification: returns HTTP 400 and error."""
+        self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request_serialized = {
             "task_name": "sbuild",
             "event_reactions": {
@@ -740,6 +817,56 @@ class WorkRequestViewTests(WorkRequestTestCase):
             self.check_response_for_work_request_list(
                 response, work_requests[str(workspace)]
             )
+
+    def test_list_work_request_private_workspace(self) -> None:
+        """Listing work requests only shows those that can be displayed."""
+        assert self.worker_01.token is not None
+        private_workspace = self.playground.create_workspace(name="Private")
+        work_requests = list(
+            reversed(
+                [
+                    self.create_test_work_request(workspace=private_workspace)
+                    for _ in range(3)
+                ]
+            )
+        )
+
+        # An unprivileged user sees nothing.
+        response = self.client.get(
+            reverse("api:work-requests"),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, [])
+
+        # A worker sees all the work requests.
+        response = self.client.get(
+            reverse("api:work-requests"),
+            headers={
+                "Token": self.worker_01.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, work_requests)
+
+        # A user with permission to see the private workspace sees its work
+        # requests.
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        response = self.client.get(
+            reverse("api:work-requests"),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request_list(response, work_requests)
 
     def test_list_work_request_multiple_pages(self) -> None:
         """Return multiple pages if there are many work requests."""
@@ -874,6 +1001,55 @@ class WorkRequestViewTests(WorkRequestTestCase):
             detail_pattern="Authentication credentials were not provided.",
             status_code=status.HTTP_403_FORBIDDEN,
         )
+
+    def test_patch_work_request_private_workspace_unauthorized(self) -> None:
+        """Work requests in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        work_request = self.create_test_work_request(
+            workspace=private_workspace
+        )
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_patch_work_request_private_workspace_authorized(self) -> None:
+        """Work requests in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        work_request = self.create_test_work_request(
+            workspace=private_workspace
+        )
+
+        response = self.client.patch(
+            reverse(
+                "api:work-request-detail",
+                kwargs={"work_request_id": work_request.id},
+            ),
+            headers={
+                "Token": self.token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(response, work_request)
 
     def test_patch_work_request_own_request_negative_adjustment(self) -> None:
         """Users can set negative adjustments on their own work requests."""
@@ -1158,7 +1334,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_neither_notes_nor_action(self) -> None:
         """At least one of notes and action must be set."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
         response = self.post(work_request_id=self.work_request.id)
 
@@ -1170,7 +1345,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         max_id = WorkRequest.objects.aggregate(Max("id"))["id__max"]
@@ -1185,7 +1359,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_not_manual(self) -> None:
         """The work request must have the manual unblock strategy."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         self.work_request.unblock_strategy = WorkRequest.UnblockStrategy.DEPS
@@ -1200,7 +1373,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_not_part_of_workflow(self) -> None:
         """The work request must be part of a workflow."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
         work_request = self.playground.create_work_request(
             task_name="noop",
@@ -1217,7 +1389,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_not_blocked(self) -> None:
         """The work request must currently be blocked."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
         self.work_request.status = WorkRequest.Statuses.PENDING
         self.work_request.save()
@@ -1230,7 +1401,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_accept(self) -> None:
         """Accept a blocked work request."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
@@ -1245,7 +1415,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertIsNone(manual_unblock.log[0].notes)
         self.assertEqual(
@@ -1256,7 +1426,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_reject(self) -> None:
         """Reject a blocked work request."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
@@ -1272,7 +1441,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[0].notes, "Go away")
         self.assertEqual(
@@ -1283,7 +1452,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_record_notes_only(self) -> None:
         """Record notes on a blocked work request."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
@@ -1297,7 +1465,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         manual_unblock = self.work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 1)
-        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[0].notes, "Not sure")
         self.assertIsNone(manual_unblock.log[0].action)
@@ -1306,7 +1474,6 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
     def test_post_reject_retry_accept(self) -> None:
         """Reject a blocked work request, then retry it, then accept it."""
-        assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.scenario.user)
 
         response = self.post(
@@ -1336,13 +1503,13 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         manual_unblock = retried_work_request.workflow_data.manual_unblock
         assert manual_unblock is not None
         self.assertEqual(len(manual_unblock.log), 2)
-        self.assertEqual(manual_unblock.log[0].user_id, self.token.user.id)
+        self.assertEqual(manual_unblock.log[0].user_id, self.scenario.user.id)
         self.assertLess(manual_unblock.log[0].timestamp, reject_timestamp)
         self.assertEqual(manual_unblock.log[0].notes, "Go away")
         self.assertEqual(
             manual_unblock.log[0].action, WorkRequestManualUnblockAction.REJECT
         )
-        self.assertEqual(manual_unblock.log[1].user_id, self.token.user.id)
+        self.assertEqual(manual_unblock.log[1].user_id, self.scenario.user.id)
         self.assertGreater(manual_unblock.log[1].timestamp, reject_timestamp)
         self.assertLess(manual_unblock.log[1].timestamp, timezone.now())
         self.assertEqual(manual_unblock.log[1].notes, "OK then")

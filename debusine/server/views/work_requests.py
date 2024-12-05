@@ -50,6 +50,7 @@ from debusine.server.serializers import (
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
     BaseAPIView,
+    CanDisplayFilterBackend,
     DebusineAPIException,
     GenericAPIViewBase,
     IsGet,
@@ -80,6 +81,7 @@ class WorkRequestView(
         IsTokenUserAuthenticated | IsTokenAuthenticated & IsGet
     ]
     serializer_class = WorkRequestSerializer
+    filter_backends = [CanDisplayFilterBackend]
     pagination_class = WorkRequestPagination
     lookup_url_kwarg = "work_request_id"
 
@@ -133,6 +135,12 @@ class WorkRequestView(
             self.raise_deserialization_error(
                 work_request_deserialized, "Cannot deserialize work request"
             )
+
+        workspace = work_request_deserialized.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        # TODO: Potentially not quite the right permission, but it will do
+        # for now.
+        self.enforce(workspace.can_create_arbitrary_work_requests)
 
         # only accept send-notification actions
         for event, reactions in work_request_deserialized.validated_data.get(

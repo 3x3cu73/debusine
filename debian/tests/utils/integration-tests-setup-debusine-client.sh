@@ -25,6 +25,13 @@ scope = debusine
 token = $token_client
 EOF
 
+# Give owner permission on the default workspace to the test user
+sudo -u debusine-server debusine-admin group create debusine/Owners
+sudo -u debusine-server debusine-admin \
+  create_workspace --with-owners-group Owners debusine/System
+sudo -u debusine-server debusine-admin \
+  group members debusine/Owners --add "$user"
+
 # Allow test user to add workflow templates
 sudo -u debusine-server debusine-admin shell << EOF
 from django.contrib.auth.models import Permission
