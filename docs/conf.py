@@ -237,6 +237,7 @@ autodoc_default_options = {
 linkcheck_ignore = [
     r'https://matrix\.to',
     r'http://localhost',
+    r'https://diataxis\.fr',
 ]
 
 linkcheck_anchors_ignore = [
