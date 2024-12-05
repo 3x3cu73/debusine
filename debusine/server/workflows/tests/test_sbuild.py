@@ -193,7 +193,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
     def test_create_work_request_schroot(self) -> None:
         """Test creating a Sbuild workflow workrequest with schroot."""
         with context.disable_permission_checks():
-            default_workspace().collection_set.filter(
+            default_workspace().collections.filter(
                 category=CollectionCategory.PACKAGE_BUILD_LOGS
             ).delete()
 
@@ -346,7 +346,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     user=self.playground.get_default_user(),
                     variables={"backend": "unshare"},
                 )
-            default_workspace().collection_set.filter(
+            default_workspace().collections.filter(
                 category=CollectionCategory.PACKAGE_BUILD_LOGS
             ).delete()
 

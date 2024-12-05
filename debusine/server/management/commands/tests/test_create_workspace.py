@@ -43,7 +43,7 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertFalse(workspace.public)
         self.assertQuerySetEqual(
-            workspace.collection_set.values_list("category", flat=True),
+            workspace.collections.values_list("category", flat=True),
             SINGLETON_COLLECTION_CATEGORIES,
             ordered=False,
         )
@@ -168,7 +168,7 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertFalse(workspace.public)
         self.assertQuerySetEqual(
-            workspace.collection_set.values_list("category", flat=True), []
+            workspace.collections.values_list("category", flat=True), []
         )
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)

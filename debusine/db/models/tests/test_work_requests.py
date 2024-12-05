@@ -104,6 +104,8 @@ class WorkRequestManagerTestsTestWorkflow(
 class WorkRequestManagerTests(TestCase):
     """Tests for WorkRequestManager."""
 
+    scenario = scenarios.DefaultContext()
+
     def test_create_workflow(self) -> None:
         """Workflows are created correctly."""
         user = self.playground.get_default_user()
@@ -559,6 +561,59 @@ class WorkRequestManagerTests(TestCase):
         self.assertQuerySetEqual(
             WorkRequest.objects.expired(timezone.now()), []
         )
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        work_request = self.playground.create_work_request()
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_scope(),
+                [work_request],
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_scope(),
+                [],
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            WorkRequest.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        work_request = self.playground.create_work_request()
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        with context.local():
+            self.scenario.workspace.set_current()
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_workspace(),
+                [work_request],
+            )
+
+        workspace1 = self.playground.create_workspace(name="other", public=True)
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                WorkRequest.objects.in_current_workspace(),
+                [],
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            WorkRequest.objects.in_current_workspace()
 
 
 class WorkRequestTests(TestCase):
@@ -1764,60 +1819,6 @@ class WorkRequestTests(TestCase):
         )
         task = Noop({})
         self.assertEqual(wr.get_label(task), "noop")
-
-    def test_in_current_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter."""
-        with context.local():
-            context.set_scope(self.scenario.scope)
-            self.assertQuerySetEqual(
-                WorkRequest.objects.in_current_scope(),
-                [self.workflow],
-            )
-
-        scope1 = Scope.objects.create(name="Scope1")
-        with context.local():
-            context.set_scope(scope1)
-            self.assertQuerySetEqual(
-                WorkRequest.objects.in_current_scope(),
-                [],
-            )
-
-    def test_in_current_scope_no_context_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter without scope set."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "scope is not set"
-        ):
-            WorkRequest.objects.in_current_scope()
-
-    def test_in_current_workspace(self) -> None:
-        """Test the in_current_workspace() QuerySet filter."""
-        context.set_scope(self.scenario.scope)
-        context.set_user(self.scenario.user)
-
-        with context.local():
-            self.playground.get_default_workspace().set_current()
-            self.assertQuerySetEqual(
-                WorkRequest.objects.in_current_workspace(),
-                [self.workflow],
-            )
-
-        with context.disable_permission_checks():
-            workspace1 = self.playground.create_workspace(
-                name="other", public=True
-            )
-        with context.local():
-            workspace1.set_current()
-            self.assertQuerySetEqual(
-                WorkRequest.objects.in_current_workspace(),
-                [],
-            )
-
-    def test_in_current_workspace_no_context_workspace(self) -> None:
-        """Test in_current_workspace() without workspace set."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "workspace is not set"
-        ):
-            WorkRequest.objects.in_current_workspace()
 
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate delegating to containing workspace."""

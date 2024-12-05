@@ -48,27 +48,20 @@ from debusine.test.django import (
 class WorkspaceManagerTests(TestCase):
     """Tests for the WorkspaceManager class."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultContext()
     scope1: ClassVar[Scope]
-    public: ClassVar[Workspace]
 
     @classmethod
     @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.public = cls.playground.get_default_workspace()
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
-
-    def setUp(self) -> None:
-        """Set scope and user in context."""
-        super().setUp()
-        self.scenario.set_current()
 
     def test_get_absolute_url(self) -> None:
         """Test the get_absolute_url method."""
         self.assertEqual(
-            self.public.get_absolute_url(),
+            self.scenario.workspace.get_absolute_url(),
             f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/view/",
         )
 
@@ -82,7 +75,7 @@ class WorkspaceManagerTests(TestCase):
         with self.assertRaisesRegex(
             ContextConsistencyError, r"scope is not set in context"
         ):
-            Workspace.objects.get_for_context(self.public.name)
+            Workspace.objects.get_for_context(self.scenario.workspace.name)
 
     def test_get_for_context_missing_user(self) -> None:
         """Test get_for_context without user in context."""
@@ -91,10 +84,11 @@ class WorkspaceManagerTests(TestCase):
         with self.assertRaisesRegex(
             ContextConsistencyError, r"user is not set in context"
         ):
-            Workspace.objects.get_for_context(self.public.name)
+            Workspace.objects.get_for_context(self.scenario.workspace.name)
 
     def test_get_for_context_notfound(self) -> None:
         """Test get_for_context using a wrong name."""
+        self.scenario.set_current()
         with self.assertRaises(Workspace.DoesNotExist):
             Workspace.objects.get_for_context("does-not-exist")
 
@@ -104,14 +98,16 @@ class WorkspaceManagerTests(TestCase):
         context.set_scope(self.scope1)
         context.set_user(self.scenario.user)
         with self.assertRaises(Workspace.DoesNotExist):
-            Workspace.objects.get_for_context(self.public.name)
+            Workspace.objects.get_for_context(self.scenario.workspace.name)
 
     def test_get_for_context_anonymous_user(self) -> None:
         """Test get_for_context with an anonymous user."""
         context.reset()
         context.set_scope(self.scenario.scope)
         context.set_user(AnonymousUser())
-        workspace = Workspace.objects.get_for_context(self.public.name)
+        workspace = Workspace.objects.get_for_context(
+            self.scenario.workspace.name
+        )
         # Scope is prefetched
         with self.assertNumQueries(0):
             workspace.scope
@@ -120,8 +116,11 @@ class WorkspaceManagerTests(TestCase):
 
     def test_get_for_context_fetch_roles(self) -> None:
         """Ensure get_for_context fetches user roles."""
+        self.scenario.set_current()
         # No roles
-        workspace = Workspace.objects.get_for_context(self.public.name)
+        workspace = Workspace.objects.get_for_context(
+            self.scenario.workspace.name
+        )
         self.assertEqual(getattr(workspace, "user_roles"), [])
 
         # Scope is prefetched
@@ -130,24 +129,50 @@ class WorkspaceManagerTests(TestCase):
 
         # Roles via one group
         self.playground.create_group_role(
-            self.public, Workspace.Roles.OWNER, self.scenario.user
+            self.scenario.workspace, Workspace.Roles.OWNER, self.scenario.user
         )
-        workspace = Workspace.objects.get_for_context(self.public.name)
+        workspace = Workspace.objects.get_for_context(
+            self.scenario.workspace.name
+        )
         self.assertEqual(
             getattr(workspace, "user_roles"), [Workspace.Roles.OWNER]
         )
 
         # Roles via multiple groups
         self.playground.create_group_role(
-            self.public,
+            self.scenario.workspace,
             Workspace.Roles.OWNER,
             self.scenario.user,
             name="more owners",
         )
-        workspace = Workspace.objects.get_for_context(self.public.name)
+        workspace = Workspace.objects.get_for_context(
+            self.scenario.workspace.name
+        )
         self.assertEqual(
             getattr(workspace, "user_roles"), [Workspace.Roles.OWNER]
         )
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        with context.local():
+            self.scenario.set_current()
+            self.assertQuerySetEqual(
+                Workspace.objects.in_current_scope(), [self.scenario.workspace]
+            )
+
+        workspace1 = self.playground.create_workspace(scope=self.scope1)
+        with context.local():
+            context.set_scope(self.scope1)
+            self.assertQuerySetEqual(
+                Workspace.objects.in_current_scope(), [workspace1]
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            Workspace.objects.in_current_scope()
 
 
 class WorkspaceTests(TestCase):
@@ -774,28 +799,6 @@ class WorkspaceTests(TestCase):
 
         group2.users.add(user)
         self.assertEqual(list(self.a.get_roles(user)), [Workspace.Roles.OWNER])
-
-    def test_in_current_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter."""
-        scope1 = Scope.objects.create(name="Scope1")
-        self.a.scope = scope1
-        self.a.save()
-        self.b.scope = scope1
-        self.b.save()
-
-        context.set_scope(scope1)
-        self.assertQuerySetEqual(
-            Workspace.objects.in_current_scope(),
-            [self.a, self.b],
-            ordered=False,
-        )
-
-    def test_in_current_scope_no_context_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter without scope set."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "scope is not set"
-        ):
-            Workspace.objects.in_current_scope()
 
     def test_set_current_without_scope(self) -> None:
         """Test set_current without scope."""
