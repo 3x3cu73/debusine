@@ -196,7 +196,15 @@ Manage workspaces
 ``create_workspace``
 ~~~~~~~~~~~~~~~~~~~~
 
-Artifacts belong to workspaces. To create a workspace:
+Artifacts belong to workspaces. The command has the options:
+
+  * ``--public``: Public permissions (default: private)
+  * ``--default-expiration-delay``: Minimal time (in days) that a new artifact is kept in the workspace before being expired (default: 0)
+  * ``--default-file-store NAME``: Name of the default file store to use for this workspace
+  * ``--no-singleton-collections``: Don't create the usual singleton collections for this workspace (default: create singleton collections)
+  * ``--with-owners-group [name]``: Name of the owners groups for the workspace (optional name defaults to Owners-workspacename)
+
+To create a workspace:
 
 .. code-block:: console
 

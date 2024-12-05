@@ -66,9 +66,8 @@ class Command(DebusineBaseCommand):
             type=str,
             nargs="?",
             metavar="name",
-            const="Owners",
-            help="Ensure the workspace has the named owners group"
-            " (optional name defaults to 'Owners')",
+            help="Name of the owners groups for the workspace"
+            " (optional name defaults to Owners-workspacename)",
         )
 
     @context.disable_permission_checks()
@@ -101,12 +100,15 @@ class Command(DebusineBaseCommand):
                     Collection.objects.get_or_create_singleton(
                         category, workspace
                     )
-            if options["with_owners_group"]:
-                # Make sure the workspace has an Owners group
-                admin_group, _ = Group.objects.get_or_create(
-                    scope=scope, name=options["with_owners_group"]
-                )
-                workspace.assign_role(WorkspaceRole.Roles.OWNER, admin_group)
+
+            # Make sure the workspace has an Owners group
+            if options["with_owners_group"] is None:
+                options["with_owners_group"] = "Owners-" + workspace_name
+            admin_group = Group.objects.get(
+                scope=scope, name=options["with_owners_group"]
+            )
+
+            workspace.assign_role(WorkspaceRole.Roles.OWNER, admin_group)
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),
@@ -120,6 +122,11 @@ class Command(DebusineBaseCommand):
         except Scope.DoesNotExist:
             raise CommandError(
                 f'Scope "{scope_name}" not found',
+                returncode=3,
+            )
+        except Group.DoesNotExist:
+            raise CommandError(
+                f'Group "{options["with_owners_group"]}" not found',
                 returncode=3,
             )
 
