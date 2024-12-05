@@ -147,6 +147,10 @@ class BaseUIView(ContextMixin, View):
         ctx = super().get_context_data(**kwargs)
         ctx["base_template"] = self.get_base_template()
         ctx["title"] = self.get_title()
+        if context.workspace:
+            ctx["workspace_collections"] = (
+                context.workspace.collections.can_display(context.user)
+            )
         return ctx
 
     def _raise_workspace_not_found(
