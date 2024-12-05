@@ -146,15 +146,20 @@ class CollectionTests(TestCase):
     scenario = scenarios.DefaultContext()
 
     def test_str(self) -> None:
-        """Stringification should return Id, Name and Category."""
+        """Test stringification."""
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
         collection = Collection.objects.create(
             name=name, category=category, workspace=self.scenario.workspace
         )
+        self.assertEqual(str(collection), f"{name}@{category}")
+
+        singleton = Collection.objects.get(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS,
+            workspace=self.scenario.workspace,
+        )
         self.assertEqual(
-            str(collection),
-            f"Id: {collection.id} Name: {name} Category: {category}",
+            str(singleton), f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
         )
 
     def test_get_absolute_url(self) -> None:

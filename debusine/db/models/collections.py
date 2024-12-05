@@ -216,7 +216,8 @@ class Collection(models.Model):
 
     def __str__(self) -> str:
         """Return id, name, category."""
-        return f"Id: {self.id} Name: {self.name} Category: {self.category}"
+        # Stringify using a valid lookup syntax
+        return f"{self.name}@{self.category}"
 
 
 class CollectionItemQuerySet(QuerySet["CollectionItem"]):
