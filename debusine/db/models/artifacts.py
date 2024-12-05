@@ -84,7 +84,7 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
 
     def in_current_scope(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts in the current scope."""
-        return self.filter(workspace__in=Workspace.objects.in_current_scope())
+        return self.filter(workspace__scope=context.require_scope())
 
     def in_current_workspace(self) -> "ArtifactQuerySet[A]":
         """Filter to artifacts in the current workspace."""
