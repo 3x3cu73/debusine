@@ -140,7 +140,9 @@ class Collection(models.Model):
     category = models.CharField(max_length=255)
     full_history_retention_period = models.DurationField(null=True, blank=True)
     metadata_only_retention_period = models.DurationField(null=True, blank=True)
-    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.PROTECT, related_name="collections"
+    )
     retains_artifacts = models.CharField(
         max_length=8,
         choices=RetainsArtifacts.choices,
