@@ -11,7 +11,7 @@
 
 from django.urls import path
 
-from debusine.web.views import (
+from debusine.web.views.auth import (
     LogoutView,
     UserTokenCreateView,
     UserTokenDeleteView,
