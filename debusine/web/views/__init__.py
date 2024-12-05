@@ -11,22 +11,10 @@
 
 from debusine.web.views.autopkgtest import AutopkgtestView
 from debusine.web.views.lintian import LintianView
-from debusine.web.views.views import (
-    HomepageView,
-    LogoutView,
-    UserTokenCreateView,
-    UserTokenDeleteView,
-    UserTokenListView,
-    UserTokenUpdateView,
-)
+from debusine.web.views.views import HomepageView
 
 __all__ = [
     "AutopkgtestView",
     "HomepageView",
     "LintianView",
-    "LogoutView",
-    "UserTokenCreateView",
-    "UserTokenDeleteView",
-    "UserTokenListView",
-    "UserTokenUpdateView",
 ]
