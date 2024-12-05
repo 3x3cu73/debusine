@@ -62,6 +62,10 @@ service_urlpatterns: list[URLPattern | URLResolver] = [
         ),
         name="login",
     ),
+    path(
+        "signon/",
+        include("debusine.web.urls.signon", namespace="signon"),
+    ),
 ]
 
 
@@ -91,6 +95,18 @@ def make_urlpatterns(scope: str) -> list[Any]:
                 url="/api/auth/%(path)s",
                 permanent=True,
                 query_string=True,
+            ),
+        ),
+        path(
+            "accounts/oidc_callback/<name>/",
+            RedirectView.as_view(
+                pattern_name="signon:oidc_callback", permanent=True
+            ),
+        ),
+        path(
+            "accounts/bind_identity/<name>/",
+            RedirectView.as_view(
+                pattern_name="signon:bind_identity", permanent=True
             ),
         ),
         re_path(

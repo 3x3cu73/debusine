@@ -116,7 +116,7 @@ class SalsaSignonViews(TestCase):
             query["redirect_uri"],
             [
                 "http://testserver"
-                + reverse("accounts:oidc_callback", kwargs={"name": "salsa"})
+                + reverse("signon:oidc_callback", kwargs={"name": "salsa"})
             ],
         )
         self.assertIn("client_id", query)
@@ -201,7 +201,7 @@ class SalsaSignonViews(TestCase):
         """The OIDC callback creates a missing identity."""
         self.assertEqual(Identity.objects.count(), 0)
 
-        cb_url = reverse("accounts:oidc_callback", kwargs={"name": "salsa"})
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": "salsa"})
 
         start_time = timezone.now()
 
@@ -249,9 +249,7 @@ class SalsaSignonViews(TestCase):
             last_used=timezone.now() - datetime.timedelta(days=1),
         )
 
-        cb_url = reverse(
-            "accounts:oidc_callback", kwargs={"name": ident.issuer}
-        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
 
         start_time = timezone.now()
         with self.setup_mock_auth(identity=ident, profile="profile_url"):
@@ -295,9 +293,7 @@ class SalsaSignonViews(TestCase):
             last_used=last_used,
         )
 
-        cb_url = reverse(
-            "accounts:oidc_callback", kwargs={"name": ident.issuer}
-        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
 
         self.client.force_login(user)
 
@@ -335,9 +331,7 @@ class SalsaSignonViews(TestCase):
             last_used=timezone.now() - datetime.timedelta(days=1),
         )
 
-        cb_url = reverse(
-            "accounts:oidc_callback", kwargs={"name": ident.issuer}
-        )
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": ident.issuer})
 
         self.client.force_login(user)
 
@@ -372,7 +366,7 @@ class SalsaSignonViews(TestCase):
         """The OIDC callback with a wrong provider."""
         self.assertEqual(Identity.objects.count(), 0)
 
-        cb_url = reverse("accounts:oidc_callback", kwargs={"name": "wrong"})
+        cb_url = reverse("signon:oidc_callback", kwargs={"name": "wrong"})
 
         response = self.client.get(cb_url)
         self.assertEqual(response.status_code, 404)
@@ -388,7 +382,7 @@ class SalsaSignonViews(TestCase):
         self.client.force_login(user)
         session = self.client.session
         response = self.client.get(
-            reverse("accounts:bind_identity", kwargs={"name": "salsa"})
+            reverse("signon:bind_identity", kwargs={"name": "salsa"})
         )
         self.assertEqual(response.status_code, 302)
         url = response.headers["Location"]
@@ -404,7 +398,7 @@ class SalsaSignonViews(TestCase):
     def test_bindidentity_no_user(self) -> None:
         """Bind identity fails if not logged in."""
         response = self.client.get(
-            reverse("accounts:bind_identity", kwargs={"name": "salsa"})
+            reverse("signon:bind_identity", kwargs={"name": "salsa"})
         )
         self.assertEqual(response.status_code, 403)
 
@@ -415,7 +409,7 @@ class SalsaSignonViews(TestCase):
         )
         self.client.force_login(user)
         response = self.client.get(
-            reverse("accounts:bind_identity", kwargs={"name": "wrong"})
+            reverse("signon:bind_identity", kwargs={"name": "wrong"})
         )
         self.assertEqual(response.status_code, 403)
 

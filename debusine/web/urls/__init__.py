@@ -8,13 +8,22 @@
 # contained in the LICENSE file.
 """Django pages URL's for Debusine."""
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 # Scoped URLs
 urlpatterns = [
-    # TODO: move to unscoped
+    # TODO Preserved for compatibility redirects only
     path(
-        "accounts/",
-        include("debusine.web.urls.accounts", namespace="accounts"),
+        "accounts/oidc_callback/<name>/",
+        RedirectView.as_view(
+            pattern_name="signon:oidc_callback", permanent=True
+        ),
+    ),
+    path(
+        "accounts/bind_identity/<name>/",
+        RedirectView.as_view(
+            pattern_name="signon:bind_identity", permanent=True
+        ),
     ),
     # TODO: move to unscoped, or filter by scope?
     path(
