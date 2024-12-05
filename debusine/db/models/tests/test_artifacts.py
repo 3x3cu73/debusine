@@ -122,6 +122,69 @@ class ArtifactManagerTests(TestCase):
             Artifact.objects.expired(timezone.now()), {artifact_1}
         )
 
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
+
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_scope(),
+                [artifact],
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_scope(),
+                [],
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            Artifact.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        with override_permission(Workspace, "can_create_artifacts", AllowAll):
+            artifact = Artifact.objects.create(
+                workspace=self.scenario.workspace
+            )
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        with context.local():
+            self.scenario.workspace.set_current()
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_workspace(),
+                [artifact],
+            )
+
+        with context.disable_permission_checks():
+            workspace1 = self.playground.create_workspace(
+                name="other", public=True
+            )
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                Artifact.objects.in_current_workspace(),
+                [],
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            Artifact.objects.in_current_workspace()
+
 
 class ArtifactTests(TestCase):
     """Tests for the Artifact class."""
@@ -315,69 +378,6 @@ class ArtifactTests(TestCase):
         self.assertEqual(
             artifact.get_label(EmptyArtifactData()), "debian:source-package"
         )
-
-    def test_in_current_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter."""
-        with override_permission(Workspace, "can_create_artifacts", AllowAll):
-            artifact = Artifact.objects.create(
-                workspace=self.scenario.workspace
-            )
-
-        with context.local():
-            context.set_scope(self.scenario.scope)
-            self.assertQuerySetEqual(
-                Artifact.objects.in_current_scope(),
-                [artifact],
-            )
-
-        scope1 = Scope.objects.create(name="Scope1")
-        with context.local():
-            context.set_scope(scope1)
-            self.assertQuerySetEqual(
-                Artifact.objects.in_current_scope(),
-                [],
-            )
-
-    def test_in_current_scope_no_context_scope(self) -> None:
-        """Test the in_current_scope() QuerySet filter without scope set."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "scope is not set"
-        ):
-            Artifact.objects.in_current_scope()
-
-    def test_in_current_workspace(self) -> None:
-        """Test the in_current_workspace() QuerySet filter."""
-        with override_permission(Workspace, "can_create_artifacts", AllowAll):
-            artifact = Artifact.objects.create(
-                workspace=self.scenario.workspace
-            )
-        context.set_scope(self.scenario.scope)
-        context.set_user(self.scenario.user)
-
-        with context.local():
-            self.scenario.workspace.set_current()
-            self.assertQuerySetEqual(
-                Artifact.objects.in_current_workspace(),
-                [artifact],
-            )
-
-        with context.disable_permission_checks():
-            workspace1 = self.playground.create_workspace(
-                name="other", public=True
-            )
-        with context.local():
-            workspace1.set_current()
-            self.assertQuerySetEqual(
-                Artifact.objects.in_current_workspace(),
-                [],
-            )
-
-    def test_in_current_workspace_no_context_workspace(self) -> None:
-        """Test in_current_workspace() without workspace set."""
-        with self.assertRaisesRegex(
-            ContextConsistencyError, "workspace is not set"
-        ):
-            Artifact.objects.in_current_workspace()
 
     def test_can_display_delegate_to_workspace(self) -> None:
         """Test the can_display predicate on public workspaces."""
