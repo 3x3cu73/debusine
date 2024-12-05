@@ -12,7 +12,15 @@
 import re
 from datetime import datetime
 from functools import cached_property
-from typing import Any, ClassVar, Optional, TYPE_CHECKING, TypeAlias
+from typing import (
+    Any,
+    ClassVar,
+    Generic,
+    Optional,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+)
 
 import jsonpath_rw
 from django.conf import settings
@@ -32,6 +40,12 @@ from debusine.artifacts.models import (
     SINGLETON_COLLECTION_CATEGORIES,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
+from debusine.db.context import context
+from debusine.db.models.permissions import (
+    PermissionUser,
+    permission_check,
+    permission_filter,
+)
 from debusine.db.models.workspaces import Workspace
 
 if TYPE_CHECKING:
@@ -44,6 +58,7 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
 
+A = TypeVar("A")
 
 #: Regexp matching the structure of collection names
 collection_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
@@ -70,8 +85,30 @@ class _CollectionRetainsArtifacts(models.TextChoices):
     ALWAYS = "always", "Always"
 
 
+class CollectionQuerySet(QuerySet["Collection", A], Generic[A]):
+    """Custom QuerySet for Collection."""
+
+    def in_current_scope(self) -> "CollectionQuerySet[A]":
+        """Filter to collections in the current scope."""
+        return self.filter(workspace__scope=context.require_scope())
+
+    def in_current_workspace(self) -> "CollectionQuerySet[A]":
+        """Filter to collections in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "CollectionQuerySet[A]":
+        """Keep only Collections that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+
 class CollectionManager(models.Manager["Collection"]):
     """Manager for Collection model."""
+
+    def get_queryset(self) -> CollectionQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return CollectionQuerySet(self.model, using=self._db)
 
     @staticmethod
     def create_singleton(
@@ -93,7 +130,7 @@ class CollectionManager(models.Manager["Collection"]):
 class Collection(models.Model):
     """Model representing a collection."""
 
-    objects = CollectionManager()
+    objects = CollectionManager.from_queryset(CollectionQuerySet)()
 
     RetainsArtifacts: TypeAlias = _CollectionRetainsArtifacts
 
@@ -169,6 +206,11 @@ class Collection(models.Model):
                 "cname": self.name,
             },
         )
+
+    @permission_check("{user} cannot display collection {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the collection can be displayed."""
+        return self.workspace.can_display(user)
 
     def __str__(self) -> str:
         """Return id, name, category."""
