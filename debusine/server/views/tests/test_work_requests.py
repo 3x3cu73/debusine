@@ -1347,10 +1347,14 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         self,
         work_request_id: int | None = None,
         token: Token | None = None,
+        scope: str | None = None,
         notes: str | None = None,
         action: WorkRequestManualUnblockAction | None = None,
     ) -> TestResponseType:
         """Post work_request to the endpoint api:work-request-unblock."""
+        headers = {"Token": (token or self.token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         data: dict[str, str] = {}
         if notes is not None:
             data["notes"] = notes
@@ -1368,7 +1372,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
                 },
             ),
             data=data,
-            headers={"token": (token or self.token).key},
+            headers=headers,
             content_type="application/json",
         )
 
@@ -1407,8 +1411,10 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="At least one of notes and action must be set",
+            "Cannot deserialize work request unblock",
+            validation_errors_pattern=(
+                "At least one of notes and action must be set"
+            ),
         )
 
     def test_post_work_request_not_found(self) -> None:
@@ -1586,6 +1592,72 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         )
         assert isinstance(response, HttpResponse)
         self.check_response_for_work_request(response, retried_work_request)
+
+    def test_post_honours_scope(self) -> None:
+        """Unblocking a work request looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.work_request.workspace = workspace
+        self.work_request.save()
+        self.playground.create_group_role(
+            workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            scope=scope2.name,
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post(
+            work_request_id=self.work_request.id,
+            scope=workspace.scope.name,
+            action=WorkRequestManualUnblockAction.ACCEPT,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """Unblocking in a private workspace 404s without `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post(action=WorkRequestManualUnblockAction.ACCEPT)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """Unblocking in a private workspace succeeds with `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.post(action=WorkRequestManualUnblockAction.ACCEPT)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertEqual(self.work_request.status, WorkRequest.Statuses.PENDING)
 
 
 class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):

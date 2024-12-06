@@ -317,8 +317,12 @@ class WorkRequestUnblockView(GenericAPIViewBase[WorkRequest], BaseAPIView):
 
     permission_classes = [IsTokenUserAuthenticated]
     serializer_class = WorkRequestUnblockSerializer
-    queryset = WorkRequest.objects.all()
+    filter_backends = [CanDisplayFilterBackend]
     lookup_url_kwarg = "work_request_id"
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkRequest.objects.in_current_scope()
 
     def get_object(self) -> WorkRequest:
         """Override to return more API-friendly errors."""
