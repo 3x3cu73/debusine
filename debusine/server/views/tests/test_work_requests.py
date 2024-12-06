@@ -1591,6 +1591,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     """Tests for :py:class:`WorkRequestExternalDebsignView`."""
 
+    scenario = scenarios.DefaultContext()
     unsigned_files: ClassVar[dict[str, bytes]]
     unsigned: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
@@ -1618,10 +1619,14 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             task_name="externaldebsign",
             task_data={"unsigned": f"{cls.unsigned.id}@artifacts"},
         )
-        cls.token = cls.playground.create_user_token()
+        cls.token = cls.scenario.user_token
 
     def get(
-        self, *, work_request_id: int | None = None, token: Token | None = None
+        self,
+        *,
+        work_request_id: int | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
     ) -> TestResponseType:
         """
         Get the work request from api:work-request-external-debsign.
@@ -1630,7 +1635,11 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
           the ID of `self.work_request`.
         :param token: authentication token to send, defaulting to
           `self.token`.
+        :param scope: scope name to send.
         """
+        headers = {"Token": (token or self.token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.get(
             reverse(
                 "api:work-request-external-debsign",
@@ -1642,7 +1651,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                     )
                 },
             ),
-            headers={"token": (token or self.token).key},
+            headers=headers,
         )
 
     def post(
@@ -1650,6 +1659,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         *,
         work_request_id: int | None = None,
         token: Token | None = None,
+        scope: str | None = None,
         signed: Artifact,
     ) -> TestResponseType:
         """
@@ -1659,8 +1669,12 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
           defaulting to the ID of `self.work_request`.
         :param token: authentication token to send, defaulting to
           `self.token`.
+        :param scope: scope name to send.
         :param signed: the signed artifact to post.
         """
+        headers = {"Token": (token or self.token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.post(
             reverse(
                 "api:work-request-external-debsign",
@@ -1673,7 +1687,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
                 },
             ),
             data={"signed_artifact": signed.id},
-            headers={"token": (token or self.token).key},
+            headers=headers,
             content_type="application/json",
         )
 
@@ -1786,7 +1800,6 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         response = self.get()
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.work_request.refresh_from_db()
         self.check_response_for_work_request(
             response,
             self.work_request,
@@ -1803,7 +1816,67 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         response = self.get(token=token)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.work_request.refresh_from_db()
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+
+    def test_get_honours_scope(self) -> None:
+        """A `GET` request looks up the work request in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.work_request.workspace = workspace
+        self.work_request.save()
+
+        response = self.get(scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.get(scope=workspace.scope.name)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+
+    def test_get_private_workspace_unauthorized(self) -> None:
+        """Work requests in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.get(scope=private_workspace.scope.name)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_private_workspace_authorized(self) -> None:
+        """Work requests in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+
+        response = self.get(scope=private_workspace.scope.name)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.check_response_for_work_request(
             response,
             self.work_request,
@@ -1921,8 +1994,8 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern=(
+            "Cannot deserialize work request",
+            validation_errors_pattern=(
                 "Expected signed artifact of category debian:upload; got "
                 "debian:source-package"
             ),
@@ -1938,8 +2011,8 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern=(
+            "Cannot deserialize work request",
+            validation_errors_pattern=(
                 "Signed artifact must not have been created by a work request"
             ),
         )
@@ -2029,3 +2102,77 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
         signed.refresh_from_db()
         self.assertEqual(signed.created_by_work_request, self.work_request)
+
+    def test_post_honours_scope(self) -> None:
+        """A `POST` request looks up the work request in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.work_request.workspace = workspace
+        self.work_request.save()
+        signed = self.create_signed_artifact()
+
+        response = self.post(scope=scope2.name, signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post(scope=workspace.scope.name, signed=signed)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """`POST` in a private workspace 404s without `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+        signed = self.create_signed_artifact()
+
+        response = self.post(signed=signed)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """`POST` in a private workspace succeeds with `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.save()
+        signed = self.create_signed_artifact()
+
+        response = self.post(signed=signed)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.check_response_for_work_request(
+            response,
+            self.work_request,
+            dynamic_task_data={"unsigned_id": self.unsigned.id},
+        )
+        self.assertEqual(
+            self.work_request.status, WorkRequest.Statuses.COMPLETED
+        )
+        self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
