@@ -16,16 +16,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.server.views.base import (
-    BaseAPIView,
-    DebusineAPIException,
-    IsWorkerAuthenticated,
-)
+from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
 
 logger = logging.getLogger(__name__)
 

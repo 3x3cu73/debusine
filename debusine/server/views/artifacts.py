@@ -37,6 +37,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
 )
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
     ArtifactSerializer,
@@ -45,7 +46,6 @@ from debusine.server.serializers import (
 from debusine.server.views.base import (
     BaseAPIView,
     CreateAPIViewBase,
-    DebusineAPIException,
     DestroyAPIViewBase,
     IsTokenAuthenticated,
     ListAPIViewBase,

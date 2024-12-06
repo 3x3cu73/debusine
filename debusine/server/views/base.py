@@ -12,7 +12,6 @@ import logging
 from collections.abc import Callable, Iterable, Sequence
 from typing import (
     Any,
-    NoReturn,
     Protocol,
     Self,
     TYPE_CHECKING,
@@ -24,8 +23,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import View
-from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, ErrorDetail
+from rest_framework import status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.filters import BaseFilterBackend
 from rest_framework.generics import (
@@ -46,6 +44,10 @@ from debusine.db.models import Token, Workspace
 from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
+)
+from debusine.server.exceptions import (
+    DebusineAPIException,
+    raise_workspace_not_found,
 )
 
 if TYPE_CHECKING:
@@ -126,24 +128,6 @@ class ProblemResponse(JsonResponse):
         super().__init__(
             data, status=status_code, content_type="application/problem+json"
         )
-
-
-class DebusineAPIException(APIException):
-    """APIException producing the JSON structure expected by Debusine API."""
-
-    def __init__(
-        self,
-        title: str,
-        detail: str | None = None,
-        validation_errors: Iterable[Any] | None = None,
-        status_code: int = status.HTTP_400_BAD_REQUEST,
-    ) -> None:
-        """Initialize with ProblemResponse's arguments."""
-        super().__init__(code=str(status_code))
-        self.debusine_title = title
-        self.debusine_detail = detail
-        self.debusine_validation_errors = validation_errors
-        self.debusine_status_code = status_code
 
 
 class IsTokenAuthenticated(BasePermission):
@@ -301,48 +285,6 @@ class BaseAPIView(APIView):
             status_code=status.HTTP_403_FORBIDDEN,
         )
 
-    def _raise_workspace_not_found(
-        self, workspace: str | Workspace
-    ) -> NoReturn:
-        """
-        Raise Http404 for a workspace not found.
-
-        This is abstracted to provide consistent error messages also in case of
-        permission denied, to prevent leaking the presence of workspaces in
-        unaccessible scopes
-        """
-        if isinstance(workspace, Workspace):
-            workspace = workspace.name
-        raise DebusineAPIException(
-            title="workspace not found",
-            detail=f"Workspace {workspace} not found in scope {context.scope}",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    def raise_deserialization_error(
-        self, serializer: serializers.BaseSerializer[Any], title: str
-    ) -> NoReturn:
-        """
-        Raise a suitable API exception when deserialization fails.
-
-        This ensures that we raise the same error for workspace-not-found
-        failures during deserialization as in other situations.
-        """
-        if (
-            isinstance(serializer, serializers.Serializer)
-            and (workspace_errors := serializer.errors.get("workspace", []))
-            and all(
-                isinstance(error, ErrorDetail)
-                and error.code == "does_not_exist"
-                for error in workspace_errors
-            )
-        ):
-            self._raise_workspace_not_found(serializer.data["workspace"])
-        else:
-            raise DebusineAPIException(
-                title=title, validation_errors=serializer.errors
-            )
-
     def set_current_workspace(
         self,
         workspace: str | Workspace,
@@ -352,7 +294,7 @@ class BaseAPIView(APIView):
             try:
                 workspace = Workspace.objects.get_for_context(name=workspace)
             except Workspace.DoesNotExist:
-                self._raise_workspace_not_found(workspace)
+                raise_workspace_not_found(workspace)
         try:
             workspace.set_current()
         except ContextConsistencyError:
@@ -360,7 +302,7 @@ class BaseAPIView(APIView):
             # 404 is used instead of 403 as an attempt to prevent leaking which
             # private workspace exists that the user cannot see
             logging.debug("permission denied on %s reported as 404", workspace)
-            self._raise_workspace_not_found(workspace)
+            raise_workspace_not_found(workspace)
 
 
 _M = TypeVar("_M", bound=Model, covariant=True)

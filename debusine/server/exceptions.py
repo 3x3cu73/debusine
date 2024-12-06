@@ -11,21 +11,63 @@
 
 import logging
 import traceback
-from typing import Any
+from collections.abc import Iterable
+from typing import Any, NoReturn, TYPE_CHECKING
 
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.views import exception_handler
 
-from debusine.server.views import ProblemResponse
-from debusine.server.views.base import DebusineAPIException
+from debusine.db.context import context
+from debusine.db.models import Workspace
+
+if TYPE_CHECKING:
+    from debusine.server.views import ProblemResponse
 
 logger = logging.getLogger(__name__)
 
 
+class DebusineAPIException(APIException):
+    """APIException producing the JSON structure expected by Debusine API."""
+
+    def __init__(
+        self,
+        title: str,
+        detail: str | None = None,
+        validation_errors: Iterable[Any] | None = None,
+        status_code: int = status.HTTP_400_BAD_REQUEST,
+    ) -> None:
+        """Initialize with ProblemResponse's arguments."""
+        super().__init__(code=str(status_code))
+        self.debusine_title = title
+        self.debusine_detail = detail
+        self.debusine_validation_errors = validation_errors
+        self.debusine_status_code = status_code
+
+
+def raise_workspace_not_found(workspace: str | Workspace) -> NoReturn:
+    """
+    Raise Http404 for a workspace not found.
+
+    This is abstracted to provide consistent error messages also in case of
+    permission denied, to prevent leaking the presence of workspaces in
+    inaccessible scopes.
+    """
+    if isinstance(workspace, Workspace):
+        workspace = workspace.name
+    raise DebusineAPIException(
+        title="Workspace not found",
+        detail=f"Workspace {workspace} not found in scope {context.scope}",
+        status_code=status.HTTP_404_NOT_FOUND,
+    )
+
+
 def debusine_exception_handler(
     exc: Exception, context: dict[str, Any]
-) -> ProblemResponse:
+) -> "ProblemResponse":
     """Return ProblemResponse based on exc, context."""
+    from debusine.server.views import ProblemResponse
+
     match exc:
         case DebusineAPIException():
             return ProblemResponse(

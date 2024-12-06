@@ -10,7 +10,6 @@
 """Views for the server application."""
 
 from debusine.server.views.base import (
-    DebusineAPIException,
     IsTokenAuthenticated,
     IsUserAuthenticated,
     ProblemResponse,
@@ -18,7 +17,6 @@ from debusine.server.views.base import (
 )
 
 __all__ = [
-    "DebusineAPIException",
     "IsTokenAuthenticated",
     "IsUserAuthenticated",
     "ProblemResponse",

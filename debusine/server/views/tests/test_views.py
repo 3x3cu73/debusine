@@ -982,7 +982,7 @@ class ArtifactTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            "workspace not found",
+            "Workspace not found",
             detail_pattern=f"Workspace {workspace_name} not found"
             " in scope debusine",
             status_code=status.HTTP_404_NOT_FOUND,

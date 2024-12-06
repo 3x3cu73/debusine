@@ -17,7 +17,8 @@ from rest_framework import status
 
 from debusine.db.context import context
 from debusine.db.models import Scope, Token, Workspace
-from debusine.server.views.base import BaseAPIView, DebusineAPIException
+from debusine.server.exceptions import DebusineAPIException
+from debusine.server.views.base import BaseAPIView
 from debusine.test.django import (
     AllowAll,
     DenyAll,

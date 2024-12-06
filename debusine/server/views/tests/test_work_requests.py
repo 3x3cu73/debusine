@@ -548,7 +548,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             )
         self.assertResponseProblem(
             response,
-            "workspace not found",
+            "Workspace not found",
             detail_pattern="Workspace common-name not found in scope scope3",
             status_code=status.HTTP_404_NOT_FOUND,
         )

@@ -15,8 +15,11 @@ from unittest import mock
 
 from rest_framework import status
 
-from debusine.server.exceptions import debusine_exception_handler
-from debusine.server.views import DebusineAPIException, ProblemResponse
+from debusine.server.exceptions import (
+    DebusineAPIException,
+    debusine_exception_handler,
+)
+from debusine.server.views import ProblemResponse
 from debusine.test.django import TestCase
 
 
