@@ -31,12 +31,15 @@ from rest_framework.views import APIView
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    DEFAULT_WORKSPACE_NAME,
     NotificationChannel,
     TaskDatabase,
     WorkRequest,
 )
-from debusine.db.models.work_requests import CannotRetry, CannotUnblock
+from debusine.db.models.work_requests import (
+    CannotRetry,
+    CannotUnblock,
+    WorkRequestQuerySet,
+)
 from debusine.server.serializers import (
     WorkRequestExternalDebsignRequestSerializer,
     WorkRequestExternalDebsignSerializer,
@@ -47,6 +50,7 @@ from debusine.server.serializers import (
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
     BaseAPIView,
+    CanDisplayFilterBackend,
     DebusineAPIException,
     GenericAPIViewBase,
     IsGet,
@@ -77,9 +81,20 @@ class WorkRequestView(
         IsTokenUserAuthenticated | IsTokenAuthenticated & IsGet
     ]
     serializer_class = WorkRequestSerializer
+    filter_backends = [CanDisplayFilterBackend]
     pagination_class = WorkRequestPagination
-    queryset = WorkRequest.objects.all()
     lookup_url_kwarg = "work_request_id"
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkRequest.objects.in_current_scope()
+
+    def get_object(self) -> WorkRequest:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
 
     def get(
         self, request: Request, work_request_id: int | None = None
@@ -88,26 +103,14 @@ class WorkRequestView(
         if work_request_id is None:
             return super().get(request)
 
-        try:
-            work_request = WorkRequest.objects.get(pk=work_request_id)
-        except WorkRequest.DoesNotExist:
-            return Response(
-                {'detail': 'Work request id not found'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-
         return Response(
-            WorkRequestSerializer(work_request).data, status=status.HTTP_200_OK
+            WorkRequestSerializer(self.get_object()).data,
+            status=status.HTTP_200_OK,
         )
 
     def post(self, request: Request) -> Response:
         """Create a new work request."""
         data = request.data.copy()
-
-        # "workspace" might not be in data, but it is a mandatory field
-        # in the serializer. If not sent by the client use the default workspace
-        if "workspace" not in data:
-            data["workspace"] = DEFAULT_WORKSPACE_NAME
 
         data["created_by"] = request.auth.user.id
         work_request_deserialized = WorkRequestSerializer(
@@ -129,10 +132,15 @@ class WorkRequestView(
                 errors,
             )
 
-            raise DebusineAPIException(
-                title="Cannot deserialize work request",
-                validation_errors=errors,
+            self.raise_deserialization_error(
+                work_request_deserialized, "Cannot deserialize work request"
             )
+
+        workspace = work_request_deserialized.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        # TODO: Potentially not quite the right permission, but it will do
+        # for now.
+        self.enforce(workspace.can_create_arbitrary_work_requests)
 
         # only accept send-notification actions
         for event, reactions in work_request_deserialized.validated_data.get(
@@ -232,7 +240,11 @@ class WorkRequestView(
         work_request_deserialized = WorkRequestUpdateSerializer(
             data=request.data
         )
-        work_request_deserialized.is_valid(raise_exception=True)
+        if not work_request_deserialized.is_valid():
+            self.raise_deserialization_error(
+                work_request_deserialized,
+                "Cannot deserialize work request update",
+            )
 
         # Only users with appropriate permissions may set priority
         # adjustments.

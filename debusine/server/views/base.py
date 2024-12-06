@@ -9,15 +9,25 @@
 
 """Views for the server application: base infrastructure."""
 import logging
-from collections.abc import Callable, Sequence
-from typing import Any, NoReturn, TYPE_CHECKING
+from collections.abc import Callable, Iterable, Sequence
+from typing import (
+    Any,
+    NoReturn,
+    Protocol,
+    Self,
+    TYPE_CHECKING,
+    TypeVar,
+    runtime_checkable,
+)
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views import View
-from rest_framework import status
-from rest_framework.exceptions import APIException
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, ErrorDetail
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
+from rest_framework.filters import BaseFilterBackend
 from rest_framework.generics import (
     CreateAPIView,
     DestroyAPIView,
@@ -94,7 +104,7 @@ class ProblemResponse(JsonResponse):
         self,
         title: str,
         detail: str | None = None,
-        validation_errors: dict[str, Any] | None = None,
+        validation_errors: Iterable[Any] | None = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> None:
         """
@@ -125,7 +135,7 @@ class DebusineAPIException(APIException):
         self,
         title: str,
         detail: str | None = None,
-        validation_errors: dict[str, Any] | None = None,
+        validation_errors: Iterable[Any] | None = None,
         status_code: int = status.HTTP_400_BAD_REQUEST,
     ) -> None:
         """Initialize with ProblemResponse's arguments."""
@@ -309,6 +319,30 @@ class BaseAPIView(APIView):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def raise_deserialization_error(
+        self, serializer: serializers.BaseSerializer[Any], title: str
+    ) -> NoReturn:
+        """
+        Raise a suitable API exception when deserialization fails.
+
+        This ensures that we raise the same error for workspace-not-found
+        failures during deserialization as in other situations.
+        """
+        if (
+            isinstance(serializer, serializers.Serializer)
+            and (workspace_errors := serializer.errors.get("workspace", []))
+            and all(
+                isinstance(error, ErrorDetail)
+                and error.code == "does_not_exist"
+                for error in workspace_errors
+            )
+        ):
+            self._raise_workspace_not_found(serializer.data["workspace"])
+        else:
+            raise DebusineAPIException(
+                title=title, validation_errors=serializer.errors
+            )
+
     def set_current_workspace(
         self,
         workspace: str | Workspace,
@@ -327,6 +361,31 @@ class BaseAPIView(APIView):
             # private workspace exists that the user cannot see
             logging.debug("permission denied on %s reported as 404", workspace)
             self._raise_workspace_not_found(workspace)
+
+
+_M = TypeVar("_M", bound=Model, covariant=True)
+
+
+@runtime_checkable
+class SupportsCanDisplay(Protocol[_M]):
+    """A query set that supports `can_display` filtering."""
+
+    def can_display(self, user: PermissionUser) -> Self:
+        """Keep only objects that can be displayed."""
+
+
+class CanDisplayFilterBackend(BaseFilterBackend):
+    """Filter that only allows objects that can be displayed."""
+
+    def filter_queryset(
+        self,
+        request: Request,  # noqa: U100
+        queryset: QuerySet[_M],
+        view: APIView,  # noqa: U100
+    ) -> QuerySet[_M]:
+        """Keep only objects that can be displayed."""
+        assert isinstance(queryset, SupportsCanDisplay)
+        return queryset.can_display(context.require_user())
 
 
 class Whoami(BaseAPIView):

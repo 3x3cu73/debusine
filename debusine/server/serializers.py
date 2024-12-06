@@ -10,8 +10,9 @@
 """Mapping database models to REST Api support."""
 
 from collections.abc import Callable
-from typing import Any, Never
+from typing import Any, Never, TYPE_CHECKING
 
+from django.db.models import QuerySet
 from django.http import HttpRequest
 
 try:
@@ -29,6 +30,7 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     CollectionItem,
+    DEFAULT_WORKSPACE_NAME,
     File,
     TaskDatabase,
     WorkRequest,
@@ -41,14 +43,44 @@ from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import EventReactions, WorkerType
 
+if TYPE_CHECKING:
+    SlugRelatedFieldBase = serializers.SlugRelatedField
+else:
+    # SlugRelatedField doesn't support generic types at run-time yet.
+    class _SlugRelatedFieldBase:
+        def __class_getitem__(*args):
+            return serializers.SlugRelatedField
+
+    SlugRelatedFieldBase = _SlugRelatedFieldBase
+
+
+class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
+    """A field for workspaces in the current scope."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        """Construct the field."""
+        kwargs.setdefault("default", self._get_default_workspace)
+        return super().__init__(**kwargs)
+
+    def get_queryset(self) -> QuerySet[Workspace]:
+        """Limit to the current scope."""
+        return Workspace.objects.all().in_current_scope()
+
+    def _get_default_workspace(self) -> Workspace:
+        """Get the default workspace."""
+        try:
+            return self.get_queryset().get(name=DEFAULT_WORKSPACE_NAME)
+        except Workspace.DoesNotExist:
+            # The default workspace name might not exist in the current
+            # scope.  If so, the client must provide a workspace.
+            self.fail("required")
+
 
 class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
     """Serializer of a WorkRequest."""
 
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
-    workspace = serializers.SlugRelatedField(
-        queryset=Workspace.objects.all(), slug_field="name"
-    )
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
     workflow_data = serializers.JSONField(
         source="workflow_data_json", required=False
     )
