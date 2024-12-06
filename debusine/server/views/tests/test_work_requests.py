@@ -1153,6 +1153,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 class WorkRequestRetryViewTests(TestCase):
     """Tests for WorkRequestRetryView class."""
 
+    scenario = scenarios.DefaultContext()
     work_request: ClassVar[WorkRequest]
     token: ClassVar[Token]
 
@@ -1160,16 +1161,20 @@ class WorkRequestRetryViewTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data."""
         super().setUpTestData()
-        cls.work_request = cls.playground.create_work_request(task_name="noop")
-        # This token would be used by a debusine client using the API
-        cls.token = cls.playground.create_user_token()
+        cls.work_request = cls.playground.create_work_request(
+            task_name="noop", workspace=cls.scenario.workspace
+        )
 
     def post(
         self,
         work_request_id: int | None = None,
         token: Token | None = None,
+        scope: str | None = None,
     ) -> TestResponseType:
         """Post work_request to the endpoint api:work-requests."""
+        headers = {"Token": (token or self.scenario.user_token).key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.post(
             reverse(
                 'api:work-requests-retry',
@@ -1182,35 +1187,36 @@ class WorkRequestRetryViewTests(TestCase):
                 },
             ),
             data={},
-            headers={"token": (token or self.token).key},
+            headers=headers,
             content_type="application/json",
         )
 
     def test_check_permissions_post_token_must_be_enabled(self) -> None:
         """An enabled token is needed to retry a WorkRequest."""
-        self.token.disable()
-        self.token.save()
-        response = self.post(token=self.token)
+        self.scenario.user_token.disable()
+        self.scenario.user_token.save()
+        response = self.post(token=self.scenario.user_token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_check_permissions_post_token_must_have_user_associated(
         self,
     ) -> None:
         """The token must have a user for retrying a WorkRequest."""
-        self.token.user = None
-        self.token.save()
-        response = self.post(token=self.token)
+        self.scenario.user_token.user = None
+        self.scenario.user_token.save()
+        response = self.post(token=self.scenario.user_token)
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_post_work_request_not_found(self) -> None:
         """Return HTTP 404 if the WorkRequest id does not exist."""
         max_id = WorkRequest.objects.aggregate(Max('id'))['id__max']
         response = self.post(work_request_id=max_id + 1)
-        assert isinstance(response, JSONResponseProtocol)
-        self.assertEqual(
-            response.json(), {'detail': 'Work request id not found'}
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_post_cannot_retry(self) -> None:
         """Target work request cannot be retried."""
@@ -1244,6 +1250,68 @@ class WorkRequestRetryViewTests(TestCase):
             response.json(),
             WorkRequestSerializer(self.work_request.superseded).data,
         )
+
+    def test_post_honours_scope(self) -> None:
+        """Retrying a work request looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        work_request = self.playground.create_work_request(
+            workspace=workspace,
+            task_name="noop",
+            status=WorkRequest.Statuses.ABORTED,
+        )
+
+        response = self.post(work_request_id=work_request.id, scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post(
+            work_request_id=work_request.id,
+            scope=work_request.workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(hasattr(work_request, "superseded"))
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """Retrying in a private workspace 404s without `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.work_request.workspace = private_workspace
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertResponseProblem(
+            response,
+            "Error",
+            detail_pattern=r"No WorkRequest matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """Retrying in a private workspace succeeds with `can_display`."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.work_request.workspace = private_workspace
+        self.work_request.status = WorkRequest.Statuses.ABORTED
+        self.work_request.save()
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.work_request.refresh_from_db()
+        self.assertTrue(hasattr(self.work_request, "superseded"))
 
 
 class WorkRequestUnblockViewTests(WorkRequestTestCase):
