@@ -363,13 +363,22 @@ class FileSerializerResponseTests(TestCase):
 class ArtifactSerializerTests(TestCase):
     """Test for ArtifactSerializer class."""
 
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize test."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(name="test")
+
     def test_is_valid_true(self) -> None:
         """Test Artifact serializer (valid data)."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "work_request": 5,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
@@ -378,37 +387,40 @@ class ArtifactSerializerTests(TestCase):
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
         self.assertEqual(
-            artifact_serializer.validated_data, serialized_artifact
+            artifact_serializer.validated_data,
+            {**serialized_artifact, "workspace": self.workspace},
         )
 
     def test_is_valid_true_no_work_request(self) -> None:
         """Test Artifact serializer (valid data) with no work_request."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
         }
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
-        self.assertNotIn("work_space", artifact_serializer.validated_data)
+        self.assertNotIn("work_request", artifact_serializer.validated_data)
 
     def test_is_valid_true_work_request_is_none(self) -> None:
         """Test Artifact serializer (valid data) with work_request=None."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
             "work_request": None,
         }
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
-        self.assertNotIn("work_space", artifact_serializer.validated_data)
+        self.assertIsNone(artifact_serializer.validated_data["work_request"])
 
 
 class ArtifactSerializerResponseTests(TestCase):
