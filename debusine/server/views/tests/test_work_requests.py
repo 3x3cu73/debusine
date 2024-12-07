@@ -1249,7 +1249,7 @@ class WorkRequestRetryViewTests(TestCase):
 class WorkRequestUnblockViewTests(WorkRequestTestCase):
     """Tests for :py:class:`WorkRequestUnblockView`."""
 
-    scenario = scenarios.DefaultContext()
+    scenario = scenarios.DefaultContextAPI()
     workflow: ClassVar[WorkRequest]
     work_request: ClassVar[WorkRequest]
     token: ClassVar[Token]

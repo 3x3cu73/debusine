@@ -247,7 +247,7 @@ class UserTokenCreateViewTests(TestCase):
 class UserTokenUpdateViewTests(TestCase):
     """Tests for UserTokenCreateView when editing a token."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultScopeUserAPI()
 
     def test_edit_token(self) -> None:
         """Get "user:token-edit" to edit a token."""
@@ -336,7 +336,7 @@ class UserTokenUpdateViewTests(TestCase):
 class UserTokenDeleteViewTests(TestCase):
     """Tests for UserTokenDeleteView."""
 
-    scenario = scenarios.DefaultScopeUser()
+    scenario = scenarios.DefaultScopeUserAPI()
 
     def test_get_delete_token_authenticated_user(self) -> None:
         """Get request to delete a token. Token information is returned."""
