@@ -15,7 +15,7 @@ from typing import Any, cast
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.generic.base import View
 from rest_framework import status
@@ -39,6 +39,7 @@ from debusine.web.views.base import (
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
+    SingleObjectMixinBase,
     WorkspaceView,
 )
 from debusine.web.views.base_rightbar import RightbarUIView
@@ -46,8 +47,13 @@ from debusine.web.views.http_errors import HttpError400, catch_http_errors
 from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkRequestBaseView(WorkspaceView):
-    """Base for work request views."""
+class WorkRequestObjectMixin(WorkspaceView):
+    """
+    Add permission filtering to a Single/MultipleObjectMixin.
+
+    Since this inherits from WorkspaceView, this also sets the workspace in the
+    context and checks that it is accessible.
+    """
 
     def get_queryset(self) -> WorkRequestQuerySet[WorkRequest]:
         """Filter work requests by current workspace."""
@@ -61,23 +67,8 @@ class WorkRequestBaseView(WorkspaceView):
         return qs.in_current_workspace().can_display(context.user)
 
 
-class WorkRequestActionView(WorkspaceView):
-    """Base for work request views."""
-
-    enforce_method = "can_display"
-
-    def init_view(self) -> None:
-        """Enforce permissions."""
-        super().init_view()
-        try:
-            self.work_request = WorkRequest.objects.get(pk=self.kwargs["pk"])
-        except WorkRequest.DoesNotExist:
-            raise Http404(f"Work request {self.kwargs['pk']} not found")
-        self.enforce(getattr(self.work_request, self.enforce_method))
-
-
 class WorkRequestDetailView(
-    WorkRequestBaseView, RightbarUIView, DetailViewBase[WorkRequest]
+    WorkRequestObjectMixin, RightbarUIView, DetailViewBase[WorkRequest]
 ):
     """List work requests."""
 
@@ -251,6 +242,7 @@ class WorkRequestPlugin:
     - Must implement "get_context_data(work_request)"
     """
 
+    model = WorkRequest
     template_name: str
     task_type: TaskTypes
     task_name: str
@@ -278,7 +270,7 @@ class WorkRequestPlugin:
 
 
 class WorkRequestListView(
-    WorkRequestBaseView, PaginationMixin, ListViewBase[WorkRequest]
+    WorkRequestObjectMixin, PaginationMixin, ListViewBase[WorkRequest]
 ):
     """List work requests."""
 
@@ -395,7 +387,7 @@ class WorkRequestListView(
 
 
 class WorkRequestCreateView(
-    WorkRequestBaseView,
+    WorkRequestObjectMixin,
     CreateViewBase[WorkRequest, WorkRequestForm],
 ):
     """Form view for creating a work request."""
@@ -438,40 +430,62 @@ class WorkRequestCreateView(
         return super().form_valid(form)
 
 
-class WorkRequestRetryView(WorkRequestActionView, View):
+class WorkRequestRetryView(
+    WorkRequestObjectMixin, SingleObjectMixinBase[WorkRequest], View
+):
     """Form view for retrying a work request."""
 
-    enforce_method = "can_retry"
+    model = WorkRequest
+
+    def retry(self, work_request: WorkRequest) -> HttpResponse:
+        """Retry the work request."""
+        try:
+            new_work_request = work_request.retry()
+        except CannotRetry as e:
+            messages.error(self.request, f"Cannot retry: {e}")
+            return redirect(work_request.get_absolute_url())
+
+        return redirect(new_work_request.get_absolute_url())
 
     def post(
         self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
     ) -> HttpResponse:
         """Handle POST requests."""
-        try:
-            new_work_request = self.work_request.retry()
-        except CannotRetry as e:
-            messages.error(self.request, f"Cannot retry: {e}")
-            return redirect(self.work_request.get_absolute_url())
-
-        return redirect(new_work_request.get_absolute_url())
+        work_request = self.get_object()
+        self.enforce(work_request.can_retry)
+        return self.retry(work_request)
 
 
 class WorkRequestUnblockView(
-    WorkRequestActionView,
+    WorkRequestObjectMixin,
+    SingleObjectMixinBase[WorkRequest],
     FormMixinBase[WorkRequestUnblockForm],
     View,
 ):
     """Form view for reviewing a work request awaiting manual approval."""
 
-    enforce_method = "can_unblock"
-
+    model = WorkRequest
     form_class = WorkRequestUnblockForm
 
-    @catch_http_errors
-    def post(
-        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
-    ) -> HttpResponse:
-        """Handle POST requests."""
+    def get_action(self) -> WorkRequestManualUnblockAction | None:
+        """Get the unblock action from query arguments."""
+        raw_action = self.request.POST["action"]
+        match raw_action:
+            case "Accept":
+                return WorkRequestManualUnblockAction.ACCEPT
+            case "Reject":
+                return WorkRequestManualUnblockAction.REJECT
+            case "Record notes only":
+                return None
+            case _:
+                raise HttpError400(f"Invalid action parameter: {raw_action!r}")
+
+    def unblock(self, work_request: WorkRequest) -> HttpResponse:
+        """Perform the unblock."""
+        # This view requires a permission, so the user can't be an
+        # AnonymousUser by this point.
+        assert isinstance(self.request.user, User)
+
         form = self.get_form()
         if not form.is_valid():
             # TODO: This is ugly and we should probably try to render
@@ -480,34 +494,27 @@ class WorkRequestUnblockView(
             # actually hit this case in practice, so it doesn't seem worth
             # the effort for now.
             return render(
-                request,
+                self.request,
                 "400.html",
                 context={"error": form.errors.as_json()},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # This view requires a permission, so the user can't be an
-        # AnonymousUser by this point.
-        assert isinstance(request.user, User)
-
-        raw_action = request.POST["action"]
-        action: WorkRequestManualUnblockAction | None
-        match raw_action:
-            case "Accept":
-                action = WorkRequestManualUnblockAction.ACCEPT
-            case "Reject":
-                action = WorkRequestManualUnblockAction.REJECT
-            case "Record notes only":
-                action = None
-            case _:
-                raise HttpError400(f"Invalid action parameter: {raw_action!r}")
-
         try:
-            self.work_request.review_manual_unblock(
-                user=request.user,
+            work_request.review_manual_unblock(
+                user=self.request.user,
                 notes=form.cleaned_data["notes"],
-                action=action,
+                action=self.get_action(),
             )
         except CannotUnblock as e:
             raise HttpError400(f"Cannot unblock: {e}")
-        return redirect(self.work_request.get_absolute_url())
+        return redirect(work_request.get_absolute_url())
+
+    @catch_http_errors
+    def post(
+        self, request: HttpRequest, *args: Any, **kwargs: Any  # noqa: U100
+    ) -> HttpResponse:
+        """Handle POST requests."""
+        work_request = self.get_object()
+        self.enforce(work_request.can_unblock)
+        return self.unblock(work_request)

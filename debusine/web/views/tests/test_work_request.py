@@ -1205,7 +1205,7 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
         self.assertEnforcesPermission(
             self.work_request.can_retry,
             self.work_request.get_absolute_url_retry(),
-            "post",
+            "retry",
             method="post",
         )
 
@@ -1237,17 +1237,16 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
 
     def test_retry_does_not_exist(self) -> None:
         """Try retrying a nonexistent work request."""
-        pk = self.work_request.pk
         url = self.work_request.get_absolute_url_retry()
         self.work_request.delete()
 
         self.client.force_login(self.scenario.user)
         with override_permission(WorkRequest, "can_retry", AllowAll):
             response = self.client.post(url)
-        self.assertContains(
-            response,
-            f"Work request {pk} not found",
-            status_code=status.HTTP_404_NOT_FOUND,
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "No work request found matching the query",
         )
 
     def test_retry(self) -> None:
@@ -1302,7 +1301,7 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
         self.assertEnforcesPermission(
             self.work_request.can_unblock,
             self.work_request.get_absolute_url_unblock(),
-            "post",
+            "unblock",
             method="post",
         )
 
@@ -1315,7 +1314,6 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
 
     def test_does_not_exist(self) -> None:
         """Try unblocking a nonexistent work request."""
-        pk = self.work_request.pk
         url = self.work_request.get_absolute_url_unblock()
         self.work_request.delete()
         self.client.force_login(self.scenario.user)
@@ -1325,11 +1323,10 @@ class WorkRequestUnblockViewTests(ViewTestMixin, TestCase):
                 {"action": "Accept"},
             )
 
-        self.assertContains(
-            response,
-            f"Work request {pk} not found",
-            status_code=status.HTTP_404_NOT_FOUND,
-            html=True,
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"],
+            "No work request found matching the query",
         )
 
     def test_invalid_form(self) -> None:
