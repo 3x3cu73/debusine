@@ -40,6 +40,7 @@ from debusine.db.models.work_requests import (
     CannotUnblock,
     WorkRequestQuerySet,
 )
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestExternalDebsignRequestSerializer,
     WorkRequestExternalDebsignSerializer,
@@ -51,7 +52,6 @@ from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.server.views.base import (
     BaseAPIView,
     CanDisplayFilterBackend,
-    DebusineAPIException,
     GenericAPIViewBase,
     IsGet,
     IsTokenAuthenticated,
@@ -124,17 +124,17 @@ class WorkRequestView(
             ],
         )
 
-        if not work_request_deserialized.is_valid():
-            errors = work_request_deserialized.errors
-
+        try:
+            work_request_deserialized.is_valid(raise_exception=True)
+        except DebusineAPIException as e:
             logger.debug(
-                "Error creating work request. Could not be deserialized: %s",
-                errors,
+                "Error creating work request. Could not be deserialized: "
+                "%s (detail: %s, validation errors: %s)",
+                e.debusine_title,
+                e.debusine_detail,
+                e.debusine_validation_errors,
             )
-
-            self.raise_deserialization_error(
-                work_request_deserialized, "Cannot deserialize work request"
-            )
+            raise
 
         workspace = work_request_deserialized.validated_data["workspace"]
         self.set_current_workspace(workspace)
@@ -240,11 +240,7 @@ class WorkRequestView(
         work_request_deserialized = WorkRequestUpdateSerializer(
             data=request.data
         )
-        if not work_request_deserialized.is_valid():
-            self.raise_deserialization_error(
-                work_request_deserialized,
-                "Cannot deserialize work request update",
-            )
+        work_request_deserialized.is_valid(raise_exception=True)
 
         # Only users with appropriate permissions may set priority
         # adjustments.

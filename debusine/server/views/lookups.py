@@ -18,16 +18,13 @@ from rest_framework.response import Response
 
 from debusine.db.models import Worker
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     LookupMultipleSerializer,
     LookupResponseSerializer,
     LookupSingleSerializer,
 )
-from debusine.server.views.base import (
-    BaseAPIView,
-    DebusineAPIException,
-    IsWorkerAuthenticated,
-)
+from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
 from debusine.tasks.models import LookupMultiple
 
 logger = logging.getLogger(__name__)

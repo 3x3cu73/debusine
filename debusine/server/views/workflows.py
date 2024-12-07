@@ -26,6 +26,7 @@ from debusine.db.models import (
     WorkRequest,
     WorkflowTemplate,
 )
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
     WorkRequestSerializer,
@@ -34,7 +35,6 @@ from debusine.server.serializers import (
 from debusine.server.views.base import (
     BaseAPIView,
     CreateAPIViewBase,
-    DebusineAPIException,
     DestroyAPIViewBase,
     IsTokenUserAuthenticated,
     IsTokenUserAuthenticatedDjangoModelPermissions,

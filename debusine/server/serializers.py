@@ -10,7 +10,7 @@
 """Mapping database models to REST Api support."""
 
 from collections.abc import Callable
-from typing import Any, Never, TYPE_CHECKING
+from typing import Any, Never, TYPE_CHECKING, TypeAlias
 
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -21,7 +21,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
@@ -39,19 +39,49 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.server.collections.lookup import LookupResult
+from debusine.server.exceptions import (
+    DebusineAPIException,
+    raise_workspace_not_found,
+)
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import EventReactions, WorkerType
 
 if TYPE_CHECKING:
+    SerializerMixinBase: TypeAlias = serializers.Serializer[Any]
     SlugRelatedFieldBase = serializers.SlugRelatedField
 else:
+    SerializerMixinBase = object
+
     # SlugRelatedField doesn't support generic types at run-time yet.
     class _SlugRelatedFieldBase:
         def __class_getitem__(*args):
             return serializers.SlugRelatedField
 
     SlugRelatedFieldBase = _SlugRelatedFieldBase
+
+
+class DebusineSerializerMixin(SerializerMixinBase):
+    """Adjust a serializer with debusine-specific behaviour."""
+
+    validation_error_title: str
+
+    def is_valid(self, *, raise_exception: bool = False) -> bool:
+        """Raise a suitable API exception when deserialization fails."""
+        valid = super().is_valid()
+        if raise_exception and not valid:
+            if (workspace_errors := self.errors.get("workspace", [])) and all(
+                isinstance(error, ErrorDetail)
+                and error.code == "does_not_exist"
+                for error in workspace_errors
+            ):
+                raise_workspace_not_found(self.data["workspace"])
+            else:
+                raise DebusineAPIException(
+                    title=self.validation_error_title,
+                    validation_errors=self.errors,
+                )
+        return valid
 
 
 class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
@@ -76,8 +106,12 @@ class WorkspaceInCurrentScopeField(SlugRelatedFieldBase[Workspace]):
             self.fail("required")
 
 
-class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
+class WorkRequestSerializer(
+    DebusineSerializerMixin, serializers.ModelSerializer[WorkRequest]
+):
     """Serializer of a WorkRequest."""
+
+    validation_error_title = "Cannot deserialize work request"
 
     artifacts = serializers.SerializerMethodField("artifacts_for_work_request")
     workspace = WorkspaceInCurrentScopeField(slug_field="name")
@@ -161,6 +195,8 @@ class WorkRequestSerializer(serializers.ModelSerializer[WorkRequest]):
 
 class WorkRequestUpdateSerializer(WorkRequestSerializer):
     """Serializer for updating work requests."""
+
+    validation_error_title = "Cannot deserialize work request update"
 
     class Meta:
         model = WorkRequest
