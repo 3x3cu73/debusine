@@ -88,7 +88,7 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
 
     @permission_filter
     def can_create_workspace(self, user: PermissionUser) -> "ScopeQuerySet[A]":
-        """Keep only Scopes that can be displayed."""
+        """Keep only Scopes that the user owns."""
         assert user is not None  # Enforced by decorator
         if not user.is_authenticated:
             return self.none()
@@ -140,7 +140,7 @@ class Scope(models.Model):
 
     @permission_check("{user} cannot create workspaces in {resource}")
     def can_create_workspace(self, user: PermissionUser) -> bool:
-        """Check if the scope can be displayed."""
+        """Check if the scope can have workspaces created."""
         assert user is not None  # enforced by decorator
         # Token is not taken into account here
         if not user.is_authenticated:
