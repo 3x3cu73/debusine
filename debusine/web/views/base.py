@@ -26,6 +26,7 @@ from django.views.generic import (
     UpdateView,
 )
 from django.views.generic.base import ContextMixin, View
+from django.views.generic.detail import SingleObjectMixin
 from django.views.generic.edit import FormMixin
 
 from debusine.db.context import ContextConsistencyError, context
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     ListViewBase = ListView
     UpdateViewBase = UpdateView
     FormMixinBase = FormMixin
+    SingleObjectMixinBase = SingleObjectMixin
 else:
     # Django's generic views don't support generic types at run-time yet.
     class _CreateViewBase:
@@ -68,10 +70,15 @@ else:
         def __class_getitem__(*args):
             return FormMixin
 
+    class _SingleObjectMixinBase:
+        def __class_getitem__(*args):
+            return SingleObjectMixin
+
     CreateViewBase = _CreateViewBase
     DeleteViewBase = _DeleteViewBase
     DetailViewBase = _DetailViewBase
     ListViewBase = _ListViewBase
+    SingleObjectMixinBase = _SingleObjectMixinBase
     UpdateViewBase = _UpdateViewBase
     FormMixinBase = _FormMixinBase
 

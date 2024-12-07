@@ -13,6 +13,7 @@ from django.template import Context
 from django.utils.safestring import SafeString
 
 from debusine.db.models import Artifact, User, WorkRequest
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.views import sidebar
 from debusine.web.views.base import Widget
@@ -21,6 +22,8 @@ from debusine.web.views.sidebar import SidebarAction, SidebarElement
 
 class TestSidebar(TestCase):
     """Tests for Sidebar."""
+
+    scenario = scenarios.DefaultContext()
 
     def _render(self, widget: Widget) -> str | SafeString:
         """Render a widget."""
@@ -183,8 +186,8 @@ class TestSidebar(TestCase):
 
     def test_supersede(self) -> None:
         """Test create_user."""
-        wr_old = WorkRequest(pk=1)
-        wr_new = WorkRequest(pk=2)
+        wr_old = WorkRequest(pk=1, workspace=self.scenario.workspace)
+        wr_new = WorkRequest(pk=2, workspace=self.scenario.workspace)
         wr_old.superseded = wr_new
 
         el = sidebar.create_work_request_superseded(wr_old)

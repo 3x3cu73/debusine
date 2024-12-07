@@ -34,10 +34,11 @@
                                    aria-current="page"
                                    href="{% url "workspaces:list" %}"><span class="bi bi-boxes"></span> Workspaces</a>
                             </li>
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url "work-requests:list" %}"><span class="bi bi-hammer"></span> Work requests</a>
-                            </li>
                             {% if workspace %}
+                                <li class="nav-item">
+                                    <a class="nav-link"
+                                       href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi bi-hammer"></span> Work requests</a>
+                                </li>
                                 <li class="nav-item dropdown">
                                     <a class="nav-link dropdown-toggle"
                                        href="#"
@@ -65,13 +66,18 @@
                                     <ul class="dropdown-menu">
                                         {% if workspace and workspace|has_perm:"can_create_artifacts" %}
                                             <li>
-                                                <a class="dropdown-item"
+                                                <a id="nav-create-artifact"
+                                                   class="dropdown-item"
                                                    href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
                                             </li>
                                         {% endif %}
-                                        <li>
-                                            <a class="dropdown-item" href="{% url "work-requests:create" %}">Create work request</a>
-                                        </li>
+                                        {% if workspace and workspace|has_perm:"can_create_arbitrary_work_requests" %}
+                                            <li>
+                                                <a id="nav-create-work-request"
+                                                   class="dropdown-item"
+                                                   href="{% url "workspaces:work-requests:create" wname=workspace.name %}">Create work request</a>
+                                            </li>
+                                        {% endif %}
                                     </ul>
                                 </li>
                             {% endif %}

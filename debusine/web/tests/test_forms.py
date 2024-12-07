@@ -31,7 +31,6 @@ from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
 from debusine.db.context import context
 from debusine.db.models import Artifact, Token, User, Workspace
 from debusine.tasks import BaseTask
-from debusine.tasks.models import TaskTypes
 from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
     ArtifactForm,
@@ -231,8 +230,9 @@ class WorkRequestFormTests(TestCase):
 
     def test_form_initialization(self) -> None:
         """Form initialization set form.user."""
-        form = WorkRequestForm(user=self.user)
+        form = WorkRequestForm(user=self.user, workspace=self.workspace)
         self.assertEqual(form.user, self.user)
+        self.assertEqual(form.workspace, self.workspace)
 
     def test_form_save_no_commit(self) -> None:
         """Save method is called without committing to the DB."""
@@ -252,11 +252,11 @@ class WorkRequestFormTests(TestCase):
 
         form = WorkRequestForm(
             {
-                "workspace": self.workspace,
                 "task_name": task_name,
                 "task_data": task_data,
             },
             user=self.user,
+            workspace=self.workspace,
         )
         self.assertTrue(form.is_valid())
 
@@ -272,11 +272,11 @@ class WorkRequestFormTests(TestCase):
         """Try to save the work request, YAML is invalid."""
         form = WorkRequestForm(
             {
-                "workspace": self.workspace,
                 "task_data": "sbuild",
                 "data_yaml": ":",
             },
             user=self.user,
+            workspace=self.workspace,
         )
 
         with self.assertRaises(ValueError):
@@ -285,7 +285,9 @@ class WorkRequestFormTests(TestCase):
 
     def test_clean_data_yaml_raise_validation_error(self) -> None:
         """Raise forms.ValidationError: invalid data."""
-        form = WorkRequestForm({"task_data": ":"}, user=self.user)
+        form = WorkRequestForm(
+            {"task_data": ":"}, user=self.user, workspace=self.workspace
+        )
 
         self.assertFalse(form.is_valid())
         self.assertRegex(str(form.errors["task_data"][0]), "^Invalid YAML")
@@ -298,6 +300,7 @@ class WorkRequestFormTests(TestCase):
                 "task_data": "",
             },
             user=self.user,
+            workspace=self.workspace,
         )
 
         self.assertFalse(form.is_valid())
@@ -314,6 +317,7 @@ class WorkRequestFormTests(TestCase):
                 "task_data": "[]",
             },
             user=self.user,
+            workspace=self.workspace,
         )
 
         self.assertFalse(form.is_valid())
@@ -341,6 +345,7 @@ class WorkRequestFormTests(TestCase):
                 "task_data": task_data_yaml,
             },
             user=self.user,
+            workspace=self.workspace,
         )
 
         self.assertFalse(form.is_valid())
@@ -365,6 +370,7 @@ class WorkRequestFormTests(TestCase):
                 "task_name": "sbuild",
             },
             user=self.user,
+            workspace=self.workspace,
         )
 
         form.is_valid()
@@ -377,50 +383,22 @@ class WorkRequestFormTests(TestCase):
         """clean_data_yaml return empty dictionary."""
         task_data = ""
         form = WorkRequestForm(
-            {"task_name": "noop", "task_data": task_data}, user=self.user
+            {"task_name": "noop", "task_data": task_data},
+            user=self.user,
+            workspace=self.workspace,
         )
 
         form.is_valid()
         self.assertEqual(form.cleaned_data["task_data"], {})
 
-    def test_form_use_workspace_choice_field(self) -> None:
-        """
-        Workspace field is of instance WorkspaceChoiceField.
-
-        Sorting, label, etc. are tested in WorkspaceChoiceFieldTests.
-        """
-        form = WorkRequestForm(user=self.user)
-        self.assertIsInstance(form.fields["workspace"], WorkspaceChoiceField)
-
     def test_task_name(self) -> None:
         """The field "task_name" is a choice field with the expected names."""
-        form = WorkRequestForm(user=self.user)
+        form = WorkRequestForm(user=self.user, workspace=self.workspace)
 
         task_names = [
             (name, name)
             for name in sorted(BaseTask.worker_task_names())
             if "internal" not in name
-        ]
-
-        self.assertEqual(
-            list(form.fields["task_name"].widget.choices), task_names
-        )
-
-    def test_task_name_superuser(self) -> None:
-        """The field "task_name" is a choice field with the expected names."""
-        user = get_user_model().objects.create_superuser(
-            username="testsuperuser",
-            email="superuser@mail.none",
-            password="testsuperpass",
-        )
-        form = WorkRequestForm(user=user)
-
-        task_names = [
-            (name, name)
-            for name in sorted(
-                BaseTask.task_names(TaskTypes.WORKER)
-                + BaseTask.task_names(TaskTypes.SERVER)
-            )
         ]
 
         self.assertEqual(

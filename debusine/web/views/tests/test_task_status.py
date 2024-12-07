@@ -12,7 +12,9 @@ from django.template.loader import get_template
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
+from debusine.db.playground import scenarios
 from debusine.server.status import TaskQueueSummary, WorkerSummary
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
@@ -22,8 +24,11 @@ from debusine.web.views.tests.utils import ViewTestMixin
 class TaskStatusViewTests(ViewTestMixin, TestCase):
     """Tests for TaskStatusView."""
 
+    scenario = scenarios.DefaultContext(set_current=True)
+
     def setUp(self) -> None:
         """Set up objects."""
+        super().setUp()
         self.factory = RequestFactory()
 
     def test_template_no_work_requests(self) -> None:
@@ -103,7 +108,11 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         # First row: architecture amd64, 1 connected worker, 1 work request
         row = self.assertHasElement(arch_table.tbody, "tr[@id='arch-amd64']")
         work_request_list_amd64 = (
-            reverse("work_requests:list") + "?status=pending&amp;arch=amd64"
+            reverse(
+                "workspaces:work_requests:list",
+                kwargs={"wname": context.require_workspace().name},
+            )
+            + "?status=pending&amp;arch=amd64"
         )
         self.assertHTMLContentsEquivalent(
             row.td[0], f'<td><a href="{work_request_list_amd64}">amd64</a></td>'
@@ -119,7 +128,11 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = arch_table.tbody.xpath("tr[@id='arch-i386']")[0]
         work_request_list_i386 = (
-            reverse("work_requests:list") + "?status=pending&amp;arch=i386"
+            reverse(
+                "workspaces:work_requests:list",
+                kwargs={"wname": context.require_workspace().name},
+            )
+            + "?status=pending&amp;arch=i386"
         )
         self.assertHTMLContentsEquivalent(
             row.td[0], f'<td><a href="{work_request_list_i386}">i386</a></td>'
@@ -164,8 +177,16 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
             },
         }
         template = get_template("web/task_status.html")
+        # FIXME: template.render does not use context processors, so we need to
+        # explicitly re-add here what the template expects. This may get more
+        # complicated in the future, as the base template may get to rely more
+        # on default context
         rendered_html = template.render(
-            {"arch_status": arch_status, "worker_status": worker_status}
+            {
+                "arch_status": arch_status,
+                "worker_status": worker_status,
+                "workspace": context.workspace,
+            }
         )
 
         i386_index = rendered_html.find("i386")

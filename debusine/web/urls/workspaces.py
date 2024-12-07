@@ -35,6 +35,10 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
             namespace="artifacts",
         ),
     ),
+    path(
+        "work-request/",
+        include("debusine.web.urls.work_requests", namespace="work-requests"),
+    ),
 ]
 
 urlpatterns = [

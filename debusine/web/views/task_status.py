@@ -15,11 +15,22 @@ from django.views.generic import TemplateView
 from debusine.server.status import TaskQueueSummary, WorkerStatus
 from debusine.tasks.models import WorkerType
 
+# TODO: replace with WorkspaceView in #582
+from debusine.web.views.base import BaseUIView
 
-class TaskStatusView(TemplateView):
+
+class TaskStatusView(BaseUIView, TemplateView):
     """View to display task status."""
 
     template_name = "web/task_status.html"
+
+    # TODO: remove in #582, handled then by WorkspaceView
+    def init_view(self) -> None:
+        """Set the current workspace."""
+        super().init_view()
+        from debusine.db.models.workspaces import default_workspace
+
+        self.set_current_workspace(default_workspace())
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with arch_status."""

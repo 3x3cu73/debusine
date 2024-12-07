@@ -61,7 +61,7 @@
                             {% if arch == "_none_" %}
                                 Not Specified
                             {% else %}
-                                <a href="{% url 'work_requests:list' %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
+                                <a href="{% url 'workspaces:work_requests:list' wname=workspace.name %}?status=pending&amp;arch={{ arch|urlencode }}">{{ arch }}</a>
                             {% endif %}
                         </td>
                         <td>{{ status.external_workers_arch.registered }}</td>

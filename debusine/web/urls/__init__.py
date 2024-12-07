@@ -25,11 +25,6 @@ urlpatterns = [
             pattern_name="signon:bind_identity", permanent=True
         ),
     ),
-    # TODO: move to unscoped, or filter by scope?
-    path(
-        "work-request/",
-        include("debusine.web.urls.work_requests", namespace="work-requests"),
-    ),
     path(
         "",
         include("debusine.web.urls.workspaces", namespace="workspaces"),
