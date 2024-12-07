@@ -208,8 +208,12 @@ class WorkRequestUpdateSerializer(WorkRequestSerializer):
         super().__init__(*args, **kwargs)
 
 
-class WorkRequestUnblockSerializer(serializers.Serializer[Never]):
+class WorkRequestUnblockSerializer(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
     """Serializer for the data used to edit a manual unblock."""
+
+    validation_error_title = "Cannot deserialize work request unblock"
 
     notes = serializers.CharField(max_length=65536, required=False)
     action = serializers.ChoiceField(
