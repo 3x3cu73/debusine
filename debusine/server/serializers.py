@@ -258,9 +258,11 @@ class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
 
 
 class WorkRequestExternalDebsignRequestSerializer(
-    serializers.Serializer[Never]
+    DebusineSerializerMixin, serializers.Serializer[Never]
 ):
     """Serializer for the data used to complete an `ExternalDebsign` task."""
+
+    validation_error_title = "Cannot deserialize work request"
 
     signed_artifact = serializers.PrimaryKeyRelatedField(
         queryset=Artifact.objects
