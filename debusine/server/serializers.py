@@ -339,11 +339,15 @@ class FileSerializerResponse(FileSerializer):
     url = serializers.URLField()
 
 
-class ArtifactSerializer(serializers.Serializer[Artifact]):
+class ArtifactSerializer(
+    DebusineSerializerMixin, serializers.Serializer[Artifact]
+):
     """Serializer to deserialize the client request to create an artifact."""
 
+    validation_error_title = "Cannot deserialize artifact"
+
     category = serializers.CharField(max_length=255)
-    workspace = serializers.CharField(max_length=255)
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
     files = serializers.DictField(child=FileSerializer())
     # Deliberately incompatible with Serializer.data.
     data = serializers.DictField()  # type: ignore[assignment]

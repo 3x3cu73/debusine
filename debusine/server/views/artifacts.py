@@ -20,6 +20,7 @@ from typing import Any, Generic, IO, Literal, TypeVar
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model
+from django.http import Http404
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.parsers import BaseParser, JSONParser
@@ -30,13 +31,13 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
-    DEFAULT_WORKSPACE_NAME,
     File,
     FileInArtifact,
     FileUpload,
     User,
     WorkRequest,
 )
+from debusine.db.models.artifacts import ArtifactQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -45,8 +46,10 @@ from debusine.server.serializers import (
 )
 from debusine.server.views.base import (
     BaseAPIView,
+    CanDisplayFilterBackend,
     CreateAPIViewBase,
     DestroyAPIViewBase,
+    GenericAPIViewBase,
     IsTokenAuthenticated,
     ListAPIViewBase,
 )
@@ -55,19 +58,28 @@ from debusine.utils import parse_content_range_header
 logger = logging.getLogger(__name__)
 
 
-class ArtifactView(BaseAPIView):
+class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
     """View used to get or create artifacts."""
 
-    def get(self, request: Request, artifact_id: int) -> Response:
-        """Return information of artifact_id."""
+    filter_backends = [CanDisplayFilterBackend]
+    lookup_url_kwarg = "artifact_id"
+
+    def get_queryset(self) -> ArtifactQuerySet[Any]:
+        """Get the query set for this view."""
+        return Artifact.objects.in_current_scope()
+
+    def get_object(self) -> Artifact:
+        """Override to return more API-friendly errors."""
         try:
-            artifact = Artifact.objects.get(id=artifact_id)
-        except Artifact.DoesNotExist:
+            return super().get_object()
+        except Http404 as exc:
             raise DebusineAPIException(
-                title=f"Artifact {artifact_id} not found",
-                status_code=status.HTTP_404_NOT_FOUND,
+                title=str(exc), status_code=status.HTTP_404_NOT_FOUND
             )
 
+    def get(self, request: Request, artifact_id: int) -> Response:  # noqa: U100
+        """Return information of artifact_id."""
+        artifact = self.get_object()
         self.set_current_workspace(artifact.workspace)
         self.enforce(artifact.can_display)
 
@@ -123,24 +135,12 @@ class ArtifactView(BaseAPIView):
         """Create a new artifact."""
         data = request.data.copy()
 
-        # "workspace" might not be in data, but it is a mandatory field
-        # in the serializer.
-        # This view might change in the future and use a different "workspace"
-        # depending on the user/token that is creating the Artifact.
-        # Currently, it uses the DEFAULT_WORKSPACE_NAME
-        if "workspace" not in data:
-            data["workspace"] = DEFAULT_WORKSPACE_NAME
-
         artifact_deserialized = ArtifactSerializer(data=data)
-        if not artifact_deserialized.is_valid():
-            raise DebusineAPIException(
-                title="Cannot deserialize artifact",
-                validation_errors=artifact_deserialized.errors,
-            )
+        artifact_deserialized.is_valid(raise_exception=True)
 
-        workspace_name = artifact_deserialized["workspace"].value
-        self.set_current_workspace(workspace_name)
-        self.enforce(context.require_workspace().can_create_artifacts)
+        workspace = artifact_deserialized.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        self.enforce(workspace.can_create_artifacts)
 
         work_request_id: int | None = artifact_deserialized.validated_data.get(
             "work_request"
@@ -177,7 +177,7 @@ class ArtifactView(BaseAPIView):
 
         artifact = Artifact.objects.create(
             category=artifact_deserialized["category"].value,
-            workspace=context.require_workspace(),
+            workspace=workspace,
             data=artifact_deserialized["data"].value,
             created_by_work_request=work_request,
             expiration_delay=artifact_deserialized["expiration_delay"].value,

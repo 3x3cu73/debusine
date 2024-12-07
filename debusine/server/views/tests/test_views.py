@@ -58,7 +58,9 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import _calculate_hash_from_data
+from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import (
     ArtifactSerializerResponse,
     WorkRequestSerializer,
@@ -531,9 +533,10 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
         self.assertIsNone(self.worker_02.dynamic_metadata_updated_at)
 
 
-class ArtifactTests(TestCase):
-    """Tests for Artifact."""
+class ArtifactViewTests(TestCase):
+    """Tests for ArtifactView."""
 
+    scenario = scenarios.DefaultContext()
     playground_memory_file_store = False
 
     default_workspace_name: ClassVar[str]
@@ -549,9 +552,7 @@ class ArtifactTests(TestCase):
             name=cls.default_workspace_name, public=True
         )
         cls.playground.create_group_role(
-            cls.workspace,
-            Workspace.Roles.OWNER,
-            cls.playground.get_default_user(),
+            cls.workspace, Workspace.Roles.OWNER, cls.scenario.user
         )
 
     @staticmethod
@@ -580,6 +581,7 @@ class ArtifactTests(TestCase):
         token_key: str,
         data: dict[str, Any],
         hostname: str | None = None,
+        scope: str | None = None,
     ) -> TestResponseType:
         """
         Call self.client.post() to api-artifact-create.
@@ -590,16 +592,18 @@ class ArtifactTests(TestCase):
         :param data: data to post
         :param hostname: if not None, use it for HTTP_HOST
         """
-        kwargs: dict[str, Any] = {}
+        headers: dict[str, str] = {}
         if hostname is not None:
-            kwargs["HTTP_HOST"] = hostname
+            headers["Host"] = hostname
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
 
         return self.client.post(
             reverse("api:artifact-create"),
             data=data,
             HTTP_TOKEN=token_key,
             content_type="application/json",
-            **kwargs,
+            headers=headers,
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
@@ -684,7 +688,7 @@ class ArtifactTests(TestCase):
         hostname = "example.com"
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
             hostname=hostname,
         )
@@ -823,7 +827,7 @@ class ArtifactTests(TestCase):
         work_request = self.playground.create_work_request()
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=self.artifact_as_dict_request(work_request.id),
         )
 
@@ -864,7 +868,7 @@ class ArtifactTests(TestCase):
             "data": {},
         }
 
-        token = self.playground.create_user_token()
+        token = self.scenario.user_token
 
         response = self.post_artifact_create(
             token_key=token.key,
@@ -954,7 +958,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -976,7 +980,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
         )
 
@@ -993,7 +997,7 @@ class ArtifactTests(TestCase):
         artifact_serialized: dict[str, Any] = {}
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
         )
 
@@ -1029,7 +1033,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -1067,7 +1071,7 @@ class ArtifactTests(TestCase):
         }
 
         response = self.post_artifact_create(
-            token_key=self.playground.create_user_token().key,
+            token_key=self.scenario.user_token.key,
             data=artifact_serialized,
             hostname="example.com",
         )
@@ -1081,11 +1085,136 @@ class ArtifactTests(TestCase):
         self.assertTrue(file_in_artifact.complete)
 
     @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_honours_scope(self) -> None:
+        """POST checks that the workspace is in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        artifact_serialized = {
+            "workspace": "common-name",
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        for workspace in (workspace1, workspace2):
+            response = self.post_artifact_create(
+                token_key=self.scenario.user_token.key,
+                data=artifact_serialized,
+                hostname="example.com",
+                scope=workspace.scope.name,
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            assert isinstance(response, Response)
+            artifact = Artifact.objects.get(id=response.data["id"])
+            self.assertEqual(artifact.workspace, workspace)
+
+        response = self.post_artifact_create(
+            token_key=self.scenario.user_token.key,
+            data=artifact_serialized,
+            hostname="example.com",
+            scope=scope3.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern="Workspace common-name not found in scope scope3",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_no_default_workspace(self) -> None:
+        """POST with no workspace in a scope without a default workspace."""
+        scope = self.playground.get_or_create_scope("empty-scope")
+        artifact_serialized = {
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.scenario.user_token.key,
+            data=artifact_serialized,
+            hostname="example.com",
+            scope=scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize artifact",
+            validation_errors_pattern=(
+                r"'workspace': \['This field is required\.'\]"
+            ),
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_private_workspace_unauthorized(self) -> None:
+        """Artifacts in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        artifact_serialized = {
+            "workspace": private_workspace.name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.scenario.user_token.key,
+            data=artifact_serialized,
+            hostname="example.com",
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern=(
+                f"Workspace {private_workspace.name} not found in scope "
+                f"{private_workspace.scope.name}"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_create_artifact_private_workspace_authorized(self) -> None:
+        """Artifacts in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        artifact_serialized = {
+            "workspace": private_workspace.name,
+            "category": "testing",
+            "files": {},
+            "data": {},
+        }
+
+        response = self.post_artifact_create(
+            token_key=self.scenario.user_token.key,
+            data=artifact_serialized,
+            hostname="example.com",
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        assert isinstance(response, Response)
+        artifact = Artifact.objects.get(id=response.data["id"])
+        self.assertEqual(artifact.workspace, private_workspace)
+
+    @override_settings(ALLOWED_HOSTS=["*"])
     def test_get_information(self) -> None:
         """Get information for the artifact."""
         with context.disable_permission_checks():
             artifact, _ = self.create_artifact()
-            token_key = self.playground.create_user_token().key
+            token_key = self.scenario.user_token.key
 
             # Add a file (without "uploading" it) to test that files_to_upload
             # returns it.
@@ -1118,14 +1247,102 @@ class ArtifactTests(TestCase):
         artifact_id = 0
         response = self.client.get(
             reverse("api:artifact", kwargs={"artifact_id": artifact_id}),
-            headers={"token": self.playground.create_user_token().key},
+            headers={"token": self.scenario.user_token.key},
         )
 
         self.assertResponseProblem(
             response,
-            f"Artifact {artifact_id} not found",
+            "No Artifact matches the given query.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_get_information_honours_scope(self) -> None:
+        """Getting artifact information looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        artifact, _ = self.create_artifact(workspace=workspace)
+
+        hostname = "example.com"
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            headers={
+                "Host": hostname,
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": artifact.workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        with urlconf_scope(artifact.workspace.scope.name):
+            expected = self.artifact_as_dict_response(artifact, hostname)
+        assert isinstance(response, Response)
+        self.assertEqual(response.data, expected)
+
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            headers={
+                "Host": hostname,
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": scope2.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No Artifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_get_information_private_workspace_unauthorized(self) -> None:
+        """Artifacts in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        artifact, _ = self.create_artifact(workspace=private_workspace)
+
+        hostname = "example.com"
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            headers={
+                "Host": hostname,
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No Artifact matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    @override_settings(ALLOWED_HOSTS=["*"])
+    def test_get_information_private_workspace_authorized(self) -> None:
+        """Artifacts in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        artifact, _ = self.create_artifact(workspace=private_workspace)
+
+        hostname = "example.com"
+        response = self.client.get(
+            reverse("api:artifact", kwargs={"artifact_id": artifact.id}),
+            headers={
+                "Host": hostname,
+                "Token": self.scenario.user_token.key,
+                "X-Debusine-Scope": private_workspace.scope.name,
+            },
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        with urlconf_scope(artifact.workspace.scope.name):
+            expected = self.artifact_as_dict_response(artifact, hostname)
+        assert isinstance(response, Response)
+        self.assertEqual(response.data, expected)
 
 
 class IsWorkerAuthenticatedTests(TestCase):
