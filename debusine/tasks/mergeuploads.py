@@ -15,6 +15,7 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -167,7 +168,7 @@ class MergeUploads(
             self.debusine.relation_create(
                 changes_uploaded.id,
                 input_upload_id,
-                "extends",
+                RelationType.EXTENDS,
             )
 
     def get_label(self) -> str:

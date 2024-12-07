@@ -28,6 +28,7 @@ from debusine.client.models import (
     LookupSingleResponseArtifact,
     RelationCreateRequest,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     StrMaxLength255,
     StrictBaseModel,
@@ -197,7 +198,9 @@ class RelationCreateRequestTests(TestCase):
         self.target_id = 2
 
         self.relation = RelationCreateRequest(
-            artifact=self.artifact_id, target=self.target_id, type="extends"
+            artifact=self.artifact_id,
+            target=self.target_id,
+            type=RelationType.EXTENDS,
         )
 
     def test_create(self) -> None:
@@ -208,13 +211,11 @@ class RelationCreateRequestTests(TestCase):
 
     def test_relation_types(self) -> None:
         """No exception is raised when setting valid relations."""
-        valid_relation_types = ["extends", "relates-to", "built-using"]
-
-        for relation_type in valid_relation_types:
+        for relation_type in RelationType:
             RelationCreateRequest(
                 artifact=self.artifact_id,
                 target=self.target_id,
-                type=relation_type,  # type: ignore[arg-type]
+                type=relation_type,
             )
 
     def test_relation_type_raise_error(self) -> None:
@@ -242,7 +243,9 @@ class RelationsResponseTests(TestCase):
         self.assertEqual(
             list(response),
             [
-                RelationResponse(id=i, artifact=i + 1, target=i, type="extends")
+                RelationResponse(
+                    id=i, artifact=i + 1, target=i, type=RelationType.EXTENDS
+                )
                 for i in (1, 2)
             ],
         )

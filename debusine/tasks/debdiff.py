@@ -15,6 +15,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -207,7 +208,7 @@ class DebDiff(
 
         for source_artifact_id in self._source_artifacts_ids:
             self.debusine.relation_create(
-                uploaded.id, source_artifact_id, "relates-to"
+                uploaded.id, source_artifact_id, RelationType.RELATES_TO
             )
 
     def task_succeeded(

@@ -20,6 +20,7 @@ from typing import Any
 
 from debusine.artifacts import SigningInputArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     ExtractForSigningData,
@@ -334,7 +335,9 @@ class ExtractForSigning(
                     self._binary_artifacts[package],
                 ):
                     self.debusine.relation_create(
-                        uploaded_artifact.id, related_to_id, "relates-to"
+                        uploaded_artifact.id,
+                        related_to_id,
+                        RelationType.RELATES_TO,
                     )
 
     def cleanup(self) -> None:

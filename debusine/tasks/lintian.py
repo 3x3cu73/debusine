@@ -17,6 +17,7 @@ from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     LintianData,
@@ -503,7 +504,7 @@ class Lintian(
 
             for source_artifact_id in self._source_artifacts_ids:
                 self.debusine.relation_create(
-                    uploaded.id, source_artifact_id, "relates-to"
+                    uploaded.id, source_artifact_id, RelationType.RELATES_TO
                 )
 
     def _create_package_type_to_analysis(

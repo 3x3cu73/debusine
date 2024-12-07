@@ -56,6 +56,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     RemoteArtifact,
     StrMaxLength255,
@@ -678,7 +679,10 @@ class DebusineTests(TestCase):
         url = self.api_url + "/1.0/artifact-relation/"
 
         response_body = RelationResponse(
-            id=7, artifact=artifact_id, target=target_id, type="extends"
+            id=7,
+            artifact=artifact_id,
+            target=target_id,
+            type=RelationType.EXTENDS,
         )
         responses.add(
             responses.POST,
@@ -686,7 +690,9 @@ class DebusineTests(TestCase):
             json=dict(response_body),
         )
 
-        self.debusine.relation_create(artifact_id, target_id, "extends")
+        self.debusine.relation_create(
+            artifact_id, target_id, RelationType.EXTENDS
+        )
 
         responses.assert_call_count(url, 1)
 
@@ -696,7 +702,9 @@ class DebusineTests(TestCase):
         self.assertEqual(
             request_body,
             RelationCreateRequest(
-                artifact=artifact_id, target=target_id, type="extends"
+                artifact=artifact_id,
+                target=target_id,
+                type=RelationType.EXTENDS,
             ),
         )
 
@@ -719,7 +727,7 @@ class DebusineTests(TestCase):
         """relation_list() with an artifact ID makes an HTTP GET."""
         url = self.api_url + "/1.0/artifact-relation/?artifact=1"
         relation_response = RelationResponse(
-            id=7, artifact=1, target=2, type="extends"
+            id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
         responses.add(responses.GET, url, json=[dict(relation_response)])
 
@@ -735,7 +743,7 @@ class DebusineTests(TestCase):
         """relation_list() with a target ID makes an HTTP GET."""
         url = self.api_url + "/1.0/artifact-relation/?target_artifact=2"
         relation_response = RelationResponse(
-            id=7, artifact=1, target=2, type="extends"
+            id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
         responses.add(responses.GET, url, json=[dict(relation_response)])
 

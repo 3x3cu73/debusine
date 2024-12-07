@@ -14,6 +14,7 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     MakeSourcePackageUploadData,
@@ -169,12 +170,12 @@ ls -lh "$2"
         self.debusine.relation_create(
             changes_uploaded.id,
             self.dynamic_data.input_source_artifact_id,
-            "extends",
+            RelationType.EXTENDS,
         )
         self.debusine.relation_create(
             changes_uploaded.id,
             self.dynamic_data.input_source_artifact_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
 
     def get_label(self) -> str:
