@@ -275,22 +275,27 @@ class WorkRequestView(
         return super().patch(request, *args, **kwargs)
 
 
-class WorkRequestRetryView(BaseAPIView):
+class WorkRequestRetryView(GenericAPIViewBase[WorkRequest], BaseAPIView):
     """View used by the debusine client to get information of a WorkRequest."""
 
     permission_classes = [IsTokenUserAuthenticated]
+    filter_backends = [CanDisplayFilterBackend]
+    lookup_url_kwarg = "work_request_id"
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Get the query set for this view."""
+        return WorkRequest.objects.in_current_scope()
+
+    def get_object(self) -> WorkRequest:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise NotFound(str(exc))
 
     def post(self, *args: Any, **kwargs: Any) -> Response:
         """Retry a work request."""
-        try:
-            work_request = WorkRequest.objects.get(
-                pk=self.kwargs["work_request_id"]
-            )
-        except WorkRequest.DoesNotExist:
-            return Response(
-                {'detail': 'Work request id not found'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        work_request = self.get_object()
 
         try:
             new_work_request = work_request.retry()
