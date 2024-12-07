@@ -724,6 +724,36 @@ class Playground(ArtifactPlayground):
         return artifact
 
     @context.disable_permission_checks()
+    def create_upload_artifact(
+        self,
+        src_name: str = "hello",
+        version: str = "1.0-1",
+        source: bool = True,
+        binary: bool = True,
+        binaries: list[str] | None = None,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        create_files: bool = False,
+    ) -> Artifact:
+        """Create an artifact for an upload package."""
+        with tempfile.TemporaryDirectory() as tempdir:
+            workdir = Path(tempdir)
+            source_package = self.create_upload(
+                workdir,
+                src_name=src_name,
+                version=version,
+                source=source,
+                binary=binary,
+                binaries=binaries,
+            )
+            return self.create_artifact_from_local(
+                source_package,
+                workspace=workspace,
+                created_by=created_by,
+                create_files=create_files,
+            )
+
+    @context.disable_permission_checks()
     def create_build_log_artifact(
         self,
         *,
