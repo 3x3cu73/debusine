@@ -186,9 +186,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                         binary_names.update(binary_data.packages)
                     case DebianUpload():
                         binary_names.update(
-                            _comma_sep_re.split(
-                                binary_data.changes_fields["Binary"]
-                            )
+                            binary_data.changes_fields["Binary"].split()
                         )
                     case _:
                         raise NoBinaryNames(
