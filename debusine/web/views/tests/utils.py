@@ -21,13 +21,13 @@ import lxml.objectify
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpRequest
 from django.test import RequestFactory
-from django.urls import resolve
+from django.urls import resolve, reverse
 from django.utils.formats import date_format as django_date_format
 from django.views.generic.base import View
 from rest_framework import status
 
 from debusine.db.context import ContextConsistencyError
-from debusine.db.models import WorkRequest, Workspace
+from debusine.db.models import User, WorkRequest, Workspace
 from debusine.db.models.permissions import PermissionUser
 from debusine.test.django import (
     AllowAll,
@@ -322,6 +322,63 @@ class ViewTestMixin(BaseDjangoTestCase):
             response = getattr(self.client, method)(url, **kwargs)
             self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         target.assert_not_called()
+
+    def assertNavCommonElements(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the common elements in the navbar are present."""
+        el = self.assertHasElement(tree, "//a[@class='navbar-brand']")
+        self.assertEqual(el.get("href"), reverse("homepage:homepage"))
+
+    def assertNavNoCollections(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page has no collections in the navbar."""
+        self.assertFalse(tree.xpath("//li[@class='nav-collections']"))
+
+    def assertNavHasCollections(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        workspace: Workspace,
+    ) -> None:
+        """Check that the page has the given collections in the navbar."""
+        el = self.assertHasElement(tree, "//li[@id='nav-collections']")
+        self.assertEqual(
+            el.div.a[0].get("href"),
+            reverse(
+                "workspaces:collections:list",
+                kwargs={"wname": workspace.name},
+            ),
+        )
+        self.assertTextContentEqual(el.div.a[0], "Collections")
+
+        expected = {
+            (c.get_absolute_url(), str(c)) for c in workspace.collections.all()
+        }
+        actual = set()
+        for li in el.div.ul.li:
+            actual.add((li.a.get("href"), li.a.text))
+        self.assertEqual(expected, actual)
+
+    def assertNavNoUser(self, tree: lxml.objectify.ObjectifiedElement) -> None:
+        """Check that the page has no user in the navbar."""
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
+        login_url = ul.li.a.get("href")
+        assert login_url is not None
+        self.assertEqual(login_url.split("?")[0], reverse("login"))
+
+        self.assertFalse(tree.xpath("//ul[@id='navbar-user-actions']"))
+
+    def assertNavHasUser(
+        self, tree: lxml.objectify.ObjectifiedElement, user: User
+    ) -> None:
+        """Check that the page navbar has a user menu for the given user."""
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
+        self.assertTextContentEqual(ul.li.a, user.username)
+
+        ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
+        self.assertEqual(ul.li[0].a.get("href"), reverse("user:token-list"))
+        self.assertEqual(ul.li[-1].a.get("href"), reverse("user:logout"))
 
 
 def html_check_icon(value: bool) -> str:

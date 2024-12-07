@@ -8,25 +8,50 @@
 # contained in the LICENSE file.
 """Tests for the base views."""
 
+from typing import cast
 from unittest import mock
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
+from django.template.response import TemplateResponse
 from django.test import RequestFactory
+from django.views.generic import TemplateView
 
 from debusine.db.context import context
 from debusine.db.models import Scope
+from debusine.db.playground import scenarios
 from debusine.test.django import (
     AllowAll,
     DenyAll,
     TestCase,
+    TestResponseType,
     override_permission,
 )
 from debusine.web.views.base import BaseUIView
+from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class TestBaseUI(TestCase):
+class TemplateBaseUIView(BaseUIView, TemplateView):
+    """BaseUIView and TemplateView to test base template rendering."""
+
+    template_name = "web/_base.html"
+
+
+class TestBaseUI(ViewTestMixin, TestCase):
     """Test the BaseUI view."""
+
+    scenario = scenarios.DefaultContext()
+
+    def render_base(self) -> TestResponseType:
+        """Render the base template."""
+        factory = RequestFactory()
+        request = factory.get("/")
+        if context.user is not None:
+            request.user = context.user
+        view = TemplateBaseUIView.as_view()
+        response = cast(TemplateResponse, view(request))
+        response.render()
+        return cast(TestResponseType, response)
 
     def test_enforce(self) -> None:
         """Test the enforce method."""
@@ -81,3 +106,57 @@ class TestBaseUI(TestCase):
         # init_view is not called for trace
         self.assertFalse(self._call_init_view("trace", False))
         self.assertFalse(self._call_init_view("trace", True))
+
+    def test_get_context_data_no_workspace(self) -> None:
+        """Test get_context_data with no current workspace."""
+        view = BaseUIView()
+        ctx = view.get_context_data()
+        self.assertEqual(ctx["base_template"], "web/_base.html")
+        self.assertEqual(ctx["title"], "")
+        self.assertNotIn("workspace_collections", ctx)
+
+    def test_get_context_data_with_workspace(self) -> None:
+        """Test get_context_data with a current workspace."""
+        self.scenario.set_current()
+
+        view = BaseUIView()
+        ctx = view.get_context_data()
+        self.assertEqual(ctx["base_template"], "web/_base.html")
+        self.assertEqual(ctx["title"], "")
+        self.assertQuerySetEqual(
+            ctx["workspace_collections"],
+            list(self.scenario.workspace.collections.all()),
+            ordered=False,
+        )
+
+    def test_navbar_not_logged_in(self) -> None:
+        """Test the navbar with no user and no current workspace."""
+        response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertNavCommonElements(tree)
+        self.assertNavNoUser(tree)
+        self.assertNavNoCollections(tree)
+
+    def test_navbar_no_workspace(self) -> None:
+        """Test the navbar with no user and no current workspace."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertNavCommonElements(tree)
+        self.assertNavHasUser(tree, self.scenario.user)
+        self.assertNavNoCollections(tree)
+
+    def test_navbar_with_workspace(self) -> None:
+        """Test the navbar with user and current workspace."""
+        self.scenario.set_current()
+
+        response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertNavCommonElements(tree)
+        self.assertNavHasCollections(tree, self.scenario.workspace)
+        self.assertNavHasUser(tree, self.scenario.user)

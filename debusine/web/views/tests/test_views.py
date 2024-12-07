@@ -74,13 +74,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Welcome to debusine!")
 
-        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
-        self.assertEqual(
-            ul.li.a.get("href"),
-            reverse("login") + f"?next={reverse('homepage:homepage')}",
-        )
-
-        self.assertFalse(tree.xpath("//ul[@id='navbar-user-actions']"))
+        self.assertNavCommonElements(tree)
+        self.assertNavNoUser(tree)
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
@@ -96,10 +91,8 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
 
-        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
-        self.assertTextContentEqual(ul.li.a, self.scenario.user.username)
-        ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
-        self.assertEqual(ul.li[-1].a.get("href"), reverse("user:logout"))
+        self.assertNavCommonElements(tree)
+        self.assertNavHasUser(tree, self.scenario.user)
 
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
         self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))

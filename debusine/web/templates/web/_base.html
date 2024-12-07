@@ -30,9 +30,7 @@
                     <ul id="navbar-left" class="navbar-nav me-auto mb-2 mb-lg-0">
                         {% block navbar_left %}
                             <li class="nav-item">
-                                <a class="nav-link"
-                                   aria-current="page"
-                                   href="{% url "workspaces:list" %}"><span class="bi bi-boxes"></span> Workspaces</a>
+                                <a class="nav-link" href="{% url "workspaces:list" %}"><span class="bi bi-boxes"></span> Workspaces</a>
                             </li>
                             {% if workspace %}
                                 <li class="nav-item">
@@ -54,6 +52,26 @@
                                                href="{% url 'workspaces:collections:list' wname=workspace.name %}">Collections</a>
                                         </li>
                                     </ul>
+                                </li>
+                                <li class="nav-item dropdown" id="nav-collections">
+                                    <div class="btn-group">
+                                        <a class="nav-link"
+                                           href="{% url "workspaces:collections:list" wname=workspace.name %}"><span class="bi bi-stack"></span> Collections</a>
+                                        <a class="nav-link dropdown-toggle dropdown-toggle-split"
+                                           href="#"
+                                           role="button"
+                                           data-bs-toggle="dropdown"
+                                           aria-expanded="false">
+                                            <span class="visually-hidden">Toggle Dropdown</span>
+                                        </a>
+                                        <ul class="dropdown-menu">
+                                            {% for collection in workspace_collections %}
+                                                <li>
+                                                    <a class="dropdown-item" href="{{ collection.get_absolute_url }}">{{ collection }}</a>
+                                                </li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
                                 </li>
                             {% endif %}
                             {% if user.is_authenticated %}
