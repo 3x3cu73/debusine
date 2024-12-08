@@ -20,6 +20,7 @@ variables:
   SALSA_CI_DISABLE_CROSSBUILD_ARM64: 1
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
+  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:bookworm
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm-backports'
