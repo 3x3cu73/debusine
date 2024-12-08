@@ -308,7 +308,6 @@ class TestCase(unittest.TestCase):
             deb822.Changes,
             path,
             files,
-            format_version="1.8",
             binaries=binaries,
             version=version,
             binnmu=binnmu,

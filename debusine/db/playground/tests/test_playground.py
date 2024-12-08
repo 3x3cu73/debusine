@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
+    DebianUpload,
 )
 from debusine.db.context import context
 from debusine.db.models import (
@@ -213,6 +214,18 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(files[0].path, "hello_1.0-1.debian.tar.xz")
         self.assertEqual(files[1].path, "hello_1.0-1.dsc")
         self.assertEqual(files[2].path, "hello_1.0.orig.tar.gz")
+
+    def test_create_upload_artifact(self) -> None:
+        """Test creating a upload artifact."""
+        playground = Playground()
+        upload = playground.create_upload_artifact()
+        self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
+        self.assertEqual(upload.workspace, playground.get_default_workspace())
+        self.assertEqual(upload.files.count(), 0)
+        self.assertEqual(upload.created_by, playground.get_default_user())
+        self.assertIsNone(upload.created_by_work_request)
+
+        DebianUpload(**upload.data)
 
     def test_create_build_log_artifact(self) -> None:
         """Test creating a build log artifact."""
