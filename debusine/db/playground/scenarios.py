@@ -21,6 +21,20 @@ if TYPE_CHECKING:
 class Scenario:
     """Base for inheritable test scenarios."""
 
+    # Implementation notes:
+    #
+    # Database is rolled back for each test method after build() is called:
+    #
+    # * objects created at build() time remain valid in the database (and are
+    #   reset to their build() state)
+    # * objects created in other methods will become invalid at the end of the
+    #   test method
+    #
+    # This means no @cached_property and other internally cached values that
+    # are not created in build().
+    #
+    # See #626 for details.
+
     playground: "Playground"
 
     def __init__(self, *, set_current: bool = False) -> None:
@@ -62,15 +76,25 @@ class DefaultScopeUser(Scenario):
         context.set_scope(self.scope)
         context.set_user(self.user)
 
-    @cached_property
-    def user_token(self) -> Token:
-        """Return a user token for self.user."""
+    def create_user_token(self) -> Token:
+        """Create a user token for self.user."""
         return self.playground.create_user_token(user=self.user)
 
     @cached_property
     def scope_owners(self) -> Group:
         """Return the group of scope owners."""
         return self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
+
+
+class DefaultScopeUserAPI(DefaultScopeUser):
+    """DefaultScopeUser, plus a user token."""
+
+    user_token: Token
+
+    def build(self, playground: "Playground") -> None:
+        """Build the scenario."""
+        super().build(playground)
+        self.user_token = self.create_user_token()
 
 
 class DefaultContext(DefaultScopeUser):
@@ -98,3 +122,7 @@ class DefaultContext(DefaultScopeUser):
         return self.playground.create_group_role(
             self.workspace, Workspace.Roles.OWNER
         )
+
+
+class DefaultContextAPI(DefaultScopeUserAPI, DefaultContext):
+    """DefaultContext, plus a user token."""
