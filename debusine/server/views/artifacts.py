@@ -304,6 +304,7 @@ class UploadFileView(BaseAPIView):
     """View to upload files."""
 
     parser_classes = [FileUploadParser]
+    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsTokenAuthenticated]
 
     @staticmethod
@@ -360,19 +361,36 @@ class UploadFileView(BaseAPIView):
                 headers=cls._range_header(0, current_size),
             )
 
+    def _get_file_in_artifact(
+        self, artifact_id: int, file_path: str
+    ) -> FileInArtifact:
+        """Get file to be uploaded, or raise DebusineAPIException."""
+        try:
+            artifact = (
+                Artifact.objects.in_current_scope()
+                .can_display(context.require_user())
+                .get(id=artifact_id)
+            )
+        except Artifact.DoesNotExist:
+            raise DebusineAPIException(
+                title=f"Artifact {artifact_id} does not exist",
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+        assert isinstance(artifact, Artifact)
+
+        try:
+            return FileInArtifact.objects.get(artifact=artifact, path=file_path)
+        except FileInArtifact.DoesNotExist:
+            raise DebusineAPIException(
+                title=f'No file_path "{file_path}" for artifact {artifact.id}',
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
     def put(
         self, request: Request, artifact_id: int, file_path: str
     ) -> Response:
         """Receive file to be uploaded or request uploaded content-range."""
-        try:
-            file_in_artifact = _get_file_in_artifact_or_raise_value_error(
-                artifact_id,
-                file_path,
-            )
-        except ValueError as exc:
-            raise DebusineAPIException(
-                title=str(exc), status_code=status.HTTP_404_NOT_FOUND
-            )
+        file_in_artifact = self._get_file_in_artifact(artifact_id, file_path)
 
         try:
             content_range = parse_content_range_header(request.headers)
@@ -453,28 +471,6 @@ class UploadFileView(BaseAPIView):
         file_in_artifact.save()
 
         return Response(status=status.HTTP_201_CREATED)
-
-
-def _get_file_in_artifact_or_raise_value_error(
-    artifact_id: int, file_path: str
-) -> FileInArtifact:
-    try:
-        artifact = Artifact.objects.get(id=artifact_id)
-    except Artifact.DoesNotExist:
-        raise ValueError(
-            f"Artifact {artifact_id} does not exist",
-        )
-
-    try:
-        file_in_artifact = FileInArtifact.objects.get(
-            artifact=artifact, path=file_path
-        )
-    except FileInArtifact.DoesNotExist:
-        raise ValueError(
-            f'No file_path "{file_path}" for artifact {artifact.id}'
-        )
-
-    return file_in_artifact
 
 
 T = TypeVar("T", bound=Model, covariant=True)
