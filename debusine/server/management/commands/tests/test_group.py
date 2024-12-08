@@ -14,23 +14,24 @@ from unittest import mock
 from django.core.management import CommandError
 
 from debusine.db.models import Group, Scope, User
+from debusine.db.playground import scenarios
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.group import Command
+from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
 
 
-class GroupCommandTests(TestCase):
+class GroupCommandTests(TabularOutputTests, TestCase):
     """Tests for group create management command."""
 
-    scope: ClassVar[Scope]
+    scenario = scenarios.DefaultScopeUser()
     group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.get_or_create_scope(name="scope")
-        cls.group = Group.objects.create(scope=cls.scope, name="group")
+        cls.group = Group.objects.create(scope=cls.scenario.scope, name="group")
 
     def assertGroup(
         self, scope: Scope, name: str, users: list[User] | None = None
@@ -62,15 +63,26 @@ class GroupCommandTests(TestCase):
 
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
+    def test_get_scope(self) -> None:
+        """Test get_scope."""
+        command = Command()
+        self.assertEqual(command.get_scope("debusine"), self.scenario.scope)
+        with self.assertRaisesRegex(
+            CommandError, r"Scope 'test' not found"
+        ) as exc:
+            command.get_scope("test")
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
     def test_get_scope_and_group_name(self) -> None:
         """Test get_scope_and_group_name."""
         command = Command()
         self.assertEqual(
-            command.get_scope_and_group_name("scope/group"),
-            (self.scope, "group"),
+            command.get_scope_and_group_name("debusine/group"),
+            (self.scenario.scope, "group"),
         )
         self.assertEqual(
-            command.get_scope_and_group_name("scope/test"), (self.scope, "test")
+            command.get_scope_and_group_name("debusine/test"),
+            (self.scenario.scope, "test"),
         )
 
         with self.assertRaisesRegex(
@@ -82,12 +94,14 @@ class GroupCommandTests(TestCase):
     def test_get_group(self) -> None:
         """Test get_group."""
         command = Command()
-        self.assertEqual(command.get_group(self.scope, "group"), self.group)
+        self.assertEqual(
+            command.get_group(self.scenario.scope, "group"), self.group
+        )
 
         with self.assertRaisesRegex(
-            CommandError, r"Group 'test' not found in scope 'scope'"
+            CommandError, r"Group 'test' not found in scope 'debusine'"
         ) as exc:
-            command.get_group(self.scope, "test")
+            command.get_group(self.scenario.scope, "test")
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
     def test_get_users(self) -> None:
@@ -114,35 +128,95 @@ class GroupCommandTests(TestCase):
             command.get_users(["missing1", "missing2"])
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
+    def test_list_empty(self) -> None:
+        """Test group list with no users."""
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list", "debusine"
+            )
+
+        self.assertEqual(output.col(0), ["debusine"])
+        self.assertEqual(output.col(1), ["group"])
+        self.assertEqual(output.col(2), ["0"])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_list(self) -> None:
+        """Test group list."""
+        self.group.users.add(self.scenario.user)
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list", "debusine"
+            )
+
+        self.assertEqual(output.col(0), ["debusine"])
+        self.assertEqual(output.col(1), ["group"])
+        self.assertEqual(output.col(2), ["1"])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_list_users_empty(self) -> None:
+        """Test group list_users with no users."""
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list_users", "debusine/group"
+            )
+
+        self.assertEqual(output.col(0), [])
+        self.assertEqual(output.col(1), [])
+        self.assertEqual(output.col(2), [])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_list_users(self) -> None:
+        """Test group list_users."""
+        self.group.users.add(self.scenario.user)
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "list_users", "debusine/group"
+            )
+
+        self.assertEqual(output.col(0), [self.scenario.user.username])
+        self.assertEqual(output.col(1), [self.scenario.user.email])
+        self.assertEqual(
+            output.col(2), [self.scenario.user.date_joined.isoformat()]
+        )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
     def test_create(self) -> None:
         """Test a successful create."""
         stdout, stderr, exit_code = call_command(
-            "group", "create", "scope/group1"
+            "group", "create", "debusine/group1"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
-        self.assertGroup(self.scope, "group1")
+        self.assertGroup(self.scenario.scope, "group1")
 
     def test_create_idempotent(self) -> None:
         """Test a idempotence in create twice."""
         stdout, stderr, exit_code = call_command(
-            "group", "create", "scope/group1"
+            "group", "create", "debusine/group1"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
-        group = self.assertGroup(self.scope, "group1")
+        group = self.assertGroup(self.scenario.scope, "group1")
         group.users.add(self.playground.get_default_user())
 
         stdout, stderr, exit_code = call_command(
-            "group", "create", "scope/group1"
+            "group", "create", "debusine/group1"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
         group1 = self.assertGroup(
-            self.scope, "group1", [self.playground.get_default_user()]
+            self.scenario.scope, "group1", [self.playground.get_default_user()]
         )
 
         self.assertEqual(group.pk, group1.pk)
@@ -150,7 +224,7 @@ class GroupCommandTests(TestCase):
     def test_create_invalid_name(self) -> None:
         """Test a successful create."""
         stdout, stderr, exit_code = call_command(
-            "group", "create", "scope/group/name"
+            "group", "create", "debusine/group/name"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(
@@ -165,14 +239,14 @@ class GroupCommandTests(TestCase):
         """Test a successful rename."""
         self.group.users.add(self.playground.get_default_user())
         stdout, stderr, exit_code = call_command(
-            "group", "rename", "scope/group", "group1"
+            "group", "rename", "debusine/group", "group1"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
         self.assertGroup(
-            self.scope, "group1", [self.playground.get_default_user()]
+            self.scenario.scope, "group1", [self.playground.get_default_user()]
         )
 
     def test_rename_noop(self) -> None:
@@ -181,14 +255,14 @@ class GroupCommandTests(TestCase):
 
         with mock.patch("debusine.db.models.Group.save") as save:
             stdout, stderr, exit_code = call_command(
-                "group", "rename", "scope/group", "group"
+                "group", "rename", "debusine/group", "group"
             )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
         self.assertGroup(
-            self.scope, "group", [self.playground.get_default_user()]
+            self.scenario.scope, "group", [self.playground.get_default_user()]
         )
 
         save.assert_not_called()
@@ -198,15 +272,17 @@ class GroupCommandTests(TestCase):
         with self.assertRaisesRegex(
             CommandError, r"Group 'does-not-exist' not found"
         ) as exc:
-            call_command("group", "rename", "scope/does-not-exist", "newname")
+            call_command(
+                "group", "rename", "debusine/does-not-exist", "newname"
+            )
 
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
     def test_rename_target_exists(self) -> None:
         """Test renaming with a name already in use."""
-        group = Group.objects.create(scope=self.scope, name="test")
+        group = Group.objects.create(scope=self.scenario.scope, name="test")
         stdout, stderr, exit_code = call_command(
-            "group", "rename", "scope/test", "group"
+            "group", "rename", "debusine/test", "group"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(
@@ -224,7 +300,7 @@ class GroupCommandTests(TestCase):
     def test_rename_new_name_invalid(self) -> None:
         """Test renaming to an invalid name."""
         stdout, stderr, exit_code = call_command(
-            "group", "rename", "scope/group", "invalid/name"
+            "group", "rename", "debusine/group", "invalid/name"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(
@@ -244,13 +320,15 @@ class GroupCommandTests(TestCase):
         stdout, stderr, exit_code = call_command(
             "group",
             "delete",
-            "scope/group",
+            "debusine/group",
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        self.assertQuerySetEqual(Group.objects.filter(scope=self.scope), [])
+        self.assertQuerySetEqual(
+            Group.objects.filter(scope=self.scenario.scope), []
+        )
 
     def test_delete_missing(self) -> None:
         """Test idempotence in deleting a missing group."""
@@ -258,14 +336,14 @@ class GroupCommandTests(TestCase):
         stdout, stderr, exit_code = call_command(
             "group",
             "delete",
-            "scope/missing",
+            "debusine/missing",
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
         self.assertQuerySetEqual(
-            Group.objects.filter(scope=self.scope), [self.group]
+            Group.objects.filter(scope=self.scenario.scope), [self.group]
         )
 
     def test_members_set(self) -> None:
@@ -275,7 +353,7 @@ class GroupCommandTests(TestCase):
         self.group.users.add(self.playground.get_default_user())
 
         stdout, stderr, exit_code = call_command(
-            "group", "members", "scope/group", "--set", "user1", "user2"
+            "group", "members", "debusine/group", "--set", "user1", "user2"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
@@ -290,7 +368,7 @@ class GroupCommandTests(TestCase):
         self.group.users.add(self.playground.get_default_user())
 
         stdout, stderr, exit_code = call_command(
-            "group", "members", "scope/group", "--set"
+            "group", "members", "debusine/group", "--set"
         )
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
@@ -306,7 +384,7 @@ class GroupCommandTests(TestCase):
         stdout, stderr, exit_code = call_command(
             "group",
             "members",
-            "scope/group",
+            "debusine/group",
             "--add",
             "user1",
         )
@@ -329,7 +407,7 @@ class GroupCommandTests(TestCase):
         stdout, stderr, exit_code = call_command(
             "group",
             "members",
-            "scope/group",
+            "debusine/group",
             "--remove",
             self.playground.get_default_user().username,
         )
@@ -351,7 +429,7 @@ class GroupCommandTests(TestCase):
             call_command(
                 "group",
                 "members",
-                "scope/group",
+                "debusine/group",
                 "--remove",
                 "1",
                 "--add",

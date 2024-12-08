@@ -238,6 +238,21 @@ class Users(Printer):
             yield [user.username, user.email, user.date_joined]
 
 
+class Groups(Printer):
+    """Display a queryset of groups."""
+
+    columns = [
+        Column("scope", "Scope"),
+        Column("username", "Group"),
+        Column("users", "Users"),
+    ]
+
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for group in qs.order_by("name"):
+            yield [group.scope.name, group.name, group.users.count()]
+
+
 def sort_keys(d: dict[str, Any]) -> dict[str, Any]:
     """Order keys of a dict."""
     return dict(sorted(d.items()))

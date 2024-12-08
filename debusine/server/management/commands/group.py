@@ -25,6 +25,7 @@ from django.db import transaction
 from debusine.db.models import Group, Scope, User
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.utils import Groups, Users
 
 
 def print_validation_error(error: ValidationError, file: OutputWrapper) -> None:
@@ -46,6 +47,25 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
+
+        group_list = subparsers.add_parser("list")
+        group_list.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+        group_list.add_argument(
+            "scope",
+            help="list groups for this scope",
+        )
+
+        list_users = subparsers.add_parser("list_users")
+        list_users.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+        list_users.add_argument(
+            "scope_group",
+            metavar="scope/name",
+            help="list users for this group",
+        )
 
         create = subparsers.add_parser("create")
         create.add_argument(
@@ -87,16 +107,17 @@ class Command(DebusineBaseCommand):
             help="set members to listed users",
         )
 
-    def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
-        """Lookup a scopename/groupname string."""
-        scope_name, group_name = scope_group.split("/", 1)
-
+    def get_scope(self, scope_name: str) -> Scope:
+        """Lookup a scope by name."""
         try:
-            scope = Scope.objects.get(name=scope_name)
+            return Scope.objects.get(name=scope_name)
         except Scope.DoesNotExist:
             raise CommandError(f"Scope {scope_name!r} not found", returncode=3)
 
-        return scope, group_name
+    def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
+        """Lookup a scopename/groupname string."""
+        scope_name, group_name = scope_group.split("/", 1)
+        return self.get_scope(scope_name), group_name
 
     def get_scope_and_group(self, scope_group: str) -> tuple[Scope, Group]:
         """Lookup a scopename/groupname string."""
@@ -144,6 +165,19 @@ class Command(DebusineBaseCommand):
             )
 
         func(*args, **options)
+
+    def handle_list(self, **options: Any) -> NoReturn:
+        """List groups in a scope."""
+        scope = self.get_scope(options["scope"])
+        groups = Group.objects.filter(scope=scope)
+        Groups(options["yaml"]).print(groups, self.stdout)
+        raise SystemExit(0)
+
+    def handle_list_users(self, scope_group: str, **options: Any) -> NoReturn:
+        """List users in a group."""
+        scope, group = self.get_scope_and_group(scope_group)
+        Users(options["yaml"]).print(group.users.all(), self.stdout)
+        raise SystemExit(0)
 
     def handle_create(self, *, scope_group: str, **options: Any) -> NoReturn:
         """
