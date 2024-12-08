@@ -116,6 +116,12 @@ class Command(DebusineBaseCommand):
 
     def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
         """Lookup a scopename/groupname string."""
+        if "/" not in scope_group:
+            raise CommandError(
+                f"scope_group {scope_group!r} should be in the form"
+                " 'scopename/groupname'",
+                returncode=3,
+            )
         scope_name, group_name = scope_group.split("/", 1)
         return self.get_scope(scope_name), group_name
 

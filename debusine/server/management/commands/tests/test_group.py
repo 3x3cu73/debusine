@@ -86,6 +86,13 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         )
 
         with self.assertRaisesRegex(
+            CommandError,
+            r"scope_group 'group' should be in the form 'scopename/groupname'",
+        ) as exc:
+            command.get_scope_and_group_name("group")
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+        with self.assertRaisesRegex(
             CommandError, r"Scope 'test' not found"
         ) as exc:
             command.get_scope_and_group_name("test/group")
