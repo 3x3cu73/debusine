@@ -148,6 +148,11 @@ class BaseUIView(ContextMixin, View):
         ctx["base_template"] = self.get_base_template()
         ctx["title"] = self.get_title()
         if context.workspace:
+            ctx["other_workspaces"] = list(
+                Workspace.objects.can_display(context.user)
+                .exclude(pk=context.workspace.pk)
+                .order_by("name")
+            )
             ctx["workspace_collections"] = (
                 context.workspace.collections.can_display(context.user)
             )

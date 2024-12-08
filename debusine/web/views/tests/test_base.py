@@ -51,6 +51,9 @@ class TestBaseUI(ViewTestMixin, TestCase):
         view = TemplateBaseUIView.as_view()
         response = cast(TemplateResponse, view(request))
         response.render()
+        # Django is somewhat inconsistent with naming: alias context_data to
+        # context to maintain the API of test responses
+        response.context = response.context_data  # type: ignore[assignment]
         return cast(TestResponseType, response)
 
     def test_enforce(self) -> None:
@@ -136,6 +139,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
         self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
+        self.assertNavNoWorkspaces(tree)
         self.assertNavNoCollections(tree)
 
     def test_navbar_no_workspace(self) -> None:
@@ -148,6 +152,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
         self.assertNavCommonElements(tree)
         self.assertNavHasUser(tree, self.scenario.user)
+        self.assertNavNoWorkspaces(tree)
         self.assertNavNoCollections(tree)
 
     def test_navbar_with_workspace(self) -> None:
@@ -159,4 +164,21 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
         self.assertNavCommonElements(tree)
         self.assertNavHasCollections(tree, self.scenario.workspace)
+        self.assertNavHasWorkspaces(tree, self.scenario.workspace, [])
+        self.assertNavHasUser(tree, self.scenario.user)
+
+    def test_navbar_with_other_workspace(self) -> None:
+        """Test the navbar with current plus other workspaces to list."""
+        self.scenario.set_current()
+        b = self.playground.create_workspace(name="b", public=True)
+        a = self.playground.create_workspace(name="a", public=True)
+        self.playground.create_workspace(name="c")
+
+        response = self.render_base()
+        self.assertEqual(response.context["other_workspaces"], [a, b])
+        tree = self.assertHTMLValid(response)
+
+        self.assertNavCommonElements(tree)
+        self.assertNavHasCollections(tree, self.scenario.workspace)
+        self.assertNavHasWorkspaces(tree, self.scenario.workspace, [a, b])
         self.assertNavHasUser(tree, self.scenario.user)

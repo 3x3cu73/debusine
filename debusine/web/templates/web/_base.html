@@ -29,29 +29,37 @@
                 <div class="collapse navbar-collapse" id="navbarSupportedContent">
                     <ul id="navbar-left" class="navbar-nav me-auto mb-2 mb-lg-0">
                         {% block navbar_left %}
-                            <li class="nav-item">
-                                <a class="nav-link" href="{% url "workspaces:list" %}"><span class="bi bi-boxes"></span> Workspaces</a>
-                            </li>
                             {% if workspace %}
+                                {% if other_workspaces %}
+                                    <li class="nav-item dropdown" id="nav-workspaces">
+                                        <div class="btn-group">
+                                            <a class="nav-link" href="{{ workspace.get_absolute_url }}">
+                                                <span class="bi bi-box"></span> {{ workspace.name }}</a>
+                                            <a class="nav-link dropdown-toggle dropdown-toggle-split"
+                                               href="#"
+                                               role="button"
+                                               data-bs-toggle="dropdown"
+                                               aria-expanded="false">
+                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                            </a>
+                                            <ul class="dropdown-menu">
+                                                {% for other_workspace in other_workspaces %}
+                                                    <li>
+                                                        <a class="dropdown-item" href="{{ other_workspace.get_absolute_url }}">{{ other_workspace.name }}</a>
+                                                    </li>
+                                                {% endfor %}
+                                            </ul>
+                                        </div>
+                                    </li>
+                                {% else %}
+                                    <li class="nav-item" id="nav-workspaces">
+                                        <a class="nav-link" href="{{ workspace.get_absolute_url }}">
+                                            <span class="bi bi-box"></span> {{ workspace.name }}</a>
+                                    </li>
+                                {% endif %}
                                 <li class="nav-item">
                                     <a class="nav-link"
                                        href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi bi-hammer"></span> Work requests</a>
-                                </li>
-                                <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle"
-                                       href="#"
-                                       role="button"
-                                       data-bs-toggle="dropdown"
-                                       aria-expanded="false"><span class="bi bi-box"></span> {{ workspace.name }}</a>
-                                    <ul class="dropdown-menu">
-                                        <li>
-                                            <a class="dropdown-item" href="{{ workspace.get_absolute_url }}">View</a>
-                                        </li>
-                                        <li>
-                                            <a class="dropdown-item"
-                                               href="{% url 'workspaces:collections:list' wname=workspace.name %}">Collections</a>
-                                        </li>
-                                    </ul>
                                 </li>
                                 <li class="nav-item dropdown" id="nav-collections">
                                     <div class="btn-group">

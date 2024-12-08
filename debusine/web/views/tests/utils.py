@@ -330,6 +330,31 @@ class ViewTestMixin(BaseDjangoTestCase):
         el = self.assertHasElement(tree, "//a[@class='navbar-brand']")
         self.assertEqual(el.get("href"), reverse("homepage:homepage"))
 
+    def assertNavNoWorkspaces(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page has no workspaces in the navbar."""
+        self.assertFalse(tree.xpath("//li[@class='nav-workspaces']"))
+
+    def assertNavHasWorkspaces(
+        self,
+        tree: lxml.objectify.ObjectifiedElement,
+        current: Workspace,
+        others: list[Workspace],
+    ) -> None:
+        """Check that the navbar has the given current and other workspaces."""
+        el = self.assertHasElement(tree, "//li[@id='nav-workspaces']")
+        if others:
+            self.assertEqual(
+                el.div.a[0].get("href"), current.get_absolute_url()
+            )
+            expected = [li.a.get("href") for li in el.div.ul.li]
+            actual = [ws.get_absolute_url() for ws in others]
+            self.assertEqual(expected, actual)
+        else:
+            self.assertEqual(el.a.get("href"), current.get_absolute_url())
+            self.assertTextContentEqual(el.a, current.name)
+
     def assertNavNoCollections(
         self, tree: lxml.objectify.ObjectifiedElement
     ) -> None:

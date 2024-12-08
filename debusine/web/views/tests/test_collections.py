@@ -302,7 +302,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
 
     def test_search_query_count(self) -> None:
         """Test that collection search makes a reasonable amount of queries."""
-        with self.assertNumQueries(11):
+        with self.assertNumQueries(12):
             self.client.get(
                 reverse(
                     "workspaces:collections:search",
