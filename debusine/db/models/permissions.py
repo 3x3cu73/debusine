@@ -57,7 +57,13 @@ P: TypeAlias = Callable[[M, PermissionUser], bool]
 def permission_check(
     msg: str,
 ) -> Callable[[P[M]], P[M]]:
-    """Implement common elements of permission checking predicates."""
+    """
+    Implement common elements of permission checking predicates.
+
+    Predicates should normally also check permissions on any containing
+    resources, relying on query caching as needed for performance.  This
+    provides some defence in depth against omitted checks.
+    """
 
     def wrap(f: P[M]) -> P[M]:
         @functools.wraps(f)
@@ -84,7 +90,13 @@ def permission_check(
 def permission_filter(
     f: Callable[[QS, PermissionUser], QS]
 ) -> Callable[[QS, PermissionUser], QS]:
-    """Implement common elements of permission filtering predicates."""
+    """
+    Implement common elements of permission filtering predicates.
+
+    Predicates should normally also check permissions on any containing
+    resources, relying on query caching as needed for performance.  This
+    provides some defence in depth against omitted checks.
+    """
 
     @functools.wraps(f)
     def wrapper(self: QS, user: PermissionUser) -> QS:
@@ -132,9 +144,11 @@ def get_resource_scope(obj: M) -> Optional["Scope"]:
     :returns: None if the resource does not have a scope
     :raises NotImplementedError: for resources not currently supported
     """
-    from debusine.db.models import Group, Scope, User
+    from debusine.db.models import ArtifactRelation, Group, Scope, User
 
     match obj:
+        case ArtifactRelation():
+            return obj.artifact.workspace.scope
         case Scope():
             return obj
         case User() | Group():
@@ -160,9 +174,17 @@ def get_resource_workspace(obj: M) -> Optional["Workspace"]:
     :returns: None if the resource does not have a workspace
     :raises NotImplementedError: for resources not currently supported
     """
-    from debusine.db.models import Group, Scope, User, Workspace
+    from debusine.db.models import (
+        ArtifactRelation,
+        Group,
+        Scope,
+        User,
+        Workspace,
+    )
 
     match obj:
+        case ArtifactRelation():
+            return obj.artifact.workspace
         case Scope() | User() | Group():
             return None
         case Workspace():

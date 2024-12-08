@@ -2267,15 +2267,16 @@ class ValidatePermissionsMixinTests(TestCase):
 class ArtifactRelationsViewTests(TestCase):
     """Tests for ArtifactRelationsView class."""
 
+    scenario = scenarios.DefaultContextAPI()
+
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize object."""
-        workspace = default_workspace()
         self.artifact = Artifact.objects.create(
-            category="test", workspace=workspace
+            category="test", workspace=self.scenario.workspace
         )
         self.artifact_target = Artifact.objects.create(
-            category="test", workspace=workspace
+            category="test", workspace=self.scenario.workspace
         )
         self.client = APIClient()
 
@@ -2286,6 +2287,8 @@ class ArtifactRelationsViewTests(TestCase):
         artifact_id: int | None,
         target_artifact_id: int | None,
         body: dict[str, Any] | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
     ) -> HttpResponseBase:
         """
         Call method with reverse("api:artifact-relation-list").
@@ -2295,6 +2298,8 @@ class ArtifactRelationsViewTests(TestCase):
         :param target_artifact_id:
         :param body: if not None passed as method's data argument and
           make content_type="application/json".
+        :param token: if not None: token to authenticate with.
+        :param scope: if not None: X-Debusine-Scope header to send.
         """
         params = {}
         if artifact_id is not None:
@@ -2308,6 +2313,12 @@ class ArtifactRelationsViewTests(TestCase):
         if body is not None:
             post_kwargs["format"] = "json"
             post_args.append(body)
+
+        if token is not None:
+            post_kwargs["HTTP_TOKEN"] = token.key
+
+        if scope is not None:
+            post_kwargs["HTTP_X_DEBUSINE_SCOPE"] = scope
 
         query_string = urlencode(params)
 
@@ -2327,41 +2338,71 @@ class ArtifactRelationsViewTests(TestCase):
         *,
         artifact_id: int | None = None,
         target_artifact_id: int | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
     ) -> HttpResponseBase:
         """
         Make an HTTP GET request to api:artifact-relation-list URL.
 
         :param artifact_id: used in query parameter "artifact"
         :param target_artifact_id: used in query parameter "target_artifact"
+        :param token: if not None: token to authenticate with.
+        :param scope: if not None: X-Debusine-Scope header to send.
         """
         return self.request_relations(
             self.client.get,
             artifact_id=artifact_id,
             target_artifact_id=target_artifact_id,
+            token=token,
+            scope=scope,
         )
 
     def post_relation(
-        self, body: dict[str, Any] | None = None
+        self,
+        body: dict[str, Any] | None = None,
+        token: Token | None = None,
+        scope: str | None = None,
     ) -> HttpResponseBase:
         """
         Make an HTTP POST request to api:artifact-relation-list URL.
 
         :param body: body of the request
+        :param token: if not None: token to authenticate with.
+        :param scope: if not None: X-Debusine-Scope header to send.
         """
         return self.request_relations(
             self.client.post,
             artifact_id=None,
             target_artifact_id=None,
             body=body,
+            token=token,
+            scope=scope,
         )
 
-    def delete_relation(self, artifact_relation_id: int) -> TestResponseType:
-        """Make an HTTP DELETE request to api:artifact-relation-detail URL."""
+    def delete_relation(
+        self,
+        artifact_relation_id: int,
+        token: Token | None = None,
+        scope: str | None = None,
+    ) -> TestResponseType:
+        """
+        Make an HTTP DELETE request to api:artifact-relation-detail URL.
+
+        :param artifact_relation_id: ID of relation to delete.
+        :param token: if not None: token to authenticate with.
+        :param scope: if not None: X-Debusine-Scope header to send.
+        """
+        headers = {}
+        if token is not None:
+            headers["Token"] = token.key
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.delete(
             reverse(
                 "api:artifact-relation-detail",
                 kwargs={"pk": artifact_relation_id},
-            )
+            ),
+            headers=headers,
         )
 
     def test_get_return_404_artifact_not_found(self) -> None:
@@ -2460,6 +2501,86 @@ class ArtifactRelationsViewTests(TestCase):
                 type=artifact_relation["type"],
             )
 
+    def test_get_honours_scope(self) -> None:
+        """Getting relations looks up the artifact in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.artifact.workspace = workspace
+        self.artifact.save()
+        self.artifact_target.workspace = workspace
+        self.artifact_target.save()
+        self.create_relations()
+
+        response = self.get_relations(
+            artifact_id=self.artifact.id,
+            token=self.scenario.user_token,
+            scope=workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assert isinstance(response, JSONResponseProtocol)
+        self.assertEqual(
+            len(response.json()), ArtifactRelation.objects.all().count()
+        )
+
+        response = self.get_relations(
+            artifact_id=self.artifact.id,
+            token=self.scenario.user_token,
+            scope=scope2.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {self.artifact.id} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_private_workspace_unauthorized(self) -> None:
+        """Artifacts in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+
+        response = self.get_relations(
+            artifact_id=self.artifact.id,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {self.artifact.id} not found",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_private_workspace_authorized(self) -> None:
+        """Artifacts in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+
+        response = self.get_relations(
+            artifact_id=self.artifact.id,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assert isinstance(response, JSONResponseProtocol)
+        self.assertEqual(
+            len(response.json()), ArtifactRelation.objects.all().count()
+        )
+
     def test_post_400_artifact_id_does_not_exist(self) -> None:
         """Post the relations for a non-existing artifact: return 400."""
         artifact_id = 0
@@ -2473,8 +2594,8 @@ class ArtifactRelationsViewTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            "Error",
-            detail_pattern="Invalid pk",
+            "Cannot deserialize artifact relation",
+            validation_errors_pattern="Invalid pk",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -2483,7 +2604,9 @@ class ArtifactRelationsViewTests(TestCase):
         response = self.post_relation(body={"foo": "bar"})
 
         self.assertResponseProblem(
-            response, title="Error", detail_pattern="This field is required"
+            response,
+            title="Cannot deserialize artifact relation",
+            validation_errors_pattern="This field is required",
         )
 
     def test_post_201_created(self) -> None:
@@ -2546,8 +2669,105 @@ class ArtifactRelationsViewTests(TestCase):
         response = self.post_relation(body=relation)
 
         self.assertResponseProblem(
-            response, title="Error", detail_pattern="Invalid pk"
+            response,
+            title="Cannot deserialize artifact relation",
+            validation_errors_pattern="Invalid pk",
         )
+
+    def test_post_honours_scope(self) -> None:
+        """Getting relations looks up the artifact in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.artifact.workspace = workspace
+        self.artifact.save()
+        self.artifact_target.workspace = workspace
+        self.artifact_target.save()
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(
+            body=relation, token=self.scenario.user_token, scope=scope2.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern="Workspace workspace not found in scope scope2",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.post_relation(
+            body=relation,
+            token=self.scenario.user_token,
+            scope=workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        assert isinstance(response, JSONResponseProtocol)
+        relation["id"] = ArtifactRelation.objects.all()[0].id
+        self.assertEqual(response.json(), relation)
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """Creating relations in private workspaces 404s to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(
+            body=relation,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern=(
+                f"Workspace Private not found in scope "
+                f"{private_workspace.scope.name}"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """Creating relations in private workspaces 200s to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+        relation = {
+            "artifact": self.artifact.id,
+            "target": self.artifact_target.id,
+            "type": ArtifactRelation.Relations.RELATES_TO,
+        }
+
+        response = self.post_relation(
+            body=relation,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        assert isinstance(response, JSONResponseProtocol)
+        relation["id"] = ArtifactRelation.objects.all()[0].id
+        self.assertEqual(response.json(), relation)
 
     def test_delete_404_artifact_not_found(self) -> None:
         """Delete relation: cannot find artifact."""
@@ -2556,7 +2776,7 @@ class ArtifactRelationsViewTests(TestCase):
 
         self.assertResponseProblem(
             response,
-            title="Error",
+            "No ArtifactRelation matches the given query.",
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
@@ -2569,6 +2789,94 @@ class ArtifactRelationsViewTests(TestCase):
         )
 
         response = self.delete_relation(artifact_relation.id)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.artifact.relations.all().count(), 0)
+
+    def test_delete_honours_scope(self) -> None:
+        """Deleting relations looks up the artifact in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.artifact.workspace = workspace
+        self.artifact.save()
+        self.artifact_target.workspace = workspace
+        self.artifact_target.save()
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.delete_relation(
+            artifact_relation_id=artifact_relation.id,
+            token=self.scenario.user_token,
+            scope=scope2.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No ArtifactRelation matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.delete_relation(
+            artifact_relation_id=artifact_relation.id,
+            token=self.scenario.user_token,
+            scope=workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.artifact.relations.all().count(), 0)
+
+    def test_delete_private_workspace_unauthorized(self) -> None:
+        """Deleting relations in private workspaces 404s to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.delete_relation(
+            artifact_relation_id=artifact_relation.id,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "No ArtifactRelation matches the given query.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_delete_private_workspace_authorized(self) -> None:
+        """Deleting relations in private workspaces 200s to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        self.artifact_target.workspace = private_workspace
+        self.artifact_target.save()
+        artifact_relation = ArtifactRelation.objects.create(
+            artifact=self.artifact,
+            target=self.artifact_target,
+            type=ArtifactRelation.Relations.RELATES_TO,
+        )
+
+        response = self.delete_relation(
+            artifact_relation_id=artifact_relation.id,
+            token=self.scenario.user_token,
+            scope=private_workspace.scope.name,
+        )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertEqual(self.artifact.relations.all().count(), 0)

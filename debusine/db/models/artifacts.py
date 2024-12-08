@@ -480,6 +480,36 @@ class FileUpload(models.Model):
         return f"{self.id}"
 
 
+class ArtifactRelationQuerySet(QuerySet["ArtifactRelation", A], Generic[A]):
+    """Custom QuerySet for ArtifactRelation."""
+
+    def in_current_scope(self) -> "ArtifactRelationQuerySet[A]":
+        """Filter to artifact relations in the current scope."""
+        scope = context.require_scope()
+        return self.filter(
+            artifact__workspace__scope=scope, target__workspace__scope=scope
+        )
+
+    @permission_filter
+    def can_display(
+        self, user: PermissionUser
+    ) -> "ArtifactRelationQuerySet[A]":
+        """Keep only ArtifactRelations that can be displayed."""
+        # Delegate to workspace can_display check
+        workspaces = Workspace.objects.can_display(user)
+        return self.filter(
+            artifact__workspace__in=workspaces, target__workspace__in=workspaces
+        )
+
+
+class ArtifactRelationManager(models.Manager["ArtifactRelation"]):
+    """Manager for the ArtifactRelation model."""
+
+    def get_queryset(self) -> ArtifactRelationQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return ArtifactRelationQuerySet(self.model, using=self._db)
+
+
 class ArtifactRelation(models.Model):
     """Model relations between artifacts."""
 
@@ -487,6 +517,8 @@ class ArtifactRelation(models.Model):
         EXTENDS = "extends", "Extends"
         RELATES_TO = "relates-to", "Relates to"
         BUILT_USING = "built-using", "Built using"
+
+    objects = ArtifactRelationManager.from_queryset(ArtifactRelationQuerySet)()
 
     artifact = models.ForeignKey(
         Artifact, on_delete=models.PROTECT, related_name="relations"
@@ -507,3 +539,10 @@ class ArtifactRelation(models.Model):
                 name="%(app_label)s_%(class)s_unique_artifact_target_type",
             )
         ]
+
+    @permission_check("{user} cannot display artifact relation {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the artifact can be displayed."""
+        return self.artifact.workspace.can_display(
+            user
+        ) and self.target.workspace.can_display(user)

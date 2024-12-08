@@ -26,6 +26,7 @@ from rest_framework import status
 from rest_framework.parsers import BaseParser, JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 
 from debusine.db.context import context
 from debusine.db.models import (
@@ -37,7 +38,10 @@ from debusine.db.models import (
     User,
     WorkRequest,
 )
-from debusine.db.models.artifacts import ArtifactQuerySet
+from debusine.db.models.artifacts import (
+    ArtifactQuerySet,
+    ArtifactRelationQuerySet,
+)
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     ArtifactRelationResponseSerializer,
@@ -483,6 +487,15 @@ T = TypeVar("T", bound=Model, covariant=True)
 class GetOrCreateAPIView(CreateAPIViewBase[T], BaseAPIView, Generic[T]):
     """Class to create a new object (return 201 created) or return 200."""
 
+    def get_object(self) -> T:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise DebusineAPIException(
+                title=str(exc), status_code=status.HTTP_404_NOT_FOUND
+            )
+
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """
         Return the object with HTTP 201 (created) or HTTP 200 (already existed).
@@ -525,33 +538,53 @@ class ArtifactRelationsView(
     """Return, create and delete relations between artifacts."""
 
     serializer_class = ArtifactRelationResponseSerializer
+    filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
     pagination_class = None
-    queryset = ArtifactRelation.objects.all()
 
-    def get(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        """Return list of ArtifactRelations for artifact or target_artifact."""
-        artifact_id = request.GET.get("artifact", None)
-        target_artifact_id = request.GET.get("target_artifact", None)
+    def get_queryset(self) -> ArtifactRelationQuerySet[Any]:
+        """Get the query set for this view."""
+        queryset = ArtifactRelation.objects.in_current_scope()
+        filter_kwargs = {}
 
-        if artifact_id is not None:
-            filter_kwargs = {"artifact_id": artifact_id}
-            required_artifact_id = artifact_id
-        elif target_artifact_id is not None:
-            filter_kwargs = {"target_id": target_artifact_id}
-            required_artifact_id = target_artifact_id
-        else:
-            raise DebusineAPIException(
-                title='"artifact" or "target_artifact" parameter are mandatory'
-            )
-        try:
-            Artifact.objects.get(id=required_artifact_id)
-        except Artifact.DoesNotExist:
-            raise DebusineAPIException(
-                title=f"Artifact {required_artifact_id} not found",
-                status_code=status.HTTP_404_NOT_FOUND,
-            )
+        if self.request.method == "GET":
+            artifact_id = self.request.GET.get("artifact", None)
+            target_artifact_id = self.request.GET.get("target_artifact", None)
 
-        self.queryset = ArtifactRelation.objects.filter(**filter_kwargs)
+            if artifact_id is not None:
+                filter_kwargs = {"artifact_id": artifact_id}
+                required_artifact_id = artifact_id
+            elif target_artifact_id is not None:
+                filter_kwargs = {"target_id": target_artifact_id}
+                required_artifact_id = target_artifact_id
+            else:
+                raise DebusineAPIException(
+                    title=(
+                        '"artifact" or "target_artifact" parameter are '
+                        'mandatory'
+                    )
+                )
+            try:
+                Artifact.objects.in_current_scope().can_display(
+                    context.require_user()
+                ).get(id=required_artifact_id)
+            except Artifact.DoesNotExist:
+                raise DebusineAPIException(
+                    title=f"Artifact {required_artifact_id} not found",
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
 
-        return super().get(request, *args, **kwargs)
+        return queryset.filter(**filter_kwargs)
+
+    def perform_create(
+        self, serializer: BaseSerializer[ArtifactRelation]
+    ) -> None:
+        """Create an artifact relation."""
+        artifact = serializer.validated_data["artifact"]
+        target = serializer.validated_data["target"]
+        self.set_current_workspace(artifact.workspace)
+        # TODO: This needs to be based on some kind of write permission
+        # rather than on can_display.
+        self.enforce(artifact.can_display)
+        self.enforce(target.can_display)
+        super().perform_create(serializer)
