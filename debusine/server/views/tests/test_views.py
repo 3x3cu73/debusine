@@ -1578,6 +1578,8 @@ class UploadFileViewTests(TestCase):
         artifact_id: int | None = None,
         forced_data: bytes | None = None,
         include_data: bool = True,
+        token: Token | None = None,
+        scope: str | None = None,
     ) -> TestResponseType:
         """
         Upload file to debusine using the API.
@@ -1597,6 +1599,9 @@ class UploadFileViewTests(TestCase):
           use self.test_data
         :param include_data: if True includes the data (following specified
           range)
+        :param token: if not None: token to authenticate with, else
+          self.token
+        :param scope: if not None: X-Debusine-Scope header to send
         """
         parameters: dict[str, Any] = {}
 
@@ -1619,6 +1624,9 @@ class UploadFileViewTests(TestCase):
                     f"/{file_size}",
                 }
             )
+
+        if scope is not None:
+            parameters["HTTP_X_DEBUSINE_SCOPE"] = scope
 
         if extra_put_params is not None:
             parameters.update(**extra_put_params)
@@ -1646,7 +1654,7 @@ class UploadFileViewTests(TestCase):
                     },
                 ),
                 content_type="application/octet-stream",
-                HTTP_TOKEN=self.token.key,
+                HTTP_TOKEN=(token or self.token).key,
                 **parameters,
             )
 
@@ -2047,6 +2055,67 @@ class UploadFileViewTests(TestCase):
             f"Artifact {invalid_artifact_id} does not exist",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    def test_put_honours_scope(self) -> None:
+        """PUT checks that the artifact is in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        self.artifact.workspace = workspace
+        self.artifact.save()
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+        response = self.put_file(scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {self.artifact.id} does not exist",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.put_file(scope=scope1.name)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+    def test_put_private_workspace_unauthorized(self) -> None:
+        """Artifacts in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        token = self.playground.create_user_token()
+        assert token.user is not None
+
+        response = self.put_file(
+            token=token, scope=private_workspace.scope.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            f"Artifact {self.artifact.id} does not exist",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_put_private_workspace_authorized(self) -> None:
+        """Artifacts in private workspaces succeed for the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.artifact.workspace = private_workspace
+        self.artifact.save()
+        token = self.playground.create_user_token()
+        assert token.user is not None
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, token.user
+        )
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+        response = self.put_file(
+            token=token, scope=private_workspace.scope.name
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(FileInStore.objects.count(), 1)
 
     def test_put_artifact_file_path_does_not_exist(self) -> None:
         """
