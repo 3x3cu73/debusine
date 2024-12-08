@@ -3201,56 +3201,75 @@ class LookupMultipleViewTests(TestCase):
 class WorkflowTemplateViewTests(TestCase):
     """Tests for WorkflowTemplate."""
 
+    scenario = scenarios.DefaultContextAPI()
+
     def setUp(self) -> None:
         """Set up common objects."""
         self.client = APIClient()
-        self.token = self.playground.create_user_token()
+        self.token = self.scenario.user_token
 
     def get_workflow_template(
-        self, workflow_template_id: int
+        self, workflow_template_id: int, scope: str | None = None
     ) -> HttpResponseBase:
         """Get a workflow template from api:workflow-template-detail."""
+        headers = {"Token": self.token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.get(
             reverse(
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            headers={"token": self.token.key},
+            headers=headers,
         )
 
-    def post_workflow_template(self, data: dict[str, Any]) -> HttpResponseBase:
+    def post_workflow_template(
+        self, data: dict[str, Any], scope: str | None = None
+    ) -> HttpResponseBase:
         """Post a workflow template to api:workflow-templates."""
+        headers = {"Token": self.token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.post(
             reverse("api:workflow-templates"),
             data=data,
-            headers={"token": self.token.key},
+            headers=headers,
             format="json",
         )
 
     def patch_workflow_template(
-        self, workflow_template_id: int, data: dict[str, Any]
+        self,
+        workflow_template_id: int,
+        data: dict[str, Any],
+        scope: str | None = None,
     ) -> HttpResponseBase:
         """Patch a workflow template via api:workflow-template-detail."""
+        headers = {"Token": self.token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.patch(
             reverse(
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
             data=data,
-            headers={"token": self.token.key},
+            headers=headers,
             format="json",
         )
 
     def delete_workflow_template(
-        self, workflow_template_id: int
+        self, workflow_template_id: int, scope: str | None = None
     ) -> HttpResponseBase:
         """Delete a workflow template via api:workflow-template-detail."""
+        headers = {"Token": self.token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
         return self.client.delete(
             reverse(
                 "api:workflow-template-detail",
                 kwargs={"pk": workflow_template_id},
             ),
-            headers={"token": self.token.key},
+            headers=headers,
         )
 
     def test_authentication_credentials_not_provided(self) -> None:
@@ -3309,6 +3328,77 @@ class WorkflowTemplateViewTests(TestCase):
             },
         )
 
+    def test_get_honours_scope(self) -> None:
+        """Getting a workflow template looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.get_workflow_template(
+            template.id, scope=template.workspace.scope.name
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assert isinstance(response, JSONResponseProtocol)
+        self.assertEqual(response.json()["workspace"], template.workspace.name)
+
+        response = self.get_workflow_template(template.id, scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_private_workspace_unauthorized(self) -> None:
+        """Workflow templates in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=private_workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.get_workflow_template(
+            template.id, scope=private_workspace.scope.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_get_private_workspace_authorized(self) -> None:
+        """Workflow templates in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=private_workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
+
+        response = self.get_workflow_template(
+            template.id, scope=private_workspace.scope.name
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        assert isinstance(response, JSONResponseProtocol)
+        self.assertEqual(response.json()["workspace"], template.workspace.name)
+
     def test_post_without_model_permissions(self) -> None:
         """Only privileged users may create workflow templates."""
         response = self.post_workflow_template(
@@ -3328,9 +3418,8 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_success(self) -> None:
         """Create a new workflow template."""
-        assert self.token.user is not None
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
         )
         task_data = {
             "target_distribution": "debian:bookworm",
@@ -3356,12 +3445,13 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_different_workspace(self) -> None:
         """Create a new workflow template in a non-default workspace."""
-        assert self.token.user is not None
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
         )
         with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test-workspace")
+            workspace = self.playground.create_workspace(
+                name="test-workspace", public=True
+            )
         task_data = {"target_distribution": "debian:bookworm"}
 
         response = self.post_workflow_template(
@@ -3381,11 +3471,129 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(template.task_name, "sbuild")
         self.assertEqual(template.task_data, task_data)
 
+    def test_post_honours_scope(self) -> None:
+        """Creating a workflow template looks up workspace in current scope."""
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+
+        for workspace in (workspace1, workspace2):
+            response = self.post_workflow_template(
+                {
+                    "name": "test",
+                    "workspace": "common-name",
+                    "task_name": "sbuild",
+                    "priority": 0,
+                },
+                scope=workspace.scope.name,
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            assert isinstance(response, Response)
+            template = WorkflowTemplate.objects.get(id=response.data["id"])
+            self.assertEqual(template.workspace, workspace)
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": "common-name",
+                "task_name": "sbuild",
+                "priority": 0,
+            },
+            scope=scope3.name,
+        )
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern="Workspace common-name not found in scope scope3",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_no_default_workspace(self) -> None:
+        """POST with no workspace in a scope without a default workspace."""
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        scope = self.playground.get_or_create_scope("empty-scope")
+
+        response = self.post_workflow_template(
+            {"name": "test", "task_name": "sbuild", "priority": 0},
+            scope=scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize workflow template",
+            validation_errors_pattern=(
+                r"'workspace': \['This field is required\.'\]"
+            ),
+        )
+
+    def test_post_private_workspace_unauthorized(self) -> None:
+        """POST to private workspaces 404s to the unauthorized."""
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        private_workspace = self.playground.create_workspace(name="Private")
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": private_workspace.name,
+                "task_name": "sbuild",
+                "priority": 0,
+            },
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern=(
+                f"Workspace {private_workspace.name} not found in scope "
+                f"{private_workspace.scope.name}"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_post_private_workspace_authorized(self) -> None:
+        """POST to private workspaces succeeds for the authorized."""
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
+        )
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+
+        response = self.post_workflow_template(
+            {
+                "name": "test",
+                "workspace": private_workspace.name,
+                "task_name": "sbuild",
+                "priority": 0,
+            },
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        assert isinstance(response, Response)
+        template = WorkflowTemplate.objects.get(id=response.data["id"])
+        self.assertEqual(template.workspace, private_workspace)
+
     def test_post_positive_priority_without_permissions(self) -> None:
         """Unprivileged users may not create with positive priorities."""
-        assert self.token.user is not None
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
         )
 
         response = self.post_workflow_template(
@@ -3406,12 +3614,11 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_post_positive_priority_with_permissions(self) -> None:
         """Privileged users may create with positive priorities."""
-        assert self.token.user is not None
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "add_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "add_workflowtemplate"
         )
         self.playground.add_user_permission(
-            self.token.user, WorkRequest, "manage_workrequest_priorities"
+            self.scenario.user, WorkRequest, "manage_workrequest_priorities"
         )
 
         response = self.post_workflow_template(
@@ -3451,7 +3658,6 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_success(self) -> None:
         """Update a workflow template."""
-        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
@@ -3459,7 +3665,7 @@ class WorkflowTemplateViewTests(TestCase):
             task_data={"architectures": ["amd64"]},
         )
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
         )
         task_data = {"architectures": ["amd64", "arm64"]}
 
@@ -3473,12 +3679,11 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_positive_priority_without_permissions(self) -> None:
         """Unprivileged users may not update with positive priorities."""
-        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
         )
 
         response = self.patch_workflow_template(template.id, {"priority": 1})
@@ -3492,15 +3697,14 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_patch_positive_priority_with_permissions(self) -> None:
         """Privileged users may update with positive priorities."""
-        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "change_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
         )
         self.playground.add_user_permission(
-            self.token.user, WorkRequest, "manage_workrequest_priorities"
+            self.scenario.user, WorkRequest, "manage_workrequest_priorities"
         )
 
         response = self.patch_workflow_template(template.id, {"priority": 1})
@@ -3508,6 +3712,97 @@ class WorkflowTemplateViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         template.refresh_from_db()
         self.assertEqual(template.priority, 1)
+
+    def test_patch_honours_scope(self) -> None:
+        """Patching a workflow template looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64"]},
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+        task_data = {"architectures": ["amd64", "arm64"]}
+
+        response = self.patch_workflow_template(
+            template.id,
+            {"task_data": task_data},
+            scope=template.workspace.scope.name,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template.refresh_from_db()
+        self.assertEqual(template.task_data, task_data)
+
+        response = self.patch_workflow_template(
+            template.id, {"task_data": task_data}, scope=scope2.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_patch_private_workspace_unauthorized(self) -> None:
+        """Workflow templates in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=private_workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64"]},
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+        task_data = {"architectures": ["amd64", "arm64"]}
+
+        response = self.patch_workflow_template(
+            template.id,
+            {"task_data": task_data},
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_patch_private_workspace_authorized(self) -> None:
+        """Workflow templates in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=private_workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64"]},
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "change_workflowtemplate"
+        )
+        task_data = {"architectures": ["amd64", "arm64"]}
+
+        response = self.patch_workflow_template(
+            template.id,
+            {"task_data": task_data},
+            scope=private_workspace.scope.name,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template.refresh_from_db()
+        self.assertEqual(template.task_data, task_data)
 
     def test_delete_without_model_permissions(self) -> None:
         """Only privileged users may delete workflow templates."""
@@ -3526,16 +3821,86 @@ class WorkflowTemplateViewTests(TestCase):
 
     def test_delete_success(self) -> None:
         """Delete a workflow template."""
-        assert self.token.user is not None
         template = WorkflowTemplate.objects.create(
             name="test", workspace=default_workspace(), task_name="noop"
         )
         self.playground.add_user_permission(
-            self.token.user, WorkflowTemplate, "delete_workflowtemplate"
+            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
         )
 
         response = self.delete_workflow_template(template.id)
 
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        with self.assertRaises(WorkflowTemplate.DoesNotExist):
+            template.refresh_from_db()
+
+    def test_delete_honours_scope(self) -> None:
+        """Deleting a workflow template looks it up in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        workspace = self.playground.create_workspace(
+            scope=scope1, name="workspace", public=True
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=workspace, task_name="noop"
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        )
+
+        response = self.get_workflow_template(template.id, scope=scope2.name)
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+        response = self.delete_workflow_template(
+            template.id, scope=template.workspace.scope.name
+        )
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        with self.assertRaises(WorkflowTemplate.DoesNotExist):
+            template.refresh_from_db()
+
+    def test_delete_private_workspace_unauthorized(self) -> None:
+        """Workflow templates in private workspaces 404 to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=private_workspace, task_name="noop"
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        )
+
+        response = self.delete_workflow_template(
+            template.id, scope=private_workspace.scope.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            title="Error",
+            detail_pattern=r"No WorkflowTemplate matches the given query\.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_delete_private_workspace_authorized(self) -> None:
+        """Workflow templates in private workspaces 200 to the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        template = WorkflowTemplate.objects.create(
+            name="test", workspace=private_workspace, task_name="noop"
+        )
+        self.playground.add_user_permission(
+            self.scenario.user, WorkflowTemplate, "delete_workflowtemplate"
+        )
+
+        response = self.delete_workflow_template(
+            template.id, scope=private_workspace.scope.name
+        )
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         with self.assertRaises(WorkflowTemplate.DoesNotExist):
             template.refresh_from_db()

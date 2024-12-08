@@ -579,6 +579,7 @@ class WorkflowTemplateSerializerTests(TestCase):
 
     def test_valid_data(self) -> None:
         """Test valid data."""
+        context.set_scope(self.playground.default_scope)
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,
@@ -595,6 +596,7 @@ class WorkflowTemplateSerializerTests(TestCase):
 
     def test_invalid_task_name(self) -> None:
         """The serializer rejects an invalid task name."""
+        context.set_scope(self.playground.default_scope)
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,
@@ -604,3 +606,34 @@ class WorkflowTemplateSerializerTests(TestCase):
         serializer = WorkflowTemplateSerializer(data=data)
 
         self.assertFalse(serializer.is_valid())
+
+    def test_workspace_name_resolved_in_current_scope(self) -> None:
+        """The given workspace name is resolved in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        data = {
+            "name": "wt",
+            "workspace": "common-name",
+            "task_name": "noop",
+        }
+
+        for workspace in (workspace1, workspace2):
+            with context.local():
+                context.set_scope(workspace.scope)
+                serializer = WorkflowTemplateSerializer(data=data)
+                self.assertTrue(serializer.is_valid())
+                self.assertEqual(
+                    serializer.validated_data["workspace"], workspace
+                )
+
+        with context.local():
+            context.set_scope(scope3)
+            serializer = WorkflowTemplateSerializer(data=data)
+            self.assertFalse(serializer.is_valid())
