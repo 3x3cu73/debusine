@@ -546,16 +546,16 @@ class LookupResponseSerializer(serializers.Serializer[LookupResult]):
     )
 
 
-class WorkflowTemplateSerializer(serializers.ModelSerializer[WorkflowTemplate]):
+class WorkflowTemplateSerializer(
+    DebusineSerializerMixin, serializers.ModelSerializer[WorkflowTemplate]
+):
     """Serializer for workflow templates."""
+
+    validation_error_title = "Cannot deserialize workflow template"
 
     media_type = "application/json"
 
-    workspace = serializers.SlugRelatedField(
-        queryset=Workspace.objects.all(),
-        slug_field="name",
-        default=default_workspace,
-    )
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
 
     class Meta:
         model = WorkflowTemplate

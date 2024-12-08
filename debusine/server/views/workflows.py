@@ -10,8 +10,8 @@
 """Views for the server application: workflows."""
 
 import logging
+from typing import Any
 
-from django.db.models import QuerySet
 from django.http import Http404
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -21,11 +21,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from debusine.db.models import (
-    DEFAULT_WORKSPACE_NAME,
-    WorkRequest,
-    WorkflowTemplate,
-)
+from debusine.db.models import WorkRequest, WorkflowTemplate
+from debusine.db.models.work_requests import WorkflowTemplateQuerySet
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
@@ -34,6 +31,7 @@ from debusine.server.serializers import (
 )
 from debusine.server.views.base import (
     BaseAPIView,
+    CanDisplayFilterBackend,
     CreateAPIViewBase,
     DestroyAPIViewBase,
     IsTokenUserAuthenticated,
@@ -54,26 +52,24 @@ class WorkflowTemplateView(
 ):
     """Return, create and delete workflow templates."""
 
+    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsTokenUserAuthenticatedDjangoModelPermissions]
     serializer_class = WorkflowTemplateSerializer
+    filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
     pagination_class = None
 
-    def get_queryset(self) -> QuerySet[WorkflowTemplate]:
+    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
-        # TODO: We should check permissions on the workspace somewhere, but
-        # there's no infrastructure for that yet:
-        # https://salsa.debian.org/freexian-team/debusine/-/issues/80
         if self.request.method == "GET":
-            workspace_name = self.request.GET.get(
-                "workspace", DEFAULT_WORKSPACE_NAME
-            )
+            workspace_name = self.request.GET.get("workspace")
         else:
-            workspace_name = self.request.data.get(
-                "workspace", DEFAULT_WORKSPACE_NAME
-            )
+            workspace_name = self.request.data.get("workspace")
 
-        return WorkflowTemplate.objects.filter(workspace__name=workspace_name)
+        queryset = WorkflowTemplate.objects.in_current_scope()
+        if workspace_name is not None:
+            queryset = queryset.filter(workspace__name=workspace_name)
+        return queryset
 
     def get_object(self) -> WorkflowTemplate:
         """Override to return more API-friendly errors."""
@@ -103,6 +99,10 @@ class WorkflowTemplateView(
         self, serializer: BaseSerializer[WorkflowTemplate]
     ) -> None:
         """Create a workflow template."""
+        workspace = serializer.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        # TODO: This should be replaced by self.enforce with some
+        # appropriate debusine permission.
         self._check_permissions(serializer)
         super().perform_create(serializer)
 

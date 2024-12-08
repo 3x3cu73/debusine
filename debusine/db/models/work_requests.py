@@ -94,6 +94,34 @@ class InternalTaskError(Exception):
     """Exception raised when trying to instantiate an internal task."""
 
 
+class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
+    """Custom QuerySet for WorkflowTemplate."""
+
+    def in_current_scope(self) -> "WorkflowTemplateQuerySet[A]":
+        """Filter to work requests in the current scope."""
+        return self.filter(workspace__scope=context.require_scope())
+
+    def in_current_workspace(self) -> "WorkflowTemplateQuerySet[A]":
+        """Filter to work requests in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(
+        self, user: PermissionUser
+    ) -> "WorkflowTemplateQuerySet[A]":
+        """Keep only WorkRequests that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+
+class WorkflowTemplateManager(models.Manager["WorkflowTemplate"]):
+    """Manager for WorkflowTemplate model."""
+
+    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkflowTemplateQuerySet(self.model, using=self._db)
+
+
 class WorkflowTemplate(models.Model):
     """
     Database model for Workflow templates.
@@ -101,6 +129,8 @@ class WorkflowTemplate(models.Model):
     Workflow templates contain the information needed to instantiate a
     workflow, with a Workflow orchestrator and mandatory parameters.
     """
+
+    objects = WorkflowTemplateManager.from_queryset(WorkflowTemplateQuerySet)()
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -146,6 +176,12 @@ class WorkflowTemplate(models.Model):
             WorkflowValidationError,
         ) as exc:
             raise ValidationError({"task_data": str(exc)})
+
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the workflow template can be displayed."""
+        # Delegate to workspace can_display check
+        return self.workspace.can_display(user)
 
 
 class _WorkRequestStatuses(models.TextChoices):

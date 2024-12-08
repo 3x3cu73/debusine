@@ -2970,8 +2970,69 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             wr.mark_completed(WorkRequest.Results.FAILURE)
 
 
+class WorkflowTemplateManagerTests(TestCase):
+    """Tests for WorkflowTemplateManager."""
+
+    scenario = scenarios.DefaultContext()
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                WorkflowTemplate.objects.in_current_scope(), [template]
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                WorkflowTemplate.objects.in_current_scope(), []
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            WorkflowTemplate.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        with context.local():
+            self.scenario.workspace.set_current()
+            self.assertQuerySetEqual(
+                WorkflowTemplate.objects.in_current_workspace(), [template]
+            )
+
+        workspace1 = self.playground.create_workspace(name="other", public=True)
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                WorkflowTemplate.objects.in_current_workspace(), []
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            WorkflowTemplate.objects.in_current_workspace()
+
+
 class WorkflowTemplateTests(TestCase):
     """Unit tests for the WorkflowTemplate class."""
+
+    scenario = scenarios.DefaultContext()
 
     def assert_data_must_be_dictionary(
         self, wt: WorkflowTemplate, messages: list[str] | None = None
@@ -2990,7 +3051,7 @@ class WorkflowTemplateTests(TestCase):
         """Ensure that task_data is a dict."""
         wt = WorkflowTemplate.objects.create(
             name="test",
-            workspace=default_workspace(),
+            workspace=self.scenario.workspace,
             task_name="noop",
             task_data={},
         )
@@ -3038,7 +3099,7 @@ class WorkflowTemplateTests(TestCase):
 
         wt = WorkflowTemplate.objects.create(
             name="test",
-            workspace=default_workspace(),
+            workspace=self.scenario.workspace,
             task_name="validatingworkflow",
             task_data={},
         )
@@ -3051,3 +3112,21 @@ class WorkflowTemplateTests(TestCase):
             raised.exception.message_dict,
             {"task_data": ["example message"]},
         )
+
+    def test_can_display_delegate_to_workspace(self) -> None:
+        """Test the can_display predicate delegating to containing workspace."""
+        template = self.playground.create_workflow_template(
+            name="test", task_name="noop"
+        )
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                allowed=template,
+            )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=template,
+            )
