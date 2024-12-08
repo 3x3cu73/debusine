@@ -3978,18 +3978,24 @@ class WorkflowTemplateViewTests(TestCase):
 class WorkflowViewTests(TestCase):
     """Tests for WorkflowView."""
 
+    scenario = scenarios.DefaultContextAPI()
+
     def setUp(self) -> None:
         """Set up common objects."""
+        super().setUp()
         self.client = APIClient()
-        self.token = self.playground.create_user_token()
+        self.token = self.scenario.user_token
 
-    def post_workflow(self, data: dict[str, Any]) -> TestResponseType:
+    def post_workflow(
+        self, data: dict[str, Any], scope: str | None = None
+    ) -> TestResponseType:
         """Post a workflow creation request to api:workflows."""
+        headers = {"Token": self.token.key}
+        if scope is not None:
+            headers["X-Debusine-Scope"] = scope
+
         return self.client.post(
-            reverse("api:workflows"),
-            data=data,
-            headers={"token": self.token.key},
-            format="json",
+            reverse("api:workflows"), data=data, headers=headers, format="json"
         )
 
     def test_authentication_credentials_not_provided(self) -> None:
@@ -4045,7 +4051,9 @@ class WorkflowViewTests(TestCase):
     def test_create_workflow_different_workspace(self) -> None:
         """Create a workflow in a non-default workspace."""
         with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name="test-workspace")
+            workspace = self.playground.create_workspace(
+                name="test-workspace", public=True
+            )
             artifact, _ = self.create_artifact()
             WorkflowTemplate.objects.create(
                 name="test",
@@ -4081,3 +4089,123 @@ class WorkflowViewTests(TestCase):
             "Workflow template not found",
             status_code=status.HTTP_404_NOT_FOUND,
         )
+
+    def test_create_workflow_honours_scope(self) -> None:
+        """Creating a workflow looks up workspace in current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        for workspace, architectures in (
+            (workspace1, ["amd64"]),
+            (workspace2, ["i386"]),
+        ):
+            self.playground.create_workflow_template(
+                name="test",
+                task_name="sbuild",
+                workspace=workspace,
+                task_data={"architectures": architectures},
+            )
+        task_data = {
+            "input": {"source_artifact_id": 1},
+            "target_distribution": "debian:bookworm",
+        }
+
+        for workspace, architectures in (
+            (workspace1, ["amd64"]),
+            (workspace2, ["i386"]),
+        ):
+            response = self.post_workflow(
+                {
+                    "template_name": "test",
+                    "workspace": "common-name",
+                    "task_data": task_data,
+                },
+                scope=workspace.scope.name,
+            )
+
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            workflow = WorkRequest.objects.latest("created_at")
+            self.assertEqual(
+                response.json(), WorkRequestSerializer(workflow).data
+            )
+            self.assertEqual(workflow.workspace, workspace)
+            self.assertEqual(workflow.task_data["architectures"], architectures)
+
+        response = self.post_workflow(
+            {
+                "template_name": "test",
+                "workspace": "common-name",
+                "task_data": task_data,
+            },
+            scope=scope3.name,
+        )
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern="Workspace common-name not found in scope scope3",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_create_workflow_no_default_workspace(self) -> None:
+        """POST with no workspace in a scope without a default workspace."""
+        scope = self.playground.get_or_create_scope("empty-scope")
+
+        response = self.post_workflow(
+            {"template_name": "test"}, scope=scope.name
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot deserialize workflow creation request",
+            validation_errors_pattern=(
+                r"'workspace': \['This field is required\.'\]"
+            ),
+        )
+
+    def test_create_workflow_private_workspace_unauthorized(self) -> None:
+        """POST to private workspaces 404s to the unauthorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_workflow_template(
+            name="test", task_name="noop", workspace=private_workspace
+        )
+
+        response = self.post_workflow(
+            {"template_name": "test", "workspace": private_workspace.name},
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Workspace not found",
+            detail_pattern=(
+                f"Workspace {private_workspace.name} not found in scope "
+                f"{private_workspace.scope.name}"
+            ),
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    def test_create_workflow_private_workspace_authorized(self) -> None:
+        """POST to private workspaces succeeds for the authorized."""
+        private_workspace = self.playground.create_workspace(name="Private")
+        self.playground.create_group_role(
+            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+        )
+        self.playground.create_workflow_template(
+            name="test", task_name="noop", workspace=private_workspace
+        )
+
+        response = self.post_workflow(
+            {"template_name": "test", "workspace": private_workspace.name},
+            scope=private_workspace.scope.name,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        workflow = WorkRequest.objects.latest("created_at")
+        self.assertEqual(response.json(), WorkRequestSerializer(workflow).data)
+        self.assertEqual(workflow.workspace, private_workspace)

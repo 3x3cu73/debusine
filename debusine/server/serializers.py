@@ -36,7 +36,6 @@ from debusine.db.models import (
     WorkRequest,
     WorkflowTemplate,
     Workspace,
-    default_workspace,
 )
 from debusine.server.collections.lookup import LookupResult
 from debusine.server.exceptions import (
@@ -583,17 +582,17 @@ class WorkflowTemplateSerializer(
         return value
 
 
-class CreateWorkflowRequestSerializer(serializers.ModelSerializer[WorkRequest]):
+class CreateWorkflowRequestSerializer(
+    DebusineSerializerMixin, serializers.ModelSerializer[WorkRequest]
+):
     """Serializer for requests to create workflows."""
+
+    validation_error_title = "Cannot deserialize workflow creation request"
 
     media_type = "application/json"
 
     template_name = serializers.CharField(max_length=255)
-    workspace = serializers.SlugRelatedField(
-        queryset=Workspace.objects.all(),
-        slug_field="name",
-        default=default_workspace,
-    )
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
 
     class Meta:
         model = WorkRequest
