@@ -48,7 +48,9 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
-        group_list = subparsers.add_parser("list")
+        group_list = subparsers.add_parser(
+            "list", help=self.handle_list.__doc__
+        )
         group_list.add_argument(
             '--yaml', action="store_true", help="Machine readable YAML output"
         )
@@ -57,24 +59,18 @@ class Command(DebusineBaseCommand):
             help="list groups for this scope",
         )
 
-        list_users = subparsers.add_parser("list_users")
-        list_users.add_argument(
-            '--yaml', action="store_true", help="Machine readable YAML output"
+        create = subparsers.add_parser(
+            "create", help=self.handle_create.__doc__
         )
-        list_users.add_argument(
-            "scope_group",
-            metavar="scope/name",
-            help="list users for this group",
-        )
-
-        create = subparsers.add_parser("create")
         create.add_argument(
             "scope_group",
             metavar="scope/name",
             help="scope/name for the new group",
         )
 
-        rename = subparsers.add_parser("rename")
+        rename = subparsers.add_parser(
+            "rename", help=self.handle_rename.__doc__
+        )
         rename.add_argument(
             "scope_group",
             metavar="scope/name",
@@ -82,14 +78,21 @@ class Command(DebusineBaseCommand):
         )
         rename.add_argument("name", help="New name for the group")
 
-        delete = subparsers.add_parser("delete")
+        delete = subparsers.add_parser(
+            "delete", help=self.handle_delete.__doc__
+        )
         delete.add_argument(
             "scope_group",
             metavar="scope/name",
             help="scope/name of the group to delete",
         )
 
-        members = subparsers.add_parser("members")
+        members = subparsers.add_parser(
+            "members", help=self.handle_members.__doc__
+        )
+        members.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
         members.add_argument(
             "scope_group", metavar="scope/name", help="scope/name for the group"
         )
@@ -179,17 +182,11 @@ class Command(DebusineBaseCommand):
         Groups(options["yaml"]).print(groups, self.stdout)
         raise SystemExit(0)
 
-    def handle_list_users(self, scope_group: str, **options: Any) -> NoReturn:
-        """List users in a group."""
-        scope, group = self.get_scope_and_group(scope_group)
-        Users(options["yaml"]).print(group.users.all(), self.stdout)
-        raise SystemExit(0)
-
     def handle_create(self, *, scope_group: str, **options: Any) -> NoReturn:
         """
         Create a group, specified as scope/name.
 
-        This is idempotent, and it makes sure the named group exists/
+        This is idempotent, and it makes sure the named group exists.
         """
         scope, group_name = self.get_scope_and_group_name(scope_group)
         with transaction.atomic():
@@ -240,17 +237,26 @@ class Command(DebusineBaseCommand):
         raise SystemExit(0)
 
     def handle_members(self, *, scope_group: str, **options: Any) -> NoReturn:
-        """Manage group membership."""
+        """Display or change group membership."""
         scope, group = self.get_scope_and_group(scope_group)
 
+        # Change membership
+        change_requested: bool = False
         with transaction.atomic():
             if (usernames := options["set"]) is not None:
+                change_requested = True
                 group.users.set(self.get_users(usernames))
             if usernames := options["add"]:
+                change_requested = True
                 for user in self.get_users(usernames):
                     group.users.add(user)
             if usernames := options["remove"]:
+                change_requested = True
                 for user in self.get_users(usernames):
                     group.users.remove(user)
 
+        if not change_requested:
+            # List users
+            Users(options["yaml"]).print(group.users.all(), self.stdout)
+            raise SystemExit(0)
         raise SystemExit(0)

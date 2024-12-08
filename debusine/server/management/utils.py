@@ -243,7 +243,7 @@ class Groups(Printer):
 
     columns = [
         Column("scope", "Scope"),
-        Column("username", "Group"),
+        Column("group", "Group"),
         Column("users", "Users"),
     ]
 

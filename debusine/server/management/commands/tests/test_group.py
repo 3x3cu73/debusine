@@ -164,37 +164,6 @@ class GroupCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_list_users_empty(self) -> None:
-        """Test group list_users with no users."""
-        with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
-                "group", "list_users", "debusine/group"
-            )
-
-        self.assertEqual(output.col(0), [])
-        self.assertEqual(output.col(1), [])
-        self.assertEqual(output.col(2), [])
-
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
-    def test_list_users(self) -> None:
-        """Test group list_users."""
-        self.group.users.add(self.scenario.user)
-        with self.assertPrintsTable() as output:
-            stdout, stderr, exit_code = call_command(
-                "group", "list_users", "debusine/group"
-            )
-
-        self.assertEqual(output.col(0), [self.scenario.user.username])
-        self.assertEqual(output.col(1), [self.scenario.user.email])
-        self.assertEqual(
-            output.col(2), [self.scenario.user.date_joined.isoformat()]
-        )
-
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
     def test_create(self) -> None:
         """Test a successful create."""
         stdout, stderr, exit_code = call_command(
@@ -443,3 +412,34 @@ class GroupCommandTests(TabularOutputTests, TestCase):
                 "2",
             )
         self.assertEqual(getattr(exc.exception, "returncode"), 1)
+
+    def test_members_list_empty(self) -> None:
+        """Test group members with no users."""
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "members", "debusine/group"
+            )
+
+        self.assertEqual(output.col(0), [])
+        self.assertEqual(output.col(1), [])
+        self.assertEqual(output.col(2), [])
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+    def test_members_list(self) -> None:
+        """Test group members."""
+        self.group.users.add(self.scenario.user)
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "group", "members", "debusine/group"
+            )
+
+        self.assertEqual(output.col(0), [self.scenario.user.username])
+        self.assertEqual(output.col(1), [self.scenario.user.email])
+        self.assertEqual(
+            output.col(2), [self.scenario.user.date_joined.isoformat()]
+        )
+
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
