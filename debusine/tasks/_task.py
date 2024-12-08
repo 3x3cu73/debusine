@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
     ExecutorImageCategory,
     ExecutorInterface,
@@ -833,7 +833,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
             self.debusine.relation_create(
                 remote_artifact.id,
                 source_artifact_id,
-                "relates-to",
+                RelationType.RELATES_TO,
             )
 
         self._debug_log_files_directory.cleanup()

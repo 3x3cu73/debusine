@@ -24,7 +24,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
-from debusine.client.models import FilesResponseType
+from debusine.client.models import FilesResponseType, RelationType
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -188,12 +188,12 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self.debusine.relation_create(
             uploaded_upload_artifact.id,
             self.dynamic_data.unsigned_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
         self.debusine.relation_create(
             uploaded_upload_artifact.id,
             self.dynamic_data.key_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
 
     def get_label(self) -> str:

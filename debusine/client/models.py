@@ -197,7 +197,12 @@ class RemoteArtifact(StrictBaseModel):
     workspace: str
 
 
-RelationCreateRequestType = Literal["extends", "relates-to", "built-using"]
+class RelationType(StrEnum):
+    """Possible values for `RelationCreateRequest.type`."""
+
+    EXTENDS = "extends"
+    RELATES_TO = "relates-to"
+    BUILT_USING = "built-using"
 
 
 class RelationCreateRequest(StrictBaseModel):
@@ -205,7 +210,7 @@ class RelationCreateRequest(StrictBaseModel):
 
     artifact: int
     target: int
-    type: RelationCreateRequestType
+    type: RelationType
 
 
 class RelationResponse(RelationCreateRequest):

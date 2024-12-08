@@ -48,6 +48,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError
 from debusine.client.models import (
     CreateWorkflowRequest,
+    RelationType,
     WorkRequestExternalDebsignRequest,
     WorkRequestRequest,
     WorkRequestResponse,
@@ -1050,14 +1051,18 @@ class Cli:
             for related_artifact in uploaded[1:]:
                 with self._api_call_or_fail():
                     debusine.relation_create(
-                        primary_artifact.id, related_artifact.id, "extends"
+                        primary_artifact.id,
+                        related_artifact.id,
+                        RelationType.EXTENDS,
                     )
                 result.setdefault("extends", []).append(
                     {"artifact_id": related_artifact.id}
                 )
                 with self._api_call_or_fail():
                     debusine.relation_create(
-                        primary_artifact.id, related_artifact.id, "relates-to"
+                        primary_artifact.id,
+                        related_artifact.id,
+                        RelationType.RELATES_TO,
                     )
                 result.setdefault("relates_to", []).append(
                     {"artifact_id": related_artifact.id}

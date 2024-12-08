@@ -52,8 +52,8 @@ from debusine.client.models import (
     LookupSingleResponseCollection,
     OnWorkRequestCompleted,
     RelationCreateRequest,
-    RelationCreateRequestType,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     RemoteArtifact,
     WorkRequestExternalDebsignRequest,
@@ -375,7 +375,7 @@ class Debusine:
         self,
         artifact_id: int,
         target_id: int,
-        relation_type: RelationCreateRequestType,
+        relation_type: RelationType,
     ) -> RelationResponse:
         """
         Create a new relation between artifacts.

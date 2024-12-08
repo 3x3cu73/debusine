@@ -41,7 +41,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DoseDistCheck,
 )
-from debusine.client.models import RemoteArtifact
+from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
 from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
@@ -576,24 +576,26 @@ class Sbuild(
                 self.debusine.relation_create(
                     remote_binary_package.id,
                     source_artifact_id,
-                    "built-using",
+                    RelationType.BUILT_USING,
                 )
 
             if remote_build_log is not None:
                 self.debusine.relation_create(
-                    remote_build_log.id, remote_binary_package.id, "relates-to"
+                    remote_build_log.id,
+                    remote_binary_package.id,
+                    RelationType.RELATES_TO,
                 )
 
             if remote_binary_upload is not None:
                 self.debusine.relation_create(
                     remote_binary_upload.id,
                     remote_binary_package.id,
-                    "extends",
+                    RelationType.EXTENDS,
                 )
                 self.debusine.relation_create(
                     remote_binary_upload.id,
                     remote_binary_package.id,
-                    "relates-to",
+                    RelationType.RELATES_TO,
                 )
 
         if (
@@ -601,7 +603,9 @@ class Sbuild(
             and remote_signing_input is not None
         ):
             self.debusine.relation_create(
-                remote_signing_input.id, remote_binary_upload.id, "relates-to"
+                remote_signing_input.id,
+                remote_binary_upload.id,
+                RelationType.RELATES_TO,
             )
 
     def configure_for_execution(
@@ -651,7 +655,7 @@ class Sbuild(
                     self.debusine.relation_create(
                         remote_build_log.id,
                         source_artifact_id,
-                        "relates-to",
+                        RelationType.RELATES_TO,
                     )
 
             if execution_success:
