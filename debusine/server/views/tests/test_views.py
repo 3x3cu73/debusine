@@ -536,7 +536,7 @@ class UpdateWorkerDynamicMetadataTests(TestCase):
 class ArtifactViewTests(TestCase):
     """Tests for ArtifactView."""
 
-    scenario = scenarios.DefaultContext()
+    scenario = scenarios.DefaultContextAPI()
     playground_memory_file_store = False
 
     default_workspace_name: ClassVar[str]

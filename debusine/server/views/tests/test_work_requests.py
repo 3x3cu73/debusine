@@ -208,7 +208,7 @@ class WorkRequestTestCase(TestCase):
 class WorkRequestViewTests(WorkRequestTestCase):
     """Tests for WorkRequestView class."""
 
-    scenario = scenarios.DefaultContext()
+    scenario = scenarios.DefaultContextAPI()
     artifact: ClassVar[Artifact]
 
     def setUp(self) -> None:
@@ -1153,7 +1153,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 class WorkRequestRetryViewTests(TestCase):
     """Tests for WorkRequestRetryView class."""
 
-    scenario = scenarios.DefaultContext()
+    scenario = scenarios.DefaultContextAPI()
     work_request: ClassVar[WorkRequest]
     token: ClassVar[Token]
 
@@ -1663,7 +1663,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
 class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     """Tests for :py:class:`WorkRequestExternalDebsignView`."""
 
-    scenario = scenarios.DefaultContext()
+    scenario = scenarios.DefaultContextAPI()
     unsigned_files: ClassVar[dict[str, bytes]]
     unsigned: ClassVar[Artifact]
     work_request: ClassVar[WorkRequest]
