@@ -134,7 +134,7 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             constraints |= WORKSPACE_ROLES(
                 user,
                 scope=[Scope.Roles.OWNER],
-                workspace=[Workspace.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
             )
         return self.filter(constraints).distinct()
 
@@ -153,7 +153,9 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         # TODO: this allows writing to public workspaces. It reflects the
         # status quo, and it may now be what we want in the long term
         constraints = Q(public=True) | WORKSPACE_ROLES(
-            user, scope=[Scope.Roles.OWNER], workspace=[Workspace.Roles.OWNER]
+            user,
+            scope=[Scope.Roles.OWNER],
+            workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
         )
         return self.filter(constraints).distinct()
 
@@ -330,6 +332,7 @@ class Workspace(models.Model):
             or context.worker_token
             or Scope.Roles.OWNER in context.scope_roles
             or Workspace.Roles.OWNER in workspace_roles
+            or Workspace.Roles.CONTRIBUTOR in workspace_roles
         ):
             context._workspace.set(self)
             context._workspace_roles.set(workspace_roles)
@@ -378,9 +381,9 @@ class Workspace(models.Model):
             # status quo, and it may now be what we want in the long term
             return True
         if user == context.user:
-            if (
-                self == context.workspace
-                and Workspace.Roles.OWNER in context.workspace_roles
+            if self == context.workspace and (
+                Workspace.Roles.OWNER in context.workspace_roles
+                or Workspace.Roles.CONTRIBUTOR in context.workspace_roles
             ):
                 return True
             if (
