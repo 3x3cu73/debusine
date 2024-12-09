@@ -117,17 +117,21 @@ class WorkflowTemplateView(
 class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
+    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsTokenUserAuthenticated]
+    filter_backends = [CanDisplayFilterBackend]
 
     def post(self, request: Request) -> Response:
         """Create a new workflow from a template."""
         serializer = CreateWorkflowRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        workspace = serializer.validated_data["workspace"]
+        self.set_current_workspace(workspace)
 
         try:
             template = WorkflowTemplate.objects.get(
                 name=serializer.validated_data["template_name"],
-                workspace=serializer.validated_data["workspace"],
+                workspace=workspace,
             )
         except WorkflowTemplate.DoesNotExist:
             raise DebusineAPIException(
@@ -143,7 +147,7 @@ class WorkflowView(BaseAPIView):
 
         workflow = WorkRequest.objects.create_workflow(
             template=template,
-            data=serializer.validated_data["task_data"],
+            data=serializer.validated_data.get("task_data", {}),
             created_by=token.user,
         )
         return Response(
