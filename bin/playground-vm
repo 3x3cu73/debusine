@@ -77,6 +77,17 @@ DEPLOY_PLAYBOOK = r"""
    - name: Set hostname
      ansible.builtin.hostname:
        name: "{{hostname}}"
+   - name: Enable backports
+     copy:
+        owner: root
+        group: root
+        mode: 0644
+        dest: /etc/apt/sources.list.d/debian-bookworm-backports.list
+        content: |
+           deb [arch=amd64] https://deb.debian.org/debian/ bookworm-backports main contrib
+   - name: Update after enabling backports
+     apt:
+       update_cache: yes
    - name: Install git
      ansible.builtin.apt:
        name: [git, eatmydata, dpkg-dev, nginx, certbot, python3-certbot-nginx]
@@ -94,6 +105,7 @@ DEPLOY_PLAYBOOK = r"""
      ansible.builtin.apt:
        name: "/srv/sources/debusine"
        state: build-dep
+       default_release: bookworm-backports
    - name: Rebuild debusine source
      ansible.builtin.shell:
        cmd: "DEB_BUILD_OPTIONS='nocheck' eatmydata dpkg-buildpackage -us -uc"
@@ -112,6 +124,7 @@ DEPLOY_PLAYBOOK = r"""
    - name: "Install built debs"
      ansible.builtin.apt:
        deb: "/srv/sources/{{item}}_{{deb.stdout}}_all.deb"
+       default_release: bookworm-backports
      loop: "{{debusine_packages}}"
    - name: "Create debusine-server postgres user"
      become: yes
@@ -677,7 +690,7 @@ class Create(ServerCommand):
     def add_subparser(cls, subparsers):
         """Add options for `create` command."""
         parser = super().add_subparser(subparsers)
-        parser.add_argument("--type", default="cx11", help="server type")
+        parser.add_argument("--type", default="cx22", help="server type")
         parser.add_argument(
             "--force", "-f", action="store_true", help="force creation"
         )
