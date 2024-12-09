@@ -857,6 +857,7 @@ class SystemBootstrapOptions(BaseTaskDataModel):
     # this to particular values.
     variant: str | None = None
     extra_packages: list[str] = pydantic.Field(default_factory=list)
+    use_signed_by: bool = True
 
 
 class SystemBootstrapRepositoryType(StrEnum):
