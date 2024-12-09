@@ -250,7 +250,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             private_workspaces = []
             for i in range(2):
                 workspace = self.playground.create_workspace(name=f"private{i}")
-                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                self.owners.assign_role(workspace, "owner")
                 private_workspaces.append(workspace)
             public_workspace = self.playground.create_workspace(
                 name="public", public=True
@@ -324,7 +324,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             private_workspaces = []
             for i in range(2):
                 workspace = self.playground.create_workspace(name=f"private{i}")
-                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                self.owners.assign_role(workspace, "owner")
                 private_workspaces.append(workspace)
             public_workspace = self.playground.create_workspace(
                 name="public", public=True
@@ -373,7 +373,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             wprivate = self.playground.create_workspace(
                 name="private", public=False
             )
-            wprivate.assign_role(Workspace.Roles.OWNER, self.owners)
+            self.owners.assign_role(wprivate, "owner")
             cprivate = self.playground.create_collection(
                 "test", CollectionCategory.TEST, workspace=wprivate
             )
@@ -466,7 +466,7 @@ class LookupSingleTests(LookupMixin, TestCase):
             private_workspaces: list[Workspace] = []
             for i in range(2):
                 workspace = self.playground.create_workspace(name=f"private{i}")
-                workspace.assign_role(Workspace.Roles.OWNER, self.owners)
+                self.owners.assign_role(workspace, "owner")
                 private_workspaces.append(workspace)
             public_workspace = self.playground.create_workspace(
                 name="public", public=True

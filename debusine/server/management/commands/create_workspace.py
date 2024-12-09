@@ -18,7 +18,6 @@ from django.core.management import CommandError, CommandParser
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
 from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
-from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -108,7 +107,7 @@ class Command(DebusineBaseCommand):
                 scope=scope, name=options["with_owners_group"]
             )
 
-            workspace.assign_role(WorkspaceRole.Roles.OWNER, admin_group)
+            admin_group.assign_role(workspace, "owner")
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),

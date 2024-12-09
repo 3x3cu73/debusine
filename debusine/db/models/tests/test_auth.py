@@ -16,7 +16,15 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.utils import timezone
 
-from debusine.db.models import Group, Identity, Scope, Token, User, Worker
+from debusine.db.models import (
+    Group,
+    Identity,
+    Scope,
+    Token,
+    User,
+    Worker,
+    Workspace,
+)
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -218,26 +226,25 @@ class GroupManagerTests(TestCase):
 class GroupTests(TestCase):
     """Test for Group class."""
 
-    scope1: ClassVar[Scope]
-    scope2: ClassVar[Scope]
+    scenario = scenarios.DefaultContext()
+
+    group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope1 = cls.playground.get_or_create_scope("scope1")
-        cls.scope2 = cls.playground.get_or_create_scope("scope2")
+        cls.group = Group.objects.create(name="group", scope=cls.scenario.scope)
 
     def test_str(self) -> None:
         """Test stringification."""
-        group = Group.objects.create(name="group", scope=self.scope1)
-        self.assertEqual(str(group), f"{self.scope1.name}/group")
+        self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
 
     def test_unique(self) -> None:
         """Test scoped uniqueness."""
-        group1 = Group.objects.create(name="group", scope=self.scope1)
-        group2 = Group.objects.create(name="group", scope=self.scope2)
-        self.assertNotEqual(group1.pk, group2.pk)
+        scope2 = self.playground.get_or_create_scope("scope2")
+        group2 = Group.objects.create(name=self.group.name, scope=scope2)
+        self.assertNotEqual(self.group.pk, group2.pk)
 
         with self.assertRaisesRegex(
             IntegrityError,
@@ -245,12 +252,10 @@ class GroupTests(TestCase):
             # r"duplicate key value violates unique constraint"
             r"db_group_unique_name_scope",
         ):
-            Group.objects.create(name="group", scope=self.scope1)
+            Group.objects.create(name=self.group.name, scope=self.group.scope)
 
     def test_assign_user(self) -> None:
         """Test assigning users to groups."""
-        group = Group.objects.create(name="group", scope=self.scope1)
-
         user1 = User.objects.create_user(
             username="user1",
             email="user1@debian.org",
@@ -260,16 +265,70 @@ class GroupTests(TestCase):
             email="user2@debian.org",
         )
 
-        group.users.add(user1)
+        self.group.users.add(user1)
 
-        self.assertQuerySetEqual(group.users.all(), [user1])
+        self.assertQuerySetEqual(self.group.users.all(), [user1])
         self.assertQuerySetEqual(user1.groups.all(), [])
-        self.assertQuerySetEqual(user1.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(user1.debusine_groups.all(), [self.group])
 
-        group.users.add(user2)
+        self.group.users.add(user2)
 
         self.assertQuerySetEqual(
-            group.users.all(), [user1, user2], ordered=False
+            self.group.users.all(), [user1, user2], ordered=False
         )
         self.assertQuerySetEqual(user2.groups.all(), [])
-        self.assertQuerySetEqual(user2.debusine_groups.all(), [group])
+        self.assertQuerySetEqual(user2.debusine_groups.all(), [self.group])
+
+    def test_assign_role(self) -> None:
+        """Test assign_role."""
+        for resource, role in (
+            (self.scenario.scope, Scope.Roles.OWNER),
+            (self.scenario.scope, "owner"),
+            (self.scenario.workspace, Workspace.Roles.OWNER),
+            (self.scenario.workspace, "owner"),
+        ):
+            with self.subTest(resource=resource, role=role):
+                assigned = self.group.assign_role(resource, role)
+                # TODO: we can remove the type ignores once we find a way to
+                # generically type the role assignment models
+                self.assertEqual(
+                    assigned.resource, resource  # type: ignore[attr-defined]
+                )
+                self.assertEqual(
+                    assigned.group, self.group  # type: ignore[attr-defined]
+                )
+                self.assertEqual(
+                    assigned.role, role  # type: ignore[attr-defined]
+                )
+
+    def test_assign_role_not_a_resource(self) -> None:
+        """Try assigning role to something which is not a resource."""
+        token = self.playground.create_bare_token()
+
+        with self.assertRaisesRegex(
+            NotImplementedError, r"Cannot get scope for Token object"
+        ):
+            self.group.assign_role(token, "owner")
+
+    def test_assign_role_wrong_scope(self) -> None:
+        """Try assigning role to a resource in a different scope."""
+        scope2 = self.playground.get_or_create_scope("scope2")
+        with self.assertRaisesRegex(
+            ValueError, r"Scope 'scope2' is not in scope debusine"
+        ):
+            self.group.assign_role(scope2, "owner")
+
+    def test_assign_role_wrong_role_enum(self) -> None:
+        """Try assigning a role using the wrong enum."""
+        with self.assertRaisesRegex(
+            TypeError,
+            r"ScopeRoles.OWNER cannot be converted to <enum 'WorkspaceRoles'>",
+        ):
+            self.group.assign_role(self.scenario.workspace, Scope.Roles.OWNER)
+
+    def test_assign_role_wrong_role_name(self) -> None:
+        """Try assigning a role using the wrong enum."""
+        with self.assertRaisesRegex(
+            ValueError, r"'does-not-exist' is not a valid WorkspaceRoles"
+        ):
+            self.group.assign_role(self.scenario.workspace, "does-not-exist")

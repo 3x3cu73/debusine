@@ -12,7 +12,7 @@
 import hashlib
 import re
 import secrets
-from typing import Any, Optional, TYPE_CHECKING
+from typing import Any, Optional, TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -21,6 +21,11 @@ from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 
+from debusine.db.models.permissions import (
+    Roles,
+    get_resource_scope,
+    resolve_role,
+)
 from debusine.db.models.scopes import Scope
 from debusine.server import notifications
 
@@ -274,3 +279,23 @@ class Group(models.Model):
     def __str__(self) -> str:
         """Return the scoped group name."""
         return f"{self.scope.name}/{self.name}"
+
+    def assign_role(
+        self, resource: models.Model, role: Roles | str
+    ) -> models.Model:
+        """Assign a role on a resource."""
+        if get_resource_scope(resource) != self.scope:
+            raise ValueError(
+                f"{resource.__class__.__name__} {str(resource)!r}"
+                f" is not in scope {self.scope}"
+            )
+
+        role = resolve_role(getattr(resource, "Roles"), role)
+
+        roles_model_cls: models.Model = getattr(
+            resource.__class__, "objects"
+        ).get_roles_model()
+        assignment, _ = getattr(roles_model_cls, "objects").get_or_create(
+            resource=resource, group=self, role=role
+        )
+        return cast(models.Model, assignment)
