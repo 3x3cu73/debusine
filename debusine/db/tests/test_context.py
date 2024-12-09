@@ -90,7 +90,7 @@ class TestAppContext(TestContextBase, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
+        cls.scope = cls.playground.get_default_scope()
         cls.workspace = cls.playground.get_default_workspace()
         cls.user = cls.playground.get_default_user()
         cls.worker_token = cls.playground.create_worker_token()
@@ -327,7 +327,7 @@ class TestThread(TestContextBase, TransactionTestCase):
     def setUp(self) -> None:
         """Set up common test data."""
         super().setUp()
-        self.scope = self.playground.default_scope
+        self.scope = self.playground.get_default_scope()
         self.workspace = self.playground.get_default_workspace()
         self.user = self.playground.get_default_user()
         self.worker_token = self.playground.create_worker_token()

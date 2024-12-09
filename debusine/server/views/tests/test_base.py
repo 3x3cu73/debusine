@@ -35,7 +35,7 @@ class TestBaseAPIView(TestCase):
 
     def test_enforce(self) -> None:
         """Test the enforce method."""
-        scope = self.playground.default_scope
+        scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
         context.set_scope(scope)
         context.set_user(user)
@@ -62,7 +62,7 @@ class TestBaseAPIView(TestCase):
         with context.disable_permission_checks():
             workspace = self.playground.get_default_workspace()
             private_workspace = self.playground.create_workspace(name="private")
-        scope = self.playground.default_scope
+        scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
         context.set_scope(scope)
         context.set_user(user)

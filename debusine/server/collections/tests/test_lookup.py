@@ -59,7 +59,7 @@ class LookupMixin(TestCase):
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
         cls.owners = Group.objects.create(
-            scope=cls.playground.default_scope, name="Owners"
+            scope=cls.playground.get_default_scope(), name="Owners"
         )
         cls.owners.users.add(cls.user)
 

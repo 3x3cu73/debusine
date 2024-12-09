@@ -67,7 +67,7 @@ class DefaultScopeUser(Scenario):
     def build(self, playground: "Playground") -> None:
         """Build the scenario."""
         super().build(playground)
-        self.scope = self.playground.default_scope
+        self.scope = self.playground.get_default_scope()
         self.user = self.playground.get_default_user()
 
     def set_current(self) -> None:

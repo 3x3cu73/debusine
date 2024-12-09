@@ -11,7 +11,6 @@
 
 import tempfile
 from datetime import timedelta
-from functools import cached_property
 from pathlib import Path
 from typing import Any, TYPE_CHECKING, assert_never, overload
 
@@ -124,8 +123,7 @@ class Playground(ArtifactPlayground):
                 configuration={},
             )
 
-    @cached_property
-    def default_scope(self) -> Scope:
+    def get_default_scope(self) -> Scope:
         """Get the default workspace used by create methods."""
         # TODO: when tests pass with scoped workspaces, switch to a differently
         # named default scope for tests, to catch code possibly depending on
@@ -279,7 +277,7 @@ class Playground(ArtifactPlayground):
         if file_store is None:
             file_store = self.get_default_file_store()
         if scope is None:
-            scope = self.default_scope
+            scope = self.get_default_scope()
         workspace_name = kwargs.pop("name", self.default_workspace_name)
         workspace, _ = Workspace.objects.select_related("scope").get_or_create(
             scope=scope,

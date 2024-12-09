@@ -863,7 +863,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_group_role(self) -> None:
         """Test create_group_role."""
         playground = Playground()
-        scope = playground.default_scope
+        scope = playground.get_default_scope()
         group = playground.create_group_role(scope, Scope.Roles.OWNER)
         self.assertEqual(group.name, f"{scope.name}-owner")
         self.assertQuerySetEqual(group.users.all(), [])
@@ -873,7 +873,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_group_role_with_name(self) -> None:
         """Test create_group_role with name."""
         playground = Playground()
-        scope = playground.default_scope
+        scope = playground.get_default_scope()
         group = playground.create_group_role(
             scope, Scope.Roles.OWNER, name="foo"
         )
@@ -885,7 +885,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_group_role_with_users(self) -> None:
         """Test create_group_role with name."""
         playground = Playground()
-        scope = playground.default_scope
+        scope = playground.get_default_scope()
         user1 = playground.get_default_user()
         user2 = playground.create_user("user2")
         group = playground.create_group_role(
@@ -900,7 +900,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_group_role_idempotent(self) -> None:
         """Test create_group_role being idempotent."""
         playground = Playground()
-        scope = playground.default_scope
+        scope = playground.get_default_scope()
         user1 = playground.get_default_user()
         user2 = playground.create_user("user2")
 

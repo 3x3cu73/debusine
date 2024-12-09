@@ -1491,10 +1491,10 @@ class WorkspaceRoleTests(TestCase):
             cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
             cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
             cls.group1 = Group.objects.create(
-                name="Group1", scope=cls.playground.default_scope
+                name="Group1", scope=cls.playground.get_default_scope()
             )
             cls.group2 = Group.objects.create(
-                name="Group2", scope=cls.playground.default_scope
+                name="Group2", scope=cls.playground.get_default_scope()
             )
 
     def test_str(self) -> None:

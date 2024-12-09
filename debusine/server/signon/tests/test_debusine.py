@@ -49,7 +49,7 @@ class TestDebusineSignon(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
+        cls.scope = cls.playground.get_default_scope()
         cls.group = Group.objects.create(name="group", scope=cls.scope)
         cls.identity = Identity.objects.create(
             issuer="test",
