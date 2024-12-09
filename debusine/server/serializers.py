@@ -462,9 +462,11 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
 
 
 class ArtifactRelationResponseSerializer(
-    serializers.ModelSerializer[ArtifactRelation]
+    DebusineSerializerMixin, serializers.ModelSerializer[ArtifactRelation]
 ):
     """Serializer for relations between artifacts."""
+
+    validation_error_title = "Cannot deserialize artifact relation"
 
     media_type = "application/json"
 

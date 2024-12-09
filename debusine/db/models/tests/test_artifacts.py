@@ -35,6 +35,7 @@ from debusine.db.playground.scenarios import DefaultContext
 from debusine.test.django import (
     AllowAll,
     DenyAll,
+    ListFilter,
     TestCase,
     override_permission,
 )
@@ -578,8 +579,48 @@ class FileUploadTests(TestCase):
         self.assertEqual(self.file_upload.__str__(), f"{self.file_upload.id}")
 
 
+class ArtifactRelationManagerTests(TestCase):
+    """Tests for the ArtifactRelationManager class."""
+
+    scenario = DefaultContext()
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        artifact, _ = self.playground.create_artifact(
+            workspace=self.scenario.workspace
+        )
+        target, _ = self.playground.create_artifact(
+            workspace=self.scenario.workspace
+        )
+        relation = self.playground.create_artifact_relation(
+            artifact=artifact, target=target
+        )
+
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                ArtifactRelation.objects.in_current_scope(), [relation]
+            )
+
+        scope1 = Scope.objects.create(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                ArtifactRelation.objects.in_current_scope(), []
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            ArtifactRelation.objects.in_current_scope()
+
+
 class ArtifactRelationTests(TestCase):
     """Implement ArtifactRelation tests."""
+
+    scenario = DefaultContext()
 
     @context.disable_permission_checks()
     def setUp(self) -> None:
@@ -602,13 +643,38 @@ class ArtifactRelationTests(TestCase):
 
     def test_str(self) -> None:
         """Assert __str__ return expected value."""
-        artifact_relation = ArtifactRelation.objects.create(
-            artifact=self.artifact_1,
-            target=self.artifact_2,
-            type=ArtifactRelation.Relations.RELATES_TO,
+        artifact_relation = self.playground.create_artifact_relation(
+            artifact=self.artifact_1, target=self.artifact_2
         )
         self.assertEqual(
             str(artifact_relation),
             f"{self.artifact_1.id} {ArtifactRelation.Relations.RELATES_TO} "
             f"{self.artifact_2.id}",
         )
+
+    def test_can_display_delegate_to_workspace(self) -> None:
+        """Test the can_display predicate on public workspaces."""
+        artifact_relation = self.playground.create_artifact_relation(
+            artifact=self.artifact_1, target=self.artifact_2
+        )
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                allowed=artifact_relation,
+            )
+        for allowed_artifact in (self.artifact_1, self.artifact_2):
+            with override_permission(
+                Workspace, "can_display", ListFilter, include=[allowed_artifact]
+            ):
+                self.assertPermission(
+                    "can_display",
+                    users=(AnonymousUser(), self.scenario.user),
+                    denied=artifact_relation,
+                )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=artifact_relation,
+            )
