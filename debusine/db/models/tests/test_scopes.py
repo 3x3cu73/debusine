@@ -195,12 +195,11 @@ class ScopeTests(TestCase):
 
     def test_can_create_workspace_not_owner(self) -> None:
         """Test can_create_workspace with user not owner."""
-        for user in (AnonymousUser(), self.scenario.user):
-            with self.subTest(user=user):
-                self.assertFalse(self.scenario.scope.can_create_workspace(user))
-                self.assertQuerySetEqual(
-                    Scope.objects.can_create_workspace(user), []
-                )
+        self.assertPermission(
+            "can_create_workspace",
+            [AnonymousUser(), self.scenario.user],
+            denied=self.scenario.scope,
+        )
 
     def test_can_create_workspace_owner(self) -> None:
         """Test can_create_workspace with user owner of the scope."""
