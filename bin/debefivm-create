@@ -257,7 +257,7 @@ case "$DEBARCH" in
 	;;
 esac
 
-set -- "$UKIFY" \
+set -- "$UKIFY" build \
 	$UKIFY_VERBOSE \
 	--efi-arch "$EFIARCH" \
 	--linux "$WORKDIR/kernel" \
