@@ -55,6 +55,20 @@ class ScenarioTestMixins(PlaygroundMixin):
         self.assertEqual(self.int_scenario.value, 0)
         self.int_scenario.value = 1
 
+    def test_cached_assets1(self) -> None:
+        """Test asset cache invalidation between test methods."""
+        group = self.scenario.scope_owners
+        group.refresh_from_db()
+        group = self.scenario.workspace_owners
+        group.refresh_from_db()
+
+    def test_cached_assets2(self) -> None:
+        """Test asset cache invalidation between test methods."""
+        group = self.scenario.scope_owners
+        group.refresh_from_db()
+        group = self.scenario.workspace_owners
+        group.refresh_from_db()
+
 
 class MemoryPlaygroundTestCaseTest(ScenarioTestMixins, TestCase):
     """Test instantiation of playground in normal test case."""
