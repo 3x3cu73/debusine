@@ -198,13 +198,13 @@ class ScopeRole(models.Model):
 
     resource = models.ForeignKey(
         Scope,
-        on_delete=models.PROTECT,
+        on_delete=models.CASCADE,
         related_name="roles",
     )
 
     group = models.ForeignKey(
         "Group",
-        on_delete=models.PROTECT,
+        on_delete=models.CASCADE,
         related_name="scope_roles",
     )
 
