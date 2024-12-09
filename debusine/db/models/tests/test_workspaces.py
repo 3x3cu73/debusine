@@ -1439,3 +1439,25 @@ class WorkspaceRoleTests(TestCase):
             resource=self.workspace2,
             role=WorkspaceRole.Roles.OWNER,
         )
+
+    def test_on_delete_cascade(self) -> None:
+        """Test on delete cascade behaviour."""
+        assignment = WorkspaceRole.objects.create(
+            group=self.group1,
+            resource=self.workspace1,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+        self.group1.delete()
+        self.assertFalse(
+            WorkspaceRole.objects.filter(pk=assignment.pk).exists()
+        )
+
+        assignment = WorkspaceRole.objects.create(
+            group=self.group2,
+            resource=self.workspace2,
+            role=WorkspaceRole.Roles.OWNER,
+        )
+        self.workspace2.delete()
+        self.assertFalse(
+            WorkspaceRole.objects.filter(pk=assignment.pk).exists()
+        )

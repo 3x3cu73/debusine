@@ -265,3 +265,20 @@ class ScopeRoleTests(TestCase):
         ScopeRole.objects.create(
             group=self.group1, resource=self.scope2, role=ScopeRole.Roles.OWNER
         )
+
+    def test_on_delete_cascade(self) -> None:
+        """Test on delete cascade behaviour."""
+        assignment = ScopeRole.objects.create(
+            group=self.group1, resource=self.scope1, role=ScopeRole.Roles.OWNER
+        )
+        self.group1.delete()
+        self.assertFalse(ScopeRole.objects.filter(pk=assignment.pk).exists())
+
+        # We cannot test this case, because self.group2 references self.scope2
+        # and prevents its deletion
+        # assignment = ScopeRole.objects.create(
+        #     group=self.group2, resource=self.scope2,
+        #     role=ScopeRole.Roles.OWNER
+        # )
+        # self.scope2.delete()
+        # self.assertFalse(ScopeRole.objects.filter(pk=assignment.pk).exists())
