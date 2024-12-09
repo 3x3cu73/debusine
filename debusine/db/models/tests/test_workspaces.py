@@ -889,14 +889,17 @@ class WorkspaceTests(TestCase):
 
     def test_set_current_cached_roles(self) -> None:
         """Test set_current with user roles cached in Workspace."""
+        workspace = self.scenario.workspace
+        workspace.public = False
+        workspace.save()
         context.set_scope(self.scenario.scope)
         context.set_user(self.scenario.user)
-        setattr(self.a, "user_roles", [Workspace.Roles.OWNER])
-        with self.assertNumQueries(0):
-            self.a.set_current()
-        self.assertEqual(
-            context.workspace_roles, frozenset((Workspace.Roles.OWNER,))
-        )
+        for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
+            with self.subTest(role=role), context.local():
+                setattr(workspace, "user_roles", [role])
+                with self.assertNumQueries(0):
+                    workspace.set_current()
+                self.assertEqual(context.workspace_roles, frozenset((role,)))
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate on public workspaces."""
@@ -911,20 +914,22 @@ class WorkspaceTests(TestCase):
         user1 = self.playground.create_user("test1")
         self.a.public = False
         self.a.save()
-        self.playground.create_group_role(
-            self.a, Workspace.Roles.OWNER, self.scenario.user, user1
-        )
+        for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
+            with self.subTest(role=role), context.local():
+                self.playground.create_group_role(
+                    self.a, role, self.scenario.user, user1
+                )
 
-        context.set_scope(self.scenario.scope)
-        context.set_user(self.scenario.user)
-        self.a.set_current()
+                context.set_scope(self.scenario.scope)
+                context.set_user(self.scenario.user)
+                self.a.set_current()
 
-        # can_display with current workspace and user is shortcut
-        with self.assertNumQueries(0):
-            self.assertTrue(self.a.can_display(self.scenario.user))
+                # can_display with current workspace and user is shortcut
+                with self.assertNumQueries(0):
+                    self.assertTrue(self.a.can_display(self.scenario.user))
 
-        with self.assertNumQueries(1):
-            self.assertTrue(self.a.can_display(user1))
+                with self.assertNumQueries(1):
+                    self.assertTrue(self.a.can_display(user1))
 
     def test_can_display_delegate_to_scope(self) -> None:
         """Test can_display delegating to scope ownership."""
@@ -972,51 +977,59 @@ class WorkspaceTests(TestCase):
             context.set_user(AnonymousUser())
             self.assertFalse(self.a.can_display(AnonymousUser()))
 
-    def test_can_display_owned(self) -> None:
-        """Test can_display owned workspace."""
+    def test_can_display_by_roles(self) -> None:
+        """Test can_display workspace behaviour with roles."""
         # Make a private, with an owners group
         self.a.public = False
         self.a.save()
-        workspace_owners = self.playground.create_group_role(
-            self.a, Workspace.Roles.OWNER
-        )
+        for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
+            with self.subTest(role=role):
+                group = self.playground.create_group_role(self.a, role)
 
-        # Initially, workspace is not accessible
-        self.assertPermission(
-            "can_display",
-            users=(AnonymousUser(), self.scenario.user),
-            allowed=[self.b, self.c, self.d, self.scenario.workspace],
-            denied=self.a,
-        )
+                # Initially, workspace is not accessible
+                self.assertPermission(
+                    "can_display",
+                    users=(AnonymousUser(), self.scenario.user),
+                    allowed=[self.b, self.c, self.d, self.scenario.workspace],
+                    denied=self.a,
+                )
 
-        # User becomes an owner of the _workspace_
-        workspace_owners.users.add(self.scenario.user)
+                # User gets the role on the _workspace_
+                group.users.add(self.scenario.user)
 
-        # User can now display the workspace
-        self.assertPermission(
-            "can_display",
-            users=self.scenario.user,
-            allowed=[self.a, self.b, self.c, self.d, self.scenario.workspace],
-        )
-        # Same, but with context set, to use shortcuts
-        with context.local():
-            context.reset()
-            context.set_scope(self.scenario.scope)
-            context.set_user(self.scenario.user)
-            self.assertTrue(self.a.can_display(self.scenario.user))
+                # User can now display the workspace
+                self.assertPermission(
+                    "can_display",
+                    users=self.scenario.user,
+                    allowed=[
+                        self.a,
+                        self.b,
+                        self.c,
+                        self.d,
+                        self.scenario.workspace,
+                    ],
+                )
+                # Same, but with context set, to use shortcuts
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scenario.scope)
+                    context.set_user(self.scenario.user)
+                    self.assertTrue(self.a.can_display(self.scenario.user))
 
-        # AnonymousUser still cannot access
-        self.assertPermission(
-            "can_display",
-            users=AnonymousUser(),
-            allowed=[self.b, self.c, self.d, self.scenario.workspace],
-            denied=self.a,
-        )
-        with context.local():
-            context.reset()
-            context.set_scope(self.scenario.scope)
-            context.set_user(AnonymousUser())
-            self.assertFalse(self.a.can_display(AnonymousUser()))
+                # AnonymousUser still cannot access
+                self.assertPermission(
+                    "can_display",
+                    users=AnonymousUser(),
+                    allowed=[self.b, self.c, self.d, self.scenario.workspace],
+                    denied=self.a,
+                )
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scenario.scope)
+                    context.set_user(AnonymousUser())
+                    self.assertFalse(self.a.can_display(AnonymousUser()))
+
+                group.delete()
 
     def test_can_display_with_token(self) -> None:
         """Test can_display with a worker token."""
@@ -1086,20 +1099,25 @@ class WorkspaceTests(TestCase):
         user1 = self.playground.create_user("test1")
         self.a.public = False
         self.a.save()
-        self.playground.create_group_role(
-            self.a, Workspace.Roles.OWNER, self.scenario.user, user1
-        )
+        for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
+            with self.subTest(role=role), context.local():
+                self.playground.create_group_role(
+                    self.a, role, self.scenario.user, user1
+                )
 
-        context.set_scope(self.scenario.scope)
-        context.set_user(self.scenario.user)
-        self.a.set_current()
+                context.set_scope(self.scenario.scope)
+                context.set_user(self.scenario.user)
+                self.a.set_current()
 
-        # can_create_artifacts with current workspace and user is shortcut
-        with self.assertNumQueries(0):
-            self.assertTrue(self.a.can_create_artifacts(self.scenario.user))
+                # can_create_artifacts with current workspace and user is
+                # shortcut
+                with self.assertNumQueries(0):
+                    self.assertTrue(
+                        self.a.can_create_artifacts(self.scenario.user)
+                    )
 
-        with self.assertNumQueries(1):
-            self.assertTrue(self.a.can_create_artifacts(user1))
+                with self.assertNumQueries(1):
+                    self.assertTrue(self.a.can_create_artifacts(user1))
 
     def test_can_create_artifacts_delegate_to_scope(self) -> None:
         """Test can_create_artifacts delegating to scope ownership."""
@@ -1151,55 +1169,80 @@ class WorkspaceTests(TestCase):
             context.set_user(AnonymousUser())
             self.assertFalse(self.a.can_create_artifacts(AnonymousUser()))
 
-    def test_can_create_artifacts_owned(self) -> None:
-        """Test can_create_artifacts owned workspace."""
+    def test_can_create_artifacts_by_roles(self) -> None:
+        """Test can_create_artifacts behaviour with roles."""
         # Make a private, with an owners group
         self.a.public = False
         self.a.save()
-        workspace_owners = self.playground.create_group_role(
-            self.a, Workspace.Roles.OWNER
-        )
 
-        # Initially, workspace is not accessible
-        self.assertPermission(
-            "can_create_artifacts",
-            users=AnonymousUser(),
-            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
-        )
-        self.assertPermission(
-            "can_create_artifacts",
-            users=self.scenario.user,
-            allowed=[self.b, self.c, self.d, self.scenario.workspace],
-            denied=self.a,
-        )
+        for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
+            with self.subTest(role=role):
+                group = self.playground.create_group_role(self.a, role)
 
-        # User becomes an owner of the _workspace_
-        workspace_owners.users.add(self.scenario.user)
+                # Initially, workspace is not accessible
+                self.assertPermission(
+                    "can_create_artifacts",
+                    users=AnonymousUser(),
+                    denied=[
+                        self.a,
+                        self.b,
+                        self.c,
+                        self.d,
+                        self.scenario.workspace,
+                    ],
+                )
+                self.assertPermission(
+                    "can_create_artifacts",
+                    users=self.scenario.user,
+                    allowed=[self.b, self.c, self.d, self.scenario.workspace],
+                    denied=self.a,
+                )
 
-        # User can now display the workspace
-        self.assertPermission(
-            "can_create_artifacts",
-            users=self.scenario.user,
-            allowed=[self.a, self.b, self.c, self.d, self.scenario.workspace],
-        )
-        # Same, but with context set, to use shortcuts
-        with context.local():
-            context.reset()
-            context.set_scope(self.scenario.scope)
-            context.set_user(self.scenario.user)
-            self.assertTrue(self.a.can_create_artifacts(self.scenario.user))
+                # User gets the role on the _workspace_
+                group.users.add(self.scenario.user)
 
-        # AnonymousUser still cannot access
-        self.assertPermission(
-            "can_create_artifacts",
-            users=AnonymousUser(),
-            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
-        )
-        with context.local():
-            context.reset()
-            context.set_scope(self.scenario.scope)
-            context.set_user(AnonymousUser())
-            self.assertFalse(self.a.can_create_artifacts(AnonymousUser()))
+                # User can now display the workspace
+                self.assertPermission(
+                    "can_create_artifacts",
+                    users=self.scenario.user,
+                    allowed=[
+                        self.a,
+                        self.b,
+                        self.c,
+                        self.d,
+                        self.scenario.workspace,
+                    ],
+                )
+                # Same, but with context set, to use shortcuts
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scenario.scope)
+                    context.set_user(self.scenario.user)
+                    self.assertTrue(
+                        self.a.can_create_artifacts(self.scenario.user)
+                    )
+
+                # AnonymousUser still cannot access
+                self.assertPermission(
+                    "can_create_artifacts",
+                    users=AnonymousUser(),
+                    denied=[
+                        self.a,
+                        self.b,
+                        self.c,
+                        self.d,
+                        self.scenario.workspace,
+                    ],
+                )
+                with context.local():
+                    context.reset()
+                    context.set_scope(self.scenario.scope)
+                    context.set_user(AnonymousUser())
+                    self.assertFalse(
+                        self.a.can_create_artifacts(AnonymousUser())
+                    )
+
+                group.delete()
 
     def test_can_create_artifacts_with_token(self) -> None:
         """Test can_create_artifacts with a worker token."""
@@ -1236,8 +1279,8 @@ class WorkspaceTests(TestCase):
             denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
         )
 
-    def test_can_create_arbitrary_work_requests_current(self) -> None:
-        """Test can_create_arbitrary_work_requests on the current workspace."""
+    def test_can_create_arbitrary_work_requests_current_owner(self) -> None:
+        """Test can_create_arbitrary_work_requests on current owner."""
         user1 = self.playground.create_user("test1")
         self.playground.create_group_role(
             self.scenario.workspace,
@@ -1258,6 +1301,33 @@ class WorkspaceTests(TestCase):
 
         with self.assertNumQueries(1):
             self.assertTrue(
+                self.scenario.workspace.can_create_arbitrary_work_requests(
+                    user1
+                )
+            )
+
+    def test_can_create_arbitrary_work_requests_current_contrib(self) -> None:
+        """Test can_create_arbitrary_work_requests on current contributor."""
+        user1 = self.playground.create_user("test1")
+        self.playground.create_group_role(
+            self.scenario.workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            self.scenario.user,
+            user1,
+        )
+
+        self.scenario.set_current()
+
+        # Test shortcut code path
+        with self.assertNumQueries(0):
+            self.assertFalse(
+                self.scenario.workspace.can_create_arbitrary_work_requests(
+                    self.scenario.user
+                )
+            )
+
+        with self.assertNumQueries(1):
+            self.assertFalse(
                 self.scenario.workspace.can_create_arbitrary_work_requests(
                     user1
                 )
@@ -1352,6 +1422,28 @@ class WorkspaceTests(TestCase):
             context.set_user(AnonymousUser())
             self.assertFalse(
                 self.a.can_create_arbitrary_work_requests(AnonymousUser())
+            )
+
+    def test_can_create_arbitrary_work_requests_contributor(self) -> None:
+        """Test can_create_arbitrary_work_requests on workspace contributor."""
+        self.playground.create_group_role(
+            self.a, Workspace.Roles.CONTRIBUTOR, self.scenario.user
+        )
+
+        # Permission is not granted
+        self.assertPermission(
+            "can_create_arbitrary_work_requests",
+            users=self.scenario.user,
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+        )
+
+        # Same, but with context set, to use shortcuts
+        with context.local():
+            context.reset()
+            context.set_scope(self.scenario.scope)
+            context.set_user(self.scenario.user)
+            self.assertFalse(
+                self.a.can_create_arbitrary_work_requests(self.scenario.user)
             )
 
     def test_can_create_arbitrary_work_requests_with_token(self) -> None:

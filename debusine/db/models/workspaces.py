@@ -224,6 +224,7 @@ class WorkspaceRoles(permissions.Roles):
     """Available roles for a Workspace."""
 
     OWNER = "owner", "Owner"
+    CONTRIBUTOR = "contributor", "Contributor"
 
 
 class Workspace(models.Model):

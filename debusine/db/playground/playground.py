@@ -287,7 +287,7 @@ class Playground(ArtifactPlayground):
         if scope is None:
             scope = self.default_scope
         workspace_name = kwargs.pop("name", self.default_workspace_name)
-        workspace, _ = Workspace.objects.get_or_create(
+        workspace, _ = Workspace.objects.select_related("scope").get_or_create(
             scope=scope,
             name=workspace_name,
             defaults={**{"default_file_store": file_store, **kwargs}},
