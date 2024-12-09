@@ -269,56 +269,57 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
-        if execution_success:
-            system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
+        if not execution_success:
+            return
+        system_file = execute_dir / self._OUTPUT_SYSTEM_FILE
 
-            bootstrap_options = self.data.bootstrap_options
-            vendor = self._get_value_os_release(
-                execute_dir / self._OS_RELEASE_FILE, "ID"
+        bootstrap_options = self.data.bootstrap_options
+        vendor = self._get_value_os_release(
+            execute_dir / self._OS_RELEASE_FILE, "ID"
+        )
+
+        main_bootstrap_repository = self.data.bootstrap_repositories[0]
+        try:
+            codename = self._get_value_os_release(
+                execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
             )
+        except KeyError:
+            # jessie doesn't provide VERSION_CODENAME
+            codename = main_bootstrap_repository.suite
 
-            main_bootstrap_repository = self.data.bootstrap_repositories[0]
-            try:
-                codename = self._get_value_os_release(
-                    execute_dir / self._OS_RELEASE_FILE, "VERSION_CODENAME"
-                )
-            except KeyError:
-                # jessie doesn't provide VERSION_CODENAME
-                codename = main_bootstrap_repository.suite
+        # /etc/os-release reports the testing release for unstable (#341)
+        if main_bootstrap_repository.suite in ("unstable", "sid"):
+            codename = "sid"
 
-            # /etc/os-release reports the testing release for unstable (#341)
-            if main_bootstrap_repository.suite in ("unstable", "sid"):
-                codename = "sid"
+        pkglist = self._get_pkglist(execute_dir / self._VAR_LIB_DPKG)
+        with_init = self._get_with_init(
+            execute_dir / self._TEST_SBIN_INIT_RETURN_CODE_FILE
+        )
 
-            pkglist = self._get_pkglist(execute_dir / self._VAR_LIB_DPKG)
-            with_init = self._get_with_init(
-                execute_dir / self._TEST_SBIN_INIT_RETURN_CODE_FILE
-            )
+        artifact = DebianSystemTarballArtifact.create(
+            system_file,
+            data={
+                "variant": bootstrap_options.variant,
+                "architecture": bootstrap_options.architecture,
+                "vendor": vendor,
+                "codename": codename,
+                "pkglist": pkglist,
+                # with_dev: with the current setup (in mmdebstrap),
+                # the devices in /dev are always created
+                "with_dev": True,
+                "with_init": with_init,
+                # TODO / XXX: is "mirror" meant to be the first repository?
+                # or "mirrors" and list all of them?
+                # Or we could duplicate all the bootstrap_repositories...
+                "mirror": main_bootstrap_repository.mirror,
+            },
+        )
 
-            artifact = DebianSystemTarballArtifact.create(
-                system_file,
-                data={
-                    "variant": bootstrap_options.variant,
-                    "architecture": bootstrap_options.architecture,
-                    "vendor": vendor,
-                    "codename": codename,
-                    "pkglist": pkglist,
-                    # with_dev: with the current setup (in mmdebstrap),
-                    # the devices in /dev are always created
-                    "with_dev": True,
-                    "with_init": with_init,
-                    # TODO / XXX: is "mirror" meant to be the first repository?
-                    # or "mirrors" and list all of them?
-                    # Or we could duplicate all the bootstrap_repositories...
-                    "mirror": main_bootstrap_repository.mirror,
-                },
-            )
-
-            self.debusine.upload_artifact(
-                artifact,
-                workspace=self.workspace_name,
-                work_request=self.work_request_id,
-            )
+        self.debusine.upload_artifact(
+            artifact,
+            workspace=self.workspace_name,
+            work_request=self.work_request_id,
+        )
 
     @staticmethod
     def _get_with_init(test_init_return_code_file: Path) -> bool:
