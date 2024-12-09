@@ -33,9 +33,10 @@
                                 {% if other_workspaces %}
                                     <li class="nav-item dropdown" id="nav-workspaces">
                                         <div class="btn-group">
-                                            <a class="nav-link" href="{{ workspace.get_absolute_url }}">
+                                            <a class="nav-link btn btn-light"
+                                               href="{{ workspace.get_absolute_url }}">
                                                 <span class="bi bi-box"></span> {{ workspace.name }}</a>
-                                            <a class="nav-link dropdown-toggle dropdown-toggle-split"
+                                            <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
                                                href="#"
                                                role="button"
                                                data-bs-toggle="dropdown"
@@ -53,19 +54,20 @@
                                     </li>
                                 {% else %}
                                     <li class="nav-item" id="nav-workspaces">
-                                        <a class="nav-link" href="{{ workspace.get_absolute_url }}">
+                                        <a class="nav-link btn btn-light"
+                                           href="{{ workspace.get_absolute_url }}">
                                             <span class="bi bi-box"></span> {{ workspace.name }}</a>
                                     </li>
                                 {% endif %}
                                 <li class="nav-item">
-                                    <a class="nav-link"
+                                    <a class="nav-link btn btn-light"
                                        href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi bi-hammer"></span> Work requests</a>
                                 </li>
                                 <li class="nav-item dropdown" id="nav-collections">
                                     <div class="btn-group">
-                                        <a class="nav-link"
+                                        <a class="nav-link btn btn-light"
                                            href="{% url "workspaces:collections:list" wname=workspace.name %}"><span class="bi bi-stack"></span> Collections</a>
-                                        <a class="nav-link dropdown-toggle dropdown-toggle-split"
+                                        <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
                                            href="#"
                                            role="button"
                                            data-bs-toggle="dropdown"
@@ -84,7 +86,7 @@
                             {% endif %}
                             {% if user.is_authenticated %}
                                 <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle"
+                                    <a class="nav-link btn btn-light dropdown-toggle"
                                        href="#"
                                        role="button"
                                        data-bs-toggle="dropdown"
@@ -112,7 +114,7 @@
                     <ul id="navbar-right" class="navbar-nav mb-2 mb-lg-0">
                         {% if user.is_authenticated %}
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle"
+                                <a class="nav-link btn btn-light dropdown-toggle"
                                    href="#"
                                    role="button"
                                    data-bs-toggle="dropdown"
@@ -132,9 +134,9 @@
                         {% else %}
                             <li class="nav-item">
                                 {% if is_logout_view or is_login_view %}
-                                    <a class="nav-link" href="{% url "login" %}"><span class="bi bi-person-circle"></span> Log in</a>
+                                    <a class="nav-link btn btn-light" href="{% url "login" %}"><span class="bi bi-person-circle"></span> Log in</a>
                                 {% else %}
-                                    <a class="nav-link"
+                                    <a class="nav-link btn btn-light"
                                        href="{% url "login" %}?next={{ request.get_full_path }}"><span class="bi bi-person-circle"></span> Log in</a>
                                 {% endif %}
                             </li>
