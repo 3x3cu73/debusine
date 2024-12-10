@@ -514,6 +514,7 @@ class PackageUploadWorkflowTests(TestCase):
                     "Wait for signature on " f"upload for {identifier}"
                 ),
                 "step": f"external-debsign-{identifier}",
+                "needs_input": True,
             },
         )
 

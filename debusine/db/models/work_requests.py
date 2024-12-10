@@ -1027,6 +1027,14 @@ class WorkRequest(models.Model):
                     f"task type {self.task_type} not yet supported"
                 )
 
+        match self.task_type:
+            case TaskTypes.WAIT:
+                if self.workflow_data.needs_input is None:
+                    raise ValidationError("WAIT tasks must specify needs_input")
+                # Without this pass, python coverage is currently unable to
+                # detect that code does flow through here
+                pass
+
     def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
         """
         Instantiate the Task for this work request.
@@ -1342,6 +1350,7 @@ class WorkRequest(models.Model):
         """Retry a work request with delays."""
         # Import here to prevent circular imports
         from debusine.server.tasks.wait.models import DelayData
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         for action in actions:
             assert isinstance(action, ActionRetryWithDelays)
@@ -1375,6 +1384,7 @@ class WorkRequest(models.Model):
                 task_name="delay",
                 task_data=DelayData(delay_until=timezone.now() + delay),
                 status=self.Statuses.PENDING,
+                workflow_data=WorkRequestWorkflowData(needs_input=False),
             )
             wr_retried = self.retry()
             wr_retried.add_dependency(wr_delay)

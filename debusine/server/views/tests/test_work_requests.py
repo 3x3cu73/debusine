@@ -41,7 +41,10 @@ from debusine.db.playground import scenarios
 from debusine.server.serializers import WorkRequestSerializer
 from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.views.work_requests import WorkRequestPagination
-from debusine.server.workflows.models import WorkRequestManualUnblockAction
+from debusine.server.workflows.models import (
+    WorkRequestManualUnblockAction,
+    WorkRequestWorkflowData,
+)
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import (
     AllowAll,
@@ -1693,6 +1696,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             task_data=ExternalDebsignData(
                 unsigned=f"{cls.unsigned.id}@artifacts"
             ),
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
         cls.token = cls.scenario.user_token
 

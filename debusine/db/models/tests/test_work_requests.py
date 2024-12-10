@@ -865,6 +865,24 @@ class WorkRequestTests(TestCase):
         ):
             wr.full_clean()
 
+    def test_wait_without_needs_input_raise_validation_error(self) -> None:
+        """WAIT tasks must specify needs_input in their workflow_data."""
+        wr = WorkRequest.objects.create(
+            created_by=self.scenario.user,
+            workspace=self.scenario.workspace,
+            task_type=TaskTypes.WAIT,
+            task_name="delay",
+            task_data={"delay_until": timezone.now().isoformat()},
+            workflow_data_json={"needs_input": False},
+        )
+        wr.full_clean()
+
+        wr.workflow_data_json = {}
+        with self.assertRaisesRegex(
+            ValidationError, "WAIT tasks must specify needs_input"
+        ):
+            wr.full_clean()
+
     def test_workflow_data_accessors(self) -> None:
         """Test the custom pydantic accessors for workflow_data."""
         common_args = {
@@ -1655,6 +1673,7 @@ class WorkRequestTests(TestCase):
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
         self.assertTrue(wr.requires_signature)
@@ -1665,6 +1684,7 @@ class WorkRequestTests(TestCase):
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.COMPLETED,
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
         self.assertFalse(wr.requires_signature)
@@ -1703,16 +1723,17 @@ class WorkRequestTests(TestCase):
     def test_get_task(self) -> None:
         """Test get_task with various task types."""
         workspace = self.playground.get_default_workspace()
-        for task_type, task_name, expected_class, task_data in (
-            (TaskTypes.WORKER, "noop", Noop, {}),
-            (TaskTypes.SERVER, "servernoop", ServerNoop, {}),
-            (TaskTypes.SIGNING, "noop", SigningNoop, {}),
-            (TaskTypes.WORKFLOW, "noop", NoopWorkflow, {}),
+        for task_type, task_name, expected_class, task_data, workflow_data in (
+            (TaskTypes.WORKER, "noop", Noop, {}, {}),
+            (TaskTypes.SERVER, "servernoop", ServerNoop, {}, {}),
+            (TaskTypes.SIGNING, "noop", SigningNoop, {}, {}),
+            (TaskTypes.WORKFLOW, "noop", NoopWorkflow, {}, {}),
             (
                 TaskTypes.WAIT,
                 "delay",
                 Delay,
                 {"delay_until": timezone.now().isoformat()},
+                {"needs_input": False},
             ),
         ):
             with self.subTest(task_type=task_type):
@@ -1721,6 +1742,7 @@ class WorkRequestTests(TestCase):
                     task_type=task_type,
                     task_name=task_name,
                     task_data=task_data,
+                    workflow_data_json=workflow_data,
                 )
                 task = wr.get_task()
                 self.assertIsInstance(task, expected_class)

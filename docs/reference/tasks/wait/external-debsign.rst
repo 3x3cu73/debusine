@@ -10,6 +10,8 @@ The ``task_data`` for this task may contain the following keys:
 * ``unsigned`` (:ref:`lookup-single`, required): the ``debian:upload``
   artifact whose contents should be signed
 
+The ``workflow_data`` for this task contains ``needs_input: True``.
+
 Running this task does not do anything. In order to complete it,
 the user needs to execute ``debusine provide-signature
 <work-request-id>`` to download the files to sign, sign them locally

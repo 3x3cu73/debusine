@@ -10,6 +10,7 @@
 """Unit tests for the migrations."""
 
 import hashlib
+from datetime import timedelta
 from typing import Any, cast
 
 from django.conf import settings
@@ -1496,4 +1497,100 @@ class MigrationTests(TestCase):
 
         self.assertEqual(
             work_request.dynamic_task_data, {"source_artifact_id": 10}
+        )
+
+    def test_wait_needs_input(self) -> None:
+        """`needs_input` is added to WAIT tasks."""
+        migrate_from = [("db", "0104_workspacerole_contributor")]
+        migrate_to = [("db", "0105_wait_needs_input")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+            name=DEFAULT_WORKSPACE_NAME,
+        )
+        now = timezone.now()
+
+        old_work_requests = [
+            (TaskTypes.WORKER, "delay", {}, {}),
+            (
+                TaskTypes.WAIT,
+                "delay",
+                {"delay_until": now.isoformat()},
+                {"step": "soon"},
+            ),
+            (
+                TaskTypes.WAIT,
+                "delay",
+                {"delay_until": (now + timedelta(days=1)).isoformat()},
+                {"needs_input": True},
+            ),
+            (TaskTypes.WAIT, "externaldebsign", {"unsigned": 1}, {}),
+            (TaskTypes.WAIT, "waitnoop", {}, {}),
+        ]
+        new_work_requests = [
+            # Unchanged: not a WAIT task.
+            (TaskTypes.WORKER, "delay", {}, {}),
+            (
+                TaskTypes.WAIT,
+                "delay",
+                {"delay_until": now.isoformat()},
+                {"needs_input": False, "step": "soon"},
+            ),
+            # Unchanged: needs_input already set.
+            (
+                TaskTypes.WAIT,
+                "delay",
+                {"delay_until": (now + timedelta(days=1)).isoformat()},
+                {"needs_input": True},
+            ),
+            (
+                TaskTypes.WAIT,
+                "externaldebsign",
+                {"unsigned": 1},
+                {"needs_input": True},
+            ),
+            # Unchanged: not "delay" or "externaldebsign".
+            (TaskTypes.WAIT, "waitnoop", {}, {}),
+        ]
+
+        self.maxDiff = None
+        for task_type, task_name, task_data, workflow_data in old_work_requests:
+            old_apps.get_model("db", "WorkRequest").objects.create(
+                workspace=workspace,
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                task_data=task_data,
+                workflow_data_json=workflow_data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertQuerySetEqual(
+            new_apps.get_model("db", "WorkRequest")
+            .objects.order_by("id")
+            .values_list(
+                "task_type", "task_name", "task_data", "workflow_data_json"
+            ),
+            new_work_requests,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        self.assertQuerySetEqual(
+            old_apps.get_model("db", "WorkRequest")
+            .objects.order_by("id")
+            .values_list(
+                "task_type", "task_name", "task_data", "workflow_data_json"
+            ),
+            old_work_requests,
         )

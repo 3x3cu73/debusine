@@ -45,6 +45,7 @@ from debusine.server.scheduler import (
 from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.wait import BaseWaitTask
 from debusine.server.tasks.wait.models import DelayData
+from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
@@ -411,6 +412,7 @@ class SchedulerTests(HelperMixin, TestCase):
             status=status,
             task_type=TaskTypes.WAIT,
             task_data=DelayData(delay_until=timezone.now() + delay_offset),
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
@@ -473,6 +475,7 @@ class SchedulerTests(HelperMixin, TestCase):
             task_name="waitnoop",
             status=WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.WAIT,
+            workflow_data=WorkRequestWorkflowData(needs_input=False),
         )
 
         result = schedule()
