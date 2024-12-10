@@ -164,7 +164,7 @@ class HaspermTests(TestCase):
 
     def test_context_user_anonymous(self) -> None:
         """Test using the default user."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         context.set_user(AnonymousUser())
         resource = MockResource(True)
         self.assertTrue(
@@ -176,7 +176,7 @@ class HaspermTests(TestCase):
     def test_context_user(self) -> None:
         """Test using the default user."""
         user = self.playground.get_default_user()
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         context.set_user(user)
         resource = MockResource(False)
         self.assertFalse(

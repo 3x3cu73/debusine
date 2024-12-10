@@ -518,7 +518,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_test_check_predicate_unscoped_resources(self) -> None:
         """Test checking permissions on unscoped resources."""
-        scope = self.playground.default_scope
+        scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
 
         results = iter([True])
@@ -539,7 +539,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_test_check_predicate_unscoped_resourcse(self) -> None:
         """Test checking permissions on non-workspaced resources."""
-        scope = self.playground.default_scope
+        scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
 
         results = iter([True, True])
@@ -556,7 +556,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_test_check_predicate_fail_scope_in_context(self) -> None:
         """Test checking permissions failing with scope in context."""
-        scope = self.playground.default_scope
+        scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
 
         results = iter([True, False])
@@ -598,7 +598,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_assertPermission_check_predicate(self) -> None:
         """Test _test_check_predicate."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
         with context.disable_permission_checks():
             public = self.playground.get_default_workspace()
@@ -614,7 +614,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_assertPermission_collections(self) -> None:
         """Test passing collections to assertPermission."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
         with context.disable_permission_checks():
             public = self.playground.get_default_workspace()
@@ -630,7 +630,7 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
 
     def test_assertPermission_fails(self) -> None:
         """Test assertPermission failure reporting."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         context.set_user(self.playground.get_default_user())
         with context.disable_permission_checks():
             public = self.playground.get_default_workspace()

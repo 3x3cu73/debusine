@@ -238,7 +238,7 @@ class WorkRequestSerializerTests(TestCase):
         only_fields = ["task_name", "workspace", "created_by"]
 
         with context.local():
-            context.set_scope(self.playground.default_scope)
+            context.set_scope(self.playground.get_default_scope())
             work_request_serializer = self.assert_is_valid(
                 data, only_fields, True
             )
@@ -584,7 +584,7 @@ class WorkflowTemplateSerializerTests(TestCase):
 
     def test_valid_data(self) -> None:
         """Test valid data."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,
@@ -601,7 +601,7 @@ class WorkflowTemplateSerializerTests(TestCase):
 
     def test_invalid_task_name(self) -> None:
         """The serializer rejects an invalid task name."""
-        context.set_scope(self.playground.default_scope)
+        context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,

@@ -29,9 +29,11 @@ from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     FileInArtifact,
     FileStore,
+    Scope,
     User,
     WorkRequest,
 )
+from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
@@ -839,6 +841,64 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertFalse(token.enabled)
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
+
+    def test_create_group_role(self) -> None:
+        """Test create_group_role."""
+        playground = Playground()
+        scope = playground.get_default_scope()
+        group = playground.create_group_role(scope, Scope.Roles.OWNER)
+        self.assertEqual(group.name, f"{scope.name}-owner")
+        self.assertQuerySetEqual(group.users.all(), [])
+        assignment = ScopeRole.objects.get(resource=scope, group=group)
+        self.assertEqual(assignment.role, Scope.Roles.OWNER)
+
+    def test_create_group_role_with_name(self) -> None:
+        """Test create_group_role with name."""
+        playground = Playground()
+        scope = playground.get_default_scope()
+        group = playground.create_group_role(
+            scope, Scope.Roles.OWNER, name="foo"
+        )
+        self.assertEqual(group.name, "foo")
+        self.assertQuerySetEqual(group.users.all(), [])
+        assignment = ScopeRole.objects.get(resource=scope, group=group)
+        self.assertEqual(assignment.role, Scope.Roles.OWNER)
+
+    def test_create_group_role_with_users(self) -> None:
+        """Test create_group_role with name."""
+        playground = Playground()
+        scope = playground.get_default_scope()
+        user1 = playground.get_default_user()
+        user2 = playground.create_user("user2")
+        group = playground.create_group_role(
+            scope, Scope.Roles.OWNER, user1, user2
+        )
+        self.assertQuerySetEqual(
+            group.users.all(), [user1, user2], ordered=False
+        )
+        assignment = ScopeRole.objects.get(resource=scope, group=group)
+        self.assertEqual(assignment.role, Scope.Roles.OWNER)
+
+    def test_create_group_role_idempotent(self) -> None:
+        """Test create_group_role being idempotent."""
+        playground = Playground()
+        scope = playground.get_default_scope()
+        user1 = playground.get_default_user()
+        user2 = playground.create_user("user2")
+
+        group = playground.create_group_role(scope, Scope.Roles.OWNER, user1)
+        assignment = ScopeRole.objects.get(resource=scope, group=group)
+        self.assertEqual(assignment.role, Scope.Roles.OWNER)
+        self.assertQuerySetEqual(group.users.all(), [user1])
+
+        group2 = playground.create_group_role(scope, Scope.Roles.OWNER, user2)
+        self.assertEqual(group.pk, group2.pk)
+        self.assertQuerySetEqual(group2.users.all(), [user2])
+
+        assignment2 = ScopeRole.objects.get(resource=scope, group=group)
+        # Assignment is regenerated
+        self.assertNotEqual(assignment.pk, assignment2.pk)
+        self.assertEqual(assignment.role, Scope.Roles.OWNER)
 
     def test_scenario(self) -> None:
         """Test building a scenario."""

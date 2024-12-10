@@ -11,7 +11,6 @@
 
 import tempfile
 from datetime import timedelta
-from functools import cached_property
 from pathlib import Path
 from typing import Any, TYPE_CHECKING, assert_never, overload
 
@@ -54,7 +53,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.permissions import Roles
+from debusine.db.models.permissions import Roles, get_resource_scope
 from debusine.db.models.scopes import ScopeRoles
 from debusine.db.models.workspaces import WorkspaceRoles
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -125,8 +124,7 @@ class Playground(ArtifactPlayground):
                 configuration={},
             )
 
-    @cached_property
-    def default_scope(self) -> Scope:
+    def get_default_scope(self) -> Scope:
         """Get the default workspace used by create methods."""
         # TODO: when tests pass with scoped workspaces, switch to a differently
         # named default scope for tests, to catch code possibly depending on
@@ -196,26 +194,20 @@ class Playground(ArtifactPlayground):
         name: str | None = None,
     ) -> Group:
         """Create a group with the given role on a resource."""
-        if isinstance(resource, Scope):
-            group_scope = resource
-        elif hasattr(resource, "scope"):
-            group_scope = resource.scope
-        # Currently not used
-        # elif hasattr(resource, "workspace"):
-        #     group_scope = resource.workspace.scope
-        else:
-            raise NotImplementedError(
-                "unable to get scope for"
-                f" {resource.__class__.__name__} resources"
-            )
-
         if name is None:
-            name = f"{resource} {role}"
+            name = f"{str(resource).replace('/', '-')}-{role}"
 
-        group = Group.objects.create(scope=group_scope, name=name)
+        group_scope = get_resource_scope(resource)
+        group, created = Group.objects.get_or_create(
+            scope=group_scope, name=name
+        )
+        if not created:
+            roles_model = getattr(
+                resource.__class__, "objects"
+            ).get_roles_model()
+            roles_model.objects.filter(group=group).delete()
         getattr(resource, "assign_role")(role, group)
-        for user in users:
-            group.users.add(user)
+        group.users.set(users)
         return group
 
     @context.disable_permission_checks()
@@ -286,7 +278,7 @@ class Playground(ArtifactPlayground):
         if file_store is None:
             file_store = self.get_default_file_store()
         if scope is None:
-            scope = self.default_scope
+            scope = self.get_default_scope()
         workspace_name = kwargs.pop("name", self.default_workspace_name)
         workspace, _ = Workspace.objects.select_related("scope").get_or_create(
             scope=scope,

@@ -80,7 +80,7 @@ class PermissionsTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
+        cls.scope = cls.playground.get_default_scope()
         cls.scope1 = cls.playground.get_or_create_scope("scope")
         cls.user = cls.playground.get_default_user()
         cls.user1 = cls.playground.create_user("user1")

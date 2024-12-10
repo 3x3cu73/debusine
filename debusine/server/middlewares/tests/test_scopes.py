@@ -90,7 +90,7 @@ class ScopeMiddlewareTests(MiddlewareTestMixin[ScopeMiddleware]):
 
     def test_get_scope(self) -> None:
         """Test get_scope."""
-        default = self.playground.default_scope
+        default = self.playground.get_default_scope()
         mw = self.get_middleware()
         self.assertEqual(mw.get_scope(settings.DEBUSINE_DEFAULT_SCOPE), default)
         self.assertEqual(mw.get_scope("scope"), self.scope)
@@ -101,13 +101,13 @@ class ScopeMiddlewareTests(MiddlewareTestMixin[ScopeMiddleware]):
         """Test request setup with the fallback scope."""
         request = self.request_for_path(f"/{settings.DEBUSINE_DEFAULT_SCOPE}/")
         self.assertEqual(getattr(request, "urlconf"), "debusine.project.urls")
-        self.assertEqual(context.scope, self.playground.default_scope)
+        self.assertEqual(context.scope, self.playground.get_default_scope())
 
     def test_request_setup_api(self) -> None:
         """Test request setup for API calls."""
         request = self.request_for_path("/api")
         self.assertEqual(getattr(request, "urlconf"), "debusine.project.urls")
-        self.assertEqual(context.scope, self.playground.default_scope)
+        self.assertEqual(context.scope, self.playground.get_default_scope())
 
     def test_request_setup_api_scope_in_header(self) -> None:
         """Test request setup for API calls with scope in header."""
