@@ -23,6 +23,7 @@ from debusine.server.celery import (
     run_server_task,
 )
 from debusine.server.tasks import BaseServerTask
+from debusine.server.tasks.models import ServerNoopData
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
@@ -164,7 +165,7 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
             task_name="servernoop",
-            task_data={"exception": True},
+            task_data=ServerNoopData(exception=True),
         )
         with (
             self.assertLogsContains(
@@ -215,7 +216,7 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
             task_name="servernoop",
-            task_data={"result": False},
+            task_data=ServerNoopData(result=False),
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))
@@ -232,7 +233,7 @@ class RunServerTaskTests(TestCase):
         work_request = self.create_assigned_work_request(
             task_type=TaskTypes.SERVER,
             task_name="servernoop",
-            task_data={"result": True},
+            task_data=ServerNoopData(result=True),
         )
         with transaction.atomic():
             result = run_server_task.apply(args=(work_request.id,))

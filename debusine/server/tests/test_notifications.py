@@ -290,8 +290,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             ]
         )
         work_request: WorkRequest = self.playground.create_work_request(
-            status=WorkRequest.Statuses.RUNNING,
-            event_reactions_json=event_reactions.dict(),
+            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
         expected_log = (

@@ -31,6 +31,7 @@ from debusine.server.tasks.update_derived_collection import (
     DerivedCollectionChange,
     DerivedCollectionChangeKind,
 )
+from debusine.tasks.models import LintianData, LintianInput, LookupMultiple
 from debusine.test.django import TestCase
 
 
@@ -270,7 +271,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             {
                 "input": {
                     "source_artifact": source_package_item.artifact_id,
-                    "binary_artifacts": (),
+                    "binary_artifacts": [],
                 }
             },
         )
@@ -320,9 +321,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             {
                 "input": {
                     "source_artifact": source_package_item.artifact_id,
-                    "binary_artifacts": tuple(
-                        [item.artifact_id for item in binary_package_items]
-                    ),
+                    "binary_artifacts": [
+                        item.artifact_id for item in binary_package_items
+                    ],
                 }
             },
         )
@@ -366,9 +367,9 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             child_work_request.task_data,
             {
                 "input": {
-                    "binary_artifacts": tuple(
-                        [item.artifact_id for item in binary_package_items]
-                    )
+                    "binary_artifacts": [
+                        item.artifact_id for item in binary_package_items
+                    ]
                 }
             },
         )
@@ -450,7 +451,7 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
             {
                 "input": {
                     "source_artifact": source_package_item.artifact_id,
-                    "binary_artifacts": (),
+                    "binary_artifacts": [],
                 },
                 "environment": (
                     "debian/match:codename=bookworm:architecture=amd64"
@@ -477,12 +478,12 @@ class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
         self.task.set_work_request(work_request)
         self.playground.create_work_request(
             task_name="lintian",
-            task_data={
-                "input": {
-                    "source_artifact": source_package_item.artifact_id,
-                    "binary_artifacts": (),
-                }
-            },
+            task_data=LintianData(
+                input=LintianInput(
+                    source_artifact=source_package_item.artifact_id,
+                    binary_artifacts=LookupMultiple.parse_obj([]),
+                )
+            ),
             workspace=self.workspace,
             created_by=work_request.created_by,
             parent=work_request,

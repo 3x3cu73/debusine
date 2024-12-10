@@ -40,6 +40,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
 )
+from debusine.tasks.models import SbuildData, SbuildInput
 from debusine.test import utils
 from debusine.test.django import TestCase
 
@@ -70,7 +71,11 @@ class WorkRequestSerializerTests(TestCase):
             result=WorkRequest.Results.SUCCESS,
             worker=worker,
             task_name='sbuild',
-            task_data={'arch': 'x64'},
+            task_data=SbuildData(
+                input=SbuildInput(source_artifact=1),
+                host_architecture="x64",
+                environment="debian/match:codename=sid",
+            ),
             created_by=cls.token.user,
         )
 

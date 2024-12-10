@@ -39,6 +39,7 @@ from debusine.db.models import (
 )
 from debusine.db.playground import scenarios
 from debusine.server.serializers import WorkRequestSerializer
+from debusine.server.tasks.wait.models import ExternalDebsignData
 from debusine.server.views.work_requests import WorkRequestPagination
 from debusine.server.workflows.models import WorkRequestManualUnblockAction
 from debusine.tasks.models import TaskTypes
@@ -1689,7 +1690,9 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
             mark_running=True,
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
-            task_data={"unsigned": f"{cls.unsigned.id}@artifacts"},
+            task_data=ExternalDebsignData(
+                unsigned=f"{cls.unsigned.id}@artifacts"
+            ),
         )
         cls.token = cls.scenario.user_token
 

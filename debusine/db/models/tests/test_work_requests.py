@@ -66,6 +66,7 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
     EventReactions,
+    NoopData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -1083,7 +1084,7 @@ class WorkRequestTests(TestCase):
 
         wr = self.playground.create_work_request(
             task_name="lookuptask",
-            task_data={},
+            task_data=NoopData(),
             status=WorkRequest.Statuses.ABORTED,
         )
 
@@ -1635,7 +1636,9 @@ class WorkRequestTests(TestCase):
     def test_workflow_display_name_explicit(self) -> None:
         """`workflow_display_name` returns an explicitly-set display name."""
         wr = self.playground.create_work_request(
-            workflow_data_json={"display_name": "Foo", "step": "foo"}
+            workflow_data=WorkRequestWorkflowData(
+                display_name="Foo", step="foo"
+            )
         )
 
         self.assertEqual(wr.workflow_display_name, "Foo")

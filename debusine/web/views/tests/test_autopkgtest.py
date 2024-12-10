@@ -18,7 +18,9 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest, Workspace
 from debusine.tasks.models import (
+    AutopkgtestData,
     AutopkgtestDynamicData,
+    AutopkgtestInput,
     LookupMultiple,
     LookupSingle,
 )
@@ -57,24 +59,24 @@ class AutopkgtestViewTests(TestHelpersMixin, TestCase):
             )
         else:
             environment_lookup = environment_artifact.id
-        task_data_input = {
-            "source_artifact": source_artifact.id,
-            "binary_artifacts": [
-                binary_artifact.id for binary_artifact in binary_artifacts
-            ],
-        }
+        task_data_input = AutopkgtestInput(
+            source_artifact=source_artifact.id,
+            binary_artifacts=LookupMultiple.parse_obj(
+                [binary_artifact.id for binary_artifact in binary_artifacts]
+            ),
+        )
         if context_artifacts:
-            task_data_input["context_artifacts"] = [
-                context_artifact.id for context_artifact in context_artifacts
-            ]
+            task_data_input.context_artifacts = LookupMultiple.parse_obj(
+                [context_artifact.id for context_artifact in context_artifacts]
+            )
 
         return self.playground.create_work_request(
             result=WorkRequest.Results.SUCCESS,
-            task_data={
-                "host_architecture": "amd64",
-                "environment": environment_lookup,
-                "input": task_data_input,
-            },
+            task_data=AutopkgtestData(
+                host_architecture="amd64",
+                environment=environment_lookup,
+                input=task_data_input,
+            ),
             task_name="autopkgtest",
             workspace=workspace,
         )
