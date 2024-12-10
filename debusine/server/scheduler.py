@@ -9,7 +9,6 @@
 
 """Schedule WorkRequests to Workers."""
 
-import json
 import logging
 from typing import Any
 from uuid import uuid4
@@ -25,6 +24,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import TaskDatabase, WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
@@ -119,8 +119,7 @@ def _assign_work_request_to_worker(
         work_request.dynamic_task_data = (
             None
             if dynamic_task_data is None
-            # Replace with .model_dump() in Pydantic 2
-            else json.loads(dynamic_task_data.json())
+            else model_to_json_serializable_dict(dynamic_task_data)
         )
         work_request.save()
 

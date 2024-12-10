@@ -9,12 +9,11 @@
 
 """Views for the server application's system health status."""
 
-import json
-
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.server.status import WorkerStatus
 from debusine.server.views.base import BaseAPIView
 
@@ -25,6 +24,5 @@ class ServiceStatusView(BaseAPIView):
     def get(self, request: Request) -> Response:  # noqa: U100
         """Return system health status."""
         health_status = WorkerStatus.get_status()
-        # Replace with model_dump() in Pydantic 2
-        data = json.loads(health_status.json())
+        data = model_to_json_serializable_dict(health_status)
         return Response(data, status=status.HTTP_200_OK)

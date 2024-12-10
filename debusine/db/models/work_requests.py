@@ -9,7 +9,6 @@
 
 """Data models for db work requests."""
 
-import json
 import logging
 import re
 from collections.abc import Generator
@@ -38,7 +37,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.context import context
 from debusine.db.models import CollectionItem
 from debusine.db.models.permissions import (
@@ -721,13 +723,9 @@ class WorkRequest(models.Model):
         if value is None:
             self.workflow_data_json = {}
         else:
-            # TODO: WorkRequestWorkflowData may contain
-            # non-JSON-serializable values (timestamps in the manual unblock
-            # log), and pydantic 1's BaseModel.dict doesn't have a good way
-            # to deal with those, so we have to round-trip via JSON.  Once
-            # we can assume pydantic 2, we should use something like
-            # BaseModel.model_dump(mode="json") here.
-            self.workflow_data_json = json.loads(value.json(exclude_unset=True))
+            self.workflow_data_json = model_to_json_serializable_dict(
+                value, exclude_unset=True
+            )
 
     @property
     def event_reactions(self) -> EventReactions:
