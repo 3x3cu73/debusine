@@ -312,7 +312,7 @@ class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
 
 
 def model_to_json_serializable_dict(
-    model: pydantic.BaseModel,
+    model: pydantic.BaseModel, exclude_unset: bool = False
 ) -> dict[Any, Any]:
     """
     Similar to model.dict() but the returned dictionary is JSON serializable.
@@ -322,6 +322,6 @@ def model_to_json_serializable_dict(
 
     Replace with model_dump() in Pydantic 2.
     """
-    serializable = json.loads(model.json())
+    serializable = json.loads(model.json(exclude_unset=exclude_unset))
     assert isinstance(serializable, dict)
     return serializable
