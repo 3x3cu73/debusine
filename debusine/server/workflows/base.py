@@ -326,11 +326,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             return self.work_request.children.get(
                 task_name=task_name,
                 task_data=task_data,
-                workflow_data_json=(
-                    workflow_data.dict(exclude_unset=True)
-                    if workflow_data
-                    else {}
-                ),
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
                 task_type=task_type,
             )
         except WorkRequest.DoesNotExist:

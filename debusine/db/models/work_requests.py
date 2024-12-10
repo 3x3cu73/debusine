@@ -707,25 +707,19 @@ class WorkRequest(models.Model):
         return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
 
     @property
-    def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
+    def workflow_data(self) -> "WorkRequestWorkflowData":
         """Access workflow_data_json as a python structure."""
         # Import here to avoid a circular dependency
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        if self.workflow_data_json:
-            return WorkRequestWorkflowData(**self.workflow_data_json)
-        else:
-            return None
+        return WorkRequestWorkflowData(**self.workflow_data_json)
 
     @workflow_data.setter
-    def workflow_data(self, value: Optional["WorkRequestWorkflowData"]) -> None:
+    def workflow_data(self, value: "WorkRequestWorkflowData") -> None:
         """Set workflow_data_json from a python structure."""
-        if value is None:
-            self.workflow_data_json = {}
-        else:
-            self.workflow_data_json = model_to_json_serializable_dict(
-                value, exclude_unset=True
-            )
+        self.workflow_data_json = model_to_json_serializable_dict(
+            value, exclude_unset=True
+        )
 
     @property
     def event_reactions(self) -> EventReactions:
@@ -838,7 +832,6 @@ class WorkRequest(models.Model):
         """Retry logic for workflows."""
         # Import here to prevent circular imports
         from debusine.server.workflows.base import orchestrate_workflow
-        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Set the workflow back to running, so that further actions execute in
         # a running workflow
@@ -846,8 +839,7 @@ class WorkRequest(models.Model):
         self.mark_running()
 
         # Increment the retry count
-        if (workflow_data := self.workflow_data) is None:
-            workflow_data = WorkRequestWorkflowData()
+        workflow_data = self.workflow_data
         workflow_data.retry_count += 1
         self.workflow_data = workflow_data
         self.save()
@@ -877,9 +869,6 @@ class WorkRequest(models.Model):
 
     def _retry_supersede(self) -> "WorkRequest":
         """Retry logic superseding work requests."""
-        # Import here to prevent circular imports
-        from debusine.server.workflows.models import WorkRequestWorkflowData
-
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
@@ -917,8 +906,7 @@ class WorkRequest(models.Model):
             workflow.save()
 
         # Increment the retry count
-        if (workflow_data := work_request.workflow_data) is None:
-            workflow_data = WorkRequestWorkflowData()
+        workflow_data = work_request.workflow_data
         workflow_data.retry_count += 1
         work_request.workflow_data = workflow_data
         work_request.save()
@@ -1354,11 +1342,7 @@ class WorkRequest(models.Model):
                 raise CannotRetry(
                     "retry-with-delays action may only be used in a workflow"
                 )
-            retry_count = (
-                0
-                if self.workflow_data is None
-                else self.workflow_data.retry_count
-            )
+            retry_count = self.workflow_data.retry_count
             if retry_count >= len(action.delays):
                 continue
             m = ActionRetryWithDelays._delay_re.match(

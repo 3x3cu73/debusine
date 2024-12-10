@@ -878,11 +878,11 @@ class WorkRequestTests(TestCase):
         # Empty workflow_data
         wr = WorkRequest.objects.create(**common_args)
         self.assertEqual(wr.workflow_data_json, {})
-        self.assertIsNone(wr.workflow_data)
+        self.assertEqual(wr.workflow_data, WorkRequestWorkflowData())
 
         wr = WorkRequest.objects.create(**common_args)
         self.assertEqual(wr.workflow_data_json, {})
-        self.assertIsNone(wr.workflow_data)
+        self.assertEqual(wr.workflow_data, WorkRequestWorkflowData())
 
         # Filled workflow data
         wr = WorkRequest.objects.create(
@@ -898,9 +898,9 @@ class WorkRequestTests(TestCase):
             WorkRequestWorkflowData(display_name="Test", step="test"),
         )
 
-        wr.workflow_data = None
+        wr.workflow_data = WorkRequestWorkflowData()
         self.assertEqual(wr.workflow_data_json, {})
-        self.assertIsNone(wr.workflow_data)
+        self.assertEqual(wr.workflow_data, WorkRequestWorkflowData())
 
         wr.workflow_data = WorkRequestWorkflowData(
             display_name="Test1", step="test1"
