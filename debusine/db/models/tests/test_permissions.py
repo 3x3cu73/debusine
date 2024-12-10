@@ -25,6 +25,8 @@ from debusine.db.models.permissions import (
     get_resource_workspace,
     permission_check,
     permission_filter,
+    resolve_role,
+    resolve_roles_list,
 )
 from debusine.test.django import (
     AllowAll,
@@ -86,6 +88,53 @@ class PermissionsTests(TestCase):
             cls.scope, Scope.Roles.OWNER
         )
         cls.worker_token = cls.playground.create_worker_token()
+
+    def test_resolve_role(self) -> None:
+        """Test passing an invalid role type."""
+        for val, result in (
+            ("owner", Workspace.Roles.OWNER),
+            (Workspace.Roles.OWNER, Workspace.Roles.OWNER),
+        ):
+            with self.subTest(val=val):
+                self.assertEqual(resolve_role(Workspace.Roles, val), result)
+
+    def test_resolve_role_invalid_type(self) -> None:
+        """Test passing an invalid role type."""
+        with self.assertRaisesRegex(
+            TypeError, r"42 cannot be converted to <enum 'ScopeRoles'>"
+        ):
+            resolve_role(Scope.Roles, 42)  # type: ignore[arg-type]
+
+    def test_resolve_role_invalid_enum(self) -> None:
+        """Test passing an invalid role enum."""
+        with self.assertRaisesRegex(
+            TypeError,
+            r"WorkspaceRoles.OWNER cannot be converted to <enum 'ScopeRoles'>",
+        ):
+            resolve_role(Scope.Roles, Workspace.Roles.OWNER)
+
+    def test_resolve_role_invalid_name(self) -> None:
+        """Test passing an invalid role name."""
+        with self.assertRaisesRegex(
+            ValueError, r"'does_not_exist' is not a valid ScopeRoles"
+        ):
+            resolve_role(Scope.Roles, "does_not_exist")
+
+    def test_resolve_roles_list(self) -> None:
+        """Test resolve_roles_list function."""
+        for roles_cls, arg, expected in (
+            (Scope, "owner", [Scope.Roles.OWNER]),
+            (Scope, Scope.Roles.OWNER, [Scope.Roles.OWNER]),
+            (
+                Workspace,
+                ["owner", Workspace.Roles.OWNER],
+                [Workspace.Roles.OWNER, Workspace.Roles.OWNER],
+            ),
+        ):
+            with self.subTest(roles_cls=roles_cls, arg=arg):
+                self.assertEqual(
+                    resolve_roles_list(roles_cls.Roles, arg), expected
+                )
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""
