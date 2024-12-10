@@ -21,7 +21,10 @@ from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.context import context
 from debusine.db.models import Artifact, FileInArtifact, WorkRequest, Workspace
 from debusine.tasks.models import (
+    LintianData,
     LintianDynamicData,
+    LintianFailOnSeverity,
+    LintianInput,
     LookupMultiple,
     LookupSingle,
 )
@@ -32,7 +35,7 @@ from debusine.web.views.lintian import LintianView
 class LintianViewTests(TestHelpersMixin, TestCase):
     """Tests for LintianView."""
 
-    fail_on_severity: ClassVar[str]
+    fail_on_severity: ClassVar[LintianFailOnSeverity]
     package_name: ClassVar[str]
     workspace: ClassVar[Workspace]
     binary_artifact: ClassVar[Artifact]
@@ -47,7 +50,7 @@ class LintianViewTests(TestHelpersMixin, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common data for tests."""
         super().setUpTestData()
-        cls.fail_on_severity = "warning"
+        cls.fail_on_severity = LintianFailOnSeverity.WARNING
         cls.workspace = cls.playground.create_workspace(
             name="Public", public=True
         )
@@ -70,16 +73,15 @@ class LintianViewTests(TestHelpersMixin, TestCase):
 
         cls.work_request = cls.playground.create_work_request(
             result=WorkRequest.Results.SUCCESS,
-            task_data={
-                "input": {
-                    "source_artifact": source_artifact.id,
-                    "binary_artifacts": [
-                        binary_artifact_1.id,
-                        binary_artifact_2.id,
-                    ],
-                },
-                "fail_on_severity": cls.fail_on_severity,
-            },
+            task_data=LintianData(
+                input=LintianInput(
+                    source_artifact=source_artifact.id,
+                    binary_artifacts=LookupMultiple.parse_obj(
+                        [binary_artifact_1.id, binary_artifact_2.id]
+                    ),
+                ),
+                fail_on_severity=cls.fail_on_severity,
+            ),
             task_name="lintian",
             workspace=cls.workspace,
         )

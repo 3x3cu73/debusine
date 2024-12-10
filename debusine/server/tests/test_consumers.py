@@ -36,6 +36,12 @@ from debusine.server.middlewares.token_last_seen_at import (
     TokenLastSeenAtMiddlewareChannels,
 )
 from debusine.server.routing import websocket_urlpatterns
+from debusine.tasks.models import (
+    BackendType,
+    SbuildBuildComponent,
+    SbuildData,
+    SbuildInput,
+)
 from debusine.test.django import (
     BaseDjangoTestCase,
     TestCase,
@@ -827,15 +833,16 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             assign_new_worker=True,
             mark_running=True,
             result=WorkRequest.Results.SUCCESS,
-            task_data={
-                "input": {
-                    "source_artifact": 5,
-                },
-                "distribution": "stable",
-                "backend": "schroot",
-                "host_architecture": "amd64",
-                "build_components": ["any", "all"],
-            },
+            task_data=SbuildData(
+                input=SbuildInput(source_artifact=5),
+                distribution="stable",
+                backend=BackendType.SCHROOT,
+                host_architecture="amd64",
+                build_components=[
+                    SbuildBuildComponent.ANY,
+                    SbuildBuildComponent.ALL,
+                ],
+            ),
         )
         assert isinstance(work_request, WorkRequest)
         return work_request

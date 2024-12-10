@@ -41,9 +41,10 @@ from debusine.server.workflows.models import (
     WorkRequestManualUnblockAction,
     WorkRequestManualUnblockData,
     WorkRequestManualUnblockLog,
+    WorkRequestWorkflowData,
 )
 from debusine.tasks import Lintian
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import NoopData, TaskTypes
 from debusine.tasks.tests.test_simplesystemimagebuild import (
     SimpleSystemImageBuildTests,
 )
@@ -445,10 +446,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         for i in range(2):
             wr = self.playground.create_work_request(
                 parent=child,
-                workflow_data_json={
-                    "display_name": f"Lintian {i + 1}",
-                    "step": f"lintian{i + 1}",
-                },
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Lintian {i + 1}",
+                    step=f"lintian{i + 1}",
+                ),
             )
             wr.add_dependency(child)
             self.make_work_request_lintian(wr)
@@ -537,10 +538,10 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         for i in range(2):
             wr = self.playground.create_work_request(
                 parent=child,
-                workflow_data_json={
-                    "display_name": f"Lintian {i + 1}",
-                    "step": f"lintian{i + 1}",
-                },
+                workflow_data=WorkRequestWorkflowData(
+                    display_name=f"Lintian {i + 1}",
+                    step=f"lintian{i + 1}",
+                ),
             )
             self.make_work_request_lintian(wr)
             grandchildren.append(wr)
@@ -1190,7 +1191,7 @@ class WorkRequestRetryViewTests(ViewTestMixin, TestCase):
         super().setUpTestData()
         cls.work_request = cls.playground.create_work_request(
             task_name="noop",
-            task_data={},
+            task_data=NoopData(),
             status=WorkRequest.Statuses.ABORTED,
         )
 

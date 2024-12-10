@@ -63,6 +63,7 @@ from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
+    BaseTaskData,
     SbuildBuildComponent,
     SbuildData,
     SbuildInput,
@@ -380,6 +381,7 @@ class Playground(ArtifactPlayground):
         result: WorkRequest.Results | None = None,
         expired: bool = False,
         workspace: Workspace | None = None,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
         """
@@ -410,6 +412,12 @@ class Playground(ArtifactPlayground):
                 created_at=timezone.now() - timedelta(days=365),
                 expiration_delay=timedelta(days=1),
             )
+        if isinstance(task_data, BaseTaskData):
+            defaults["task_data"] = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            defaults["task_data"] = task_data or {}
 
         defaults.update(kwargs)
 
@@ -929,7 +937,7 @@ class Playground(ArtifactPlayground):
         else:
             return self.create_work_request(
                 task_name="sbuild",
-                task_data=task_data.dict(),
+                task_data=task_data,
                 workspace=workspace or self.get_default_workspace(),
             )
 

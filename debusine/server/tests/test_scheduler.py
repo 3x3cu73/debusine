@@ -20,7 +20,11 @@ from channels.db import database_sync_to_async
 from django.test import override_settings
 from django.utils import timezone
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    KeyPurpose,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -40,10 +44,14 @@ from debusine.server.scheduler import (
 )
 from debusine.server.tasks import ServerNoop
 from debusine.server.tasks.wait import BaseWaitTask
+from debusine.server.tasks.wait.models import DelayData
+from debusine.signing.tasks.models import GenerateKeyData
 from debusine.tasks import Lintian, Sbuild
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     BaseTaskData,
+    LintianData,
+    LintianInput,
     LookupMultiple,
     LookupSingle,
     TaskTypes,
@@ -402,9 +410,7 @@ class SchedulerTests(HelperMixin, TestCase):
             task_name="delay",
             status=status,
             task_type=TaskTypes.WAIT,
-            task_data={
-                "delay_until": (timezone.now() + delay_offset).isoformat()
-            },
+            task_data=DelayData(delay_until=timezone.now() + delay_offset),
         )
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=True)
@@ -612,10 +618,10 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         # defer to the worker's host architecture.
         work_request = self.playground.create_work_request(
             task_name="lintian",
-            task_data={
-                "input": {"source_artifact": 1},
-                "environment": "debian/match:codename=bookworm",
-            },
+            task_data=LintianData(
+                input=LintianInput(source_artifact=1),
+                environment="debian/match:codename=bookworm",
+            ),
         )
         self.patch_task_database(
             single_lookups={
@@ -714,7 +720,9 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
             work_request = self.playground.create_work_request(
                 task_type=TaskTypes.SIGNING,
                 task_name="generatekey",
-                task_data={"purpose": "uefi", "description": "A UEFI key"},
+                task_data=GenerateKeyData(
+                    purpose=KeyPurpose.UEFI, description="A UEFI key"
+                ),
             )
 
         result = schedule_for_worker(signing_worker)

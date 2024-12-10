@@ -488,16 +488,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
-                'build_profiles': None,
-                'distribution': None,
                 'environment': environment_item.artifact.pk,
                 'host_architecture': 'all',
-                'input': {
-                    'extra_binary_artifacts': (),
-                    'source_artifact': source.pk,
-                },
+                'input': {'source_artifact': source.pk},
             },
         )
         self.assertIsNone(wr.dynamic_task_data)
@@ -543,16 +537,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
-                'build_profiles': None,
-                'distribution': None,
                 'environment': environment.pk,
                 'host_architecture': 'all',
-                'input': {
-                    'extra_binary_artifacts': (),
-                    'source_artifact': source.pk,
-                },
+                'input': {'source_artifact': source.pk},
             },
         )
         self.assertEqual(
@@ -678,16 +666,10 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'binnmu': None,
                 'build_components': [SbuildBuildComponent.ALL],
-                'build_profiles': None,
-                'distribution': None,
                 'environment': environment.pk,
                 'host_architecture': 'all',
-                'input': {
-                    'extra_binary_artifacts': (),
-                    'source_artifact': source.pk,
-                },
+                'input': {'source_artifact': source.pk},
             },
         )
         self.assertEqual(
