@@ -21,12 +21,17 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    AutopkgtestWorkflowData,
+    BaseWorkflowData,
+)
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
     LookupMultiple,
+    SbuildData,
+    SbuildInput,
     TaskTypes,
 )
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
@@ -236,7 +241,11 @@ class AutopkgtestWorkflowTests(TestCase):
                     for architecture in ("all", *architectures):
                         child = sbuild.create_child(
                             task_name="sbuild",
-                            task_data={"host_architecture": architecture},
+                            task_data=SbuildData(
+                                input=SbuildInput(source_artifact=1),
+                                host_architecture=architecture,
+                                environment="debian/match:codename=sid",
+                            ),
                         )
                         self.provides_artifact(
                             child,
@@ -248,16 +257,18 @@ class AutopkgtestWorkflowTests(TestCase):
                     autopkgtest = self.work_request.create_child(
                         task_type=TaskTypes.WORKFLOW,
                         task_name="autopkgtest",
-                        task_data={
-                            "source_artifact": 1,
-                            "binary_artifacts": [
-                                f"internal@collections/"
-                                f"name:build-{architecture}"
-                                for architecture in ("all", *architectures)
-                            ],
-                            "vendor": "debian",
-                            "codename": "sid",
-                        },
+                        task_data=AutopkgtestWorkflowData(
+                            source_artifact=1,
+                            binary_artifacts=LookupMultiple.parse_obj(
+                                [
+                                    f"internal@collections/"
+                                    f"name:build-{architecture}"
+                                    for architecture in ("all", *architectures)
+                                ]
+                            ),
+                            vendor="debian",
+                            codename="sid",
+                        ),
                     )
                     AutopkgtestWorkflow(autopkgtest).populate()
 

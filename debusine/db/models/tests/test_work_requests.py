@@ -18,7 +18,6 @@ from unittest import mock
 from asgiref.sync import sync_to_async
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
-from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.test import override_settings
 from django.utils import timezone
@@ -2937,8 +2936,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             wr_delay = wr_new.dependencies.latest("created_at")
             self.assertEqual(wr_delay.status, WorkRequest.Statuses.PENDING)
             self.assertEqual(
-                wr_delay.task_data["delay_until"],
-                DjangoJSONEncoder().default(now + delay),
+                wr_delay.task_data["delay_until"], (now + delay).isoformat()
             )
 
             # Pretend that the delay task has expired.

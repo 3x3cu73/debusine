@@ -17,8 +17,17 @@ from debusine.db.context import context
 from debusine.db.models import Collection, User, WorkRequest, Workspace
 from debusine.server.workflows import PackagePublishWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    PackagePublishWorkflowData,
+)
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -75,7 +84,7 @@ class PackagePublishWorkflowTests(TestCase):
 
     def orchestrate(
         self,
-        task_data: dict[str, Any],
+        task_data: PackagePublishWorkflowData,
         architectures: Sequence[str],
         *,
         workspace: Workspace | None = None,
@@ -96,7 +105,11 @@ class PackagePublishWorkflowTests(TestCase):
                 for arch in architectures:
                     child = sbuild.create_child(
                         task_name="sbuild",
-                        task_data={"host_architecture": arch},
+                        task_data=SbuildData(
+                            input=SbuildInput(source_artifact=1),
+                            host_architecture=arch,
+                            environment="debian/match:codename=sid",
+                        ),
                     )
 
                     self.provides_artifact(
@@ -137,16 +150,18 @@ class PackagePublishWorkflowTests(TestCase):
         architectures = ("amd64", "i386", "all")
 
         root = self.orchestrate(
-            task_data={
-                "source_artifact": source_artifact.id,
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{arch}"
-                    for arch in architectures
-                ],
-                "target_suite": (
+            task_data=PackagePublishWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
-            },
+            ),
             architectures=architectures,
         )
         package_publish = root.children.get(
@@ -187,12 +202,12 @@ class PackagePublishWorkflowTests(TestCase):
         target_suite = self.create_suite_collection("bookworm")
 
         root = self.orchestrate(
-            task_data={
-                "source_artifact": source_artifact.id,
-                "target_suite": (
+            task_data=PackagePublishWorkflowData(
+                source_artifact=source_artifact.id,
+                target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
-            },
+            ),
             architectures=[],
         )
         package_publish = root.children.get(
@@ -251,13 +266,15 @@ class PackagePublishWorkflowTests(TestCase):
         ]
 
         root = self.orchestrate(
-            task_data={
-                "binary_artifacts": binary_artifacts_lookup,
-                "target_suite": (
+            task_data=PackagePublishWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj(
+                    binary_artifacts_lookup
+                ),
+                target_suite=(
                     f"{target_suite.name}@{CollectionCategory.SUITE}"
                 ),
-                "unembargo": True,
-            },
+                unembargo=True,
+            ),
             architectures=architectures,
             workspace=source_workspace,
         )

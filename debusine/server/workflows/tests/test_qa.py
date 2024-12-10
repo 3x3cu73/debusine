@@ -23,7 +23,13 @@ from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.workflows import QAWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BackendType, BaseDynamicTaskData, TaskTypes
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -72,7 +78,11 @@ class QAWorkflowTests(TestCase):
                     for arch in architectures:
                         child = sbuild.create_child(
                             task_name="sbuild",
-                            task_data={"host_architecture": arch},
+                            task_data=SbuildData(
+                                input=SbuildInput(source_artifact=20),
+                                host_architecture=arch,
+                                environment="debian/match:codename=sid",
+                            ),
                         )
 
                         self.provides_artifact(
@@ -174,7 +184,7 @@ class QAWorkflowTests(TestCase):
             autopkgtest.dependencies.all(),
             set(
                 WorkRequest.objects.filter(
-                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                    task_name="sbuild", task_data__host_architecture="amd64"
                 )
             ),
             ordered=False,
@@ -220,7 +230,7 @@ class QAWorkflowTests(TestCase):
             lintian.dependencies.all(),
             set(
                 WorkRequest.objects.filter(
-                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                    task_name="sbuild", task_data__host_architecture="amd64"
                 )
             ),
             ordered=False,
@@ -260,7 +270,7 @@ class QAWorkflowTests(TestCase):
             piuparts.dependencies.all(),
             set(
                 WorkRequest.objects.filter(
-                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                    task_name="sbuild", task_data__host_architecture="amd64"
                 )
             ),
             ordered=False,
@@ -458,7 +468,7 @@ class QAWorkflowTests(TestCase):
             rdep_autopkgtest.dependencies.all(),
             set(
                 WorkRequest.objects.filter(
-                    task_name="sbuild", task_data={"host_architecture": "amd64"}
+                    task_name="sbuild", task_data__host_architecture="amd64"
                 )
             ),
             ordered=False,

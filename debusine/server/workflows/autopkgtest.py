@@ -100,7 +100,7 @@ class AutopkgtestWorkflow(
         )
         wr = self.work_request.create_child(
             task_name="autopkgtest",
-            task_data=task_data.dict(exclude_unset=True),
+            task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"autopkgtest {architecture}",
                 step=f"autopkgtest-{architecture}",

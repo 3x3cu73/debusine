@@ -407,7 +407,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 architectures=self.data.architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 debug_level=self.data.debug_level,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"autopkgtests for {source.name}/{source.version}",
                 step=f"autopkgtests-{source.name}/{source.version}",

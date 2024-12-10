@@ -93,9 +93,7 @@ class PackagePublishWorkflow(
         wr = self.work_request_ensure_child(
             task_type=TaskTypes.SERVER,
             task_name="copycollectionitems",
-            task_data=CopyCollectionItemsData(copies=copies).dict(
-                exclude_unset=True
-            ),
+            task_data=CopyCollectionItemsData(copies=copies),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Copy collection items",
                 step="copy-collection-items",

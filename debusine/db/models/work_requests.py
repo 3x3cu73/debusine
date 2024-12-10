@@ -58,6 +58,7 @@ from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
+    BaseTaskData,
     EventReaction,
     EventReactions,
     LookupMultiple,
@@ -746,13 +747,19 @@ class WorkRequest(models.Model):
         task_name: str,
         status: Statuses = Statuses.BLOCKED,
         task_type: TaskTypes = TaskTypes.WORKER,
-        task_data: dict[str, Any] | None = None,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         event_reactions: EventReactions | None = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
             raise ValueError("Only workflows may have child work requests.")
+        if isinstance(task_data, BaseTaskData):
+            task_data_json = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            task_data_json = task_data or {}
         return WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
@@ -760,7 +767,7 @@ class WorkRequest(models.Model):
             status=status,
             task_type=task_type,
             task_name=task_name,
-            task_data=task_data or {},
+            task_data=task_data_json,
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
@@ -1366,7 +1373,7 @@ class WorkRequest(models.Model):
             wr_delay = self.parent.create_child(
                 task_type=TaskTypes.WAIT,
                 task_name="delay",
-                task_data=DelayData(delay_until=timezone.now() + delay).dict(),
+                task_data=DelayData(delay_until=timezone.now() + delay),
                 status=self.Statuses.PENDING,
             )
             wr_retried = self.retry()

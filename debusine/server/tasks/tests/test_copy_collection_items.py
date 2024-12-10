@@ -32,6 +32,10 @@ from debusine.db.models import (
 from debusine.server.collections.lookup import LookupResult, lookup_multiple
 from debusine.server.tasks import CopyCollectionItems
 from debusine.server.tasks.copy_collection_items import CannotCopy
+from debusine.server.tasks.models import (
+    CopyCollectionItemsCopies,
+    CopyCollectionItemsData,
+)
 from debusine.tasks.models import LookupMultiple, TaskTypes
 from debusine.test.django import TestCase
 
@@ -550,35 +554,41 @@ class CopyCollectionItemsTests(TestCase):
             category=CollectionCategory.SUITE,
             workspace=self.target_workspace,
         )
-        binary_package_lookup = {
-            "collection": "internal@collections",
-            "category": ArtifactCategory.BINARY_PACKAGE,
-        }
+        binary_package_lookup = LookupMultiple.parse_obj(
+            {
+                "collection": "internal@collections",
+                "category": ArtifactCategory.BINARY_PACKAGE,
+            }
+        )
         copy_collection_items = workflow.create_child(
             task_type=TaskTypes.SERVER,
             task_name="copycollectionitems",
-            task_data={
-                "copies": [
-                    {
-                        "source_items": binary_package_lookup,
-                        "target_collection": target_suite.id,
-                        "variables": {
+            task_data=CopyCollectionItemsData(
+                copies=[
+                    CopyCollectionItemsCopies(
+                        source_items=binary_package_lookup,
+                        target_collection=target_suite.id,
+                        variables={
                             "component": "main",
                             "section": "python",
                             "priority": "optional",
                         },
-                    },
-                    {
-                        "source_items": {
-                            "collection": (
-                                f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
-                            ),
-                            "lookup__same_work_request": binary_package_lookup,
-                        },
-                        "target_collection": self.target_build_logs.id,
-                    },
+                    ),
+                    CopyCollectionItemsCopies(
+                        source_items=LookupMultiple.parse_obj(
+                            {
+                                "collection": (
+                                    f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
+                                ),
+                                "lookup__same_work_request": (
+                                    binary_package_lookup
+                                ),
+                            }
+                        ),
+                        target_collection=self.target_build_logs.id,
+                    ),
                 ]
-            },
+            ),
         )
         self.playground.compute_dynamic_data(copy_collection_items)
         task = copy_collection_items.get_task()

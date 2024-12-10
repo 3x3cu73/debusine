@@ -916,12 +916,11 @@ class Playground(ArtifactPlayground):
                     else SbuildBuildComponent.ANY
                 )
             ],
-            build_profiles=None,
         )
         if workflow:
             return workflow.create_child(
                 task_name="sbuild",
-                task_data=task_data.dict(),
+                task_data=task_data,
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Build {architecture}",
                     step=f"build-{architecture}",

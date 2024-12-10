@@ -279,7 +279,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         )
         wr = self.work_request.create_child(
             task_name="sbuild",
-            task_data=task_data.dict(),
+            task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Build {architecture}",
                 step=f"build-{architecture}",

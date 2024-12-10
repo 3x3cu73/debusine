@@ -169,24 +169,25 @@ class UpdateEnvironmentsWorkflow(
         step = f"{task_name}-{codename}-{architecture}"
         display_name = f"{display_name_prefix} for {codename}/{architecture}"
 
-        wr = self.work_request.create_child(
+        self.work_request.create_child(
             task_name=task_name,
-            task_data=task_data_class(**task_data).dict(exclude_unset=True),
+            task_data=task_data_class(**task_data),
             workflow_data=WorkRequestWorkflowData(
                 step=step, display_name=display_name, group=group
             ),
+            event_reactions=EventReactions(
+                on_success=[
+                    ActionUpdateCollectionWithArtifacts(
+                        collection=(
+                            f"{vendor}@{CollectionCategory.ENVIRONMENTS}"
+                        ),
+                        variables=variables.to_dict(),
+                        artifact_filters={"category": category},
+                    )
+                    for variables in action_variables
+                ]
+            ),
         )
-        wr.event_reactions = EventReactions(
-            on_success=[
-                ActionUpdateCollectionWithArtifacts(
-                    collection=f"{vendor}@{CollectionCategory.ENVIRONMENTS}",
-                    variables=variables.to_dict(),
-                    artifact_filters={"category": category},
-                )
-                for variables in action_variables
-            ]
-        )
-        wr.save()
 
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""

@@ -16,8 +16,18 @@ from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BackendType, BaseDynamicTaskData, TaskTypes
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    LintianWorkflowData,
+)
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -60,7 +70,7 @@ class LintianWorkflowTests(TestCase):
         return LintianWorkflow(wr)
 
     def orchestrate(
-        self, task_data: dict[str, Any], architectures: Sequence[str]
+        self, task_data: LintianWorkflowData, architectures: Sequence[str]
     ) -> WorkRequest:
         """Create and orchestrate a LintianWorkflow."""
 
@@ -78,7 +88,13 @@ class LintianWorkflowTests(TestCase):
                 for arch in architectures:
                     child = sbuild.create_child(
                         task_name="sbuild",
-                        task_data={"host_architecture": arch},
+                        task_data=SbuildData(
+                            input=SbuildInput(
+                                source_artifact=task_data.source_artifact
+                            ),
+                            host_architecture=arch,
+                            environment="debian/match:codename=sid",
+                        ),
                     )
 
                     self.provides_artifact(
@@ -121,22 +137,24 @@ class LintianWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        architectures = ("amd64", "i386", "all")
+        architectures = ["amd64", "i386", "all"]
 
         self.create_binary_package("hello", "1.0.0", "arm64")
 
         root = self.orchestrate(
-            task_data={
-                "architectures": architectures,
-                "source_artifact": self.source_artifact.id,
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{arch}"
-                    for arch in architectures
-                ],
-                "vendor": "debian",
-                "codename": "trixie",
-                "backend": "schroot",
-            },
+            task_data=LintianWorkflowData(
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+                backend=BackendType.SCHROOT,
+            ),
             architectures=architectures,
         )
 
@@ -208,12 +226,12 @@ class LintianWorkflowTests(TestCase):
         binary_artifact = self.create_binary_package("hello", "1.0.0", "all")
 
         root = self.orchestrate(
-            task_data={
-                "source_artifact": self.source_artifact.id,
-                "binary_artifacts": [binary_artifact.id],
-                "vendor": "debian",
-                "codename": "trixie",
-            },
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
             architectures=("all",),
         )
 

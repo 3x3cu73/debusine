@@ -131,7 +131,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",
                 step="autopkgtest",
@@ -167,7 +167,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtests of reverse-dependencies",
                 step="reverse-dependencies-autopkgtest",
@@ -201,7 +201,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 fail_on_severity=fail_on_severity,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="lintian",
                 step="lintian",
@@ -232,7 +232,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 architectures=architectures,
                 backend=backend,
                 arch_all_host_architecture=arch_all_host_architecture,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="piuparts",
                 step="piuparts",
