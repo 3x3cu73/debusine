@@ -275,6 +275,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 )
             ],
             build_profiles=self.data.build_profiles,
+            extra_repositories=self.data.extra_repositories,
             binnmu=self.data.binnmu,
         )
         wr = self.work_request.create_child(

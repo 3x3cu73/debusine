@@ -47,7 +47,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
     def test_create_orchestrator(self) -> None:
         """Test instantiating a SbuildWorkflow."""
-        task_data = {
+        task_data: dict[str, Any] = {
             "input": {
                 "source_artifact": 42,
             },
@@ -63,12 +63,18 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(w.data.target_distribution, "debian:bookworm")
         self.assertEqual(w.data.backend, BackendType.UNSHARE)
         self.assertEqual(w.data.architectures, ["all", "amd64"])
+        self.assertIsNone(w.data.extra_repositories)
         self.assertIsNone(w.data.binnmu)
 
         task_data["binnmu"] = {
             "changelog": "Rebuild for 64bit time_t",
             "suffix": "+b1",
         }
+        task_data["extra_repositories"] = [
+            {
+                "sources_list": "deb http://example.net/foo ./",
+            },
+        ]
         wr = WorkRequest(
             task_data=task_data,
             workspace=default_workspace(),
@@ -76,6 +82,11 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         w = SbuildWorkflow(wr)
         assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
+        assert w.data.extra_repositories is not None
+        self.assertEqual(
+            w.data.extra_repositories[0].sources_list,
+            "deb http://example.net/foo ./",
+        )
 
     @context.disable_permission_checks()
     def test_validate_input(self) -> None:
@@ -271,6 +282,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         'source_artifact': source.pk,
                     },
                     'binnmu': None,
+                    'extra_repositories': None,
                     **expected_data,
                 },
             )
@@ -423,6 +435,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         'source_artifact': source.pk,
                     },
                     'binnmu': None,
+                    'extra_repositories': None,
                     **expected_data,
                 },
             )
@@ -615,6 +628,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
+                "extra_repositories": None,
                 "backend": "unshare",
                 "environment": "debian/match:codename=bookworm",
             },
@@ -750,6 +764,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
+                "extra_repositories": None,
                 "backend": "unshare",
                 "environment": "debian/match:codename=bookworm",
             },

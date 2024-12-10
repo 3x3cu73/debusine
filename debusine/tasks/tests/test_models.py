@@ -575,7 +575,7 @@ class SbuildExtraRepositoryTests(TestCase):
                 task_models.SbuildExtraRepository(sources_list=sources_list)
 
     def test_sources_list_invalid_sources(self) -> None:
-        """Test that sources_list invalid entries."""
+        """Test that sources_list rejects invalid entries."""
         for sources_list in (
             "foobar",
             # File URLs are not permitted
