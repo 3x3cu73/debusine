@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+from functools import partial
 from typing import ClassVar
 from unittest import mock
 
@@ -30,6 +31,7 @@ from debusine.db.models import (
     default_workspace,
 )
 from debusine.db.models.auth import User
+from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.workspaces import (
     WORKSPACE_ROLES,
     WorkspaceChain,
@@ -253,6 +255,18 @@ class WorkspaceTests(TestCase):
                 workspace, name=name, category=category, user=user
             )
 
+    def assertAllow(self, value: PartialCheckResult) -> None:
+        """Check that the value is ALLOW."""
+        self.assertEqual(value, PartialCheckResult.ALLOW)
+
+    def assertDeny(self, value: PartialCheckResult) -> None:
+        """Check that the value is DENY."""
+        self.assertEqual(value, PartialCheckResult.DENY)
+
+    def assertPass(self, value: PartialCheckResult) -> None:
+        """Check that the value is PASS."""
+        self.assertEqual(value, PartialCheckResult.PASS)
+
     def test_is_valid_workspace_name(self) -> None:
         """Test is_valid_workspace_name."""
         valid_names = (
@@ -432,61 +446,125 @@ class WorkspaceTests(TestCase):
 
     def test_context_has_role_no_context(self) -> None:
         """Test context_has_role with no context set."""
-        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
+        self.assertPass(
             self.scenario.workspace.context_has_role(
-                Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
+                self.scenario.user, Workspace.Roles.OWNER
             )
-        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
+        )
+
+    def test_context_has_role_wrong_user(self) -> None:
+        """Test context_has_role with a different user than in context."""
+        self.scenario.set_current()
+        user = self.playground.create_user("test")
+        self.assertPass(
             self.scenario.workspace.context_has_role(
-                [Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER]
+                user, Workspace.Roles.OWNER
+            ),
+        )
+
+    def test_context_has_role_wrong_scope(self) -> None:
+        """Test context_has_role with a different scope than in context."""
+        self.scenario.set_current()
+        scope = self.playground.get_or_create_scope("test")
+        workspace = self.playground.create_workspace(name="test", scope=scope)
+        self.assertPass(
+            workspace.context_has_role(
+                self.scenario.user, Workspace.Roles.OWNER
             )
+        )
+
+    def test_context_has_role_wrong_workspace(self) -> None:
+        """Test context_has_role with a different workspace than in context."""
+        # User is owner of the scope, not of the workspace
+        self.playground.create_group_role(
+            self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
+        )
+
+        self.scenario.set_current()
+        workspace = self.playground.create_workspace(name="test")
+
+        # Not enough information to decide about workspace roles
+        self.assertPass(
+            workspace.context_has_role(
+                self.scenario.user, Workspace.Roles.OWNER
+            )
+        )
+
+        # Enough information to decide about scope roles
+        self.assertAllow(
+            workspace.context_has_role(
+                self.scenario.user, scope_roles=Scope.Roles.OWNER
+            )
+        )
+
+    def test_context_has_role_no_roles(self) -> None:
+        """Test context_has_role with no roles."""
+        with self.assertRaisesRegex(
+            ValueError,
+            r"context_has_role needs at least one workspace or scope role",
+        ):
+            self.scenario.workspace.context_has_role(self.scenario.user, ())
 
     def test_context_has_role(self) -> None:
         """Test context_has_role."""
+        user = self.scenario.user
         workspace = self.scenario.workspace
+
+        # Shortcut for more concise tests
+        f = partial(workspace.context_has_role, user)
+
         with context.local():
             self.scenario.set_current()
-            self.assertFalse(workspace.context_has_role(Workspace.Roles.OWNER))
-            self.assertFalse(
-                workspace.context_has_role([Workspace.Roles.OWNER])
-            )
+            self.assertDeny(f(Workspace.Roles.OWNER))
+            self.assertDeny(f([Workspace.Roles.OWNER]))
+            self.assertDeny(f(scope_roles=Scope.Roles.OWNER))
+            self.assertDeny(f(scope_roles=[Scope.Roles.OWNER]))
 
-        self.playground.create_group_role(
+        # User becomes scope owner
+        scope_group = self.playground.create_group_role(
             self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
         )
         with context.local():
             self.scenario.set_current()
-            self.assertFalse(workspace.context_has_role(Workspace.Roles.OWNER))
-            self.assertFalse(
-                workspace.context_has_role([Workspace.Roles.OWNER])
+            self.assertDeny(f(Workspace.Roles.OWNER))
+            self.assertDeny(f([Workspace.Roles.OWNER]))
+            self.assertAllow(f(scope_roles=Scope.Roles.OWNER))
+            self.assertAllow(f(scope_roles=[Scope.Roles.OWNER]))
+            self.assertAllow(
+                f(Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER)
             )
-            self.assertTrue(
-                workspace.context_has_role(
-                    Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
-                )
-            )
-            self.assertTrue(
-                workspace.context_has_role(
-                    [Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER]
-                )
+            self.assertAllow(
+                f([Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER])
             )
 
+        # User becomes workspace owner
         self.playground.create_group_role(
             workspace, Workspace.Roles.OWNER, self.scenario.user
         )
         with context.local():
             self.scenario.set_current()
-            self.assertTrue(workspace.context_has_role(Workspace.Roles.OWNER))
-            self.assertTrue(workspace.context_has_role([Workspace.Roles.OWNER]))
-            self.assertTrue(
-                workspace.context_has_role(
-                    Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
-                ),
+            self.assertAllow(f(Workspace.Roles.OWNER))
+            self.assertAllow(f([Workspace.Roles.OWNER]))
+            self.assertAllow(
+                f(Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER)
             )
-            self.assertTrue(
-                workspace.context_has_role(
-                    [Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER]
-                )
+            self.assertAllow(
+                f([Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER])
+            )
+
+        # Use is not scope owner anymore, but remains workspace owner
+        scope_group.delete()
+        with context.local():
+            self.scenario.set_current()
+            self.assertAllow(f(Workspace.Roles.OWNER))
+            self.assertAllow(f([Workspace.Roles.OWNER]))
+            self.assertDeny(f(scope_roles=Scope.Roles.OWNER))
+            self.assertDeny(f(scope_roles=[Scope.Roles.OWNER]))
+            self.assertAllow(
+                f(Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER)
+            )
+            self.assertAllow(
+                f([Workspace.Roles.OWNER], scope_roles=[Scope.Roles.OWNER])
             )
 
     @context.disable_permission_checks()
@@ -900,6 +978,21 @@ class WorkspaceTests(TestCase):
                 with self.assertNumQueries(0):
                     workspace.set_current()
                 self.assertEqual(context.workspace_roles, frozenset((role,)))
+
+    def test_predicate_deny_from_context(self) -> None:
+        """Test predicates propagating DENY from context_has_role."""
+        self.scenario.workspace.public = False
+        self.scenario.workspace.save()
+        with mock.patch(
+            "debusine.db.models.workspaces.Workspace.context_has_role",
+            return_value=PartialCheckResult.DENY,
+        ):
+            self.assertFalse(
+                self.scenario.workspace.can_display(self.scenario.user)
+            )
+            self.assertFalse(
+                self.scenario.workspace.can_create_artifacts(self.scenario.user)
+            )
 
     def test_can_display_public(self) -> None:
         """Test the can_display predicate on public workspaces."""

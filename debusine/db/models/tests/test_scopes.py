@@ -9,13 +9,15 @@
 
 """Unit tests for the scopes models."""
 from typing import ClassVar
+from unittest import mock
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from debusine.db.context import ContextConsistencyError, context
+from debusine.db.context import context
 from debusine.db.models import Group, Scope
+from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
@@ -33,6 +35,18 @@ class ScopeTests(TestCase):
     """Tests for the Scope class."""
 
     scenario = scenarios.DefaultScopeUser()
+
+    def assertAllow(self, value: PartialCheckResult) -> None:
+        """Check that the value is ALLOW."""
+        self.assertEqual(value, PartialCheckResult.ALLOW)
+
+    def assertDeny(self, value: PartialCheckResult) -> None:
+        """Check that the value is DENY."""
+        self.assertEqual(value, PartialCheckResult.DENY)
+
+    def assertPass(self, value: PartialCheckResult) -> None:
+        """Check that the value is PASS."""
+        self.assertEqual(value, PartialCheckResult.PASS)
 
     def test_create(self) -> None:
         """Test basic behavior."""
@@ -156,28 +170,53 @@ class ScopeTests(TestCase):
 
     def test_context_has_role_no_context(self) -> None:
         """Test context_has_role with no context set."""
-        scope = self.scenario.scope
-        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
-            scope.context_has_role(Scope.Roles.OWNER)
-        with self.assertRaisesRegex(ContextConsistencyError, "user is not set"):
-            scope.context_has_role([Scope.Roles.OWNER])
+        self.assertPass(
+            self.scenario.scope.context_has_role(
+                self.scenario.user, Scope.Roles.OWNER
+            )
+        )
+
+    def test_context_has_role_wrong_user(self) -> None:
+        """Test context_has_role with a different user than in context."""
+        self.scenario.set_current()
+        user = self.playground.create_user("test")
+        self.assertPass(
+            self.scenario.scope.context_has_role(user, Scope.Roles.OWNER)
+        )
+
+    def test_context_has_role_wrong_scope(self) -> None:
+        """Test context_has_role with a different scope than in context."""
+        self.scenario.set_current()
+        scope = self.playground.get_or_create_scope("test")
+        self.assertPass(
+            scope.context_has_role(self.scenario.user, Scope.Roles.OWNER)
+        )
+
+    def test_context_has_role_no_roles(self) -> None:
+        """Test context_has_role with no roles."""
+        with self.assertRaisesRegex(
+            ValueError, r"context_has_role needs at least one role"
+        ):
+            self.scenario.scope.context_has_role(self.scenario.user, ())
 
     def test_context_has_role(self) -> None:
         """Test context_has_role."""
         scope = self.scenario.scope
+        user = self.scenario.user
 
         with context.local():
             self.scenario.set_current()
-            self.assertFalse(scope.context_has_role(Scope.Roles.OWNER))
-            self.assertFalse(scope.context_has_role([Scope.Roles.OWNER]))
+            self.assertDeny(scope.context_has_role(user, Scope.Roles.OWNER))
+            self.assertDeny(scope.context_has_role(user, [Scope.Roles.OWNER]))
 
         self.playground.create_group_role(
             scope, Scope.Roles.OWNER, self.scenario.user
         )
+
         with context.local():
             self.scenario.set_current()
-            self.assertTrue(scope.context_has_role(Scope.Roles.OWNER))
-            self.assertTrue(scope.context_has_role([Scope.Roles.OWNER]))
+            self.assertAllow(scope.context_has_role(user, Scope.Roles.OWNER))
+            self.assertAllow(scope.context_has_role(user, [Scope.Roles.OWNER]))
 
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
@@ -200,6 +239,16 @@ class ScopeTests(TestCase):
             [AnonymousUser(), self.scenario.user],
             denied=self.scenario.scope,
         )
+
+    def test_predicate_deny_from_context(self) -> None:
+        """Test predicates propagating DENY from context_has_role."""
+        with mock.patch(
+            "debusine.db.models.scopes.Scope.context_has_role",
+            return_value=PartialCheckResult.DENY,
+        ):
+            self.assertFalse(
+                self.scenario.scope.can_create_workspace(self.scenario.user)
+            )
 
     def test_can_create_workspace_owner(self) -> None:
         """Test can_create_workspace with user owner of the scope."""

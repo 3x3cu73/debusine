@@ -9,6 +9,7 @@
 
 """Basic permission check infrastructure."""
 
+import enum
 import functools
 from collections.abc import Callable, Collection
 from typing import (
@@ -34,6 +35,19 @@ if TYPE_CHECKING:
 
 class Roles(TextChoices):
     """TextChoices used as roles."""
+
+
+class PartialCheckResult(enum.StrEnum):
+    """
+    Result value enum for a partial check predicate.
+
+    This is used by composable check methods, which can either report not
+    having enough information to decide, or take an allow/deny decision.
+    """
+
+    ALLOW = "allow"
+    DENY = "deny"
+    PASS = "pass"
 
 
 #: Type alias for the user variable used by permission predicates

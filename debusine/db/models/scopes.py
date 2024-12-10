@@ -10,8 +10,17 @@
 """Data models for db scopes."""
 
 import re
-from collections.abc import Sequence
-from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
+from collections.abc import Collection
+from typing import (
+    Any,
+    Generic,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    Union,
+    assert_never,
+    cast,
+)
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -20,6 +29,7 @@ from django.db.models import QuerySet, UniqueConstraint
 from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
     ROLES,
     permission_check,
@@ -146,22 +156,42 @@ class Scope(models.Model):
         if not user.is_authenticated:
             return False
         # Shortcut to avoid hitting the database for common cases
-        if self == context.scope:
-            return self.context_has_role(Scope.Roles.OWNER)
+        match self.context_has_role(user, Scope.Roles.OWNER):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return (
             Scope.objects.can_create_workspace(user).filter(pk=self.pk).exists()
         )
 
     def context_has_role(
-        self, roles: ScopeRoles | Sequence[ScopeRoles]
-    ) -> bool:
-        """Check if the current user has at least one of the given roles."""
+        self, user: "User", roles: ScopeRoles | Collection[ScopeRoles]
+    ) -> PartialCheckResult:
+        """
+        Check user roles in the current context.
+
+        :returns:
+          * ALLOW if the context has enough information to determine that the
+            user has at least one of the given roles
+          * DENY if the context has enough information to determine that the
+            user does not have any of the given roles
+          * PASS if the context does not have enough information to decide
+        """
+        if not roles:
+            raise ValueError("context_has_role needs at least one role")
+        if context.user != user or context.scope != self:
+            return PartialCheckResult.PASS
         if isinstance(roles, ScopeRoles):
             roles = (roles,)
         for role in roles:
             if role in context.scope_roles:
-                return True
-        return False
+                return PartialCheckResult.ALLOW
+        return PartialCheckResult.DENY
 
     def assign_role(
         self, role: "ScopeRole.Roles", group: "Group"
