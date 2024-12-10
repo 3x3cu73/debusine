@@ -307,57 +307,9 @@ class Sbuild(
             cmd.append("--no-source")
 
         cmd.append("--arch=" + self.data.host_architecture)
-
-        if self.backend == "schroot":
-            # Using cast because SbuildTaskData validators enforce that
-            # distribution is not None if backend is schroot
-            cmd.append("--dist=" + cast(str, self.data.distribution))
-        else:
-            # set in configure_for_execution
-            if self.executor is None:
-                raise AssertionError("self.executor not set")
-            distribution = self.executor.system_image.data["codename"]
-            cmd.append(f"--dist={distribution}")
-            if self.backend == "unshare":
-                cmd += [
-                    "--chroot-mode=unshare",
-                    f"--chroot={self.executor.image_name()}",
-                    # Remove any dangling resolv.conf symlink (from
-                    # systemd-resolved installed in the environment, #1071736)
-                    "--chroot-setup-commands=rm -f /etc/resolv.conf",
-                ]
-            else:
-                virt_server = self.executor.autopkgtest_virt_server()
-                cmd += [
-                    "--chroot-mode=autopkgtest",
-                    f"--autopkgtest-virt-server={virt_server}",
-                ] + [
-                    f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
-                    for opt in self.executor.autopkgtest_virt_args()
-                ]
-
-        for extra_repository in self.data.extra_repositories or []:
-            cmd.append(f"--extra-repository={extra_repository.sources_list}")
-        for key_file in self._extra_repository_keys:
-            cmd.append(f"--extra-repository-key={key_file}")
-
-        # binNMU
-        if self.data.binnmu is not None:
-            cmd.append(f"--make-binNMU={self.data.binnmu.changelog}")
-            cmd.append(f"--append-to-version={self.data.binnmu.suffix}")
-            cmd.append("--binNMU=0")
-            if self.data.binnmu.timestamp is not None:
-                rfc5322date = email.utils.format_datetime(
-                    self.data.binnmu.timestamp
-                )
-                cmd.append(f"--binNMU-timestamp={rfc5322date}")
-            maintainer: str | None
-            if self.data.binnmu.maintainer is not None:
-                maintainer = str(self.data.binnmu.maintainer)
-            else:
-                assert self.dynamic_data
-                maintainer = self.dynamic_data.binnmu_maintainer
-            cmd.append(f"--maintainer={maintainer}")
+        cmd += self._cmdline_backend()
+        cmd += self._cmdline_extra_repository()
+        cmd += self._cmdline_binnmu()
 
         if self.data.build_profiles:
             cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
@@ -371,6 +323,71 @@ class Sbuild(
         cmd.append(str(self._dsc_file))
 
         return cmd
+
+    def _cmdline_backend(self) -> list[str]:
+        """Generate command line arguments for the backend and environment."""
+        if self.backend == "schroot":
+            # Using cast because SbuildTaskData validators enforce that
+            # distribution is not None if backend is schroot
+            return ["--dist=" + cast(str, self.data.distribution)]
+
+        # set in configure_for_execution
+        if self.executor is None:
+            raise AssertionError("self.executor not set")
+
+        distribution = self.executor.system_image.data["codename"]
+        args: list[str] = [f"--dist={distribution}"]
+        if self.backend == "unshare":
+            args += [
+                "--chroot-mode=unshare",
+                f"--chroot={self.executor.image_name()}",
+                # Remove any dangling resolv.conf symlink (from
+                # systemd-resolved installed in the environment, #1071736)
+                "--chroot-setup-commands=rm -f /etc/resolv.conf",
+            ]
+        else:
+            virt_server = self.executor.autopkgtest_virt_server()
+            args += [
+                "--chroot-mode=autopkgtest",
+                f"--autopkgtest-virt-server={virt_server}",
+            ] + [
+                f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
+                for opt in self.executor.autopkgtest_virt_args()
+            ]
+        return args
+
+    def _cmdline_extra_repository(self) -> list[str]:
+        """Generate the command line arguments for extra_repositories."""
+        args: list[str] = []
+        for extra_repository in self.data.extra_repositories or []:
+            args.append(f"--extra-repository={extra_repository.sources_list}")
+        for key_file in self._extra_repository_keys:
+            args.append(f"--extra-repository-key={key_file}")
+        return args
+
+    def _cmdline_binnmu(self) -> list[str]:
+        """Generate the command line arguments for binnmu."""
+        if self.data.binnmu is None:
+            return []
+
+        args: list[str] = [
+            f"--make-binNMU={self.data.binnmu.changelog}",
+            f"--append-to-version={self.data.binnmu.suffix}",
+            "--binNMU=0",
+        ]
+        if self.data.binnmu.timestamp is not None:
+            rfc5322date = email.utils.format_datetime(
+                self.data.binnmu.timestamp
+            )
+            args.append(f"--binNMU-timestamp={rfc5322date}")
+        maintainer: str | None
+        if self.data.binnmu.maintainer is not None:
+            maintainer = str(self.data.binnmu.maintainer)
+        else:
+            assert self.dynamic_data
+            maintainer = self.dynamic_data.binnmu_maintainer
+        args.append(f"--maintainer={maintainer}")
+        return args
 
     def _cmd_env(self) -> dict[str, str] | None:
         """Set DEB_BUILD_OPTIONS for build profiles."""
