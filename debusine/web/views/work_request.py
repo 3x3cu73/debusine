@@ -140,7 +140,7 @@ class WorkRequestDetailView(
     def get_manual_unblock_log(self) -> list[dict[str, Any]]:
         """Get a representation of the manual unblock log."""
         workflow_data = self.object.workflow_data
-        if workflow_data is None or workflow_data.manual_unblock is None:
+        if workflow_data.manual_unblock is None:
             return []
 
         users = {

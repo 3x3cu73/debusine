@@ -90,8 +90,7 @@ class UpdateEnvironmentsWorkflow(
                     task_data = SystemImageBuildData(**child.task_data)
                 case _ as unreachable:
                     assert_never(unreachable)
-            workflow_data = child.workflow_data
-            group = None if workflow_data is None else workflow_data.group
+            group = child.workflow_data.group
             action_variables = [
                 ActionVariables(
                     codename=action.variables["codename"],
