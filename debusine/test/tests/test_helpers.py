@@ -22,6 +22,7 @@ import responses
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.db import transaction
 from django.http.response import HttpResponse
 from django.test import TestCase
 from django.utils import timezone
@@ -29,7 +30,13 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from debusine.db.context import context
-from debusine.db.models import ArtifactRelation, FileStore, Scope, User
+from debusine.db.models import (
+    ArtifactRelation,
+    FileStore,
+    Scope,
+    User,
+    Workspace,
+)
 from debusine.server.views import ProblemResponse
 from debusine.test import TestHelpersMixin
 from debusine.test.django import (
@@ -516,6 +523,28 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
         if content_type := getattr(response, "content_type", False):
             response.headers["Content-Type"] = content_type
 
+    def test_ephemeral_savepoint(self) -> None:
+        """Test ephemeral_savepoint."""
+        with self.ephemeral_savepoint():
+            scope = self.playground.get_or_create_scope(
+                "test_ephemeral_savepoint"
+            )
+        self.assertFalse(Scope.objects.filter(pk=scope.pk).exists())
+
+    def test_ephemeral_savepoint_with_exception(self) -> None:
+        """Test ephemeral_savepoint with exceptions."""
+        with (
+            self.assertRaisesRegex(RuntimeError, r"expected error"),
+            self.ephemeral_savepoint() as sid,
+        ):
+            scope = self.playground.get_or_create_scope(
+                "test_ephemeral_savepoint"
+            )
+            raise RuntimeError("expected error")
+        self.assertTrue(Scope.objects.filter(pk=scope.pk).exists())
+        transaction.savepoint_rollback(sid)
+        self.assertFalse(Scope.objects.filter(pk=scope.pk).exists())
+
     def test_test_check_predicate_unscoped_resources(self) -> None:
         """Test checking permissions on unscoped resources."""
         scope = self.playground.get_default_scope()
@@ -693,6 +722,83 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             "* can_display for playground selects nothing"
             " instead of debusine/System\n",
         )
+
+    def test_build_permission_when_role_testlist(self) -> None:
+        """Test the _build_permission_when_role_testlist method."""
+        scope = self.playground.get_or_create_scope("scope")
+        workspace = self.playground.create_workspace(
+            name="workspace", scope=scope
+        )
+        # Alias the long function name
+        f = self._build_permission_when_role_testlist
+        self.assertEqual(
+            f(scope.can_display, "owner", scope_roles="owner"),
+            [
+                (scope, Scope.Roles.OWNER),
+                (scope, Scope.Roles.OWNER),
+            ],
+        )
+        self.assertEqual(
+            f(
+                workspace.can_display,
+                [Workspace.Roles.OWNER, "contributor"],
+                scope_roles="owner",
+                workspace_roles="owner",
+            ),
+            [
+                (scope, Scope.Roles.OWNER),
+                (workspace, Workspace.Roles.OWNER),
+                (workspace, Workspace.Roles.OWNER),
+                (workspace, Workspace.Roles.CONTRIBUTOR),
+            ],
+        )
+        with self.assertRaises(AssertionError):
+            f(scope.can_display, workspace_roles="owner")
+
+    def test_assertPermissionWhenRole(self) -> None:
+        """Test assertPermissionWhenRole."""
+        scope = self.playground.get_or_create_scope("scope")
+        workspace = self.playground.create_workspace(
+            name="workspace", scope=scope
+        )
+        user = self.playground.get_default_user()
+        self.assertPermissionWhenRole(
+            scope.can_create_workspace, user, roles="owner"
+        )
+        self.assertPermissionWhenRole(
+            scope.can_create_workspace, user, scope_roles="owner"
+        )
+        self.assertNoPermissionWhenRole(
+            workspace.can_create_arbitrary_work_requests, user, "contributor"
+        )
+        with self.assertRaisesRegex(
+            self.failureException, r"is false even with contributor"
+        ):
+            self.assertPermissionWhenRole(
+                workspace.can_create_arbitrary_work_requests,
+                user,
+                "contributor",
+            )
+        with self.assertRaisesRegex(
+            self.failureException, r"is true when given owner"
+        ):
+            self.assertNoPermissionWhenRole(
+                scope.can_create_workspace, user, roles="owner"
+            )
+
+    def test_assertPermissionWhenRole_had_perm(self) -> None:
+        """Test assertPermissionWhenRole when permission was already there."""
+        scope = self.playground.get_default_scope()
+        user = self.playground.get_default_user()
+        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        with self.assertRaisesRegex(
+            self.failureException, r"is true even without owner"
+        ):
+            self.assertPermissionWhenRole(scope.can_display, user, "owner")
+        with self.assertRaisesRegex(
+            self.failureException, r"is true even without owner"
+        ):
+            self.assertNoPermissionWhenRole(scope.can_display, user, "owner")
 
 
 class PermissionOverrideTests(TestCase):
