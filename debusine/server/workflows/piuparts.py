@@ -74,18 +74,17 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
             )
 
             # Create work-request (idempotent)
-            task_data = PiupartsData(
-                backend=backend,
-                environment=environment,
-                input=PiupartsDataInput(
-                    binary_artifacts=arch_subset_binary_artifacts,
-                ),
-                host_architecture=host_architecture,
-                base_tgz=base_tgz,
-            )
             wr = self.work_request_ensure_child(
                 task_name="piuparts",
-                task_data=task_data.dict(),
+                task_data=PiupartsData(
+                    backend=backend,
+                    environment=environment,
+                    input=PiupartsDataInput(
+                        binary_artifacts=arch_subset_binary_artifacts,
+                    ),
+                    host_architecture=host_architecture,
+                    base_tgz=base_tgz,
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Piuparts {architecture}",
                     step=f"piuparts-{architecture}",

@@ -27,7 +27,10 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianUpload,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -53,6 +56,7 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
+    BaseTaskData,
     LookupMultiple,
     LookupSingle,
     TaskTypes,
@@ -313,7 +317,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def work_request_ensure_child(
         self,
         task_name: str,
-        task_data: dict[str, Any],
+        task_data: BaseTaskData,
         workflow_data: WorkRequestWorkflowData,
         task_type: TaskTypes = TaskTypes.WORKER,
     ) -> WorkRequest:
@@ -325,7 +329,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                task_data=task_data,
+                task_data=model_to_json_serializable_dict(
+                    task_data, exclude_unset=True
+                ),
                 workflow_data_json=workflow_data.dict(exclude_unset=True),
                 task_type=task_type,
             )

@@ -126,7 +126,7 @@ class MakeSignedSourceWorkflow(
                     template_artifact=template_artifact,
                     binary_artifacts=binary_artifacts,
                 ),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Extract for signing {architecture}",
                 step=f"extract-for-signing-{architecture}",
@@ -180,9 +180,7 @@ class MakeSignedSourceWorkflow(
         """
         wr = self.work_request_ensure_child(
             task_name="sign",
-            task_data=SignData(
-                purpose=purpose, unsigned=unsigned, key=key
-            ).dict(exclude_unset=True),
+            task_data=SignData(purpose=purpose, unsigned=unsigned, key=key),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Sign {architecture}",
                 step=f"sign-{architecture}",
@@ -216,7 +214,7 @@ class MakeSignedSourceWorkflow(
                 environment=environment,
                 template=template,
                 signed=LookupMultiple.parse_obj([signed]),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Assemble signed source {architecture}",
                 step=f"assemble-signed-source-{architecture}",
@@ -248,7 +246,7 @@ class MakeSignedSourceWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Sbuild {architecture}",
                 step=f"sbuild-{architecture}",

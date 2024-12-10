@@ -90,7 +90,7 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
                 exclude_tags=exclude_tags,
                 fail_on_severity=fail_on_severity,
                 target_distribution=target_distribution,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Lintian for {architecture}",
                 step=f"lintian-{architecture}",

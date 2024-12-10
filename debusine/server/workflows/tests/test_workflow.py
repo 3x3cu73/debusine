@@ -501,9 +501,7 @@ class WorkflowTests(TestCase):
 
         wr_created = w.work_request_ensure_child(
             task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test").dict(
-                exclude_unset=True
-            ),
+            task_data=DebsignData(unsigned=10, key="test"),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Sign upload",
                 step="debsign",
@@ -516,9 +514,7 @@ class WorkflowTests(TestCase):
         # Try creating a new one (same task_name, task_data, workflow_data...)
         wr_returned = w.work_request_ensure_child(
             task_name="debsign",
-            task_data=DebsignData(unsigned=10, key="test").dict(
-                exclude_unset=True
-            ),
+            task_data=DebsignData(unsigned=10, key="test"),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Sign upload",
                 step="debsign",

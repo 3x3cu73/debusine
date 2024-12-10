@@ -266,10 +266,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     'backend': 'schroot',
                     'distribution': "bookworm",
                     'environment': None,
-                    'input': {
-                        'extra_binary_artifacts': [],
-                        'source_artifact': source.pk,
-                    },
+                    'input': {'source_artifact': source.pk},
                     'binnmu': None,
                     **expected_data,
                 },
@@ -418,10 +415,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     'backend': 'unshare',
                     'environment': 'debian/match:codename=bookworm',
                     'distribution': None,
-                    'input': {
-                        'extra_binary_artifacts': [],
-                        'source_artifact': source.pk,
-                    },
+                    'input': {'source_artifact': source.pk},
                     'binnmu': None,
                     **expected_data,
                 },
@@ -606,10 +600,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             child.task_data,
             {
-                "input": {
-                    "extra_binary_artifacts": [],
-                    "source_artifact": source.pk,
-                },
+                "input": {"source_artifact": source.pk},
                 "host_architecture": "amd64",
                 "distribution": None,
                 "build_components": ["any"],
@@ -741,10 +732,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         self.assertEqual(
             child.task_data,
             {
-                "input": {
-                    "extra_binary_artifacts": [],
-                    "source_artifact": source.pk,
-                },
+                "input": {"source_artifact": source.pk},
                 "host_architecture": "amd64",
                 "distribution": None,
                 "build_components": ["any"],

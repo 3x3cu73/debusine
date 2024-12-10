@@ -163,7 +163,7 @@ class PackageUploadWorkflow(
                     f"{self.data.vendor}/match:"
                     f"codename={self.data.codename}"
                 ),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Make .changes file",
                 step="source-package-upload",
@@ -194,9 +194,7 @@ class PackageUploadWorkflow(
         if key is not None:
             signer = self.work_request_ensure_child(
                 task_name="debsign",
-                task_data=DebsignData(unsigned=unsigned_artifact, key=key).dict(
-                    exclude_unset=True
-                ),
+                task_data=DebsignData(unsigned=unsigned_artifact, key=key),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Sign upload for {signer_identifier}",
                     step=f"debsign-{signer_identifier}",
@@ -207,9 +205,7 @@ class PackageUploadWorkflow(
             signer = self.work_request_ensure_child(
                 task_type=TaskTypes.WAIT,
                 task_name="externaldebsign",
-                task_data=ExternalDebsignData(unsigned=unsigned_artifact).dict(
-                    exclude_unset=True
-                ),
+                task_data=ExternalDebsignData(unsigned=unsigned_artifact),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=(
                         "Wait for signature on "
@@ -256,7 +252,7 @@ class PackageUploadWorkflow(
                             self._artifacts_pending_upload
                         )
                     ),
-                ).dict(exclude_unset=True),
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name="Merge uploads",
                     step="merge-uploads",
@@ -292,7 +288,7 @@ class PackageUploadWorkflow(
                         PackageUploadTarget, self.data.target
                     ),
                     delayed_days=self.data.delayed_days,
-                ).dict(exclude_unset=True),
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Package upload {identifier}",
                     step=f"package-upload-{identifier}",

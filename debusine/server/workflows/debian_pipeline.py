@@ -181,7 +181,7 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 environment_variant=environment_variant,
                 signing_template_names=signing_template_names,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="sbuild",
                 step="sbuild",
@@ -233,7 +233,7 @@ class DebianPipelineWorkflow(
                 lintian_fail_on_severity=lintian_fail_on_severity,
                 enable_piuparts=enable_piuparts,
                 piuparts_backend=piuparts_backend,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="QA",
                 step="qa",
@@ -289,7 +289,7 @@ class DebianPipelineWorkflow(
                 purpose=purpose,
                 key=key,
                 sbuild_backend=sbuild_backend,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="make signed source", step="make_signed_source"
             ),
@@ -340,7 +340,7 @@ class DebianPipelineWorkflow(
                 delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="package upload", step="package_upload"
             ),
