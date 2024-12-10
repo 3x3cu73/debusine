@@ -10,7 +10,7 @@
 """Basic permission check infrastructure."""
 
 import functools
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any, Optional, TYPE_CHECKING, TypeAlias, TypeVar, Union
 
 from django.contrib.auth.models import AnonymousUser
@@ -32,6 +32,32 @@ PermissionUser: TypeAlias = Union["User", AnonymousUser, None]
 
 M = TypeVar("M", bound=Model)
 QS = TypeVar("QS", bound=QuerySet[Any, Any])
+R = TypeVar("R", bound=Roles)
+
+
+def resolve_role(roles_class: type[R], role: R | str) -> R:
+    """Convert a role in various forms into the right enum."""
+    if isinstance(role, Roles):
+        if not isinstance(role, roles_class):
+            raise TypeError(f"{role!r} cannot be converted to {roles_class!r}")
+        return role
+    # Roles are TextChoices which are instances of str, and therefore also of
+    # Collection. This test intends to catch all role names and Roles instances
+    if isinstance(role, str):
+        return roles_class(role)
+    raise TypeError(f"{role!r} cannot be converted to {roles_class!r}")
+
+
+def resolve_roles_list(
+    roles_class: type[R], roles: R | str | Collection[R | str]
+) -> list[R]:
+    """Convert roles into a list of the right enum."""
+    # Roles are TextChoices which are instances of str, and therefore also of
+    # Collection. This test intends to catch all roles that are not actual
+    # collections of roles
+    if isinstance(roles, str):
+        return [resolve_role(roles_class, roles)]
+    return [resolve_role(roles_class, r) for r in roles]
 
 
 def ROLES(user: "User", /, *roles: "Roles", member: str | None = None) -> Q:
