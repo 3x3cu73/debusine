@@ -493,6 +493,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'build_profiles': None,
                 'distribution': None,
                 'environment': environment_item.artifact.pk,
+                'extra_repositories': None,
                 'host_architecture': 'all',
                 'input': {
                     'extra_binary_artifacts': (),
@@ -548,6 +549,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'build_profiles': None,
                 'distribution': None,
                 'environment': environment.pk,
+                'extra_repositories': None,
                 'host_architecture': 'all',
                 'input': {
                     'extra_binary_artifacts': (),
@@ -683,6 +685,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'build_profiles': None,
                 'distribution': None,
                 'environment': environment.pk,
+                'extra_repositories': None,
                 'host_architecture': 'all',
                 'input': {
                     'extra_binary_artifacts': (),

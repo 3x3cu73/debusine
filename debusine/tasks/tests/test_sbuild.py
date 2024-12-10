@@ -490,6 +490,60 @@ class SbuildTaskTests(
             ),
         )
 
+    def test_write_extra_repository_keys_no_keys(self) -> None:
+        """Test repositories without keys."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact": source_artifact.id,
+                },
+                "extra_repositories": [
+                    {
+                        "sources_list": "deb http://example.net unstable main",
+                    },
+                ],
+            }
+        )
+        self.mock_debusine()
+
+        self.task._write_extra_repository_keys(directory)
+
+        self.assertEqual(self.task._extra_repository_keys, [])
+
+    def test_write_extra_repository_keys_two_keys(self) -> None:
+        """Test repositories with two keys."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact": source_artifact.id,
+                },
+                "extra_repositories": [
+                    {
+                        "sources_list": "deb http://example.net/ a a",
+                        "authentication_key": "KEY A",
+                    },
+                    {
+                        "sources_list": "deb http://example.net/ b b",
+                        "authentication_key": "KEY B",
+                    },
+                ],
+            }
+        )
+        self.mock_debusine()
+
+        self.task._write_extra_repository_keys(directory)
+
+        self.assertEqual(len(self.task._extra_repository_keys), 2)
+        expected_keys = ["KEY A", "KEY B"]
+        for key_file, expected_key in zip(
+            self.task._extra_repository_keys, expected_keys
+        ):
+            self.assertEqual(key_file.read_text(), expected_key)
+
     def test_cmdline_fixed_parameters(self) -> None:
         """Test fixed command line parameters."""
         self.configure_task()
@@ -519,6 +573,52 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
 
         self.assertIn("--dist=jessie", cmdline)
+
+    def test_cmdline_extra_repositories(self) -> None:
+        """Ensure the --extra-repository= parameter is passed to sbuild."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "extra_repositories": [
+                    {
+                        "sources_list": "deb http://example.com/ unstable main",
+                    },
+                ],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(
+            "--extra-repository=deb http://example.com/ unstable main", cmdline
+        )
+
+    def test_cmdline_extra_repository_keys(self) -> None:
+        """Ensure the --extra-repository-key= parameter is passed to sbuild."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "jessie",
+                "extra_repositories": [
+                    {
+                        "sources_list": "deb http://example.com/ unstable main",
+                        "authentication_key": "secret key",
+                    },
+                ],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+        self.task._extra_repository_keys = [Path("/tmp/key.asc")]
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn("--extra-repository-key=/tmp/key.asc", cmdline)
 
     def test_cmdline_binnmu(self) -> None:
         """Check binnmu command line."""

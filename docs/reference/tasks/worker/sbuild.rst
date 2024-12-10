@@ -9,7 +9,6 @@ a subset of the possible options at this time.
 
 Currently unsupported ``PackageBuild`` task keys:
 
-* ``extra_repositories``
 * ``build_architecture``
 * ``build_options``
 * ``build_path``

@@ -71,6 +71,7 @@ class Sbuild(
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
+        self._extra_repository_keys: list[Path] = []
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -263,7 +264,21 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
+        self._write_extra_repository_keys(destination)
+
         return True
+
+    def _write_extra_repository_keys(self, destination: Path) -> None:
+        """Write extra_repositories keys to files in destination."""
+        keys = [
+            extra_repository.authentication_key
+            for extra_repository in self.data.extra_repositories or []
+            if extra_repository.authentication_key
+        ]
+        for i, key in enumerate(keys):
+            path = destination / f"extra_apt_key_{i}.asc"
+            path.write_text(key)
+            self._extra_repository_keys.append(path)
 
     def _cmdline(self) -> list[str]:
         """
@@ -320,6 +335,11 @@ class Sbuild(
                     f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
                     for opt in self.executor.autopkgtest_virt_args()
                 ]
+
+        for extra_repository in self.data.extra_repositories or []:
+            cmd.append(f"--extra-repository={extra_repository.sources_list}")
+        for key_file in self._extra_repository_keys:
+            cmd.append(f"--extra-repository-key={key_file}")
 
         # binNMU
         if self.data.binnmu is not None:

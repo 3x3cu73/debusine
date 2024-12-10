@@ -966,12 +966,32 @@ class SbuildBuildComponent(StrEnum):
     SOURCE = "source"
 
 
+class SbuildExtraRepository(BaseTaskDataModel):
+    """extra_repositories for sbuild task."""
+
+    sources_list: str
+    authentication_key: str | None = None
+
+    @pydantic.validator("sources_list")
+    @classmethod
+    def sources_list_regex(cls, sources_list: str) -> str:
+        """Ensure that sources_list matches a regex."""
+        # Replace with an Annotated[str] in pydantic 2
+        if not re.match(r"^deb(-src)? https?://(\w|[./ -])+$", sources_list):
+            raise ValueError(
+                "Invalid sources_list, must be in the form: "
+                "deb[-src] http://... release components"
+            )
+        return sources_list
+
+
 class SbuildData(BaseTaskDataWithExecutor):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
     host_architecture: str
     distribution: str | None = None
+    extra_repositories: list[SbuildExtraRepository] | None = None
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )

@@ -561,6 +561,33 @@ class AutopkgtestDataTests(TestCase):
                     )
 
 
+class SbuildExtraRepositoryTests(TestCase):
+    """Tests for SbuildExtraRepository."""
+
+    def test_sources_list_valid_sources(self) -> None:
+        """Test that sources_list accepts some typical valid sources."""
+        for sources_list in (
+            "deb http://deb.debian.org/debian stable main non-free",
+            "deb-src https://security.debian.org/ stable main",
+            "deb http://example.net ./",
+        ):
+            with self.subTest(sources_list=sources_list):
+                task_models.SbuildExtraRepository(sources_list=sources_list)
+
+    def test_sources_list_invalid_sources(self) -> None:
+        """Test that sources_list invalid entries."""
+        for sources_list in (
+            "foobar",
+            # File URLs are not permitted
+            "deb file:foo ./",
+        ):
+            with self.subTest(sources_list=sources_list):
+                with self.assertRaisesRegex(ValueError, "Invalid sources_list"):
+                    task_models.SbuildExtraRepository(
+                        sources_list=sources_list
+                    )
+
+
 class SbuildDynamicDataTests(TestCase):
     """Tests for SbuildDynamicData."""
 
