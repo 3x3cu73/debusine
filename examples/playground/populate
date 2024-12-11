@@ -47,7 +47,7 @@ from debusine.db.models import (  # noqa: E402
     WorkRequest,
     Workspace,
 )
-from debusine.db.playground import Playground  # noqa: E402
+from debusine.db.playground import Playground, scenarios  # noqa: E402
 
 
 def debusine(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
@@ -91,30 +91,31 @@ def debusine_admin(
         return subprocess.run(cmdline, **kwargs)
 
 
-class Populate(Playground):
+class Populate:
     """Populate a database with simulated activity."""
 
     def __init__(self):
         """Initialize playground generator."""
-        super().__init__(
+        self.playground = Playground(
             default_user_password="playground",
             default_workspace_name="Playground",
         )
+        self.scenario = self.playground.build_scenario(scenarios.UIPlayground())
 
     @cached_property
     def workspace(self) -> Workspace:
         """Return the Playground workspace."""
-        return self.get_default_workspace()
+        return self.playground.get_default_workspace()
 
     @cached_property
     def user(self) -> User:
         """Return the Playground user."""
-        return self.get_default_user()
+        return self.playground.get_default_user()
 
     @cached_property
     def suite_collection(self) -> Collection:
         """Return a debian:suite collection."""
-        return self.create_collection(
+        return self.playground.create_collection(
             workspace=self.workspace,
             name="play_bookworm",
             category=CollectionCategory.SUITE,
@@ -133,7 +134,7 @@ class Populate(Playground):
     @cached_property
     def archive_collection(self) -> Collection:
         """Return a debian:archive collection."""
-        return self.create_collection(
+        return self.playground.create_collection(
             name="play_debian",
             category="debian:archive",
             workspace=self.workspace,
@@ -168,25 +169,25 @@ class Populate(Playground):
 
     def populate_suite(self):
         """Populate the debian:suite collection with artifacts."""
-        hello = self.create_source_artifact(
+        hello = self.playground.create_source_artifact(
             name="hello", version="1.0-1", create_files=True
         )
-        wr = self.simulate_package_build(hello, architecture="amd64")
+        wr = self.playground.simulate_package_build(hello, architecture="amd64")
         self.add_results_to_suite(wr)
 
-        dpkg = self.create_source_artifact(
+        dpkg = self.playground.create_source_artifact(
             name="dpkg", version="1.21.22", create_files=True
         )
-        wr = self.simulate_package_build(dpkg, architecture="amd64")
+        wr = self.playground.simulate_package_build(dpkg, architecture="amd64")
         self.add_results_to_suite(wr)
-        wr = self.simulate_package_build(dpkg, architecture="armhf")
+        wr = self.playground.simulate_package_build(dpkg, architecture="armhf")
         self.add_results_to_suite(wr)
 
     def populate_users(self):
         """Set password for test user."""
-        self.user.set_password("playground")
-        self.user.save()
-        self.create_group_role(self.workspace, Workspace.Roles.OWNER, self.user)
+        self.playground.create_group_role(
+            self.workspace, Workspace.Roles.OWNER, self.user
+        )
 
     def populate_work_requests(self) -> None:
         """Simulate some work requests."""
@@ -218,11 +219,11 @@ class Populate(Playground):
 
     def populate_workflow(self) -> None:
         """Simulate a workflow."""
-        sbuild_template = self.create_workflow_template(
+        sbuild_template = self.playground.create_workflow_template(
             name="Build package", task_name="sbuild", task_data={}
         )
 
-        udev = self.create_source_artifact(
+        udev = self.playground.create_source_artifact(
             name="udev", version="252.26-1~deb12u2", create_files=True
         )
 
@@ -236,21 +237,23 @@ class Populate(Playground):
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },
-            created_by=self.get_default_user(),
+            created_by=self.playground.get_default_user(),
         )
         workflow.mark_running()
         workflow.save()
 
         # A successful build
-        self.simulate_package_build(
+        self.playground.simulate_package_build(
             udev, workflow=workflow, architecture="amd64"
         )
 
         # A failed build
-        environment_item = self.create_debian_environment(architecture="s390x")
+        environment_item = self.playground.create_debian_environment(
+            architecture="s390x"
+        )
         assert environment_item.artifact is not None
         environment = environment_item.artifact
-        wr_s390x = self.create_sbuild_work_request(
+        wr_s390x = self.playground.create_sbuild_work_request(
             source=udev,
             architecture="s390x",
             environment=environment,

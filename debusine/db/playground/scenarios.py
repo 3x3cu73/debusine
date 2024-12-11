@@ -126,3 +126,19 @@ class DefaultContext(DefaultScopeUser):
 
 class DefaultContextAPI(DefaultScopeUserAPI, DefaultContext):
     """DefaultContext, plus a user token."""
+
+
+class UIPlayground(DefaultScopeUser):
+    """
+    Base scenario for UI tests.
+
+    This gives a default password to the test user.
+    """
+
+    def build(self, playground: "Playground") -> None:
+        """Build the scenario."""
+        super().build(playground)
+
+        # Set a password for the test user
+        self.user.set_password("playground")
+        self.user.save()
