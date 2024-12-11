@@ -12,7 +12,16 @@
 import re
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
+from typing import (
+    Any,
+    Generic,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    Union,
+    assert_never,
+    cast,
+)
 
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -27,6 +36,7 @@ from debusine.db.models import permissions
 from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
     ROLES,
     enforce,
@@ -352,16 +362,22 @@ class Workspace(models.Model):
         # TODO: see #523
         if context.worker_token:
             return True
-        if user == context.user:
-            if self == context.workspace:
-                # Already checked in set_current
+        if not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.context_has_role(
+            user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
                 return True
-            elif (
-                self.scope == context.scope
-                and Scope.Roles.OWNER in context.scope_roles
-            ):
-                # We can delegate to roles for current scope
-                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
 
     @permission_check("{user} cannot create artifacts in {resource}")
@@ -380,17 +396,19 @@ class Workspace(models.Model):
             # TODO: this allows writing to public workspaces. It reflects the
             # status quo, and it may now be what we want in the long term
             return True
-        if user == context.user:
-            if self == context.workspace and (
-                Workspace.Roles.OWNER in context.workspace_roles
-                or Workspace.Roles.CONTRIBUTOR in context.workspace_roles
-            ):
+        match self.context_has_role(
+            user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
                 return True
-            if (
-                self.scope == context.scope
-                and Scope.Roles.OWNER in context.scope_roles
-            ):
-                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return (
             Workspace.objects.can_create_artifacts(user)
             .filter(pk=self.pk)
@@ -406,11 +424,18 @@ class Workspace(models.Model):
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
             return False
-        # Shortcuts to avoid hitting the database for common cases
-        if user == context.user and self == context.workspace:
-            return self.context_has_role(
-                Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
-            )
+        # Shortcut to avoid hitting the database for common cases
+        match self.context_has_role(
+            user, Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return (
             Workspace.objects.can_create_arbitrary_work_requests(user)
             .filter(pk=self.pk)
@@ -419,19 +444,45 @@ class Workspace(models.Model):
 
     def context_has_role(
         self,
-        roles: WorkspaceRoles | Sequence[WorkspaceRoles],
+        user: "User",
+        roles: WorkspaceRoles | Sequence[WorkspaceRoles] = (),
         *,
         scope_roles: ScopeRoles | Sequence[ScopeRoles] = (),
-    ) -> bool:
-        """Check if the current user has at least one of the given roles."""
-        if scope_roles and self.scope.context_has_role(scope_roles):
-            return True
+    ) -> PartialCheckResult:
+        """
+        Check user roles in the current context.
+
+        :returns:
+          * ALLOW if the context has enough information to determine that the
+            user has at least one of the given roles
+          * DENY if the context has enough information to determine that the
+            user does not have any of the given roles
+          * PASS if the context does not have enough information to decide
+        """
+        if not roles and not scope_roles:
+            raise ValueError(
+                "context_has_role needs at least one workspace or scope role"
+            )
+
+        if not roles:
+            return self.scope.context_has_role(user, scope_roles)
+
+        if (
+            scope_roles
+            and self.scope.context_has_role(user, scope_roles)
+            == PartialCheckResult.ALLOW
+        ):
+            return PartialCheckResult.ALLOW
+
+        if context.user != user or context.workspace != self:
+            return PartialCheckResult.PASS
+
         if isinstance(roles, WorkspaceRoles):
             roles = (roles,)
         for role in roles:
             if role in context.workspace_roles:
-                return True
-        return False
+                return PartialCheckResult.ALLOW
+        return PartialCheckResult.DENY
 
     def assign_role(
         self, role: "WorkspaceRole.Roles", group: "Group"

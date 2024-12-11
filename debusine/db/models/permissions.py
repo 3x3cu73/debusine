@@ -9,9 +9,19 @@
 
 """Basic permission check infrastructure."""
 
+import enum
 import functools
 from collections.abc import Callable, Collection
-from typing import Any, Optional, TYPE_CHECKING, TypeAlias, TypeVar, Union
+from typing import (
+    Any,
+    Optional,
+    Protocol,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    Union,
+    runtime_checkable,
+)
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
@@ -27,12 +37,37 @@ class Roles(TextChoices):
     """TextChoices used as roles."""
 
 
+class PartialCheckResult(enum.StrEnum):
+    """
+    Result value enum for a partial check predicate.
+
+    This is used by composable check methods, which can either report not
+    having enough information to decide, or take an allow/deny decision.
+    """
+
+    ALLOW = "allow"
+    DENY = "deny"
+    PASS = "pass"
+
+
 #: Type alias for the user variable used by permission predicates
 PermissionUser: TypeAlias = Union["User", AnonymousUser, None]
 
 M = TypeVar("M", bound=Model)
 QS = TypeVar("QS", bound=QuerySet[Any, Any])
 R = TypeVar("R", bound=Roles)
+
+
+@runtime_checkable
+class PermissionCheckPredicate(Protocol[M]):
+    """Interface of a permission predicate on a resource."""
+
+    __self__: M
+
+    __func__: Callable[[M, "PermissionUser"], bool]
+
+    def __call__(self, user: "PermissionUser") -> bool:
+        """Test the predicate."""
 
 
 def resolve_role(roles_class: type[R], role: R | str) -> R:

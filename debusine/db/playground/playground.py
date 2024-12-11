@@ -12,7 +12,7 @@
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, TYPE_CHECKING, assert_never, overload
+from typing import Any, TYPE_CHECKING, assert_never
 
 from django.conf import settings
 from django.contrib.auth.models import Permission
@@ -53,9 +53,11 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
-from debusine.db.models.permissions import Roles, get_resource_scope
-from debusine.db.models.scopes import ScopeRoles
-from debusine.db.models.workspaces import WorkspaceRoles
+from debusine.db.models.permissions import (
+    Roles,
+    get_resource_scope,
+    resolve_role,
+)
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -167,29 +169,11 @@ class Playground(ArtifactPlayground):
         )
         return user
 
-    @overload
-    def create_group_role(
-        self,
-        resource: Scope,
-        role: ScopeRoles,
-        *users: User,
-        name: str | None = None,
-    ) -> Group: ...
-
-    @overload
-    def create_group_role(
-        self,
-        resource: Workspace,
-        role: WorkspaceRoles,
-        *users: User,
-        name: str | None = None,
-    ) -> Group: ...
-
     @context.disable_permission_checks()
     def create_group_role(
         self,
         resource: Model,
-        role: Roles,
+        role: Roles | str,
         *users: User,
         name: str | None = None,
     ) -> Group:
@@ -197,6 +181,7 @@ class Playground(ArtifactPlayground):
         if name is None:
             name = f"{str(resource).replace('/', '-')}-{role}"
 
+        role = resolve_role(getattr(resource, "Roles"), role)
         group_scope = get_resource_scope(resource)
         group, created = Group.objects.get_or_create(
             scope=group_scope, name=name

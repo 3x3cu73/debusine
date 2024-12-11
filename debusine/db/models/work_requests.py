@@ -44,6 +44,7 @@ from debusine.client.models import (
 from debusine.db.context import context
 from debusine.db.models import CollectionItem
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
     enforce,
     permission_check,
@@ -700,11 +701,20 @@ class WorkRequest(models.Model):
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
             return False
-        # Shortcuts to avoid hitting the database for common cases
-        if user == context.user and self.workspace == context.workspace:
-            return self.workspace.context_has_role(
-                Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
-            )
+        # Shortcut to avoid hitting the database for common cases
+        match self.workspace.context_has_role(
+            user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
 
     @property

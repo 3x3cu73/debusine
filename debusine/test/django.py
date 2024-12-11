@@ -17,7 +17,7 @@ import inspect
 import io
 import itertools
 import unittest
-from collections.abc import Collection, Generator
+from collections.abc import Callable, Collection, Generator
 from typing import (
     Any,
     ClassVar,
@@ -35,6 +35,7 @@ from unittest.util import safe_repr
 import django.test
 import requests
 from channels.layers import get_channel_layer
+from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 
@@ -45,15 +46,19 @@ from debusine.db.models import (
     ArtifactRelation,
     File,
     FileUpload,
+    Scope,
     Token,
     User,
     WorkRequest,
     Workspace,
 )
 from debusine.db.models.permissions import (
+    PermissionCheckPredicate,
     PermissionUser,
+    Roles,
     get_resource_scope,
     get_resource_workspace,
+    resolve_roles_list,
 )
 from debusine.db.playground.scenarios import Scenario
 from debusine.server.file_backend.interface import FileBackendInterface
@@ -66,6 +71,7 @@ if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
 M = TypeVar("M", bound=Model)
+R = TypeVar("R", bound=Roles)
 
 #: Type alias for response objects returned by the Django test client
 TestResponseType: TypeAlias = "_MonkeyPatchedWSGIResponse"
@@ -142,6 +148,17 @@ class ListFilter(PermissionOverride[M]):
         if self._exclude is not None:
             res = res.exclude(pk__in=[x.pk for x in self._exclude])
         return res
+
+
+def set_context_for_resource(resource: Model, user: PermissionUser) -> None:
+    """Set the current context to fit the resource."""
+    scope = get_resource_scope(resource)
+    assert scope is not None
+    context.set_scope(scope)
+    assert user is not None
+    context.set_user(user)
+    if workspace := get_resource_workspace(resource):
+        workspace.set_current()
 
 
 @contextlib.contextmanager
@@ -224,6 +241,20 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
         super().setUp()
         self.enterContext(context.local())
         context.reset()
+
+    @contextlib.contextmanager
+    def ephemeral_savepoint(self) -> Generator[Any, None, None]:
+        """
+        Run the code inside a savepoint, rolled back at the end.
+
+        Generates the transaction identifier.
+
+        Rollback only happens if the code succeeded: a runaway exception is
+        left to the care of the transaction inside which we are running.
+        """
+        sid = transaction.savepoint()
+        yield sid
+        transaction.savepoint_rollback(sid)
 
     def assertResponse400(
         self, response: "_MonkeyPatchedWSGIResponse", error: str
@@ -487,6 +518,165 @@ class PlaygroundMixin(BaseDjangoTestCase):
             if not isinstance(value, Scenario):
                 continue
             yield name, value
+
+    def _build_permission_when_role_testlist(
+        self,
+        predicate: Callable[[PermissionUser], bool],
+        roles: Roles | str | Collection[Roles | str] = (),
+        *,
+        scope_roles: Roles | str | Collection[Roles | str] = (),
+        workspace_roles: Roles | str | Collection[Roles | str] = (),
+    ) -> list[tuple[Model, Roles]]:
+        """Build a TODO list for testing the predicate with the given roles."""
+        assert isinstance(predicate, PermissionCheckPredicate)
+        resource = predicate.__self__
+        roles = resolve_roles_list(getattr(resource, "Roles"), roles)
+        scope_roles = resolve_roles_list(Scope.Roles, scope_roles)
+        workspace_roles = resolve_roles_list(Workspace.Roles, workspace_roles)
+
+        tests: list[tuple[Model, Roles]] = []
+        if scope_roles:
+            scope = get_resource_scope(resource)
+            assert scope is not None
+            tests.extend((scope, role) for role in scope_roles)
+        if workspace_roles:
+            workspace = get_resource_workspace(resource)
+            assert workspace is not None
+            tests.extend((workspace, role) for role in workspace_roles)
+        tests.extend((resource, role) for role in roles)
+
+        return tests
+
+    def assertNoPermissionWhenRole(  # noqa: C901
+        self,
+        predicate: Callable[[PermissionUser], bool],
+        user: User,
+        roles: Roles | str | Collection[Roles | str] = (),
+        *,
+        scope_roles: Roles | str | Collection[Roles | str] = (),
+        workspace_roles: Roles | str | Collection[Roles | str] = (),
+    ) -> None:
+        """
+        Check that assigning roles does not make the predicate come true.
+
+        Each role is tested in isolation: the test is repeated for each given
+        role.
+        """
+        assert isinstance(predicate, PermissionCheckPredicate)
+        errors: list[str] = []
+        resource: Model = predicate.__self__
+        pred_name = f"{predicate.__func__.__name__!r} on {str(resource)!r}"
+        filter_predicate = getattr(
+            getattr(resource.__class__, "objects"), predicate.__func__.__name__
+        )
+        for resource, role in self._build_permission_when_role_testlist(
+            predicate,
+            roles,
+            scope_roles=scope_roles,
+            workspace_roles=workspace_roles,
+        ):
+            with context.local(), self.ephemeral_savepoint():
+                context.reset()
+
+                if predicate(user):
+                    errors.append(f"{pred_name} is true even without {role}")
+                if filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} passes filtering even without {role}"
+                    )
+
+                # Ignoring type until we find a way to type self.playground to
+                # accept either a member or a classvar, depending on subclasses
+                self.playground.create_group_role(  # type: ignore[attr-defined]
+                    resource, role, user, name="assertNoPermissionWhenRole"
+                )
+
+                if predicate(user):
+                    errors.append(f"{pred_name} is true when given {role}")
+                if filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} passes filtering when given {role}"
+                    )
+
+                # Once more with context set, to test shortcutting
+                set_context_for_resource(resource, user)
+
+                if predicate(user):
+                    errors.append(
+                        f"{pred_name} is true when given {role} in context"
+                    )
+                if filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} passes filtering when given {role}"
+                        " in context"
+                    )
+
+        self.assertEqual(errors, [])
+
+    def assertPermissionWhenRole(  # noqa: C901
+        self,
+        predicate: Callable[[PermissionUser], bool],
+        user: User,
+        roles: Roles | str | Collection[Roles | str] = (),
+        scope_roles: Roles | str | Collection[Roles | str] = (),
+        workspace_roles: Roles | str | Collection[Roles | str] = (),
+    ) -> None:
+        """
+        Check that assigning roles makes the predicate come true.
+
+        Each role is tested in isolation: the test is repeated for each given
+        role.
+        """
+        assert isinstance(predicate, PermissionCheckPredicate)
+        errors: list[str] = []
+        resource = predicate.__self__
+        pred_name = f"{predicate.__func__.__name__!r} on {str(resource)!r}"
+        filter_predicate = getattr(
+            resource.__class__.objects, predicate.__func__.__name__
+        )
+        for resource, role in self._build_permission_when_role_testlist(
+            predicate,
+            roles,
+            scope_roles=scope_roles,
+            workspace_roles=workspace_roles,
+        ):
+            with context.local(), self.ephemeral_savepoint():
+                context.reset()
+
+                if predicate(user):
+                    errors.append(f"{pred_name} is true even without {role}")
+                if filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} passes filtering even without {role}"
+                    )
+
+                # Ignoring type until we find a way to type self.playground to
+                # accept either a member or a classvar, depending on subclasses
+                self.playground.create_group_role(  # type: ignore[attr-defined]
+                    resource, role, user, name="assertPermissionWhenRole"
+                )
+
+                if not predicate(user):
+                    errors.append(f"{pred_name} is false even with {role}")
+                if not filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} does not pass filtering even with {role}"
+                    )
+
+                # Once more with context set, to test shortcutting
+                set_context_for_resource(resource, user)
+
+                if not predicate(user):
+                    errors.append(
+                        f"{pred_name} is false even with {role} in context"
+                    )
+                if not filter_predicate(user).filter(pk=resource.pk).exists():
+                    errors.append(
+                        f"{pred_name} does not pass filtering even with {role}"
+                        " in context"
+                    )
+
+        self.assertEqual(errors, [])
 
 
 class TransactionTestCase(
