@@ -664,6 +664,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_name="externaldebsign",
             created_by=user,
             status=WorkRequest.Statuses.RUNNING,
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
 
         self.client.force_login(user)
@@ -689,6 +690,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             task_type=TaskTypes.WAIT,
             task_name="externaldebsign",
             status=WorkRequest.Statuses.RUNNING,
+            workflow_data=WorkRequestWorkflowData(needs_input=True),
         )
         other_user = get_user_model().objects.create_user(
             username="another", email="another@example.org"

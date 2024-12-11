@@ -99,6 +99,9 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
 
     manual_unblock: WorkRequestManualUnblockData | None = None
 
+    #: Whether this task requires user input.  Only relevant for WAIT tasks.
+    needs_input: bool | None = None
+
     retry_count: int = pydantic.Field(default=0)
 
 

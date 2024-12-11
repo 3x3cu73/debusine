@@ -212,6 +212,7 @@ class PackageUploadWorkflow(
                         f"upload for {signer_identifier}"
                     ),
                     step=f"external-debsign-{signer_identifier}",
+                    needs_input=True,
                 ),
             )
 

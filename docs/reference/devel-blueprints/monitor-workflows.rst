@@ -91,12 +91,6 @@ Expected changes
   * result: restrict to work requests having one of the listed "result"
   * task_type: restrict to work requests having one of the listed "task_type"
 
-* Modify all WAIT tasks to explicitly set the ``needs_input`` key in
-  their ``workflow_data`` field of created work requests. This is probably
-  done indirectly by the code that creates work requests as a Task object
-  doesn't access its associated WorkRequest directly. Or maybe as part of
-  of ``compute_dynamic_data``.
-
 * Create new view on ``/<scope>/<workspace>/workflows/`` implementing the
   list of workflows described above.
 

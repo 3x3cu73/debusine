@@ -153,3 +153,6 @@ debusine). The task name determines what debusine is waiting for.
 Completing such tasks can either involve an API call performed by some
 user, or some sort of regular job that monitors something and marks the
 task as completed when some criteria are met.
+
+The ``needs_input`` field in a ``Wait`` task's workflow data is True if it
+requires user input, otherwise False.
