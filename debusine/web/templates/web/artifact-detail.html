@@ -63,7 +63,7 @@
                     <tr>
                         <td>{{ relation.type }}</td>
                         <td>
-                            <i class="bi bi-arrow-right"></i>
+                            <i class="bi {% icon "artifact_relation_target" %}"></i>
                         </td>
                         {% include "web/_artifact-list-row.html" with artifact=relation.target %}
                     </tr>
@@ -72,7 +72,7 @@
                     <tr>
                         <td>{{ relation.type }}</td>
                         <td>
-                            <i class="bi bi-arrow-left"></i>
+                            <i class="bi {% icon "artifact_relation_source" %}"></i>
                         </td>
                         {% include "web/_artifact-list-row.html" with artifact=relation.artifact %}
                     </tr>

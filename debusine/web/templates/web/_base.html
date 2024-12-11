@@ -35,7 +35,7 @@
                                         <div class="btn-group">
                                             <a class="nav-link btn btn-light"
                                                href="{{ workspace.get_absolute_url }}">
-                                                <span class="bi bi-box"></span> {{ workspace.name }}</a>
+                                                <span class="bi {% icon "workspace" %}"></span> {{ workspace.name }}</a>
                                             <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
                                                href="#"
                                                role="button"
@@ -56,17 +56,17 @@
                                     <li class="nav-item" id="nav-workspaces">
                                         <a class="nav-link btn btn-light"
                                            href="{{ workspace.get_absolute_url }}">
-                                            <span class="bi bi-box"></span> {{ workspace.name }}</a>
+                                            <span class="bi {% icon "workspace" %}"></span> {{ workspace.name }}</a>
                                     </li>
                                 {% endif %}
                                 <li class="nav-item">
                                     <a class="nav-link btn btn-light"
-                                       href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi bi-hammer"></span> Work requests</a>
+                                       href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi {% icon "work_request" %}"></span> Work requests</a>
                                 </li>
                                 <li class="nav-item dropdown" id="nav-collections">
                                     <div class="btn-group">
                                         <a class="nav-link btn btn-light"
-                                           href="{% url "workspaces:collections:list" wname=workspace.name %}"><span class="bi bi-stack"></span> Collections</a>
+                                           href="{% url "workspaces:collections:list" wname=workspace.name %}"><span class="bi {% icon "collections" %}"></span> Collections</a>
                                         <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
                                            href="#"
                                            role="button"
@@ -118,7 +118,7 @@
                                    href="#"
                                    role="button"
                                    data-bs-toggle="dropdown"
-                                   aria-expanded="false"><span class="bi bi-person-circle"></span> {{ user.username }}</a>
+                                   aria-expanded="false"><span class="bi {% icon "user" %}"></span> {{ user.username }}</a>
                                 <ul class="dropdown-menu" id="navbar-user-actions">
                                     <li>
                                         <a class="dropdown-item" href="{% url "user:token-list" %}">Tokens</a>
@@ -134,10 +134,10 @@
                         {% else %}
                             <li class="nav-item">
                                 {% if is_logout_view or is_login_view %}
-                                    <a class="nav-link btn btn-light" href="{% url "login" %}"><span class="bi bi-person-circle"></span> Log in</a>
+                                    <a class="nav-link btn btn-light" href="{% url "login" %}"><span class="bi {% icon 'user' %}"></span> Log in</a>
                                 {% else %}
                                     <a class="nav-link btn btn-light"
-                                       href="{% url "login" %}?next={{ request.get_full_path }}"><span class="bi bi-person-circle"></span> Log in</a>
+                                       href="{% url "login" %}?next={{ request.get_full_path }}"><span class="bi {% icon 'user' %}"></span> Log in</a>
                                 {% endif %}
                             </li>
                         {% endif %}
