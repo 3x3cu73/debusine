@@ -71,6 +71,10 @@ class Sbuild(
         # dsc_file Path. Set by self.configure_for_execution()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
+
+        # Deb822 style sources:
+        self._extra_repository_sources: list[Path] = []
+        # GPG keys (for jessie):
         self._extra_repository_keys: list[Path] = []
 
     def compute_dynamic_data(
@@ -264,21 +268,33 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
-        self._write_extra_repository_keys(destination)
+        self._write_extra_repository_config(destination)
 
         return True
 
-    def _write_extra_repository_keys(self, destination: Path) -> None:
-        """Write extra_repositories keys to files in destination."""
-        keys = [
-            extra_repository.signing_key
-            for extra_repository in self.data.extra_repositories or []
-            if extra_repository.signing_key
-        ]
-        for i, key in enumerate(keys):
-            path = destination / f"extra_apt_key_{i}.asc"
-            path.write_text(key)
-            self._extra_repository_keys.append(path)
+    def _write_extra_repository_config(self, destination: Path) -> None:
+        """Write extra_repositories config to files in destination."""
+        for i, extra_repo in enumerate(self.data.extra_repositories or []):
+            if self.data.distribution == "jessie":  # apt < 1.1
+                if extra_repo.signing_key:
+                    path = destination / f"extra_apt_key_{i}.asc"
+                    path.write_text(extra_repo.signing_key)
+                    self._extra_repository_keys.append(path)
+            else:
+                path = destination / f"extra_repository_{i}.sources"
+                source = deb822.Deb822()
+                source["Types"] = "deb"
+                source["URIs"] = extra_repo.url
+                source["Suites"] = extra_repo.suite
+                if extra_repo.components:
+                    source["Components"] = " ".join(extra_repo.components)
+                if extra_repo.signing_key:
+                    source["Signed-By"] = "\n" + "\n".join(
+                        " " + (line or ".")
+                        for line in extra_repo.signing_key.splitlines()
+                    )
+                path.write_text(source.dump())
+                self._extra_repository_sources.append(path)
 
     def _cmdline(self) -> list[str]:
         """
@@ -359,13 +375,22 @@ class Sbuild(
     def _cmdline_extra_repository(self) -> list[str]:
         """Generate the command line arguments for extra_repositories."""
         args: list[str] = []
-        for extra_repository in self.data.extra_repositories or []:
-            source = f"deb {extra_repository.url} {extra_repository.suite}"
-            if extra_repository.components:
-                source += f" {' '.join(extra_repository.components)}"
-            args.append(f"--extra-repository={source}")
-        for key_file in self._extra_repository_keys:
-            args.append(f"--extra-repository-key={key_file}")
+        if self.data.distribution == 'jessie':  # apt < 1.1
+            for extra_repository in self.data.extra_repositories or []:
+                source = f"deb {extra_repository.url} {extra_repository.suite}"
+                if extra_repository.components:
+                    source += f" {' '.join(extra_repository.components)}"
+                args.append(f"--extra-repository={source}")
+            for key_file in self._extra_repository_keys:
+                args.append(f"--extra-repository-key={key_file}")
+        else:
+            # sbuild has no native deb822 support, yet: #1089735
+            for path in self._extra_repository_sources:
+                args.append(
+                    f"--pre-build-commands=cat {path} | "
+                    f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
+                    f"/etc/apt/sources.list.d/{path.name}'"
+                )
         return args
 
     def _cmdline_binnmu(self) -> list[str]:

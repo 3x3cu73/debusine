@@ -490,12 +490,13 @@ class SbuildTaskTests(
             ),
         )
 
-    def test_write_extra_repository_keys_no_keys(self) -> None:
-        """Test repositories without keys."""
+    def test_write_extra_repository_config_jessie_no_keys(self) -> None:
+        """Test repositories without deb822 or keys."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(
             override={
+                "distribution": "jessie",
                 "input": {
                     "source_artifact": source_artifact.id,
                 },
@@ -510,16 +511,18 @@ class SbuildTaskTests(
         )
         self.mock_debusine()
 
-        self.task._write_extra_repository_keys(directory)
+        self.task._write_extra_repository_config(directory)
 
         self.assertEqual(self.task._extra_repository_keys, [])
+        self.assertEqual(self.task._extra_repository_sources, [])
 
-    def test_write_extra_repository_keys_two_keys(self) -> None:
+    def test_write_extra_repository_config_two_keys(self) -> None:
         """Test repositories with two keys."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(
             override={
+                "distribution": "jessie",
                 "input": {
                     "source_artifact": source_artifact.id,
                 },
@@ -540,7 +543,7 @@ class SbuildTaskTests(
         )
         self.mock_debusine()
 
-        self.task._write_extra_repository_keys(directory)
+        self.task._write_extra_repository_config(directory)
 
         self.assertEqual(len(self.task._extra_repository_keys), 2)
         expected_keys = ["KEY A", "KEY B"]
@@ -548,6 +551,91 @@ class SbuildTaskTests(
             self.task._extra_repository_keys, expected_keys
         ):
             self.assertEqual(key_file.read_text(), expected_key)
+
+        self.assertEqual(self.task._extra_repository_sources, [])
+
+    def test_write_extra_repository_config_deb822_flat(self) -> None:
+        """Test repositories in deb822 format, without keys."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact": source_artifact.id,
+                },
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "flat/",
+                    },
+                ],
+            }
+        )
+        self.mock_debusine()
+
+        self.task._write_extra_repository_config(directory)
+
+        self.assertEqual(self.task._extra_repository_keys, [])
+        self.assertEqual(len(self.task._extra_repository_sources), 1)
+        self.assertEqual(
+            self.task._extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: flat/
+                """
+            ),
+        )
+
+    def test_write_extra_repository_config_deb822_signed(self) -> None:
+        """Test repositories in deb822 format with keys."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact": source_artifact.id,
+                },
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "bookworm",
+                        "components": ["main", "non-free"],
+                        "signing_key": "\n".join(
+                            (
+                                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                                "",
+                                "ABCDEFGHI",
+                                "-----END PGP PUBLIC KEY BLOCK-----",
+                            )
+                        ),
+                    },
+                ],
+            }
+        )
+        self.mock_debusine()
+
+        self.task._write_extra_repository_config(directory)
+
+        self.assertEqual(self.task._extra_repository_keys, [])
+        self.assertEqual(len(self.task._extra_repository_sources), 1)
+        self.assertEqual(
+            self.task._extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bookworm
+                Components: main non-free
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
 
     def test_cmdline_fixed_parameters(self) -> None:
         """Test fixed command line parameters."""
@@ -579,7 +667,7 @@ class SbuildTaskTests(
 
         self.assertIn("--dist=jessie", cmdline)
 
-    def test_cmdline_extra_repositories(self) -> None:
+    def test_cmdline_extra_repositories_jessie(self) -> None:
         """Ensure the --extra-repository= parameter is passed to sbuild."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -611,7 +699,7 @@ class SbuildTaskTests(
             "--extra-repository=deb http://example.net/ flat/", cmdline
         )
 
-    def test_cmdline_extra_repository_keys(self) -> None:
+    def test_cmdline_extra_repository_keys_jessie(self) -> None:
         """Ensure the --extra-repository-key= parameter is passed to sbuild."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
@@ -635,6 +723,38 @@ class SbuildTaskTests(
         cmdline = self.task._cmdline()
 
         self.assertIn("--extra-repository-key=/tmp/key.asc", cmdline)
+
+    def test_cmdline_extra_repositories_deb822(self) -> None:
+        """Ensure the --pre-build-commands= parameter is passed to sbuild."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:bookworm-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    },
+                ],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+
+        self.task._extra_repository_sources = [
+            Path("/tmp/extra_repository_0.sources")
+        ]
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(
+            "--pre-build-commands=cat /tmp/extra_repository_0.sources | "
+            "%SBUILD_CHROOT_EXEC sh -c 'cat > "
+            "/etc/apt/sources.list.d/extra_repository_0.sources'",
+            cmdline,
+        )
 
     def test_cmdline_binnmu(self) -> None:
         """Check binnmu command line."""
