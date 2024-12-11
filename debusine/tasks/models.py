@@ -969,20 +969,47 @@ class SbuildBuildComponent(StrEnum):
 class SbuildExtraRepository(BaseTaskDataModel):
     """extra_repositories for sbuild task."""
 
-    sources_list: str
-    authentication_key: str | None = None
+    url: pydantic.AnyUrl
+    suite: str
+    components: list[str] | None = None
+    signing_key: str | None = None
 
-    @pydantic.validator("sources_list")
+    @pydantic.validator("suite")
     @classmethod
-    def sources_list_regex(cls, sources_list: str) -> str:
-        """Ensure that sources_list matches a regex."""
+    def suite_regex(cls, suite: str) -> str:
+        """Ensure that suite matches a regex."""
         # Replace with an Annotated[str] in pydantic 2
-        if not re.match(r"^deb(-src)? https?://(\w|[./ -])+$", sources_list):
-            raise ValueError(
-                "Invalid sources_list, must be in the form: "
-                "deb[-src] http://... release components"
-            )
-        return sources_list
+        if not re.match(r"^(\w|[./ -])+$", suite):
+            raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
+        return suite
+
+    @pydantic.validator("components")
+    @classmethod
+    def components_regex(cls, components: list[str]) -> list[str]:
+        """Ensure that suite matches a regex."""
+        # Replace with an Annotated[str] in pydantic 2
+        for component in components:
+            if not re.match(r"^(\w|-)+$", component):
+                raise ValueError(
+                    f"Invalid component {component}, must match (\\w|-)+"
+                )
+        return components
+
+    @pydantic.root_validator
+    @classmethod
+    def flat_repository(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Check if suite is a flat repository."""
+        suite = values.get("suite")
+        components = values.get("components")
+        if suite and suite.endswith("/"):
+            if components is not None:
+                raise ValueError(
+                    "Components cannot be specified for a flat "
+                    "repository (where the suite ends with /)"
+                )
+        elif not components:
+            raise ValueError("Components must be specified")
+        return values
 
 
 class SbuildData(BaseTaskDataWithExecutor):

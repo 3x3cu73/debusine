@@ -564,28 +564,73 @@ class AutopkgtestDataTests(TestCase):
 class SbuildExtraRepositoryTests(TestCase):
     """Tests for SbuildExtraRepository."""
 
-    def test_sources_list_valid_sources(self) -> None:
-        """Test that sources_list accepts some typical valid sources."""
-        for sources_list in (
-            "deb http://deb.debian.org/debian stable main non-free",
-            "deb-src https://security.debian.org/ stable main",
-            "deb http://example.net ./",
-        ):
-            with self.subTest(sources_list=sources_list):
-                task_models.SbuildExtraRepository(sources_list=sources_list)
+    def test_valid_sources(self) -> None:
+        """Accept a typical valid source."""
+        task_models.SbuildExtraRepository.parse_obj(
+            {
+                "url": "http://deb.debian.org/debian",
+                "suite": "bookworm",
+                "components": ["main", "non-free-firmware"],
+            }
+        )
 
-    def test_sources_list_invalid_sources(self) -> None:
-        """Test that sources_list rejects invalid entries."""
-        for sources_list in (
-            "foobar",
-            # File URLs are not permitted
-            "deb file:foo ./",
+    def test_source_with_key(self) -> None:
+        """Accept a valid flat source with a key."""
+        task_models.SbuildExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/repo",
+                "suite": "./",
+                "signing_key": "PUBLIC KEY",
+            }
+        )
+
+    def test_file_url(self) -> None:
+        """Reject a file:// URL."""
+        with self.assertRaisesRegex(
+            ValueError, "invalid or missing URL scheme"
         ):
-            with self.subTest(sources_list=sources_list):
-                with self.assertRaisesRegex(ValueError, "Invalid sources_list"):
-                    task_models.SbuildExtraRepository(
-                        sources_list=sources_list
-                    )
+            task_models.SbuildExtraRepository.parse_obj(
+                {
+                    "url": "file:/etc/passwd",
+                    "suite": "bookworm",
+                    "components": ["main"],
+                }
+            )
+
+    def test_crazy_suite(self) -> None:
+        """Reject an unreasonable suite."""
+        with self.assertRaisesRegex(ValueError, "Invalid suite b@d_suite"):
+            task_models.SbuildExtraRepository.parse_obj(
+                {
+                    "url": "http://example.com/",
+                    "suite": "b@d_suite",
+                    "components": ["main"],
+                }
+            )
+
+    def test_flat_repository_with_component(self) -> None:
+        """Reject an flat repository with a component."""
+        with self.assertRaisesRegex(
+            ValueError, "Components cannot be specified for a flat repository"
+        ):
+            task_models.SbuildExtraRepository.parse_obj(
+                {
+                    "url": "http://example.com/",
+                    "suite": "flat/",
+                    "components": ["main"],
+                }
+            )
+
+    def test_crazy_component(self) -> None:
+        """Reject an unreasonable component."""
+        with self.assertRaisesRegex(ValueError, "Invalid component foo/bar"):
+            task_models.SbuildExtraRepository.parse_obj(
+                {
+                    "url": "http://example.com/",
+                    "suite": "bookworm",
+                    "components": ["foo/bar"],
+                }
+            )
 
 
 class SbuildDynamicDataTests(TestCase):

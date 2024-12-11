@@ -271,9 +271,9 @@ class Sbuild(
     def _write_extra_repository_keys(self, destination: Path) -> None:
         """Write extra_repositories keys to files in destination."""
         keys = [
-            extra_repository.authentication_key
+            extra_repository.signing_key
             for extra_repository in self.data.extra_repositories or []
-            if extra_repository.authentication_key
+            if extra_repository.signing_key
         ]
         for i, key in enumerate(keys):
             path = destination / f"extra_apt_key_{i}.asc"
@@ -360,7 +360,10 @@ class Sbuild(
         """Generate the command line arguments for extra_repositories."""
         args: list[str] = []
         for extra_repository in self.data.extra_repositories or []:
-            args.append(f"--extra-repository={extra_repository.sources_list}")
+            source = f"deb {extra_repository.url} {extra_repository.suite}"
+            if extra_repository.components:
+                source += f" {' '.join(extra_repository.components)}"
+            args.append(f"--extra-repository={source}")
         for key_file in self._extra_repository_keys:
             args.append(f"--extra-repository-key={key_file}")
         return args

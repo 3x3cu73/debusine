@@ -501,7 +501,9 @@ class SbuildTaskTests(
                 },
                 "extra_repositories": [
                     {
-                        "sources_list": "deb http://example.net unstable main",
+                        "url": "http://example.net",
+                        "suite": "bookworm",
+                        "components": ["main"],
                     },
                 ],
             }
@@ -523,12 +525,15 @@ class SbuildTaskTests(
                 },
                 "extra_repositories": [
                     {
-                        "sources_list": "deb http://example.net/ a a",
-                        "authentication_key": "KEY A",
+                        "url": "http://example.net/",
+                        "suite": "a",
+                        "components": ["a"],
+                        "signing_key": "KEY A",
                     },
                     {
-                        "sources_list": "deb http://example.net/ b b",
-                        "authentication_key": "KEY B",
+                        "url": "http://example.net/",
+                        "suite": "b/",
+                        "signing_key": "KEY B",
                     },
                 ],
             }
@@ -583,7 +588,13 @@ class SbuildTaskTests(
                 "distribution": "jessie",
                 "extra_repositories": [
                     {
-                        "sources_list": "deb http://example.com/ unstable main",
+                        "url": "http://example.com/",
+                        "suite": "unstable",
+                        "components": ["main"],
+                    },
+                    {
+                        "url": "http://example.net/",
+                        "suite": "flat/",
                     },
                 ],
             }
@@ -596,6 +607,9 @@ class SbuildTaskTests(
         self.assertIn(
             "--extra-repository=deb http://example.com/ unstable main", cmdline
         )
+        self.assertIn(
+            "--extra-repository=deb http://example.net/ flat/", cmdline
+        )
 
     def test_cmdline_extra_repository_keys(self) -> None:
         """Ensure the --extra-repository-key= parameter is passed to sbuild."""
@@ -606,8 +620,10 @@ class SbuildTaskTests(
                 "distribution": "jessie",
                 "extra_repositories": [
                     {
-                        "sources_list": "deb http://example.com/ unstable main",
-                        "authentication_key": "secret key",
+                        "url": "http://example.com/",
+                        "suite": "unstable",
+                        "components": ["main"],
+                        "signing_key": "public key",
                     },
                 ],
             }

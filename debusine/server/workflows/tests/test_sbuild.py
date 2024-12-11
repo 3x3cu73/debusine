@@ -72,7 +72,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         }
         task_data["extra_repositories"] = [
             {
-                "sources_list": "deb http://example.net/foo ./",
+                "url": "http://example.net/foo",
+                "suite": "bookworm",
+                "components": ["main", "non-free"],
             },
         ]
         wr = WorkRequest(
@@ -83,10 +85,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
         assert w.data.extra_repositories is not None
-        self.assertEqual(
-            w.data.extra_repositories[0].sources_list,
-            "deb http://example.net/foo ./",
-        )
+        self.assertEqual(w.data.extra_repositories[0].suite, "bookworm")
 
     @context.disable_permission_checks()
     def test_validate_input(self) -> None:
