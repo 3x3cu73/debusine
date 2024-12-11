@@ -24,6 +24,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
     BaseWorkflowData,
+    SbuildWorkflowData,
 )
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
@@ -236,7 +237,13 @@ class AutopkgtestWorkflowTests(TestCase):
                 def populate(self) -> None:
                     """Populate the pipeline."""
                     sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(source_artifact=1),
+                            target_distribution="debian:sid",
+                            architectures=["all", *architectures],
+                        ),
                     )
                     for architecture in ("all", *architectures):
                         child = sbuild.create_child(

@@ -21,6 +21,7 @@ from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     MakeSignedSourceWorkflowData,
+    SbuildWorkflowData,
 )
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -111,7 +112,16 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 """Populate the pipeline."""
                 if create_sbuild_promises:
                     sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(source_artifact=1),
+                            target_distribution="debian:bookworm",
+                            architectures=[
+                                *architectures,
+                                *(extra_sbuild_architectures or []),
+                            ],
+                        ),
                     )
                     for arch in chain(
                         architectures, extra_sbuild_architectures or []
@@ -119,12 +129,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         child = sbuild.create_child(
                             task_name="sbuild",
                             task_data=SbuildData(
-                                input=SbuildInput(
-                                    source_artifact=(
-                                        f"internal@collections/name:"
-                                        f"signed-source-{arch}"
-                                    )
-                                ),
+                                input=SbuildInput(source_artifact=1),
                                 host_architecture=arch,
                                 environment="debian/match:codename=bookworm",
                             ),
@@ -200,7 +205,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
         )
         self.assertEqual(extract_for_signings.count(), len(architectures))
 
-        signs = make_signed_source.children.filter(task_name="sign")
+        signs = make_signed_source.children.filter(
+            task_type=TaskTypes.SIGNING, task_name="sign"
+        )
         self.assertEqual(signs.count(), len(architectures))
 
         assemble_sign_sources = make_signed_source.children.filter(
@@ -209,7 +216,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
         self.assertEqual(assemble_sign_sources.count(), len(architectures))
 
         sbuild_workflows = make_signed_source.children.filter(
-            task_name="sbuildworkflow"
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
         self.assertEqual(sbuild_workflows.count(), len(architectures))
 

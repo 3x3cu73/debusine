@@ -19,6 +19,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     LintianWorkflowData,
+    SbuildWorkflowData,
 )
 from debusine.tasks.models import (
     BackendType,
@@ -82,7 +83,15 @@ class LintianWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(
+                            source_artifact=task_data.source_artifact
+                        ),
+                        target_distribution="debian:sid",
+                        architectures=list(architectures) or ["all"],
+                    ),
                 )
 
                 for arch in architectures:

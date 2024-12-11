@@ -543,8 +543,17 @@ class DebianPipelineWorkflowTests(TestCase):
 
         # MakeSignedSource.populate() was called and created its tasks
         self.assertTrue(make_signed_source.children.exists())
-        for child in make_signed_source.children.all():
-            self.assertEqual(child.status, WorkRequest.Statuses.BLOCKED)
+        for child in make_signed_source.children.filter():
+            # The sbuild sub-workflow is running.  Everything else is
+            # blocked.
+            self.assertEqual(
+                child.status,
+                (
+                    WorkRequest.Statuses.RUNNING
+                    if child.task_type == TaskTypes.WORKFLOW
+                    else WorkRequest.Statuses.BLOCKED
+                ),
+            )
 
     def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""

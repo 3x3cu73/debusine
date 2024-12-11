@@ -30,6 +30,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
     SbuildInput,
+    TaskTypes,
 )
 
 
@@ -179,6 +180,7 @@ class MakeSignedSourceWorkflow(
         :returns: Lookup of the signed artifact in the collection.
         """
         wr = self.work_request_ensure_child(
+            task_type=TaskTypes.SIGNING,
             task_name="sign",
             task_data=SignData(purpose=purpose, unsigned=unsigned, key=key),
             workflow_data=WorkRequestWorkflowData(
@@ -239,7 +241,8 @@ class MakeSignedSourceWorkflow(
     ) -> None:
         """Populate SbuildWorkflow."""
         wr = self.work_request_ensure_child(
-            task_name="sbuildworkflow",
+            task_type=TaskTypes.WORKFLOW,
+            task_name="sbuild",
             task_data=SbuildWorkflowData(
                 prefix="signed-source/",
                 input=SbuildInput(source_artifact=assembled),

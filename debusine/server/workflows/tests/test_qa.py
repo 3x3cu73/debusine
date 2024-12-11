@@ -22,7 +22,10 @@ from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.workflows import QAWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    SbuildWorkflowData,
+)
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -71,7 +74,13 @@ class QAWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(source_artifact=20),
+                        target_distribution="debian:sid",
+                        architectures=list(architectures or ["all"]),
+                    ),
                 )
 
                 if architectures is not None:
