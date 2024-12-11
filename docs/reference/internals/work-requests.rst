@@ -16,6 +16,17 @@ Work Requests have the following important properties:
 * task_name: the name of the task to execute (used to figure out the
   Python class implementing the logic)
 * task_data: a JSON dict representing the input parameters for the task
+* dynamic_task_data: a JSON dict representing derived information about the
+  task, set by ``compute_dynamic_data`` based on its ``task_data``.
+  Computing this field may involve resolving artifact lookups.  One special
+  key is always supported here:
+
+  * ``parameter_summary`` (optional): a string describing the most important
+    parameters to this work request (for example, a workflow to build and test
+    version ``1.0-1`` of the ``hello`` source package might have the parameter
+    summary ``hello_1.0-1``).  This can be used in visual representations of
+    the work request.
+
 * status: the processing status of the work request. Allowed values are:
 
   * blocked: the task is not ready to be executed
@@ -52,6 +63,8 @@ Work Requests have the following important properties:
   constrained); ManyToMany relation with other ``WorkRequest`` (from
   the same workflow) that need to complete before this one can be
   unblocked (if using the ``deps`` unblock_strategy)
+* workflow_template: for workflows created from a workflow template, foreign
+  key to that template; may be set to NULL if the template is deleted
 
 * workflow_data: JSON dict controlling some workflow specific
   behaviour; it is expected to support the following keys:
@@ -72,6 +85,10 @@ Work Requests have the following important properties:
 
   * ``group`` (optional): name of the :ref:`group <workflow-group>`
     within this workflow containing this work request.
+
+  * ``workflow_template_name`` (optional): for workflows created from a
+    workflow template, the name of that template, cached here for
+    convenience.
 
 * event_reactions: JSON dict describing actions to perform in response to
   specific events.
