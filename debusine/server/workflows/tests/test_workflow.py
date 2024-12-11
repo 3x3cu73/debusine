@@ -124,7 +124,7 @@ class WorkflowTests(TestCase):
 
         workflow_root = self.playground.create_workflow()
 
-        child = workflow_root.create_child("testing")
+        child = workflow_root.create_child("noop")
 
         workflow = ExampleWorkflow(child)
 
@@ -185,7 +185,7 @@ class WorkflowTests(TestCase):
 
         workflow_root = self.playground.create_workflow()
 
-        child = workflow_root.create_child("testing")
+        child = workflow_root.create_child("noop")
 
         workflow = ExampleWorkflow(child)
 
@@ -212,13 +212,13 @@ class WorkflowTests(TestCase):
         workflow_root = self.playground.create_workflow()
 
         # Provides the relevant artifact
-        child_provides_1 = workflow_root.create_child("provider")
+        child_provides_1 = workflow_root.create_child("noop")
 
         # Provides a non-relevant artifact (for the Lookup query of
         # the requires_artifact()
-        child_provides_2 = workflow_root.create_child("provider")
+        child_provides_2 = workflow_root.create_child("noop")
 
-        child_requires = workflow_root.create_child("requirer")
+        child_requires = workflow_root.create_child("noop")
 
         workflow = ExampleWorkflow(child_provides_1)
 
@@ -265,11 +265,11 @@ class WorkflowTests(TestCase):
         assert workflow_root.internal_collection is not None
 
         # Providers that will match
-        child_provides_1 = workflow_root.create_child("provider")
-        child_provides_2 = workflow_root.create_child("provider")
+        child_provides_1 = workflow_root.create_child("noop")
+        child_provides_2 = workflow_root.create_child("noop")
 
         # Requirer
-        child_requires = workflow_root.create_child("requirer")
+        child_requires = workflow_root.create_child("noop")
 
         workflow = ExampleWorkflow(child_provides_1)
 
@@ -479,6 +479,7 @@ class WorkflowTests(TestCase):
         with self.assertRaisesRegex(ValueError, "^Unexpected result: .*"):
             Workflow.lookup_result_architecture(result)
 
+    @preserve_task_registry()
     def test_work_request_ensure_child(self) -> None:
         """Test work_request_ensure_child create or return work request."""
 
@@ -500,6 +501,7 @@ class WorkflowTests(TestCase):
         self.assertEqual(w.work_request.children.count(), 0)
 
         wr_created = w.work_request_ensure_child(
+            task_type=TaskTypes.SIGNING,
             task_name="debsign",
             task_data=DebsignData(unsigned=10, key="test"),
             workflow_data=WorkRequestWorkflowData(
@@ -513,6 +515,7 @@ class WorkflowTests(TestCase):
 
         # Try creating a new one (same task_name, task_data, workflow_data...)
         wr_returned = w.work_request_ensure_child(
+            task_type=TaskTypes.SIGNING,
             task_name="debsign",
             task_data=DebsignData(unsigned=10, key="test"),
             workflow_data=WorkRequestWorkflowData(

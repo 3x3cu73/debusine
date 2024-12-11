@@ -193,6 +193,7 @@ class PackageUploadWorkflow(
         """
         if key is not None:
             signer = self.work_request_ensure_child(
+                task_type=TaskTypes.SIGNING,
                 task_name="debsign",
                 task_data=DebsignData(unsigned=unsigned_artifact, key=key),
                 workflow_data=WorkRequestWorkflowData(

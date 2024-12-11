@@ -770,7 +770,7 @@ class WorkRequest(models.Model):
             )
         else:
             task_data_json = task_data or {}
-        return WorkRequest.objects.create(
+        child = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
@@ -785,6 +785,8 @@ class WorkRequest(models.Model):
                 event_reactions.dict() if event_reactions else {}
             ),
         )
+        child.full_clean()
+        return child
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""

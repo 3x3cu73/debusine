@@ -2529,6 +2529,18 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         ):
             self.work_request.create_child("noop")
 
+    def test_create_child_validates_work_request(self) -> None:
+        """Creating a child validates the resulting work request."""
+        workflow_root = self.playground.create_workflow(task_name="noop")
+
+        with self.assertRaises(ValidationError) as raised:
+            workflow_root.create_child(task_name="does-not-exist")
+
+        self.assertEqual(
+            raised.exception.message_dict,
+            {"task_name": ["does-not-exist: invalid Worker task name"]},
+        )
+
     @context.disable_permission_checks()
     def test_update_collection_with_artifacts(self) -> None:
         """Update collection with artifacts on task completion."""

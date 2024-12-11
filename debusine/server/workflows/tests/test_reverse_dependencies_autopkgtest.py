@@ -33,6 +33,7 @@ from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     ReverseDependenciesAutopkgtestWorkflowData,
+    SbuildWorkflowData,
 )
 from debusine.server.workflows.reverse_dependencies_autopkgtest import (
     NoBinaryNames,
@@ -559,7 +560,15 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 def populate(self) -> None:
                     """Populate the pipeline."""
                     sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
+                            target_distribution="debian:sid",
+                            architectures=["all", *architectures],
+                        ),
                     )
                     for architecture in ("all", *architectures):
                         child = sbuild.create_child(

@@ -415,7 +415,9 @@ class PackageUploadWorkflowTests(TestCase):
             },
         )
 
-        [signer] = wr.children.filter(task_name="debsign")
+        [signer] = wr.children.filter(
+            task_type=TaskTypes.SIGNING, task_name="debsign"
+        )
         self.assertEqual(
             signer.task_data,
             {
