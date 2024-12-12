@@ -11,25 +11,28 @@
     <p>
         Here is an example <tt>~/.config/debusine/client/config.ini</tt> file you can use:
     </p>
-    <pre>
+    <pre id="example-config">
     [General]
     default-server = {{DEBUSINE_FQDN}}
 
     [server:{{DEBUSINE_FQDN}}]
     api-url = https://{{DEBUSINE_FQDN}}/api
-    scope = one-of-the-scopes-listed-below (or pass --scope on the command line)
+    scope = {% if only_one_scope %}{{scopes.0}}{% else %}one-of-the-scopes-listed-below{% endif %}
     token = generated-token-goes-here
     </pre>
-    <h2>Scopes</h2>
-    <ul id="scope-list">
-        {% for scope in scopes %}
-            <li>
-                {% withscope scope %}
-                    <a href="{% url 'workspaces:list' %}">{{ scope }}</a>
-                {% endwithscope %}
-            </li>
-        {% endfor %}
-    </ul>
+    {% if not only_one_scope %}
+        <h2>Scopes</h2>
+        <ul id="scope-list">
+            {% for scope in scopes %}
+                <li>
+                    {% withscope scope %}
+                        <a href="{% url 'workspaces:list' %}">{{ scope }}</a>
+                    {% endwithscope %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <h2>Tokens</h2>
     {% if token_list %}
         <table class="table table-sm">
             <thead>

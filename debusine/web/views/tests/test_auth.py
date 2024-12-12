@@ -12,6 +12,7 @@ import re
 from datetime import timedelta
 from typing import ClassVar
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.response import SimpleTemplateResponse
 from django.urls import reverse
@@ -68,17 +69,52 @@ class LogoutViewTests(TestCase):
 class UserTokenListViewTests(ViewTestMixin, TestCase):
     """Tests for UserTokenListView class."""
 
-    user: ClassVar[User]
+    scenario = scenarios.DefaultScopeUser()
 
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common data."""
-        super().setUpTestData()
-        cls.user = get_user_model().objects.create_user(
-            username="testuser",
-            password="testpassword",
-            email="test1@example.com",
+    def test_only_one_scope(self) -> None:
+        """Test hiding the scopes list if there is only one."""
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(reverse("user:token-list"))
+        tree = self.assertHTMLValid(response)
+        sample_cfg = self.assertHasElement(tree, "//pre[@id='example-config']")
+        fqdn = settings.DEBUSINE_FQDN
+        self.assertTextContentEqual(
+            sample_cfg,
+            f"""
+    [General]
+    default-server = {fqdn}
+
+    [server:{fqdn}]
+    api-url = https://{fqdn}/api
+    scope = {self.scenario.scope}
+    token = generated-token-goes-here
+    """,
         )
+        self.assertFalse(tree.xpath("ul[@id='scope-list']"))
+
+    def test_two_scopes(self) -> None:
+        """Test when there is more than one scope."""
+        self.playground.get_or_create_scope("test")
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(reverse("user:token-list"))
+        tree = self.assertHTMLValid(response)
+        sample_cfg = self.assertHasElement(tree, "//pre[@id='example-config']")
+        fqdn = settings.DEBUSINE_FQDN
+        self.assertTextContentEqual(
+            sample_cfg,
+            f"""
+    [General]
+    default-server = {fqdn}
+
+    [server:{fqdn}]
+    api-url = https://{fqdn}/api
+    scope = one-of-the-scopes-listed-below
+    token = generated-token-goes-here
+    """,
+        )
+        ul = self.assertHasElement(tree, "//ul[@id='scope-list']")
+        self.assertTextContentEqual(ul.li[0], "debusine")
+        self.assertTextContentEqual(ul.li[1], "test")
 
     def test_logged_no_tokens(self) -> None:
         """Logged in user with no tokens."""
@@ -87,11 +123,10 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         )
         another_token = Token.objects.create(user=another_user)
 
-        self.client.force_login(self.user)
+        self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("user:token-list"))
         tree = self.assertHTMLValid(response)
-        ul = self.assertHasElement(tree, "//ul[@id='navbar-right']")
-        self.assertTextContentEqual(ul.li.a, "testuser")
+        self.assertNavHasUser(tree, self.scenario.user)
 
         self.assertContains(
             response,
@@ -130,10 +165,14 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
 
         Assert tokens are ordered by created_at.
         """
-        token1 = Token.objects.create(user=self.user, comment="Token 1")
-        token2 = Token.objects.create(user=self.user, comment="Token 2")
+        token1 = Token.objects.create(
+            user=self.scenario.user, comment="Token 1"
+        )
+        token2 = Token.objects.create(
+            user=self.scenario.user, comment="Token 2"
+        )
 
-        self.client.force_login(self.user)
+        self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("user:token-list"))
 
         self.assertContains(response, self.row_for_token(token1), html=True)
