@@ -569,7 +569,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
         filter_predicate = getattr(
             getattr(resource.__class__, "objects"), predicate.__func__.__name__
         )
-        for resource, role in self._build_permission_when_role_testlist(
+        for assignee, role in self._build_permission_when_role_testlist(
             predicate,
             roles,
             scope_roles=scope_roles,
@@ -588,7 +588,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
                 # Ignoring type until we find a way to type self.playground to
                 # accept either a member or a classvar, depending on subclasses
                 self.playground.create_group_role(  # type: ignore[attr-defined]
-                    resource, role, user, name="assertNoPermissionWhenRole"
+                    assignee, role, user, name="assertNoPermissionWhenRole"
                 )
 
                 if predicate(user):
@@ -599,7 +599,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
                     )
 
                 # Once more with context set, to test shortcutting
-                set_context_for_resource(resource, user)
+                set_context_for_resource(assignee, user)
 
                 if predicate(user):
                     errors.append(
@@ -634,7 +634,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
         filter_predicate = getattr(
             resource.__class__.objects, predicate.__func__.__name__
         )
-        for resource, role in self._build_permission_when_role_testlist(
+        for assignee, role in self._build_permission_when_role_testlist(
             predicate,
             roles,
             scope_roles=scope_roles,
@@ -653,7 +653,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
                 # Ignoring type until we find a way to type self.playground to
                 # accept either a member or a classvar, depending on subclasses
                 self.playground.create_group_role(  # type: ignore[attr-defined]
-                    resource, role, user, name="assertPermissionWhenRole"
+                    assignee, role, user, name="assertPermissionWhenRole"
                 )
 
                 if not predicate(user):
@@ -664,7 +664,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
                     )
 
                 # Once more with context set, to test shortcutting
-                set_context_for_resource(resource, user)
+                set_context_for_resource(assignee, user)
 
                 if not predicate(user):
                     errors.append(
