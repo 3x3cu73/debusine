@@ -530,7 +530,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
         """Build a TODO list for testing the predicate with the given roles."""
         assert isinstance(predicate, PermissionCheckPredicate)
         resource = predicate.__self__
-        roles = resolve_roles_list(getattr(resource, "Roles"), roles)
+        roles = resolve_roles_list(getattr(resource, "Roles", None), roles)
         scope_roles = resolve_roles_list(Scope.Roles, scope_roles)
         workspace_roles = resolve_roles_list(Workspace.Roles, workspace_roles)
 

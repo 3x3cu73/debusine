@@ -90,7 +90,7 @@ class PermissionsTests(TestCase):
         cls.worker_token = cls.playground.create_worker_token()
 
     def test_resolve_role(self) -> None:
-        """Test passing an invalid role type."""
+        """Test passing a valid role type."""
         for val, result in (
             ("owner", Workspace.Roles.OWNER),
             (Workspace.Roles.OWNER, Workspace.Roles.OWNER),
@@ -135,6 +135,10 @@ class PermissionsTests(TestCase):
                 self.assertEqual(
                     resolve_roles_list(roles_cls.Roles, arg), expected
                 )
+
+    def test_resolve_roles_list_None(self) -> None:
+        """resolve_roles_list returns the empty list if roles_class is None."""
+        self.assertEqual(resolve_roles_list(None, "owner"), [])
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""

@@ -1211,14 +1211,14 @@ class WorkspaceTests(TestCase):
 
         # Test shortcut code path
         with self.assertNumQueries(0):
-            self.assertFalse(
+            self.assertTrue(
                 self.scenario.workspace.can_create_work_requests(
                     self.scenario.user
                 )
             )
 
         with self.assertNumQueries(1):
-            self.assertFalse(
+            self.assertTrue(
                 self.scenario.workspace.can_create_work_requests(user1)
             )
 
@@ -1227,15 +1227,10 @@ class WorkspaceTests(TestCase):
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
 
-        self.assertNoPermissionWhenRole(
-            self.scenario.workspace.can_create_work_requests,
-            self.scenario.user,
-            Workspace.Roles.CONTRIBUTOR,
-        )
         self.assertPermissionWhenRole(
             self.scenario.workspace.can_create_work_requests,
             self.scenario.user,
-            Workspace.Roles.OWNER,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
             scope_roles=Scope.Roles.OWNER,
         )
 

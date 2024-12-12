@@ -182,7 +182,13 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             WORKSPACE_ROLES(
                 user,
                 scope=[Scope.Roles.OWNER],
-                workspace=[Workspace.Roles.OWNER],
+                # TODO: At some point we may disallow users with only
+                # contributor permissions from creating work requests
+                # directly rather than via workflows, but that depends on
+                # some other things, such as exactly how we implement custom
+                # workflows and making it easy for users to create their own
+                # workspaces.
+                workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
             )
         ).distinct()
 
@@ -424,7 +430,9 @@ class Workspace(models.Model):
             return False
         # Shortcut to avoid hitting the database for common cases
         match self.context_has_role(
-            user, Workspace.Roles.OWNER, scope_roles=Scope.Roles.OWNER
+            user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
         ):
             case PartialCheckResult.ALLOW:
                 return True
