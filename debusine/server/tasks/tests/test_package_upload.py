@@ -251,6 +251,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
     def test_execute_ftp_retries_timeouts(self) -> None:
         """execute() retries FTP upload timeouts."""
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -372,6 +373,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         self.configure_task(
             override={"target": "sftp://upload.example.org/queue/"}
         )
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])

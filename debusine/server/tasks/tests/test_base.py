@@ -11,6 +11,7 @@
 
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
@@ -86,6 +87,26 @@ class BaseServerTaskTests(TestCase):
         self.assertEqual(
             self.task.worker_host_architecture, host_architecture()
         )
+
+    def test_execute_sets_up_context(self) -> None:
+        """`execute` sets up a suitable context."""
+        work_request = self.playground.create_work_request()
+        self.task.set_work_request(work_request)
+
+        def fake_execute() -> bool:
+            self.assertEqual(context.scope, work_request.workspace.scope)
+            self.assertEqual(context.user, work_request.created_by)
+            self.assertEqual(context.workspace, work_request.workspace)
+            return True
+
+        with mock.patch.object(
+            TestBaseServerTask, "_execute", side_effect=fake_execute
+        ):
+            self.task.execute()
+
+        self.assertIsNone(context.scope)
+        self.assertIsNone(context.user)
+        self.assertIsNone(context.workspace)
 
     def setup_upload_work_request_debug_logs(
         self, source_artifacts: list[Artifact] | None = None
