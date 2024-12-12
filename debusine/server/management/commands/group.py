@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 
 """
-debusine-admin command to manage scopes.
+debusine-admin command to manage groups.
 
 Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
