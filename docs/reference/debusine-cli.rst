@@ -8,6 +8,8 @@ The ``debusine`` command is a command line interface to the debusine API.
 It is provided by the ``debusine-client`` package and contains many
 sub-commands.
 
+The command is documented in :ref:`debusine-cli-config`.
+
 Output of the ``debusine`` command
 ----------------------------------
 If the ``debusine`` command succeeds, it prints relevant information to the
