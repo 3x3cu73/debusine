@@ -119,7 +119,9 @@ def _assign_work_request_to_worker(
         work_request.dynamic_task_data = (
             None
             if dynamic_task_data is None
-            else model_to_json_serializable_dict(dynamic_task_data)
+            else model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
         )
         work_request.save()
 

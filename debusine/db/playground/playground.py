@@ -928,7 +928,7 @@ class Playground(ArtifactPlayground):
             data = task.compute_dynamic_data(TaskDatabase(work_request))
         if data:
             work_request.dynamic_task_data = model_to_json_serializable_dict(
-                data
+                data, exclude_unset=True
             )
         else:
             work_request.dynamic_task_data = None
