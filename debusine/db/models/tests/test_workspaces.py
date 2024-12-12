@@ -1164,16 +1164,16 @@ class WorkspaceTests(TestCase):
             token=self.playground.create_worker_token(),
         )
 
-    def test_can_create_arbitrary_work_requests_public(self) -> None:
-        """Test can_create_arbitrary_work_requests on public workspaces."""
+    def test_can_create_work_requests_public(self) -> None:
+        """Test can_create_work_requests on public workspaces."""
         self.assertPermission(
-            "can_create_arbitrary_work_requests",
+            "can_create_work_requests",
             users=(AnonymousUser(), self.scenario.user),
             denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
         )
 
-    def test_can_create_arbitrary_work_requests_current_owner(self) -> None:
-        """Test can_create_arbitrary_work_requests on current owner."""
+    def test_can_create_work_requests_current_owner(self) -> None:
+        """Test can_create_work_requests on current owner."""
         user1 = self.playground.create_user("test1")
         self.playground.create_group_role(
             self.scenario.workspace,
@@ -1187,20 +1187,18 @@ class WorkspaceTests(TestCase):
         # Test shortcut code path
         with self.assertNumQueries(0):
             self.assertTrue(
-                self.scenario.workspace.can_create_arbitrary_work_requests(
+                self.scenario.workspace.can_create_work_requests(
                     self.scenario.user
                 )
             )
 
         with self.assertNumQueries(1):
             self.assertTrue(
-                self.scenario.workspace.can_create_arbitrary_work_requests(
-                    user1
-                )
+                self.scenario.workspace.can_create_work_requests(user1)
             )
 
-    def test_can_create_arbitrary_work_requests_current_contrib(self) -> None:
-        """Test can_create_arbitrary_work_requests on current contributor."""
+    def test_can_create_work_requests_current_contributor(self) -> None:
+        """Test can_create_work_requests on current contributor."""
         user1 = self.playground.create_user("test1")
         self.playground.create_group_role(
             self.scenario.workspace,
@@ -1214,58 +1212,56 @@ class WorkspaceTests(TestCase):
         # Test shortcut code path
         with self.assertNumQueries(0):
             self.assertFalse(
-                self.scenario.workspace.can_create_arbitrary_work_requests(
+                self.scenario.workspace.can_create_work_requests(
                     self.scenario.user
                 )
             )
 
         with self.assertNumQueries(1):
             self.assertFalse(
-                self.scenario.workspace.can_create_arbitrary_work_requests(
-                    user1
-                )
+                self.scenario.workspace.can_create_work_requests(user1)
             )
 
-    def test_can_create_arbitrary_work_requests_by_roles(self) -> None:
-        """Test can_create_arbitrary_work_requests behaviour with roles."""
+    def test_can_create_work_requests_by_roles(self) -> None:
+        """Test can_create_work_requests behaviour with roles."""
         self.scenario.workspace.public = False
         self.scenario.workspace.save()
 
         self.assertNoPermissionWhenRole(
-            self.scenario.workspace.can_create_arbitrary_work_requests,
+            self.scenario.workspace.can_create_work_requests,
             self.scenario.user,
             Workspace.Roles.CONTRIBUTOR,
         )
         self.assertPermissionWhenRole(
-            self.scenario.workspace.can_create_arbitrary_work_requests,
+            self.scenario.workspace.can_create_work_requests,
             self.scenario.user,
             Workspace.Roles.OWNER,
             scope_roles=Scope.Roles.OWNER,
         )
 
-    def test_can_create_arbitrary_work_requests_with_token(self) -> None:
-        """Test can_create_arbitrary_work_requests with a worker token."""
+    def test_can_create_work_requests_with_token(self) -> None:
+        """Test can_create_work_requests with a worker token."""
         self.playground.create_group_role(
             self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
         )
 
         # Anonymous cannot
         self.assertPermission(
-            "can_create_arbitrary_work_requests",
+            "can_create_work_requests",
             users=AnonymousUser(),
             denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
         )
 
         # User can
         self.assertPermission(
-            "can_create_arbitrary_work_requests",
+            "can_create_work_requests",
             users=self.scenario.user,
             allowed=[self.a, self.b, self.c, self.d, self.scenario.workspace],
         )
 
         # A worker token cannot in any case
         self.assertPermission(
-            "can_create_arbitrary_work_requests",
+            "can_create_work_requests",
             users=(None, AnonymousUser(), self.scenario.user),
             denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
             token=self.playground.create_worker_token(),

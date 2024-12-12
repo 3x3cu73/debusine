@@ -1053,14 +1053,14 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         )
 
         self.assertEnforcesPermission(
-            self.scenario.workspace.can_create_arbitrary_work_requests,
+            self.scenario.workspace.can_create_work_requests,
             url,
             "get_context_data",
             method="get",
         )
 
         self.assertEnforcesPermission(
-            self.scenario.workspace.can_create_arbitrary_work_requests,
+            self.scenario.workspace.can_create_work_requests,
             url,
             "form_valid",
             method="post",
@@ -1094,7 +1094,7 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         self.assertEqual(WorkRequest.objects.count(), 0)
 
         with override_permission(
-            Workspace, "can_create_arbitrary_work_requests", AllowAll
+            Workspace, "can_create_work_requests", AllowAll
         ):
             response = self.client.post(
                 reverse(
@@ -1141,7 +1141,7 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         self.assertEqual(WorkRequest.objects.count(), 0)
 
         with override_permission(
-            Workspace, "can_create_arbitrary_work_requests", AllowAll
+            Workspace, "can_create_work_requests", AllowAll
         ):
             response = self.client.post(
                 reverse(

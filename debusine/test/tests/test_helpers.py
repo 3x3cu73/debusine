@@ -769,13 +769,13 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             scope.can_create_workspace, user, scope_roles="owner"
         )
         self.assertNoPermissionWhenRole(
-            workspace.can_create_arbitrary_work_requests, user, "contributor"
+            workspace.can_create_work_requests, user, "contributor"
         )
         with self.assertRaisesRegex(
             self.failureException, r"is false even with contributor"
         ):
             self.assertPermissionWhenRole(
-                workspace.can_create_arbitrary_work_requests,
+                workspace.can_create_work_requests,
                 user,
                 "contributor",
             )

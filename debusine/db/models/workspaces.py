@@ -170,10 +170,10 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
         return self.filter(constraints).distinct()
 
     @permission_filter
-    def can_create_arbitrary_work_requests(
+    def can_create_work_requests(
         self, user: PermissionUser
     ) -> "WorkspaceQuerySet[A]":
-        """Workspaces where the user can create arbitrary work requests."""
+        """Workspaces where the user can create work requests."""
         assert user is not None  # Enforced by decorator
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
@@ -415,11 +415,9 @@ class Workspace(models.Model):
             .exists()
         )
 
-    @permission_check(
-        "{user} cannot create arbitrary work requests in {resource}"
-    )
-    def can_create_arbitrary_work_requests(self, user: PermissionUser) -> bool:
-        """Check if the user can create arbitrary work requests."""
+    @permission_check("{user} cannot create work requests in {resource}")
+    def can_create_work_requests(self, user: PermissionUser) -> bool:
+        """Check if the user can create work requests."""
         assert user is not None  # enforced by decorator
         # Workers and anonymous users are not allowed
         if context.worker_token or not user.is_authenticated:
@@ -437,7 +435,7 @@ class Workspace(models.Model):
             case _ as unreachable:
                 assert_never(unreachable)
         return (
-            Workspace.objects.can_create_arbitrary_work_requests(user)
+            Workspace.objects.can_create_work_requests(user)
             .filter(pk=self.pk)
             .exists()
         )
