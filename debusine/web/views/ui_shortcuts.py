@@ -32,6 +32,7 @@ from debusine.db.models.artifacts import (
     ARTIFACT_CATEGORY_ICON_NAMES,
     ARTIFACT_CATEGORY_SHORT_NAMES,
 )
+from debusine.web.icons import Icons
 from debusine.web.utils import ui_prototype
 from debusine.web.views.base import Widget
 
@@ -81,7 +82,7 @@ def create_work_request_view(work_request: WorkRequest) -> UIShortcut:
     """Create a shortcut to view a work request."""
     return UIShortcut(
         label="View work request",
-        icon="hammer",
+        icon=Icons.WORK_REQUEST,
         url=work_request.get_absolute_url(),
     )
 
@@ -90,7 +91,7 @@ def create_work_request_retry(work_request: WorkRequest) -> "UIShortcut":
     """Create a shortcut to retry a work request."""
     return UIShortcutPOST(
         label="Retry work request",
-        icon="arrow-repeat",
+        icon=Icons.WORK_REQUEST_RETRY,
         url=work_request.get_absolute_url_retry(),
     )
 
@@ -110,7 +111,7 @@ def create_file_view(file_in_artifact: FileInArtifact) -> UIShortcut:
     """Create a shortcut to view a file."""
     return UIShortcut(
         label=f"View {file_in_artifact.path}",
-        icon="file-earmark",
+        icon=Icons.FILE_VIEW,
         url=file_in_artifact.get_absolute_url(),
     )
 
@@ -119,7 +120,7 @@ def create_file_view_raw(file_in_artifact: FileInArtifact) -> UIShortcut:
     """Create a shortcut to stream a file inline."""
     return UIShortcut(
         label=f"View {file_in_artifact.path} raw",
-        icon="file-earmark-code",
+        icon=Icons.FILE_VIEW_RAW,
         url=file_in_artifact.get_absolute_url_raw(),
     )
 
@@ -128,7 +129,7 @@ def create_file_download(file_in_artifact: FileInArtifact) -> UIShortcut:
     """Create a shortcut to download a file."""
     return UIShortcut(
         label=f"Download {file_in_artifact.path}",
-        icon="file-earmark-arrow-down",
+        icon=Icons.FILE_DOWNLOAD,
         url=reverse(
             "workspaces:artifacts:download-path",
             kwargs={
@@ -144,7 +145,7 @@ def create_artifact_download(artifact: Artifact) -> UIShortcut:
     """Create a shortcut to download an artifact."""
     return UIShortcut(
         label="Download artifact",
-        icon="download",
+        icon=Icons.ARTIFACT_DOWNLOAD,
         url=artifact.get_absolute_url_download() + "?archive=tar.gz",
     )
 
@@ -154,6 +155,6 @@ def create_collection_item(item: CollectionItem) -> UIShortcut:
     """Create a shortcut to view collection item details."""
     return UIShortcut(
         label="Collection item details",
-        icon="link-45deg",
+        icon=Icons.COLLECTION_ITEM_DETAILS,
         url=item.get_absolute_url(),
     )

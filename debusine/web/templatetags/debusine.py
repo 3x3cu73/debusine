@@ -24,6 +24,7 @@ from django.utils.safestring import SafeString
 import debusine.web.views.utils
 from debusine.db.context import context
 from debusine.server.scopes import urlconf_scope
+from debusine.web.icons import Icons
 from debusine.web.views.base import Widget
 from debusine.web.views.ui_shortcuts import UIShortcut
 
@@ -128,3 +129,9 @@ def has_perm(resource: Model, name: str) -> bool:
 def format_yaml(value: Any) -> str:
     """Format a data structure as YAML."""
     return debusine.web.views.utils.format_yaml(value)
+
+
+@register.simple_tag
+def icon(name: str) -> str:
+    """Lookup an icon by name."""
+    return "bi-" + getattr(Icons, name.upper(), "square-fill")

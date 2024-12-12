@@ -2,7 +2,7 @@
 {% load debusine %}
 {% block content %}
     <h1>
-        <span class="bi bi-hammer" title="Work request"></span>
+        <span class="bi {% icon "work_request" %}" title="Work request"></span>
         {{ title }}
     </h1>
     {% if specialized_view_path %}
@@ -87,7 +87,7 @@
             <tr>
                 <th title="Input artifacts"
                     rowspan="{{ source_artifacts|length|add:"1" }}">
-                    <span class="bi bi-box-arrow-in-down-right"></span>
+                    <span class="bi {% icon 'artifacts_input' %}"></span>
                 </th>
             </tr>
             {% if source_artifacts %}
@@ -106,7 +106,7 @@
             <tr>
                 <th title="Output artifacts"
                     rowspan="{{ built_artifacts|length|add:"1" }}">
-                    <span class="bi bi-box-arrow-down-right"></span>
+                    <span class="bi {% icon 'artifacts_output' %}"></span>
                 </th>
             </tr>
             {% if built_artifacts %}
