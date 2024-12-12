@@ -88,13 +88,23 @@ class Command(DebusineBaseCommand):
         )
 
         members = subparsers.add_parser(
-            "members", help=self.handle_members.__doc__
+            "members",
+            # Override default usage message since there's otherwise no way
+            # to persuade argparse to put the positional argument first:
+            # https://github.com/python/cpython/issues/105947
+            usage="%(prog)s scope/name [options]",
+            help=self.handle_members.__doc__,
         )
         members.add_argument(
             '--yaml', action="store_true", help="Machine readable YAML output"
         )
         members.add_argument(
-            "scope_group", metavar="scope/name", help="scope/name for the group"
+            "scope_group",
+            metavar="scope/name",
+            help=(
+                "scope/name for the group "
+                "(must come before --add/--remove/--set options)"
+            ),
         )
         members_actions = members.add_mutually_exclusive_group()
         members_actions.add_argument(
