@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TypeVar
 
 from debusine.artifacts import WorkRequestDebugLogs
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -52,6 +53,20 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
         self.work_request_id = work_request.id
         self.workspace_name = work_request.workspace.name
         self.worker_host_architecture = host_architecture()
+
+    def execute(self) -> bool:
+        """Execute task, setting up a suitable context."""
+        assert self.work_request is not None
+        assert self.workspace is not None
+
+        context.reset()
+        context.set_scope(self.workspace.scope)
+        context.set_user(self.work_request.created_by)
+        self.workspace.set_current()
+        try:
+            return super().execute()
+        finally:
+            context.reset()
 
     def _upload_work_request_debug_logs(self) -> None:
         """

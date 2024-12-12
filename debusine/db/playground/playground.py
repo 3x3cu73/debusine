@@ -378,7 +378,7 @@ class Playground(ArtifactPlayground):
         # transaction and the test code is in a different thread because
         # of the implementation of database_sync_to_async
         if workspace is None:
-            workspace = self.create_workspace()
+            workspace = self.create_workspace(public=True)
 
         defaults: dict[str, Any] = {"workspace": workspace}
         if "created_by" not in kwargs:

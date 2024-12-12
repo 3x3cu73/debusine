@@ -21,18 +21,18 @@ class ServerNoopTaskTests(TestCase):
     def test_execute_result_true(self) -> None:
         """If result=True, the task returns True."""
         noop = ServerNoop({"result": True})
-        self.assertTrue(noop.execute())
+        self.assertTrue(noop._execute())
 
     def test_execute_result_false(self) -> None:
         """If result=False, the task returns False."""
         noop = ServerNoop({"result": False})
-        self.assertFalse(noop.execute())
+        self.assertFalse(noop._execute())
 
     def test_execute_exception(self) -> None:
         """If exception=True, the task raises an exception."""
         noop = ServerNoop({"exception": True})
         self.assertRaisesRegex(
-            RuntimeError, "Client requested an exception", noop.execute
+            RuntimeError, "Client requested an exception", noop._execute
         )
 
     def test_no_additional_properties(self) -> None:

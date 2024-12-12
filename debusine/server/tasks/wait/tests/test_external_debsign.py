@@ -9,11 +9,10 @@
 
 """Unit tests for the ExternalDebsign task."""
 
-from unittest import TestCase
-
 from debusine.server.tasks.wait import ExternalDebsign
 from debusine.server.tasks.wait.models import ExternalDebsignDynamicData
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
+from debusine.test.django import TestCase
 
 
 class ExternalDebsignTaskTests(TestCase):
@@ -40,6 +39,7 @@ class ExternalDebsignTaskTests(TestCase):
         task = ExternalDebsign(
             task_data={"unsigned": 1}, dynamic_task_data={"unsigned_id": 1}
         )
+        task.set_work_request(self.playground.create_work_request())
         self.assertTrue(task.execute())
 
     def test_label(self) -> None:
