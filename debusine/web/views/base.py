@@ -30,7 +30,7 @@ from django.views.generic.detail import SingleObjectMixin
 from django.views.generic.edit import FormMixin
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Workspace
+from debusine.db.models import Scope, Workspace
 from debusine.db.models.permissions import (
     PermissionUser,
     format_permission_check_error,
@@ -147,6 +147,7 @@ class BaseUIView(ContextMixin, View):
         ctx = super().get_context_data(**kwargs)
         ctx["base_template"] = self.get_base_template()
         ctx["title"] = self.get_title()
+        ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
         if context.workspace:
             ctx["other_workspaces"] = list(
                 Workspace.objects.can_display(context.user)
