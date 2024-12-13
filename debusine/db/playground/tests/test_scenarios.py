@@ -11,6 +11,8 @@
 
 from typing import Any, Generic, TypeVar
 
+from django.contrib.auth.hashers import check_password
+
 from debusine.db.context import context
 from debusine.db.models import Scope, Workspace
 from debusine.db.playground import scenarios
@@ -148,6 +150,20 @@ class DefaultContextAPITest(
         """Ensure we get the default members."""
         super().test_members()
         self.assertEqual(self.scenario.user_token.user, self.scenario.user)
+
+
+class UIPlaygroundTest(DefaultContextTestBase[scenarios.UIPlayground]):
+    """Test UIPlayground scenario."""
+
+    def test_members(self) -> None:
+        """Ensure we get the default members."""
+        super().test_members()
+        self.assertTrue(
+            check_password("playground", self.scenario.user.password)
+        )
+        # TODO: the scenario is kind of improvised and could use a dust-off to
+        # make it state of the art with how Debusine actually work. When that
+        # is done, the resulting expectations can be encoded here
 
 
 del DefaultScopeUserTestBase

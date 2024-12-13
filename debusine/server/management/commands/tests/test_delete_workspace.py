@@ -22,6 +22,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.playground import Playground, scenarios
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
@@ -185,6 +186,27 @@ class DeleteWorkspaceCommandTests(TestCase):
 
         with self.assertRaises(Workspace.DoesNotExist):
             Workspace.objects.get(name="Test")
+
+    def test_delete_workspace_playground_ui_scenario(self) -> None:
+        """Delete a workspace with the playground UI scenario."""
+        playground = Playground(default_workspace_name="Playground")
+        scenario = scenarios.UIPlayground()
+        playground.build_scenario(scenario)
+
+        stdout, stderr, _ = call_command(
+            'delete_workspace',
+            str(scenario.workspace),
+            "--yes",
+        )
+        self.assertEqual('', stdout)
+
+        with self.assertRaises(Workspace.DoesNotExist):
+            Workspace.objects.get(id=scenario.workspace.id)
+
+        with self.assertRaises(Workspace.DoesNotExist):
+            Workspace.objects.get(
+                scope=scenario.scope, name=scenario.workspace.name
+            )
 
     def test_delete_workspace_confirmation(self) -> None:
         """delete_workspace doesn't delete (user does not confirm)."""
