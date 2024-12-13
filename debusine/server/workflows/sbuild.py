@@ -38,6 +38,7 @@ from debusine.tasks.models import (
     SbuildBuildComponent,
     SbuildData,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
@@ -54,8 +55,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     @cached_property
     def source_package(self) -> Artifact:
         """Source package artifact."""
-        assert self.workspace is not None
-        assert self.work_request is not None
         artifact = lookup_single(
             self.data.input.source_artifact,
             self.workspace,
@@ -73,6 +72,15 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     def source_package_data(self) -> DebianSourcePackage:
         """Parsed source package artifact data."""
         return SourcePackage.create_data(self.source_package.data)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        source_data = self.source_package_data
+        return BaseDynamicTaskData(
+            parameter_summary=f"{source_data.name}_{source_data.version}"
+        )
 
     @cached_property
     def binary_names(self) -> list[str]:

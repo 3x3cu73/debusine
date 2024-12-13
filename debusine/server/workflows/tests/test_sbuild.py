@@ -10,8 +10,6 @@
 """Unit tests for the SbuildWorkflow class."""
 from typing import Any
 
-from django.test import TestCase
-
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
@@ -21,6 +19,7 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     CollectionItem,
+    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
     default_workspace,
@@ -28,7 +27,15 @@ from debusine.db.models import (
 from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.tasks.models import ActionTypes, BackendType, TaskTypes
+from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.tasks.models import (
+    ActionTypes,
+    BackendType,
+    BaseDynamicTaskData,
+    SbuildInput,
+    TaskTypes,
+)
+from debusine.test.django import TestCase
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
@@ -76,6 +83,26 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         w = SbuildWorkflow(wr)
         assert w.data.binnmu is not None
         self.assertEqual(w.data.binnmu.suffix, "+b1")
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data includes a parameter summary."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        wr = self.playground.create_workflow(
+            task_name="sbuild",
+            task_data=SbuildWorkflowData(
+                input=SbuildInput(source_artifact=source_artifact.id),
+                target_distribution="debian:bookworm",
+                architectures=["all"],
+            ),
+        )
+        workflow = SbuildWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+        )
 
     @context.disable_permission_checks()
     def test_validate_input(self) -> None:

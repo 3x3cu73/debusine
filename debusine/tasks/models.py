@@ -502,6 +502,10 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     It may involve resolving artifact lookups.
     """
 
+    #: Brief human-readable summary of the most important parameters to this
+    #: work request.
+    parameter_summary: str | None = None
+
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""

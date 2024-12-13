@@ -24,7 +24,10 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
@@ -248,7 +251,11 @@ class WorkRequestExternalDebsignSerializer(WorkRequestSerializer):
                 TaskDatabase(instance)
             )
             data["dynamic_task_data"] = (
-                None if dynamic_task_data is None else dynamic_task_data.dict()
+                None
+                if dynamic_task_data is None
+                else model_to_json_serializable_dict(
+                    dynamic_task_data, exclude_unset=True
+                )
             )
         except Exception as exc:
             raise ValidationError(detail=f"Cannot process task data: {exc}")

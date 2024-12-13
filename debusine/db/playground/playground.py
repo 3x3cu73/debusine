@@ -61,7 +61,10 @@ from debusine.db.models.permissions import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.server.workflows.models import WorkRequestWorkflowData
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    WorkRequestWorkflowData,
+)
 from debusine.tasks.models import (
     BackendType,
     BaseTaskData,
@@ -329,7 +332,7 @@ class Playground(ArtifactPlayground):
     def create_workflow(
         self,
         task_name: str = "noop",
-        task_data: dict[str, Any] | None = None,
+        task_data: BaseWorkflowData | dict[str, Any] | None = None,
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
     ) -> WorkRequest:
@@ -340,6 +343,11 @@ class Playground(ArtifactPlayground):
         except WorkflowTemplate.DoesNotExist:
             template = self.create_workflow_template(
                 name=workflow_template_name, task_name=task_name
+            )
+
+        if isinstance(task_data, BaseWorkflowData):
+            task_data = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
             )
 
         return WorkRequest.objects.create_workflow(
@@ -928,7 +936,7 @@ class Playground(ArtifactPlayground):
             data = task.compute_dynamic_data(TaskDatabase(work_request))
         if data:
             work_request.dynamic_task_data = model_to_json_serializable_dict(
-                data
+                data, exclude_unset=True
             )
         else:
             work_request.dynamic_task_data = None

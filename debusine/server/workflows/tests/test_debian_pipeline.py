@@ -18,14 +18,21 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
+from debusine.db.models import (
+    Artifact,
+    TaskDatabase,
+    WorkRequest,
+    WorkflowTemplate,
+)
 from debusine.server.workflows import DebianPipelineWorkflow
 from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
 )
+from debusine.server.workflows.models import DebianPipelineWorkflowData
 from debusine.tasks.models import (
     BackendType,
+    BaseDynamicTaskData,
     CollectionItemMatcherKind,
     LookupMultiple,
     TaskTypes,
@@ -91,6 +98,44 @@ class DebianPipelineWorkflowTests(TestCase):
         orchestrate_workflow(wr)
 
         return wr
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data includes a parameter summary."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=source_artifact.id,
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = DebianPipelineWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+        )
+
+    def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:
+        """`source_artifact` must be a `debian:source-package`."""
+        artifact, _ = self.create_artifact(category=ArtifactCategory.TEST)
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(
+                source_artifact=artifact.id, vendor="debian", codename="sid"
+            ),
+        )
+        workflow = DebianPipelineWorkflow(wr)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f"source artifact is type '{ArtifactCategory.TEST}' instead of "
+            f"{ArtifactCategory.SOURCE_PACKAGE}",
+        ):
+            workflow.compute_dynamic_data(TaskDatabase(wr))
 
     def test_populate_use_available_architectures(self) -> None:
         """
