@@ -403,7 +403,7 @@ class ViewTestMixin(BaseDjangoTestCase):
 
         ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
         self.assertEqual(ul.li[0].a.get("href"), reverse("user:token-list"))
-        self.assertEqual(ul.li[-1].a.get("href"), reverse("user:logout"))
+        self.assertEqual(ul.li[-1].form.get("action"), reverse("user:logout"))
 
 
 def html_check_icon(value: bool) -> str:

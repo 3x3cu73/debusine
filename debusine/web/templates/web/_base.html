@@ -127,7 +127,13 @@
                                         <hr class="dropdown-divider">
                                     </li>
                                     <li>
-                                        <a class="dropdown-item" href="{% url "user:logout" %}">Log out</a>
+                                        <form id="logout-form"
+                                              class="dropdown-item"
+                                              method="post"
+                                              action="{% url "user:logout" %}">
+                                            {% csrf_token %}
+                                            <button type="submit">Log out</button>
+                                        </form>
                                     </li>
                                 </ul>
                             </li>
