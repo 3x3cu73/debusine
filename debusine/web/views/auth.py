@@ -47,9 +47,11 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
-        context["scopes"] = Scope.objects.can_display(
-            user=self.request.user
-        ).order_by("name")
+        scopes = list(
+            Scope.objects.can_display(user=self.request.user).order_by("name")
+        )
+        context["scopes"] = scopes
+        context["only_one_scope"] = len(scopes) == 1
         return context
 
     def get_queryset(self) -> QuerySet[Token]:
