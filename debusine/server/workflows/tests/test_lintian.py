@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -274,19 +274,14 @@ class LintianWorkflowTests(TestCase):
         """Calling orchestrate twice does not create new work requests."""
         binary = self.create_binary_package("hello", "1.0.0", "all")
 
-        wr = WorkRequest.objects.create_workflow(
-            template=WorkflowTemplate(
-                name="lintian",
-                workspace=self.playground.get_default_workspace(),
-                task_name="lintian",
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary.id]),
+                vendor="debian",
+                codename="trixie",
             ),
-            data={
-                "source_artifact": self.source_artifact.id,
-                "binary_artifacts": [binary.id],
-                "vendor": "debian",
-                "codename": "trixie",
-            },
-            created_by=self.playground.get_default_user(),
         )
 
         LintianWorkflow(wr).populate()
