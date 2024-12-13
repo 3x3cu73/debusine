@@ -8,6 +8,9 @@
 # contained in the LICENSE file.
 
 """debian_pipeline workflow."""
+
+from functools import cached_property
+
 from django.contrib.auth.models import AnonymousUser
 
 try:
@@ -15,8 +18,14 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import KeyPurpose
+from debusine.artifacts import SourcePackage
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianSourcePackage,
+    KeyPurpose,
+)
 from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import Workflow, WorkflowValidationError
@@ -38,6 +47,7 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class DebianPipelineWorkflow(
@@ -46,6 +56,36 @@ class DebianPipelineWorkflow(
     """Debian pipeline workflow."""
 
     TASK_NAME = "debian_pipeline"
+
+    @cached_property
+    def source_package(self) -> Artifact:
+        """Source package artifact."""
+        artifact = lookup_single(
+            self.data.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
+            raise ValueError(
+                f"source artifact is type {artifact.category!r}"
+                f" instead of {ArtifactCategory.SOURCE_PACKAGE}"
+            )
+        return artifact
+
+    @cached_property
+    def source_package_data(self) -> DebianSourcePackage:
+        """Parsed source package artifact data."""
+        return SourcePackage.create_data(self.source_package.data)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        source_data = self.source_package_data
+        return BaseDynamicTaskData(
+            parameter_summary=f"{source_data.name}_{source_data.version}"
+        )
 
     def populate(self) -> None:
         """Create work requests."""

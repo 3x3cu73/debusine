@@ -18,17 +18,19 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
 )
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.debian_suite import DebianSuiteManager
 from debusine.server.workflows import QAWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
+    QAWorkflowData,
     SbuildWorkflowData,
 )
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
+    LookupMultiple,
     SbuildData,
     SbuildInput,
     TaskTypes,
@@ -144,6 +146,52 @@ class QAWorkflowTests(TestCase):
             },
         )
         return artifact
+
+    def test_compute_dynamic_data(self) -> None:
+        """Dynamic data includes a parameter summary."""
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        wr = self.playground.create_workflow(
+            task_name="qa",
+            task_data=QAWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = QAWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+        )
+
+    def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:
+        """`source_artifact` must be a `debian:source-package`."""
+        artifact, _ = self.create_artifact(category=ArtifactCategory.TEST)
+        wr = self.playground.create_workflow(
+            task_name="qa",
+            task_data=QAWorkflowData(
+                source_artifact=artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = QAWorkflow(wr)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            f"source artifact is type '{ArtifactCategory.TEST}' instead of "
+            f"{ArtifactCategory.SOURCE_PACKAGE}",
+        ):
+            workflow.compute_dynamic_data(TaskDatabase(wr))
 
     @preserve_task_registry()
     def test_populate(self) -> None:
