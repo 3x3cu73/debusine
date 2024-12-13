@@ -43,11 +43,6 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
 
 urlpatterns = [
     path(
-        "workspaces/",
-        views.WorkspaceListView.as_view(),
-        name="list",
-    ),
-    path(
         "<str:wname>/",
         include(workspace_urlpatterns),
     ),

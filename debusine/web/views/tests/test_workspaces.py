@@ -9,11 +9,8 @@
 
 """Tests for the workspace views."""
 
-from datetime import timedelta
 from typing import ClassVar
 
-import lxml.objectify
-from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
@@ -27,20 +24,6 @@ from debusine.test.django import (
     override_permission,
 )
 from debusine.web.views.tests.utils import ViewTestMixin
-
-
-class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestCase):
-    """Tests for Workspace views with no workspaces."""
-
-    def test_list_no_workspaces(self) -> None:
-        """No workspaces: 'No workspaces' in response."""
-        default_workspace = self.playground.get_default_workspace()
-        default_workspace.public = False
-        default_workspace.save()
-
-        response = self.client.get(reverse("workspaces:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "No workspaces.", html=True)
 
 
 class WorkspaceViewsTests(ViewTestMixin, TestCase):
@@ -71,77 +54,6 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
             CollectionCategory.WORKFLOW_INTERNAL,
             workspace=cls.workspace_public,
         )
-
-    def assertWorkspaceRow(
-        self, tr: lxml.objectify.ObjectifiedElement, name: str
-    ) -> None:
-        """Check that a tr element is a workspace list table row."""
-        self.assertEqual(tr.tag, "tr")
-        a = tr.td[0].a
-        self.assertEqual(
-            a.get("href"), reverse("workspaces:detail", kwargs={"wname": name})
-        )
-        self.assertEqual(a.text, name)
-
-    def test_list(self) -> None:
-        """Test workspace list view."""
-        response = self.client.get(reverse("workspaces:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
-
-    def test_list_authenticated_all_workspaces(self) -> None:
-        """All Workspaces are listed (request without a user)."""
-        self.client.force_login(self.scenario.user)
-
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-        self.assertNotContains(response, self.only_public_workspaces_message)
-
-    def test_list_workspace_expiration(self) -> None:
-        """Render public workspace's non-NULL default expiration delay."""
-        self.workspace_public.default_expiration_delay = timedelta(400)
-        self.workspace_public.save()
-
-        self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-
-        self.assertTextContentEqual(rows[0].td[2], "400")
-
-    def test_list_not_authenticated_only_public_workspaces(self) -> None:
-        """Only public Workspaces are listed (request without a user)."""
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-        self.assertContains(response, self.only_public_workspaces_message)
-
-    def test_list_only_scope_workspaces(self) -> None:
-        """Only Workspaces from current scope are listed."""
-        scope = Scope.objects.create(name="tests")
-        with context.disable_permission_checks():
-            self.playground.create_workspace(
-                name="WorkspaceFromAnotherScope",
-                public=True,
-                scope=scope,
-            )
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-        self.assertContains(response, self.only_public_workspaces_message)
 
     def test_detail(self) -> None:
         """Test workspace detail view."""
