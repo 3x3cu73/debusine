@@ -86,7 +86,6 @@ class LogoutTests(ViewTestMixin, TestCase):
 
     def test_view_login_with_next(self) -> None:
         """_base.html do include ?next=workspaces_list path."""
-        response = self.client.get(reverse("workspaces:list"))
-
-        next_path = reverse("workspaces:list")
+        next_path = reverse("scopes:detail")
+        response = self.client.get(next_path)
         self.assertContains(response, f"?next={next_path}")

@@ -31,7 +31,11 @@ class URLScopeTests(unittest.TestCase):
         # Non-scoped URL
         self.assertEqual(reverse("homepage:homepage"), "/")
         # Scoped URL
-        self.assertEqual(reverse("workspaces:list"), f"/{scope}/workspaces/")
+        self.assertEqual(
+            reverse("workspaces:detail", kwargs={"wname": "test"}),
+            f"/{scope}/test/view/",
+        )
+        # API URL
         self.assertEqual(reverse('api:register'), "/api/1.0/worker/register/")
 
     def test_url_reverse_default(self) -> None:
