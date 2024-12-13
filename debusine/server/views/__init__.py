@@ -13,12 +13,10 @@ from debusine.server.views.base import (
     IsTokenAuthenticated,
     IsUserAuthenticated,
     ProblemResponse,
-    ValidatePermissionsMixin,
 )
 
 __all__ = [
     "IsTokenAuthenticated",
     "IsUserAuthenticated",
     "ProblemResponse",
-    "ValidatePermissionsMixin",
 ]
