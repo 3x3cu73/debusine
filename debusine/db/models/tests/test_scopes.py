@@ -116,22 +116,6 @@ class ScopeTests(TestCase):
             {'name': ["'_foo' is not a valid scope name"]},
         )
 
-    def test_assign_role(self) -> None:
-        """Test assigning roles."""
-        scope = Scope.objects.create(name="Scope")
-        group = Group.objects.create(name="Group", scope=scope)
-        sr = scope.assign_role(ScopeRole.Roles.OWNER, group)
-        self.assertEqual(sr.resource, scope)
-        self.assertEqual(sr.group, group)
-        self.assertEqual(sr.role, ScopeRole.Roles.OWNER)
-
-        scope1 = Scope.objects.create(name="Scope1")
-        group1 = Group.objects.create(name="Group", scope=scope1)
-        with self.assertRaisesRegex(
-            ValueError, r"group Scope1/Group is not in scope Scope"
-        ):
-            scope.assign_role(ScopeRole.Roles.OWNER, group1)
-
     def test_get_roles_not_authenticated(self) -> None:
         """Test Scope.get_roles when not authenticated."""
         scope = Scope.objects.create(name="Scope")

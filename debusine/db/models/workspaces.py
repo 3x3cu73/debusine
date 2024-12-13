@@ -33,7 +33,6 @@ from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
-from debusine.db.models.auth import Group
 from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
     PartialCheckResult,
@@ -483,17 +482,6 @@ class Workspace(models.Model):
             if role in context.workspace_roles:
                 return PartialCheckResult.ALLOW
         return PartialCheckResult.DENY
-
-    def assign_role(
-        self, role: "WorkspaceRole.Roles", group: "Group"
-    ) -> "WorkspaceRole":
-        """Assign a role to a group."""
-        if group.scope != self.scope:
-            raise ValueError(f"group {group} is not in scope {self.scope}")
-        workspace_role, _ = WorkspaceRole.objects.get_or_create(
-            resource=self, group=group, role=role
-        )
-        return workspace_role
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(

@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models.auth import Group, User
+    from debusine.db.models.auth import User
 else:
     TypedModelMeta = object
 
@@ -192,17 +192,6 @@ class Scope(models.Model):
             if role in context.scope_roles:
                 return PartialCheckResult.ALLOW
         return PartialCheckResult.DENY
-
-    def assign_role(
-        self, role: "ScopeRole.Roles", group: "Group"
-    ) -> "ScopeRole":
-        """Assign a role to a group."""
-        if group.scope != self:
-            raise ValueError(f"group {group} is not in scope {self}")
-        scope_role, _ = ScopeRole.objects.get_or_create(
-            resource=self, group=group, role=role
-        )
-        return scope_role
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(

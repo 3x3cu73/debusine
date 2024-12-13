@@ -831,21 +831,6 @@ class WorkspaceTests(TestCase):
         self.assertGetCollectionEqual(wstart, "test", cpriv, user=user)
         self.assertGetCollectionEqual(wstart, "test", cpub, user=other_user)
 
-    def test_assign_role(self) -> None:
-        """Test assigning roles."""
-        group = Group.objects.create(name="Group", scope=self.scenario.scope)
-        sr = self.a.assign_role(Workspace.Roles.OWNER, group)
-        self.assertEqual(sr.resource, self.a)
-        self.assertEqual(sr.group, group)
-        self.assertEqual(sr.role, Workspace.Roles.OWNER)
-
-        scope1 = Scope.objects.create(name="Scope1")
-        group1 = Group.objects.create(name="Group", scope=scope1)
-        with self.assertRaisesRegex(
-            ValueError, r"group Scope1/Group is not in scope debusine"
-        ):
-            self.a.assign_role(Workspace.Roles.OWNER, group1)
-
     def test_get_roles_not_authenticated(self) -> None:
         """Test Workspace.get_roles when not authenticated."""
         user = AnonymousUser()

@@ -22,7 +22,6 @@ from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import Group, Scope
-from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -87,7 +86,7 @@ class Command(DebusineBaseCommand):
                 admin_group, _ = Group.objects.get_or_create(
                     scope=scope, name=with_owners_group
                 )
-                scope.assign_role(ScopeRole.Roles.OWNER, admin_group)
+                admin_group.assign_role(scope, "owner")
             try:
                 scope.full_clean()
             except ValidationError as exc:

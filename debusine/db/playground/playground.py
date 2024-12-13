@@ -191,7 +191,7 @@ class Playground(ArtifactPlayground):
                 resource.__class__, "objects"
             ).get_roles_model()
             roles_model.objects.filter(group=group).delete()
-        getattr(resource, "assign_role")(role, group)
+        group.assign_role(resource, role)
         group.users.set(users)
         return group
 
