@@ -21,6 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
+from django.urls import reverse
 
 from debusine.db.models.permissions import (
     PermissionUser,
@@ -257,6 +258,10 @@ class User(AbstractUser):
         if not user.is_authenticated:
             return False
         return self.pk == user.pk
+
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this user."""
+        return reverse("user:detail", kwargs={"username": self.username})
 
 
 class Identity(models.Model):

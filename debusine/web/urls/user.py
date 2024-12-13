@@ -12,6 +12,7 @@
 from django.urls import URLPattern, URLResolver, include, path
 
 from debusine.web.views.auth import (
+    UserDetailView,
     UserTokenCreateView,
     UserTokenDeleteView,
     UserTokenListView,
@@ -40,6 +41,11 @@ user_urlpatterns: list[URLPattern | URLResolver] = [
         "token/<int:pk>/delete/",
         UserTokenDeleteView.as_view(),
         name="token-delete",
+    ),
+    path(
+        "",
+        UserDetailView.as_view(),
+        name="detail",
     ),
 ]
 

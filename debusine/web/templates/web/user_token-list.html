@@ -50,7 +50,7 @@
                         <td>{{ token.created_at }}</td>
                         <td>{{ token.comment }}</td>
                         <td>
-                            <a href="{% url "user:token-delete" pk=token.pk username=user.username %}">Delete</a>&nbsp;|&nbsp;<a href="{% url "user:token-edit" pk=token.pk username=user.username %}">Edit</a>
+                            <a href="{% url "user:token-delete" pk=token.pk username=person.username %}">Delete</a>&nbsp;|&nbsp;<a href="{% url "user:token-edit" pk=token.pk username=person.username %}">Edit</a>
                         </td>
                     </tr>
                 {% endfor %}
@@ -60,7 +60,7 @@
                     <td colspan="5">
                         <a class="btn btn-primary btn-sm"
                            type="button"
-                           href="{% url "user:token-create" username=user.username %}">Create another token</a>
+                           href="{% url "user:token-create" username=person.username %}">Create another token</a>
                     </td>
                 </tr>
             </tfoot>
@@ -68,12 +68,8 @@
     {% else %}
         <p>
             You do not currently have any tokens:
-            {% if user.is_authenticated %}
-                <a href="{% url "user:token-create" username=user.username %}">create a new token</a>
-                to be able to use debusine-client.
-            {% else %}
-                you can authenticate to create one.
-            {% endif %}
+            <a href="{% url "user:token-create" username=person.username %}">create a new token</a>
+            to be able to use debusine-client.
         </p>
     {% endif %}
 {% endblock %}
