@@ -125,6 +125,10 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, template.workspace)
         self.assertIsNone(wr.parent)
+        self.assertEqual(wr.workflow_template, template)
+        self.assertEqual(
+            wr.workflow_data_json, {"workflow_template_name": "test"}
+        )
         self.assertEqual(wr.created_by, user)
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(wr.task_type, TaskTypes.WORKFLOW)
@@ -165,6 +169,10 @@ class WorkRequestManagerTests(TestCase):
 
         self.assertEqual(sub.status, WorkRequest.Statuses.PENDING)
         self.assertEqual(sub.parent, root)
+        self.assertEqual(sub.workflow_template, sub_template)
+        self.assertEqual(
+            sub.workflow_data_json, {"workflow_template_name": "subtest"}
+        )
         self.assertQuerySetEqual(sub.dependencies.all(), [])
         self.assertIsNone(sub.internal_collection)
 
@@ -246,6 +254,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, parent.workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
@@ -315,6 +324,7 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.workspace, parent.workspace)
         self.assertEqual(wr.parent, parent)
+        self.assertIsNone(wr.workflow_template)
         self.assertIsNotNone(wr.created_at)
         self.assertIsNone(wr.started_at)
         self.assertIsNone(wr.completed_at)
@@ -1173,6 +1183,7 @@ class WorkRequestTests(TestCase):
         )
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
         self.assertEqual(wr_new.parent, self.workflow)
+        self.assertEqual(wr_new.workflow_template, wr_failed.workflow_template)
         self.assertEqual(
             wr_new.workflow_data_json,
             {**wr_failed.workflow_data_json, "retry_count": 1},
@@ -1369,7 +1380,10 @@ class WorkRequestTests(TestCase):
         # The workflow is running
         self.assertEqual(self.workflow.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(self.workflow.result, WorkRequest.Results.NONE)
-        self.assertEqual(self.workflow.workflow_data_json, {"retry_count": 1})
+        self.assertEqual(
+            self.workflow.workflow_data_json,
+            {"workflow_template_name": "test", "retry_count": 1},
+        )
         self.assertEqual(wr_completed.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr_completed.result, WorkRequest.Results.SUCCESS)
         # Successful work requests did not get restarted

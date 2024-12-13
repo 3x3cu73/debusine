@@ -18,12 +18,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
-from debusine.db.models import (
-    Artifact,
-    TaskDatabase,
-    WorkRequest,
-    WorkflowTemplate,
-)
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import DebianPipelineWorkflow
 from debusine.server.workflows.base import (
     WorkflowRunError,
@@ -71,12 +66,6 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def orchestrate(self, extra_data: dict[str, Any]) -> WorkRequest:
         """Create and orchestrate a DebianPipelineWorkflow."""
-        template = WorkflowTemplate(
-            name="debianpipeline",
-            workspace=self.playground.get_default_workspace(),
-            task_name="debian_pipeline",
-        )
-
         data = {
             "source_artifact": 10,
             "vendor": "debian",
@@ -84,14 +73,12 @@ class DebianPipelineWorkflowTests(TestCase):
             "enable_autopkgtest": False,
             "enable_lintian": False,
             "enable_piuparts": False,
+            **extra_data,
         }
 
-        data.update(extra_data)
-
-        wr = WorkRequest.objects.create_workflow(
-            template=template,
-            data=data,
-            created_by=self.playground.get_default_user(),
+        wr = self.playground.create_workflow(
+            task_name="debian_pipeline",
+            task_data=DebianPipelineWorkflowData(**data),
         )
         self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
         wr.mark_running()

@@ -295,6 +295,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         # Import here to prevent circular imports
         from debusine.db.models import Collection
         from debusine.server.workflows import Workflow, WorkflowValidationError
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
@@ -306,6 +307,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         work_request = self.create(
             workspace=template.workspace,
             parent=parent,
+            workflow_template=template,
+            workflow_data_json=WorkRequestWorkflowData(
+                workflow_template_name=template.name
+            ).dict(exclude_unset=True),
             created_by=created_by,
             status=status or WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.WORKFLOW,
@@ -591,6 +596,9 @@ class WorkRequest(models.Model):
     # order of execution within a workflow hierarchy (optional)
     dependencies = models.ManyToManyField(
         "self", symmetrical=False, related_name="reverse_dependencies"
+    )
+    workflow_template = models.ForeignKey(
+        "WorkflowTemplate", on_delete=models.SET_NULL, null=True, blank=True
     )
     workflow_data_json = JSONField(
         default=dict,
@@ -899,6 +907,7 @@ class WorkRequest(models.Model):
             priority_adjustment=self.priority_adjustment,
             unblock_strategy=self.unblock_strategy,
             parent=self.parent,
+            workflow_template=self.workflow_template,
             workflow_data_json=self.workflow_data_json,
             event_reactions_json=self.event_reactions_json,
             expiration_delay=self.expiration_delay,

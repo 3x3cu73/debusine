@@ -97,6 +97,12 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
 
+    #: For workflows created from a workflow template, the name of that
+    #: template, cached here for convenience.
+    workflow_template_name: str | None = pydantic.Field(
+        default=None, allow_mutation=False
+    )
+
     manual_unblock: WorkRequestManualUnblockData | None = None
 
     #: Whether this task requires user input.  Only relevant for WAIT tasks.
