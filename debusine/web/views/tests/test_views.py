@@ -74,7 +74,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Welcome to debusine!")
 
-        self.assertNavCommonElements(tree)
+        self.assertNavCommonElements(tree, is_homepage=True)
         self.assertNavNoUser(tree)
 
         self.assertNotContains(response, self.list_your_tokens_html, html=True)
@@ -91,7 +91,7 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         response = self.client.get(reverse("homepage:homepage"))
         tree = self.assertHTMLValid(response)
 
-        self.assertNavCommonElements(tree)
+        self.assertNavCommonElements(tree, is_homepage=True)
         self.assertNavHasUser(tree, self.scenario.user)
 
         self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
@@ -167,7 +167,9 @@ class HomepageViewTests(ViewTestMixin, TestCase):
             self: HomepageView, **kwargs: Any
         ) -> dict[str, Any]:
             messages.error(self.request, "Error message")
-            return {}
+            return {
+                "base_template": HomepageView.base_template,
+            }
 
         with mock.patch(
             "debusine.web.views.views.HomepageView.get_context_data",
