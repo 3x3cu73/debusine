@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command rename_scope."""
+"""Tests for the management command scope."""
 from typing import ClassVar
 from unittest import mock
 
