@@ -79,7 +79,7 @@ class LogoutTests(ViewTestMixin, TestCase):
         URL for user:logout add is_logout_view, _base.html use the variable
         to not add ?next={next_path}
         """
-        response = self.client.get(reverse("user:logout"))
+        response = self.client.post(reverse("user:logout"))
 
         next_path = reverse("user:logout")
         self.assertNotContains(response, f"?next={next_path}")

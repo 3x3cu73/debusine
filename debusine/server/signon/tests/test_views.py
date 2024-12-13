@@ -84,13 +84,17 @@ class SalsaSignonViews(TestCase):
             **kwargs,
         )
 
-    def _make_request(self, url: str) -> HttpRequest:
+    def _make_post_request(self, url: str) -> HttpRequest:
         """Create a request that can be manipulated before invoking a view."""
         factory = RequestFactory()
-        request = factory.get(url)
+        request = factory.post(url)
         request.user = AnonymousUser()
         request.session = MockSession()
         cast(RequestSignonProtocol, request).signon = Signon(request)
+        # Bypass CSRF checks for logout.  django.test.Client does this, but
+        # we're bypassing that in order to manipulate the request, so for
+        # now we have to set a private attribute.
+        setattr(request, "_dont_enforce_csrf_checks", True)
         return request
 
     def test_login_links(self) -> None:
@@ -129,7 +133,7 @@ class SalsaSignonViews(TestCase):
 
         # Simulate a session with a logged in user
         url = reverse("user:logout")
-        request = self._make_request(url)
+        request = self._make_post_request(url)
         assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)
         self.assertEqual(request.user, user)
@@ -151,7 +155,7 @@ class SalsaSignonViews(TestCase):
 
         # Simulate a session with a logged in user
         url = reverse("user:logout")
-        request = self._make_request(url)
+        request = self._make_post_request(url)
         assert isinstance(request, RequestSignonProtocol)
         request.signon.activate_identity(identity)
         self.assertEqual(request.user, user)
