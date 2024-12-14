@@ -79,7 +79,7 @@ class DefaultScopeUserTestBase(ScenarioTestBase[DSU]):
     def test_scope_owners(self) -> None:
         """Test scope_owners."""
         group = self.scenario.scope_owners
-        self.assertQuerysetEqual(group.users.all(), [])
+        self.assertQuerySetEqual(group.users.all(), [])
         self.assertEqual(
             group.scope_roles.get(resource=self.scenario.scope).role,
             Scope.Roles.OWNER,
@@ -128,7 +128,7 @@ class DefaultContextTestBase(DefaultScopeUserTestBase[DC]):
     def test_workspace_owners(self) -> None:
         """Test scope_owners."""
         group = self.scenario.workspace_owners
-        self.assertQuerysetEqual(group.users.all(), [])
+        self.assertQuerySetEqual(group.users.all(), [])
         self.assertEqual(
             group.workspace_roles.get(resource=self.scenario.workspace).role,
             Workspace.Roles.OWNER,
