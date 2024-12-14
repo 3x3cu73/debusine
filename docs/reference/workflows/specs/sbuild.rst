@@ -20,6 +20,8 @@ This workflow takes a source package and creates sbuild work requests (see
     build. It can include ``all`` to build a binary for ``Architecture: all``
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
     architecture on which to build ``Architecture: all`` packages
+  * ``extra_repositories`` (optional, default unset): enable extra APT
+    repositories, see :ref:`package-build-task`.
   * ``environment_variant`` (optional string): variant of the
     environment we want to build on, e.g. ``buildd``; appended during
     environment :ref:`lookup <lookup-syntax>` for
