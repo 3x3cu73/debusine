@@ -107,16 +107,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         # First row: architecture amd64, 1 connected worker, 1 work request
         row = self.assertHasElement(arch_table.tbody, "tr[@id='arch-amd64']")
-        work_request_list_amd64 = (
-            reverse(
-                "workspaces:work_requests:list",
-                kwargs={"wname": context.require_workspace().name},
-            )
-            + "?status=pending&amp;arch=amd64"
-        )
-        self.assertHTMLContentsEquivalent(
-            row.td[0], f'<td><a href="{work_request_list_amd64}">amd64</a></td>'
-        )
+        self.assertHTMLContentsEquivalent(row.td[0], '<td>amd64</td>')
         # Columns: registered, connected, busy, idle, running, pending
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
@@ -127,16 +118,7 @@ class TaskStatusViewTests(ViewTestMixin, TestCase):
 
         # Second row: architecture i386, 1 connected worker, 0 work requests
         row = arch_table.tbody.xpath("tr[@id='arch-i386']")[0]
-        work_request_list_i386 = (
-            reverse(
-                "workspaces:work_requests:list",
-                kwargs={"wname": context.require_workspace().name},
-            )
-            + "?status=pending&amp;arch=i386"
-        )
-        self.assertHTMLContentsEquivalent(
-            row.td[0], f'<td><a href="{work_request_list_i386}">i386</a></td>'
-        )
+        self.assertHTMLContentsEquivalent(row.td[0], '<td>i386</td>')
         self.assertHTMLContentsEquivalent(row.td[1], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[2], "<td>1</td>")
         self.assertHTMLContentsEquivalent(row.td[3], "<td>1</td>")
