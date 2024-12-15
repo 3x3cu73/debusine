@@ -28,7 +28,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Case, Q, QuerySet, UniqueConstraint, When
+from django.db.models import Case, Q, QuerySet, UniqueConstraint, Value, When
 from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
@@ -220,6 +220,7 @@ class WorkspaceManager(models.Manager["Workspace"]):
                     "roles__role",
                     filter=Q(roles__group__users=user),
                     distinct=True,
+                    default=Value([]),
                 )
             )
         workspace = queryset.get(scope=scope, name=name)
