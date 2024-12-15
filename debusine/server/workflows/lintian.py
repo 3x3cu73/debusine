@@ -44,7 +44,7 @@ class LintianWorkflow(Workflow[LintianWorkflowData, BaseDynamicTaskData]):
         environment = f"{self.data.vendor}/match:codename={self.data.codename}"
 
         for arch in architectures:
-            filtered_binary_artifacts = self.filter_artifact_lookup(
+            filtered_binary_artifacts = self.filter_artifact_lookup_by_arch(
                 self.data.binary_artifacts, (arch, "all")
             )
 

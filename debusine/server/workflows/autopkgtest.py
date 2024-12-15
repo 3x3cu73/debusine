@@ -73,10 +73,10 @@ class AutopkgtestWorkflow(
         """Create an autopkgtest work request for a single architecture."""
         assert self.work_request is not None
 
-        filtered_binary_artifacts = self.filter_artifact_lookup(
+        filtered_binary_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.binary_artifacts, (architecture, "all")
         )
-        filtered_context_artifacts = self.filter_artifact_lookup(
+        filtered_context_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.context_artifacts, (architecture, "all")
         )
         task_data = AutopkgtestData(

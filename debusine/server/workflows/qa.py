@@ -93,7 +93,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
         effective_architectures = sorted(architectures)
 
-        filtered_binary_artifacts = self.filter_artifact_lookup(
+        filtered_binary_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.binary_artifacts, architectures
         )
 

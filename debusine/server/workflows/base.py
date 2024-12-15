@@ -410,7 +410,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             f"Cannot determine architecture for lookup result: {result}"
         )
 
-    def filter_artifact_lookup(
+    def filter_artifact_lookup_by_arch(
         self, lookup: LookupMultiple, architectures: Iterable[str]
     ) -> LookupMultiple:
         """Filter an artifact lookup by architecture."""
