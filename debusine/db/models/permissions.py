@@ -20,6 +20,7 @@ from typing import (
     TypeAlias,
     TypeVar,
     Union,
+    overload,
     runtime_checkable,
 )
 
@@ -83,14 +84,28 @@ def resolve_role(roles_class: type[R], role: R | str) -> R:
     raise TypeError(f"{role!r} cannot be converted to {roles_class!r}")
 
 
+@overload
+def resolve_roles_list(
+    roles_class: None, roles: Roles | str | Collection[Roles | str]
+) -> list[Roles]: ...
+
+
+@overload
 def resolve_roles_list(
     roles_class: type[R], roles: R | str | Collection[R | str]
+) -> list[R]: ...
+
+
+def resolve_roles_list(
+    roles_class: type[R] | None, roles: R | str | Collection[R | str]
 ) -> list[R]:
     """Convert roles into a list of the right enum."""
     # Roles are TextChoices which are instances of str, and therefore also of
     # Collection. This test intends to catch all roles that are not actual
     # collections of roles
-    if isinstance(roles, str):
+    if roles_class is None:
+        return []
+    elif isinstance(roles, str):
         return [resolve_role(roles_class, roles)]
     return [resolve_role(roles_class, r) for r in roles]
 

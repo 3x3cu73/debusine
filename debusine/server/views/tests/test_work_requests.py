@@ -582,7 +582,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         self.assertResponseProblem(
             response,
-            f"{self.scenario.user} cannot create arbitrary work requests in "
+            f"{self.scenario.user} cannot create work requests in "
             f"{self.scenario.workspace}",
             status_code=status.HTTP_403_FORBIDDEN,
         )

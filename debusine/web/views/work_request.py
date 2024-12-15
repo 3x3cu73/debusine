@@ -399,9 +399,7 @@ class WorkRequestCreateView(
     def init_view(self) -> None:
         """Set the current workspace."""
         super().init_view()
-        self.enforce(
-            context.require_workspace().can_create_arbitrary_work_requests
-        )
+        self.enforce(context.require_workspace().can_create_work_requests)
 
     def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""

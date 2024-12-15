@@ -161,9 +161,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
         self.client.force_login(self.scenario.user)
         with (
             override_permission(Workspace, "can_create_artifacts", AllowAll),
-            override_permission(
-                Workspace, "can_create_arbitrary_work_requests", DenyAll
-            ),
+            override_permission(Workspace, "can_create_work_requests", DenyAll),
         ):
             response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -177,7 +175,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
         with (
             override_permission(Workspace, "can_create_artifacts", DenyAll),
             override_permission(
-                Workspace, "can_create_arbitrary_work_requests", AllowAll
+                Workspace, "can_create_work_requests", AllowAll
             ),
         ):
             response = self.client.get(self.workspace_public.get_absolute_url())

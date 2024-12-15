@@ -762,22 +762,24 @@ class TestHelpersMixinTests(TestHelpersMixin, TestCase):
             name="workspace", scope=scope
         )
         user = self.playground.get_default_user()
+        work_request = self.playground.create_work_request(workspace=workspace)
         self.assertPermissionWhenRole(
             scope.can_create_workspace, user, roles="owner"
         )
         self.assertPermissionWhenRole(
             scope.can_create_workspace, user, scope_roles="owner"
         )
+        self.assertPermissionWhenRole(
+            work_request.can_unblock, user, workspace_roles="owner"
+        )
         self.assertNoPermissionWhenRole(
-            workspace.can_create_arbitrary_work_requests, user, "contributor"
+            work_request.can_unblock, user, workspace_roles="contributor"
         )
         with self.assertRaisesRegex(
             self.failureException, r"is false even with contributor"
         ):
             self.assertPermissionWhenRole(
-                workspace.can_create_arbitrary_work_requests,
-                user,
-                "contributor",
+                work_request.can_unblock, user, workspace_roles="contributor"
             )
         with self.assertRaisesRegex(
             self.failureException, r"is true when given owner"

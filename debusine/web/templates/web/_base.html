@@ -99,7 +99,7 @@
                                                    href="{% url "workspaces:artifacts:create" wname=workspace.name %}">Create artifact</a>
                                             </li>
                                         {% endif %}
-                                        {% if workspace and workspace|has_perm:"can_create_arbitrary_work_requests" %}
+                                        {% if workspace and workspace|has_perm:"can_create_work_requests" %}
                                             <li>
                                                 <a id="nav-create-work-request"
                                                    class="dropdown-item"

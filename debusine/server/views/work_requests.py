@@ -138,9 +138,7 @@ class WorkRequestView(
 
         workspace = work_request_deserialized.validated_data["workspace"]
         self.set_current_workspace(workspace)
-        # TODO: Potentially not quite the right permission, but it will do
-        # for now.
-        self.enforce(workspace.can_create_arbitrary_work_requests)
+        self.enforce(workspace.can_create_work_requests)
 
         # only accept send-notification actions
         for event, reactions in work_request_deserialized.validated_data.get(
