@@ -77,6 +77,8 @@ here, first match defines the status):
 - "Pending": there's at least one child work request where status ==
   PENDING.
 
+- "Blocked": there's at least one child work request where status == BLOCKED.
+
 - "Aborted": there's at least one child work request where status == ABORTED.
 
 - "Completed": all the child work requests are in status COMPLETED.

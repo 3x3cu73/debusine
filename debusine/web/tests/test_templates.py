@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright 2023-2024 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -52,7 +52,7 @@ def _html_work_request_status(status: str) -> str:
         text_bg = "text-bg-dark"
         text = "Aborted"
     elif status == "blocked":
-        text_bg = "text-bg-secondary"
+        text_bg = "text-bg-dark"
         text = "Blocked"
     else:
         assert False
@@ -117,6 +117,37 @@ class WorkRequestResultTests(TestCase):
         self.assertHTMLEqual(rendered_template, "")
 
 
+class WorkRequestResultSmallTests(TestCase):
+    """Tests for _work_request-result-small.html."""
+
+    def setUp(self) -> None:
+        """Initialize test."""
+        self.template = get_template("web/_work_request-result-small.html")
+
+    def test_work_request_result_small(self) -> None:
+        """Test rendering for different results."""
+        wr = WorkRequest.Results
+
+        def _render(css_class: str, title: str, text: str) -> str:
+            """Return HTML."""
+            return (
+                f'<span title="{title}" class="badge {css_class}">{text}</span>'
+            )
+
+        result_to_html = {
+            wr.SUCCESS: _render("text-bg-success", "Success", "S"),
+            wr.FAILURE: _render("text-bg-warning", "Failure", "F"),
+            wr.ERROR: _render("text-bg-danger", "Error", "E"),
+            "unknown-result": "unknown-result",
+        }
+
+        for result, rendered in result_to_html.items():
+            with self.subTest(result=result):
+                rendered_template = self.template.render({"result": result})
+
+                self.assertHTMLEqual(rendered_template, rendered)
+
+
 class WorkRequestStatusTests(TestCase):
     """Tests for _work_request-status.html."""
 
@@ -138,3 +169,34 @@ class WorkRequestStatusTests(TestCase):
         """Test rendering function raise assertion."""
         with self.assertRaises(AssertionError):
             _html_work_request_status("")
+
+
+class BadgeCountTests(TestCase):
+    """Tests for _badge-count.html."""
+
+    def setUp(self) -> None:
+        """Set up tests."""
+        self.template = get_template("web/_badge-count.html")
+
+    def test_count_is_zero(self) -> None:
+        """Test count is zero background is bg-light."""
+        self.assertHTMLEqual(
+            self.template.render(context={"count": 0, "title": "count of..."}),
+            '<span class="badge text-bg-light" title="count of...">0</span>',
+        )
+
+    def test_count_is_not_zero(self) -> None:
+        """Test count is zero background is as passed."""
+        self.assertHTMLEqual(
+            self.template.render(
+                context={
+                    "count": 11,
+                    "title": "count of...",
+                    "bg_class": "primary",
+                }
+            ),
+            (
+                '<span class="badge text-bg-primary" '
+                'title="count of...">11</span>'
+            ),
+        )
