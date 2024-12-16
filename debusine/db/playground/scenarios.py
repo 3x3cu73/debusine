@@ -169,6 +169,11 @@ class UIPlayground(DefaultContext):
             self.workspace, Workspace.Roles.OWNER, self.user
         )
 
+        # Create a Debian scope, to test multi-scope UI elements
+        self.playground.get_or_create_scope(
+            "debian", label="Debian", icon="web/icons/debian-openlogo-nd.svg"
+        )
+
         # Create a sbuild workflow template
         self.template_sbuild = self.playground.create_workflow_template(
             name="Build package", task_name="sbuild", task_data={}
