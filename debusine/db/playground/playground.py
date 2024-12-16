@@ -335,6 +335,7 @@ class Playground(ArtifactPlayground):
         task_data: BaseWorkflowData | dict[str, Any] | None = None,
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
+        created_by: User | None = None,
     ) -> WorkRequest:
         """Create a workflow."""
         workflow_template_name = f"{task_name}-template"
@@ -352,7 +353,7 @@ class Playground(ArtifactPlayground):
 
         return WorkRequest.objects.create_workflow(
             template=template,
-            created_by=self.get_default_user(),
+            created_by=created_by or self.get_default_user(),
             data=task_data or {},
             parent=parent,
             status=status,

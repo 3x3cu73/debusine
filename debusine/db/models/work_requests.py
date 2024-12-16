@@ -14,6 +14,7 @@ import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from functools import cached_property
 from typing import (
     Any,
     Generic,
@@ -465,6 +466,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         )
 
 
+class _RuntimeStatuses(models.TextChoices):
+    NEEDS_INPUT = "Needs_Input", "Needs Input"
+    RUNNING = "Running", "Running"
+    WAITING = "Waiting", "Waiting"
+    PENDING = "Pending", "Pending"
+    ABORTED = "Aborted", "Aborted"
+    COMPLETED = "Completed", "Completed"
+    BLOCKED = "Blocked", "Blocked"
+
+
 class WorkRequest(models.Model):
     """
     Database model of a request to execute a task.
@@ -516,6 +527,7 @@ class WorkRequest(models.Model):
     objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
 
     Statuses: TypeAlias = _WorkRequestStatuses
+    RuntimeStatuses: TypeAlias = _RuntimeStatuses
 
     class Results(models.TextChoices):
         NONE = "", ""
@@ -1702,6 +1714,174 @@ class WorkRequest(models.Model):
             return self.workflow_data.display_name
         else:
             return self.task_name
+
+    @property
+    def workflow_display_name_parameters(self) -> str | None:
+        """Return this workflow template name with useful information."""
+        assert self.is_workflow
+
+        if (template_name := self.workflow_data.workflow_template_name) is None:
+            return None
+
+        if (
+            self.dynamic_task_data
+            and (
+                parameter_summary := self.dynamic_task_data.get(
+                    "parameter_summary"
+                )
+            )
+            is not None
+        ):
+            return f"{template_name}({parameter_summary})"
+        else:
+            return template_name
+
+    @cached_property
+    def _last_activity(self) -> datetime | None:
+        """
+        Return the most recent value of the fields started_at and completed_at.
+
+        Assumes completed_at >= started_at.
+
+        Used, for example, by workflow_last_activity() to retrieve its
+        work request's last_activity.
+        """
+        if self.completed_at:
+            return self.completed_at
+
+        return self.started_at
+
+    @cached_property
+    def workflow_last_activity(self) -> datetime | None:
+        """
+        Return the datetime of the most recent workflow's child's activity.
+
+        Iterates over all the work requests part of the workflow and
+        returns the most recent activity between all of them.
+
+        Useful to display to the user when was the latest activity in the
+        workflow's work requests.
+        """
+        assert self.is_workflow
+        return max(
+            [
+                child._last_activity
+                for child in self._workflow_flattened
+                if child._last_activity
+            ],
+            default=None,
+        )
+
+    @cached_property
+    def _workflow_flattened(self) -> list["WorkRequest"]:
+        """
+        Return list of all the work requests part of the workflow.
+
+        Note that the results of this function are cached, and if called
+        multiple times it will not reflect the most up to date status of a
+        running workflow. This is used to make UI code more efficient,
+        and should not be used for monitoring.
+        """
+        assert self.is_workflow
+
+        work_requests = []
+
+        for child in self.children.all():
+            if child.is_workflow:
+                work_requests.extend(child._workflow_flattened)
+            else:
+                work_requests.append(child)
+
+        return work_requests
+
+    @property
+    def workflow_runtime_status(self) -> _RuntimeStatuses:
+        """
+        Return runtime status of the workflow.
+
+        Based on workflow's work requests statuses.
+        """
+        if any(
+            child.task_type == TaskTypes.WAIT
+            and child.status == _WorkRequestStatuses.RUNNING
+            and child.workflow_data_json.get("needs_input")
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.NEEDS_INPUT
+
+        if any(
+            child.task_type != TaskTypes.WAIT
+            and child.status == _WorkRequestStatuses.RUNNING
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.RUNNING
+
+        if any(
+            child.task_type == TaskTypes.WAIT
+            and child.status == _WorkRequestStatuses.RUNNING
+            and child.workflow_data_json["needs_input"] is False
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.WAITING
+
+        if any(
+            child.status == _WorkRequestStatuses.PENDING
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.PENDING
+
+        if any(
+            child.status == _WorkRequestStatuses.BLOCKED
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.BLOCKED
+
+        if any(
+            child.status == _WorkRequestStatuses.ABORTED
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.ABORTED
+
+        if all(
+            child.status == _WorkRequestStatuses.COMPLETED
+            for child in self._workflow_flattened
+        ):
+            return _RuntimeStatuses.COMPLETED
+
+        # Any possibility should have been dealt with
+        raise AssertionError
+
+    @cached_property
+    def workflow_work_requests_success(self) -> int:
+        """Return number of successful work requests."""
+        return sum(
+            child.result == WorkRequest.Results.SUCCESS
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_failure(self) -> int:
+        """Return number of failed work requests."""
+        return sum(
+            child.result == WorkRequest.Results.FAILURE
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_pending(self) -> int:
+        """Return number of pending work requests."""
+        return sum(
+            child.result == WorkRequest.Statuses.PENDING
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_blocked(self) -> int:
+        """Return number of blocked work requests."""
+        return sum(
+            child.result == WorkRequest.Statuses.BLOCKED
+            for child in self._workflow_flattened
+        )
 
     @property
     def has_children_in_progress(self) -> bool:

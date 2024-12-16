@@ -16,8 +16,10 @@ from typing import Any, ClassVar
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
 from django.utils.datastructures import MultiValueDict
+
+from debusine.db.playground import scenarios
+from debusine.test.django import TestCase
 
 try:
     import pydantic.v1 as pydantic
@@ -29,7 +31,7 @@ import yaml
 from debusine.artifacts import PackageBuildLog
 from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
 from debusine.db.context import context
-from debusine.db.models import Artifact, Token, User, Workspace
+from debusine.db.models import Artifact, Token, User, WorkRequest, Workspace
 from debusine.tasks import BaseTask
 from debusine.test import TestHelpersMixin
 from debusine.web.forms import (
@@ -37,6 +39,7 @@ from debusine.web.forms import (
     BootstrapMixin,
     TokenForm,
     WorkRequestForm,
+    WorkflowFilterForm,
     WorkspaceChoiceField,
 )
 
@@ -743,3 +746,110 @@ class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
                 (workspace.pk, workspace.name),
             ],
         )
+
+
+class WorkflowFilterFormTests(TestCase):
+    """Tests for WorkflowFilterForm."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def setUp(self) -> None:
+        """Set up tests."""
+        super().setUp()
+
+        self.form = WorkflowFilterForm()
+
+    def test_workflow_templates_field(self) -> None:
+        """Test workflow_templates field."""
+        self.playground.create_workflow_template(
+            "name-1", "noop", workspace=self.scenario.workspace
+        )
+
+        self.playground.create_workflow_template(
+            "name-2",
+            "sbuild",
+            workspace=self.playground.create_workspace(
+                name="unused", public=False
+            ),
+        )
+
+        self.playground.create_workflow(task_name="noop")
+        self.playground.create_workflow(task_name="sbuild")
+
+        self.form = WorkflowFilterForm()
+
+        self.assertEqual(
+            self.form.fields["workflow_templates"].widget.choices,
+            [
+                ("noop-template", "noop-template"),
+                ("sbuild-template", "sbuild-template"),
+            ],
+        )
+
+    def test_statuses_field(self) -> None:
+        """Test statuses field."""
+        self.assertEqual(
+            self.form.fields["statuses"].widget.choices,
+            sorted(WorkRequest.Statuses.choices),
+        )
+
+    def test_runtime_statuses_field(self) -> None:
+        """Test runtime_statuses field."""
+        self.assertEqual(
+            self.form.fields["runtime_statuses"].widget.choices,
+            [
+                ("Needs_Input", "Needs Input"),
+                ("Running", "Running"),
+                ("Waiting", "Waiting"),
+                ("Pending", "Pending"),
+                ("Aborted", "Aborted"),
+                ("Completed", "Completed"),
+                ("Blocked", "Blocked"),
+            ],
+        )
+
+    def test_results_field(self) -> None:
+        """Test results field."""
+        self.assertEqual(
+            self.form.fields["results"].widget.choices,
+            [
+                ("error", "Error"),
+                ("failure", "Failure"),
+                ("success", "Success"),
+            ],
+        )
+
+    def test_started_by_field(self) -> None:
+        """Test started_by field."""
+        # "other-1" created a workflow in another workspace:
+        # not listed by started_by field
+        other_1 = self.playground.create_user(username="other-1")
+        workflow_1 = self.playground.create_workflow(created_by=other_1)
+        workflow_1.workspace = self.playground.create_workspace(
+            name="new-workspace"
+        )
+        workflow_1.save()
+
+        # "other-2" has not created any workflow (only a work request):
+        # not listed by started_by field
+        other_2 = self.playground.create_user(username="other-2")
+        self.playground.create_work_request(created_by=other_2)
+
+        # Creates a workflow with self.playground.get_default_user()
+        self.playground.create_workflow()
+
+        self.form = WorkflowFilterForm()
+
+        self.assertEqual(
+            self.form.fields["started_by"].widget.choices,
+            [
+                (
+                    self.scenario.user.username,
+                    self.scenario.user.username,
+                )
+            ],
+        )
+
+    def test_with_failed_work_requests_failed_field(self) -> None:
+        """Test with_failed_work_requests field."""
+        self.assertIn("with_failed_work_requests", self.form.fields)

@@ -32,8 +32,11 @@ from django.forms import (
     IntegerField,
     ModelChoiceField,
     ModelForm,
+    MultipleChoiceField,
     Textarea,
 )
+
+from debusine.db.context import context
 
 try:
     import pydantic.v1 as pydantic
@@ -464,3 +467,69 @@ class CollectionSearchForm(Form):
             .order_by("category")
         )
         cast(ChoiceField, self.fields["category"]).choices = choices
+
+
+@ui_prototype
+class WorkflowFilterForm(Form):
+    """Form for filtering workflows."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize form."""
+        super().__init__(*args, **kwargs)
+
+        workflow_templates_choices = [
+            (task_name, task_name)
+            for task_name in WorkRequest.objects.in_current_workspace()
+            .can_display(context.user)
+            .filter(workflow_data_json__workflow_template_name__isnull=False)
+            .order_by("workflow_data_json__workflow_template_name")
+            .distinct()
+            .values_list(
+                "workflow_data_json__workflow_template_name", flat=True
+            )
+        ]
+
+        self.fields["workflow_templates"] = MultipleChoiceField(
+            choices=workflow_templates_choices,
+            required=False,
+        )
+
+        self.fields["statuses"] = MultipleChoiceField(
+            choices=sorted(WorkRequest.Statuses.choices),
+            required=False,
+        )
+
+        runtime_statuses_choices = [
+            (status.value, status.label)
+            for status in WorkRequest.RuntimeStatuses
+        ]
+
+        self.fields["runtime_statuses"] = MultipleChoiceField(
+            choices=runtime_statuses_choices,
+            required=False,
+        )
+
+        self.fields["results"] = MultipleChoiceField(
+            choices=sorted(
+                choice for choice in WorkRequest.Results.choices if choice[0]
+            ),
+            required=False,
+        )
+
+        usernames = [
+            (username, username)
+            for username in WorkRequest.objects.in_current_workspace()
+            .filter(task_type=TaskTypes.WORKFLOW, parent__isnull=True)
+            .order_by("created_by__username")
+            .distinct("created_by__username")
+            .values_list("created_by__username", flat=True)
+        ]
+
+        self.fields["started_by"] = MultipleChoiceField(
+            choices=usernames,
+            required=False,
+        )
+
+        self.fields["with_failed_work_requests"] = BooleanField(
+            required=False,
+        )

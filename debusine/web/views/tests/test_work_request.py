@@ -472,7 +472,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 f'{grandchild.workflow_data.display_name}</a>'
             )
         pending = '<span class="badge text-bg-secondary">Pending</span>'
-        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
+        blocked = '<span class="badge text-bg-dark">Blocked</span>'
         self.assertContains(
             response,
             textwrap.dedent(
@@ -565,7 +565,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                 f'{grandchild.workflow_data.display_name}</a>'
             )
         pending = '<span class="badge text-bg-secondary">Pending</span>'
-        blocked = '<span class="badge text-bg-secondary">Blocked</span>'
+        blocked = '<span class="badge text-bg-dark">Blocked</span>'
         c_success = (
             '<span class="badge text-bg-primary">Completed</span>'
             '<span class="badge text-bg-success">Success</span>'
@@ -633,9 +633,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         tbody = tree.xpath("//table[@id='review-log']")[0].tbody[0]
         self.assertEqual(len(tbody.tr), 1)
-        self.assertEqual(
-            tbody.tr.td[1], self.playground.get_default_user().username
-        )
+        self.assertEqual(tbody.tr.td[1], self.scenario.user.username)
         self.assertHTMLEqual(
             html.tostring(tbody.tr.td[2], encoding="unicode"),
             '<td>'
