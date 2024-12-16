@@ -110,7 +110,7 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
                 ordered=False,
             )
 
-        # Set options
+        # Set parameters
         different_file_store = FileStore.objects.create(
             name="different", backend=FileStore.BackendChoices.LOCAL
         )
@@ -134,28 +134,40 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
             workspace.collections.values_list("category", flat=True), []
         )
 
-        # Change options
+        # Change parameters
+        different_file_store = FileStore.objects.create(
+            name="different2", backend=FileStore.BackendChoices.LOCAL
+        )
         call_command(
             "workspace",
             "create",
-            "localtest/myws",
+            "localtest/myws-new",
             "Owners-myws",
-            "--public",
+            "--private",
             "--default-expiration-delay",
-            "0",
+            "10",
             "--default-file-store",
-            "different",
+            "different2",
         )
-        workspace = Workspace.objects.get(scope=self.scope, name="myws")
-        self.assertTrue(workspace.public)
-        self.assertEqual(workspace.default_expiration_delay, timedelta(0))
+        workspace.refresh_from_db()
+        self.assertFalse(workspace.public)
+        self.assertEqual(workspace.default_expiration_delay, timedelta(10))
         self.assertEqual(workspace.default_file_store, different_file_store)
-
-        workspace = Workspace.objects.get(scope=self.scope, name="myws")
         role = WorkspaceRole.objects.get(
             resource=workspace, group__name="Owners-myws"
         )
         self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
+
+        # Don't reset parameters to defaults
+        call_command(
+            "workspace",
+            "create",
+            "localtest/myws-new",
+            "Owners-myws",
+        )
+        self.assertFalse(workspace.public)
+        self.assertEqual(workspace.default_expiration_delay, timedelta(10))
+        self.assertEqual(workspace.default_file_store, different_file_store)
 
     def test_rename_scenario(self) -> None:
         """Test rename command."""

@@ -24,7 +24,14 @@ from django.db import transaction
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
+from debusine.db.models import (
+    Collection,
+    DEFAULT_FILE_STORE_NAME,
+    FileStore,
+    Group,
+    Scope,
+    Workspace,
+)
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -49,24 +56,29 @@ class Command(DebusineBaseCommand):
             "owners_group",
             help="Name of the owners group for the new workspace",
         )
-        create.add_argument(
-            "--public",
-            action="store_true",
-            help="Public permissions (default: private)",
+        public = create.add_mutually_exclusive_group()
+        public.add_argument("--public", action="store_true", default=None)
+        public.add_argument(
+            "--private",
+            action="store_false",
+            dest="public",
+            help='Public permissions (default: private)',
         )
         create.add_argument(
             "--default-expiration-delay",
             action="store",
             type=int,
             metavar="N",
-            default=30,
+            default=None,
             help="Minimal time (in days) that a new artifact is kept in the"
-            " workspace before being expired (default: 30)",
+            " workspace before being expired, 0 means no expiration"
+            " (default: 30)",
         )
         create.add_argument(
             "--default-file-store",
             metavar="NAME",
-            help="Name of the default file store to use for this workspace",
+            help="Name of the default file store to use for this workspace"
+            f" (default: {DEFAULT_FILE_STORE_NAME})",
         )
         create.add_argument(
             "--no-singleton-collections",
@@ -176,17 +188,26 @@ class Command(DebusineBaseCommand):
 
         with transaction.atomic():
             try:
-                workspace, _ = Workspace.objects.get_or_create(
-                    name=workspace_name,
-                    default_file_store=FileStore.default(),
-                    scope=scope,
-                )
-                if options["public"]:
-                    workspace.public = True
-                workspace.default_expiration_delay = timedelta(
-                    days=options["default_expiration_delay"]
-                )
-                if options["default_file_store"]:
+                try:
+                    workspace = Workspace.objects.get(
+                        scope=scope, name=workspace_name
+                    )
+                except Workspace.DoesNotExist:
+                    workspace = Workspace(
+                        name=workspace_name,
+                        scope=scope,
+                        # defaults:
+                        public=False,
+                        default_expiration_delay=timedelta(30),
+                        default_file_store=FileStore.default(),
+                    )
+                if options["public"] is not None:
+                    workspace.public = options["public"]
+                if options["default_expiration_delay"] is not None:
+                    workspace.default_expiration_delay = timedelta(
+                        days=options["default_expiration_delay"]
+                    )
+                if options["default_file_store"] is not None:
                     workspace.default_file_store = self.get_file_store(
                         options["default_file_store"]
                     )
