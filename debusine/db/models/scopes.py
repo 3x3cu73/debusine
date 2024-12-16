@@ -135,7 +135,24 @@ class Scope(models.Model):
     objects = ScopeManager.from_queryset(ScopeQuerySet)()
 
     name = models.CharField(
-        max_length=255, unique=True, validators=[validate_scope_name]
+        max_length=255,
+        unique=True,
+        validators=[validate_scope_name],
+        help_text="internal name for the scope",
+    )
+    label = models.CharField(
+        max_length=255,
+        unique=True,
+        help_text="User-visible name for the scope",
+    )
+    icon = models.CharField(
+        max_length=255,
+        default="",
+        blank=True,
+        help_text=(
+            "Optional user-visible icon,"
+            " resolved via ``{% static %}`` in templates"
+        ),
     )
 
     def __str__(self) -> str:

@@ -14,6 +14,7 @@ from unittest import mock
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.test import override_settings
 
 from debusine.db.context import context
 from debusine.db.models import Group, Scope
@@ -31,6 +32,7 @@ class ScopeManagerTests(TestCase):
         self.assertIs(Scope.objects.get_roles_model(), ScopeRole)
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class ScopeTests(TestCase):
     """Tests for the Scope class."""
 
@@ -55,17 +57,27 @@ class ScopeTests(TestCase):
         self.assertEqual(str(scope), "test")
 
     def test_unique(self) -> None:
-        """Check that scopes are unique by name."""
-        Scope.objects.create(name="test")
+        """Check that scope names and labels are unique."""
+        Scope.objects.create(name="test", label="Test")
         with transaction.atomic():
             with self.assertRaisesRegex(
                 IntegrityError,
                 # Only match constraint name to support non-english locales
                 # "duplicate key value violates unique constraint"
-                "db_scope_name_key",
+                r"(?s)duplicate key value violates unique constraint.+"
+                r"Key \(name\)=\(test\) already exists",
             ):
-                Scope.objects.create(name="test")
-        Scope.objects.create(name="test1")
+                Scope.objects.create(name="test", label="Other test")
+        with transaction.atomic():
+            with self.assertRaisesRegex(
+                IntegrityError,
+                # Only match constraint name to support non-english locales
+                # "duplicate key value violates unique constraint"
+                r"(?s)duplicate key value violates unique constraint.+"
+                r"Key \(label\)=\(Test\) already exists",
+            ):
+                Scope.objects.create(name="test1", label="Test")
+        Scope.objects.create(name="test1", label="Test1")
 
     def test_fallback(self) -> None:
         """The fallback scope for migrations exists."""
@@ -107,10 +119,10 @@ class ScopeTests(TestCase):
 
     def test_scope_name_validation(self) -> None:
         """Test validation for scope names."""
-        Scope(name="foo").full_clean()
-        Scope(name="foo_").full_clean()
+        Scope(name="foo", label="Foo").full_clean()
+        Scope(name="foo_", label="Foo").full_clean()
         with self.assertRaises(ValidationError) as exc:
-            Scope(name="_foo").full_clean()
+            Scope(name="_foo", label="Foo").full_clean()
         self.assertEqual(
             exc.exception.message_dict,
             {'name': ["'_foo' is not a valid scope name"]},

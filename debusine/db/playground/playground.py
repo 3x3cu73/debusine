@@ -155,9 +155,10 @@ class Playground(ArtifactPlayground):
         )
 
     @context.disable_permission_checks()
-    def get_or_create_scope(self, name: str) -> Scope:
+    def get_or_create_scope(self, name: str, **kwargs: Any) -> Scope:
         """Create a scope, or return an existing scope."""
-        return Scope.objects.get_or_create(name=name)[0]
+        kwargs.setdefault("label", name.capitalize())
+        return Scope.objects.get_or_create(name=name, defaults=kwargs)[0]
 
     @context.disable_permission_checks()
     def create_user(
