@@ -15,28 +15,7 @@ from django.db.models import Count, QuerySet
 
 from debusine.db.context import context
 from debusine.db.models import Collection, WorkflowTemplate, Workspace
-from debusine.db.models.workspaces import WorkspaceQuerySet
-from debusine.web.views.base import (
-    BaseUIView,
-    DetailViewBase,
-    ListViewBase,
-    WorkspaceView,
-)
-
-
-class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
-    """List workspaces."""
-
-    model = Workspace
-    template_name = "web/workspace-list.html"
-    context_object_name = "workspace_list"
-    ordering = "name"
-
-    def get_queryset(self) -> QuerySet[Workspace]:
-        """All workspaces for authenticated users or only public ones."""
-        queryset = super().get_queryset()
-        assert isinstance(queryset, WorkspaceQuerySet)
-        return queryset.in_current_scope().can_display(context.user)
+from debusine.web.views.base import DetailViewBase, WorkspaceView
 
 
 class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):

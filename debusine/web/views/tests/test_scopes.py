@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Tests for the scope views."""
+from datetime import timedelta
 from typing import ClassVar
 
 import lxml
@@ -22,8 +23,22 @@ from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
+class ScopeDetailViewTestsEmptyDB(ViewTestMixin, TestCase):
+    """Tests for ScopeDetailView with no workspaces."""
+
+    def test_no_workspaces(self) -> None:
+        """No workspaces: 'No workspaces' in response."""
+        default_workspace = self.playground.get_default_workspace()
+        default_workspace.public = False
+        default_workspace.save()
+
+        response = self.client.get(reverse("scopes:detail"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "No workspaces.", html=True)
+
+
 class ScopeDetailViewTests(ViewTestMixin, TestCase):
-    """Tests for the Homepage class."""
+    """Tests for the ScopeDetailView class."""
 
     scenario = scenarios.DefaultContext()
     scope: ClassVar[Scope]
@@ -36,7 +51,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         """Set up test fixture."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope("scope")
-        cls.private_workspace = cls.playground.create_workspace()
+        cls.private_workspace = cls.playground.create_workspace(name="test")
         cls.scope_workspace = cls.playground.create_workspace(
             scope=cls.scope, public=True, name="other"
         )
@@ -85,6 +100,29 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         # self.private_workspace is not shown
         self.assertWorkspaces(tree, [self.scenario.workspace])
 
+    def test_view_anonymous(self) -> None:
+        """Ensure anonymous users only see public workspaces."""
+        response = self.client.get(reverse("scopes:detail"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        # Only public workspaces are shown
+        self.assertWorkspaces(tree, [self.scenario.workspace])
+
+    def test_view_with_private_access(self) -> None:
+        """Ensure contributors can see their workspaces."""
+        self.playground.create_group_role(
+            self.private_workspace,
+            Workspace.Roles.CONTRIBUTOR,
+            self.scenario.user,
+        )
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(reverse("scopes:detail"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertWorkspaces(
+            tree, [self.scenario.workspace, self.private_workspace]
+        )
+
     def test_view_otherscope(self) -> None:
         """Test listing workspaces on a different scope."""
         with urlconf_scope("scope"):
@@ -101,3 +139,12 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         self.assertTextContentEqual(h1, self.scope.name)
 
         self.assertWorkspaces(tree, [self.scope_workspace])
+
+    def test_list_workspace_expiration(self) -> None:
+        """Render public workspace's non-NULL default expiration delay."""
+        self.scenario.workspace.default_expiration_delay = timedelta(400)
+        self.scenario.workspace.save()
+        response = self.client.get(reverse("scopes:detail"))
+        tree = self.assertHTMLValid(response)
+        rows = self.workspace_list_table_rows(tree)
+        self.assertTextContentEqual(rows[0].td[2], "400")

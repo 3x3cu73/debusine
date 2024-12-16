@@ -35,7 +35,9 @@ class ScopeDetailView(BaseUIView, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Build template context data."""
         ctx = super().get_context_data(**kwargs)
-        ctx["workspaces"] = Workspace.objects.in_current_scope().can_display(
-            context.user
+        ctx["workspaces"] = (
+            Workspace.objects.in_current_scope()
+            .can_display(context.user)
+            .order_by("name")
         )
         return ctx

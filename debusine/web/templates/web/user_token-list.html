@@ -26,7 +26,7 @@
             {% for scope in scopes %}
                 <li>
                     {% withscope scope %}
-                        <a href="{% url 'workspaces:list' %}">{{ scope }}</a>
+                        <a href="{% url 'scopes:detail' %}">{{ scope }}</a>
                     {% endwithscope %}
                 </li>
             {% endfor %}

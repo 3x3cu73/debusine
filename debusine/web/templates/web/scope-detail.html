@@ -2,6 +2,22 @@
 {% load debusine %}
 {% block content %}
     <h1>{{ title }}</h1>
+    <p>
+        This is the <b>{{ scope }}</b> scope, the main entry point for everything in Debusine related to {{ scope }}.
+    </p>
+    <p>
+        This is also the main index of {{ scope }}-related <i>workspaces</i>: a workspace is where
+        <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#collections">Collections</a>
+        and
+        <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#artifacts">Artifacts</a>
+        are stored, and where
+        <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workflows">Workflows</a> can be run on them.
+    </p>
+    <p>
+        See <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#scopes">Scopes documentation</a>
+        for more details on scopes, and <a href="https://freexian-team.pages.debian.net/debusine/explanation/concepts.html#workspaces">Workspaces documentation</a>
+        for more details on workspaces.
+    </p>
     <p>This is a list of available workspaces you can access within {{ scope }}:</p>
     {% include "web/_workspace-list.html" with workspace_list=workspaces user=user only %}
 {% endblock %}
