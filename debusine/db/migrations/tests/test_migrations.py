@@ -1594,3 +1594,46 @@ class MigrationTests(TestCase):
             ),
             old_work_requests,
         )
+
+    def test_fill_scope_label(self) -> None:
+        """Scope labels are initialized from scope names."""
+        migrate_from = [("db", "0107_add_scope_label_icon")]
+        migrate_to = [("db", "0108_fill_scope_label")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldScope = old_apps.get_model("db", "Scope")
+
+        old_default_scope = OldScope.objects.create(name="unlabeled")
+        self.assertEqual(old_default_scope.label, "")
+
+        old_labeled_scope = OldScope.objects.create(
+            name="labeled", label="Labeled Scope"
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewScope = new_apps.get_model("db", "Scope")
+
+        self.assertEqual(
+            NewScope.objects.get(pk=old_default_scope.pk).label, "Unlabeled"
+        )
+        self.assertEqual(
+            NewScope.objects.get(pk=old_labeled_scope.pk).label, "Labeled Scope"
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        # Backwards migration does not reset labels that do not match
+        # automatically generated ones
+        self.assertEqual(
+            OldScope.objects.get(pk=old_default_scope.pk).label, ""
+        )
+        self.assertEqual(
+            OldScope.objects.get(pk=old_labeled_scope.pk).label, "Labeled Scope"
+        )

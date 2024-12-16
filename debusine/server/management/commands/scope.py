@@ -45,6 +45,17 @@ class Command(DebusineBaseCommand):
             help="Ensure the scope has the named owners group"
             " (name defaults to 'Owners')",
         )
+        create.add_argument(
+            "--label",
+            type=str,
+            help="Scope label. Defaults to capitalized name",
+        )
+        create.add_argument(
+            "--icon",
+            type=str,
+            help="Optional scope icon, as a path resolved"
+            " by the static tag in templates",
+        )
 
         rename = subparsers.add_parser("rename", help="Rename a scope")
         rename.add_argument("scope", help="Scope to rename")
@@ -71,7 +82,13 @@ class Command(DebusineBaseCommand):
         func(*args, **options)
 
     def handle_create(
-        self, *, name: str, with_owners_group: str | None = None, **options: Any
+        self,
+        *,
+        name: str,
+        with_owners_group: str | None = None,
+        label: str | None,
+        icon: str | None,
+        **options: Any,
     ) -> NoReturn:
         """
         Create a scope, initialized with an Owners group.
@@ -79,14 +96,24 @@ class Command(DebusineBaseCommand):
         This is idempotent, and it makes sure the named scope exists, it has an
         "Owners" group, and that group has the ADMIN role on the scope.
         """
+        label = label or name.capitalize()
+        icon = icon or ""
         with transaction.atomic():
-            scope, _ = Scope.objects.get_or_create(name=name)
+            scope, _ = Scope.objects.get_or_create(
+                name=name, defaults={"label": label, "icon": icon}
+            )
             if with_owners_group:
                 # Make sure the scope has an Owners group
                 admin_group, _ = Group.objects.get_or_create(
                     scope=scope, name=with_owners_group
                 )
                 admin_group.assign_role(scope, "owner")
+
+            if scope.label != label:
+                scope.label = label
+            if scope.icon != icon:
+                scope.icon = icon
+
             try:
                 scope.full_clean()
             except ValidationError as exc:

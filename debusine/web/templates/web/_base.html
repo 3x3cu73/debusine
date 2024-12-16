@@ -19,7 +19,16 @@
                 {% if debusine_homepage %}
                     <a class="navbar-brand" href="{% url 'homepage:homepage' %}">Debusine</a>
                 {% else %}
-                    <a class="navbar-brand" href="{% url 'scopes:detail' %}">{{ scope }}</a>
+                    <a class="navbar-brand" href="{% url 'scopes:detail' %}">
+                        {% if scope.icon %}
+                            <img src="{% static scope.icon %}"
+                                 alt=""
+                                 width="30"
+                                 height="24"
+                                 class="d-inline-block align-text-top">
+                        {% endif %}
+                        {{ scope.label }}
+                    </a>
                 {% endif %}
                 <button class="navbar-toggler"
                         type="button"
