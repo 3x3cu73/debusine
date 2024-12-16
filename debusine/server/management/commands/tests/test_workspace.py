@@ -36,7 +36,7 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         # )
 
     def test_create_rename_scenario(self) -> None:
-        """Test create and rename commands."""
+        """Test create command."""
         # create, with errors
         with self.assertRaisesRegex(
             CommandError,
@@ -157,6 +157,11 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         )
         self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
 
+    def test_rename_scenario(self) -> None:
+        """Test rename command."""
+        Group(scope=self.scope, name="Owners-myws").save()
+        call_command("workspace", "create", "localtest/myws", "Owners-myws")
+
         # rename, with errors
         with self.assertRaisesRegex(
             CommandError, "Workspace 'toto' not found in scope 'localtest'"
@@ -173,6 +178,9 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
 """,
         )
         self.assertEqual(exit_code, 3)
+        self.assertTrue(
+            Workspace.objects.filter(scope=self.scope, name="myws").exists()
+        )
 
         call_command(
             "workspace", "create", "localtest/myws-exists", "Owners-myws"
@@ -193,6 +201,15 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
             "workspace", "rename", "localtest/myws", "myws-renamed"
         )
         self.assertEqual(exit_code, 0)
+        self.assertFalse(
+            Workspace.objects.filter(scope=self.scope, name="myws").exists()
+        )
+        self.assertTrue(
+            Workspace.objects.filter(
+                scope=self.scope, name="myws-renamed"
+            ).exists()
+        )
+
         stdout, stderr, exit_code = call_command(
             "workspace", "rename", "localtest/myws-renamed", "myws-renamed"
         )

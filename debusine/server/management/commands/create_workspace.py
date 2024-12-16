@@ -20,6 +20,7 @@ from debusine.db.context import context
 from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
+# TODO: this is deprecated in favor of the 'workspace' command
 
 class Command(DebusineBaseCommand):
     """Command to create a workspace."""

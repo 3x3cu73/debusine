@@ -79,7 +79,9 @@ class Command(DebusineBaseCommand):
         )
 
         rename = subparsers.add_parser("rename", help="Rename a workspace")
-        rename.add_argument("scope_workspace", help="Workspace to rename")
+        rename.add_argument(
+            "scope_workspace", metavar="scope/name", help="Workspace to rename"
+        )
         rename.add_argument("new_name", help="New name for the workspace")
 
     def get_scope(self, scope_name: str) -> Scope:
@@ -134,6 +136,17 @@ class Command(DebusineBaseCommand):
             )
         return group
 
+    def get_file_store(self, file_store_name: str) -> FileStore:
+        """Lookup a file store."""
+        try:
+            file_store = FileStore.objects.get(name=file_store_name)
+        except FileStore.DoesNotExist:
+            raise CommandError(
+                f'File store "{file_store_name}" not found',
+                returncode=3,
+            )
+        return file_store
+
     @context.disable_permission_checks()
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
@@ -174,8 +187,8 @@ class Command(DebusineBaseCommand):
                     days=options["default_expiration_delay"]
                 )
                 if options["default_file_store"]:
-                    workspace.default_file_store = FileStore.objects.get(
-                        name=options["default_file_store"]
+                    workspace.default_file_store = self.get_file_store(
+                        options["default_file_store"]
                     )
                 workspace.full_clean()
                 workspace.save()
@@ -191,11 +204,6 @@ class Command(DebusineBaseCommand):
             except ValidationError as exc:
                 raise CommandError(
                     "Error creating workspace: " + "\n".join(exc.messages),
-                    returncode=3,
-                )
-            except FileStore.DoesNotExist:
-                raise CommandError(
-                    f'File store "{options["default_file_store"]}" not found',
                     returncode=3,
                 )
 
