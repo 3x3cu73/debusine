@@ -1,0 +1,225 @@
+# Copyright 2024 The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""
+debusine-admin command to manage workspaces.
+
+Note: to make commands easier to be invoked from Ansible, we take care to make
+them idempotent.
+"""
+
+from collections.abc import Callable
+from datetime import timedelta
+from typing import Any, NoReturn, cast
+
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError, CommandParser
+from django.db import transaction
+
+from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
+from debusine.db.context import context
+from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
+
+
+class Command(DebusineBaseCommand):
+    """Command to manage workspaces."""
+
+    help = "Manage workspaces"
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        """Add CLI arguments."""
+        subparsers = parser.add_subparsers(dest="action", required=True)
+
+        create = subparsers.add_parser(
+            "create", help="Ensure a workspace exists"
+        )
+        create.add_argument(
+            "scope_workspace",
+            metavar="scope/name",
+            help="scope/name for new workspace",
+        )
+        create.add_argument(
+            "owners_group",
+            help="Name of the owners group for the new workspace",
+        )
+        create.add_argument(
+            "--public",
+            action="store_true",
+            help="Public permissions (default: private)",
+        )
+        create.add_argument(
+            "--default-expiration-delay",
+            action="store",
+            type=int,
+            metavar="N",
+            default=30,
+            help="Minimal time (in days) that a new artifact is kept in the"
+            " workspace before being expired (default: 30)",
+        )
+        create.add_argument(
+            "--default-file-store",
+            metavar="NAME",
+            help="Name of the default file store to use for this workspace",
+        )
+        create.add_argument(
+            "--no-singleton-collections",
+            dest="singleton_collections",
+            action="store_false",
+            help=(
+                "Don't create the usual singleton collections for this "
+                "workspace (default: create singleton collections)"
+            ),
+        )
+
+        rename = subparsers.add_parser("rename", help="Rename a workspace")
+        rename.add_argument("scope_workspace", help="Workspace to rename")
+        rename.add_argument("new_name", help="New name for the workspace")
+
+    def get_scope(self, scope_name: str) -> Scope:
+        """Lookup a scope by name."""
+        try:
+            return Scope.objects.get(name=scope_name)
+        except Scope.DoesNotExist:
+            raise CommandError(f"Scope {scope_name!r} not found", returncode=3)
+
+    def get_scope_and_workspace_name(
+        self, scope_workspace: str
+    ) -> tuple[Scope, str]:
+        """Lookup a scopename/workspacename string."""
+        if "/" not in scope_workspace:
+            raise CommandError(
+                f"scope_workspace {scope_workspace!r} should be in the form"
+                " 'scopename/workspacename'",
+                returncode=3,
+            )
+        scope_name, workspace_name = scope_workspace.split("/", 1)
+        return self.get_scope(scope_name), workspace_name
+
+    def get_scope_and_workspace(
+        self, scope_workspace: str
+    ) -> tuple[Scope, Workspace]:
+        """Lookup a scopename/workspacename string."""
+        scope, workspace_name = self.get_scope_and_workspace_name(
+            scope_workspace
+        )
+        return scope, self.get_workspace(scope, workspace_name)
+
+    def get_workspace(self, scope: Scope, workspace_name: str) -> Workspace:
+        """Lookup a workspace in a scope."""
+        try:
+            workspace = Workspace.objects.get(scope=scope, name=workspace_name)
+        except Workspace.DoesNotExist:
+            raise CommandError(
+                f"Workspace {workspace_name!r} not found in scope"
+                f" {scope.name!r}",
+                returncode=3,
+            )
+        return workspace
+
+    def get_group(self, scope: Scope, group_name: str) -> Group:
+        """Lookup a group in a scope."""
+        try:
+            group = Group.objects.get(scope=scope, name=group_name)
+        except Group.DoesNotExist:
+            raise CommandError(
+                f"Group {group_name!r} not found in scope {scope.name!r}",
+                returncode=3,
+            )
+        return group
+
+    @context.disable_permission_checks()
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
+        """Dispatch the requested action."""
+        func = cast(
+            Callable[..., NoReturn],
+            getattr(self, f"handle_{options['action']}", None),
+        )
+        func(*args, **options)
+
+    def handle_create(
+        self,
+        *,
+        scope_workspace: str,
+        owners_group: str,
+        **options: Any,
+    ) -> NoReturn:
+        """
+        Create a workspace, initialized with an Owners group.
+
+        This is idempotent, and it makes sure the named workspace
+        exists, it has an "Owners" group, and that group has the ADMIN
+        role on the workspace.
+        """
+        scope, workspace_name = self.get_scope_and_workspace_name(
+            scope_workspace
+        )
+
+        with transaction.atomic():
+            try:
+                workspace, _ = Workspace.objects.get_or_create(
+                    name=workspace_name,
+                    default_file_store=FileStore.default(),
+                    scope=scope,
+                )
+                if options["public"]:
+                    workspace.public = True
+                workspace.default_expiration_delay = timedelta(
+                    days=options["default_expiration_delay"]
+                )
+                if options["default_file_store"]:
+                    workspace.default_file_store = FileStore.objects.get(
+                        name=options["default_file_store"]
+                    )
+                workspace.full_clean()
+                workspace.save()
+                if options["singleton_collections"]:
+                    for category in SINGLETON_COLLECTION_CATEGORIES:
+                        Collection.objects.get_or_create_singleton(
+                            category, workspace
+                        )
+
+                # Make sure the workspace has an Owners group
+                admin_group = self.get_group(scope, owners_group)
+                admin_group.assign_role(workspace, "owner")
+            except ValidationError as exc:
+                raise CommandError(
+                    "Error creating workspace: " + "\n".join(exc.messages),
+                    returncode=3,
+                )
+            except FileStore.DoesNotExist:
+                raise CommandError(
+                    f'File store "{options["default_file_store"]}" not found',
+                    returncode=3,
+                )
+
+        raise SystemExit(0)
+
+    def handle_rename(
+        self, *, scope_workspace: str, new_name: str, **options: Any
+    ) -> NoReturn:
+        """Rename a workspace."""
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+
+        if new_name == workspace.name:
+            raise SystemExit(0)
+
+        workspace.name = new_name
+        try:
+            workspace.full_clean()
+        except ValidationError as exc:
+            self.stderr.write("Renamed workspace would be invalid:")
+            for field, errors in exc.message_dict.items():
+                for error in errors:
+                    self.stderr.write(f"* {field}: {error}")
+            raise SystemExit(3)
+
+        workspace.save()
+
+        raise SystemExit(0)
