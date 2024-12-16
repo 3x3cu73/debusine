@@ -42,6 +42,7 @@ class ArtifactPlayground:
         name: str = "hello",
         binaries: list[str] | None = None,
         version: str = "1.0-1",
+        architectures: set[str] | None = None,
     ) -> SourcePackage:
         """Create a SourcePackage artifact."""
         dsc = destdir / f"{name}_{version}.dsc"
@@ -61,6 +62,7 @@ class ArtifactPlayground:
             source=name,
             binaries=binaries,
             version=version,
+            architectures=architectures,
         )
         return SourcePackage.create(
             name=name, version=version, files=[dsc] + sources
@@ -253,11 +255,12 @@ class ArtifactPlayground:
         source: str = "hello-traditional",
         binaries: list[str] | None = None,
         version: str,
+        architectures: set[str] | None = None,
         binnmu: bool = False,
         maintainer: str = "Example Maintainer <example@example.org>",
     ) -> dict[str, Any]:
         """Write dsc or changes file with files information."""
-        architectures = set()
+        architectures = set(architectures or set())
         match file_type:
             case deb822.Dsc:
                 architectures.add("any")

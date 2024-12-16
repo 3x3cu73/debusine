@@ -679,6 +679,7 @@ class Playground(ArtifactPlayground):
         *,
         name: str = "hello",
         version: str = "1.0-1",
+        architectures: set[str] | None = None,
         workspace: Workspace | None = None,
         created_by: User | None = None,
         create_files: bool = False,
@@ -687,7 +688,7 @@ class Playground(ArtifactPlayground):
         with tempfile.TemporaryDirectory() as tempdir:
             workdir = Path(tempdir)
             source_package = self.create_source_package(
-                workdir, name=name, version=version
+                workdir, name=name, version=version, architectures=architectures
             )
             return self.create_artifact_from_local(
                 source_package,
