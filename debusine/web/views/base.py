@@ -158,6 +158,11 @@ class BaseUIView(ContextMixin, View):
             ctx["workspace_collections"] = (
                 context.workspace.collections.can_display(context.user)
             )
+            ctx["workflow_templates"] = list(
+                context.workspace.workflowtemplate_set.can_display(
+                    context.user
+                ).order_by("name")
+            )
         try:
             ctx["debusine_version"] = version("debusine")
         except PackageNotFoundError:

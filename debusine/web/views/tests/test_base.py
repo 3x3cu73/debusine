@@ -173,6 +173,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavCommonElements(tree)
         self.assertNavNoUser(tree)
         self.assertNavNoWorkspaces(tree)
+        self.assertNavNoWorkflows(tree)
         self.assertNavNoCollections(tree)
 
     def test_navbar_no_workspace(self) -> None:
@@ -186,6 +187,7 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavCommonElements(tree)
         self.assertNavHasUser(tree, self.scenario.user)
         self.assertNavNoWorkspaces(tree)
+        self.assertNavNoWorkflows(tree)
         self.assertNavNoCollections(tree)
 
     def test_navbar_with_workspace(self) -> None:
@@ -197,6 +199,28 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
         self.assertNavCommonElements(tree)
         self.assertNavHasCollections(tree, self.scenario.workspace)
+        self.assertNavHasWorkflows(tree, self.scenario.workspace, [])
+        self.assertNavHasWorkspaces(tree, self.scenario.workspace, [])
+        self.assertNavHasUser(tree, self.scenario.user)
+
+    def test_navbar_with_workflow_templates(self) -> None:
+        """Test the navbar with user and current workspace."""
+        self.scenario.set_current()
+
+        wt_foo = self.playground.create_workflow_template("foo", "noop")
+        wt_bar = self.playground.create_workflow_template("bar", "noop")
+        wt_baz = self.playground.create_workflow_template("baz", "noop")
+
+        response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertNavCommonElements(tree)
+        self.assertNavHasCollections(tree, self.scenario.workspace)
+        self.assertNavHasWorkflows(
+            tree,
+            self.scenario.workspace,
+            [wt_bar, wt_baz, wt_foo],
+        )
         self.assertNavHasWorkspaces(tree, self.scenario.workspace, [])
         self.assertNavHasUser(tree, self.scenario.user)
 
