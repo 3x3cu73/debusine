@@ -337,6 +337,7 @@ class Playground(ArtifactPlayground):
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
         created_by: User | None = None,
+        validate: bool = True,
     ) -> WorkRequest:
         """Create a workflow."""
         workflow_template_name = f"{task_name}-template"
@@ -358,6 +359,7 @@ class Playground(ArtifactPlayground):
             data=task_data or {},
             parent=parent,
             status=status,
+            validate=validate,
         )
 
     @context.disable_permission_checks()
@@ -680,6 +682,7 @@ class Playground(ArtifactPlayground):
         *,
         name: str = "hello",
         version: str = "1.0-1",
+        architectures: set[str] | None = None,
         workspace: Workspace | None = None,
         created_by: User | None = None,
         create_files: bool = False,
@@ -688,7 +691,7 @@ class Playground(ArtifactPlayground):
         with tempfile.TemporaryDirectory() as tempdir:
             workdir = Path(tempdir)
             source_package = self.create_source_package(
-                workdir, name=name, version=version
+                workdir, name=name, version=version, architectures=architectures
             )
             return self.create_artifact_from_local(
                 source_package,
@@ -825,26 +828,26 @@ class Playground(ArtifactPlayground):
         if workspace is None:
             workspace = self.get_default_workspace()
         if collection is None:
-            collection = self.create_debian_environments_collection()
+            collection = self.create_debian_environments_collection(
+                workspace=workspace
+            )
         if user is None:
             user = self.get_default_user()
         if variant is None and variables is not None:
             variant = variables.get("variant")
-        if variant is None:
-            variant = "apt"
         if environment is None:
             # Try looking up an existing environment
             lookup_string = (
                 f"{collection.name}@{collection.category}"
                 f"/match:codename={codename}"
                 f":architecture={architecture}"
-                # FIXME with this match fails when run twice in a row
-                f":variant={variant or variables}"
             )
             if category == ArtifactCategory.SYSTEM_TARBALL:
                 lookup_string += ":format=tarball"
             else:
                 lookup_string += ":format=image"
+            if variant is not None:
+                lookup_string += f":variant={variant}"
             try:
                 lookup_result = lookup_single(
                     lookup_string, workspace, user=user

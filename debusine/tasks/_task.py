@@ -82,7 +82,7 @@ class TaskConfigError(Exception):
     """Exception raised when there is an issue with a task configuration."""
 
     def __init__(
-        self, message: str, original_exception: Exception | None = None
+        self, message: str | None, original_exception: Exception | None = None
     ):
         """
         Initialize the TaskConfigError.
@@ -102,12 +102,15 @@ class TaskConfigError(Exception):
         to the message for additional context.
         """
         if self.original_exception:
-            return (
-                f"{self.args[0]} (Original exception: "
-                f"{self.original_exception})"
-            )
-
-        return str(self.args[0])
+            if self.args[0] is not None:
+                return (
+                    f"{self.args[0]} (Original exception: "
+                    f"{self.original_exception})"
+                )
+            else:
+                return str(self.original_exception)
+        else:
+            return str(self.args[0])
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -443,7 +446,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
                 else self.dynamic_task_data_type(**dynamic_task_data)
             )
         except ValueError as exc:
-            raise TaskConfigError(str(exc), original_exception=exc)
+            raise TaskConfigError(None, original_exception=exc)
 
     def execute_logging_exceptions(self) -> bool:
         """Execute self.execute() logging any raised exceptions."""

@@ -36,6 +36,7 @@ class PackageUploadWorkflowTests(TestCase):
         self,
         *,
         extra_task_data: dict[str, Any],
+        validate: bool = True,
     ) -> PackageUploadWorkflow:
         """Create a package upload workflow."""
         task_data = {
@@ -44,7 +45,7 @@ class PackageUploadWorkflowTests(TestCase):
         }
         task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="package_upload", task_data=task_data
+            task_name="package_upload", task_data=task_data, validate=validate
         )
         return PackageUploadWorkflow(wr)
 
@@ -78,7 +79,9 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_validate_input_source_binary_artifacts_not_set(self) -> None:
         """Invalid: source_artifact and binaries_artifacts not set."""
-        w = self.create_package_upload_workflow(extra_task_data={})
+        w = self.create_package_upload_workflow(
+            extra_task_data={}, validate=False
+        )
 
         with self.assertRaisesRegex(
             WorkflowValidationError,
@@ -91,7 +94,8 @@ class PackageUploadWorkflowTests(TestCase):
     ) -> None:
         """Raise WorkflowValidationError: vendor and codename required."""
         w = self.create_package_upload_workflow(
-            extra_task_data={"merge_uploads": True, "binary_artifacts": [1]}
+            extra_task_data={"merge_uploads": True, "binary_artifacts": [1]},
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -112,7 +116,8 @@ class PackageUploadWorkflowTests(TestCase):
             extra_task_data={
                 "merge_uploads": True,
                 "source_artifact": source.id,
-            }
+            },
+            validate=False,
         )
 
         with self.assertRaisesRegex(
@@ -124,7 +129,7 @@ class PackageUploadWorkflowTests(TestCase):
 
     def test_create_orchestrator(self) -> None:
         """A PackageUploadWorkflow can be instantiated."""
-        source_artifact = 2
+        source_artifact = self.create_source_package().id
         binary_artifacts = ["internal@collections/name:build-arm64"]
         target_distribution = "debian:bookworm"
 
@@ -133,6 +138,8 @@ class PackageUploadWorkflowTests(TestCase):
                 "source_artifact": source_artifact,
                 "binary_artifacts": binary_artifacts,
                 "target_distribution": target_distribution,
+                "vendor": "debian",
+                "codename": "bookworm",
             }
         )
 
@@ -412,6 +419,8 @@ class PackageUploadWorkflowTests(TestCase):
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
                 "key": key.id,
+                "vendor": "debian",
+                "codename": "bookworm",
             },
         )
 
@@ -498,6 +507,8 @@ class PackageUploadWorkflowTests(TestCase):
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
                 "require_signature": True,
+                "vendor": "debian",
+                "codename": "bookworm",
             },
         )
 
@@ -566,7 +577,12 @@ class PackageUploadWorkflowTests(TestCase):
             source = self.create_source_package()
 
         wr = self.orchestrate(
-            data={"source_artifact": source.id, "delayed_days": 3}
+            data={
+                "source_artifact": source.id,
+                "delayed_days": 3,
+                "vendor": "debian",
+                "codename": "bookworm",
+            }
         )
 
         signed_name = (
@@ -592,6 +608,8 @@ class PackageUploadWorkflowTests(TestCase):
             data={
                 "source_artifact": source.id,
                 "binary_artifacts": [binary.id],
+                "vendor": "debian",
+                "codename": "bookworm",
             },
         )
 
@@ -604,10 +622,13 @@ class PackageUploadWorkflowTests(TestCase):
     @context.disable_permission_checks()
     def test_get_label(self) -> None:
         """Test get_label()."""
+        source = self.create_source_package()
         w = self.create_package_upload_workflow(
             extra_task_data={
-                "source_artifact": 2,
+                "source_artifact": source.id,
                 "target_distribution": "debian:bookworm",
+                "vendor": "debian",
+                "codename": "bookworm",
             }
         )
         self.assertEqual(w.get_label(), "run package uploads")

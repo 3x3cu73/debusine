@@ -342,7 +342,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'architecture': 'amd64',
                 'backend': 'unshare',
                 'codename': 'bookworm',
-                'variant': 'apt',
+                'variant': None,
             },
         )
 
@@ -358,7 +358,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'filename': 'test',
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
-                'variant': 'apt',
+                'variant': None,
                 'vendor': 'Debian',
                 "with_dev": True,
                 'with_init': True,
@@ -377,7 +377,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             username="custom", email="custom@example.org"
         )
         env_item = playground.create_debian_environment(
-            workspace=workspace, collection=collection, user=user
+            workspace=workspace, variant="apt", collection=collection, user=user
         )
         self.assertEqual(env_item.category, ArtifactCategory.SYSTEM_TARBALL)
         self.assertIsNotNone(env_item.artifact)
@@ -445,7 +445,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'architecture': 'amd64',
                 'backend': 'unshare',
                 'codename': 'bookworm',
-                'variant': 'apt',
+                'variant': None,
             },
         )
 
@@ -461,7 +461,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'filename': 'test',
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
-                'variant': 'apt',
+                'variant': None,
                 'vendor': 'Debian',
                 "with_dev": True,
                 'with_init': True,

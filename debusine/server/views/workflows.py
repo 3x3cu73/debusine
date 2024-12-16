@@ -145,11 +145,17 @@ class WorkflowView(BaseAPIView):
         assert token is not None
         assert token.user is not None
 
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data=serializer.validated_data.get("task_data", {}),
-            created_by=token.user,
-        )
+        try:
+            workflow = WorkRequest.objects.create_workflow(
+                template=template,
+                data=serializer.validated_data.get("task_data", {}),
+                created_by=token.user,
+            )
+        except Exception as e:
+            raise DebusineAPIException(
+                title="Cannot create workflow", detail=str(e)
+            )
+
         return Response(
             WorkRequestSerializer(workflow).data, status=status.HTTP_201_CREATED
         )

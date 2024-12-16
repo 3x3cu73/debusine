@@ -774,7 +774,7 @@ class WorkflowFilterFormTests(TestCase):
         )
 
         self.playground.create_workflow(task_name="noop")
-        self.playground.create_workflow(task_name="sbuild")
+        self.playground.create_workflow(task_name="sbuild", validate=False)
 
         self.form = WorkflowFilterForm()
 

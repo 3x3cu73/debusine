@@ -4318,8 +4318,12 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_success(self) -> None:
         """Create a workflow."""
-        with context.disable_permission_checks():
-            artifact, _ = self.create_artifact()
+        artifact = self.playground.create_source_artifact()
+        for architecture in ("amd64", "arm64"):
+            self.playground.create_debian_environment(
+                codename="bookworm", architecture=architecture
+            )
+
         WorkflowTemplate.objects.create(
             name="test",
             workspace=default_workspace(),
@@ -4331,7 +4335,7 @@ class WorkflowViewTests(TestCase):
             {
                 "template_name": "test",
                 "task_data": {
-                    "input": {"source_artifact_id": artifact.id},
+                    "input": {"source_artifact": artifact.id},
                     "target_distribution": "debian:bookworm",
                 },
             }
@@ -4348,7 +4352,7 @@ class WorkflowViewTests(TestCase):
                 "task_type": TaskTypes.WORKFLOW,
                 "task_name": "sbuild",
                 "task_data": {
-                    "input": {"source_artifact_id": artifact.id},
+                    "input": {"source_artifact": artifact.id},
                     "target_distribution": "debian:bookworm",
                     "architectures": ["amd64", "arm64"],
                 },
@@ -4358,24 +4362,29 @@ class WorkflowViewTests(TestCase):
 
     def test_create_workflow_different_workspace(self) -> None:
         """Create a workflow in a non-default workspace."""
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(
-                name="test-workspace", public=True
-            )
-            artifact, _ = self.create_artifact()
-            WorkflowTemplate.objects.create(
-                name="test",
+        workspace = self.playground.create_workspace(
+            name="test-workspace", public=True
+        )
+        artifact = self.playground.create_source_artifact(workspace=workspace)
+        for architecture in ("amd64", "arm64"):
+            self.playground.create_debian_environment(
                 workspace=workspace,
-                task_name="sbuild",
-                task_data={"architectures": ["amd64", "arm64"]},
+                codename="bookworm",
+                architecture=architecture,
             )
+        WorkflowTemplate.objects.create(
+            name="test",
+            workspace=workspace,
+            task_name="sbuild",
+            task_data={"architectures": ["amd64", "arm64"]},
+        )
 
         response = self.post_workflow(
             {
                 "template_name": "test",
                 "workspace": workspace.name,
                 "task_data": {
-                    "input": {"source_artifact_id": artifact.id},
+                    "input": {"source_artifact": artifact.id},
                     "target_distribution": "debian:bookworm",
                 },
             }
@@ -4398,8 +4407,59 @@ class WorkflowViewTests(TestCase):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
+    def test_create_workflow_invalid_task_data(self) -> None:
+        """Creating a workflow validates task data."""
+        self.playground.create_workflow_template(name="noop", task_name="noop")
+
+        response = self.post_workflow(
+            {"template_name": "noop", "task_data": {"nonexistent": True}}
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create workflow",
+            detail_pattern=(
+                r"extra fields not permitted \(type=value_error\.extra\)"
+            ),
+        )
+
+    def test_create_workflow_thorough_input_validation(self) -> None:
+        """Creating a workflow does thorough validation of input data."""
+        self.playground.create_workflow_template(
+            name="sbuild", task_name="sbuild"
+        )
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+
+        response = self.post_workflow(
+            {
+                "template_name": "sbuild",
+                "task_data": {
+                    "input": {"source_artifact": artifact.id},
+                    "target_distribution": "debian:bookworm",
+                    "architectures": ["amd64"],
+                },
+            }
+        )
+
+        self.assertResponseProblem(
+            response,
+            "Cannot create workflow",
+            detail_pattern=(
+                fr"source artifact is type '{ArtifactCategory.TEST}' instead "
+                fr"of {ArtifactCategory.SOURCE_PACKAGE}"
+            ),
+        )
+
     def test_create_workflow_honours_scope(self) -> None:
         """Creating a workflow looks up workspace in current scope."""
+        artifact = self.playground.create_source_artifact()
+        for architecture in ("amd64", "i386"):
+            self.playground.create_debian_environment(
+                codename="bookworm", architecture=architecture
+            )
+
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
         scope3 = self.playground.get_or_create_scope("scope3")
@@ -4413,6 +4473,7 @@ class WorkflowViewTests(TestCase):
             (workspace1, ["amd64"]),
             (workspace2, ["i386"]),
         ):
+            workspace.set_inheritance([self.scenario.workspace])
             self.playground.create_workflow_template(
                 name="test",
                 task_name="sbuild",
@@ -4420,7 +4481,7 @@ class WorkflowViewTests(TestCase):
                 task_data={"architectures": architectures},
             )
         task_data = {
-            "input": {"source_artifact_id": 1},
+            "input": {"source_artifact": artifact.id},
             "target_distribution": "debian:bookworm",
         }
 

@@ -1071,7 +1071,7 @@ class TestsTaskConfigError(TestCase):
     """Tests for TaskConfigError."""
 
     def test_without_original_exception(self) -> None:
-        """Test TaskConfigError (init and str) without original exception."""
+        """No original exception: pass through message."""
         msg = "This is an error message"
 
         error = TaskConfigError(msg)
@@ -1080,7 +1080,7 @@ class TestsTaskConfigError(TestCase):
         self.assertIsNone(error.original_exception)
 
     def test_str_with_original_exception(self) -> None:
-        """Test TaskConfigError (init and str) with original exception."""
+        """Message and original exception: combine both."""
         msg = "This is an error message"
         original_exc = Exception("something")
 
@@ -1089,6 +1089,15 @@ class TestsTaskConfigError(TestCase):
         self.assertEqual(
             str(error), f"{msg} (Original exception: {original_exc})"
         )
+        self.assertIs(error.original_exception, original_exc)
+
+    def test_None_with_original_exception(self) -> None:
+        """Original exception and no message: stringify exception."""
+        original_exc = Exception("something")
+
+        error = TaskConfigError(None, original_exception=original_exc)
+
+        self.assertEqual(str(error), str(original_exc))
         self.assertIs(error.original_exception, original_exc)
 
 

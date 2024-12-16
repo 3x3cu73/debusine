@@ -291,11 +291,12 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         created_by: "User",
         parent: Optional["WorkRequest"] = None,
         status: _WorkRequestStatuses | None = None,
+        validate: bool = True,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
         from debusine.db.models import Collection
-        from debusine.server.workflows import Workflow, WorkflowValidationError
+        from debusine.server.workflows import Workflow
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Lookup the orchestrator
@@ -331,22 +332,12 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             )
             work_request.save()
 
-        try:
+        if validate:
             # Instantiate the orchestrator
             orchestrator = workflow_cls(work_request)
 
             # Thorough input validation
             orchestrator.validate_input()
-        except (
-            KeyError,
-            ValueError,
-            RuntimeError,
-            WorkflowValidationError,
-            TaskConfigError,
-        ):
-            # TODO: How can we store the error so that the user can see it?
-            logger.exception("Cannot create a workflow")
-            work_request.mark_completed(WorkRequest.Results.ERROR)
 
         return work_request
 
