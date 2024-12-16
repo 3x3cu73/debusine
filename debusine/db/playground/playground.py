@@ -829,21 +829,19 @@ class Playground(ArtifactPlayground):
             user = self.get_default_user()
         if variant is None and variables is not None:
             variant = variables.get("variant")
-        if variant is None:
-            variant = "apt"
         if environment is None:
             # Try looking up an existing environment
             lookup_string = (
                 f"{collection.name}@{collection.category}"
                 f"/match:codename={codename}"
                 f":architecture={architecture}"
-                # FIXME with this match fails when run twice in a row
-                f":variant={variant or variables}"
             )
             if category == ArtifactCategory.SYSTEM_TARBALL:
                 lookup_string += ":format=tarball"
             else:
                 lookup_string += ":format=image"
+            if variant is not None:
+                lookup_string += f":variant={variant}"
             try:
                 lookup_result = lookup_single(
                     lookup_string, workspace, user=user
