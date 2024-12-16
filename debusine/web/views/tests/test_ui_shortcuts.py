@@ -16,6 +16,7 @@ from django.utils.safestring import SafeString
 
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
@@ -28,6 +29,7 @@ from debusine.web.views.base_rightbar import RightbarUIView
 class TestUIShortcuts(TestCase):
     """Tests for UIShortcut."""
 
+    scenario = scenarios.DefaultScopeUser()
     work_request: ClassVar[WorkRequest]
     source: ClassVar[Artifact]
     buildlog: ClassVar[Artifact]
@@ -89,6 +91,7 @@ class TestUIShortcuts(TestCase):
 
     def test_ui_shortcuts_in_context_data(self) -> None:
         """Test that UI shortcuts are added to context."""
+        self.scenario.set_current()
         view = RightbarUIView()
         actions = view.get_context_data()
         self.assertEqual(actions["main_ui_shortcuts"], [])

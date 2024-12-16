@@ -16,7 +16,11 @@
     <body>
         <nav class="navbar navbar-expand-lg bg-body-tertiary mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" href="{% url 'homepage:homepage' %}">Debusine</a>
+                {% if debusine_homepage %}
+                    <a class="navbar-brand" href="{% url 'homepage:homepage' %}">Debusine</a>
+                {% else %}
+                    <a class="navbar-brand" href="{% url 'scopes:detail' %}">{{ scope }}</a>
+                {% endif %}
                 <button class="navbar-toggler"
                         type="button"
                         data-bs-toggle="collapse"

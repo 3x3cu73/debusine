@@ -16,9 +16,10 @@ from django.views.generic import TemplateView
 from debusine.db.context import context
 from debusine.db.models import Scope, WorkRequest
 from debusine.tasks.models import TaskTypes
+from debusine.web.views.base import BaseUIView
 
 
-class HomepageView(TemplateView):
+class HomepageView(BaseUIView, TemplateView):
     """Class for the homepage view."""
 
     template_name = "web/homepage.html"
@@ -26,6 +27,9 @@ class HomepageView(TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         ctx = super().get_context_data(**kwargs)
+
+        # Signal the base template that we're outside of all scopes
+        ctx["debusine_homepage"] = True
 
         if self.request.user.is_authenticated:
             ctx["work_request_list"] = (

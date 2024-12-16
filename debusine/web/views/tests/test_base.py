@@ -11,6 +11,7 @@
 from typing import cast
 from unittest import mock
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.template.response import TemplateResponse
@@ -46,8 +47,8 @@ class TestBaseUI(ViewTestMixin, TestCase):
         """Render the base template."""
         factory = RequestFactory()
         request = factory.get("/")
-        if context.user is not None:
-            request.user = context.user
+        assert context.user is not None
+        request.user = context.user
         view = TemplateBaseUIView.as_view()
         response = cast(TemplateResponse, view(request))
         response.render()
@@ -112,6 +113,8 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
     def test_get_context_data_no_workspace(self) -> None:
         """Test get_context_data with no current workspace."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
         view = BaseUIView()
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base.html")
@@ -134,6 +137,8 @@ class TestBaseUI(ViewTestMixin, TestCase):
 
     def test_navbar_not_logged_in(self) -> None:
         """Test the navbar with no user and no current workspace."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
         response = self.render_base()
         tree = self.assertHTMLValid(response)
 
