@@ -58,7 +58,10 @@ class AutopkgtestWorkflowTests(TestCase):
         if extra_task_data is not None:
             task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="autopkgtest", task_data=task_data, parent=parent
+            task_name="autopkgtest",
+            task_data=task_data,
+            parent=parent,
+            validate=False,
         )
         return AutopkgtestWorkflow(wr)
 

@@ -336,6 +336,7 @@ class Playground(ArtifactPlayground):
         parent: WorkRequest | None = None,
         status: WorkRequest.Statuses | None = None,
         created_by: User | None = None,
+        validate: bool = True,
     ) -> WorkRequest:
         """Create a workflow."""
         workflow_template_name = f"{task_name}-template"
@@ -357,6 +358,7 @@ class Playground(ArtifactPlayground):
             data=task_data or {},
             parent=parent,
             status=status,
+            validate=validate,
         )
 
     @context.disable_permission_checks()
@@ -825,7 +827,9 @@ class Playground(ArtifactPlayground):
         if workspace is None:
             workspace = self.get_default_workspace()
         if collection is None:
-            collection = self.create_debian_environments_collection()
+            collection = self.create_debian_environments_collection(
+                workspace=workspace
+            )
         if user is None:
             user = self.get_default_user()
         if variant is None and variables is not None:

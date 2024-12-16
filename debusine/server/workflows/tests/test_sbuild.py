@@ -97,8 +97,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data includes a parameter summary."""
         source_artifact = self.playground.create_source_artifact(
-            name="hello", version="1.0-1"
+            name="hello", version="1.0-1", architectures={"all"}
         )
+        self.playground.create_debian_environment(codename="bookworm")
         wr = self.playground.create_workflow(
             task_name="sbuild",
             task_data=SbuildWorkflowData(
@@ -214,6 +215,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                                 "architectures": wr_archs,
                             },
                             created_by=user,
+                            validate=False,
                         ),
                     )
                     archs = expected_archs.intersection(wr_archs)
@@ -902,6 +904,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     **kwargs,
                 },
                 created_by=user,
+                validate=False,
             )
             orchestrator = SbuildWorkflow(workflow)
             return orchestrator

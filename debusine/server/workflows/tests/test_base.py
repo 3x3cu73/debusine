@@ -150,7 +150,7 @@ class OrchestrateWorkflowTests(TestCase):
     def test_workflow_callback_bad_task_data(self) -> None:
         """A workflow callback with bad task data is skipped."""
         parent = self.playground.create_workflow(
-            task_name="noop", task_data={"nonsense": ""}
+            task_name="noop", task_data={"nonsense": ""}, validate=False
         )
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"

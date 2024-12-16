@@ -97,6 +97,11 @@ class WorkRequestManagerTestsTestWorkflow(
     # This needs a unique name to avoid conflicting with other tests, because
     # it gets registered as a Workflow subclass
 
+    def validate_input(self) -> None:
+        """Allow testing thorough validation of input data."""
+        if "sentinel" in self.data.dvar:
+            raise ValueError("Sentinel found")
+
     def populate(self) -> None:
         """Unused abstract method from Workflow."""
         raise NotImplementedError()
@@ -210,7 +215,27 @@ class WorkRequestManagerTests(TestCase):
         )
         self.assertEqual(wr.task_data, {"ivar": 1, "dvar": {"b": 2}})
 
-    def test_create_workflow_validation(self) -> None:
+    def test_create_workflow_basic_validation(self) -> None:
+        """Workflow parameters are validated against their model."""
+        workflow_name = "workrequestmanagerteststestworkflow"
+
+        template = WorkflowTemplate.objects.create(
+            name="test",
+            workspace=default_workspace(),
+            task_name=workflow_name,
+            task_data={},
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError, "extra fields not permitted"
+        ):
+            WorkRequest.objects.create_workflow(
+                template=template,
+                created_by=self.scenario.user,
+                data={"noise": 1},
+            )
+
+    def test_create_workflow_thorough_validation(self) -> None:
         """Check validation of parameters on workflow instantiation."""
         user = self.playground.get_default_user()
 
@@ -223,18 +248,12 @@ class WorkRequestManagerTests(TestCase):
             task_data={},
         )
 
-        with self.assertLogsContains(
-            "Cannot create a workflow",
-            logger="debusine.db.models",
-            level=logging.ERROR,
-        ):
-            wr = WorkRequest.objects.create_workflow(
+        with self.assertRaisesRegex(ValueError, "Sentinel found"):
+            WorkRequest.objects.create_workflow(
                 template=template,
                 created_by=user,
-                data={"noise": 1},
+                data={"dvar": {"sentinel": True}},
             )
-        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
-        self.assertEqual(wr.result, WorkRequest.Results.ERROR)
 
     def test_create_synchronization_point(self) -> None:
         """Synchronization points are created correctly."""

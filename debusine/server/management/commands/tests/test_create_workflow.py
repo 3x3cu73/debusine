@@ -41,14 +41,19 @@ class CreateWorkflowCommandTests(TestCase):
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
-        cls.artifact, _ = cls.playground.create_artifact()
+        cls.artifact = cls.playground.create_source_artifact()
+        architectures = ["amd64", "arm64"]
+        for architecture in architectures:
+            cls.playground.create_debian_environment(
+                codename="bookworm", architecture=architecture
+            )
         cls.template = WorkflowTemplate.objects.create(
             name="test",
             workspace=cls.playground.get_default_workspace(),
             task_name="sbuild",
             task_data={
                 "input": {"source_artifact": cls.artifact.id},
-                "architectures": ["amd64", "arm64"],
+                "architectures": architectures,
             },
         )
 
@@ -168,10 +173,10 @@ class CreateWorkflowCommandTests(TestCase):
     def test_different_workspace(self) -> None:
         """`create_workflow` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name=workspace_name)
-        self.artifact.workspace = workspace
-        self.artifact.save()
+        workspace = self.playground.create_workspace(
+            name=workspace_name, public=True
+        )
+        workspace.set_inheritance([self.playground.get_default_workspace()])
         self.template.workspace = workspace
         self.template.save()
         stdout, stderr, exit_code = call_command(
@@ -244,7 +249,8 @@ class CreateWorkflowCommandTests(TestCase):
     def test_bad_workflow_data(self) -> None:
         """`create_workflow` returns error: bad workflow data."""
         with self.assertRaisesRegex(
-            CommandError, r"invalid workflow data"
+            CommandError,
+            r"foo\s+extra fields not permitted \(type=value_error\.extra\)",
         ) as exc:
             call_command(
                 "create_workflow", "test", stdin=io.StringIO("foo: bar\n")
