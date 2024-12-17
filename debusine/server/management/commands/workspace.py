@@ -32,8 +32,9 @@ from debusine.db.models import (
     Scope,
     Workspace,
 )
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import Workspaces
+from debusine.server.management.utils import WorkspaceRoles, Workspaces
 
 
 class Command(DebusineBaseCommand):
@@ -108,6 +109,30 @@ class Command(DebusineBaseCommand):
             help="list workspaces for this scope",
             nargs='?',
             default=None,
+        )
+
+        list_roles = subparsers.add_parser(
+            "list_roles", help=self.handle_list_roles.__doc__
+        )
+        list_roles.add_argument(
+            "scope_workspace", metavar="scope/name", help="Workspace to inspect"
+        )
+        list_roles.add_argument(
+            "--yaml", action="store_true", help="Machine readable YAML output"
+        )
+
+        assign_role = subparsers.add_parser(
+            "assign_role", help=self.handle_assign_role.__doc__
+        )
+        assign_role.add_argument(
+            "scope_workspace", metavar="scope/name", help="Workspace to edit"
+        )
+        assign_role.add_argument("role", help="Name of the role to assign")
+        assign_role.add_argument(
+            "groups",
+            nargs='+',
+            metavar="group",
+            help="Group(s) getting the role",
         )
 
     def get_scope(self, scope_name: str) -> Scope:
@@ -274,4 +299,30 @@ class Command(DebusineBaseCommand):
             scope = self.get_scope(options["scope"])
             workspaces = workspaces.filter(scope=scope)
         Workspaces(options["yaml"]).print(workspaces, self.stdout)
+        raise SystemExit(0)
+
+    def handle_list_roles(
+        self, scope_workspace: str, **options: Any
+    ) -> NoReturn:
+        """List workspaces roles."""
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+
+        workspace_roles = WorkspaceRole.objects.filter(resource=workspace)
+        WorkspaceRoles(options["yaml"]).print(workspace_roles, self.stdout)
+        raise SystemExit(0)
+
+    def handle_assign_role(
+        self, scope_workspace: str, role: str, groups: list[str], **options: Any
+    ) -> NoReturn:
+        """Assign workspaces role to groups."""
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+        try:
+            for group_name in groups:
+                group = self.get_group(scope, group_name)
+                group.assign_role(workspace, role)
+        except ValueError as exc:
+            raise CommandError(
+                "Error assigning role: " + str(exc),
+                returncode=3,
+            )
         raise SystemExit(0)

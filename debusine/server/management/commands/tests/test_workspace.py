@@ -307,3 +307,67 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         )
         data = yaml.safe_load(stdout)
         self.assertEqual(data, expected_data[1:])
+
+    def test_roles(self) -> None:
+        """Test roles commands."""
+        Group(scope=self.scope, name="Admins").save()
+        Group(scope=self.scope, name="Employees").save()
+        Group(scope=self.scope, name="Contractors").save()
+
+        call_command("workspace", "create", "localtest/myws", "Admins")
+
+        with self.assertRaisesRegex(
+            CommandError,
+            "Error assigning role: 'xxx' is not a valid WorkspaceRoles",
+        ):
+            call_command(
+                "workspace",
+                "assign_role",
+                "localtest/myws",
+                "xxx",
+                "Employees",
+            )
+
+        call_command(
+            "workspace",
+            "assign_role",
+            "localtest/myws",
+            "contributor",
+            "Employees",
+            "Contractors",
+        )
+
+        with self.assertPrintsTable() as output:
+            stdout, stderr, exit_code = call_command(
+                "workspace", "list_roles", "localtest/myws"
+            )
+        self.assertEqual(output.col(0), ["Admins", "Employees", "Contractors"])
+        self.assertEqual(output.col(1), ["owner", "contributor", "contributor"])
+        self.assertEqual(exit_code, 0)
+
+        stdout, stderr, exit_code = call_command(
+            "workspace", "list_roles", "localtest/myws", "--yaml"
+        )
+        data = yaml.safe_load(stdout)
+        expected_data = [
+            {'group': 'Admins', 'role': 'owner'},
+            {'group': 'Employees', 'role': 'contributor'},
+            {'group': 'Contractors', 'role': 'contributor'},
+        ]
+        self.assertEqual(data, expected_data)
+        self.assertEqual(exit_code, 0)
+
+        # idempotent
+        call_command(
+            "workspace",
+            "assign_role",
+            "localtest/myws",
+            "contributor",
+            "Employees",
+            "Contractors",
+        )
+        stdout, stderr, exit_code = call_command(
+            "workspace", "list_roles", "localtest/myws", "--yaml"
+        )
+        data = yaml.safe_load(stdout)
+        self.assertEqual(data, expected_data)
