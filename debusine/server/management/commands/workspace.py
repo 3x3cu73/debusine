@@ -33,6 +33,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.utils import Workspaces
 
 
 class Command(DebusineBaseCommand):
@@ -90,11 +91,24 @@ class Command(DebusineBaseCommand):
             ),
         )
 
-        rename = subparsers.add_parser("rename", help="Rename a workspace")
+        rename = subparsers.add_parser(
+            "rename", help=self.handle_rename.__doc__
+        )
         rename.add_argument(
             "scope_workspace", metavar="scope/name", help="Workspace to rename"
         )
         rename.add_argument("new_name", help="New name for the workspace")
+
+        list_sp = subparsers.add_parser("list", help=self.handle_list.__doc__)
+        list_sp.add_argument(
+            "--yaml", action="store_true", help="Machine readable YAML output"
+        )
+        list_sp.add_argument(
+            "scope",
+            help="list workspaces for this scope",
+            nargs='?',
+            default=None,
+        )
 
     def get_scope(self, scope_name: str) -> Scope:
         """Lookup a scope by name."""
@@ -176,7 +190,7 @@ class Command(DebusineBaseCommand):
         **options: Any,
     ) -> NoReturn:
         """
-        Create a workspace, initialized with an Owners group.
+        Ensure a workspace exists, with an Owners group.
 
         This is idempotent, and it makes sure the named workspace
         exists, it has an "Owners" group, and that group has the ADMIN
@@ -251,4 +265,13 @@ class Command(DebusineBaseCommand):
 
         workspace.save()
 
+        raise SystemExit(0)
+
+    def handle_list(self, **options: Any) -> NoReturn:
+        """List workspaces in a scope."""
+        workspaces = Workspace.objects.all()
+        if options["scope"] is not None:
+            scope = self.get_scope(options["scope"])
+            workspaces = workspaces.filter(scope=scope)
+        Workspaces(options["yaml"]).print(workspaces, self.stdout)
         raise SystemExit(0)

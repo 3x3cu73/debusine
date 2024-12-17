@@ -11,6 +11,7 @@
 from datetime import timedelta
 from typing import ClassVar
 
+import yaml
 from django.core.management import CommandError
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
@@ -31,11 +32,8 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         """Set up common test data."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="localtest")
-        # cls.admin_group, _ = Group.objects.get_or_create(
-        #    scope=cls.scope, name="Owners-test"
-        # )
 
-    def test_create_rename_scenario(self) -> None:
+    def test_create_scenario(self) -> None:
         """Test create command."""
         # create, with errors
         with self.assertRaisesRegex(
@@ -226,3 +224,86 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
             "workspace", "rename", "localtest/myws-renamed", "myws-renamed"
         )
         self.assertEqual(exit_code, 0)
+
+    def test_list(self) -> None:
+        """Test list command."""
+        # Setup
+        Group(scope=self.scope, name="Owners-myws").save()
+
+        call_command(
+            "workspace", "create", "localtest/public", "Owners-myws", "--public"
+        )
+        call_command("workspace", "create", "localtest/otherfs", "Owners-myws")
+        different_file_store = FileStore.objects.create(
+            name="different", backend=FileStore.BackendChoices.LOCAL
+        )
+        Workspace.objects.get(
+            scope=self.scope, name="otherfs"
+        ).other_file_stores.add(different_file_store)
+        call_command(
+            "workspace",
+            "create",
+            "localtest/noexpire",
+            "Owners-myws",
+            "--default-expiration-delay",
+            "0",
+        )
+
+        # list
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command("workspace", "list")
+
+        self.assertEqual(
+            output.col(0),
+            [
+                "debusine/System",
+                "localtest/public",
+                "localtest/otherfs",
+                "localtest/noexpire",
+            ],
+        )
+        self.assertEqual(output.col(1), ["True", "True", "False", "False"])
+        self.assertEqual(output.col(2), ["Never", "30", "30", "Never"])
+        self.assertEqual(output.col(4), ["0", "0", "1", "0"])
+
+        # --yaml
+        stdout, stderr, _ = call_command("workspace", "list", "--yaml")
+        data = yaml.safe_load(stdout)
+        expected_data = [
+            {
+                'default_file_store': 'Default (Memory)',
+                'expiration': 'Never',
+                'name': 'debusine/System',
+                'other_file_store': 0,
+                'public': True,
+            },
+            {
+                'default_file_store': 'Default (Memory)',
+                'expiration': 30,
+                'name': 'localtest/public',
+                'other_file_store': 0,
+                'public': True,
+            },
+            {
+                'default_file_store': 'Default (Memory)',
+                'expiration': 30,
+                'name': 'localtest/otherfs',
+                'other_file_store': 1,
+                'public': False,
+            },
+            {
+                'default_file_store': 'Default (Memory)',
+                'expiration': 'Never',
+                'name': 'localtest/noexpire',
+                'other_file_store': 0,
+                'public': False,
+            },
+        ]
+        self.assertEqual(data, expected_data)
+
+        # scope
+        stdout, stderr, _ = call_command(
+            "workspace", "list", "localtest", "--yaml"
+        )
+        data = yaml.safe_load(stdout)
+        self.assertEqual(data, expected_data[1:])
