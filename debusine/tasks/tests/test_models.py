@@ -393,13 +393,13 @@ class EnumTests(TestCase):
             task_models.AutopkgtestNeedsInternet,
             task_models.BlhcFlags,
             task_models.DebDiffFlags,
+            task_models.DebootstrapVariant,
             task_models.DiskImageFormat,
             task_models.LintianFailOnSeverity,
             task_models.MmDebstrapVariant,
             task_models.SbuildBuildComponent,
             task_models.SystemBootstrapRepositoryCheckSignatureWith,
             task_models.SystemBootstrapRepositoryType,
-            task_models.SystemBootstrapOptionsVariant,
         ):
             with self.subTest(enum_cls=enum_cls):
                 for el in enum_cls:

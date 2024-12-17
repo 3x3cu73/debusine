@@ -23,21 +23,17 @@ from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
-    BaseTaskData,
+    SystemBootstrapData,
     SystemBootstrapRepository,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
 
-TD = TypeVar("TD", bound=BaseTaskData)
+SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
 
-# TODO: this should be generic over SystemBootstrapData instead of
-# BaseTaskData, but we can't currently do that because
-# MmDebstrapVariant can't inherit from
-# SystemBootstrapOptionsVariant
 class SystemBootstrap(
-    abc.ABC, RunCommandTask[TD, BaseDynamicTaskData], Generic[TD]
+    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], Generic[SBD]
 ):
     """Implement ontology SystemBootstrap."""
 

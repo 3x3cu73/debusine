@@ -739,7 +739,7 @@ class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
 
 
 class MmDebstrapVariant(StrEnum):
-    """Possible values for variant."""
+    """Variants supported by `mmdebstrap`."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
@@ -754,8 +754,8 @@ class MmDebstrapVariant(StrEnum):
     STANDARD = "standard"
 
 
-class SystemBootstrapOptionsVariant(StrEnum):
-    """Possible values for system bootstrap variant."""
+class DebootstrapVariant(StrEnum):
+    """Variants supported by `debootstrap`."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
@@ -765,7 +765,9 @@ class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
     architecture: str
-    variant: SystemBootstrapOptionsVariant | None = None
+    # Specializations of this model for individual tasks should restrict
+    # this to particular values.
+    variant: str | None = None
     extra_packages: list[str] = pydantic.Field(default_factory=list)
 
 
@@ -857,25 +859,23 @@ class SystemBootstrapData(BaseTaskData):
     customization_script: str | None = None
 
 
-class MmDebstrapBootstrapOptions(BaseTaskDataModel):
+class MmDebstrapBootstrapOptions(SystemBootstrapOptions):
     """Structure of MmDebstrap options."""
 
-    architecture: str
-    # TODO: enums cannot inherit from other enums: find out how to make this
-    # extension type safe
     variant: MmDebstrapVariant | None = None
-    extra_packages: list[str] = pydantic.Field(default_factory=list)
     use_signed_by: bool = True
 
 
-class MmDebstrapData(BaseTaskData):
+class MmDebstrapData(SystemBootstrapData):
     """In memory task data for the MmDebstrap task."""
 
     bootstrap_options: MmDebstrapBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
-        min_items=1
-    )
-    customization_script: str | None = None
+
+
+class DebootstrapBootstrapOptions(SystemBootstrapOptions):
+    """Structure of debootstrap options."""
+
+    variant: DebootstrapVariant | None = None
 
 
 class DiskImageFormat(StrEnum):
@@ -903,12 +903,10 @@ class DiskImage(BaseTaskDataModel):
     partitions: list[Partition] = pydantic.Field(min_items=1)
 
 
-class SystemImageBuildData(BaseTaskData):
+class SystemImageBuildData(SystemBootstrapData):
     """Base for in-memory class data for SystemImageBuild tasks."""
 
-    bootstrap_options: SystemBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository]
-    customization_script: str | None = None
+    bootstrap_options: DebootstrapBootstrapOptions
     disk_image: DiskImage
 
 
