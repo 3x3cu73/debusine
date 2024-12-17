@@ -490,6 +490,34 @@ class SbuildTaskTests(
             ),
         )
 
+    def test_environment_codename_schroot(self) -> None:
+        """Test _environment_codename gets the schroot distribution."""
+        self.configure_task(
+            override={
+                "backend": "schroot",
+                "distribution": "bookworm",
+            }
+        )
+        self.assertEqual(self.task._environment_codename(), "bookworm")
+
+    def test_environment_codename_executor(self) -> None:
+        """Test _environment_codename gets the executor distribution."""
+        self.configure_task(
+            override={"backend": "unshare", "environment": 42},
+            remove=["distribution"],
+        )
+        self.task.dynamic_data = SbuildDynamicData(
+            environment_id=42,
+            input_source_artifact_id=1,
+            input_extra_binary_artifacts_ids=[],
+        )
+
+        debusine_mock = self.mock_debusine()
+        self.mock_image_download(debusine_mock)
+
+        self.task._prepare_executor()
+        self.assertEqual(self.task._environment_codename(), "bookworm")
+
     def test_write_extra_repository_config_jessie_no_keys(self) -> None:
         """Test repositories without deb822 or keys."""
         directory = self.create_temporary_directory()
