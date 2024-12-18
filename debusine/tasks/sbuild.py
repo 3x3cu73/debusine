@@ -272,10 +272,26 @@ class Sbuild(
 
         return True
 
+    def _environment_codename(self) -> str:
+        """Return the codename of the environment we're building in."""
+        if self.backend == "schroot":
+            if self.data.distribution is None:
+                raise AssertionError(
+                    "distribution must be set if schroot is in use"
+                )
+            return self.data.distribution
+
+        if self.executor is None:
+            raise ValueError(
+                "self.executor not set, call configure_for_execution first"
+            )
+
+        return cast(str, self.executor.system_image.data["codename"])
+
     def _write_extra_repository_config(self, destination: Path) -> None:
         """Write extra_repositories config to files in destination."""
         for i, extra_repo in enumerate(self.data.extra_repositories or []):
-            if self.data.distribution == "jessie":  # apt < 1.1
+            if self._environment_codename() == "jessie":  # apt < 1.1
                 if extra_repo.signing_key:
                     path = destination / f"extra_apt_key_{i}.asc"
                     path.write_text(extra_repo.signing_key)
@@ -342,17 +358,12 @@ class Sbuild(
 
     def _cmdline_backend(self) -> list[str]:
         """Generate command line arguments for the backend and environment."""
-        if self.backend == "schroot":
-            # Using cast because SbuildTaskData validators enforce that
-            # distribution is not None if backend is schroot
-            return ["--dist=" + cast(str, self.data.distribution)]
-
-        # set in configure_for_execution
-        if self.executor is None:
-            raise AssertionError("self.executor not set")
-
-        distribution = self.executor.system_image.data["codename"]
+        distribution = self._environment_codename()
         args: list[str] = [f"--dist={distribution}"]
+        if self.backend == "schroot":
+            return args
+
+        assert self.executor
         if self.backend == "unshare":
             args += [
                 "--chroot-mode=unshare",
@@ -375,7 +386,7 @@ class Sbuild(
     def _cmdline_extra_repository(self) -> list[str]:
         """Generate the command line arguments for extra_repositories."""
         args: list[str] = []
-        if self.data.distribution == 'jessie':  # apt < 1.1
+        if self._environment_codename() == 'jessie':  # apt < 1.1
             for extra_repository in self.data.extra_repositories or []:
                 source = f"deb {extra_repository.url} {extra_repository.suite}"
                 if extra_repository.components:
