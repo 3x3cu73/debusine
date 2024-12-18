@@ -68,7 +68,7 @@ class Sbuild(
         self.chroots: list[str] | None = None
         self.builder = "sbuild"
 
-        # dsc_file Path. Set by self.configure_for_execution()
+        # dsc_file Path. Set by self.fetch_input()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
@@ -268,6 +268,9 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
+        if self.backend != "schroot":
+            self._prepare_executor()
+
         self._write_extra_repository_config(destination)
 
         return True
@@ -283,7 +286,7 @@ class Sbuild(
 
         if self.executor is None:
             raise ValueError(
-                "self.executor not set, call configure_for_execution first"
+                "self.executor not set, call _prepare_executor() first"
             )
 
         return cast(str, self.executor.system_image.data["codename"])
@@ -729,9 +732,6 @@ class Sbuild(
                 ["Input source package not found."],
             )
             return False
-
-        if self.backend != "schroot":
-            self._prepare_executor()
 
         return True
 

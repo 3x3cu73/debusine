@@ -320,15 +320,60 @@ class SbuildTaskTests(
         debusine_mock = self.mock_debusine()
         debusine_mock.artifact_get.return_value = source_artifact
 
-        with mock.patch.object(
-            self.task, "fetch_artifact", autospec=True, return_value=True
-        ) as fetch_artifact_mocked:
+        with (
+            mock.patch.object(
+                self.task, "fetch_artifact", autospec=True, return_value=True
+            ) as fetch_artifact_mocked,
+            mock.patch.object(
+                self.task, "_prepare_executor", autospec=True
+            ) as prepare_executor_mocked,
+        ):
             result = self.task.fetch_input(directory)
 
         self.assertTrue(result)
         fetch_artifact_mocked.assert_called_once_with(
             source_artifact.id, directory
         )
+        prepare_executor_mocked.assert_not_called()
+
+    def test_fetch_input_executor(self) -> None:
+        """Test fetch_input with an executor."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={"backend": "unshare", "environment": 42},
+            remove=["distribution"],
+        )
+        self.task.work_request_id = 5
+        self.task.dynamic_data = SbuildDynamicData(
+            environment_id=42, input_source_artifact_id=source_artifact.id
+        )
+        debusine_mock = self.mock_debusine()
+        debusine_mock.artifact_get.return_value = source_artifact
+
+        def mock_executor_executor_instance() -> None:
+            self.task.executor = MagicMock()
+            self.task.executor.system_image = MagicMock(spec=ArtifactResponse)
+            self.task.executor.system_image.data = {"codename": "bookworm"}
+
+        with (
+            mock.patch.object(
+                self.task, "fetch_artifact", autospec=True, return_value=True
+            ) as fetch_artifact_mocked,
+            mock.patch.object(
+                self.task,
+                "_prepare_executor",
+                autospec=True,
+                side_effect=mock_executor_executor_instance,
+            ) as prepare_executor_mocked,
+        ):
+            result = self.task.fetch_input(directory)
+
+        self.assertTrue(result)
+        fetch_artifact_mocked.assert_called_once_with(
+            source_artifact.id, directory
+        )
+        prepare_executor_mocked.assert_called_once_with()
 
     def test_fetch_input_wrong_category(self) -> None:
         """Test fetch_input when input isn't a source package."""
@@ -526,7 +571,7 @@ class SbuildTaskTests(
         )
         with self.assertRaisesRegex(
             ValueError,
-            r"self\.executor not set, call configure_for_execution first",
+            r"self\.executor not set, call _prepare_executor\(\) first",
         ):
             self.task._environment_codename()
 
@@ -2099,65 +2144,19 @@ broken-packages: 4
         debusine_mock.upload_artifact.assert_has_calls(calls)
         self.assertEqual(debusine_mock.upload_artifact.call_count, len(calls))
 
-    def _test_configure_for_execution(
-        self,
-        *,
-        configure_task: dict[str, Any],
-        configure_for_execution_called: bool,
-    ) -> None:
-        """Test configure_for_execution()."""
-        # Set the backend
-        self.configure_task(**configure_task)
+    def test_configure_for_execution_success(self) -> None:
+        """configure_for_execution() succeeds if self._dsc_file is set."""
+        download_directory = self.create_temporary_directory()
+        self.task._dsc_file = Path(download_directory / "foo.dsc")
+        self.task._dsc_file.write_text("hello!")
 
-        # Create temporary directory and example file
-        directory = self.create_temporary_directory()
-        self.task._dsc_file = dsc_file = directory / "hello.dsc"
-        self.write_dsc_example_file(dsc_file)
-
-        # Perform the test with mocking
-        with mock.patch.object(
-            self.task, "_prepare_executor", autospec=True
-        ) as mock_prepare:
-            self.assertTrue(self.task.configure_for_execution(directory))
-
-        # Assert
-        if configure_for_execution_called:
-            mock_prepare.assert_called_with()
-        else:
-            mock_prepare.assert_not_called()
-
-    def test_configure_for_execution_unshare(self) -> None:
-        """configure_for_execution() with unshare: call _prepare_executor."""
-        configure_task = {
-            "override": {"backend": "unshare", "environment": 42},
-            "remove": ["distribution"],
-        }
-        self._test_configure_for_execution(
-            configure_task=configure_task, configure_for_execution_called=True
-        )
-
-    def test_configure_for_execution_schroot(self) -> None:
-        """configure_for_execution() with schroot: no call _prepare_executor."""
-        configure_task = {
-            "override": {"backend": "schroot", "distribution": "bookworm"},
-            "remove": ["environment"],
-        }
-        self._test_configure_for_execution(
-            configure_task=configure_task, configure_for_execution_called=False
-        )
+        self.assertTrue(self.task.configure_for_execution(download_directory))
 
     def test_configure_for_execution_requires_dsc_file_set(self) -> None:
         """configure_for_execution() requires self._dsc_file to be set."""
         download_directory = self.create_temporary_directory()
 
-        with mock.patch.object(
-            self.task, "_prepare_executor", autospec=True
-        ) as mock_prepare:
-            self.assertFalse(
-                self.task.configure_for_execution(download_directory)
-            )
-
-        mock_prepare.assert_not_called()
+        self.assertFalse(self.task.configure_for_execution(download_directory))
 
         assert self.task._debug_log_files_directory
         log_file_contents = (
@@ -2172,14 +2171,7 @@ broken-packages: 4
         download_directory = self.create_temporary_directory()
         self.task._dsc_file = download_directory / "foo.dsc"
 
-        with mock.patch.object(
-            self.task, "_prepare_executor", autospec=True
-        ) as mock_prepare:
-            self.assertFalse(
-                self.task.configure_for_execution(download_directory)
-            )
-
-        mock_prepare.assert_not_called()
+        self.assertFalse(self.task.configure_for_execution(download_directory))
 
         assert self.task._debug_log_files_directory
         log_file_contents = (
