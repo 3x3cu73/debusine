@@ -518,6 +518,18 @@ class SbuildTaskTests(
         self.task._prepare_executor()
         self.assertEqual(self.task._environment_codename(), "bookworm")
 
+    def test_environment_codename_executor_unconfigured(self) -> None:
+        """Test _environment_codename raises ValueError without executor."""
+        self.configure_task(
+            override={"backend": "unshare", "environment": 42},
+            remove=["distribution"],
+        )
+        with self.assertRaisesRegex(
+            ValueError,
+            r"self\.executor not set, call configure_for_execution first",
+        ):
+            self.task._environment_codename()
+
     def test_write_extra_repository_config_jessie_no_keys(self) -> None:
         """Test repositories without deb822 or keys."""
         directory = self.create_temporary_directory()
@@ -1010,16 +1022,6 @@ class SbuildTaskTests(
         self.assertEqual(
             cmdline[start_index : start_index + len(expected_args)],
             expected_args,
-        )
-
-    def test_cmdline_unshare_without_configure_for_execution(self) -> None:
-        """_cmdline for unshare asserts that self.executor is set."""
-        self.configure_task(
-            override={"backend": "unshare", "environment": 42},
-            remove=["distribution"],
-        )
-        self.assertRaisesRegex(
-            AssertionError, r"^self\.executor not set$", self.task._cmdline
         )
 
     def test_execute_fails_with_unsupported_schroot_distribution(self) -> None:

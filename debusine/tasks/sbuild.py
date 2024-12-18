@@ -281,9 +281,10 @@ class Sbuild(
                 )
             return self.data.distribution
 
-        # set in configure_for_execution
         if self.executor is None:
-            raise AssertionError("self.executor not set")
+            raise ValueError(
+                "self.executor not set, call configure_for_execution first"
+            )
 
         return cast(str, self.executor.system_image.data["codename"])
 
