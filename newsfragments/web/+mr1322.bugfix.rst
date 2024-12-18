@@ -1,0 +1,1 @@
+:ref:`task-external-debsign`: Fix "Waiting for signature" card.

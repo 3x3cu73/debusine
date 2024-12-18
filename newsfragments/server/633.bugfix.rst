@@ -1,0 +1,1 @@
+Report workflow validation errors directly to the client on creation, rather than leaving unvalidated workflows lying around in error states.

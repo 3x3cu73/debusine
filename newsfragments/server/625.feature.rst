@@ -1,0 +1,1 @@
+Add a contributor role for workspaces; contributors can display the workspace and create artifacts in it.

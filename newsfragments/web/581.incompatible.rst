@@ -1,0 +1,1 @@
+Move ``/api-auth/`` views to ``/api/auth/``.
