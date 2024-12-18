@@ -135,6 +135,20 @@ class Command(DebusineBaseCommand):
             help="Group(s) getting the role",
         )
 
+        delete_role = subparsers.add_parser(
+            "delete_role", help=self.handle_delete_role.__doc__
+        )
+        delete_role.add_argument(
+            "scope_workspace", metavar="scope/name", help="Workspace to edit"
+        )
+        delete_role.add_argument("role", help="Name of the role to revoke")
+        delete_role.add_argument(
+            "groups",
+            nargs='+',
+            metavar="group",
+            help="Group(s) dropping the role",
+        )
+
     def get_scope(self, scope_name: str) -> Scope:
         """Lookup a scope by name."""
         try:
@@ -325,4 +339,16 @@ class Command(DebusineBaseCommand):
                 "Error assigning role: " + str(exc),
                 returncode=3,
             )
+        raise SystemExit(0)
+
+    def handle_delete_role(
+        self, scope_workspace: str, role: str, groups: list[str], **options: Any
+    ) -> NoReturn:
+        """Revoke workspaces role from groups."""
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+        for group_name in groups:
+            group = self.get_group(scope, group_name)
+            WorkspaceRole.objects.filter(
+                resource=workspace, group=group, role=role
+            ).delete()
         raise SystemExit(0)

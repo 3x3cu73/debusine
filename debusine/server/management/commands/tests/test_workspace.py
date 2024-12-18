@@ -314,6 +314,7 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         Group(scope=self.scope, name="Employees").save()
         Group(scope=self.scope, name="Contractors").save()
 
+        # fmt: off
         call_command("workspace", "create", "localtest/myws", "Admins")
 
         with self.assertRaisesRegex(
@@ -321,20 +322,13 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
             "Error assigning role: 'xxx' is not a valid WorkspaceRoles",
         ):
             call_command(
-                "workspace",
-                "assign_role",
-                "localtest/myws",
-                "xxx",
-                "Employees",
+                "workspace", "assign_role", "localtest/myws",
+                "xxx", "Employees",
             )
 
         call_command(
-            "workspace",
-            "assign_role",
-            "localtest/myws",
-            "contributor",
-            "Employees",
-            "Contractors",
+            "workspace", "assign_role", "localtest/myws",
+            "contributor", "Employees", "Contractors",
         )
 
         with self.assertPrintsTable() as output:
@@ -359,15 +353,23 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
 
         # idempotent
         call_command(
-            "workspace",
-            "assign_role",
-            "localtest/myws",
-            "contributor",
-            "Employees",
-            "Contractors",
+            "workspace", "assign_role", "localtest/myws",
+            "contributor", "Employees", "Contractors",
         )
         stdout, stderr, exit_code = call_command(
             "workspace", "list_roles", "localtest/myws", "--yaml"
         )
         data = yaml.safe_load(stdout)
         self.assertEqual(data, expected_data)
+
+        # delete_role
+        stdout, stderr, exit_code = call_command(
+            "workspace", "delete_role", "localtest/myws",
+            "contributor", "Contractors"
+        )
+        stdout, stderr, exit_code = call_command(
+            "workspace", "list_roles", "localtest/myws", "--yaml"
+        )
+        data = yaml.safe_load(stdout)
+        self.assertEqual(data, expected_data[0:-1])
+        # fmt: on
