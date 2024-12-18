@@ -21,16 +21,24 @@ from typing import Any, NoReturn, cast
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
+from django.db.models import Q
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
 from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
     Collection,
+    CollectionItem,
     DEFAULT_FILE_STORE_NAME,
+    FileInArtifact,
     FileStore,
     Group,
     Scope,
+    WorkRequest,
+    WorkflowTemplate,
     Workspace,
+    default_workspace,
 )
 from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -99,6 +107,16 @@ class Command(DebusineBaseCommand):
             "scope_workspace", metavar="scope/name", help="Workspace to rename"
         )
         rename.add_argument("new_name", help="New name for the workspace")
+
+        delete = subparsers.add_parser(
+            "delete", help=self.handle_delete.__doc__
+        )
+        delete.add_argument(
+            "scope_workspace", metavar="scope/name", help="Workspace to delete"
+        )
+        delete.add_argument(
+            '--yes', action='store_true', help='Skips confirmation of deletion'
+        )
 
         list_sp = subparsers.add_parser("list", help=self.handle_list.__doc__)
         list_sp.add_argument(
@@ -351,4 +369,57 @@ class Command(DebusineBaseCommand):
             WorkspaceRole.objects.filter(
                 resource=workspace, group=group, role=role
             ).delete()
+        raise SystemExit(0)
+
+    def handle_delete(
+        self, *, scope_workspace: str, yes: bool, **options: Any
+    ) -> NoReturn:
+        """Delete a workspace."""
+        scope, workspace = self.get_scope_and_workspace(scope_workspace)
+
+        # Prevent deletion of default workspace
+        if workspace == default_workspace():
+            raise CommandError(
+                f"Workspace {scope_workspace} cannot be deleted",
+                returncode=3,
+            )
+
+        deletion_confirmed = False
+        if yes:
+            deletion_confirmed = True
+        else:
+            deletion_answer = input(
+                f"Would you like to delete workspace {scope_workspace}? [yN] "
+            )
+            deletion_confirmed = deletion_answer.strip() in ('y', 'Y')
+
+        if not deletion_confirmed:
+            raise SystemExit(0)
+
+        with transaction.atomic():
+            # Since we use on_delete=PROTECT on most models, there may be
+            # elements in the model interdependency graphs that we are not
+            # deleting yet.
+            #
+            # It is difficult to test this without having infrastructure to
+            # simulate a fully populated database that is kept up to date as
+            # new models get added, so for the moment we limit ourselves to
+            # adding to this as the need arises.
+            WorkflowTemplate.objects.filter(workspace=workspace).delete()
+            WorkRequest.objects.filter(workspace=workspace).delete()
+            CollectionItem.objects.filter(
+                parent_collection__workspace=workspace
+            ).delete()
+            Collection.objects.filter(workspace=workspace).delete()
+            FileInArtifact.objects.filter(
+                artifact__workspace=workspace
+            ).delete()
+            ArtifactRelation.objects.filter(
+                Q(artifact__workspace=workspace)
+                | Q(target__workspace=workspace)
+            ).delete()
+            Artifact.objects.filter(workspace=workspace).delete()
+            WorkspaceRole.objects.filter(resource=workspace).delete()
+            workspace.delete()
+
         raise SystemExit(0)
