@@ -628,8 +628,8 @@ class SbuildTaskTests(
             ),
         )
 
-    def test_write_extra_repository_config_deb822_signed(self) -> None:
-        """Test repositories in deb822 format with keys."""
+    def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
+        """Test repositories in deb822 format with keys in apt < 2.3.10."""
         directory = self.create_temporary_directory()
         source_artifact = self.fake_debian_source_package_artifact()
         self.configure_task(
@@ -637,6 +637,68 @@ class SbuildTaskTests(
                 "input": {
                     "source_artifact": source_artifact.id,
                 },
+                "distribution": "bullseye",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "bullseye",
+                        "components": ["main", "non-free"],
+                        "signing_key": "\n".join(
+                            (
+                                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                                "",
+                                "ABCDEFGHI",
+                                "-----END PGP PUBLIC KEY BLOCK-----",
+                            )
+                        ),
+                    },
+                ],
+            }
+        )
+        self.mock_debusine()
+
+        self.task._write_extra_repository_config(directory)
+
+        self.assertEqual(len(self.task._extra_repository_keys), 1)
+        self.assertEqual(
+            self.task._extra_repository_keys[0].read_text(),
+            textwrap.dedent(
+                """\
+                -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+                ABCDEFGHI
+                -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertEqual(
+            self.task._extra_repository_keys[0].name,
+            "extra_apt_key_0.asc",
+        )
+        self.assertEqual(len(self.task._extra_repository_sources), 1)
+        self.assertEqual(
+            self.task._extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bullseye
+                Components: main non-free
+                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
+                """
+            ),
+        )
+
+    def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
+        """Test repositories in deb822 format with keys inline."""
+        directory = self.create_temporary_directory()
+        source_artifact = self.fake_debian_source_package_artifact()
+        self.configure_task(
+            override={
+                "input": {
+                    "source_artifact": source_artifact.id,
+                },
+                "distribution": "bookworm",
                 "extra_repositories": [
                     {
                         "url": "http://example.net",
@@ -764,7 +826,48 @@ class SbuildTaskTests(
 
         self.assertIn("--extra-repository-key=/tmp/key.asc", cmdline)
 
-    def test_cmdline_extra_repositories_deb822(self) -> None:
+    def test_cmdline_extra_repositories_deb822_keyring(self) -> None:
+        """Ensure the --pre-build-commands= parameter is passed to sbuild."""
+        self.patch_executor()
+        self.schroot_list_mock.return_value = "chroot:bookworm-amd64-sbuild"
+        self.configure_task(
+            override={
+                "distribution": "bullseye",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bullseye",
+                        "components": ["main"],
+                    },
+                ],
+            }
+        )
+        env = self.task._cmd_env()
+        self.assertIsNone(env)
+
+        self.task._extra_repository_sources = [
+            Path("/tmp/extra_repository_0.sources")
+        ]
+        self.task._extra_repository_keys = [
+            Path("/tmp/key.asc"),
+        ]
+
+        cmdline = self.task._cmdline()
+
+        self.assertIn(
+            "--pre-build-commands=cat /tmp/key.asc | "
+            "%SBUILD_CHROOT_EXEC sh -c 'mkdir -p /etc/apt/keyrings && cat > "
+            "/etc/apt/keyrings/key.asc'",
+            cmdline,
+        )
+        self.assertIn(
+            "--pre-build-commands=cat /tmp/extra_repository_0.sources | "
+            "%SBUILD_CHROOT_EXEC sh -c 'cat > "
+            "/etc/apt/sources.list.d/extra_repository_0.sources'",
+            cmdline,
+        )
+
+    def test_cmdline_extra_repositories_deb822_inline(self) -> None:
         """Ensure the --pre-build-commands= parameter is passed to sbuild."""
         self.patch_executor()
         self.schroot_list_mock.return_value = "chroot:bookworm-amd64-sbuild"
