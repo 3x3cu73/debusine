@@ -586,7 +586,7 @@ class SbuildTaskTests(
         self.task._write_extra_repository_config(directory)
 
         self.assertEqual(len(self.task._extra_repository_keys), 2)
-        expected_keys = ["KEY A", "KEY B"]
+        expected_keys = ["KEY A\n", "KEY B\n"]
         for key_file, expected_key in zip(
             self.task._extra_repository_keys, expected_keys
         ):

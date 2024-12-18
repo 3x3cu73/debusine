@@ -294,7 +294,7 @@ class Sbuild(
             if self._environment_codename() == "jessie":  # apt < 1.1
                 if extra_repo.signing_key:
                     path = destination / f"extra_apt_key_{i}.asc"
-                    path.write_text(extra_repo.signing_key)
+                    path.write_text(extra_repo.signing_key + "\n")
                     self._extra_repository_keys.append(path)
             else:
                 path = destination / f"extra_repository_{i}.sources"
