@@ -68,13 +68,13 @@ class Sbuild(
         self.chroots: list[str] | None = None
         self.builder = "sbuild"
 
-        # dsc_file Path. Set by self.configure_for_execution()
+        # dsc_file Path. Set by self.fetch_input()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
         # Deb822 style sources:
         self._extra_repository_sources: list[Path] = []
-        # GPG keys (for jessie):
+        # GPG keys (for apt < 2.3.10):
         self._extra_repository_keys: list[Path] = []
 
     def compute_dynamic_data(
@@ -268,6 +268,9 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
+        if self.backend != "schroot":
+            self._prepare_executor()
+
         self._write_extra_repository_config(destination)
 
         return True
@@ -283,20 +286,34 @@ class Sbuild(
 
         if self.executor is None:
             raise ValueError(
-                "self.executor not set, call configure_for_execution first"
+                "self.executor not set, call _prepare_executor() first"
             )
 
         return cast(str, self.executor.system_image.data["codename"])
 
     def _write_extra_repository_config(self, destination: Path) -> None:
         """Write extra_repositories config to files in destination."""
+        codename = self._environment_codename()
+        # apt < 2.3.10 has no support for keys inline in Signed-By
+        inline_signed_by = codename not in (
+            "jessie",
+            "stretch",
+            "buster",
+            "bullseye",
+            "trusty",
+            "xenial",
+            "bionic",
+            "focal",
+        )
         for i, extra_repo in enumerate(self.data.extra_repositories or []):
-            if self._environment_codename() == "jessie":  # apt < 1.1
+            if not inline_signed_by:
                 if extra_repo.signing_key:
                     path = destination / f"extra_apt_key_{i}.asc"
-                    path.write_text(extra_repo.signing_key)
+                    path.write_text(extra_repo.signing_key + "\n")
                     self._extra_repository_keys.append(path)
-            else:
+
+            # apt < 1.1 has no support for deb822 sources
+            if codename not in ("jessie", "trusty"):
                 path = destination / f"extra_repository_{i}.sources"
                 source = deb822.Deb822()
                 source["Types"] = "deb"
@@ -305,10 +322,15 @@ class Sbuild(
                 if extra_repo.components:
                     source["Components"] = " ".join(extra_repo.components)
                 if extra_repo.signing_key:
-                    source["Signed-By"] = "\n" + "\n".join(
-                        " " + (line or ".")
-                        for line in extra_repo.signing_key.splitlines()
-                    )
+                    if inline_signed_by:
+                        source["Signed-By"] = "\n" + "\n".join(
+                            " " + (line or ".")
+                            for line in extra_repo.signing_key.splitlines()
+                        )
+                    else:
+                        source["Signed-By"] = (
+                            f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
+                        )
                 path.write_text(source.dump())
                 self._extra_repository_sources.append(path)
 
@@ -386,7 +408,9 @@ class Sbuild(
     def _cmdline_extra_repository(self) -> list[str]:
         """Generate the command line arguments for extra_repositories."""
         args: list[str] = []
-        if self._environment_codename() == 'jessie':  # apt < 1.1
+
+        # apt < 1.1 has no support for deb822 sources
+        if self._environment_codename() in ("jessie", "trusty"):
             for extra_repository in self.data.extra_repositories or []:
                 source = f"deb {extra_repository.url} {extra_repository.suite}"
                 if extra_repository.components:
@@ -394,14 +418,24 @@ class Sbuild(
                 args.append(f"--extra-repository={source}")
             for key_file in self._extra_repository_keys:
                 args.append(f"--extra-repository-key={key_file}")
-        else:
-            # sbuild has no native deb822 support, yet: #1089735
-            for path in self._extra_repository_sources:
-                args.append(
-                    f"--pre-build-commands=cat {path} | "
-                    f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
-                    f"/etc/apt/sources.list.d/{path.name}'"
-                )
+            return args
+
+        # apt < 2.3.10 has no support for keys embedded in Signed-By
+        for path in self._extra_repository_keys:
+            args.append(
+                f"--pre-build-commands=cat {path} | "
+                f"%SBUILD_CHROOT_EXEC sh -c 'mkdir -p /etc/apt/keyrings && "
+                f"cat > /etc/apt/keyrings/{path.name}'"
+            )
+
+        # sbuild has no native deb822 support, yet: #1089735
+        for path in self._extra_repository_sources:
+            args.append(
+                f"--pre-build-commands=cat {path} | "
+                f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
+                f"/etc/apt/sources.list.d/{path.name}'"
+            )
+
         return args
 
     def _cmdline_binnmu(self) -> list[str]:
@@ -698,9 +732,6 @@ class Sbuild(
                 ["Input source package not found."],
             )
             return False
-
-        if self.backend != "schroot":
-            self._prepare_executor()
 
         return True
 
