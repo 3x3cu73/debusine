@@ -1,0 +1,1 @@
+Merge workspace list into scope detail view.

@@ -1,0 +1,1 @@
+Link externally-signed artifacts to the :ref:`ExternalDebsign <task-external-debsign>` work request.

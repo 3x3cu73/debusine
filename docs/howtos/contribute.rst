@@ -189,7 +189,8 @@ development:
        $ git checkout -b name-of-your-bugfix-or-feature
 
   #. Develop your new feature, ideally following the rules of :ref:`Test-Driven Development <tdd>`.
-     Also consider whether you need to update the :ref:`release-history`.
+     Remember to :ref:`update the release notes <updating-release-notes>` as
+     needed.
 
   #. When you're done, check that all tests are succeeding in all
      supported platforms:

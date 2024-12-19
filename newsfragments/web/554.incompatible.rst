@@ -1,0 +1,1 @@
+Drop workspaces from homepage; they are now visible on scope pages instead.

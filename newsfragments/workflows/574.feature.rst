@@ -1,0 +1,1 @@
+:ref:`autopkgtest <workflow-autopkgtest>`, :ref:`sbuild <workflow-sbuild>`: Implement ``arch_all_host_architecture``.

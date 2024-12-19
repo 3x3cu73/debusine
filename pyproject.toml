@@ -238,3 +238,72 @@ ignore_names = [
   "_RequestContextManager",
   "app_configs",
 ]
+
+[tool.towncrier]
+directory = "newsfragments"
+filename = "docs/reference/release-history.rst"
+template = "newsfragments/release-history-template.rst"
+issue_format = "`#{issue} <https://salsa.debian.org/freexian-team/debusine/-/issues/{issue}>`__"
+underlines = ["-", "~", "^"]
+wrap = true
+
+[[tool.towncrier.section]]
+name = "Server"
+path = "server"
+
+[[tool.towncrier.section]]
+name = "Web UI"
+path = "web"
+
+[[tool.towncrier.section]]
+name = "Client"
+path = "client"
+
+[[tool.towncrier.section]]
+name = "Workflows"
+path = "workflows"
+
+[[tool.towncrier.section]]
+name = "Tasks"
+path = "tasks"
+
+[[tool.towncrier.section]]
+name = "Worker"
+path = "worker"
+
+[[tool.towncrier.section]]
+name = "Signing"
+path = "signing"
+
+[[tool.towncrier.section]]
+name = "Documentation"
+path = "docs"
+
+[[tool.towncrier.section]]
+name = "General"
+path = ""
+
+[[tool.towncrier.type]]
+directory = "incompatible"
+name = "Incompatible Changes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "feature"
+name = "Features"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "bugfix"
+name = "Bug Fixes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "doc"
+name = "Documentation"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "misc"
+name = "Miscellaneous"
+showcontent = false

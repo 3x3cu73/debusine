@@ -1,0 +1,1 @@
+Show current and other workspaces in base template.

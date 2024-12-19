@@ -1,0 +1,1 @@
+Implement ``add_to_group`` option in signon providers.

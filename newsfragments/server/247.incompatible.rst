@@ -1,0 +1,1 @@
+Refactor tabular output to also allow machine-readable YAML.

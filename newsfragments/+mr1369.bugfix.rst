@@ -1,0 +1,1 @@
+Reset failed ``*-migrate`` services in integration tests.

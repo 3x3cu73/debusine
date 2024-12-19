@@ -1,0 +1,1 @@
+Show workflow details open by default.

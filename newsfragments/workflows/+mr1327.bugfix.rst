@@ -1,0 +1,1 @@
+Mark empty workflows as completed.

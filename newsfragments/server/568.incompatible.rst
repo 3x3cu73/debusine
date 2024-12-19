@@ -1,0 +1,1 @@
+Add permission checks to all API views that accept user authentication.

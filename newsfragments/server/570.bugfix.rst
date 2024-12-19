@@ -1,0 +1,1 @@
+Allow creating workflows using scoped workspace names.
