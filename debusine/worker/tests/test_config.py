@@ -15,13 +15,13 @@ import tempfile
 from collections.abc import Generator
 from configparser import ConfigParser
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker.config import ConfigHandler
 
 
-class ConfigHandlerTests(TestHelpersMixin, TestCase):
+class ConfigHandlerTests(TestCase):
     """Tests for ConfigHandler class."""
 
     @classmethod
