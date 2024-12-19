@@ -18,7 +18,8 @@ from typing import Any
 from unittest import mock, skipUnless
 
 import gpg
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase as DjangoTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from nacl.public import PrivateKey
 
@@ -56,7 +57,7 @@ from debusine.signing.tasks import BaseSigningTask, Sign
 from debusine.signing.tasks.models import SignDynamicData
 from debusine.tasks.models import LookupMultiple, WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import calculate_hash, is_command_available
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
@@ -153,7 +154,7 @@ class SignTestMixin:
         )
 
 
-class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
+class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
     def test_analyze_worker(self) -> None:
@@ -650,9 +651,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         )
 
 
-class SignIntegrationTests(
-    SignTestMixin, TestHelpersMixin, TransactionTestCase
-):
+class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     """Integration tests for the :py:class:`Sign` task."""
 
     @skipUnless(is_command_available("sbsign"), "requires sbsign")

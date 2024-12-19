@@ -12,13 +12,13 @@
 import stat
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase as DjangoTestCase
 from nacl.public import PrivateKey
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class GenerateServiceKeyCommandTests(TestHelpersMixin, TestCase):
+class GenerateServiceKeyCommandTests(TestCase, DjangoTestCase):
     """Tests for the generate_service_key command."""
 
     def test_generate(self) -> None:

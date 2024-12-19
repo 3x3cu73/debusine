@@ -19,10 +19,9 @@ from django.test import TestCase
 
 from debusine.django import checks as common_checks
 from debusine.signing import checks
-from debusine.test import TestHelpersMixin
 
 
-class ChecksTests(TestHelpersMixin, TestCase):
+class ChecksTests(TestCase):
     """Tests for functions in checks.py."""
 
     def test_all_migrations_applied(self) -> None:
