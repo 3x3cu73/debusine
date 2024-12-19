@@ -1,0 +1,1 @@
+:ref:`Sbuild <task-sbuild>`: Don't count it as a success if the host architecture is not supported by the source package.
