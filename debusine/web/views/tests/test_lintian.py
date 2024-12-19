@@ -15,7 +15,6 @@ from typing import ClassVar
 
 from django.http import HttpResponseBase
 from django.template.loader import get_template
-from django.test import TestCase
 
 from debusine.artifacts import LintianArtifact, PackageBuildLog
 from debusine.db.context import context
@@ -28,11 +27,11 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.views.lintian import LintianView
 
 
-class LintianViewTests(TestHelpersMixin, TestCase):
+class LintianViewTests(TestCase):
     """Tests for LintianView."""
 
     fail_on_severity: ClassVar[LintianFailOnSeverity]
