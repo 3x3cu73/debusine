@@ -1124,7 +1124,7 @@ class RunCommandTask(
         return self.task_succeeded(returncode, execute_directory)
 
     def task_succeeded(
-        self,  # noqa: U100
+        self,
         returncode: int | None,  # noqa: U100
         execute_directory: Path,  # noqa: U100
     ) -> bool:

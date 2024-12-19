@@ -1270,6 +1270,7 @@ class SbuildTaskTests(
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
         self.patch_configure_for_execution(return_value=True)
+        self.patch_task_succeeded(return_value=True)
 
         check_directory_for_consistency_errors_mocked = (
             self.patch_check_directory_for_consistency_errors()
@@ -1423,6 +1424,20 @@ class SbuildTaskTests(
         self.addCleanup(patcher.stop)
         return mocked
 
+    def patch_task_succeeded(self, *, return_value: bool) -> mock.Mock:
+        """
+        Patch self.task.task_succeeded.
+
+        :param return_value: set mocked.return_value = return_value
+        :return: the mock
+        """
+        patcher = mock.patch.object(self.task, "task_succeeded", autospec=True)
+        mocked = patcher.start()
+        mocked.return_value = return_value
+        self.addCleanup(patcher.stop)
+
+        return mocked
+
     def patch_check_directory_for_consistency_errors(self) -> mock.Mock:
         """Patch self.task.check_directory_for_consistency_errors."""
         patcher = mock.patch.object(
@@ -1446,6 +1461,7 @@ class SbuildTaskTests(
         self.patch_sbuild_debusine()
         self.patch_fetch_input(return_value=True)
         self.patch_configure_for_execution(return_value=True)
+        self.patch_task_succeeded(return_value=True)
 
         execute_directory, download_directory = self.patch_temporary_directory(
             2
@@ -1648,6 +1664,52 @@ class SbuildTaskTests(
         self.configure_task(override={"backend": "schroot"})
 
         self.assertFalse(self.task.can_run_on(worker_metadata))
+
+    def test_task_succeeded_returncode_aborted(self) -> None:
+        """task_succeeded returns False if sbuild was aborted."""
+        directory = self.create_temporary_directory()
+
+        self.assertFalse(self.task.task_succeeded(None, directory))
+
+    def test_task_succeeded_returncode_non_zero(self) -> None:
+        """task_succeeded returns False if sbuild returns non-zero."""
+        directory = self.create_temporary_directory()
+
+        self.assertFalse(self.task.task_succeeded(1, directory))
+
+    def test_task_succeeded_status_skipped(self) -> None:
+        """task_succeeded returns False for "Status: skipped"."""
+        directory = self.create_temporary_directory()
+        (directory / "log.build").write_text(
+            textwrap.dedent(
+                """\
+                Build log output; next line is from the build itself
+                Status: successful
+                ...
+                Status: skipped
+                Finished
+                """
+            )
+        )
+
+        self.assertFalse(self.task.task_succeeded(0, directory))
+
+    def test_task_succeeded_status_successful(self) -> None:
+        """task_succeeded returns True for "Status: successful"."""
+        directory = self.create_temporary_directory()
+        (directory / "log.build").write_text(
+            textwrap.dedent(
+                """\
+                Build log output; next line is from the build itself
+                Status: skipped
+                ...
+                Status: successful
+                Finished
+                """
+            )
+        )
+
+        self.assertTrue(self.task.task_succeeded(0, directory))
 
     def test_upload_artifacts_no_deb_files(self) -> None:
         """upload_artifacts() does not try to upload deb files."""

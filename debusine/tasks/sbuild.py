@@ -491,6 +491,35 @@ class Sbuild(
 
         return super().execute()
 
+    def task_succeeded(
+        self,
+        returncode: int | None,  # noqa: U100
+        execute_directory: Path,  # noqa: U100
+    ) -> bool:
+        """
+        Check whether the task succeeded.
+
+        `sbuild` returns 0 for "Status: skipped" (i.e. host architecture not
+        supported by source package); we consider that a failure.
+        """
+        if not super().task_succeeded(returncode, execute_directory):
+            return False
+
+        build_log_path = debusine.utils.find_file_suffixes(
+            execute_directory, [".build"]
+        )
+        if build_log_path is None:
+            return False
+
+        status = ""
+        # Reading the whole build log is inefficient, but shouldn't usually
+        # be too bad in practice.
+        with open(build_log_path, errors="replace") as f:
+            for line in f:
+                if line.startswith("Status: "):
+                    status = line[len("Status: ") :].rstrip("\n")
+        return status == "successful"
+
     @staticmethod
     def _extract_dose3_explanation(
         build_log_path: Path,
