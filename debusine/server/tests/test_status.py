@@ -9,8 +9,6 @@
 
 """Tests for queue and worker pool summaries."""
 
-from typing import cast
-
 from django.test import override_settings
 
 from debusine.db.models import WorkRequest
@@ -20,9 +18,12 @@ from debusine.server.status import (
     WorkerStatus,
     WorkerSummary,
 )
-from debusine.tasks.models import TaskTypes, WorkerType
-from debusine.tasks.tests.test_simplesystemimagebuild import (
-    SimpleSystemImageBuildTests,
+from debusine.tasks.models import (
+    MmDebstrapBootstrapOptions,
+    MmDebstrapData,
+    SystemBootstrapRepository,
+    TaskTypes,
+    WorkerType,
 )
 from debusine.test.django import TestCase
 
@@ -163,19 +164,24 @@ class WorkerStatusTests(TestCase):
         Instead the Tasks's .host_architecture() method is called to determine
         the architecture.
         """
-        expected_architecture = cast(
-            dict[str, str],
-            SimpleSystemImageBuildTests.SAMPLE_TASK_DATA["bootstrap_options"],
-        )["architecture"]
+        task_data = MmDebstrapData(
+            bootstrap_options=MmDebstrapBootstrapOptions(architecture="amd64"),
+            bootstrap_repositories=[
+                SystemBootstrapRepository(
+                    mirror="https://deb.debian.org/debian", suite="stable"
+                )
+            ],
+        )
+        expected_architecture = task_data.bootstrap_options.architecture
 
         self.playground.create_work_request(
-            task_name="simplesystemimagebuild",
-            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+            task_name="mmdebstrap",
+            task_data=task_data,
             status=WorkRequest.Statuses.PENDING,
         )
         self.playground.create_work_request(
-            task_name="simplesystemimagebuild",
-            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+            task_name="mmdebstrap",
+            task_data=task_data,
             status=WorkRequest.Statuses.RUNNING,
         )
 
