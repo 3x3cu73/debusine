@@ -13,7 +13,7 @@ import io
 import mmap
 from collections.abc import Callable
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 
 import requests
 import responses
@@ -24,7 +24,7 @@ from debusine.client.file_uploader import (
     FileUploader,
     UnexpectedStatusCodeError,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import parse_range_header
 
 
@@ -103,7 +103,7 @@ class UnexpectedStatusCodeErrorTests(TestCase):
         )
 
 
-class FileUploaderTests(TestHelpersMixin, TestCase):
+class FileUploaderTests(TestCase):
     """Tests for the debusine command line interface."""
 
     def setUp(self) -> None:

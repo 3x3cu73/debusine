@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
 from typing import Any, Literal, NoReturn
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 import responses
@@ -50,7 +50,7 @@ from debusine.client.models import (
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import (
     create_artifact_response,
     create_file_response,
@@ -60,7 +60,7 @@ from debusine.test.utils import (
 from debusine.utils import calculate_hash
 
 
-class BaseCliTests(TestHelpersMixin, TestCase):
+class BaseCliTests(TestCase):
     """Basic functionality to implement tests for the Cli class."""
 
     def setUp(self) -> None:

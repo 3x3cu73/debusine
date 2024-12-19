@@ -13,13 +13,12 @@ import io
 from configparser import ConfigParser
 from pathlib import Path
 from typing import Any
-from unittest import TestCase
 
 from debusine.client.config import ConfigHandler
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class ConfigHandlerTests(TestHelpersMixin, TestCase):
+class ConfigHandlerTests(TestCase):
     """Tests for ConfigHandler class."""
 
     def setUp(self) -> None:
