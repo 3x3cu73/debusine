@@ -15,7 +15,7 @@ import textwrap
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 try:
@@ -40,12 +40,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class LintianTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Lintian], TestCase
-):
+class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     """Tests for Lintian."""
 
     SAMPLE_TASK_DATA = {

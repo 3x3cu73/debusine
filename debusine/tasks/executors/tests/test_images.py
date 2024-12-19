@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
 
 from debusine.artifacts.models import ArtifactCategory
@@ -28,7 +27,7 @@ from debusine.tasks.executors.base import (
 from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.executors.images import log as images_log
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
@@ -92,7 +91,7 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
             self.image_cache.image_artifact(42)
 
 
-class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
+class ImageCacheTests(ImageCacheTestMixin, TestCase):
     """Unit tests for ImageCache class that work with images."""
 
     def setUp(self) -> None:

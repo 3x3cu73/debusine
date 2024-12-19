@@ -15,7 +15,7 @@ import tarfile
 from io import BytesIO
 from pathlib import Path
 from typing import BinaryIO
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 try:
@@ -36,12 +36,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class PiupartsTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Piuparts], TestCase
-):
+class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     """Test the Piuparts Task class."""
 
     SAMPLE_TASK_DATA = {

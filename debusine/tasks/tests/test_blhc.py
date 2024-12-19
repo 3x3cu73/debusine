@@ -10,7 +10,6 @@
 """Unit tests for the blhc task support on the worker."""
 import itertools
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
@@ -25,10 +24,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
+class BlhcTaskTests(ExternalTaskHelperMixin[Blhc], TestCase):
     """Test the Blhc Task class."""
 
     SAMPLE_TASK_DATA = {

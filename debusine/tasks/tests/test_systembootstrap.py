@@ -14,7 +14,7 @@ import io
 import textwrap
 from pathlib import Path
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 
 try:
     import pydantic.v1 as pydantic
@@ -35,7 +35,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.systembootstrap import SystemBootstrap
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class SystemBootstrapImpl(SystemBootstrap[SystemBootstrapData]):
@@ -46,7 +46,7 @@ class SystemBootstrapImpl(SystemBootstrap[SystemBootstrapData]):
 
 
 class SystemBootstrapTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[SystemBootstrapImpl], TestCase
+    ExternalTaskHelperMixin[SystemBootstrapImpl], TestCase
 ):
     """Tests SystemBootstrap class."""
 

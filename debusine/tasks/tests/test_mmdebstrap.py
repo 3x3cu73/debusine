@@ -12,7 +12,7 @@ import copy
 import shlex
 from pathlib import Path
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import call
 
 import responses
@@ -26,12 +26,10 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class MmDebstrapTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[MmDebstrap], TestCase
-):
+class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
     """Unit tests for MmDebstrap class."""
 
     SAMPLE_TASK_DATA = {

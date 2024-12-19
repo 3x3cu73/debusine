@@ -10,7 +10,6 @@
 """Unit tests for the debdiff task support on the worker."""
 import itertools
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import call
 
 from debusine.artifacts import DebDiffArtifact
@@ -26,12 +25,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class DebDiffTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[DebDiff], TestCase
-):
+class DebDiffTaskTests(ExternalTaskHelperMixin[DebDiff], TestCase):
     """Test the DebDiff Task class."""
 
     SAMPLE_TASK_DATA = {

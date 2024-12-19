@@ -10,13 +10,12 @@
 """Unit tests for the SbuildValidatorMixin class."""
 
 from pathlib import Path
-from unittest import TestCase
 
 from debusine.tasks import BaseExternalTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import calculate_hash
 
 
@@ -32,7 +31,7 @@ class TaskWithSbuildValidatorMixin(
         raise NotImplementedError()
 
 
-class SbuildValidatorMixinTests(TestHelpersMixin, TestCase):
+class SbuildValidatorMixinTests(TestCase):
     """Tests for SbuildValidatorMixin class."""
 
     def setUp(self) -> None:

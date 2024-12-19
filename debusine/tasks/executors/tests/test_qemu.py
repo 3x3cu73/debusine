@@ -9,7 +9,7 @@
 
 """Unit tests for the QemuExecutor class."""
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 from debusine.client.debusine import Debusine
@@ -21,12 +21,10 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.qemu import QemuExecutor
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class QemuExecutorTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Noop], TestCase
-):
+class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
     """Unit tests for QemuExecutor."""
 
     def setUp(self) -> None:
