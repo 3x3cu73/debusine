@@ -38,8 +38,8 @@ from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
 
 
-class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
-    """Tests for workspace create management command."""
+class WorkspaceCommandsTests(TabularOutputTests, TestCase):
+    """Tests for workspace management commands."""
 
     scope: ClassVar[Scope]
 
@@ -49,14 +49,14 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="localtest")
 
-    def test_create_scenario(self) -> None:
-        """Test create command."""
-        # create, with errors
+    def test_define_scenario(self) -> None:
+        """Test define command."""
+        # define/create, with errors
         with self.assertRaisesRegex(
             CommandError,
-            "Error: the following arguments are required: owners_group",
+            "Error: owners_group is required when creating workspace",
         ):
-            call_command("workspace", "create", "myws")
+            call_command("workspace", "create", "localtest/myws")
 
         with self.assertRaisesRegex(
             CommandError,
@@ -100,11 +100,12 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
             call_command("workspace", "create", "localtest/myws", "Owners-myws")
 
         Group(scope=self.scope, name="Owners-myws").save()
+        Group(scope=self.scope, name="Owners-myws2").save()
 
-        # create, idempotent
+        # create/define, idempotent
         for i in (1, 2):
             stdout, stderr, exit_code = call_command(
-                "workspace", "create", "localtest/myws", "Owners-myws"
+                "workspace", "define", "localtest/myws", "Owners-myws"
             )
             # assert workspace and role
             self.assertEqual(stdout, "")
@@ -130,7 +131,7 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         )
         call_command(
             "workspace",
-            "create",
+            "define",
             "localtest/myws-new",
             "Owners-myws",
             "--public",
@@ -154,9 +155,9 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         )
         call_command(
             "workspace",
-            "create",
+            "define",
             "localtest/myws-new",
-            "Owners-myws",
+            "Owners-myws2",
             "--private",
             "--default-expiration-delay",
             "10",
@@ -168,16 +169,15 @@ class CreateWorkspaceCommandTests(TabularOutputTests, TestCase):
         self.assertEqual(workspace.default_expiration_delay, timedelta(10))
         self.assertEqual(workspace.default_file_store, different_file_store)
         role = WorkspaceRole.objects.get(
-            resource=workspace, group__name="Owners-myws"
+            resource=workspace, group__name="Owners-myws2"
         )
         self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
 
         # Don't reset parameters to defaults
         call_command(
             "workspace",
-            "create",
+            "define",
             "localtest/myws-new",
-            "Owners-myws",
         )
         self.assertFalse(workspace.public)
         self.assertEqual(workspace.default_expiration_delay, timedelta(10))

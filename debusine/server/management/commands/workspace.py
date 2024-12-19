@@ -54,19 +54,25 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
-        create = subparsers.add_parser(
-            "create", help="Ensure a workspace exists"
+        define = subparsers.add_parser(
+            "define",
+            aliases=["create"],
+            help="Create a workspace with defaults"
+            " if it doesn't exist. Modify it with the specified"
+            " parameters if it doesn't.",
         )
-        create.add_argument(
+        define.add_argument(
             "scope_workspace",
             metavar="scope/name",
             help="scope/name for new workspace",
         )
-        create.add_argument(
+        define.add_argument(
             "owners_group",
-            help="Name of the owners group for the new workspace",
+            nargs="?",
+            help="Name of the owners group for the new workspace,"
+            " mandatory when creating workspace",
         )
-        public = create.add_mutually_exclusive_group()
+        public = define.add_mutually_exclusive_group()
         public.add_argument("--public", action="store_true", default=None)
         public.add_argument(
             "--private",
@@ -74,7 +80,7 @@ class Command(DebusineBaseCommand):
             dest="public",
             help='Public permissions (default: private)',
         )
-        create.add_argument(
+        define.add_argument(
             "--default-expiration-delay",
             action="store",
             type=int,
@@ -84,13 +90,13 @@ class Command(DebusineBaseCommand):
             " workspace before being expired, 0 means no expiration"
             " (default: 30)",
         )
-        create.add_argument(
+        define.add_argument(
             "--default-file-store",
             metavar="NAME",
             help="Name of the default file store to use for this workspace"
             f" (default: {DEFAULT_FILE_STORE_NAME})",
         )
-        create.add_argument(
+        define.add_argument(
             "--no-singleton-collections",
             dest="singleton_collections",
             action="store_false",
@@ -239,7 +245,7 @@ class Command(DebusineBaseCommand):
         )
         func(*args, **options)
 
-    def handle_create(
+    def handle_define(
         self,
         *,
         scope_workspace: str,
@@ -257,6 +263,7 @@ class Command(DebusineBaseCommand):
             scope_workspace
         )
 
+        new_workspace = False
         with transaction.atomic():
             try:
                 try:
@@ -264,6 +271,7 @@ class Command(DebusineBaseCommand):
                         scope=scope, name=workspace_name
                     )
                 except Workspace.DoesNotExist:
+                    new_workspace = True
                     workspace = Workspace(
                         name=workspace_name,
                         scope=scope,
@@ -291,8 +299,15 @@ class Command(DebusineBaseCommand):
                         )
 
                 # Make sure the workspace has an Owners group
-                admin_group = self.get_group(scope, owners_group)
-                admin_group.assign_role(workspace, "owner")
+                if new_workspace and owners_group is None:
+                    raise CommandError(
+                        "Error: owners_group is required"
+                        " when creating workspace",
+                        returncode=3,
+                    )
+                if owners_group is not None:
+                    admin_group = self.get_group(scope, owners_group)
+                    admin_group.assign_role(workspace, "owner")
             except ValidationError as exc:
                 raise CommandError(
                     "Error creating workspace: " + "\n".join(exc.messages),
@@ -300,6 +315,8 @@ class Command(DebusineBaseCommand):
                 )
 
         raise SystemExit(0)
+
+    handle_create = handle_define
 
     def handle_rename(
         self, *, scope_workspace: str, new_name: str, **options: Any
@@ -374,7 +391,7 @@ class Command(DebusineBaseCommand):
     def handle_delete(
         self, *, scope_workspace: str, yes: bool, **options: Any
     ) -> NoReturn:
-        """Delete a workspace."""
+        """Delete a workspace with associated resources."""
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
 
         # Prevent deletion of default workspace
