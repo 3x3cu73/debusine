@@ -17,6 +17,8 @@ from django.core.management import CommandError, CommandParser
 from debusine.db.models import FileStore, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
+# TODO: this is deprecated in favor of the 'workspace' command
+
 
 class Command(DebusineBaseCommand):
     """Command to manage workspaces."""

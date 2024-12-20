@@ -193,8 +193,116 @@ You can get a machine-readable version of this output with the ``--yaml`` option
 Manage workspaces
 -----------------
 
+:ref:`explanation-artifacts` belong to :ref:`explanation-workspaces`.
+
+.. _debusine-admin-cli-workspace:
+
+``workspace``
+~~~~~~~~~~~~~
+
+This command has several sub-commands.
+
+Note: to make commands easier to be invoked from Ansible, we take care
+to make them idempotent.
+
+The ``define`` (alias: ``create``) sub-command has the options:
+
+  * ``--private``: Make the workspace private (only authenticated users can see the resources in it) (default)
+  * ``--public``: Public permissions (non-logged users can see the resources of the workspace)
+  * ``--default-expiration-delay``: Minimal time (in days) that a new artifact is kept in the workspace before being expired (default: 30)
+  * ``--default-file-store NAME``: Name of the default file store to use for this workspace
+  * ``--no-singleton-collections``: Don't create the usual singleton collections for this workspace (default: create singleton collections)
+  * ``--with-owners-group name``: Name of the owners groups for the workspace (required when creating a workspace)
+
+To create a workspace:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace \
+      define debian/Debian Owners-debian --default-expiration-delay 10
+
+Workspaces are created ``Private`` by default (only registered users
+can access its resources) and with a 10-days expiration delay.
+
+Also use ``workspace define`` to change the permissions or expiry delay.
+
+To change the permissions of the workspace `Debian` to `public`, while
+preserving other parameters:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace define debian/Debian --public
+
+
+To rename a workspace:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace rename debian/Debian Ubuntu
+
+
+List the workspaces with information:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspaces list
+                   ╷        ╷                                 ╷                    ╷
+   Name            │ Public │ Default Expiration Delay (days) │ Default File Store │ # Other File Stores
+  ═════════════════╪════════╪═════════════════════════════════╪════════════════════╪═════════════════════
+   debusine/System │ True   │ Never                           │ Default (Local)    │ 0
+   debusine/Debian │ False  │ Never                           │ Default (Local)    │ 0
+                   ╵        ╵                                 ╵                    ╵
+
+You can get a machine-readable version of this output with the ``--yaml`` option.
+
+To delete a workspace (and associated resources):
+
+.. warning::
+
+    This will delete the entire contents of the workspace.  Data not
+    stored elsewhere will be lost.  This operation cannot be undone.
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace delete debian/Debian
+  Would you like to delete workspace debian/Debian? [yN] y
+
+You can skip the interactive prompt with ``--yes``.
+
+
+To grant a new role to one or more groups on a workspace:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace grant_role debian/Debian contributor QA-Team Security-Team
+
+
+To revoke such roles:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace revoke_role debian/Debian contributor Security-Team
+
+
+To list roles:
+
+.. code-block:: console
+
+  $ sudo -u debusine-server debusine-admin workspace list_roles debian/Debian
+                  ╷        
+    Group         │ Role   
+   ═══════════════╪═══════ 
+   Owners-debian  │ owner  
+   QA-Team        │ contributor
+                  ╵        
+
+You can get a machine-readable version of this output with the ``--yaml`` option.
+
+
 ``create_workspace``
 ~~~~~~~~~~~~~~~~~~~~
+
+Deprecated: see :ref:`debusine-admin-cli-workspace`.
 
 Artifacts belong to workspaces. The command has the options:
 
@@ -217,6 +325,8 @@ can access its resources) and without a default expiration delay. Use
 ``manage_workspace``
 ~~~~~~~~~~~~~~~~~~~~
 
+Deprecated: see :ref:`debusine-admin-cli-workspace`.
+
 Change a ``workspace``. The command has the options:
 
   * ``--private``: make the workspace private (only authenticated users can see the resources in it)
@@ -231,6 +341,8 @@ To change the permissions of the workspace `Debian` to `public`:
 
 ``list_workspaces``
 ~~~~~~~~~~~~~~~~~~~
+
+Deprecated: see :ref:`debusine-admin-cli-workspace`.
 
 List the workspaces with information:
 

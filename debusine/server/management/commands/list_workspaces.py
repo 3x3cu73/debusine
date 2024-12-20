@@ -17,6 +17,8 @@ from debusine.db.models import Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import Workspaces
 
+# TODO: this is deprecated in favor of the 'workspace' command
+
 
 class Command(DebusineBaseCommand):
     """Command to list the workspaces."""

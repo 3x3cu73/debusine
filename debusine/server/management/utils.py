@@ -196,6 +196,23 @@ class Workspaces(Printer):
             ]
 
 
+class WorkspaceRoles(Printer):
+    """Display a queryset of workspace roles."""
+
+    columns = [
+        Column("group", 'Group'),
+        Column("role", 'Role'),
+    ]
+
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for role in qs.order_by('group__name', 'role'):
+            yield [
+                role.group.name,
+                role.role,
+            ]
+
+
 class WorkRequests(Printer):
     """Display a queryset of work requests."""
 
