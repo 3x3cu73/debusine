@@ -11,7 +11,6 @@
 
 from django.http import HttpResponseBase
 from django.template.loader import get_template
-from django.test import TestCase
 
 from debusine.artifacts import AutopkgtestArtifact
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
@@ -24,11 +23,11 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.views.autopkgtest import AutopkgtestView
 
 
-class AutopkgtestViewTests(TestHelpersMixin, TestCase):
+class AutopkgtestViewTests(TestCase):
     """Tests for AutopkgtestView."""
 
     def create_work_request_for_artifacts(

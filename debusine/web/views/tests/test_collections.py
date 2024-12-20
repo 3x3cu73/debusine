@@ -12,14 +12,13 @@
 from typing import ClassVar
 from unittest import mock
 
-from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, Workspace
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
 )
@@ -27,7 +26,7 @@ from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class CollectionViewsTests(ViewTestMixin, TestCase):
     """Tests for Collection views."""
 
     workspace_public: ClassVar[Workspace]

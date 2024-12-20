@@ -18,9 +18,6 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils.datastructures import MultiValueDict
 
-from debusine.db.playground import scenarios
-from debusine.test.django import TestCase
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -32,8 +29,9 @@ from debusine.artifacts import PackageBuildLog
 from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
 from debusine.db.context import context
 from debusine.db.models import Artifact, Token, User, WorkRequest, Workspace
+from debusine.db.playground import scenarios
 from debusine.tasks import BaseTask
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
     BootstrapMixin,
@@ -409,7 +407,7 @@ class WorkRequestFormTests(TestCase):
         )
 
 
-class ArtifactFormTests(TestHelpersMixin, TestCase):
+class ArtifactFormTests(TestCase):
     """Tests for ArtifactForm."""
 
     user: ClassVar[User]
@@ -671,7 +669,7 @@ class ArtifactFormTests(TestHelpersMixin, TestCase):
         )
 
 
-class WorkspaceChoiceFieldTests(TestHelpersMixin, TestCase):
+class WorkspaceChoiceFieldTests(TestCase):
     """Tests for WorkspaceChoiceField."""
 
     user: ClassVar[User]
