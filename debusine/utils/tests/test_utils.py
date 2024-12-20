@@ -11,12 +11,12 @@
 
 import hashlib
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
 
 from requests.structures import CaseInsensitiveDict
 
 from debian import deb822
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import (
     CALCULATE_HASH_CHUNK_SIZE,
     calculate_hash,
@@ -30,7 +30,7 @@ from debusine.utils import (
 )
 
 
-class UtilsTests(TestHelpersMixin, TestCase):
+class UtilsTests(TestCase):
     """Tests for the utils functions."""
 
     def test_calculate_hash_small_file(self) -> None:
