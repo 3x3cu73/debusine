@@ -16,8 +16,8 @@ import subprocess
 from typing import Any
 from unittest import mock
 
-import django.test
 from django.core.management import CommandError
+from django.test import TestCase as DjangoTestCase
 from django.test import override_settings
 
 from debusine.django.management.tests import call_command
@@ -28,7 +28,7 @@ from debusine.test import TestCase
 
 
 @override_settings(LANGUAGE_CODE="en-us")
-class RegisterPKCS11StaticKeyCommandTests(TestCase, django.test.TestCase):
+class RegisterPKCS11StaticKeyCommandTests(TestCase, DjangoTestCase):
     """Tests for the register_pkcs11_static_key command."""
 
     def test_register(self) -> None:

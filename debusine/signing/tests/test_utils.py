@@ -12,8 +12,8 @@
 import warnings
 from pathlib import Path
 
-import django.test
 from django.core.exceptions import ImproperlyConfigured
+from django.test import TestCase as DjangoTestCase
 from nacl.public import PrivateKey
 
 from debusine.signing.utils import SensitiveTemporaryDirectory, read_private_key
@@ -40,7 +40,7 @@ class SensitiveTemporaryDirectoryTests(TestCase):
         )
 
 
-class ReadPrivateKeyTests(TestCase, django.test.TestCase):
+class ReadPrivateKeyTests(TestCase, DjangoTestCase):
     """Tests for `read_private_key`."""
 
     def create_private_key_file(

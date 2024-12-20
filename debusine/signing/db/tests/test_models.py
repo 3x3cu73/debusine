@@ -18,12 +18,11 @@ from pathlib import Path
 from typing import Any, BinaryIO
 from unittest import mock
 
-import django.test
 import gpg
+from django.test import TestCase as DjangoTestCase
 from gpg.results import GenkeyResult, ImportResult, ImportStatus
 from nacl.public import PrivateKey
 
-import debusine.test
 from debusine.signing.db.models import AuditLog, Key
 from debusine.signing.gnupg import GnuPGError
 from debusine.signing.models import (
@@ -32,9 +31,10 @@ from debusine.signing.models import (
     SigningMode,
 )
 from debusine.signing.tests import make_fake_fingerprint
+from debusine.test import TestCase
 
 
-class KeyManagerTests(django.test.TestCase):
+class KeyManagerTests(DjangoTestCase):
     """Unit tests for `KeyManager`."""
 
     def test_generate_uefi(self) -> None:
@@ -289,7 +289,7 @@ class KeyManagerTests(django.test.TestCase):
             Key.objects.generate(Key.Purpose.OPENPGP, "test key", 123, log_file)
 
 
-class KeyTests(debusine.test.TestCase, django.test.TestCase):
+class KeyTests(TestCase, DjangoTestCase):
     """Unit tests for `Key`."""
 
     def create_nacl_key(
