@@ -16,11 +16,10 @@ from django.utils import timezone
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
-from debusine.test import TestHelpersMixin
 from debusine.test.django import TestCase
 
 
-class WorkerManagerTests(TestHelpersMixin, TestCase):
+class WorkerManagerTests(TestCase):
     """Tests for the WorkerManager."""
 
     def test_connected(self) -> None:
@@ -211,7 +210,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
 
 
-class WorkerTests(TestHelpersMixin, TestCase):
+class WorkerTests(TestCase):
     """Tests for the Worker model."""
 
     worker: ClassVar[Worker]

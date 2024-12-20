@@ -12,13 +12,12 @@
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
 
 from debusine.project import utils
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class UtilsTests(TestHelpersMixin, TestCase):
+class UtilsTests(TestCase):
     """Tests for functions in defaults.py."""
 
     SECRET_KEY = "this-is-a-secret-key"

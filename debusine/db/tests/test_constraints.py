@@ -14,16 +14,15 @@ from unittest import mock
 from django.db import IntegrityError
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.models import CheckConstraint, Q
-from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, User
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
+class JsonDataUniqueConstraintTests(TestCase):
     """Tests for JsonDataUniqueConstraint class."""
 
     def test_eq_true(self) -> None:

@@ -9,35 +9,8 @@
 
 """Package with test-helper code and utilities."""
 
-import os
-
 from debusine.test.base import TestCase
 
 __all__ = [
     "TestCase",
-    "TestHelpersMixin",
 ]
-
-if os.environ.get("DJANGO_SETTINGS_MODULE") == "debusine.project.settings":
-    # Relative import needed to break an import loop
-    from .django import TestCase as DjangoTestCase  # noqa: ABS101
-
-    class TestHelpersMixin(DjangoTestCase):
-        """
-        Compatibility class.
-
-        This is needed for test cases still inheriting from TestHelperMixin.
-        """
-
-        # TODO: raise deprecationwarning when used?
-
-else:
-
-    class TestHelpersMixin(TestCase):  # type: ignore
-        """
-        Compatibility class.
-
-        This is needed for test cases still inheriting from TestHelperMixin.
-        """
-
-        # TODO: raise deprecationwarning when used?

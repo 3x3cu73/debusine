@@ -9,14 +9,12 @@
 
 """Unit tests for utils.py."""
 
-from unittest import TestCase
-
 from debian import deb822
 from debusine.artifacts import utils
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class UtilsTests(TestHelpersMixin, TestCase):
+class UtilsTests(TestCase):
     """Tests for functions in utils.py."""
 
     def test_files_in_meta_file_match_files_return_None(self) -> None:

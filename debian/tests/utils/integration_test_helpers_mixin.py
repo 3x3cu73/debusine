@@ -22,11 +22,11 @@ import yaml
 
 from debusine.artifacts.local_artifact import BinaryPackage, SourcePackage
 from debusine.artifacts.models import ArtifactCategory
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from utils.client import Client
 
 
-class IntegrationTestHelpersMixin(TestHelpersMixin):
+class IntegrationTestHelpersMixin(TestCase):
     """Utility methods for the integration tests."""
 
     @staticmethod
