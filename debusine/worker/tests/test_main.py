@@ -10,14 +10,14 @@
 """Tests for the __main__ (Worker's CLI launcher)."""
 
 import signal
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import AsyncMock
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker.__main__ import main
 
 
-class MainTests(TestHelpersMixin, TestCase):
+class MainTests(TestCase):
     """Tests for __main__ (Worker's CLI launcher)."""
 
     DEFAULT_ARGV = ['--log-file', '/dev/null']
