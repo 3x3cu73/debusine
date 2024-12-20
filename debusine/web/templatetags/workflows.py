@@ -49,8 +49,12 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
 
     if workflow.status == WorkRequest.Statuses.RUNNING:
         # Return badge with the workflow.workflow_runtime_status only
+        assert workflow.workflow_runtime_status
+
         runtime_status_title, runtime_status_color, runtime_status_text = (
-            runtime_status_formatting[workflow.workflow_runtime_status]
+            runtime_status_formatting[
+                WorkRequest.RuntimeStatuses(workflow.workflow_runtime_status)
+            ]
         )
 
         return format_html(

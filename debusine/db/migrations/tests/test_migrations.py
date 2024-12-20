@@ -35,6 +35,7 @@ from debusine.db.models import (
     FileStore,
     SYSTEM_USER_NAME,
     User,
+    WorkRequest,
     default_file_store,
     default_workspace,
 )
@@ -1636,4 +1637,129 @@ class MigrationTests(TestCase):
         )
         self.assertEqual(
             OldScope.objects.get(pk=old_labeled_scope.pk).label, "Labeled Scope"
+        )
+
+    def test_workflow_last_activity_at(self) -> None:
+        """Test workflow last_activity_at is updated on migration."""
+        migrate_from = [("db", "0109_scope_label_required_and_unique")]
+        migrate_to = [("db", "0110_workrequest_workflow_last_activity_at")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        Workspace = old_apps.get_model("db", "Workspace")
+        Scope = old_apps.get_model("db", "Scope")
+        FileStore = old_apps.get_model("db", "FileStore")
+        User = old_apps.get_model("db", "User")
+
+        workspace = Workspace.objects.create(
+            name="Test",
+            scope=Scope.objects.first(),
+            default_file_store=FileStore.objects.first(),
+        )
+        user = User.objects.first()
+
+        old_workflow_root = OldWorkRequest.objects.create(
+            task_type=TaskTypes.WORKFLOW, workspace=workspace, created_by=user
+        )
+        OldWorkRequest.objects.create(
+            parent=old_workflow_root,
+            started_at=timezone.now(),
+            workspace=workspace,
+            created_by=user,
+        )
+        OldWorkRequest.objects.create(
+            parent=old_workflow_root,
+            started_at=timezone.now(),
+            completed_at=timezone.now(),
+            workspace=workspace,
+            created_by=user,
+        )
+        old_workflow_child_workflow = OldWorkRequest.objects.create(
+            parent=old_workflow_root,
+            started_at=timezone.now(),
+            completed_at=timezone.now(),
+            task_type=TaskTypes.WORKFLOW,
+            workspace=workspace,
+            created_by=user,
+        )
+        old_workflow_child_child = OldWorkRequest.objects.create(
+            parent=old_workflow_child_workflow,
+            started_at=timezone.now(),
+            completed_at=timezone.now(),
+            workspace=workspace,
+            created_by=user,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        self.assertEqual(
+            NewWorkRequest.objects.get(
+                pk=old_workflow_root.pk
+            ).workflow_last_activity_at,
+            old_workflow_child_child.completed_at,
+        )
+
+    def test_workflow_runtime_status(self) -> None:
+        """Test workflow_runtime_status is updated at migration."""
+        migrate_from = [("db", "0110_workrequest_workflow_last_activity_at")]
+        migrate_to = [("db", "0111_workrequest_workflow_runtime_status")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        Workspace = old_apps.get_model("db", "Workspace")
+        Scope = old_apps.get_model("db", "Scope")
+        FileStore = old_apps.get_model("db", "FileStore")
+        User = old_apps.get_model("db", "User")
+
+        workspace = Workspace.objects.create(
+            name="Test",
+            scope=Scope.objects.first(),
+            default_file_store=FileStore.objects.first(),
+        )
+        user = User.objects.first()
+
+        old_workflow_root = OldWorkRequest.objects.create(
+            task_type=TaskTypes.WORKFLOW, workspace=workspace, created_by=user
+        )
+        work_request = OldWorkRequest.objects.create(
+            parent=old_workflow_root,
+            started_at=timezone.now(),
+            workspace=workspace,
+            created_by=user,
+            status=WorkRequest.Statuses.BLOCKED,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        # Workflow's workflow_runtime_status is BLOCKED
+        self.assertEqual(
+            NewWorkRequest.objects.get(
+                pk=old_workflow_root.pk
+            ).workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.BLOCKED,
+        )
+
+        # The children's workflow_runtime_status is None
+        self.assertIsNone(
+            NewWorkRequest.objects.get(
+                pk=work_request.pk
+            ).workflow_runtime_status
         )

@@ -18,17 +18,33 @@ from debusine.db.models.work_requests import WorkRequestQuerySet
 from debusine.tasks.models import TaskTypes
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.views.base import ListViewBase, WorkspaceView
+from debusine.web.views.utils import PaginationMixin
 
 
-class WorkflowsListView(WorkspaceView, ListViewBase[WorkRequest]):
+class WorkflowsListView(
+    WorkspaceView, PaginationMixin, ListViewBase[WorkRequest]
+):
     """List workflows."""
 
     model = WorkRequest
     template_name = "web/workflow-list.html"
     context_object_name = "workflow_list"
     ordering = ["created_at"]
+    paginate_by = 50
 
     form: WorkflowFilterForm
+
+    # Maps URL query parameter names to model field names for sorting
+    ORDERING_FIELDS = {
+        "id": ["id"],
+        "workflow_template": ["task_name"],
+        "status": ["status", "workflow_runtime_status"],
+        "result": ["result"],
+        "started_at": ["started_at"],
+        "completed_at": ["completed_at"],
+        "started_by": ["created_by__username"],
+        "last_activity": ["workflow_last_activity_at"],
+    }
 
     def get_queryset(self) -> QuerySet[WorkRequest]:
         """Filter workflows by current workspace."""
@@ -75,23 +91,37 @@ class WorkflowsListView(WorkspaceView, ListViewBase[WorkRequest]):
             if runtime_statuses := self.form.cleaned_data.get(
                 "runtime_statuses"
             ):
-                # This filter needs to call workflow_runtime_status. Since
-                # this is only relevant for the workflows in RUNNING state
-                # it's only called for them. Only a small subset of workflows
-                # are running at a certain time so should be fast enough
-                queryset = queryset.filter(status=WorkRequest.Statuses.RUNNING)
-
-                work_requests_ids_relevant = []
-                for work_request in queryset:
-                    if work_request.workflow_runtime_status in runtime_statuses:
-                        work_requests_ids_relevant.append(work_request.id)
-
-                queryset = queryset.filter(id__in=work_requests_ids_relevant)
+                queryset = queryset.filter(
+                    workflow_runtime_status__in=runtime_statuses
+                )
 
         return queryset
+
+    def get_ordering(self) -> list[str]:
+        """Fields to use for sorting based on the "order" query parameter."""
+        order = self.request.GET.get("order", "id")
+        order_fields = self.ORDERING_FIELDS.get(order, ["id"])
+
+        if self.request.GET.get("asc", "0") == "0":
+            return [f"-{field}" for field in order_fields]
+
+        return order_fields
+
+    def get_ordering_query_parameter(self) -> str:
+        """Return sorting's GET parameter. Default is "id"."""
+        if (
+            param := self.request.GET.get("order", "id")
+        ) in self.ORDERING_FIELDS.keys():
+            return param
+
+        return "id"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add the form to the context."""
         context = super().get_context_data(**kwargs)
         context["filter_form"] = self.form
+
+        context["order"] = self.get_ordering_query_parameter()
+        context["asc"] = self.request.GET.get("asc", "0")
+
         return context
