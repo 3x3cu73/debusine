@@ -1910,9 +1910,9 @@ class WorkRequest(models.Model):
             if task is None:
                 task = self.get_task()
         except TaskConfigError:
-            if settings.DEBUG:
-                raise
-            logger.warning("task %s has invalid data", self, exc_info=True)
+            # This task has invalid data, so we can't render a proper label
+            # for it; but we don't need to log the validation error here,
+            # since it should be displayed elsewhere.
             return self.workflow_display_name
         except InternalTaskError:
             # Internal tasks can't be instantiated, but it's still useful to
