@@ -11,7 +11,6 @@
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from unittest import TestCase
 
 try:
     import pydantic.v1 as pydantic
@@ -34,7 +33,7 @@ from debusine.client.models import (
     StrictBaseModel,
     model_to_json_serializable_dict,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import (
     create_artifact_response,
     create_work_request_response,
@@ -108,7 +107,7 @@ class FileTests(TestCase):
             FileRequest(size=self.size, checksums=checksums, type="file")
 
 
-class ArtifactCreateRequestTests(TestHelpersMixin, TestCase):
+class ArtifactCreateRequestTests(TestCase):
     """Tests for the ArtifactCreateRequest."""
 
     def setUp(self) -> None:
