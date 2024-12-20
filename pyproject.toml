@@ -276,10 +276,6 @@ name = "Signing"
 path = "signing"
 
 [[tool.towncrier.section]]
-name = "Documentation"
-path = "docs"
-
-[[tool.towncrier.section]]
 name = "General"
 path = ""
 
