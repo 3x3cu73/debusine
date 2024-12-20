@@ -202,6 +202,9 @@ Manage workspaces
 
 This command has several sub-commands.
 
+Note: to make commands easier to be invoked from Ansible, we take care
+to make them idempotent.
+
 The ``define`` (alias: ``create``) sub-command has the options:
 
   * ``--private``: Make the workspace private (only authenticated users can see the resources in it) (default)
@@ -215,14 +218,16 @@ To create a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace define debian/Debian Owners-debian
+  $ sudo -u debusine-server debusine-admin workspace \
+      define debian/Debian Owners-debian --default-expiration-delay 10
 
 Workspaces are created ``Private`` by default (only registered users
-can access its resources) and with a 30-days expiration delay.
+can access its resources) and with a 10-days expiration delay.
 
 Also use ``workspace define`` to change the permissions or expiry delay.
 
-To change the permissions of the workspace `Debian` to `public`:
+To change the permissions of the workspace `Debian` to `public`, while
+preserving other parameters:
 
 .. code-block:: console
 
@@ -233,7 +238,7 @@ To rename a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace rename debian/Debian ubuntu/Ubuntu
+  $ sudo -u debusine-server debusine-admin workspace rename debian/Debian Ubuntu
 
 
 List the workspaces with information:
@@ -252,6 +257,11 @@ You can get a machine-readable version of this output with the ``--yaml`` option
 
 To delete a workspace (and associated resources):
 
+.. warning::
+
+    This will delete the entire contents of the workspace.  Data not
+    stored elsewhere will be lost.  This operation cannot be undone.
+
 .. code-block:: console
 
   $ sudo -u debusine-server debusine-admin workspace delete debian/Debian
@@ -260,19 +270,18 @@ To delete a workspace (and associated resources):
 You can skip the interactive prompt with ``--yes``.
 
 
-
-To assign a new role to one or more groups on a workspace:
+To grant a new role to one or more groups on a workspace:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace assign_role debian/Debian contributor QA-Team Security-Team
+  $ sudo -u debusine-server debusine-admin workspace grant_role debian/Debian contributor QA-Team Security-Team
 
 
 To revoke such roles:
 
 .. code-block:: console
 
-  $ sudo -u debusine-server debusine-admin workspace assign_role debian/Debian contributor Security-Team
+  $ sudo -u debusine-server debusine-admin workspace revoke_role debian/Debian contributor Security-Team
 
 
 To list roles:

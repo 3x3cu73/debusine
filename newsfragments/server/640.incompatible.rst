@@ -1,0 +1,8 @@
+Deprecate ``debusine-admin create_workspace``, ``delete_workspace``,
+``list_workspace`` and ``manage_workspace`` in favor of
+``debusine-admin workspace <sub-command>``.
+
+``debusine-admin create`` creates workspaces with a default 30-days
+expiration delay (instead of no expiration by default for
+``create_workspace``), and requires an existing owner group to be
+specified.

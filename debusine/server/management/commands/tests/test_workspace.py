@@ -338,12 +338,12 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
             "Error assigning role: 'xxx' is not a valid WorkspaceRoles",
         ):
             call_command(
-                "workspace", "assign_role", "localtest/myws",
+                "workspace", "grant_role", "localtest/myws",
                 "xxx", "Employees",
             )
 
         call_command(
-            "workspace", "assign_role", "localtest/myws",
+            "workspace", "grant_role", "localtest/myws",
             "contributor", "Employees", "Contractors",
         )
 
@@ -351,7 +351,7 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
             stdout, stderr, exit_code = call_command(
                 "workspace", "list_roles", "localtest/myws"
             )
-        self.assertEqual(output.col(0), ["Admins", "Employees", "Contractors"])
+        self.assertEqual(output.col(0), ["Admins", "Contractors", "Employees"])
         self.assertEqual(output.col(1), ["owner", "contributor", "contributor"])
         self.assertEqual(exit_code, 0)
 
@@ -361,15 +361,15 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         data = yaml.safe_load(stdout)
         expected_data = [
             {'group': 'Admins', 'role': 'owner'},
-            {'group': 'Employees', 'role': 'contributor'},
             {'group': 'Contractors', 'role': 'contributor'},
+            {'group': 'Employees', 'role': 'contributor'},
         ]
         self.assertEqual(data, expected_data)
         self.assertEqual(exit_code, 0)
 
         # idempotent
         call_command(
-            "workspace", "assign_role", "localtest/myws",
+            "workspace", "grant_role", "localtest/myws",
             "contributor", "Employees", "Contractors",
         )
         stdout, stderr, exit_code = call_command(
@@ -378,10 +378,10 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         data = yaml.safe_load(stdout)
         self.assertEqual(data, expected_data)
 
-        # delete_role
+        # revoke_role
         stdout, stderr, exit_code = call_command(
-            "workspace", "delete_role", "localtest/myws",
-            "contributor", "Contractors"
+            "workspace", "revoke_role", "localtest/myws",
+            "contributor", "Employees"
         )
         stdout, stderr, exit_code = call_command(
             "workspace", "list_roles", "localtest/myws", "--yaml"

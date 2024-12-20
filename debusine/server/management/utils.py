@@ -206,7 +206,7 @@ class WorkspaceRoles(Printer):
 
     def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
         """Generate rows to display."""
-        for role in qs.order_by('id'):
+        for role in qs.order_by('group__name', 'role'):
             yield [
                 role.group.name,
                 role.role,

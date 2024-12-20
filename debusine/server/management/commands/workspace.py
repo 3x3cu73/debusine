@@ -145,28 +145,28 @@ class Command(DebusineBaseCommand):
             "--yaml", action="store_true", help="Machine readable YAML output"
         )
 
-        assign_role = subparsers.add_parser(
-            "assign_role", help=self.handle_assign_role.__doc__
+        grant_role = subparsers.add_parser(
+            "grant_role", help=self.handle_grant_role.__doc__
         )
-        assign_role.add_argument(
+        grant_role.add_argument(
             "scope_workspace", metavar="scope/name", help="Workspace to edit"
         )
-        assign_role.add_argument("role", help="Name of the role to assign")
-        assign_role.add_argument(
+        grant_role.add_argument("role", help="Name of the role to assign")
+        grant_role.add_argument(
             "groups",
             nargs='+',
             metavar="group",
             help="Group(s) getting the role",
         )
 
-        delete_role = subparsers.add_parser(
-            "delete_role", help=self.handle_delete_role.__doc__
+        revoke_role = subparsers.add_parser(
+            "revoke_role", help=self.handle_revoke_role.__doc__
         )
-        delete_role.add_argument(
+        revoke_role.add_argument(
             "scope_workspace", metavar="scope/name", help="Workspace to edit"
         )
-        delete_role.add_argument("role", help="Name of the role to revoke")
-        delete_role.add_argument(
+        revoke_role.add_argument("role", help="Name of the role to revoke")
+        revoke_role.add_argument(
             "groups",
             nargs='+',
             metavar="group",
@@ -353,17 +353,17 @@ class Command(DebusineBaseCommand):
     def handle_list_roles(
         self, scope_workspace: str, **options: Any
     ) -> NoReturn:
-        """List workspaces roles."""
+        """List workspace's roles."""
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
 
         workspace_roles = WorkspaceRole.objects.filter(resource=workspace)
         WorkspaceRoles(options["yaml"]).print(workspace_roles, self.stdout)
         raise SystemExit(0)
 
-    def handle_assign_role(
+    def handle_grant_role(
         self, scope_workspace: str, role: str, groups: list[str], **options: Any
     ) -> NoReturn:
-        """Assign workspaces role to groups."""
+        """Assign workspace's role to groups."""
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
         try:
             for group_name in groups:
@@ -376,10 +376,10 @@ class Command(DebusineBaseCommand):
             )
         raise SystemExit(0)
 
-    def handle_delete_role(
+    def handle_revoke_role(
         self, scope_workspace: str, role: str, groups: list[str], **options: Any
     ) -> NoReturn:
-        """Revoke workspaces role from groups."""
+        """Revoke workspace's role from groups."""
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
         for group_name in groups:
             group = self.get_group(scope, group_name)
