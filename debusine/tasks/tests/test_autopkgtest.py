@@ -14,7 +14,6 @@ import shlex
 import textwrap
 from pathlib import Path
 from typing import cast
-from unittest import TestCase
 from unittest.mock import MagicMock, call, create_autospec, patch
 
 try:
@@ -50,12 +49,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class AutopkgtestTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Autopkgtest], TestCase
-):
+class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
     """Tests for Autopkgtest."""
 
     SAMPLE_TASK_DATA = {

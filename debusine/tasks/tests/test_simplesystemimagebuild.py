@@ -12,7 +12,6 @@ import importlib.resources
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, cast
-from unittest import TestCase
 from unittest.mock import call, patch
 
 import responses
@@ -27,11 +26,11 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class SimpleSystemImageBuildTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[SimpleSystemImageBuild], TestCase
+    ExternalTaskHelperMixin[SimpleSystemImageBuild], TestCase
 ):
     """Unit tests for SimpleSystemImageBuild class."""
 

@@ -677,10 +677,10 @@ class DebDiffInput(BaseTaskDataModel):
     """Input for a debdiff task."""
 
     source_artifacts: list[LookupSingle] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
     binary_artifacts: list[LookupMultiple] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
 
     @pydantic.root_validator(allow_reuse=True)
@@ -731,10 +731,10 @@ class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
     environment_id: int
 
     input_source_artifacts_ids: list[int] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
     # TODO: Once we depend on pydantic 2.9.2-1 add a check:
-    # pydantic.Field(None, min_items=2, max_items=2)
+    # pydantic.Field(default=None, min_items=2, max_items=2)
     input_binary_artifacts_ids: list[list[int]] | None = None
 
 
@@ -826,7 +826,9 @@ class SystemBootstrapRepository(BaseTaskDataModel):
         min_items=1,
         unique_items=True,
     )
-    components: list[str] | None = pydantic.Field(None, unique_items=True)
+    components: list[str] | None = pydantic.Field(
+        default=None, unique_items=True
+    )
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )

@@ -44,9 +44,12 @@ from debusine.server.workflows.models import (
     WorkRequestWorkflowData,
 )
 from debusine.tasks import Lintian
-from debusine.tasks.models import NoopData, TaskTypes
-from debusine.tasks.tests.test_simplesystemimagebuild import (
-    SimpleSystemImageBuildTests,
+from debusine.tasks.models import (
+    MmDebstrapBootstrapOptions,
+    MmDebstrapData,
+    NoopData,
+    SystemBootstrapRepository,
+    TaskTypes,
 )
 from debusine.test.django import AllowAll, TestCase, override_permission
 from debusine.web.views import ui_shortcuts
@@ -987,10 +990,18 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_name="noop",
             task_data={"host_architecture": "amd64"},
         )
+        bootstrap_repository = SystemBootstrapRepository(
+            mirror="https://deb.debian.org/debian", suite="stable"
+        )
         work_request_amd64_2 = self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
-            task_name="simplesystemimagebuild",
-            task_data=SimpleSystemImageBuildTests.SAMPLE_TASK_DATA,
+            task_name="mmdebstrap",
+            task_data=MmDebstrapData(
+                bootstrap_options=MmDebstrapBootstrapOptions(
+                    architecture="amd64"
+                ),
+                bootstrap_repositories=[bootstrap_repository],
+            ),
         )
         # Assert architecture is as expected
         self.assertEqual(
@@ -1004,12 +1015,15 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
             task_data={"host_architecture": "i386"},
         )
 
-        task_data_i386 = SimpleSystemImageBuildTests.SAMPLE_TASK_DATA.copy()
-        task_data_i386["bootstrap_options"]["architecture"] = "i386"
         self.playground.create_work_request(
             status=WorkRequest.Statuses.PENDING,
-            task_name="simplesystemimagebuild",
-            task_data=task_data_i386,
+            task_name="mmdebstrap",
+            task_data=MmDebstrapData(
+                bootstrap_options=MmDebstrapBootstrapOptions(
+                    architecture="i386"
+                ),
+                bootstrap_repositories=[bootstrap_repository],
+            ),
         )
 
         # Create a work request for which "WorkRequest.get_task()" raise

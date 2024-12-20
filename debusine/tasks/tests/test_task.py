@@ -23,7 +23,7 @@ import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
@@ -64,7 +64,7 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
     TestTaskMixin,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import preserve_task_registry
 
 
@@ -147,7 +147,7 @@ class TestBaseTaskWithExecutorAndArchitecture(
         raise NotImplementedError()
 
 
-class BaseTaskTests(TestHelpersMixin, TestCase):
+class BaseTaskTests(TestCase):
     """Unit tests for BaseTask class."""
 
     worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
@@ -669,7 +669,7 @@ class TestBaseExternalTask2(
         raise NotImplementedError()
 
 
-class BaseExternalTaskTests(TestHelpersMixin, TestCase):
+class BaseExternalTaskTests(TestCase):
     """Unit tests for :class:`BaseExternalTask`."""
 
     def setUp(self) -> None:
@@ -1238,9 +1238,7 @@ class RunCommandTaskForTesting(
 
 
 class RunCommandTaskTests(
-    TestHelpersMixin,
-    ExternalTaskHelperMixin[RunCommandTaskForTesting],
-    TestCase,
+    ExternalTaskHelperMixin[RunCommandTaskForTesting], TestCase
 ):
     """Tests for RunCommandTask methods in isolation."""
 
@@ -1791,7 +1789,7 @@ class RunCommandTaskTests(
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
+class BaseTaskWithExecutorTests(TestCase):
     """Unit tests for BaseTaskWithExecutor class."""
 
     def setUp(self) -> None:

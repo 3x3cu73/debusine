@@ -19,7 +19,6 @@ from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
 from debusine.server.tasks.base import BaseServerTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
-from debusine.tasks.tests.test_task import TestBaseTask2Data
 from debusine.test.django import TestCase
 from debusine.worker.system_information import host_architecture
 
@@ -34,8 +33,16 @@ class TestBaseServerTask(
         raise NotImplementedError()
 
 
+class TestBaseServerTask2Data(BaseTaskData):
+    """Data representation for TestBaseServerTask2."""
+
+    __test__ = False
+
+    foo: str
+
+
 class TestBaseServerTask2(
-    TestTaskMixin, BaseServerTask[TestBaseTask2Data, BaseDynamicTaskData]
+    TestTaskMixin, BaseServerTask[TestBaseServerTask2Data, BaseDynamicTaskData]
 ):
     """Test BaseServerTask class with jsonschema validation."""
 

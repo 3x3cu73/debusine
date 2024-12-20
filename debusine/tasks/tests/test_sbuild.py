@@ -13,7 +13,7 @@ import textwrap
 import types
 from pathlib import Path
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 from debusine import utils
@@ -40,13 +40,11 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import create_artifact_response
 
 
-class SbuildTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Sbuild], TestCase
-):
+class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
     """Test the SbuildTask class."""
 
     SAMPLE_TASK_DATA = {

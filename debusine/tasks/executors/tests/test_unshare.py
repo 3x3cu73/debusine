@@ -14,7 +14,7 @@ from pathlib import Path, PurePath
 from shutil import rmtree
 from subprocess import PIPE
 from typing import Any
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 from debusine.client.debusine import Debusine
@@ -26,12 +26,10 @@ from debusine.tasks.executors.base import (
 )
 from debusine.tasks.executors.unshare import UnshareExecutor, UnshareInstance
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class UnshareExecutorTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Noop], TestCase
-):
+class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
     """Unit tests for UnshareExecutor."""
 
     def setUp(self) -> None:
@@ -123,7 +121,7 @@ class UnshareExecutorTests(
             self.executor.create()
 
 
-class UnshareInstanceTests(TestHelpersMixin, TestCase):
+class UnshareInstanceTests(TestCase):
     """Tests for UnshareInstance class."""
 
     def setUp(self) -> None:
