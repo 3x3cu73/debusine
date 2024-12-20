@@ -73,15 +73,39 @@
         <table class="table table-hover" id="workflow-list-table">
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Workflow template</th>
-                    <th>Status</th>
-                    <th>Result</th>
-                    <th>Started at</th>
-                    <th>Completed at</th>
+                    <th>
+                        ID
+                        {% include "web/_order.html" with name="id" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Workflow template
+                        {% include "web/_order.html" with name="workflow_template" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Status
+                        {% include "web/_order.html" with name="status" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Result
+                        {% include "web/_order.html" with name="result" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Started at
+                        {% include "web/_order.html" with name="started_at" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Completed at
+                        {% include "web/_order.html" with name="completed_at" order=order asc=asc only %}
+                    </th>
                     <th>Count of work requests</th>
-                    <th title="Latest activity recorded for workflow’s work request">Last activity</th>
-                    <th>Started by</th>
+                    <th title="Latest activity recorded for workflow’s work request">
+                        Last activity
+                        {% include "web/_order.html" with name="last_activity" order=order asc=asc only %}
+                    </th>
+                    <th>
+                        Started by
+                        {% include "web/_order.html" with name="started_by" order=order asc=asc only %}
+                    </th>
                 </tr>
             </thead>
             <tbody>
@@ -107,12 +131,13 @@
                                 {% include "web/_badge-count.html" with title="Blocked work requests" bg_class="dark" count=workflow.workflow_work_requests_blocked only %}
                             {% endspaceless %}
                         </td>
-                        <td class="text-nowrap">{{ workflow.workflow_last_activity|date:"Y-m-d H:i" }}</td>
+                        <td class="text-nowrap">{{ workflow.workflow_last_activity_at|date:"Y-m-d H:i" }}</td>
                         <td>{{ workflow.created_by }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
+        {% include "web/_pagination.html" %}
     {% else %}
         <p>No workflows.</p>
     {% endif %}

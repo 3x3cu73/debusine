@@ -22,6 +22,8 @@ from debusine.test.django import TestCase
 from debusine.web.forms import WorkflowFilterForm
 from debusine.web.templatetags.workflows import workflow_runtime_status_small
 from debusine.web.views.tests.utils import ViewTestMixin
+from debusine.web.views.utils import PaginationMixin
+from debusine.web.views.workflows import WorkflowsListView
 
 
 class WorkflowListViewTests(ViewTestMixin, TestCase):
@@ -97,10 +99,10 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             f"{workflow.workflow_work_requests_blocked}",
         )
 
-        if workflow.workflow_last_activity:
+        if last_activity := workflow.workflow_last_activity_at:
             self.assertTextContentEqual(
                 tr.td[7],
-                workflow.workflow_last_activity.strftime("%Y-%m-%d %H:%M"),
+                last_activity.strftime("%Y-%m-%d %H:%M"),
             )
         else:
             self.assertTextContentEqual(tr.td[7], "")
@@ -218,8 +220,8 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
         # One work request is in a different workspace
         self.assertEqual(len(table.tbody.tr), 2)
 
-        self.assertWorkflowRow(table.tbody.tr[0], self.workflow_1)
-        self.assertWorkflowRow(table.tbody.tr[1], self.workflow_2)
+        self.assertWorkflowRow(table.tbody.tr[0], self.workflow_2)
+        self.assertWorkflowRow(table.tbody.tr[1], self.workflow_1)
 
     def assert_filtered(
         self, form: WorkflowFilterForm, workflow: WorkRequest
@@ -312,8 +314,107 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
         )
         self.workflow_2.save()
 
+        # Also test last_activity_at is displayed
+        self.workflow_1.workflow_last_activity_at = timezone.now()
+        self.workflow_1.save()
+
         form = WorkflowFilterForm(
             data={"workflow_templates": [self.template.name]}
         )
 
         self.assert_filtered(form, self.workflow_1)
+
+    def test_sorting(self) -> None:
+        """Test sorting parameters."""
+        for field in [
+            "id",
+            "workflow_template",
+            "status",
+            "result",
+            "started_at",
+            "completed_at",
+            "last_activity",
+            "started_by",
+        ]:
+            for asc in ["0", "1"]:
+                with self.subTest(f"sorted_by-{field}-{asc}"):
+                    response = self.client.get(
+                        reverse(
+                            "workspaces:workflows:list",
+                            kwargs={"wname": self.scenario.workspace.name},
+                        )
+                        + f"?order={field}&asc={asc}"
+                    )
+
+                self.assertEqual(response.context["order"], field)
+                self.assertEqual(response.context["asc"], asc)
+
+    def test_sorting_id(self) -> None:
+        """Test output of workflows for "id" and "-id" sorting."""
+        # Request with order=id&asc=0
+        response = self.client.get(
+            reverse(
+                "workspaces:workflows:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?order=id&asc=0"
+        )
+        tree = self.assertHTMLValid(response)
+        table = self.assertHasElement(
+            tree, "//table[@id='workflow-list-table']"
+        )
+        # First Workflow.id > Second Workflow.id
+        id_1 = table.tbody.tr[0].td[0].a.text
+        id_2 = table.tbody.tr[1].td[0].a.text
+        assert id_1
+        assert id_2
+
+        self.assertGreater(int(id_1), int(id_2))
+
+        # Request asc=1
+        response = self.client.get(
+            reverse(
+                "workspaces:workflows:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?order=id&asc=1"
+        )
+        tree = self.assertHTMLValid(response)
+        table = self.assertHasElement(
+            tree, "//table[@id='workflow-list-table']"
+        )
+
+        # First Workflow.id < Second Workflow.id
+        id_1 = table.tbody.tr[0].td[0].a.text
+        id_2 = table.tbody.tr[1].td[0].a.text
+        assert id_1
+        assert id_2
+
+        self.assertLess(int(id_1), int(id_2))
+
+    def test_sorting_invalid_field(self) -> None:
+        """Test sorting by an invalid field: sorted by id."""
+        response = self.client.get(
+            reverse(
+                "workspaces:workflows:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+            + "?order=something"
+        )
+
+        self.assertEqual(response.context["order"], "id")
+        self.assertEqual(response.context["asc"], "0")
+
+    def test_pagination(self) -> None:
+        """Pagination is enabled and rendered by the template."""
+        self.assertTrue(issubclass(WorkflowsListView, PaginationMixin))
+        self.assertEqual(WorkflowsListView.paginate_by, 50)
+
+        response = self.client.get(
+            reverse(
+                "workspaces:workflows:list",
+                kwargs={"wname": self.scenario.workspace.name},
+            )
+        )
+        tree = self.assertHTMLValid(response)
+        self.assertHasElement(tree, "//ul[@class='pagination']")

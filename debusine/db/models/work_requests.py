@@ -534,12 +534,38 @@ class WorkRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
+    # workflow_last_activity_at was introduced to support UI changes and
+    # could be dropped in the future to have a different way to support
+    # UI (or, if the UI changes and is not needed anymore: this field could
+    # be deleted).
+    #
+    # Use it only in the context of UI, and bear in mind it is a strong
+    # candidate for refactoring.
+    #
+    # See also #656
+    workflow_last_activity_at = models.DateTimeField(blank=True, null=True)
     created_by = models.ForeignKey("User", on_delete=models.PROTECT)
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,
         default=Statuses.PENDING,
         editable=False,
+    )
+    # workflow_runtime_status was introduced to support UI changes and
+    # could be dropped in the future to have a different way to support
+    # UI (or, if the UI changes and is not needed anymore: this field could
+    # be deleted).
+    #
+    # Use it only in the context of UI, and bear in mind it is a strong
+    # candidate for refactoring.
+    #
+    # See also #656
+    workflow_runtime_status = models.CharField(
+        max_length=11,
+        choices=RuntimeStatuses.choices,
+        editable=False,
+        blank=True,
+        null=True,
     )
     result = models.CharField(
         max_length=7,
@@ -797,6 +823,11 @@ class WorkRequest(models.Model):
             ),
         )
         child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
         return child
 
     def can_satisfy_dynamic_data(self) -> bool:
@@ -959,6 +990,9 @@ class WorkRequest(models.Model):
                     work_request.id
                 )
                 debusine_promise.save()
+
+        if self.parent is not None:
+            self._workflow_update_runtime_status(self.parent)
 
         return work_request
 
@@ -1162,6 +1196,11 @@ class WorkRequest(models.Model):
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING
         self.save()
+
+        if self.parent is not None:
+            self._workflow_propagate_last_activity(self.parent, self.started_at)
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
@@ -1176,10 +1215,18 @@ class WorkRequest(models.Model):
             return False
         if result == self.Results.NONE:
             raise AssertionError("result cannot be NONE")
+
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
         self.save()
+
+        if self.parent is not None:
+            self._workflow_propagate_last_activity(
+                self.parent, self.completed_at
+            )
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
@@ -1424,6 +1471,10 @@ class WorkRequest(models.Model):
             return False
         self.status = self.Statuses.PENDING
         self.save()
+
+        if self.parent:
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as pending", self.pk)
         self.process_event_reactions("on_unblock")
         return True
@@ -1622,6 +1673,11 @@ class WorkRequest(models.Model):
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
+            self._workflow_propagate_last_activity(
+                self.parent, self.completed_at
+            )
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
@@ -1727,120 +1783,40 @@ class WorkRequest(models.Model):
         else:
             return template_name
 
-    @cached_property
-    def _last_activity(self) -> datetime | None:
+    def _workflow_propagate_last_activity(
+        self, workflow: "WorkRequest", timestamp: datetime
+    ) -> None:
         """
-        Return the most recent value of the fields started_at and completed_at.
+        Propagate the last activity timestamp through the workflow hierarchy.
 
-        Assumes completed_at >= started_at.
-
-        Used, for example, by workflow_last_activity() to retrieve its
-        work request's last_activity.
+        Updates the `workflow_last_activity_at` field of the given workflow and
+        recursively propagates the same timestamp to its parent workflows,
+        if any.
         """
-        if self.completed_at:
-            return self.completed_at
+        assert workflow.task_type == TaskTypes.WORKFLOW
 
-        return self.started_at
+        workflow.workflow_last_activity_at = timestamp
+        workflow.save()
 
-    @cached_property
-    def workflow_last_activity(self) -> datetime | None:
-        """
-        Return the datetime of the most recent workflow's child's activity.
+        if workflow.parent is not None:
+            self._workflow_propagate_last_activity(workflow.parent, timestamp)
 
-        Iterates over all the work requests part of the workflow and
-        returns the most recent activity between all of them.
+    @classmethod
+    def _workflow_update_runtime_status(cls, workflow: "WorkRequest") -> None:
+        """Update runtime status of `workflow` and its parent."""
+        assert workflow.task_type == TaskTypes.WORKFLOW
 
-        Useful to display to the user when was the latest activity in the
-        workflow's work requests.
-        """
-        assert self.is_workflow
-        return max(
-            [
-                child._last_activity
-                for child in self._workflow_flattened
-                if child._last_activity
-            ],
-            default=None,
+        workflow.workflow_runtime_status = compute_workflow_runtime_status(
+            workflow
         )
+        workflow.save()
+
+        if workflow.parent:
+            cls._workflow_update_runtime_status(workflow.parent)
 
     @cached_property
     def _workflow_flattened(self) -> list["WorkRequest"]:
-        """
-        Return list of all the work requests part of the workflow.
-
-        Note that the results of this function are cached, and if called
-        multiple times it will not reflect the most up to date status of a
-        running workflow. This is used to make UI code more efficient,
-        and should not be used for monitoring.
-        """
-        assert self.is_workflow
-
-        work_requests = []
-
-        for child in self.children.all():
-            if child.is_workflow:
-                work_requests.extend(child._workflow_flattened)
-            else:
-                work_requests.append(child)
-
-        return work_requests
-
-    @property
-    def workflow_runtime_status(self) -> _RuntimeStatuses:
-        """
-        Return runtime status of the workflow.
-
-        Based on workflow's work requests statuses.
-        """
-        if any(
-            child.task_type == TaskTypes.WAIT
-            and child.status == _WorkRequestStatuses.RUNNING
-            and child.workflow_data_json.get("needs_input")
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.NEEDS_INPUT
-
-        if any(
-            child.task_type != TaskTypes.WAIT
-            and child.status == _WorkRequestStatuses.RUNNING
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.RUNNING
-
-        if any(
-            child.task_type == TaskTypes.WAIT
-            and child.status == _WorkRequestStatuses.RUNNING
-            and child.workflow_data_json["needs_input"] is False
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.WAITING
-
-        if any(
-            child.status == _WorkRequestStatuses.PENDING
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.PENDING
-
-        if any(
-            child.status == _WorkRequestStatuses.BLOCKED
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.BLOCKED
-
-        if any(
-            child.status == _WorkRequestStatuses.ABORTED
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.ABORTED
-
-        if all(
-            child.status == _WorkRequestStatuses.COMPLETED
-            for child in self._workflow_flattened
-        ):
-            return _RuntimeStatuses.COMPLETED
-
-        # Any possibility should have been dealt with
-        raise AssertionError
+        return workflow_flattened(self)
 
     @cached_property
     def workflow_work_requests_success(self) -> int:
@@ -2089,3 +2065,78 @@ class NotificationChannel(models.Model):
     def __str__(self) -> str:
         """Return name."""
         return self.name
+
+
+def workflow_flattened(workflow: WorkRequest) -> list["WorkRequest"]:
+    """
+    Return list of all the work requests part of the workflow.
+
+    Does not include work requests of type workflow.
+    """
+    assert workflow.task_type == TaskTypes.WORKFLOW
+
+    work_requests = []
+
+    for child in workflow.children.all():
+        if child.task_type == TaskTypes.WORKFLOW:
+            work_requests.extend(workflow_flattened(child))
+        else:
+            work_requests.append(child)
+
+    return work_requests
+
+
+def compute_workflow_runtime_status(
+    workflow: WorkRequest,
+) -> WorkRequest.RuntimeStatuses:
+    """
+    Compute the runtime status of the workflow.
+
+    This is recursively computed based on the status of all
+    the work requests in the workflow and its sub-workflows's work requests.
+    """
+    assert workflow.task_type == TaskTypes.WORKFLOW
+
+    flattened = workflow_flattened(workflow)
+
+    if any(
+        child.task_type == TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        and child.workflow_data_json.get("needs_input")
+        for child in flattened
+    ):
+        return _RuntimeStatuses.NEEDS_INPUT
+
+    if any(
+        child.task_type != TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        for child in flattened
+    ):
+        return _RuntimeStatuses.RUNNING
+
+    if any(
+        child.task_type == TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        and child.workflow_data_json["needs_input"] is False
+        for child in flattened
+    ):
+        return _RuntimeStatuses.WAITING
+
+    if any(child.status == _WorkRequestStatuses.PENDING for child in flattened):
+        return _RuntimeStatuses.PENDING
+
+    if any(child.status == _WorkRequestStatuses.BLOCKED for child in flattened):
+        return _RuntimeStatuses.BLOCKED
+
+    if any(child.status == _WorkRequestStatuses.ABORTED for child in flattened):
+        return _RuntimeStatuses.ABORTED
+
+    if all(
+        child.status == _WorkRequestStatuses.COMPLETED for child in flattened
+    ):
+        return _RuntimeStatuses.COMPLETED
+
+    # Any possibility should have been dealt with
+    raise AssertionError(
+        f"Could not compute runtime status for workflow {workflow}"
+    )

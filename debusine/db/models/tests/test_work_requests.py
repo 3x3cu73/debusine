@@ -44,7 +44,11 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.db.models.work_requests import CannotRetry, InternalTaskError
+from debusine.db.models.work_requests import (
+    CannotRetry,
+    InternalTaskError,
+    compute_workflow_runtime_status,
+)
 from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
 from debusine.server.management.commands.delete_expired import (
@@ -1349,6 +1353,8 @@ class WorkRequestTests(TestCase):
         self.assertTrue(wr_aborted.verify_retry())
         wr_aborted.retry()
 
+        self.assertIsNotNone(self.workflow.workflow_runtime_status)
+
     @override_permission(WorkRequest, "can_retry", AllowAll)
     def test_retry_empty_workflow(self) -> None:
         """Test behaviour of retrying for an empty workflow."""
@@ -1946,50 +1952,160 @@ class WorkRequestTests(TestCase):
             allowed=[self.workflow],
         )
 
-    def test_last_activity_started_at(self) -> None:
-        """Test _last_activity returns started_at."""
-        wr = self.playground.create_work_request(started_at=timezone.now())
+    def test_flattened(self) -> None:
+        """Test _workflow_flattened."""
+        child_1 = self.workflow.create_child(task_name="noop")
+        child_2 = self.workflow.create_child(
+            task_type=TaskTypes.WORKFLOW, task_name="noop"
+        )
+        child_3 = child_2.create_child(task_name="noop")
 
-        self.assertEqual(wr._last_activity, wr.started_at)
-
-    def test_last_activity_completed_at(self) -> None:
-        """Test _last_activity returns completed_at."""
-        wr = self.playground.create_work_request(
-            started_at=timezone.now(), completed_at=timezone.now()
+        self.assertCountEqual(
+            self.workflow._workflow_flattened, [child_1, child_3]
         )
 
-        self.assertEqual(wr._last_activity, wr.completed_at)
+    def test_mark_aborted_propagates_last_activity_at(self) -> None:
+        """Test mark_aborted() propagates last_activity_at to workflow."""
+        wr = self.workflow.create_child("noop")
+        wr.mark_aborted()
 
-    def test_workflow_last_activity(self) -> None:
-        """Test workflow_last_activity returns _last_activity of children."""
-        wr_1 = self.workflow.create_child("noop")
-        wr_1.status = WorkRequest.Statuses.ABORTED
-        wr_1.completed_at = timezone.now()
-        wr_1.save()
-
-        wr_2 = self.workflow.create_child("noop")
-        wr_2.status = WorkRequest.Statuses.ABORTED
-        wr_2.completed_at = timezone.now()
-        wr_2.save()
+        self.workflow.refresh_from_db()
 
         self.assertEqual(
-            self.workflow.workflow_last_activity, wr_2.completed_at
+            self.workflow.workflow_last_activity_at, wr.completed_at
         )
 
-    def test_workflow_last_activity_no_children_none(self) -> None:
-        """Test workflow_last_activity returns None: no children."""
-        self.assertIsNone(self.workflow.workflow_last_activity)
+    def test_mark_running_propagates_last_activity_at(self) -> None:
+        """Test mark_running() propagates last_activity_at to workflow."""
+        wr = self.playground.create_work_request(
+            mark_running=True,
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+        self.assertTrue(wr.mark_running())
 
-    def test_workflow_last_activity_none(self) -> None:
-        """Test workflow_last_activity returns None: no activity."""
-        self.workflow.create_child("noop")
-        self.workflow.create_child("noop")
+        self.workflow.refresh_from_db()
 
-        self.assertIsNone(self.workflow.workflow_last_activity)
+        self.assertEqual(self.workflow.workflow_last_activity_at, wr.started_at)
+
+    def test_mark_completed_propagates_last_activity_at(self) -> None:
+        """Test mark_completed() propagates last_activity_at to workflow."""
+        wr = self.playground.create_work_request(
+            mark_running=True,
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+        wr.mark_running()
+        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            self.workflow.workflow_last_activity_at, wr.completed_at
+        )
+
+    def test_mark_aborted_updates_runtime_status(self) -> None:
+        """Test mark_aborted() updates workflow's runtime status."""
+        wr = self.playground.create_work_request(
+            mark_running=True,
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+
+        self.assertTrue(wr.mark_aborted())
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.ABORTED,
+        )
+
+    def test_mark_completed_updates_runtime_status(self) -> None:
+        """Test mark_completed() updates workflow's runtime status."""
+        wr = self.playground.create_work_request(
+            mark_running=True,
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+
+        wr.mark_running()
+        self.assertTrue(wr.mark_completed(WorkRequest.Results.SUCCESS))
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+
+    def test_mark_pending_updates_runtime_status(self) -> None:
+        """Test mark_pending() updates workflow's runtime status."""
+        wr = self.playground.create_work_request(
+            mark_running=True,
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+        wr.status = WorkRequest.Statuses.BLOCKED
+        wr.save()
+
+        wr.mark_pending()
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.PENDING,
+        )
+
+    def test_mark_running_updates_runtime_status(self) -> None:
+        """Test mark_running() updates workflow's runtime status."""
+        wr = self.playground.create_work_request(
+            assign_new_worker=True,
+            parent=self.workflow,
+            task_name="noop",
+        )
+        wr.mark_running()
+
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.RUNNING,
+        )
+
+    def test_workflow_update_runtime_status(self) -> None:
+        """Test workflow_update_runtime_status()."""
+        sub_workflow = self.playground.create_workflow(
+            parent=self.workflow,
+            task_name="noop",
+        )
+
+        self.assertIsNone(sub_workflow.workflow_runtime_status)
+        self.assertIsNone(self.workflow.workflow_runtime_status)
+
+        WorkRequest._workflow_update_runtime_status(sub_workflow)
+
+        sub_workflow.refresh_from_db()
+        self.workflow.refresh_from_db()
+
+        self.assertEqual(
+            sub_workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
+        self.assertEqual(
+            self.workflow.workflow_runtime_status,
+            WorkRequest.RuntimeStatuses.COMPLETED,
+        )
 
     @preserve_task_registry()
-    def test_workflow_runtime_status_needs_input(self) -> None:
-        """Test workflow_runtime_status returns NEEDS_INPUT."""
+    def test_compute_workflow_runtime_status_needs_input(self) -> None:
+        """Test compute_workflow_runtime_status returns NEEDS_INPUT."""
 
         class WaitNoop(
             TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
@@ -2009,12 +2125,12 @@ class WorkRequestTests(TestCase):
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.NEEDS_INPUT,
         )
 
-    def test_workflow_runtime_status_running(self) -> None:
-        """Test workflow_runtime_status returns RUNNING."""
+    def test_compute_workflow_runtime_status_running(self) -> None:
+        """Test compute_workflow_runtime_status returns RUNNING."""
         self.workflow.create_child(
             "noop",
             task_type=TaskTypes.WORKER,
@@ -2024,13 +2140,13 @@ class WorkRequestTests(TestCase):
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.RUNNING,
         )
 
     @preserve_task_registry()
-    def test_workflow_runtime_status_waiting(self) -> None:
-        """Test workflow_runtime_status returns WAITING."""
+    def test_compute_workflow_runtime_status_waiting(self) -> None:
+        """Test compute_workflow_runtime_status returns WAITING."""
 
         class WaitNoop(
             TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
@@ -2050,70 +2166,50 @@ class WorkRequestTests(TestCase):
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.WAITING,
         )
 
-    def test_workflow_runtime_status_pending(self) -> None:
-        """Test workflow_runtime_status returns PENDING."""
+    def test_compute_workflow_runtime_status_pending(self) -> None:
+        """Test compute_workflow_runtime_status returns PENDING."""
         self.workflow.create_child("noop", status=WorkRequest.Statuses.PENDING)
 
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.PENDING,
         )
 
-    def test_workflow_runtime_status_aborted(self) -> None:
-        """Test workflow_runtime_status returns ABORTED."""
+    def test_compute_workflow_runtime_status_aborted(self) -> None:
+        """Test compute_workflow_runtime_status returns ABORTED."""
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.ABORTED,
         )
 
-    def test_workflow_runtime_status_completed(self) -> None:
-        """Test workflow_runtime_status returns COMPLETED."""
+    def test_compute_workflow_runtime_status_completed(self) -> None:
+        """Test compute_workflow_runtime_status returns COMPLETED."""
         self.workflow.create_child(
             "noop", status=WorkRequest.Statuses.COMPLETED
         )
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.COMPLETED,
         )
 
-    def test_workflow_runtime_status_blocked(self) -> None:
-        """Test workflow_runtime_status returns BLOCKED."""
+    def test_compute_workflow_runtime_status_blocked(self) -> None:
+        """Test compute_workflow_runtime_status returns BLOCKED."""
         self.workflow.create_child("noop", status=WorkRequest.Statuses.BLOCKED)
         self.workflow.create_child("noop", status=WorkRequest.Statuses.ABORTED)
 
         self.assertEqual(
-            self.workflow.workflow_runtime_status,
+            compute_workflow_runtime_status(self.workflow),
             WorkRequest.RuntimeStatuses.BLOCKED,
         )
-
-    def test_workflow_last_activity_child_without_last_activity(self) -> None:
-        """Test workflow_last_activity returns None: one child, no activity."""
-        self.workflow.create_child("noop")
-
-        self.assertIsNone(self.workflow.workflow_last_activity)
-
-    def test_workflow_last_activity_with_sub_workflows(self) -> None:
-        """Test workflow_last_activity returns _last_activity of grand-child."""
-        sub_workflow = WorkRequest.objects.create_workflow(
-            template=self.template,
-            data={},
-            created_by=self.playground.get_default_user(),
-            parent=self.workflow,
-        )
-        wr = sub_workflow.create_child("noop")
-        wr.started_at = timezone.now()
-        wr.save()
-
-        self.assertEqual(self.workflow.workflow_last_activity, wr.started_at)
 
     def test_workflow_display_name_parameters_template_name(self) -> None:
         """Test workflow_display_name_parameters returns template name."""
@@ -2251,6 +2347,58 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(self.work_request.result, WorkRequest.Results.SUCCESS)
         assert self.work_request.completed_at is not None
         self.assertLess(self.work_request.completed_at, timezone.now())
+
+    def test_mark_completed_updates_workflow_last_activity_at(self) -> None:
+        """
+        Test mark_completed() updates its workflow's activity.
+
+        Only when the work request is part of a workflow.
+        """
+        template = self.playground.create_workflow_template("test", "noop")
+        workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
+        )
+        sub_workflow = workflow.create_child(
+            task_name="noop", task_type=TaskTypes.WORKFLOW
+        )
+        child = sub_workflow.create_child(task_name="noop")
+
+        child.mark_completed(WorkRequest.Results.SUCCESS)
+        workflow.refresh_from_db()
+        sub_workflow.refresh_from_db()
+
+        self.assertEqual(workflow.workflow_last_activity_at, child.completed_at)
+        self.assertEqual(
+            sub_workflow.workflow_last_activity_at, child.completed_at
+        )
+
+    def test_mark_running_updates_workflow_last_activity_at(self) -> None:
+        """
+        Test mark_running() updates its workflow's activity.
+
+        Only when the work request is part of a workflow.
+        """
+        template = self.playground.create_workflow_template("test", "noop")
+        workflow = WorkRequest.objects.create_workflow(
+            template=template,
+            data={},
+            created_by=self.playground.get_default_user(),
+        )
+        sub_workflow = workflow.create_child(
+            task_name="noop", task_type=TaskTypes.WORKFLOW
+        )
+        child = sub_workflow.create_child(task_name="noop")
+
+        child.mark_running()
+        workflow.refresh_from_db()
+        sub_workflow.refresh_from_db()
+
+        self.assertEqual(workflow.workflow_last_activity_at, child.started_at)
+        self.assertEqual(
+            sub_workflow.workflow_last_activity_at, child.started_at
+        )
 
     def test_mark_aborted(self) -> None:
         """Test WorkRequest.mark_aborted() changes status to aborted."""
