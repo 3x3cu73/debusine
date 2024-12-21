@@ -1,0 +1,1 @@
+Silence unnecessary logging when viewing invalid work requests.
