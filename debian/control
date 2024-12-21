@@ -32,6 +32,7 @@ Build-Depends:
  python3-email-validator <!nodoc>,
  python3-fabric <!nocheck>,
  python3-fasteners <!nodoc>,
+ python3-hatch-vcs,
  python3-hatchling,
  python3-jsonpath-rw <!nodoc>,
  python3-jwcrypto <!nocheck>,

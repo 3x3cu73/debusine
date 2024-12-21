@@ -122,7 +122,7 @@ unit-tests:
   <<: *unit-tests-coverage
   script:
     - *before-test
-    - apt-get -y install python3-hatchling
+    - apt-get -y install python3-hatch-vcs python3-hatchling
     - *unit-tests-shared-prepare
     - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1
     - *unit-tests-shared-cleanup
@@ -143,6 +143,19 @@ unit-tests-pip:
     - *unit-tests-shared-prepare
     - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1 TOTAL_COVERAGE=1"
     - *unit-tests-shared-cleanup
+
+# Pass git-derived version information through to the generated tarball.
+# This requires complete history.
+extract-source:
+  extends: .provisioning-extract-source
+  before_script:
+    - apt-get update
+    - apt-get -y install python3-hatch-vcs python3-hatchling
+    - git fetch --unshallow
+    - git fetch --tags https://salsa.debian.org/freexian-team/debusine
+    - hatchling version >debian/.salsa-ci-hatchling-version
+  variables:
+    SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
 
 autopkgtest:
   extends: .test-autopkgtest
