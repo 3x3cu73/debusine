@@ -19,9 +19,9 @@ Copyright: 2006-2023 Pygments team
 License: BSD-2-clause
 
 Files: debusine/web/static/web/icons/debian-openlogo-nd.svg
-Source: https://www.debian.org/logos/
 Copyright: Copyright (c) 1999 Software in the Public Interest, Inc.
 License: LGPL-3.0-or-later or CC-BY-SA-3.0
+Comment: https://www.debian.org/logos/
 
 Files: debusine/tasks/data/overlays/incus-agent/*
        debusine/tasks/executors/data/lxc.generator
