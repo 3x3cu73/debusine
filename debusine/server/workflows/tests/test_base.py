@@ -13,7 +13,7 @@ import logging
 from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import WorkRequest
+from debusine.db.models import ArtifactRelation, WorkRequest
 from debusine.server.workflows.base import (
     Workflow,
     WorkflowRunError,
@@ -56,6 +56,66 @@ class WorkflowTests(TestCase):
                     ArtifactCategory.SYSTEM_TARBALL,
                     ArtifactCategory.SYSTEM_IMAGE,
                 ],
+            )
+
+    def test_follow_artifact_relation_upload(self) -> None:
+        """Test finding a source package from an upload."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        test_artifact, _ = self.playground.create_artifact()
+
+        # Create some extra unrelated relations
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=upload_artifacts.binaries[0],
+            relation_type=ArtifactRelation.Relations.BUILT_USING,
+        )
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=test_artifact,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+
+        artifact = Workflow.follow_artifact_relation(
+            upload_artifacts.upload,
+            ArtifactRelation.Relations.EXTENDS,
+            ArtifactCategory.SOURCE_PACKAGE,
+        )
+        self.assertEqual(artifact, upload_artifacts.source)
+
+    def test_follow_artifact_relation_not_found(self) -> None:
+        """Test with a lone debian:upload (no relations)."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=False)
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Unable to find an artifact of category debian:source-package "
+            r'with a relationship of type extends from ".* debian:upload .*"',
+        ):
+            Workflow.follow_artifact_relation(
+                upload_artifacts.upload,
+                ArtifactRelation.Relations.EXTENDS,
+                ArtifactCategory.SOURCE_PACKAGE,
+            )
+
+    def test_follow_artifact_relation_multiple_found(self) -> None:
+        """Test with a debian:upload extending multiple srcpkgs."""
+        upload_artifacts = self.playground.create_upload_artifacts(source=True)
+        source2 = self.playground.create_source_artifact()
+        self.playground.create_artifact_relation(
+            artifact=upload_artifacts.upload,
+            target=source2,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"Multiple artifacts of category debian:source-package with "
+            r'a relationship of type extends from ".* debian:upload .*" found',
+        ):
+            Workflow.follow_artifact_relation(
+                upload_artifacts.upload,
+                ArtifactRelation.Relations.EXTENDS,
+                ArtifactCategory.SOURCE_PACKAGE,
             )
 
 

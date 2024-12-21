@@ -34,6 +34,7 @@ from debusine.client.models import (
 )
 from debusine.db.models import (
     Artifact,
+    ArtifactRelation,
     Collection,
     CollectionItem,
     TaskDatabase,
@@ -477,6 +478,30 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 f'Category of "{artifact}" is not one of '
                 f"{[category.value for category in categories]}"
             )
+
+    @staticmethod
+    def follow_artifact_relation(
+        artifact: Artifact,
+        relation_type: ArtifactRelation.Relations,
+        category: ArtifactCategory,
+    ) -> Artifact:
+        """Follow relations from artifact to find an artifact of category."""
+        try:
+            relation = artifact.relations.get(
+                type=relation_type, target__category=category
+            )
+        except ArtifactRelation.DoesNotExist:
+            raise TaskConfigError(
+                f"Unable to find an artifact of category {category.value} with "
+                f'a relationship of type {relation_type} from "{artifact}"'
+            )
+        except ArtifactRelation.MultipleObjectsReturned:
+            raise TaskConfigError(
+                f"Multiple artifacts of category {category.value} with "
+                f'a relationship of type {relation_type} from "{artifact}" '
+                f"found"
+            )
+        return relation.target
 
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:
