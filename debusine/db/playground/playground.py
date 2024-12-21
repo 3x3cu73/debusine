@@ -703,10 +703,10 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_minimal_binary_packages_artifact(
         self,
-        srcpkg_name: str,
-        srcpkg_version: str,
-        version: str,
-        architecture: str,
+        srcpkg_name: str = "hello",
+        srcpkg_version: str = "1.0-1",
+        version: str = "1.0-1",
+        architecture: str = "all",
     ) -> Artifact:
         """Create a minimal `debian:binary-packages` artifact."""
         artifact, _ = self.create_artifact(
