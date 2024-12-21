@@ -13,6 +13,7 @@ See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
 import logging
+import typing
 from abc import ABCMeta, abstractmethod
 from collections.abc import Iterable
 from typing import Any, TypeVar, TypedDict, cast
@@ -32,6 +33,7 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.db.models import (
+    Artifact,
     Collection,
     CollectionItem,
     TaskDatabase,
@@ -464,6 +466,17 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
+
+    @staticmethod
+    def ensure_artifact_categories(
+        artifact: Artifact, categories: typing.Collection[ArtifactCategory]
+    ) -> None:
+        """Ensure that artifact has a category in categories."""
+        if artifact.category not in categories:
+            raise TaskConfigError(
+                f'Category of "{artifact}" is not one of '
+                f"{[category.value for category in categories]}"
+            )
 
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:

@@ -12,6 +12,7 @@
 import logging
 from unittest import mock
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import (
     Workflow,
@@ -19,11 +20,43 @@ from debusine.server.workflows.base import (
     orchestrate_workflow,
 )
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
+
+
+class WorkflowTests(TestCase):
+    """Test the Workflow base class."""
+
+    def test_ensure_artifact_categories_matches(self) -> None:
+        """Test with a matching artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        Workflow.ensure_artifact_categories(
+            artifact, [ArtifactCategory.TEST, ArtifactCategory.UPLOAD]
+        )
+
+    def test_ensure_artifact_categories_mismatches(self) -> None:
+        """Test with a mis-matching artifact."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:system-tarball', 'debian:system-image'\]",
+        ):
+            Workflow.ensure_artifact_categories(
+                artifact,
+                [
+                    ArtifactCategory.SYSTEM_TARBALL,
+                    ArtifactCategory.SYSTEM_IMAGE,
+                ],
+            )
 
 
 class OrchestrateWorkflowTests(TestCase):
