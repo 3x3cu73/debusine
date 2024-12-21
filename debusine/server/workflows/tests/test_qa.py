@@ -27,6 +27,7 @@ from debusine.server.workflows.models import (
     QAWorkflowData,
     SbuildWorkflowData,
 )
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -187,9 +188,9 @@ class QAWorkflowTests(TestCase):
         workflow = QAWorkflow(wr)
 
         with self.assertRaisesRegex(
-            ValueError,
-            f"source artifact is type '{ArtifactCategory.TEST}' instead of "
-            f"{ArtifactCategory.SOURCE_PACKAGE}",
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:source-package'\]",
         ):
             workflow.compute_dynamic_data(TaskDatabase(wr))
 

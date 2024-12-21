@@ -66,11 +66,9 @@ class DebianPipelineWorkflow(
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
-            raise ValueError(
-                f"source artifact is type {artifact.category!r}"
-                f" instead of {ArtifactCategory.SOURCE_PACKAGE}"
-            )
+        self.ensure_artifact_categories(
+            artifact, [ArtifactCategory.SOURCE_PACKAGE]
+        )
         return artifact
 
     @cached_property

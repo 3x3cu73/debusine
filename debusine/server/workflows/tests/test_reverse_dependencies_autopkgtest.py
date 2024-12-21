@@ -40,6 +40,7 @@ from debusine.server.workflows.reverse_dependencies_autopkgtest import (
     _BinaryPackage,
     _SourcePackage,
 )
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
@@ -292,9 +293,9 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         )
 
         with self.assertRaisesRegex(
-            ValueError,
-            f"Expected source_artifact to be of category "
-            f"{ArtifactCategory.SOURCE_PACKAGE}; got {ArtifactCategory.TEST}",
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:source-package'\]",
         ):
             workflow.get_reverse_dependencies()
 

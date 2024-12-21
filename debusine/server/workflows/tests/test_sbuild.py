@@ -28,6 +28,7 @@ from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
     BackendType,
@@ -914,7 +915,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
-            ValueError, f"source artifact is type '{ArtifactCategory.TEST}'"
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:source-package'\]",
         ):
             orchestrator.source_package
 
