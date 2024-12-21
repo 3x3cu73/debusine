@@ -503,6 +503,31 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             )
         return relation.target
 
+    @classmethod
+    def locate_debian_source_package(cls, artifact: Artifact) -> Artifact:
+        """
+        Accept a debian:upload or debian:source-package in a workflow.
+
+        Resolve to the debian:source-package.
+        """
+        cls.ensure_artifact_categories(
+            artifact,
+            [ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+        )
+        match artifact.category:
+            case ArtifactCategory.SOURCE_PACKAGE:
+                return artifact
+            case ArtifactCategory.UPLOAD:
+                return cls.follow_artifact_relation(
+                    artifact,
+                    ArtifactRelation.Relations.EXTENDS,
+                    ArtifactCategory.SOURCE_PACKAGE,
+                )
+            case _ as unreachable:  # pragma: no cover
+                raise AssertionError(
+                    f"Unexpected artifact category: {unreachable}"
+                )
+
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:
     """

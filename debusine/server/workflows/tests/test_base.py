@@ -118,6 +118,30 @@ class WorkflowTests(TestCase):
                 ArtifactCategory.SOURCE_PACKAGE,
             )
 
+    def test_locate_debian_source_package_with_srcpkg(self) -> None:
+        """Test with a debian:source-package."""
+        source_artifact = self.playground.create_source_artifact()
+        result = Workflow.locate_debian_source_package(source_artifact)
+        self.assertEqual(result, source_artifact)
+
+    def test_locate_debian_source_package_with_upload(self) -> None:
+        """Test with a debian:source-package."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        result = Workflow.locate_debian_source_package(upload_artifacts.upload)
+        self.assertEqual(result, upload_artifacts.source)
+
+    def test_locate_debian_source_package_with_junk(self) -> None:
+        """Test with a debian:source-package."""
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:source-package', 'debian:upload'\]",
+        ):
+            Workflow.locate_debian_source_package(artifact)
+
 
 class OrchestrateWorkflowTests(TestCase):
     """Test orchestrate_workflow()."""
