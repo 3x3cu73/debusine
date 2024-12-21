@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Tests for the base views."""
 
+from importlib.metadata import PackageNotFoundError
 from typing import cast
 from unittest import mock
 
@@ -135,6 +136,33 @@ class TestBaseUI(ViewTestMixin, TestCase):
             ordered=False,
         )
 
+    def test_get_context_data_with_version(self) -> None:
+        """get_context_data returns debusine's version if known."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
+        view = BaseUIView()
+
+        with mock.patch(
+            "debusine.web.views.base.version", return_value="0.1.0"
+        ) as mock_version:
+            ctx = view.get_context_data()
+
+        self.assertEqual(ctx["debusine_version"], "0.1.0")
+        mock_version.assert_called_once_with("debusine")
+
+    def test_get_context_data_without_version(self) -> None:
+        """get_context_data tolerates not knowing debusine's version."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
+        view = BaseUIView()
+
+        with mock.patch(
+            "debusine.web.views.base.version", side_effect=PackageNotFoundError
+        ):
+            ctx = view.get_context_data()
+
+        self.assertNotIn("debusine_version", ctx)
+
     def test_navbar_not_logged_in(self) -> None:
         """Test the navbar with no user and no current workspace."""
         context.set_scope(self.scenario.scope)
@@ -187,3 +215,33 @@ class TestBaseUI(ViewTestMixin, TestCase):
         self.assertNavHasCollections(tree, self.scenario.workspace)
         self.assertNavHasWorkspaces(tree, self.scenario.workspace, [a, b])
         self.assertNavHasUser(tree, self.scenario.user)
+
+    def test_footer_with_version(self) -> None:
+        """The footer shows debusine's version if known."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
+        with mock.patch(
+            "debusine.web.views.base.version", return_value="0.1.0"
+        ):
+            response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertTextContentEqual(
+            tree.xpath("//footer/p")[-1],
+            "Documentation • Bugs • Code • Contributing • 0.1.0",
+        )
+
+    def test_footer_without_version(self) -> None:
+        """The footer skips debusine's version if not known."""
+        context.set_scope(self.scenario.scope)
+        context.set_user(AnonymousUser())
+        with mock.patch(
+            "debusine.web.views.base.version", side_effect=PackageNotFoundError
+        ):
+            response = self.render_base()
+        tree = self.assertHTMLValid(response)
+
+        self.assertTextContentEqual(
+            tree.xpath("//footer/p")[-1],
+            "Documentation • Bugs • Code • Contributing",
+        )

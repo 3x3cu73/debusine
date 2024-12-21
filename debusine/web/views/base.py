@@ -12,6 +12,7 @@
 import abc
 import logging
 from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError, version
 from typing import Any, NoReturn, TYPE_CHECKING
 
 from django.core.exceptions import PermissionDenied
@@ -157,6 +158,10 @@ class BaseUIView(ContextMixin, View):
             ctx["workspace_collections"] = (
                 context.workspace.collections.can_display(context.user)
             )
+        try:
+            ctx["debusine_version"] = version("debusine")
+        except PackageNotFoundError:
+            pass
         return ctx
 
     def _raise_workspace_not_found(
