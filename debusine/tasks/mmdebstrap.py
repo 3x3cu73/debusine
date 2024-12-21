@@ -81,7 +81,7 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
             # case find fails with
             # "Failed to restore initial working directory"
             (
-                '--customize-hook=cd "$1"; '
+                '--customize-hook=cd "$1" && '
                 "find etc/apt/sources.list.d -type f -delete"
             ),
             (

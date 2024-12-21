@@ -184,7 +184,7 @@ class MmDebstrapTests(ExternalTaskHelperMixin[MmDebstrap], TestCase):
             "--verbose",
             "--hook-dir=/usr/share/mmdebstrap/hooks/maybe-jessie-or-older",
             (
-                '--customize-hook=cd "$1"; '
+                '--customize-hook=cd "$1" && '
                 "find etc/apt/sources.list.d -type f -delete"
             ),
             (
