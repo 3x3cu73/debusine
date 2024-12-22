@@ -20,6 +20,7 @@ from debusine.server.workflows.base import (
     orchestrate_workflow,
 )
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.noop import NoopWorkflow
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
@@ -28,7 +29,7 @@ from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
 
-class WorkflowTests(TestCase):
+class WorkflowClassTests(TestCase):
     """Test the Workflow base class."""
 
     def test_ensure_artifact_categories_matches(self) -> None:
@@ -141,6 +142,36 @@ class WorkflowTests(TestCase):
             r"\['debian:source-package', 'debian:upload'\]",
         ):
             Workflow.locate_debian_source_package(artifact)
+
+
+class WorkflowInstanceTests(TestCase):
+    """Test instances of the Workflow class."""
+
+    def setUp(self) -> None:
+        """Create a NoopWorkflow for testing."""
+        super().setUp()
+        w = self.playground.create_workflow(task_name="noop")
+        self.workflow = NoopWorkflow(w)
+
+    def test_locate_debian_source_package_lookup_srcpkg(self) -> None:
+        """Test locate_debian_source_package_lookup() with a source package."""
+        source_artifact = self.playground.create_source_artifact()
+        self.assertEqual(
+            self.workflow.locate_debian_source_package_lookup(
+                source_artifact.id
+            ),
+            source_artifact.id,
+        )
+
+    def test_locate_debian_source_package_lookup_upload(self) -> None:
+        """Test locate_debian_source_package_lookup() with a debian:upload."""
+        artifacts = self.playground.create_upload_artifacts()
+        self.assertEqual(
+            self.workflow.locate_debian_source_package_lookup(
+                artifacts.upload.id
+            ),
+            f"{artifacts.source.id}@artifacts",
+        )
 
 
 class OrchestrateWorkflowTests(TestCase):

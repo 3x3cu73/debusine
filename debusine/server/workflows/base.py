@@ -528,6 +528,31 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                     f"Unexpected artifact category: {unreachable}"
                 )
 
+    def locate_debian_source_package_lookup(
+        self, lookup: LookupSingle
+    ) -> LookupSingle:
+        """
+        Return a lookup to a debian:source-packge.
+
+        If the specified lookup returns a debian:source-package, return it.
+        If it returns a debian:upload, find the related debian:source-package
+        and return a lookup to it.
+        """
+        artifact = lookup_single(
+            lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        if artifact.category == ArtifactCategory.UPLOAD:
+            source_package = self.locate_debian_source_package(artifact)
+            return f"{source_package.id}@artifacts"
+        self.ensure_artifact_categories(
+            artifact, [ArtifactCategory.SOURCE_PACKAGE]
+        )
+        return lookup
+
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:
     """
