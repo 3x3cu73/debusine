@@ -295,7 +295,7 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package'\]",
+            r"\['debian:source-package', 'debian:upload'\]",
         ):
             workflow.get_reverse_dependencies()
 
@@ -514,6 +514,34 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                 "sid/source-version:depends_2.32.3+dfsg-1": (
                     "sid/binary-version:python3-depends_2.32.3+dfsg-1_all",
                     "sid/binary-version:depends-doc_2.32.3+dfsg-1_all",
+                ),
+            },
+        )
+
+        upload_artifacts = self.playground.create_upload_artifacts(
+            src_name="python-urllib3",
+            version="2.0.7-2",
+            binaries=["python3-urllib3"],
+        )
+        workflow = self.create_rdep_autopkgtest_workflow(
+            extra_task_data={
+                "source_artifact": upload_artifacts.upload.id,
+                "binary_artifacts": [upload_artifacts.binaries[0].id],
+                "suite_collection": sid.id,
+            }
+        )
+        self.assert_reverse_dependencies(
+            workflow,
+            {
+                "sid/source-version:pre-depends_1.0": (
+                    "sid/binary-version:python3-pre-depends_1:1.0_all",
+                ),
+                "sid/source-version:depends_2.32.3+dfsg-1": (
+                    "sid/binary-version:python3-depends_2.32.3+dfsg-1_all",
+                    "sid/binary-version:depends-doc_2.32.3+dfsg-1_all",
+                ),
+                "sid/source-version:trigger_2": (
+                    "sid/binary-version:trigger_2_all",
                 ),
             },
         )
