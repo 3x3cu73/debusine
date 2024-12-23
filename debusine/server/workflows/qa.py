@@ -12,7 +12,7 @@
 from functools import cached_property
 
 from debusine.artifacts import SourcePackage
-from debusine.artifacts.models import ArtifactCategory, DebianSourcePackage
+from debusine.artifacts.models import DebianSourcePackage
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact
 from debusine.server.collections.lookup import lookup_single
@@ -51,10 +51,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        self.ensure_artifact_categories(
-            artifact, [ArtifactCategory.SOURCE_PACKAGE]
-        )
-        return artifact
+        return self.locate_debian_source_package(artifact)
 
     @cached_property
     def source_package_data(self) -> DebianSourcePackage:

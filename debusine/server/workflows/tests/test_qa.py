@@ -172,7 +172,7 @@ class QAWorkflowTests(TestCase):
         )
 
     def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:
-        """`source_artifact` must be a `debian:source-package`."""
+        """`source_artifact` must be a source-package or upload."""
         artifact, _ = self.create_artifact(category=ArtifactCategory.TEST)
         wr = self.playground.create_workflow(
             task_name="qa",
@@ -190,9 +190,26 @@ class QAWorkflowTests(TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package'\]",
+            r"\['debian:source-package', 'debian:upload'\]",
         ):
             workflow.compute_dynamic_data(TaskDatabase(wr))
+
+    def test_source_package_upload(self) -> None:
+        """`source_artifact` can be an upload."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        wr = self.playground.create_workflow(
+            task_name="qa",
+            task_data=QAWorkflowData(
+                source_artifact=upload_artifacts.upload.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    ["internal@collections/name:build-amd64"]
+                ),
+                vendor="debian",
+                codename="sid",
+            ),
+        )
+        workflow = QAWorkflow(wr)
+        self.assertEqual(workflow.source_package, upload_artifacts.source)
 
     @preserve_task_registry()
     def test_populate(self) -> None:
