@@ -11,7 +11,9 @@ This workflow takes a source package and creates sbuild work requests (see
   * ``prefix`` (optional): prefix this string to the item names provided in
     the internal collection
 
-  * ``input`` (required): see :ref:`package-build-task`
+  * ``input`` (required): see :ref:`package-build-task`.
+    ``source_artifact`` may be a ``debian:source-package`` or a
+    ``debian:upload``.
   * ``target_distribution`` (required string): ``vendor:codename`` to specify
     the environment to use for building. It will be used to determine
     ``distribution`` or ``environment``, depending on ``backend``.
