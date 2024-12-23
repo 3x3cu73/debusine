@@ -8,6 +8,7 @@ Development blueprints
 
     permissions
     permission-predicates
+    signing-permissions
     ui-views
     package-upload
     task-configuration
