@@ -182,6 +182,52 @@ class CollectionItemMatcher(BaseTaskDataModel):
     value: Any
 
 
+class ExtraRepository(BaseTaskDataModel):
+    """extra_repositories for Debian tasks."""
+
+    url: pydantic.AnyUrl
+    suite: str
+    components: list[str] | None = None
+    signing_key: str | None = None
+
+    @pydantic.validator("suite")
+    @classmethod
+    def suite_regex(cls, suite: str) -> str:
+        """Ensure that suite matches a regex."""
+        # Replace with an Annotated[str] in pydantic 2
+        if not re.match(r"^(\w|[./ -])+$", suite):
+            raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
+        return suite
+
+    @pydantic.validator("components")
+    @classmethod
+    def components_regex(cls, components: list[str]) -> list[str]:
+        """Ensure that suite matches a regex."""
+        # Replace with an Annotated[str] in pydantic 2
+        for component in components:
+            if not re.match(r"^(\w|-)+$", component):
+                raise ValueError(
+                    f"Invalid component {component}, must match (\\w|-)+"
+                )
+        return components
+
+    @pydantic.root_validator
+    @classmethod
+    def flat_repository(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Check if suite is a flat repository."""
+        suite = values.get("suite")
+        components = values.get("components")
+        if suite and suite.endswith("/"):
+            if components is not None:
+                raise ValueError(
+                    "Components cannot be specified for a flat "
+                    "repository (where the suite ends with /)"
+                )
+        elif not components:
+            raise ValueError("Components must be specified")
+        return values
+
+
 class LookupDict(BaseTaskDataModel):
     """Dictionary lookups for collection items."""
 
@@ -970,59 +1016,13 @@ class SbuildBuildComponent(StrEnum):
     SOURCE = "source"
 
 
-class SbuildExtraRepository(BaseTaskDataModel):
-    """extra_repositories for sbuild task."""
-
-    url: pydantic.AnyUrl
-    suite: str
-    components: list[str] | None = None
-    signing_key: str | None = None
-
-    @pydantic.validator("suite")
-    @classmethod
-    def suite_regex(cls, suite: str) -> str:
-        """Ensure that suite matches a regex."""
-        # Replace with an Annotated[str] in pydantic 2
-        if not re.match(r"^(\w|[./ -])+$", suite):
-            raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
-        return suite
-
-    @pydantic.validator("components")
-    @classmethod
-    def components_regex(cls, components: list[str]) -> list[str]:
-        """Ensure that suite matches a regex."""
-        # Replace with an Annotated[str] in pydantic 2
-        for component in components:
-            if not re.match(r"^(\w|-)+$", component):
-                raise ValueError(
-                    f"Invalid component {component}, must match (\\w|-)+"
-                )
-        return components
-
-    @pydantic.root_validator
-    @classmethod
-    def flat_repository(cls, values: dict[str, Any]) -> dict[str, Any]:
-        """Check if suite is a flat repository."""
-        suite = values.get("suite")
-        components = values.get("components")
-        if suite and suite.endswith("/"):
-            if components is not None:
-                raise ValueError(
-                    "Components cannot be specified for a flat "
-                    "repository (where the suite ends with /)"
-                )
-        elif not components:
-            raise ValueError("Components must be specified")
-        return values
-
-
 class SbuildData(BaseTaskDataWithExecutor):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
     host_architecture: str
     distribution: str | None = None
-    extra_repositories: list[SbuildExtraRepository] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )

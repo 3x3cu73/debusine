@@ -561,12 +561,12 @@ class AutopkgtestDataTests(TestCase):
                     )
 
 
-class SbuildExtraRepositoryTests(TestCase):
-    """Tests for SbuildExtraRepository."""
+class ExtraRepositoryTests(TestCase):
+    """Tests for ExtraRepository."""
 
     def test_valid_sources(self) -> None:
         """Accept a typical valid source."""
-        task_models.SbuildExtraRepository.parse_obj(
+        task_models.ExtraRepository.parse_obj(
             {
                 "url": "http://deb.debian.org/debian",
                 "suite": "bookworm",
@@ -576,7 +576,7 @@ class SbuildExtraRepositoryTests(TestCase):
 
     def test_source_with_key(self) -> None:
         """Accept a valid flat source with a key."""
-        task_models.SbuildExtraRepository.parse_obj(
+        task_models.ExtraRepository.parse_obj(
             {
                 "url": "http://example.com/repo",
                 "suite": "./",
@@ -589,7 +589,7 @@ class SbuildExtraRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "invalid or missing URL scheme"
         ):
-            task_models.SbuildExtraRepository.parse_obj(
+            task_models.ExtraRepository.parse_obj(
                 {
                     "url": "file:/etc/passwd",
                     "suite": "bookworm",
@@ -600,7 +600,7 @@ class SbuildExtraRepositoryTests(TestCase):
     def test_crazy_suite(self) -> None:
         """Reject an unreasonable suite."""
         with self.assertRaisesRegex(ValueError, "Invalid suite b@d_suite"):
-            task_models.SbuildExtraRepository.parse_obj(
+            task_models.ExtraRepository.parse_obj(
                 {
                     "url": "http://example.com/",
                     "suite": "b@d_suite",
@@ -613,7 +613,7 @@ class SbuildExtraRepositoryTests(TestCase):
         with self.assertRaisesRegex(
             ValueError, "Components cannot be specified for a flat repository"
         ):
-            task_models.SbuildExtraRepository.parse_obj(
+            task_models.ExtraRepository.parse_obj(
                 {
                     "url": "http://example.com/",
                     "suite": "flat/",
@@ -624,7 +624,7 @@ class SbuildExtraRepositoryTests(TestCase):
     def test_crazy_component(self) -> None:
         """Reject an unreasonable component."""
         with self.assertRaisesRegex(ValueError, "Invalid component foo/bar"):
-            task_models.SbuildExtraRepository.parse_obj(
+            task_models.ExtraRepository.parse_obj(
                 {
                     "url": "http://example.com/",
                     "suite": "bookworm",

@@ -28,12 +28,12 @@ from debusine.tasks.models import (
     AutopkgtestTimeout,
     BackendType,
     BaseTaskData,
+    ExtraRepository,
     LintianFailOnSeverity,
     LintianOutput,
     LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
-    SbuildExtraRepository,
     SbuildInput,
     empty_lookup_multiple,
 )
@@ -126,7 +126,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     )
     arch_all_host_architecture: str = "amd64"
     environment_variant: str | None = None
-    extra_repositories: list[SbuildExtraRepository] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
