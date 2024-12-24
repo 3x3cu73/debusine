@@ -49,10 +49,9 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``debug_level`` (optional, defaults to 0): a debug level between 0 and
   3. Translates into ``-d`` up to ``-ddd`` command line options.
 
-* ``extra_apt_sources`` (optional): a list of APT sources. Each APT source
-  is described by a single line (``deb http://MIRROR CODENAME
-  COMPONENT``) that is copied to a file in /etc/apt/sources.list.d.
-  Translates into ``--add-apt-source`` command line options.
+* ``extra_repositories`` (optional): a list of extra repositories to enable.
+  Each repository is described by the same dictionary as the
+  ``extra_repositories`` option in the :ref:`package-build-task`.
 
 * ``use_packages_from_base_repository`` (optional, defaults to False): if
   True, then we pass ``--apt-default-release=$DISTRIBUTION`` with the name

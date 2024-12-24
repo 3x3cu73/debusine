@@ -167,7 +167,7 @@ class AutopkgtestViewTests(TestCase):
                     "context_artifacts": {"lookup": [], "artifacts": []},
                     "debug_level": 0,
                     "exclude_tests": [],
-                    "extra_apt_sources": [],
+                    "extra_repositories": None,
                     "extra_environment": {},
                     "fail_on_scenarios": ["failed"],
                     "host_architecture": "amd64",

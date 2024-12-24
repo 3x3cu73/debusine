@@ -640,7 +640,9 @@ class AutopkgtestTimeout(BaseTaskDataModel):
     copy_: int | None = pydantic.Field(alias="copy", ge=0)
 
 
-class AutopkgtestData(BaseTaskDataWithExecutor):
+class AutopkgtestData(
+    BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories
+):
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
@@ -648,7 +650,6 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
-    extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
     use_packages_from_base_repository: bool = False
     extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
     needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN

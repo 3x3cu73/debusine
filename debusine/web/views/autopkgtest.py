@@ -105,7 +105,7 @@ class AutopkgtestView(WorkRequestPlugin):
             "include_tests": task_data.include_tests,
             "exclude_tests": task_data.exclude_tests,
             "debug_level": task_data.debug_level,
-            "extra_apt_sources": task_data.extra_apt_sources,
+            "extra_repositories": task_data.extra_repositories,
             "use_packages_from_base_repository": (
                 task_data.use_packages_from_base_repository
             ),
