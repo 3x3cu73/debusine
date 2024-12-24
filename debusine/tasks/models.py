@@ -201,8 +201,10 @@ class ExtraRepository(BaseTaskDataModel):
 
     @pydantic.validator("components")
     @classmethod
-    def components_regex(cls, components: list[str]) -> list[str]:
+    def components_regex(cls, components: list[str] | None) -> list[str] | None:
         """Ensure that suite matches a regex."""
+        if not components:
+            return None
         # Replace with an Annotated[str] in pydantic 2
         for component in components:
             if not re.match(r"^(\w|-)+$", component):

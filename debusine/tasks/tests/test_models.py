@@ -584,6 +584,17 @@ class ExtraRepositoryTests(TestCase):
             }
         )
 
+    def test_flat_source_with_empty_components_list(self) -> None:
+        """Rewrite an empty components list to None."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/repo",
+                "suite": "./",
+                "components": [],
+            }
+        )
+        self.assertIsNone(repo.components)
+
     def test_file_url(self) -> None:
         """Reject a file:// URL."""
         with self.assertRaisesRegex(
