@@ -1,0 +1,1 @@
+Display git-based version information in footer.
