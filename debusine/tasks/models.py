@@ -1006,7 +1006,7 @@ class PiupartsDataInput(BaseTaskDataModel):
     binary_artifacts: LookupMultiple
 
 
-class PiupartsData(BaseTaskDataWithExecutor):
+class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Piuparts task."""
 
     input: PiupartsDataInput

@@ -1412,6 +1412,20 @@ class ExtraRepositoryMixin(
         """Determine if codename supports deb822 sources."""
         return codename not in ("jessie", "trusty")
 
+    def supports_inline_signed_by(self, codename: str) -> bool:
+        """Determine if codename supports inline signatures."""
+        # apt < 2.3.10 has no support for keys inline in Signed-By
+        return codename not in (
+            "jessie",
+            "stretch",
+            "buster",
+            "bullseye",
+            "trusty",
+            "xenial",
+            "bionic",
+            "focal",
+        )
+
     def write_extra_repository_config(
         self, codename: str, destination: Path
     ) -> None:
@@ -1424,17 +1438,7 @@ class ExtraRepositoryMixin(
         extra_repository_sources will be populated with deb822 sources files,
         if supported.
         """
-        # apt < 2.3.10 has no support for keys inline in Signed-By
-        inline_signed_by = codename not in (
-            "jessie",
-            "stretch",
-            "buster",
-            "bullseye",
-            "trusty",
-            "xenial",
-            "bionic",
-            "focal",
-        )
+        inline_signed_by = self.supports_inline_signed_by(codename)
         for i, extra_repo in enumerate(self.data.extra_repositories or []):
             if not inline_signed_by:
                 if extra_repo.signing_key:

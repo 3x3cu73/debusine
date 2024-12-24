@@ -2107,6 +2107,13 @@ class ExtraRepositoryMixinTests(TestCase):
         self.assertTrue(self.task.supports_deb822_sources("stretch"))
         self.assertTrue(self.task.supports_deb822_sources("xenial"))
 
+    def test_supports_inline_signed_by(self) -> None:
+        """Test supports_inline_signed_by with 4 sample distributions."""
+        self.assertFalse(self.task.supports_deb822_sources("jessie"))
+        self.assertFalse(self.task.supports_deb822_sources("trusty"))
+        self.assertTrue(self.task.supports_deb822_sources("bookworm"))
+        self.assertTrue(self.task.supports_deb822_sources("jammy"))
+
     def test_write_extra_repository_config_jessie_no_keys(self) -> None:
         """Test repositories without deb822 or keys."""
         self.configure_extra_repositories(
