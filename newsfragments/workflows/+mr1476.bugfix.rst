@@ -1,1 +1,0 @@
-:ref:`make_signed_source <workflow-make-signed-source>`, :ref:`package_upload <workflow-package-upload>`: Fix invalid creation of some child work requests.  Add validation to catch such problems in future.

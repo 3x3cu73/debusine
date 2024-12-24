@@ -1,1 +1,0 @@
-Check work request status when running Celery tasks, to guard against mistakes elsewhere.

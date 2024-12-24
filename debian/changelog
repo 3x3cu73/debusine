@@ -1,3 +1,12 @@
+debusine (0.8.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Enforce permissions in many more places.
+    - Reorganize web UI URLs around scopes and workspaces.
+    - Add package_publish and reverse_dependencies_autopkgtest workflows.
+
+ -- Colin Watson <cjwatson@debian.org>  Thu, 26 Dec 2024 00:07:47 +0000
+
 debusine (0.7.2) unstable; urgency=medium
 
   * Use hello from bookworm in piuparts integration test.

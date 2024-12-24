@@ -1,1 +1,0 @@
-:ref:`Sbuild <task-sbuild>`: Drop the redundant ``--no-clean`` argument.

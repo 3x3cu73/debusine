@@ -1,1 +1,0 @@
-Show the current scope as the "brand", with an optional label and icon.

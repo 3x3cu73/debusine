@@ -1,1 +1,0 @@
-Document scope as required in client configuration, and simplify example if there is only one.

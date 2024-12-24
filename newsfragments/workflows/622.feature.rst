@@ -1,1 +1,0 @@
-:ref:`sbuild <workflow-sbuild>`: Implement ``extra_repositories``.
