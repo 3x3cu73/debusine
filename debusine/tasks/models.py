@@ -17,6 +17,8 @@ from itertools import groupby
 from pathlib import Path
 from typing import Annotated, Any, Generic, Literal, TypeAlias, TypeVar, Union
 
+import debian.deb822 as deb822
+
 try:
     import pydantic.v1 as pydantic
 except ImportError:
@@ -228,6 +230,37 @@ class ExtraRepository(BaseTaskDataModel):
         elif not components:
             raise ValueError("Components must be specified")
         return values
+
+    def as_oneline_source(self, signed_by_filename: str | None = None) -> str:
+        """Render a one-line sources.list entry."""
+        parts = ["deb"]
+        if self.signing_key:
+            if not signed_by_filename:
+                raise ValueError("No signed_by_filename specified")
+            parts.append(f"[signed-by={signed_by_filename}]")
+        parts.append(self.url)
+        parts.append(self.suite)
+        if self.components:
+            parts += self.components
+        return ' '.join(parts)
+
+    def as_deb822_source(self, signed_by_filename: str | None = None) -> str:
+        """Render a Deb822 sources.list.d entry."""
+        source = deb822.Deb822()
+        source["Types"] = "deb"
+        source["URIs"] = self.url
+        source["Suites"] = self.suite
+        if self.components:
+            source["Components"] = " ".join(self.components)
+        if self.signing_key:
+            if signed_by_filename:
+                source["Signed-By"] = signed_by_filename
+            else:
+                source["Signed-By"] = "\n" + "\n".join(
+                    " " + (line or ".")
+                    for line in self.signing_key.splitlines()
+                )
+        return source.dump()
 
 
 class LookupDict(BaseTaskDataModel):
@@ -540,6 +573,12 @@ class BaseTaskDataWithExecutor(BaseTaskData):
 
     backend: BackendType = BackendType.AUTO
     environment: LookupSingle | None = None
+
+
+class BaseTaskDataWithExtraRepositories(BaseTaskData):
+    """Base task data with fields used to configure extra_repositories."""
+
+    extra_repositories: list[ExtraRepository] | None = None
 
 
 class BaseDynamicTaskData(BaseTaskDataModel):
@@ -1018,13 +1057,12 @@ class SbuildBuildComponent(StrEnum):
     SOURCE = "source"
 
 
-class SbuildData(BaseTaskDataWithExecutor):
+class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
     host_architecture: str
     distribution: str | None = None
-    extra_repositories: list[ExtraRepository] | None = None
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )

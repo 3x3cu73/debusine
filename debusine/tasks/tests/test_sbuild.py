@@ -573,215 +573,6 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         ):
             self.task._environment_codename()
 
-    def test_write_extra_repository_config_jessie_no_keys(self) -> None:
-        """Test repositories without deb822 or keys."""
-        directory = self.create_temporary_directory()
-        source_artifact = self.fake_debian_source_package_artifact()
-        self.configure_task(
-            override={
-                "distribution": "jessie",
-                "input": {
-                    "source_artifact": source_artifact.id,
-                },
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net",
-                        "suite": "bookworm",
-                        "components": ["main"],
-                    },
-                ],
-            }
-        )
-        self.mock_debusine()
-
-        self.task._write_extra_repository_config(directory)
-
-        self.assertEqual(self.task._extra_repository_keys, [])
-        self.assertEqual(self.task._extra_repository_sources, [])
-
-    def test_write_extra_repository_config_two_keys(self) -> None:
-        """Test repositories with two keys."""
-        directory = self.create_temporary_directory()
-        source_artifact = self.fake_debian_source_package_artifact()
-        self.configure_task(
-            override={
-                "distribution": "jessie",
-                "input": {
-                    "source_artifact": source_artifact.id,
-                },
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net/",
-                        "suite": "a",
-                        "components": ["a"],
-                        "signing_key": "KEY A",
-                    },
-                    {
-                        "url": "http://example.net/",
-                        "suite": "b/",
-                        "signing_key": "KEY B",
-                    },
-                ],
-            }
-        )
-        self.mock_debusine()
-
-        self.task._write_extra_repository_config(directory)
-
-        self.assertEqual(len(self.task._extra_repository_keys), 2)
-        expected_keys = ["KEY A\n", "KEY B\n"]
-        for key_file, expected_key in zip(
-            self.task._extra_repository_keys, expected_keys
-        ):
-            self.assertEqual(key_file.read_text(), expected_key)
-
-        self.assertEqual(self.task._extra_repository_sources, [])
-
-    def test_write_extra_repository_config_deb822_flat(self) -> None:
-        """Test repositories in deb822 format, without keys."""
-        directory = self.create_temporary_directory()
-        source_artifact = self.fake_debian_source_package_artifact()
-        self.configure_task(
-            override={
-                "input": {
-                    "source_artifact": source_artifact.id,
-                },
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net",
-                        "suite": "flat/",
-                    },
-                ],
-            }
-        )
-        self.mock_debusine()
-
-        self.task._write_extra_repository_config(directory)
-
-        self.assertEqual(self.task._extra_repository_keys, [])
-        self.assertEqual(len(self.task._extra_repository_sources), 1)
-        self.assertEqual(
-            self.task._extra_repository_sources[0].read_text(),
-            textwrap.dedent(
-                """\
-                Types: deb
-                URIs: http://example.net
-                Suites: flat/
-                """
-            ),
-        )
-
-    def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
-        """Test repositories in deb822 format with keys in apt < 2.3.10."""
-        directory = self.create_temporary_directory()
-        source_artifact = self.fake_debian_source_package_artifact()
-        self.configure_task(
-            override={
-                "input": {
-                    "source_artifact": source_artifact.id,
-                },
-                "distribution": "bullseye",
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net",
-                        "suite": "bullseye",
-                        "components": ["main", "non-free"],
-                        "signing_key": "\n".join(
-                            (
-                                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                                "",
-                                "ABCDEFGHI",
-                                "-----END PGP PUBLIC KEY BLOCK-----",
-                            )
-                        ),
-                    },
-                ],
-            }
-        )
-        self.mock_debusine()
-
-        self.task._write_extra_repository_config(directory)
-
-        self.assertEqual(len(self.task._extra_repository_keys), 1)
-        self.assertEqual(
-            self.task._extra_repository_keys[0].read_text(),
-            textwrap.dedent(
-                """\
-                -----BEGIN PGP PUBLIC KEY BLOCK-----
-
-                ABCDEFGHI
-                -----END PGP PUBLIC KEY BLOCK-----
-                """
-            ),
-        )
-        self.assertEqual(
-            self.task._extra_repository_keys[0].name,
-            "extra_apt_key_0.asc",
-        )
-        self.assertEqual(len(self.task._extra_repository_sources), 1)
-        self.assertEqual(
-            self.task._extra_repository_sources[0].read_text(),
-            textwrap.dedent(
-                """\
-                Types: deb
-                URIs: http://example.net
-                Suites: bullseye
-                Components: main non-free
-                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
-                """
-            ),
-        )
-
-    def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
-        """Test repositories in deb822 format with keys inline."""
-        directory = self.create_temporary_directory()
-        source_artifact = self.fake_debian_source_package_artifact()
-        self.configure_task(
-            override={
-                "input": {
-                    "source_artifact": source_artifact.id,
-                },
-                "distribution": "bookworm",
-                "extra_repositories": [
-                    {
-                        "url": "http://example.net",
-                        "suite": "bookworm",
-                        "components": ["main", "non-free"],
-                        "signing_key": "\n".join(
-                            (
-                                "-----BEGIN PGP PUBLIC KEY BLOCK-----",
-                                "",
-                                "ABCDEFGHI",
-                                "-----END PGP PUBLIC KEY BLOCK-----",
-                            )
-                        ),
-                    },
-                ],
-            }
-        )
-        self.mock_debusine()
-
-        self.task._write_extra_repository_config(directory)
-
-        self.assertEqual(self.task._extra_repository_keys, [])
-        self.assertEqual(len(self.task._extra_repository_sources), 1)
-        self.assertEqual(
-            self.task._extra_repository_sources[0].read_text(),
-            textwrap.dedent(
-                """\
-                Types: deb
-                URIs: http://example.net
-                Suites: bookworm
-                Components: main non-free
-                Signed-By:
-                 -----BEGIN PGP PUBLIC KEY BLOCK-----
-                 .
-                 ABCDEFGHI
-                 -----END PGP PUBLIC KEY BLOCK-----
-                """
-            ),
-        )
-
     def test_cmdline_fixed_parameters(self) -> None:
         """Test fixed command line parameters."""
         self.configure_task()
@@ -844,31 +635,6 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             "--extra-repository=deb http://example.net/ flat/", cmdline
         )
 
-    def test_cmdline_extra_repository_keys_jessie(self) -> None:
-        """Ensure the --extra-repository-key= parameter is passed to sbuild."""
-        self.patch_executor()
-        self.schroot_list_mock.return_value = "chroot:jessie-amd64-sbuild"
-        self.configure_task(
-            override={
-                "distribution": "jessie",
-                "extra_repositories": [
-                    {
-                        "url": "http://example.com/",
-                        "suite": "unstable",
-                        "components": ["main"],
-                        "signing_key": "public key",
-                    },
-                ],
-            }
-        )
-        env = self.task._cmd_env()
-        self.assertIsNone(env)
-        self.task._extra_repository_keys = [Path("/tmp/key.asc")]
-
-        cmdline = self.task._cmdline()
-
-        self.assertIn("--extra-repository-key=/tmp/key.asc", cmdline)
-
     def test_cmdline_extra_repositories_deb822_keyring(self) -> None:
         """Ensure the --pre-build-commands= parameter is passed to sbuild."""
         self.patch_executor()
@@ -888,10 +654,10 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         env = self.task._cmd_env()
         self.assertIsNone(env)
 
-        self.task._extra_repository_sources = [
+        self.task.extra_repository_sources = [
             Path("/tmp/extra_repository_0.sources")
         ]
-        self.task._extra_repository_keys = [
+        self.task.extra_repository_keys = [
             Path("/tmp/key.asc"),
         ]
 
@@ -929,7 +695,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         env = self.task._cmd_env()
         self.assertIsNone(env)
 
-        self.task._extra_repository_sources = [
+        self.task.extra_repository_sources = [
             Path("/tmp/extra_repository_0.sources")
         ]
 

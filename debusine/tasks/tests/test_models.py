@@ -10,6 +10,7 @@
 """Unit tests for task models."""
 
 import re
+import textwrap
 from datetime import datetime, timezone
 from typing import get_args
 from unittest import TestCase
@@ -642,6 +643,141 @@ class ExtraRepositoryTests(TestCase):
                     "components": ["foo/bar"],
                 }
             )
+
+    def test_as_oneline_source_flat(self) -> None:
+        """Render a flat sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "flat/",
+            }
+        )
+        self.assertEqual(
+            repo.as_oneline_source(), "deb http://example.com/ flat/"
+        )
+
+    def test_as_oneline_source_components(self) -> None:
+        """Render a regular sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "bookworm",
+                "components": ["foo", "bar"],
+            }
+        )
+        self.assertEqual(
+            repo.as_oneline_source(), "deb http://example.com/ bookworm foo bar"
+        )
+
+    def test_as_oneline_source_signed(self) -> None:
+        """Render a signed-by sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "bookworm",
+                "components": ["foo", "bar"],
+                "signing_key": "PUBLIC KEY",
+            }
+        )
+
+        with self.assertRaisesRegex(
+            ValueError, r"No signed_by_filename specified"
+        ):
+            repo.as_oneline_source()
+
+        self.assertEqual(
+            repo.as_oneline_source(signed_by_filename="/signature.asc"),
+            (
+                "deb [signed-by=/signature.asc] http://example.com/ bookworm "
+                "foo bar"
+            ),
+        )
+
+    def test_as_deb822_source_flat(self) -> None:
+        """Render a flat sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "flat/",
+            }
+        )
+        self.assertEqual(
+            repo.as_deb822_source(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.com/
+                Suites: flat/
+                """
+            ),
+        )
+
+    def test_as_deb822_source_components(self) -> None:
+        """Render a regular sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "bookworm",
+                "components": ["foo", "bar"],
+            }
+        )
+        self.assertEqual(
+            repo.as_deb822_source(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.com/
+                Suites: bookworm
+                Components: foo bar
+                """
+            ),
+        )
+
+    def test_as_deb822_source_signed(self) -> None:
+        """Render a signed-by sources.list entry to a string."""
+        repo = task_models.ExtraRepository.parse_obj(
+            {
+                "url": "http://example.com/",
+                "suite": "bookworm",
+                "components": ["foo", "bar"],
+                "signing_key": "\n".join(
+                    (
+                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                        "",
+                        "ABCDEFGHI",
+                        "-----END PGP PUBLIC KEY BLOCK-----",
+                    )
+                ),
+            }
+        )
+        self.assertEqual(
+            repo.as_deb822_source(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.com/
+                Suites: bookworm
+                Components: foo bar
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertEqual(
+            repo.as_deb822_source(signed_by_filename="/signature.asc"),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.com/
+                Suites: bookworm
+                Components: foo bar
+                Signed-By: /signature.asc
+                """
+            ),
+        )
 
 
 class SbuildDynamicDataTests(TestCase):
