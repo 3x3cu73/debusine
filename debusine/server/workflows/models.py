@@ -234,6 +234,7 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(default_factory=list)
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)

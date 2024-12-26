@@ -30,6 +30,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
+    ExtraRepository,
     LookupMultiple,
     SbuildData,
     SbuildInput,
@@ -278,6 +279,15 @@ class AutopkgtestWorkflowTests(TestCase):
                             ),
                             vendor="debian",
                             codename="sid",
+                            extra_repositories=[
+                                ExtraRepository.parse_obj(
+                                    {
+                                        "url": "http://example.com/",
+                                        "suite": "bookworm",
+                                        "components": ["main"],
+                                    }
+                                )
+                            ],
                         ),
                     )
                     AutopkgtestWorkflow(autopkgtest).populate()
@@ -322,6 +332,13 @@ class AutopkgtestWorkflowTests(TestCase):
                         },
                         "host_architecture": architecture,
                         "environment": "debian/match:codename=sid",
+                        "extra_repositories": [
+                            {
+                                "url": "http://example.com/",
+                                "suite": "bookworm",
+                                "components": ["main"],
+                            }
+                        ],
                         "backend": "unshare",
                         "include_tests": [],
                         "exclude_tests": [],
