@@ -346,7 +346,7 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             with_dev=True
         )
 
-        system_tar = destination_dir / "system.tar"
+        system_tar = destination_dir / "system.tar.gz"
 
         self.task._prepare_base_tgz(download_directory)
 
@@ -354,7 +354,8 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             self.task.data.base_tgz, destination_dir
         )
 
-        # Downloaded system.tar.xz, then processed it and renamed to system.tar
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
         self.assertEqual(self.task._base_tar, system_tar)
 
         assert isinstance(self.task.executor_instance, MagicMock)
@@ -382,7 +383,7 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
         self.assertEqual(
-            list(destination_dir.iterdir()), [destination_dir / "system.tar"]
+            list(destination_dir.iterdir()), [destination_dir / "system.tar.gz"]
         )
 
     def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
@@ -421,11 +422,12 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ],
         )
 
-        # Downloaded system.tar.xz, then processed it and renamed to system.tar
-        system_tar = destination_dir / "system.tar"
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
+        system_tar = destination_dir / "system.tar.gz"
         self.assertEqual(self.task._base_tar, system_tar)
 
-        with tarfile.open(system_tar, "r") as tar:
+        with tarfile.open(system_tar, "r:gz") as tar:
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
 
     def test_execute(self) -> None:

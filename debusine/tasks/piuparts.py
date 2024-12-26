@@ -14,7 +14,9 @@ This task follows the specification laid out here:
 https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-task
 """
 
+import gzip
 import os
+import shutil
 import tarfile
 from io import BytesIO
 from pathlib import Path
@@ -180,7 +182,7 @@ class Piuparts(
             return
 
         # /dev/* and/or /etc/resolv.conf will be removed from the image.
-        # Will create a .tar file, and point self._base_tar to the new file.
+        # Will create a .tar.gz file, and point self._base_tar to the new file.
 
         processed_tar_name = self._base_tar.stem.rsplit(".", 1)[0] + ".tar"
         processed_tar = self._base_tar.with_name(processed_tar_name)
@@ -206,11 +208,20 @@ class Piuparts(
                 tarinfo.size = 0
                 tar.addfile(tarinfo, BytesIO(b""))
 
-        # Delete not used image
+        # Compress the processed tarball for compatibility with piuparts < 1.3
+        processed_tar_gz = processed_tar.with_suffix(".tar.gz")
+        with (
+            open(processed_tar, "rb") as uncompressed,
+            gzip.open(processed_tar_gz, "wb") as compressed,
+        ):
+            shutil.copyfileobj(uncompressed, compressed)
+
+        # Delete unused images
         self._base_tar.unlink()
+        processed_tar.unlink()
 
         # Use the processed image
-        self._base_tar = processed_tar
+        self._base_tar = processed_tar_gz
 
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
