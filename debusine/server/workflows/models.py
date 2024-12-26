@@ -297,6 +297,7 @@ class QAWorkflowData(BaseWorkflowData):
     vendor: str
     codename: str
     architectures: list[str] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
 
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None

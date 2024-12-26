@@ -169,6 +169,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",
@@ -205,6 +206,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtests of reverse-dependencies",
@@ -270,6 +272,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 architectures=architectures,
                 backend=backend,
                 arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="piuparts",
