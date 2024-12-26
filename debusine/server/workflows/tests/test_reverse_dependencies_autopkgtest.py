@@ -44,6 +44,7 @@ from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
+    ExtraRepository,
     LookupMultiple,
     LookupSingle,
     SbuildData,
@@ -606,6 +607,15 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                             suite_collection=sid.id,
                             vendor="debian",
                             codename="sid",
+                            extra_repositories=[
+                                ExtraRepository.parse_obj(
+                                    {
+                                        "url": "http://example.com/",
+                                        "suite": "bookworm",
+                                        "components": ["main"],
+                                    }
+                                )
+                            ],
                         ),
                     )
                     ReverseDependenciesAutopkgtestWorkflow(
@@ -653,6 +663,13 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         "architectures": [],
                         "arch_all_host_architecture": "amd64",
                         "debug_level": 0,
+                        "extra_repositories": [
+                            {
+                                "url": "http://example.com/",
+                                "suite": "bookworm",
+                                "components": ["main"],
+                            }
+                        ],
                     },
                 )
 
@@ -685,6 +702,13 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
                         "exclude_tests": [],
                         "debug_level": 0,
                         "extra_environment": {},
+                        "extra_repositories": [
+                            {
+                                "url": "http://example.com/",
+                                "suite": "bookworm",
+                                "components": ["main"],
+                            }
+                        ],
                         "needs_internet": AutopkgtestNeedsInternet.RUN,
                         "fail_on": {},
                         "timeout": None,

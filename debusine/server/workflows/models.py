@@ -265,6 +265,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     arch_all_host_architecture: str = "amd64"
     packages_allowlist: list[str] | None = None
     packages_denylist: list[str] = []
+    extra_repositories: list[ExtraRepository] | None = None
 
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
 

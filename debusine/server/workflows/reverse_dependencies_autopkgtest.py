@@ -406,6 +406,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
                 backend=self.data.backend,
                 architectures=self.data.architectures,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
                 debug_level=self.data.debug_level,
             ),
             workflow_data=WorkRequestWorkflowData(
