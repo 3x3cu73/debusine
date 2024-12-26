@@ -70,6 +70,13 @@ class PiupartsWorkflowTests(TestCase):
                     ],
                     "vendor": "debian",
                     "codename": "bookworm",
+                    "extra_repositories": [
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
+                    ],
                 },
             )
         PiupartsWorkflow(o).populate()
@@ -99,6 +106,13 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
 
@@ -122,6 +136,13 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "i386",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
 
@@ -170,6 +191,7 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": None,
             },
         )
 

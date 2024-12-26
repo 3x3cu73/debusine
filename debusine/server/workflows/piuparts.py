@@ -84,6 +84,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
                     ),
                     host_architecture=host_architecture,
                     base_tgz=base_tgz,
+                    extra_repositories=self.data.extra_repositories,
                 ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Piuparts {architecture}",

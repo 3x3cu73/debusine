@@ -216,6 +216,7 @@ class PiupartsWorkflowData(BaseWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
