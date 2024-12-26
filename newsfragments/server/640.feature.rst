@@ -1,3 +1,0 @@
-Introduce new ``debusine-admin workspace`` subcommand, regrouping and
-expanding the existing ``*_workspace``. See :ref:`debusine-admin
-workspace <debusine-admin-cli-workspace>`.

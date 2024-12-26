@@ -1,1 +1,0 @@
-``debusine-admin create_workspace``: Assign an owners group, controlled by the ``--with-owners-group`` option.

@@ -1,1 +1,0 @@
-:ref:`Sbuild <task-sbuild>`: Stop running ``lintian``; it's now straightforward to run both ``sbuild`` and ``lintian`` in sequence using the :ref:`debian_pipeline workflow <workflow-debian-pipeline>`.

@@ -1,1 +1,0 @@
-Validate new scope, user, collection, and notification channel names.

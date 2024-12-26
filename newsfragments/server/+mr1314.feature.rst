@@ -1,1 +1,0 @@
-Allow bare artifact IDs in workflow input.

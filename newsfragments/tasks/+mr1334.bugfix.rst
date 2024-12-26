@@ -1,1 +1,0 @@
-:ref:`Piuparts <task-piuparts>`: Handle ``piuparts`` being in either ``/usr/sbin`` or ``/usr/bin``.

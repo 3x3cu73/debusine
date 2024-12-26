@@ -1,4 +1,0 @@
-Move "Workers" and "Task status" from the navigation bar to the footer.
-Add a per-scope landing page.
-Add a "Collections" menu in workspaces.
-Add view to list and filter workflows.

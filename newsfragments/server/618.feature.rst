@@ -1,1 +1,0 @@
-Record information about any originating workflow template in work requests, and add a cached human-readable summary of their most important parameters.

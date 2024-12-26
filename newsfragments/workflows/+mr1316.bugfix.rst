@@ -1,1 +1,0 @@
-:ref:`package_upload <workflow-package-upload>`: Set correct task type for ``ExternalDebsign``.

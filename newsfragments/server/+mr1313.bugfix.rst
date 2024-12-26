@@ -1,1 +1,0 @@
-Enable Django's ``ATOMIC_REQUESTS`` setting, avoiding a class of mistakes where views forget to wrap their changes in a transaction.

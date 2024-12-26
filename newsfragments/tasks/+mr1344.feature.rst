@@ -1,1 +1,0 @@
-:ref:`Lintian <task-lintian>`, :ref:`Piuparts <task-piuparts>`: Capture ``apt-get`` output.

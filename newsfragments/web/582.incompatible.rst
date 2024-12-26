@@ -1,1 +1,0 @@
-Move ``admin``, ``task-status``, ``user``, and ``workers`` views to unscoped URLs.
