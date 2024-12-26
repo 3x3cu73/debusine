@@ -346,6 +346,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     signing_template_names: dict[str, list[str]] = {}
 

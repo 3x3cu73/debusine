@@ -183,6 +183,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
+                "extra_repositories": None,
                 "input": {"source_artifact": self.source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
@@ -242,6 +243,13 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["all", "amd64"],
                 "source_artifact": f"{self.source_artifact.id}@artifacts",
                 "enable_lintian": True,
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             }
         )
 
@@ -261,6 +269,13 @@ class DebianPipelineWorkflowTests(TestCase):
                 },
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
         self.assertEqual(
@@ -286,6 +301,13 @@ class DebianPipelineWorkflowTests(TestCase):
                     }
                 ],
                 "codename": "bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
@@ -325,6 +347,7 @@ class DebianPipelineWorkflowTests(TestCase):
                     }
                 ],
                 "codename": "bookworm",
+                "extra_repositories": None,
                 "enable_autopkgtest": False,
                 "enable_lintian": True,
                 "enable_piuparts": False,
@@ -365,6 +388,7 @@ class DebianPipelineWorkflowTests(TestCase):
                     }
                 ],
                 "codename": "bookworm",
+                "extra_repositories": None,
                 "enable_autopkgtest": True,
                 "enable_lintian": False,
                 "enable_piuparts": False,
@@ -405,6 +429,7 @@ class DebianPipelineWorkflowTests(TestCase):
                     }
                 ],
                 "codename": "bookworm",
+                "extra_repositories": None,
                 "enable_autopkgtest": False,
                 "enable_lintian": False,
                 "enable_piuparts": True,
@@ -439,6 +464,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["i386"],
                 "backend": BackendType.AUTO,
                 "environment_variant": None,
+                "extra_repositories": None,
                 "input": {"source_artifact": self.source_artifact.id},
                 "target_distribution": "debian:bookworm",
                 "signing_template_names": {},
