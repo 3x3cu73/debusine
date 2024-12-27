@@ -1,0 +1,1 @@
+:ref:`Piuparts <task-piuparts>`: Compress processed base tarball for pre-1.3 compatibility.
