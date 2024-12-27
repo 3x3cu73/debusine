@@ -207,6 +207,13 @@ class QAWorkflowTests(TestCase):
                 "source_artifact": source_artifact.id,
                 "binary_artifacts": ["internal@collections/name:build-amd64"],
                 "architectures": ["amd64"],
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
             architectures=architectures,
         )
@@ -230,6 +237,13 @@ class QAWorkflowTests(TestCase):
                 "codename": "bookworm",
                 "source_artifact": source_artifact.id,
                 "vendor": "debian",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
         self.assertEqual(
@@ -315,6 +329,13 @@ class QAWorkflowTests(TestCase):
                 ],
                 "codename": "bookworm",
                 "vendor": "debian",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
 
@@ -511,6 +532,7 @@ class QAWorkflowTests(TestCase):
                 "backend": BackendType.AUTO,
                 "architectures": ["amd64"],
                 "arch_all_host_architecture": "amd64",
+                "extra_repositories": None,
             },
         )
         self.assertEqual(
@@ -584,6 +606,7 @@ class QAWorkflowTests(TestCase):
                 "codename": "bookworm",
                 "source_artifact": source_artifact.id,
                 "vendor": "debian",
+                "extra_repositories": None,
             },
         )
 
@@ -632,6 +655,7 @@ class QAWorkflowTests(TestCase):
                 "codename": "bookworm",
                 "source_artifact": source_artifact.id,
                 "vendor": "debian",
+                "extra_repositories": None,
             },
         )
 

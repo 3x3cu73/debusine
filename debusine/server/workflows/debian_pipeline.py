@@ -221,6 +221,7 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 environment_variant=environment_variant,
                 signing_template_names=signing_template_names,
+                extra_repositories=self.data.extra_repositories,
             ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="sbuild",
@@ -260,6 +261,7 @@ class DebianPipelineWorkflow(
                 codename=codename,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
                 enable_autopkgtest=enable_autopkgtest,
                 autopkgtest_backend=autopkgtest_backend,
                 enable_reverse_dependencies_autopkgtest=(

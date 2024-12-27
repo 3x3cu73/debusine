@@ -28,12 +28,12 @@ from debusine.tasks.models import (
     AutopkgtestTimeout,
     BackendType,
     BaseTaskData,
+    ExtraRepository,
     LintianFailOnSeverity,
     LintianOutput,
     LookupMultiple,
     LookupSingle,
     SbuildBinNMU,
-    SbuildExtraRepository,
     SbuildInput,
     empty_lookup_multiple,
 )
@@ -126,7 +126,7 @@ class SbuildWorkflowData(BaseWorkflowData):
     )
     arch_all_host_architecture: str = "amd64"
     environment_variant: str | None = None
-    extra_repositories: list[SbuildExtraRepository] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
@@ -216,6 +216,7 @@ class PiupartsWorkflowData(BaseWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
@@ -234,6 +235,7 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(default_factory=list)
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
@@ -263,6 +265,7 @@ class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
     arch_all_host_architecture: str = "amd64"
     packages_allowlist: list[str] | None = None
     packages_denylist: list[str] = []
+    extra_repositories: list[ExtraRepository] | None = None
 
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
 
@@ -294,6 +297,7 @@ class QAWorkflowData(BaseWorkflowData):
     vendor: str
     codename: str
     architectures: list[str] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
 
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
@@ -342,6 +346,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     signing_template_names: dict[str, list[str]] = {}
 

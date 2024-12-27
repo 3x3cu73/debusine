@@ -28,11 +28,11 @@
         {% if request_data.include_tests %}<li>Include tests: {{ request_data.include_tests|join:", " }}</li>{% endif %}
         {% if request_data.exclude_tests %}<li>Exclude tests: {{ request_data.exclude_tests|join:", " }}</li>{% endif %}
         <li>Debug level: {{ request_data.debug_level }}</li>
-        {% if request_data.extra_apt_sources %}
+        {% if request_data.extra_repositories %}
             <li>
                 Extra APT sources:
                 <ul>
-                    {% for source in request_data.extra_apt_sources %}
+                    {% for source in request_data.extra_repositories %}
                         <li>
                             <code>{{ source }}</code>
                         </li>

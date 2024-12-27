@@ -1,0 +1,1 @@
+:ref:`Piuparts <task-piuparts>`: Add support for ``extra_repositories``.

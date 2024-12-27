@@ -92,6 +92,7 @@ class AutopkgtestWorkflow(
             backend=self.data.backend,
             include_tests=self.data.include_tests,
             exclude_tests=self.data.exclude_tests,
+            extra_repositories=self.data.extra_repositories,
             debug_level=self.data.debug_level,
             extra_environment=self.data.extra_environment,
             needs_internet=self.data.needs_internet,

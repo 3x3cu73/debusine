@@ -16,6 +16,7 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks.html#piuparts-ta
 
 import gzip
 import os
+import shlex
 import shutil
 import tarfile
 from io import BytesIO
@@ -23,14 +24,19 @@ from pathlib import Path
 from typing import Any
 
 import debusine.utils
-from debusine.artifacts.models import CollectionCategory
-from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.artifacts.models import CollectionCategory, DebianSystemTarball
+from debusine.tasks import (
+    BaseTaskWithExecutor,
+    ExtraRepositoryMixin,
+    RunCommandTask,
+)
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
 
 
 class Piuparts(
+    ExtraRepositoryMixin[PiupartsData, PiupartsDynamicData],
     RunCommandTask[PiupartsData, PiupartsDynamicData],
     BaseTaskWithExecutor[PiupartsData, PiupartsDynamicData],
 ):
@@ -51,6 +57,8 @@ class Piuparts(
         # --basetgz=... option for piuparts cmdline.
         # Set by self.configure_for_execution()
         self._base_tar: Path | None = None
+        self._base_tar_data: DebianSystemTarball | None = None
+        self._scripts_dir: Path | None = None
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -137,6 +145,9 @@ class Piuparts(
         )
 
         self._prepare_base_tgz(download_directory)
+        self._scripts_dir = download_directory / "scripts"
+        self._scripts_dir.mkdir()
+        self._prepare_scripts(self._scripts_dir)
 
         return True
 
@@ -154,6 +165,9 @@ class Piuparts(
 
         base_tgz_response = self.fetch_artifact(
             self.dynamic_data.base_tgz_id, base_tar_dir
+        )
+        self._base_tar_data = DebianSystemTarball.parse_obj(
+            base_tgz_response.data
         )
 
         self._base_tar = base_tar_dir / base_tgz_response.data["filename"]
@@ -223,6 +237,47 @@ class Piuparts(
         # Use the processed image
         self._base_tar = processed_tar_gz
 
+    def _prepare_scripts(self, script_directory: Path) -> None:
+        """Prepare scripts for piuparts."""
+        if not self.data.extra_repositories:
+            return
+        if not self._base_tar_data:
+            raise AssertionError(
+                "self._base_tar_data not set, call _prepare_base_tgz first."
+            )
+        codename = self._base_tar_data.codename
+        supports_deb822_sources = self.supports_deb822_sources(codename)
+        inline_signed_by = self.supports_inline_signed_by(codename)
+        post_unpack_script = script_directory / "post_chroot_unpack_debusine"
+        with post_unpack_script.open("w") as f:
+            f.write("#!/bin/sh\nset -eux\n")
+            if not inline_signed_by:
+                f.write("mkdir -p /etc/apt/keyrings\n")
+            for i, repo in enumerate(self.data.extra_repositories):
+                signed_by = None
+                if not inline_signed_by and repo.signing_key:
+                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
+                    signing_key = shlex.quote(repo.signing_key + "\n")
+                    f.write(f"printf %s {signing_key} > {signed_by}\n")
+
+                if supports_deb822_sources:
+                    source = repo.as_deb822_source(signed_by_filename=signed_by)
+                    source_file = (
+                        f"/etc/apt/sources.list.d/extra_repository_{i}.sources"
+                    )
+                else:
+                    source = (
+                        repo.as_oneline_source(signed_by_filename=signed_by)
+                        + "\n"
+                    )
+                    source_file = (
+                        f"/etc/apt/sources.list.d/extra_repository_{i}.list"
+                    )
+                f.write(f"printf %s {shlex.quote(source)} > {source_file}\n")
+
+            f.write("echo DONE\n")
+        post_unpack_script.chmod(0o755)
+
     def _cmdline(self) -> list[str]:
         """Build full piuparts command line."""
         cmdline = []
@@ -249,6 +304,9 @@ class Piuparts(
 
         # Use pre-generated tarballs (don't debootstrap on the fly)
         cmdline.append(f"--basetgz={self._base_tar}")
+
+        # Configure APT sources, etc.
+        cmdline.append(f"--scriptsdir={self._scripts_dir}")
 
         # Test the binary .deb files
         cmdline.extend(map(str, self._deb_files))
