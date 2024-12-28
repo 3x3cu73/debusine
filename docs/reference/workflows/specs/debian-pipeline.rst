@@ -20,6 +20,7 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
     tests
   * ``codename`` (string, required): the distribution codename on which to
     run tests
+  * ``extra_repositories`` (optional): see the :ref:`package-build-task`
   * ``architectures`` (list of strings, optional): if set, only run on any
     of these architecture names
 
