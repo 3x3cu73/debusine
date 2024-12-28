@@ -12,4 +12,4 @@ In terms of compliance with the ``SystemBootstrap`` interface, the
 bootstrap phase only uses a single repository but the remaining
 repositories are enabled after the bootstrap.
 
-This task is implemented with the help of the ``debos`` tool.
+This task is implemented with the help of the ``debefivm-create`` tool.

@@ -6,6 +6,11 @@ Files: *
 Copyright: 2019-2024 Debusine developers
 License: GPL-3.0+
 
+Files: bin/debefivm-create
+       bin/mini-ukify
+Copyright: 2023-2024 Helmut Grohne <helmut@subdivi.de>
+License: Expat
+
 Files: debian/*
 Copyright: 2022 Raphaël Hertzog <raphael@freexian.com>
 License: GPL-3.0+
