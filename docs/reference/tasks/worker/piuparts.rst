@@ -30,4 +30,8 @@ The ``task_data`` associated to this task can contain the following keys:
 * ``host_architecture`` (required): the architecture that we want to
   test on.
 
+* ``extra_repositories`` (optional): a list of extra repositories to enable.
+  Each repository is described by the same dictionary as the
+  ``extra_repositories`` option in the :ref:`package-build-task`.
+
 The ``piuparts`` output will be provided as a new artifact.

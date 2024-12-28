@@ -24,6 +24,7 @@ package in a suite.
   * ``codename`` (string, required): the distribution codename on which to
     run tests
   * ``backend`` (string, optional): see :ref:`task-autopkgtest`
+  * ``extra_repositories`` (optional): see :ref:`task-autopkgtest`
   * ``architectures`` (list of strings, optional): if set, only consider
     reverse-dependencies on any of these architecture names
   * ``arch_all_host_architecture`` (string, defaults to ``amd64``): concrete
