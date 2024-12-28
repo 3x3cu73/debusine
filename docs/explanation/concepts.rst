@@ -48,6 +48,20 @@ Files in artifacts have names that may include directories.
 Artifacts can have relations with other artifacts, see :ref:`artifact
 relationships <artifact-relationships>`.
 
+.. _explanation-assets:
+
+Assets
+======
+
+Assets are holders of data, like Artifacts. They don't store any files,
+but like assets, they have:
+
+* a category
+* key-value data (stored as a JSON-encoded dictionary)
+
+Assets are used to manage signing keys.  They have strong permissions
+associated with them, that may link them to workspaces.
+
 .. _explanation-collections:
 
 Collections

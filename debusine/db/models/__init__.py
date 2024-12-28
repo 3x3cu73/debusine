@@ -16,6 +16,7 @@ from debusine.db.models.artifacts import (
     FileInArtifact,
     FileUpload,
 )
+from debusine.db.models.assets import Asset, AssetUsage
 from debusine.db.models.auth import (
     Group,
     Identity,
@@ -53,6 +54,8 @@ from debusine.db.models.workspaces import (
 __all__ = [
     "Artifact",
     "ArtifactRelation",
+    "Asset",
+    "AssetUsage",
     "Collection",
     "CollectionItem",
     "CollectionItemMatchConstraint",
