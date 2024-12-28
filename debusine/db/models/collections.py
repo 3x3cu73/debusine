@@ -278,7 +278,7 @@ class CollectionItemManager(models.Manager["CollectionItem"]):
         name: str,
         data: dict[str, Any],
         created_by_user: "User",
-        created_by_workflow: Optional["WorkRequest"],
+        created_by_workflow: Optional["WorkRequest"] = None,
     ) -> "CollectionItem":
         """Create a CollectionItem from the artifact."""
         return CollectionItem.objects.create(
