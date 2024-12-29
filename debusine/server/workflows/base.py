@@ -380,11 +380,9 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     @staticmethod
     def lookup_result_architecture(result: LookupResult) -> str:
         """Get architecture from result of looking up an artifact."""
-        if result.collection_item is not None:
-            architecture = result.collection_item.data.get("architecture")
-            if isinstance(architecture, str):
-                return architecture
-        elif result.artifact is not None:
+        architecture: str | None
+
+        if result.artifact is not None:
             artifact_data = result.artifact.create_data()
             match artifact_data:
                 case DebianBinaryPackages():
@@ -400,6 +398,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
             assert isinstance(architecture, str)
             return architecture
+
+        elif result.collection_item is not None:
+            architecture = result.collection_item.data.get("architecture")
+            if isinstance(architecture, str):
+                return architecture
 
         else:
             raise ValueError(
