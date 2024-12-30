@@ -1,1 +1,2 @@
 :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`make_signed_source <workflow-make-signed-source>`, :ref:`package_upload <workflow-package-upload>`: Signing keys are now specified by fingerprint, rather than a lookup for an asset.
+Remove the ``debian:suite-signing-keys`` collection.

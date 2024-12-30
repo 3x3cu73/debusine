@@ -5,9 +5,7 @@ Category ``debusine:signing-key``
 
 This artifact records the existence of a key in the signing service.  To
 avoid expiry, these artifacts should also be added to the collection that
-they are intended to be used with; they are therefore valid items in
-:ref:`debian:suite-signing-keys <collection-suite-signing-keys>`
-collections.
+they are intended to be used with.
 
 * Data:
 

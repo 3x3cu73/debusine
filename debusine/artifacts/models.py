@@ -154,7 +154,6 @@ class CollectionCategory(enum.StrEnum):
     ENVIRONMENTS = "debian:environments"
     SUITE = "debian:suite"
     SUITE_LINTIAN = "debian:suite-lintian"
-    SUITE_SIGNING_KEYS = "debian:suite-signing-keys"
     PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
     TASK_HISTORY = "debusine:task-history"

@@ -57,14 +57,11 @@ an OpenPGP key, which is used by the :ref:`package_upload workflow
 Signing key management
 ======================
 
-There is a :ref:`debian:suite-signing-keys <collection-suite-signing-keys>`
-collection category, allowing signing keys to be associated with suites and
-optionally with specific source package names in that suite.
+The :ref:`task-configuration` mechanism should be used to select the
+appropriate signing keys automatically.
 
 There will be API and UI actions to generate new signing keys for a package
-in a suite.  It is not possible to set the signing key for a package to a
-particular known fingerprint via the API or the UI; doing that requires
-administrative access to the database.
+in a suite.
 
 .. _key-protection:
 
