@@ -28,6 +28,7 @@ from debusine.server.collections.tests.utils import CollectionTestMixin
 from debusine.server.workflows import SbuildWorkflow, WorkflowValidationError
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import SbuildWorkflowData
+from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
     ActionTypes,
     BackendType,
@@ -914,7 +915,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         )
         orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
-            ValueError, f"source artifact is type '{ArtifactCategory.TEST}'"
+            TaskConfigError,
+            r'Category of ".* debusine:test .*" is not one of '
+            r"\['debian:source-package', 'debian:upload'\]",
         ):
             orchestrator.source_package
 
@@ -973,6 +976,31 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "target_distribution must be in vendor:codename format",
         ):
             orchestrator.validate_input()
+
+    def test_populate_upload(self) -> None:
+        """The workflow accepts debian:upload artifacts."""
+        upload_artifacts = self.playground.create_upload_artifacts()
+        self.playground.create_debian_environment(codename="bookworm")
+
+        wf = self.playground.create_workflow(
+            task_name="sbuild",
+            task_data=SbuildWorkflowData(
+                input=SbuildInput(
+                    source_artifact=upload_artifacts.upload.id,
+                ),
+                target_distribution="debian:bookworm",
+                architectures=["amd64"],
+            ),
+        )
+        SbuildWorkflow(wf).populate()
+
+        children = list(WorkRequest.objects.filter(parent=wf))
+        self.assertEqual(len(children), 1)
+        child = children[0]
+        self.assertEqual(
+            child.task_data["input"]["source_artifact"],
+            f"{upload_artifacts.source.id}@artifacts",
+        )
 
     def test_label(self) -> None:
         """Test get_label."""

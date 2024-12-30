@@ -59,7 +59,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
 
         for architecture in sorted(architectures):
             # group arch-all + arch-any
-            arch_subset_binary_artifacts = self.filter_artifact_lookup(
+            arch_subset_binary_artifacts = self.filter_artifact_lookup_by_arch(
                 self.data.binary_artifacts,
                 (architecture, "all"),
             )

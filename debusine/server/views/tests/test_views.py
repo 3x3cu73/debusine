@@ -4447,8 +4447,8 @@ class WorkflowViewTests(TestCase):
             response,
             "Cannot create workflow",
             detail_pattern=(
-                fr"source artifact is type '{ArtifactCategory.TEST}' instead "
-                fr"of {ArtifactCategory.SOURCE_PACKAGE}"
+                r'Category of ".* debusine:test .*" is not one of '
+                r"\['debian:source-package', 'debian:upload'\]"
             ),
         )
 

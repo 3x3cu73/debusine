@@ -217,10 +217,11 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(files[1].path, "hello_1.0-1.dsc")
         self.assertEqual(files[2].path, "hello_1.0.orig.tar.gz")
 
-    def test_create_upload_artifact(self) -> None:
-        """Test creating a upload artifact."""
+    def test_create_upload_artifacts(self) -> None:
+        """Test creating a set of upload artifacts."""
         playground = Playground()
-        upload = playground.create_upload_artifact()
+        upload_artifacts = playground.create_upload_artifacts(binaries=["bin1"])
+        upload = upload_artifacts.upload
         self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
         self.assertEqual(upload.workspace, playground.get_default_workspace())
         self.assertEqual(upload.files.count(), 0)
@@ -228,6 +229,104 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNone(upload.created_by_work_request)
 
         DebianUpload(**upload.data)
+
+        source = upload_artifacts.source
+        self.assertIsNotNone(source)
+        self.assertEqual(source.category, ArtifactCategory.SOURCE_PACKAGE)
+        self.assertEqual(source.workspace, playground.get_default_workspace())
+        self.assertEqual(source.files.count(), 0)
+        self.assertEqual(source.created_by, playground.get_default_user())
+        self.assertIsNone(source.created_by_work_request)
+        self.assertTrue(
+            ArtifactRelation.objects.filter(
+                artifact=upload,
+                target=source,
+                type=ArtifactRelation.Relations.EXTENDS,
+            ).exists()
+        )
+
+        binaries = upload_artifacts.binaries
+        self.assertIsNotNone(binaries)
+        self.assertEqual(len(binaries), 1)
+        binary = binaries[0]
+        self.assertEqual(binary.category, ArtifactCategory.BINARY_PACKAGE)
+        self.assertEqual(binary.workspace, playground.get_default_workspace())
+        self.assertEqual(binary.files.count(), 0)
+        self.assertEqual(binary.created_by, playground.get_default_user())
+        self.assertIsNone(binary.created_by_work_request)
+
+        self.assertTrue(
+            ArtifactRelation.objects.filter(
+                artifact=upload,
+                target=binary,
+                type=ArtifactRelation.Relations.EXTENDS,
+            ).exists()
+        )
+
+    def test_create_upload_artifacts_no_binaries(self) -> None:
+        """Test creating a set of upload source artifacts."""
+        playground = Playground()
+        upload_artifacts = playground.create_upload_artifacts(binary=False)
+        upload = upload_artifacts.upload
+        self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
+        self.assertEqual(upload.workspace, playground.get_default_workspace())
+        self.assertEqual(upload.files.count(), 0)
+        self.assertEqual(upload.created_by, playground.get_default_user())
+        self.assertIsNone(upload.created_by_work_request)
+
+        DebianUpload(**upload.data)
+
+        source = upload_artifacts.source
+        self.assertIsNotNone(source)
+        self.assertEqual(source.category, ArtifactCategory.SOURCE_PACKAGE)
+        self.assertEqual(source.workspace, playground.get_default_workspace())
+        self.assertEqual(source.files.count(), 0)
+        self.assertEqual(source.created_by, playground.get_default_user())
+        self.assertIsNone(source.created_by_work_request)
+        self.assertTrue(
+            ArtifactRelation.objects.filter(
+                artifact=upload,
+                target=source,
+                type=ArtifactRelation.Relations.EXTENDS,
+            ).exists()
+        )
+
+        self.assertIsNone(upload_artifacts.binaries)
+
+    def test_create_upload_artifacts_binary_only(self) -> None:
+        """Test creating a set of upload binary artifacts."""
+        playground = Playground()
+        upload_artifacts = playground.create_upload_artifacts(
+            source=False, binaries=["foo"]
+        )
+        upload = upload_artifacts.upload
+        self.assertEqual(upload.category, ArtifactCategory.UPLOAD)
+        self.assertEqual(upload.workspace, playground.get_default_workspace())
+        self.assertEqual(upload.files.count(), 0)
+        self.assertEqual(upload.created_by, playground.get_default_user())
+        self.assertIsNone(upload.created_by_work_request)
+
+        DebianUpload(**upload.data)
+
+        self.assertIsNone(upload_artifacts.source)
+
+        binaries = upload_artifacts.binaries
+        self.assertIsNotNone(binaries)
+        self.assertEqual(len(binaries), 1)
+        binary = binaries[0]
+        self.assertEqual(binary.category, ArtifactCategory.BINARY_PACKAGE)
+        self.assertEqual(binary.workspace, playground.get_default_workspace())
+        self.assertEqual(binary.files.count(), 0)
+        self.assertEqual(binary.created_by, playground.get_default_user())
+        self.assertIsNone(binary.created_by_work_request)
+
+        self.assertTrue(
+            ArtifactRelation.objects.filter(
+                artifact=upload,
+                target=binary,
+                type=ArtifactRelation.Relations.EXTENDS,
+            ).exists()
+        )
 
     def test_create_build_log_artifact(self) -> None:
         """Test creating a build log artifact."""

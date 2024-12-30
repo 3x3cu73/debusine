@@ -1,0 +1,1 @@
+:ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`qa <workflow-qa>`, :ref:`reverse_dependencies_autopkgtest <workflow-reverse-dependencies-autopkgtest>`, :ref:`sbuild <workflow-sbuild>`: Support ``debian:upload`` artifacts as input.
