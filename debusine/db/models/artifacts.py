@@ -17,7 +17,7 @@ from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models, transaction
-from django.db.models import F, Q, QuerySet, UniqueConstraint
+from django.db.models import Exists, F, OuterRef, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 
@@ -95,6 +95,19 @@ class ArtifactQuerySet(QuerySet["Artifact", A], Generic[A]):
         """Keep only Artifacts that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    # mypy_django_plugin generates an
+    # Artifact@AnnotatedWith[TypedDict({"complete": Any})] model subclass
+    # for this, but we don't have a way to refer to it here.
+    def annotate_complete(self) -> "ArtifactQuerySet[Any]":
+        """Annotate artifacts with whether all their files are complete."""
+        return self.annotate(
+            complete=~Exists(
+                FileInArtifact.objects.filter(
+                    artifact=OuterRef("pk"), complete=False
+                )
+            )
+        )
 
 
 class ArtifactManager(models.Manager["Artifact"]):

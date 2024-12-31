@@ -275,12 +275,30 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.assertEqual(
                     tr.td[1].i.attrib["class"], "bi bi-arrow-right"
                 )
-                self.assertEqual(tr.td[3].a.text, relation.target.get_label())
+                label = relation.target.get_label()
+                self.assertEqual(tr.td[3].a.text, label)
+                if relation.target.fileinartifact_set.filter(
+                    complete=False
+                ).exists():
+                    self.assertTextContentEqual(
+                        tr.td[3], f"{label} (incomplete)"
+                    )
+                else:
+                    self.assertTextContentEqual(tr.td[3], label)
         for tr, relation in zip(table.tbody.tr[len(relations) :], targeted_by):
             with self.subTest(str(tr)):
                 self.assertEqual(tr.td[0].text, relation.type)
                 self.assertEqual(tr.td[1].i.attrib["class"], "bi bi-arrow-left")
-                self.assertEqual(tr.td[3].a.text, relation.artifact.get_label())
+                label = relation.artifact.get_label()
+                self.assertEqual(tr.td[3].a.text, label)
+                if relation.artifact.fileinartifact_set.filter(
+                    complete=False
+                ).exists():
+                    self.assertTextContentEqual(
+                        tr.td[3], f"{label} (incomplete)"
+                    )
+                else:
+                    self.assertTextContentEqual(tr.td[3], label)
 
     def test_permissions(self) -> None:
         """Test basic permission enforcement."""
@@ -387,6 +405,16 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         tree = self.assertHTMLValid(response)
         self.assertRelations(tree, self.artifact)
 
+    def test_get_success_html_fwd_relations_incomplete(self) -> None:
+        """View shows whether forward-related artifacts are incomplete."""
+        other_artifact = self.playground.create_build_log_artifact(
+            skip_add_files_in_store=True
+        )
+        self.playground.create_artifact_relation(self.artifact, other_artifact)
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
+
     def test_get_success_html_rev_relations(self) -> None:
         """View shows a list of reverse relations."""
         with context.disable_permission_checks():
@@ -399,6 +427,21 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.artifact,
                 relation_type=ArtifactRelation.Relations.EXTENDS,
             )
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
+
+    def test_get_success_html_rev_relations_incomplete(self) -> None:
+        """View shows whether reverse-related artifacts are incomplete."""
+        other_artifact = self.playground.create_build_log_artifact(
+            skip_add_files_in_store=True
+        )
+        self.playground.create_artifact_relation(other_artifact, self.artifact)
+        self.playground.create_artifact_relation(
+            other_artifact,
+            self.artifact,
+            relation_type=ArtifactRelation.Relations.EXTENDS,
+        )
         response = self._get()
         tree = self.assertHTMLValid(response)
         self.assertRelations(tree, self.artifact)

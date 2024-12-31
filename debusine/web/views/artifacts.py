@@ -16,7 +16,7 @@ from functools import cached_property
 from typing import Any, assert_never
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.db.models.functions import Lower
 from django.http import Http404, HttpRequest, StreamingHttpResponse
 from django.http.response import HttpResponse, HttpResponseBase
@@ -165,8 +165,16 @@ class ArtifactDetailView(
         ctx["artifact_label"] = self.object.get_label()
         ctx["file_list"] = self.file_list
         ctx["artifact_data"] = format_yaml(self.object.data)
-        ctx["reverse_extends"] = self.object.targeted_by.filter(
-            type=ArtifactRelation.Relations.EXTENDS
+        ctx["forward"] = (
+            Artifact.objects.filter(targeted_by__artifact=self.object)
+            .annotate(relation_type=F("targeted_by__type"))
+            .annotate_complete()
+        )
+        ctx["reverse_extends"] = (
+            Artifact.objects.filter(relations__target=self.object)
+            .annotate(relation_type=F("relations__type"))
+            .filter(relation_type=ArtifactRelation.Relations.EXTENDS)
+            .annotate_complete()
         )
 
         if len(self.file_list) == 1:
