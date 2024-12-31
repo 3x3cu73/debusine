@@ -301,7 +301,7 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
         try:
             # Try to return a file
             file_in_artifact = self.artifact.fileinartifact_set.get(
-                path=self.path.rstrip("/")
+                path=self.path.rstrip("/"), complete=True
             )
             return self._get_file(file_in_artifact)
         except FileInArtifact.DoesNotExist:
@@ -310,7 +310,7 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
 
         # Try to return a .tar.gz / list of files for the directory
         directory_exists = self.artifact.fileinartifact_set.filter(
-            path__startswith=self.path
+            path__startswith=self.path, complete=True
         ).exists()
         if directory_exists:
             return self._get_directory()
@@ -327,8 +327,11 @@ class DownloadPathView(PathMixin, FileDownloadMixin, BaseUIView):
     def _get_artifact(self) -> HttpResponseBase:
         match self.download_format:
             case DownloadFormat.AUTO:
-                if self.artifact.fileinartifact_set.count() == 1:
-                    file_in_artifact = self.artifact.fileinartifact_set.first()
+                files_in_artifact = self.artifact.fileinartifact_set.filter(
+                    complete=True
+                )
+                if files_in_artifact.count() == 1:
+                    file_in_artifact = files_in_artifact.first()
                     assert file_in_artifact is not None
                     return self._get_file(file_in_artifact)
                 else:

@@ -129,7 +129,11 @@ class LintianViewTests(TestCase):
         build_log_artifact.save()
 
     def add_file_in_artifact(
-        self, artifact: Artifact, path: str, contents: bytes
+        self,
+        artifact: Artifact,
+        path: str,
+        contents: bytes,
+        complete: bool = True,
     ) -> None:
         """
         Add file in the artifact.
@@ -142,9 +146,12 @@ class LintianViewTests(TestCase):
         file_backend = (
             artifact.workspace.default_file_store.get_backend_object()
         )
-        fileobj = self.create_file_in_backend(file_backend, contents)
+        if complete:
+            fileobj = self.create_file_in_backend(file_backend, contents)
+        else:
+            fileobj = self.create_file(contents)
         FileInArtifact.objects.create(
-            artifact=artifact, path=path, file=fileobj, complete=True
+            artifact=artifact, path=path, file=fileobj, complete=complete
         )
 
     def create_analysis(self) -> Path:
@@ -430,6 +437,23 @@ class LintianViewTests(TestCase):
                 ],
             },
         )
+
+    def test_get_context_data_skips_incomplete_files(self) -> None:
+        """get_context_data() skips incomplete files."""
+        self.source_artifact.fileinartifact_set.update(complete=False)
+        self.binary_artifact.fileinartifact_set.update(complete=False)
+        self.add_file_in_artifact(
+            self.binary_artifact,
+            "analysis.json",
+            self.create_analysis().read_bytes(),
+            complete=False,
+        )
+
+        lintian_view = LintianView(self.work_request)
+        context_data = lintian_view.get_context_data()
+
+        self.assertIsNone(context_data["lintian_txt_path"])
+        self.assertEqual(context_data["tags"], {})
 
     def test_template_output(self) -> None:
         """Generic output of the template."""

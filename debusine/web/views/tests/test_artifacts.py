@@ -975,6 +975,20 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             html=True,
         )
 
+    def test_get_file_incomplete(self) -> None:
+        """Get returns 404 for an incomplete file."""
+        self.artifact.fileinartifact_set.update(complete=False)
+
+        response = self.get_file()
+
+        self.assertContains(
+            response,
+            f'Artifact {self.artifact.id} does not have any file or directory '
+            f'for "{self.path_in_artifact}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
     def test_get_subdirectory_does_not_exist_404(self) -> None:
         """View return HTTP 404 Not Found: no files in the subdirectory."""
         subdirectory = "does-not-exist"
@@ -983,6 +997,23 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         self.assertContains(
             response,
             f'Artifact {self.artifact.id} does not have any file or '
+            f'directory for "{subdirectory}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
+    def test_get_subdirectory_entirely_incomplete(self) -> None:
+        """View returns 404 if all files in the subdirectory are incomplete."""
+        self.tree.fileinartifact_set.filter(path__startswith="src/lib/").update(
+            complete=False
+        )
+
+        subdirectory = "src/lib"
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
+
+        self.assertContains(
+            response,
+            f'Artifact {self.tree.id} does not have any file or '
             f'directory for "{subdirectory}"',
             status_code=status.HTTP_404_NOT_FOUND,
             html=True,
@@ -1008,6 +1039,35 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         )
         self.assertEqual(tar.getnames(), expected_files)
 
+    def test_get_subdirectory_only_excludes_incomplete(self) -> None:
+        """Downloading a subdirectory excludes incomplete files."""
+        excluded_file = self.tree.fileinartifact_set.get(path="src/lib/utils.c")
+        excluded_file.complete = False
+        excluded_file.save()
+
+        subdirectory = "src/lib"
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            f'attachment; filename="artifact-{self.tree.id}-src_lib.tar.gz"',
+        )
+        response_content = io.BytesIO(
+            b"".join(getattr(response, "streaming_content"))
+        )
+
+        tar = tarfile.open(fileobj=response_content, mode="r:gz")
+
+        expected_files = [
+            path
+            for path in self.tree_paths
+            if (
+                path.startswith(subdirectory + "/")
+                and path != excluded_file.path
+            )
+        ]
+        self.assertEqual(tar.getnames(), expected_files)
+
     def test_get_unsupported_archive_parameter(self) -> None:
         """View return HTTP 400 Bad Request: unsupported archive parameter."""
         archive_format = "tar.xz"
@@ -1029,6 +1089,20 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_artifact_auto_file(self) -> None:
         """Check downloading whole artifact with auto download format."""
+        response = self.get_artifact(self.artifact, archive=None)
+        self.assertFileResponse(response, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["content-type"], "text/markdown; charset=utf-8"
+        )
+
+    def test_get_artifact_auto_only_one_complete_file(self) -> None:
+        """Auto download format returns file if only one file is complete."""
+        FileInArtifact.objects.create(
+            artifact=self.artifact,
+            path="incomplete",
+            file=self.create_file(b"incomplete"),
+            complete=False,
+        )
         response = self.get_artifact(self.artifact, archive=None)
         self.assertFileResponse(response, status.HTTP_200_OK)
         self.assertEqual(

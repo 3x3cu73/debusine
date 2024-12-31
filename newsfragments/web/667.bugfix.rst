@@ -1,0 +1,1 @@
+Return 404 when trying to view incomplete files, rather than logging a noisy traceback.

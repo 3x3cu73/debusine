@@ -505,6 +505,35 @@ class AutopkgtestViewTests(TestCase):
             },
         )
 
+    def test_get_context_data_skips_incomplete_files(self) -> None:
+        """get_context_data() skips incomplete files."""
+        environment_artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SYSTEM_TARBALL
+        )
+        source_artifact, _ = self.create_artifact(
+            paths=["hello.dsc"],
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data={"name": "hello", "version": "1.0", "type": "dpkg"},
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        work_request: WorkRequest = self.create_work_request_for_artifacts(
+            environment_artifact, source_artifact, []
+        )
+        work_request.dynamic_task_data = AutopkgtestDynamicData(
+            environment_id=environment_artifact.id,
+            input_source_artifact_id=source_artifact.id,
+            input_binary_artifacts_ids=[],
+        ).dict()
+        work_request.save()
+
+        autopkgtest_view = AutopkgtestView(work_request)
+        context_data = autopkgtest_view.get_context_data()
+
+        self.assertEqual(
+            context_data["request_data"]["source_artifact"]["files"], []
+        )
+
     def assert_contains_artifact_information(
         self,
         response: HttpResponseBase,
