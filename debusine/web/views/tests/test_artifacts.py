@@ -209,6 +209,26 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         else:
             self.assertEqual(sidebar[5].value, "never")
 
+    def assertFile(
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
+    ) -> None:
+        """Ensure that the single file in the artifact is shown."""
+        file = artifact.fileinartifact_set.select_related("file").get()
+        file_contents = self.assertHasElement(
+            tree, "//div[@id='file-contents']"
+        )
+
+        if file.complete:
+            self.assertTextContentEqual(file_contents.div[0], file.path)
+            card_body_class = file_contents.div[1].get("class")
+            assert card_body_class is not None
+            self.assertIn("card-body", card_body_class.split())
+        else:
+            self.assertTextContentEqual(
+                file_contents.div[0], f"{file.path} (incomplete)"
+            )
+            self.assertEqual(len(file_contents.div), 1)
+
     def assertFileList(
         self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
     ) -> None:
@@ -220,12 +240,17 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
         for tr, file in zip(table.tbody.tr, files):
             with self.subTest(file.path):
-                self.assertEqual(
-                    tr.td[0].a.get("href"), file.get_absolute_url()
-                )
-                self.assertTextContentEqual(
-                    tr.td[0].a, os.path.basename(file.path)
-                )
+                basename = os.path.basename(file.path)
+                if file.complete:
+                    self.assertEqual(
+                        tr.td[0].a.get("href"), file.get_absolute_url()
+                    )
+                    self.assertTextContentEqual(tr.td[0].a, basename)
+                else:
+                    self.assertEqual(tr.td[0].countchildren(), 0)
+                    self.assertTextContentEqual(
+                        tr.td[0], f"{basename} (incomplete)"
+                    )
                 self.assertEqual(tr.td[1].get("title"), str(file.file.size))
 
     def assertRelations(
@@ -293,6 +318,19 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertRelations(tree, self.artifact)
         self.assertFalse(tree.xpath("//div[@id='file-contents']"))
 
+    def test_get_success_html_list_incomplete(self) -> None:
+        """View shows incomplete files in a list differently."""
+        self.artifact.fileinartifact_set.filter(path="AUTHORS").update(
+            complete=False
+        )
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertArtifactSidebarMatches(response, self.artifact)
+        tree = self.assertHTMLValid(response)
+        self.assertFileList(tree, self.artifact)
+        self.assertRelations(tree, self.artifact)
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
+
     def test_get_success_html_singlefile(self) -> None:
         """View show the content of the only file in the artifact."""
         with context.disable_permission_checks():
@@ -302,7 +340,18 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         self.assertArtifactSidebarMatches(response, self.artifact)
         tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))
-        self.assertHasElement(tree, "//div[@id='file-contents']")
+        self.assertFile(tree, self.artifact)
+
+    def test_get_success_html_singlefile_incomplete(self) -> None:
+        """View shows a single incomplete file in the artifact differently."""
+        self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
+        self.artifact.fileinartifact_set.update(complete=False)
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertArtifactSidebarMatches(response, self.artifact)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertFile(tree, self.artifact)
 
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
@@ -596,6 +645,30 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
+        tree = self.assertHTMLValid(response)
+        title = self.assertHasElement(tree, "head/title")
+        self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
+
+    def test_get_incomplete(self) -> None:
+        """Test a get of an incomplete file."""
+        self.file.complete = False
+        self.file.save()
+        response = self.permission_tests_get(include_token=True)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_ui_shortcuts"],
+            [
+                ui_shortcuts.create_file_view_raw(self.file),
+                ui_shortcuts.create_file_download(self.file),
+                ui_shortcuts.create_artifact_view(self.artifact),
+            ],
+        )
+        self.assertIn("file", response.context)
+        tree = self.assertHTMLValid(response)
+        title = self.assertHasElement(tree, "head/title")
+        self.assertTextContentEqual(
+            title, f"Debusine - {self.file.path} (incomplete)"
+        )
 
 
 class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):

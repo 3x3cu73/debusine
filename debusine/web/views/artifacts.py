@@ -206,7 +206,10 @@ class ArtifactDetailFileView(
 
     def get_title(self) -> str:
         """Return the page title."""
-        return self.object.path
+        title = self.object.path
+        if not self.object.complete:
+            title += " (incomplete)"
+        return title
 
     def get_main_ui_shortcuts(self) -> list[ui_shortcuts.UIShortcut]:
         """Return a list of UI shortcuts for this view."""

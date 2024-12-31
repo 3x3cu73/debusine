@@ -27,7 +27,11 @@
                 {% for fileinartifact in file_list %}
                     <tr>
                         <td>
-                            <a href="{{ fileinartifact.get_absolute_url }}">{{ fileinartifact.basename }}</a>
+                            {% if fileinartifact.complete %}
+                                <a href="{{ fileinartifact.get_absolute_url }}">{{ fileinartifact.basename }}</a>
+                            {% else %}
+                                {{ fileinartifact.basename }} (incomplete)
+                            {% endif %}
                         </td>
                         <td title="{{ fileinartifact.file.size }}">{{ fileinartifact.file.size|filesizeformat }}</td>
                         <td>
