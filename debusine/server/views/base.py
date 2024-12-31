@@ -38,6 +38,7 @@ from rest_framework.generics import (
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 
 from debusine.db.context import ContextConsistencyError, context
@@ -262,6 +263,14 @@ class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
                 title=str(exc), status_code=status.HTTP_404_NOT_FOUND
             )
 
+    def get_existing_object(self, serializer: BaseSerializer[_M]) -> _M:
+        """
+        If there is an existing object matching Serializer, return it.
+
+        If not, raise ObjectDoesNotExist.
+        """
+        return self.get_queryset().get(**serializer.validated_data)
+
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         """
         Return the object with HTTP 201 (created) or HTTP 200 (already existed).
@@ -278,7 +287,7 @@ class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
 
         response_status: int
         try:
-            obj = self.get_queryset().get(**serializer.validated_data)
+            obj = self.get_existing_object(serializer)
             response_status = status.HTTP_200_OK
             pk = obj.pk
         except ObjectDoesNotExist:
