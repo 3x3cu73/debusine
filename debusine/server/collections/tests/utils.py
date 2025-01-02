@@ -117,7 +117,9 @@ class CollectionTestMixin(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, related_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, related_artifact
+        )
         return lintian_artifact
 
     def create_lintian_item(

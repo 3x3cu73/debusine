@@ -78,7 +78,7 @@ class DeleteWorkspaceCommandTests(TestCase):
             create_files=True,
             skip_add_files_in_store=True,
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             artifact_hello_traditional,
             artifact_hello,
             ArtifactRelation.Relations.RELATES_TO,

@@ -171,7 +171,7 @@ class TestCaseTests(TestCase):
         """create_artifact_relation() create artifact with type=RELATED_TO."""
         artifact, _ = self.create_artifact()
         target, _ = self.create_artifact()
-        created_artifact_relation = self.create_artifact_relation(
+        created_artifact_relation = self.playground.create_artifact_relation(
             artifact, target
         )
         created_artifact_relation.refresh_from_db
@@ -190,7 +190,7 @@ class TestCaseTests(TestCase):
         target, _ = self.create_artifact()
         relation_type = ArtifactRelation.Relations.BUILT_USING
 
-        created_artifact_relation = self.create_artifact_relation(
+        created_artifact_relation = self.playground.create_artifact_relation(
             artifact, target, relation_type
         )
         created_artifact_relation.refresh_from_db()

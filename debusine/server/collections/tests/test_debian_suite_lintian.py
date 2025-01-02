@@ -159,7 +159,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
 
         self.assertEqual(
             self.manager.get_related_source_package(lintian_artifact),
@@ -171,7 +173,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         """Analysis relates to a source package via `debian:binary-package`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         binary_package_artifact = self.create_binary_package("hello", "1.0")
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             binary_package_artifact,
             source_package_artifact,
             ArtifactRelation.Relations.BUILT_USING,
@@ -183,7 +185,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, binary_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, binary_package_artifact
+        )
 
         self.assertEqual(
             self.manager.get_related_source_package(lintian_artifact),
@@ -197,7 +201,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         binary_packages_artifact = self.create_binary_packages(
             "hello", "1.0", "1.0", "amd64"
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             binary_packages_artifact,
             source_package_artifact,
             ArtifactRelation.Relations.BUILT_USING,
@@ -209,7 +213,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             lintian_artifact, binary_packages_artifact
         )
 
@@ -223,7 +227,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         """Analysis relates to a source package via `debian:upload`."""
         source_package_artifact = self.create_source_package("hello", "1.0")
         binary_package_artifact = self.create_binary_package("hello", "1.0")
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             binary_package_artifact,
             source_package_artifact,
             ArtifactRelation.Relations.BUILT_USING,
@@ -231,7 +235,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         upload_artifact = self.create_binary_upload(
             "amd64", ["hello_1.0_amd64.deb"]
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             upload_artifact,
             binary_package_artifact,
             ArtifactRelation.Relations.EXTENDS,
@@ -243,7 +247,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, upload_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, upload_artifact
+        )
 
         self.assertEqual(
             self.manager.get_related_source_package(lintian_artifact),
@@ -321,7 +327,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
 
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user
@@ -346,13 +354,13 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact_1, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             lintian_artifact_1, source_package_artifact
         )
         lintian_artifact_2, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             lintian_artifact_2, source_package_artifact
         )
 
@@ -385,7 +393,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         source_package_artifact_1 = self.create_source_package("hello", "1.0")
         source_package_artifact_2 = self.create_source_package("hello", "1.1")
         binary_package_artifact = self.create_binary_package("hello", "1.1")
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             binary_package_artifact,
             source_package_artifact_2,
             ArtifactRelation.Relations.BUILT_USING,
@@ -397,10 +405,12 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             lintian_artifact, source_package_artifact_1
         )
-        self.create_artifact_relation(lintian_artifact, binary_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, binary_package_artifact
+        )
 
         with self.assertRaisesRegex(
             ItemAdditionError, "has multiple related source packages"
@@ -430,7 +440,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
 
         collection_item = self.manager.add_artifact(
             lintian_artifact,
@@ -453,14 +465,16 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user
         )
         lintian_artifact2, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(
+        self.playground.create_artifact_relation(
             lintian_artifact2, source_package_artifact
         )
 
@@ -487,7 +501,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
 
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user, replace=True
@@ -507,7 +523,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
 
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user
@@ -589,7 +607,7 @@ class DebianSuiteLintianManagerTests(TestCase):
                 binary_package_artifact = self.create_binary_package(
                     name, version
                 )
-                self.create_artifact_relation(
+                self.playground.create_artifact_relation(
                     binary_package_artifact,
                     source_package_artifact,
                     ArtifactRelation.Relations.BUILT_USING,
@@ -610,7 +628,9 @@ class DebianSuiteLintianManagerTests(TestCase):
             lintian_artifact, _ = self.create_artifact(
                 category=ArtifactCategory.LINTIAN, data={"summary": summary}
             )
-            self.create_artifact_relation(lintian_artifact, lintian_target)
+            self.playground.create_artifact_relation(
+                lintian_artifact, lintian_target
+            )
             items.append(
                 self.manager.add_artifact(lintian_artifact, user=self.user)
             )
@@ -623,7 +643,9 @@ class DebianSuiteLintianManagerTests(TestCase):
         lintian_artifact, _ = self.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, source_package_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, source_package_artifact
+        )
         items.append(
             self.manager.add_artifact(lintian_artifact, user=self.user)
         )
