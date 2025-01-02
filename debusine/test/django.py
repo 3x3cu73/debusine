@@ -44,7 +44,6 @@ from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
     File,
-    FileUpload,
     Scope,
     Token,
     User,
@@ -798,16 +797,6 @@ class TestCase(
             create_files=create_files,
             skip_add_files_in_store=skip_add_files_in_store,
         )
-
-    @classmethod
-    def create_file_upload(cls) -> FileUpload:
-        """
-        Create a new FileUpload object.
-
-        Create the workspace, artifact, file and file_in_artifact associated
-        to the file_upload object.
-        """
-        return cls.playground.create_file_upload()
 
     def assert_work_request_event_reactions(
         self,
