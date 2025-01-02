@@ -574,7 +574,7 @@ class WorkspaceTests(TestCase):
 
         The file is added in the default FileStore.
         """
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
         workspace = default_workspace()
         self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
@@ -606,7 +606,7 @@ class WorkspaceTests(TestCase):
         FileInArtifact.objects.create(
             artifact=artifact,
             path="other",
-            file=self.create_file(b"other"),
+            file=self.playground.create_file(b"other"),
             complete=True,
         )
 
@@ -641,7 +641,7 @@ class WorkspaceTests(TestCase):
 
         The file is added in a FileStore that is the non-default.
         """
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
         workspace = default_workspace()
         self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))

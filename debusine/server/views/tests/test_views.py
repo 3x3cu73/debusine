@@ -652,7 +652,7 @@ class ArtifactViewTests(TestCase):
         # client would upload it or not)
         file_exists_not_uploaded_path = "src/dd.c"
         file_exists_not_uploaded_contents = b"contents of src/dd.c"
-        self.create_file(file_exists_not_uploaded_contents)
+        self.playground.create_file(file_exists_not_uploaded_contents)
 
         path_in_artifact_empty_file = "src/.dirstamp"
         category = "testing"
@@ -1241,7 +1241,7 @@ class ArtifactViewTests(TestCase):
 
             # Add a file (without "uploading" it) to test that files_to_upload
             # returns it.
-            fileobj = self.create_file()
+            fileobj = self.playground.create_file()
             path_in_artifact = "README.txt"
             FileInArtifact.objects.create(
                 artifact=artifact, file=fileobj, path=path_in_artifact
@@ -1560,7 +1560,7 @@ class UploadFileViewTests(TestCase):
 
         self.file_hash = self.hash_data(self.file_contents)
 
-        self.file = self.create_file(self.file_contents)
+        self.file = self.playground.create_file(self.file_contents)
         self.file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=self.path_in_artifact, file=self.file
         )
@@ -1686,7 +1686,7 @@ class UploadFileViewTests(TestCase):
         data = b"test"
         path_in_artifact = "src/README"
 
-        file = self.create_file(data)
+        file = self.playground.create_file(data)
         file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )
@@ -1771,7 +1771,7 @@ class UploadFileViewTests(TestCase):
         file_size = settings.DATA_UPLOAD_MAX_MEMORY_SIZE + 1000
         data = next(data_generator(file_size))
         path_in_artifact = self.path_in_artifact + ".2"
-        file = self.create_file(data)
+        file = self.playground.create_file(data)
         file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path=path_in_artifact, file=file
         )

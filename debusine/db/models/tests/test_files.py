@@ -28,7 +28,7 @@ class FileManagerTests(TestCase):
         self.file_contents = b"test"
         self.file_hash = _calculate_hash_from_data(self.file_contents)
 
-        self.file = self.create_file(self.file_contents)
+        self.file = self.playground.create_file(self.file_contents)
 
     def test_get_or_create_not_created(self) -> None:
         """
@@ -73,7 +73,7 @@ class FileTests(TestCase):
         self.file_contents = b"test"
         self.file_hash = _calculate_hash_from_data(self.file_contents)
 
-        self.file = self.create_file(self.file_contents)
+        self.file = self.playground.create_file(self.file_contents)
 
     def test_sha256(self) -> None:
         """File.sha256 have the expected hash."""
@@ -201,7 +201,7 @@ class FileStoreTests(TestCase):
     def test_files_through(self) -> None:
         """FileStore.files() return the expected file."""
         # Create a new file
-        file = self.create_file()
+        file = self.playground.create_file()
 
         # Add the file in the store
         FileInStore.objects.create(file=file, store=self.file_store, data={})
@@ -265,7 +265,7 @@ class FileInStoreTests(TestCase):
 
         file_contents = b"test"
 
-        self.file = self.create_file(file_contents)
+        self.file = self.playground.create_file(file_contents)
         self.file_in_store = FileInStore(
             store=self.file_store,
             file=self.file,

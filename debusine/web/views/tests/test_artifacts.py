@@ -1216,7 +1216,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
         FileInArtifact.objects.create(
             artifact=self.artifact,
             path="incomplete",
-            file=self.create_file(b"incomplete"),
+            file=self.playground.create_file(b"incomplete"),
             complete=False,
         )
         response = self.get_artifact(self.artifact, archive=None)
