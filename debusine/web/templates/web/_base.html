@@ -145,7 +145,8 @@
                                    aria-expanded="false"><span class="bi {% icon "user" %}"></span> {{ user.username }}</a>
                                 <ul class="dropdown-menu" id="navbar-user-actions">
                                     <li>
-                                        <a class="dropdown-item" href="{% url "user:token-list" %}">Tokens</a>
+                                        <a class="dropdown-item"
+                                           href="{% url "user:token-list" username=user.username %}">Tokens</a>
                                     </li>
                                     <li>
                                         <hr class="dropdown-divider">
