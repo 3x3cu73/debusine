@@ -504,7 +504,7 @@ Documentation
 * Simplify :ref:`explanation of artifacts <explanation-artifacts>`.
 * Move information about :ref:`reference-task-types` to a separate page.
 * Move information about :ref:`collection data models
-  <reference-collections-data-models>` to a separate page.
+  <collection-data-models>` to a separate page.
 
 Quality
 ~~~~~~~
