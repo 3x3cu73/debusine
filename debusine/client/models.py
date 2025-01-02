@@ -21,6 +21,11 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.assets import (
+    AssetCategory,
+    BaseAssetDataModel,
+    asset_class_from_category,
+)
 from debusine.utils import calculate_hash
 
 
@@ -195,6 +200,35 @@ class RemoteArtifact(StrictBaseModel):
 
     id: int
     workspace: str
+
+
+class AssetCreateRequest(StrictBaseModel):
+    """Request for the Asset creation API."""
+
+    category: AssetCategory
+    data: BaseAssetDataModel
+    work_request: int | None = None
+    workspace: str
+
+
+class AssetResponse(StrictBaseModel):
+    """Response from an Asset creation / listing API."""
+
+    id: int
+    category: AssetCategory
+    data: BaseAssetDataModel | dict[str, Any]
+    work_request: int | None = None
+    workspace: str
+
+    @pydantic.root_validator
+    def parse_data(cls, values: dict[str, Any]) -> dict[str, Any]:  # noqa: U100
+        """Parse data using the correct data model."""
+        if isinstance(values.get("data"), dict):
+            category = values.get("category")
+            if category:  # pragma: no cover
+                asset_cls = asset_class_from_category(category)
+                values["data"] = asset_cls.parse_obj(values["data"])
+        return values
 
 
 class RelationType(StrEnum):

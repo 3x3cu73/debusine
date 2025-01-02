@@ -44,9 +44,11 @@ from debusine.artifacts.models import (
     CollectionCategory,
     EmptyArtifactData,
 )
+from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
+    AssetResponse,
     CreateWorkflowRequest,
     FileResponse,
     FilesResponseType,
@@ -1104,6 +1106,62 @@ class DebusineTests(TestCase):
         self.assertEqual(destination.read_bytes(), contents)
         self.logger.info.assert_called_with(
             "Artifact file downloaded: %s", destination
+        )
+
+    @responses.activate
+    def test_asset_create_success(self) -> None:
+        """Test asset_create succeeds."""
+        workspace = "test"
+        work_request = 5
+
+        asset_data = SigningKeyData(
+            purpose=KeyPurpose.OPENPGP,
+            fingerprint="ABC123",
+            public_key="PUBLIC KEY",
+            description="Description",
+        )
+        asset_request = {
+            "category": AssetCategory.SIGNING_KEY,
+            "workspace": workspace,
+            "data": asset_data.dict(),
+            "work_request": work_request,
+        }
+        asset_response_json = {
+            "id": 99,
+            "category": AssetCategory.SIGNING_KEY,
+            "workspace": workspace,
+            "data": asset_data.dict(),
+            "work_request": work_request,
+        }
+        asset_response = AssetResponse(
+            id=99,
+            category=AssetCategory.SIGNING_KEY,
+            workspace=workspace,
+            data=asset_data,
+            work_request=work_request,
+        )
+
+        responses.add(
+            responses.POST,
+            f"{self.api_url}/1.0/asset/",
+            json=asset_response_json,
+            status=requests.codes.created,
+        )
+
+        actual_asset_response = self.debusine.asset_create(
+            category=AssetCategory.SIGNING_KEY,
+            workspace=workspace,
+            data=asset_data,
+            work_request=work_request,
+        )
+
+        self.assertEqual(actual_asset_response, asset_response)
+
+        self.assert_token_key_included_in_all_requests(self.token)
+
+        assert responses.calls[0].request.body is not None
+        self.assertEqual(
+            json.loads(responses.calls[0].request.body), asset_request
         )
 
     @responses.activate

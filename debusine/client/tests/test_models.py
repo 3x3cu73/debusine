@@ -19,6 +19,7 @@ except ImportError:
 
 from debusine.client.models import (
     ArtifactCreateRequest,
+    AssetResponse,
     FileRequest,
     FilesRequestType,
     LookupMultipleResponse,
@@ -318,3 +319,35 @@ class ModelToDictTests(TestCase):
         expected = {"id": obj_id, "created_at": created_at.isoformat()}
 
         self.assertEqual(model_to_json_serializable_dict(model), expected)
+
+
+class AssetResponseTest(TestCase):
+    """Tests for the AssetResponse model."""
+
+    def test_parse(self) -> None:
+        """Test parsing a nested dictionary."""
+        body = {
+            "id": 99,
+            "category": "debusine:signing-key",
+            "workspace": "test",
+            "data": {
+                "purpose": "openpgp",
+                "fingerprint": "ABC123",
+                "public_key": "PUBLIC KEY",
+                "description": "Description",
+            },
+            "work_request": 5,
+        }
+        AssetResponse.parse_obj(body)
+
+    def test_parse_no_category(self) -> None:
+        """Test parsing an asset without a category."""
+        body = {
+            "id": 99,
+            "category": "",
+            "workspace": "test",
+            "data": {},
+            "work_request": 5,
+        }
+        with self.assertRaisesRegex(pydantic.ValidationError, r".*category.*"):
+            AssetResponse.parse_obj(body)

@@ -37,11 +37,14 @@ from requests_toolbelt.downloadutils.stream import stream_response_to_file
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import CollectionCategory
+from debusine.assets import AssetCategory, BaseAssetDataModel
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.exceptions import TokenDisabledError
 from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
+    AssetCreateRequest,
+    AssetResponse,
     CreateWorkflowRequest,
     LookupChildType,
     LookupMultipleRequest,
@@ -581,6 +584,29 @@ class Debusine:
         self._logger.info("Artifact file downloaded: %s", destination)
 
         return artifact
+
+    def asset_create(
+        self,
+        category: AssetCategory,
+        data: BaseAssetDataModel,
+        *,
+        workspace: str,
+        work_request: int | None = None,
+    ) -> AssetResponse:
+        """Create asset in the debusine server."""
+        return self._debusine_http_client.post(
+            "/asset/",
+            AssetResponse,
+            data=json.loads(
+                AssetCreateRequest(
+                    category=category,
+                    workspace=workspace,
+                    work_request=work_request,
+                    data=data,
+                ).json()
+            ),
+            expected_statuses=[requests.codes.created],
+        )
 
     @overload
     def lookup_single(
