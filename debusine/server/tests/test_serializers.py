@@ -16,7 +16,10 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -40,7 +43,12 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
 )
-from debusine.tasks.models import SbuildData, SbuildInput
+from debusine.tasks.models import (
+    OutputData,
+    RuntimeStatistics,
+    SbuildData,
+    SbuildInput,
+)
 from debusine.test import utils
 from debusine.test.django import TestCase
 
@@ -280,9 +288,28 @@ class WorkRequestCompletedSerializerTests(TestCase):
     """Test for WorkRequestCompletedSerializer class."""
 
     def test_accept_success(self) -> None:
-        """Serializer accept {"result": "success" }."""
+        """Serializer accepts {"result": "success"}."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'success'}
+        )
+        self.assertTrue(work_request_completed_serializer.is_valid())
+        self.assertEqual(
+            work_request_completed_serializer.validated_data['result'],
+            'success',
+        )
+
+    def test_accept_success_with_output_data(self) -> None:
+        """Serializer accepts output data."""
+        work_request_completed_serializer = WorkRequestCompletedSerializer(
+            data={
+                "result": "success",
+                "output_data": model_to_json_serializable_dict(
+                    OutputData(
+                        runtime_statistics=RuntimeStatistics(duration=60)
+                    ),
+                    exclude_unset=True,
+                ),
+            }
         )
         self.assertTrue(work_request_completed_serializer.is_valid())
         self.assertEqual(
@@ -296,6 +323,15 @@ class WorkRequestCompletedSerializerTests(TestCase):
             data={'result': 'something'}
         )
         self.assertFalse(work_request_completed_serializer.is_valid())
+        self.assertIn("result", work_request_completed_serializer.errors)
+
+    def test_not_accept_invalid_output_data(self) -> None:
+        """Serializer does not accept invalid output data."""
+        work_request_completed_serializer = WorkRequestCompletedSerializer(
+            data={"result": "success", "output_data": {"nonsense": True}}
+        )
+        self.assertFalse(work_request_completed_serializer.is_valid())
+        self.assertIn("output_data", work_request_completed_serializer.errors)
 
 
 def serialized_file() -> dict[str, Any]:

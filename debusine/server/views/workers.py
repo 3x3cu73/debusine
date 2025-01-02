@@ -23,6 +23,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
 )
 from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
+from debusine.tasks.models import OutputData
 
 logger = logging.getLogger(__name__)
 
@@ -106,9 +107,12 @@ class UpdateWorkRequestAsCompletedView(BaseAPIView):
             )
 
             if work_request_completed_serializer.is_valid():
-                work_request.mark_completed(
-                    work_request_completed_serializer.validated_data['result']
-                )
+                data = work_request_completed_serializer.validated_data
+                if "output_data" in data:
+                    output_data = OutputData.parse_obj(data["output_data"])
+                else:
+                    output_data = None
+                work_request.mark_completed(data["result"], output_data)
                 content = None
                 status_code = status.HTTP_200_OK
             else:

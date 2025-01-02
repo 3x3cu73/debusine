@@ -145,6 +145,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, workflow_name)
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 10)
+        self.assertIsNone(wr.output_data)
         self.assertQuerySetEqual(wr.dependencies.all(), [])
         assert wr.internal_collection is not None
         self.assertEqual(wr.internal_collection.name, f"workflow-{wr.id}")
@@ -290,6 +291,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 6)
+        self.assertIsNone(wr.output_data)
         self.assertQuerySetEqual(wr.dependencies.all(), [])
         self.assertEqual(
             wr.workflow_data,
@@ -325,6 +327,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_type, TaskTypes.INTERNAL)
         self.assertEqual(wr.task_name, "synchronization_point")
         self.assertEqual(wr.task_data, {})
+        self.assertIsNone(wr.output_data)
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test", display_name="Test"),
@@ -360,6 +363,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 0)
+        self.assertIsNone(wr.output_data)
         self.assertQuerySetEqual(wr.dependencies.all(), [])
         self.assertEqual(
             wr.workflow_data,
@@ -398,6 +402,7 @@ class WorkRequestManagerTests(TestCase):
         self.assertEqual(wr.task_name, "workflow")
         self.assertEqual(wr.task_data, {})
         self.assertEqual(wr.priority_base, 30)
+        self.assertIsNone(wr.output_data)
         self.assertEqual(
             wr.workflow_data,
             WorkRequestWorkflowData(step="test1", display_name="Test One"),
@@ -1205,6 +1210,7 @@ class WorkRequestTests(TestCase):
         self.assertEqual(
             wr_new.priority_adjustment, wr_failed.priority_adjustment
         )
+        self.assertIsNone(wr_new.output_data_json)
         self.assertEqual(wr_new.unblock_strategy, wr_failed.unblock_strategy)
         self.assertEqual(wr_new.parent, self.workflow)
         self.assertEqual(wr_new.workflow_template, wr_failed.workflow_template)

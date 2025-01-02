@@ -66,6 +66,7 @@ from debusine.tasks.models import (
     LookupMultiple,
     LookupSingle,
     NotificationDataEmail,
+    OutputData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -605,6 +606,12 @@ class WorkRequest(models.Model):
             "Administrator adjustment to the priority of this work request"
         ),
     )
+    output_data_json = JSONField(
+        null=True,
+        blank=True,
+        db_column="output_data",
+        encoder=DjangoJSONEncoder,
+    )
 
     # Workflows
     unblock_strategy = models.CharField(
@@ -753,6 +760,20 @@ class WorkRequest(models.Model):
             case _ as unreachable:
                 assert_never(unreachable)
         return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
+
+    @property
+    def output_data(self) -> OutputData | None:
+        """Access output_data_json as a pydantic structure."""
+        return (
+            None
+            if self.output_data_json is None
+            else OutputData(**self.output_data_json)
+        )
+
+    @output_data.setter
+    def output_data(self, value: OutputData | None) -> None:
+        """Set output_data_json from a pydantic structure."""
+        self.output_data_json = None if value is None else value.dict()
 
     @property
     def workflow_data(self) -> "WorkRequestWorkflowData":
@@ -1204,7 +1225,11 @@ class WorkRequest(models.Model):
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
-    def mark_completed(self, result: "WorkRequest.Results") -> bool:
+    def mark_completed(
+        self,
+        result: "WorkRequest.Results",
+        output_data: OutputData | None = None,
+    ) -> bool:
         """Worker has finished executing the task."""
         if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
             logger.debug(
@@ -1219,6 +1244,7 @@ class WorkRequest(models.Model):
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
+        self.output_data = output_data
         self.save()
 
         if self.parent is not None:

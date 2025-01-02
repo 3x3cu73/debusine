@@ -39,7 +39,11 @@ from rest_framework.test import APIClient
 from rest_framework.views import APIView
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
-from debusine.client.models import LookupChildType, LookupResultType
+from debusine.client.models import (
+    LookupChildType,
+    LookupResultType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -82,7 +86,13 @@ from debusine.server.views.workers import (
     UpdateWorkRequestAsCompletedView,
     UpdateWorkerDynamicMetadataView,
 )
-from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
+from debusine.tasks.models import (
+    LookupMultiple,
+    OutputData,
+    RuntimeStatistics,
+    TaskTypes,
+    WorkerType,
+)
 from debusine.test.django import (
     JSONResponseProtocol,
     TestCase,
@@ -382,18 +392,23 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         )
 
     def put_api_work_request_completed(
-        self, result: WorkRequest.Results
+        self, result: WorkRequest.Results, output_data: OutputData | None = None
     ) -> None:
         """Assert Worker can update WorkRequest result to completed-success."""
         self.work_request.status = WorkRequest.Statuses.RUNNING
         self.work_request.save()
 
+        data: dict[str, Any] = {"result": result}
+        if output_data is not None:
+            data["output_data"] = model_to_json_serializable_dict(
+                output_data, exclude_unset=True
+            )
         response = self.client.put(
             reverse(
                 'api:work-request-completed',
                 kwargs={'work_request_id': self.work_request.id},
             ),
-            data={"result": result},
+            data=data,
             headers={"token": self.token.key},
             content_type="application/json",
         )
@@ -405,10 +420,18 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             self.work_request.status, WorkRequest.Statuses.COMPLETED
         )
         self.assertEqual(self.work_request.result, result)
+        self.assertEqual(self.work_request.output_data, output_data)
 
     def test_update_completed_result_is_success(self) -> None:
         """Assert Worker can update WorkRequest result to completed-success."""
         self.put_api_work_request_completed(WorkRequest.Results.SUCCESS)
+
+    def test_update_completed_result_is_success_with_output_data(self) -> None:
+        """Assert Worker can update WorkRequest result with output data."""
+        self.put_api_work_request_completed(
+            WorkRequest.Results.SUCCESS,
+            OutputData(runtime_statistics=RuntimeStatistics(duration=60)),
+        )
 
     def test_update_completed_result_is_failure(self) -> None:
         """Assert Worker can update WorkRequest result to completed-error."""
