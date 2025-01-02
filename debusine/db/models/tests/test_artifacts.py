@@ -479,7 +479,7 @@ class FileUploadTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Set up basic objects for the tests."""
-        self.file_upload = self.create_file_upload()
+        self.file_upload = self.playground.create_file_upload()
         self.artifact = self.file_upload.file_in_artifact.artifact
         self.workspace = self.artifact.workspace
         self.file_path = self.file_upload.file_in_artifact.path
