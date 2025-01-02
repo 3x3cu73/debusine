@@ -120,6 +120,29 @@ class TarArtifactTests(TestCase):
         self.assertTrue(tar_artifact._tar_file.closed)
 
     @context.disable_permission_checks()
+    def test_tar_excludes_incomplete(self) -> None:
+        """Creating a tar for an artifact excludes incomplete files."""
+        file_paths = ["README", "README2", "doc/README3"]
+
+        artifact, files_contents = self.create_artifact(
+            file_paths, create_files=True
+        )
+        artifact.fileinartifact_set.filter(path="README").update(complete=False)
+
+        tar_artifact = TarArtifact(artifact=artifact)
+
+        result = io.BytesIO(b"".join(tar_artifact))
+        result.seek(0)
+
+        tar_artifact_result = tarfile.open(fileobj=result, mode="r:gz")
+
+        self.assertCountEqual(
+            tar_artifact_result.getnames(), ["README2", "doc/README3"]
+        )
+
+        self.assertTrue(tar_artifact._tar_file.closed)
+
+    @context.disable_permission_checks()
     def test_next_raise_stop_iteration_file_not_found(self) -> None:
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]

@@ -48,7 +48,9 @@ class AutopkgtestView(WorkRequestPlugin):
         if artifact is not None:
             return [
                 file.path
-                for file in artifact.fileinartifact_set.order_by("path")
+                for file in artifact.fileinartifact_set.filter(
+                    complete=True
+                ).order_by("path")
             ]
         else:
             return []

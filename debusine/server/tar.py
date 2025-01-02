@@ -56,7 +56,7 @@ class TarArtifact:
     def _get_file_list(
         artifact: Artifact, subdirectory: str | None
     ) -> dict[str, File]:
-        """Return dictionary of file paths - file objects to be deleted."""
+        """Return dictionary of file paths - file objects to be included."""
         files = {}
 
         if subdirectory is None:
@@ -64,7 +64,7 @@ class TarArtifact:
 
         for file_in_artifact in (
             artifact.fileinartifact_set.select_related("file")
-            .filter(path__startswith=subdirectory)
+            .filter(path__startswith=subdirectory, complete=True)
             .order_by("-path")
         ):
             files[file_in_artifact.path] = file_in_artifact.file
