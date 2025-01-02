@@ -56,7 +56,7 @@ Collections
 A collection is an abstraction used to manage and store a coherent set of
 "collection items". Each collection has a ``category`` field describing
 its intended use case, the allowed collection items, the associated
-metadata, etc. See the :ref:`ontology <collections>`.
+metadata, etc. See the :ref:`reference <collection-reference>`.
 
 A collection is meant to represent things like this:
 
@@ -94,8 +94,8 @@ Collections can be uniquely identified within a workspace by category and
 name, and can provide useful starting points for further lookups within
 collections.
 
-To learn more about collections, you can read more details about its
-:ref:`data model <reference-collections-data-models>`.
+To learn more about collections, you can read more details about their
+:ref:`data model <collection-data-models>`.
 
 .. _explanation-tasks:
 
