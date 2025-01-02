@@ -149,7 +149,7 @@ class LintianViewTests(TestCase):
         if complete:
             fileobj = self.create_file_in_backend(file_backend, contents)
         else:
-            fileobj = self.create_file(contents)
+            fileobj = self.playground.create_file(contents)
         FileInArtifact.objects.create(
             artifact=artifact, path=path, file=fileobj, complete=complete
         )

@@ -83,7 +83,7 @@ class FileBackendInterfaceTests(TestCase):
         orphaned files in disk (not referenced by the DB) but must not have
         files in DB that don't exist in disk.
         """
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
 
         self.file_backend.remove_file(fileobj)
 

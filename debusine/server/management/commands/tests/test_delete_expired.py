@@ -628,7 +628,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
     def test_delete_files_from_stores(self) -> None:
         """_delete_files_from_stores delete the file."""
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
         FileInStore.objects.create(store=default_file_store(), file=fileobj)
 
         self.delete_expired._delete_files_from_stores({fileobj})
@@ -637,7 +637,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
     def test_delete_files_from_multiple_stores(self) -> None:
         """_delete_files_from_stores delete files from more than one store."""
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
 
         # Add the file in the default_file_store()
         FileInStore.objects.create(store=default_file_store(), file=fileobj)
@@ -663,7 +663,7 @@ class DeleteExpiredArtifactsTests(TestCase):
 
         The file exist in another Artifact: cannot be deleted.
         """
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
         files_to_delete = {fileobj}
 
         artifact, _ = self.create_artifact()

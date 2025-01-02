@@ -809,15 +809,6 @@ class TestCase(
         """
         return cls.playground.create_file_upload()
 
-    @classmethod
-    def create_file(cls, contents: bytes = b"test") -> File:
-        """
-        Create a File model and return the saved fileobj.
-
-        :param contents: used to compute hash digest and size
-        """
-        return cls.playground.create_file(contents)
-
     def assert_work_request_event_reactions(
         self,
         work_request: WorkRequest,

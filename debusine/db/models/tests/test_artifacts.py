@@ -411,7 +411,7 @@ class FileInArtifactTests(TestCase):
     ) -> FileInArtifact:
         """Return FileInArtifact to be used in tests."""
         if fileobj is None:
-            fileobj = self.create_file()
+            fileobj = self.playground.create_file()
 
         if artifact is None:
             artifact, _ = self.create_artifact()
@@ -428,8 +428,8 @@ class FileInArtifactTests(TestCase):
         """Test two FileInArtifact cannot have the same artifact and path."""
         artifact, _ = self.create_artifact()
 
-        file1 = self.create_file(b"contents1")
-        file2 = self.create_file(b"contents2")
+        file1 = self.playground.create_file(b"contents1")
+        file2 = self.playground.create_file(b"contents2")
 
         self.create_file_in_artifact(file1, artifact, "/usr/bin/test")
 
@@ -504,7 +504,9 @@ class FileUploadTests(TestCase):
             category="test", workspace=self.workspace
         )
         file_in_artifact = FileInArtifact.objects.create(
-            artifact=artifact, path="something", file=self.create_file()
+            artifact=artifact,
+            path="something",
+            file=self.playground.create_file(),
         )
 
         with self.assertRaisesRegex(
@@ -529,7 +531,7 @@ class FileUploadTests(TestCase):
     def test_no_two_fileobj_to_same_path(self) -> None:
         """Test cannot create two FileUpload with same path."""
         data = next(data_generator(self.file_size))
-        file = self.create_file(data)
+        file = self.playground.create_file(data)
         new_file_in_artifact = FileInArtifact.objects.create(
             artifact=self.artifact, path="README-2", file=file
         )

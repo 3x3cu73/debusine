@@ -510,7 +510,7 @@ class DebianSuiteManagerTests(TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path}".encode()
-                file = self.create_file(contents)
+                file = self.playground.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )
@@ -569,7 +569,7 @@ class DebianSuiteManagerTests(TestCase):
                 "hello_1.0.orig.tar.xz",
             ):
                 contents = f"data for {path} at {version}".encode()
-                file = self.create_file(contents)
+                file = self.playground.create_file(contents)
                 FileInArtifact.objects.create(
                     artifact=artifact, path=path, file=file
                 )
