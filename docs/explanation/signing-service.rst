@@ -42,9 +42,9 @@ always be run on an external worker within some kind of container.
 
 There are three tasks for this (:ref:`ExtractForSigning
 <task-extract-for-signing>`, :ref:`Sign <task-sign>`, and
-:ref:`AssembleSignedSource <task-assemble-signed-source>`), three artifact
-categories to mediate these tasks (:ref:`debusine:signing-key
-<artifact-signing-key>`, :ref:`debusine:signing-input
+:ref:`AssembleSignedSource <task-assemble-signed-source>`), an asset
+(:ref:`debusine:signing-key <asset-signing-key>`), two artifact
+categories to mediate these tasks (:ref:`debusine:signing-input
 <artifact-signing-input>`, and :ref:`debusine:signing-output
 <artifact-signing-output>`), and a :ref:`make_signed_source workflow
 <workflow-make-signed-source>` to tie everything together.

@@ -1,0 +1,1 @@
+:ref:`task-generate-key`: The result is now a ``debusine:signing-key`` :ref:`asset` rather than an :ref:`artifact`.
