@@ -16,6 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models.work_requests import CannotRetry
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
@@ -65,10 +66,20 @@ class GetNextWorkRequestView(BaseAPIView):
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        work_request = WorkRequest.objects.running(worker=worker).first()
+        # This view is normally only called when a worker is idle, but if
+        # the worker was restarted then the server may still think it has a
+        # running work request.  In that case, retry the work request since
+        # it may be in an unclear intermediate state.
+        for running in WorkRequest.objects.running(worker=worker):
+            running.mark_aborted()
+            try:
+                running.retry()
+            except CannotRetry as e:
+                logger.debug(  # noqa: G200
+                    "Cannot retry previously-running work request: %s", e
+                )
 
-        if work_request is None:
-            work_request = WorkRequest.objects.pending(worker=worker).first()
+        work_request = WorkRequest.objects.pending(worker=worker).first()
 
         status_code: int
         if work_request:
