@@ -43,7 +43,6 @@ from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Artifact,
-    ArtifactRelation,
     File,
     FileUpload,
     Scope,
@@ -753,20 +752,6 @@ class TestCase(
         :param contents: contents of the file
         """
         return cls.playground.create_file_in_backend(backend, contents)
-
-    @classmethod
-    def create_artifact_relation(
-        cls,
-        artifact: Artifact,
-        target: Artifact,
-        relation_type: ArtifactRelation.Relations = (
-            ArtifactRelation.Relations.RELATES_TO
-        ),
-    ) -> ArtifactRelation:
-        """Create an ArtifactRelation."""
-        return cls.playground.create_artifact_relation(
-            artifact, target, relation_type
-        )
 
     @classmethod
     def create_artifact(

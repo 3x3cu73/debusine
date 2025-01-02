@@ -345,7 +345,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_expired.save()
         artifact_not_expired, _ = self.create_artifact(expiration_delay=1)
 
-        self.create_artifact_relation(artifact_not_expired, artifact_expired)
+        self.playground.create_artifact_relation(
+            artifact_not_expired, artifact_expired
+        )
 
         self.assertEqual(
             self.delete_expired._mark_to_keep(),
@@ -362,7 +364,9 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_expired_2.created_at = timezone.now() - timedelta(days=2)
         artifact_expired_2.save()
 
-        self.create_artifact_relation(artifact_expired_1, artifact_expired_2)
+        self.playground.create_artifact_relation(
+            artifact_expired_1, artifact_expired_2
+        )
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
@@ -379,8 +383,8 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_3.created_at = timezone.now() - timedelta(days=2)
         artifact_3.save()
 
-        self.create_artifact_relation(artifact_2, artifact_1)
-        self.create_artifact_relation(artifact_3, artifact_2)
+        self.playground.create_artifact_relation(artifact_2, artifact_1)
+        self.playground.create_artifact_relation(artifact_3, artifact_2)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), set())
 
@@ -395,8 +399,8 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_3.created_at = timezone.now() - timedelta(days=2)
         artifact_3.save()
 
-        self.create_artifact_relation(artifact_2, artifact_1)
-        self.create_artifact_relation(artifact_3, artifact_2)
+        self.playground.create_artifact_relation(artifact_2, artifact_1)
+        self.playground.create_artifact_relation(artifact_3, artifact_2)
 
         self.assertEqual(
             self.delete_expired._mark_to_keep(),
@@ -414,8 +418,8 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_2.save()
         artifact_3, _ = self.create_artifact(expiration_delay=0)
 
-        self.create_artifact_relation(artifact_2, artifact_1)
-        self.create_artifact_relation(artifact_1, artifact_2)
+        self.playground.create_artifact_relation(artifact_2, artifact_1)
+        self.playground.create_artifact_relation(artifact_1, artifact_2)
 
         self.assertEqual(self.delete_expired._mark_to_keep(), {artifact_3.id})
 
@@ -425,8 +429,8 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_1, _ = self.create_artifact(expiration_delay=0)
         artifact_2, _ = self.create_artifact(expiration_delay=0)
 
-        self.create_artifact_relation(artifact_2, artifact_1)
-        self.create_artifact_relation(artifact_1, artifact_2)
+        self.playground.create_artifact_relation(artifact_2, artifact_1)
+        self.playground.create_artifact_relation(artifact_1, artifact_2)
 
         self.assertEqual(
             self.delete_expired._mark_to_keep(),
@@ -443,15 +447,15 @@ class DeleteExpiredArtifactsTests(TestCase):
         artifact_2.created_at = timezone.now() - timedelta(days=2)
         artifact_2.save()
 
-        self.create_artifact_relation(artifact_2, artifact_1)
-        self.create_artifact_relation(artifact_1, artifact_2)
+        self.playground.create_artifact_relation(artifact_2, artifact_1)
+        self.playground.create_artifact_relation(artifact_1, artifact_2)
 
         artifact_3, _ = self.create_artifact(expiration_delay=1)
         artifact_3.created_at = timezone.now() - timedelta(days=2)
         artifact_3.save()
         artifact_4, _ = self.create_artifact(expiration_delay=0)
 
-        self.create_artifact_relation(artifact_4, artifact_3)
+        self.playground.create_artifact_relation(artifact_4, artifact_3)
 
         artifacts_to_keep = self.delete_expired._mark_to_keep()
 
