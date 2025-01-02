@@ -154,7 +154,7 @@
                                         <form id="logout-form"
                                               class="dropdown-item"
                                               method="post"
-                                              action="{% url "user:logout" %}">
+                                              action="{% url "logout" %}">
                                             {% csrf_token %}
                                             <button type="submit">Log out</button>
                                         </form>

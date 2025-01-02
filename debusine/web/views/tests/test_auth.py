@@ -51,7 +51,7 @@ class LoginViewTests(TestCase):
 
 
 class LogoutViewTests(TestCase):
-    """Tests for the user:logout view."""
+    """Tests for the logout view."""
 
     def test_successful_render(self) -> None:
         """
@@ -61,7 +61,7 @@ class LogoutViewTests(TestCase):
         is implemented by Debusine, and it's rendered here to assert that
         no missing template variables and contains the expected strings.
         """
-        response = self.client.post(reverse("user:logout"))
+        response = self.client.post(reverse("logout"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
