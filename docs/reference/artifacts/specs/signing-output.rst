@@ -24,6 +24,5 @@ This artifact contains the output of a :ref:`Sign task <task-sign>`.
 
 * Relationships:
 
-  * ``relates-to``: the :ref:`debusine:signing-key <artifact-signing-key>`
-    used for signing, and the corresponding :ref:`debusine:signing-input
+  * ``relates-to``: the corresponding :ref:`debusine:signing-input
     <artifact-signing-input>` artifact

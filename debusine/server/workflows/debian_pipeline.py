@@ -285,7 +285,7 @@ class DebianPipelineWorkflow(
         binary_artifacts: LookupMultiple,
         architectures: list[str],
         purpose: KeyPurpose,
-        key: LookupSingle,
+        key: str,
         sbuild_backend: BackendType,
         signing_template_names: dict[str, list[str]],
     ) -> None:
@@ -342,7 +342,7 @@ class DebianPipelineWorkflow(
         include_binaries: bool,
         merge_uploads: bool,
         since_version: str | None,
-        key: LookupSingle | None,
+        key: str | None,
         require_signature: bool,
         target: str,
         delayed_days: int | None,

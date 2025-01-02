@@ -23,7 +23,6 @@ from nacl.public import PrivateKey
 
 from debusine.artifacts import (
     LocalArtifact,
-    SigningKeyArtifact,
     SourcePackage,
     Upload,
     WorkRequestDebugLogs,
@@ -31,9 +30,7 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     DebianUpload,
-    DebusineSigningKey,
     EmptyArtifactData,
-    KeyPurpose,
 )
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.signing.db.models import Key
@@ -106,10 +103,8 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
-        key_lookup = "bookworm@debian:suite-signing-keys/key:openpgp"
         task_db = FakeTaskDatabase(
             single_lookups={
-                # unsigned
                 (2, None): ArtifactInfo(
                     id=2,
                     category=ArtifactCategory.UPLOAD,
@@ -121,23 +116,13 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
                         },
                     ),
                 ),
-                # key
-                (key_lookup, None): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SIGNING_KEY,
-                    data=DebusineSigningKey(
-                        purpose=KeyPurpose.OPENPGP,
-                        fingerprint="",
-                        public_key="",
-                    ),
-                ),
             }
         )
 
-        task = Debsign(task_data={"unsigned": 2, "key": key_lookup})
+        task = Debsign(task_data={"unsigned": 2, "key": "ABC123"})
         self.assertEqual(
             task.compute_dynamic_data(task_db),
-            DebsignDynamicData(unsigned_id=2, key_id=1),
+            DebsignDynamicData(unsigned_id=2),
         )
 
     def test_fetch_input_wrong_category(self) -> None:
@@ -149,21 +134,16 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             name="foo", version="1.0", files=[dsc_path]
         )
         source_package_id = 1
-        response = self.make_artifact_response(
+        source_package_response = self.make_artifact_response(
             source_package, source_package_id
         )
 
-        def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
-        ) -> ArtifactResponse:
-            return response
-
         task = Debsign(
-            task_data={"unsigned": source_package_id, "key": 2},
-            dynamic_task_data={"unsigned_id": source_package_id, "key_id": 2},
+            task_data={"unsigned": source_package_id, "key": "ABC123"},
+            dynamic_task_data={"unsigned_id": source_package_id},
         )
         debusine_mock = self.mock_debusine(task)
-        debusine_mock.download_artifact.side_effect = download_artifact
+        debusine_mock.download_artifact.return_value = source_package_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
         task._debug_log_files_directory = debug_log_files_directory
@@ -176,41 +156,26 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             "Expected unsigned artifact of category debian:upload; got "
             "debian:source-package\n",
         )
+        debusine_mock.download_artifact.assert_called_once_with(
+            source_package_id, destination, tarball=mock.ANY
+        )
 
     def test_fetch_input_missing_key(self) -> None:
         """fetch_input requires the signing key to exist in the database."""
         fingerprint = "0" * 64
-        signing_key = SigningKeyArtifact.create(
-            KeyPurpose.OPENPGP, fingerprint=fingerprint, public_key=b""
-        )
         directory = self.create_temporary_directory()
         changes_file = directory / "foo.changes"
         self.write_changes_file(changes_file, [])
         upload = Upload.create(changes_file=changes_file)
-        signing_key_id = 1
         upload_id = 2
-        responses = {
-            response.id: response
-            for response in (
-                self.make_artifact_response(signing_key, signing_key_id),
-                self.make_artifact_response(upload, upload_id),
-            )
-        }
-
-        def download_artifact(
-            artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
-        ) -> ArtifactResponse:
-            return responses[artifact_id]
+        upload_response = self.make_artifact_response(upload, upload_id)
 
         task = Debsign(
-            task_data={"unsigned": upload_id, "key": signing_key_id},
-            dynamic_task_data={
-                "unsigned_id": upload_id,
-                "key_id": signing_key_id,
-            },
+            task_data={"unsigned": upload_id, "key": fingerprint},
+            dynamic_task_data={"unsigned_id": upload_id},
         )
         debusine_mock = self.mock_debusine(task)
-        debusine_mock.download_artifact.side_effect = download_artifact
+        debusine_mock.download_artifact.return_value = upload_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
         task._debug_log_files_directory = debug_log_files_directory
@@ -221,6 +186,9 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
             f"Signing key openpgp:{fingerprint} does not exist\n",
+        )
+        debusine_mock.download_artifact.assert_called_once_with(
+            upload_id, destination, tarball=mock.ANY
         )
 
     def test_run_error(self) -> None:
@@ -234,7 +202,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (changes_file := download_directory / "foo.changes").touch()
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": key.fingerprint})
         task.work_request_id = 1
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
@@ -262,7 +230,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         download_directory = self.create_temporary_directory()
         execute_directory = self.create_temporary_directory()
         (changes_file := download_directory / "foo.changes").touch()
-        task = Debsign(task_data={"unsigned": 2, "key": 1})
+        task = Debsign(task_data={"unsigned": 2, "key": key.fingerprint})
         task.work_request_id = 1
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
@@ -290,9 +258,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
 class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     """Integration tests for the :py:class:`Debsign` task."""
 
-    def generate_signing_key(
-        self, service_private_key: PrivateKey
-    ) -> tuple[Key, SigningKeyArtifact]:
+    def generate_signing_key(self, service_private_key: PrivateKey) -> Key:
         """Generate a signing key."""
         with (
             override_settings(
@@ -303,12 +269,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             key = Key.objects.generate(
                 Key.Purpose.OPENPGP, "An OpenPGP key", 1, log_file
             )
-        signing_key = SigningKeyArtifact.create(
-            KeyPurpose.OPENPGP,
-            fingerprint=key.fingerprint,
-            public_key=key.public_key,
-        )
-        return key, signing_key
+        return key
 
     def make_upload(self) -> tuple[Path, Path, Upload]:
         """Prepare a minimal upload; return (dsc, changes, artifact)."""
@@ -323,17 +284,10 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     def test_execute_success(self) -> None:
         """Integration test: sign using a real OpenPGP key."""
         service_private_key = PrivateKey.generate()
-        key, signing_key = self.generate_signing_key(service_private_key)
-        signing_key_id = 1
+        key = self.generate_signing_key(service_private_key)
         dsc_path, changes_path, upload = self.make_upload()
         upload_id = 2
-        responses = {
-            response.id: response
-            for response in (
-                self.make_artifact_response(signing_key, signing_key_id),
-                self.make_artifact_response(upload, upload_id),
-            )
-        }
+        upload_response = self.make_artifact_response(upload, upload_id)
         uploaded_paths: list[Path] = []
         uploaded_upload: Upload | None = None
         output_path = self.create_temporary_directory()
@@ -345,10 +299,10 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         def download_artifact(
             artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
         ) -> ArtifactResponse:
-            if artifact_id == upload_id:
-                shutil.copy(dsc_path, destination)
-                shutil.copy(changes_path, destination)
-            return responses[artifact_id]
+            assert artifact_id == upload_id
+            shutil.copy(dsc_path, destination)
+            shutil.copy(changes_path, destination)
+            return upload_response
 
         def upload_artifact(
             local_artifact: LocalArtifact[Any], **kwargs: Any
@@ -371,10 +325,9 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             )
 
         task = Debsign(
-            task_data={"unsigned": upload_id, "key": signing_key_id},
+            task_data={"unsigned": upload_id, "key": key.fingerprint},
             dynamic_task_data={
                 "unsigned_id": upload_id,
-                "key_id": signing_key_id,
             },
         )
         debusine_mock = self.mock_debusine(task)
@@ -412,19 +365,10 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                 ),
             ]
         )
-        debusine_mock.relation_create.assert_has_calls(
-            [
-                mock.call(
-                    uploaded_artifact_ids[ArtifactCategory.UPLOAD],
-                    upload_id,
-                    "relates-to",
-                ),
-                mock.call(
-                    uploaded_artifact_ids[ArtifactCategory.UPLOAD],
-                    signing_key_id,
-                    "relates-to",
-                ),
-            ]
+        debusine_mock.relation_create.assert_any_call(
+            uploaded_artifact_ids[ArtifactCategory.UPLOAD],
+            upload_id,
+            "relates-to",
         )
 
         # The file was properly signed.
@@ -449,31 +393,26 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     def test_execute_failure(self) -> None:
         """If execution fails, the task does not upload an output artifact."""
         service_private_key = PrivateKey.generate()
-        _, signing_key = self.generate_signing_key(service_private_key)
-        signing_key_id = 1
+        key = self.generate_signing_key(service_private_key)
         dsc_path, changes_path, upload = self.make_upload()
         upload_id = 2
-        responses = {
-            response.id: response
-            for response in (
-                self.make_artifact_response(signing_key, signing_key_id),
-                self.make_artifact_response(upload, upload_id),
-            )
-        }
+        upload_response = self.make_artifact_response(upload, upload_id)
 
         def download_artifact(
             artifact_id: int, destination: Path, **kwargs: Any  # noqa: U100
         ) -> ArtifactResponse:
-            if artifact_id == upload_id:
-                shutil.copy(dsc_path, destination)
-                shutil.copy(changes_path, destination)
-            return responses[artifact_id]
+            assert artifact_id == upload_id
+            shutil.copy(dsc_path, destination)
+            shutil.copy(changes_path, destination)
+            return upload_response
 
         task = Debsign(
-            task_data={"unsigned": upload_id, "key": signing_key_id},
+            task_data={
+                "unsigned": upload_id,
+                "key": key.fingerprint,
+            },
             dynamic_task_data={
                 "unsigned_id": upload_id,
-                "key_id": signing_key_id,
             },
         )
         debusine_mock = self.mock_debusine(task)
@@ -489,7 +428,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         ):
             self.assertFalse(task.execute())
 
-        # Only a debug logs artifact was uploaded, not a signing key artifact.
+        # Only a debug logs artifact was uploaded, not any signing output
         debusine_mock.upload_artifact.assert_called_once_with(
             WorkRequestDebugLogs(
                 category=WorkRequestDebugLogs._category,

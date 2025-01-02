@@ -541,7 +541,7 @@ class DebianPipelineWorkflowTests(TestCase):
                     "signing_template_names": {
                         "amd64": ["hello"],
                     },
-                    "make_signed_source_key": 80,
+                    "make_signed_source_key": "ABC123",
                 }
             )
 
@@ -564,7 +564,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "binary_artifacts": expected_binary_artifacts,
                 "codename": "bookworm",
-                "key": 80,
+                "key": "ABC123",
                 "purpose": "openpgp",
                 "sbuild_backend": BackendType.AUTO,
                 "signing_template_artifacts": [
@@ -639,7 +639,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},
-                "make_signed_source_key": 80,
+                "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
                 "codename": "trixie",
@@ -717,7 +717,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},
-                "make_signed_source_key": 80,
+                "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
                 "codename": "trixie",

@@ -409,9 +409,6 @@ class PackageUploadWorkflowTests(TestCase):
         """Upload signed artifacts."""
         with context.disable_permission_checks():
             source, binary = self.create_source_binary_artifacts()
-            key, _ = self.playground.create_artifact(
-                category=ArtifactCategory.SIGNING_KEY
-            )
 
         wr = self.orchestrate(
             data={
@@ -420,7 +417,7 @@ class PackageUploadWorkflowTests(TestCase):
                 "require_signature": False,
                 "target_distribution": "debian/match:codename=bookworm",
                 "merge_uploads": True,
-                "key": key.id,
+                "key": "ABC123",
                 "vendor": "debian",
                 "codename": "bookworm",
             },
@@ -432,7 +429,7 @@ class PackageUploadWorkflowTests(TestCase):
         self.assertEqual(
             signer.task_data,
             {
-                "key": key.id,
+                "key": "ABC123",
                 "unsigned": "internal@collections/name:package-upload-merged",
             },
         )

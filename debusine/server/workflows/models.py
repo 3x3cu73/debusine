@@ -182,7 +182,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     merge_uploads: bool = False
     since_version: str | None = None
     target_distribution: str | None = None
-    key: LookupSingle | None = None
+    key: str | None = None
     require_signature: bool = True
     target: PackageUploadTarget
     delayed_days: int | None = None
@@ -202,7 +202,7 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     codename: str
     architectures: list[str]
     purpose: KeyPurpose
-    key: LookupSingle
+    key: str
     sbuild_backend: BackendType = BackendType.AUTO
 
 
@@ -368,11 +368,11 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None
-    make_signed_source_key: LookupSingle | None = None
+    make_signed_source_key: str | None = None
 
     enable_upload: bool = False
 
-    upload_key: LookupSingle | None = None
+    upload_key: str | None = None
     upload_require_signature: bool = True
     upload_include_source: bool = True
     upload_include_binaries: bool = True

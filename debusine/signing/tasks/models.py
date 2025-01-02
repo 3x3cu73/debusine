@@ -37,25 +37,23 @@ class SignData(BaseTaskData):
 
     purpose: ArtifactKeyPurpose
     unsigned: LookupMultiple
-    key: LookupSingle
+    key: str
 
 
 class SignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Sign task."""
 
     unsigned_ids: list[int]
-    key_id: int
 
 
 class DebsignData(BaseTaskData):
     """In-memory task data for the Debsign task."""
 
     unsigned: LookupSingle
-    key: LookupSingle
+    key: str
 
 
 class DebsignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Debsign task."""
 
     unsigned_id: int
-    key_id: int

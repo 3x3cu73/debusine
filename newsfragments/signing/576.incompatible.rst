@@ -1,1 +1,2 @@
 :ref:`task-generate-key`: The result is now a ``debusine:signing-key`` :ref:`asset` rather than an :ref:`artifact`.
+:ref:`task-debsign`, :ref:`task-sign`: The ``key`` parameter is now the key's fingerprint, rather than an asset lookup.

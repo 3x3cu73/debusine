@@ -24,8 +24,8 @@ and some binary packages.
     workflow is running on, plus ``all``
   * ``purpose`` (string, required): the purpose of the key to sign with; see
     :ref:`task-sign`
-  * ``key`` (:ref:`lookup-single`, required): the ``debusine:signing-key``
-    artifact to sign with; must match ``purpose``
+  * ``key`` (string, required): the fingerprint to sign with; must match
+    ``purpose``
   * ``sbuild_backend`` (string, optional): see :ref:`package-build-task`
 
 Any of the lookups in ``binary_artifacts`` or ``signing_template_artifacts``

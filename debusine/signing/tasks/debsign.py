@@ -79,7 +79,6 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             unsigned_id=task_database.lookup_single_artifact(
                 self.data.unsigned
             ).id,
-            key_id=task_database.lookup_single_artifact(self.data.key).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:
@@ -100,18 +99,14 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             return False
         self._files = unsigned.files
 
-        key_artifact = self.fetch_artifact(
-            self.dynamic_data.key_id, destination
-        )
-        fingerprint = key_artifact.data["fingerprint"]
         try:
             self._key = Key.objects.get(
-                purpose=KeyPurpose.OPENPGP, fingerprint=fingerprint
+                purpose=KeyPurpose.OPENPGP, fingerprint=self.data.key
             )
         except Key.DoesNotExist:
             self.append_to_log_file(
                 "fetch_input.log",
-                [f"Signing key openpgp:{fingerprint} does not exist"],
+                [f"Signing key openpgp:{self.data.key} does not exist"],
             )
             return False
 
@@ -188,11 +183,6 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self.debusine.relation_create(
             uploaded_upload_artifact.id,
             self.dynamic_data.unsigned_id,
-            RelationType.RELATES_TO,
-        )
-        self.debusine.relation_create(
-            uploaded_upload_artifact.id,
-            self.dynamic_data.key_id,
             RelationType.RELATES_TO,
         )
 
