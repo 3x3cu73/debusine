@@ -159,6 +159,8 @@ class Worker(models.Model):
         default=WorkerType.EXTERNAL,
         editable=False,
     )
+    # Only Celery workers currently support concurrency levels greater than
+    # 1.
     concurrency = models.PositiveIntegerField(
         default=1,
         help_text="Number of tasks this worker can run simultaneously",

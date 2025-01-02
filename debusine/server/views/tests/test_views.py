@@ -10,6 +10,7 @@
 """Tests for the views."""
 
 import hashlib
+import logging
 import secrets
 import shutil
 from collections.abc import Callable
@@ -90,6 +91,8 @@ from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
     RuntimeStatistics,
+    SbuildData,
+    SbuildInput,
     TaskTypes,
     WorkerType,
 )
@@ -227,7 +230,14 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         self, status: WorkRequest.Statuses, created_at: datetime
     ) -> WorkRequest:
         """Return a new work_request as specified by the parameters."""
-        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+        environment_item = self.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        source_artifact = self.playground.create_source_artifact()
+        task_data = SbuildData(
+            input=SbuildInput(source_artifact=source_artifact.id),
+            host_architecture="test",
+            environment=environment_item.artifact.id,
+        )
 
         work_request = self.playground.create_work_request(
             worker=self.worker,
@@ -250,9 +260,9 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
         )
 
     def test_get_running_work_request(self) -> None:
-        """Assert worker can get a WorkRequest."""
+        """A running work request is aborted and retried."""
         # Create WorkRequest pending
-        self.create_work_request(
+        work_request_pending = self.create_work_request(
             WorkRequest.Statuses.PENDING,
             datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
         )
@@ -269,9 +279,50 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
             headers={"token": self.token.key},
         )
 
-        # Assert that we got the WorkRequest running
+        # The running work request was retried, though not yet assigned to a
+        # worker; we got the pending one.
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.check_response_for_work_request(response, work_request_running)
+        work_request_running.refresh_from_db()
+        self.assertEqual(
+            work_request_running.status, WorkRequest.Statuses.ABORTED
+        )
+        self.assertTrue(hasattr(work_request_running, "superseded"))
+        self.assertIsNone(work_request_running.superseded.worker)
+        self.check_response_for_work_request(response, work_request_pending)
+
+    def test_get_running_work_request_cannot_retry(self) -> None:
+        """If a running work request cannot be retried, it is logged."""
+        work_request_pending = self.create_work_request(
+            WorkRequest.Statuses.PENDING,
+            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+        )
+        work_request_running = self.create_work_request(
+            WorkRequest.Statuses.RUNNING,
+            datetime(2022, 1, 5, 11, 14, 22, 242178, tz.utc),
+        )
+        work_request_running.task_data = {"invalid": True}
+        work_request_running.save()
+
+        with self.assertLogsContains(
+            "Cannot retry previously-running work request: "
+            "Task dependencies cannot be satisfied",
+            logger="debusine.server.views.workers",
+            level=logging.DEBUG,
+        ):
+            response = self.client.get(
+                reverse('api:work-request-get-next'),
+                headers={"token": self.token.key},
+            )
+
+        # The running work request was aborted but could not be retried; we
+        # got the pending one.
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        work_request_running.refresh_from_db()
+        self.assertEqual(
+            work_request_running.status, WorkRequest.Statuses.ABORTED
+        )
+        self.assertFalse(hasattr(work_request_running, "superseded"))
+        self.check_response_for_work_request(response, work_request_pending)
 
     def test_get_work_request_change_status(self) -> None:
         """Get a WorkRequest change the status to running."""
@@ -375,7 +426,14 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
         cls.token = cls.playground.create_bare_token()
         cls.worker = Worker.objects.create_with_fqdn("worker-test", cls.token)
 
-        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        source_artifact = cls.playground.create_source_artifact()
+        task_data = SbuildData(
+            input=SbuildInput(source_artifact=source_artifact.id),
+            host_architecture="test",
+            environment=environment_item.artifact.id,
+        )
 
         cls.work_request = cls.playground.create_work_request(
             worker=cls.worker,
@@ -484,7 +542,14 @@ class UpdateWorkRequestAsCompletedTests(TestCase):
             "another-worker-test", self.playground.create_bare_token()
         )
 
-        task_data = {'to_be_written': 'something', 'architecture': 'test'}
+        environment_item = self.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        source_artifact = self.playground.create_source_artifact()
+        task_data = SbuildData(
+            input=SbuildInput(source_artifact=source_artifact.id),
+            host_architecture="test",
+            environment=environment_item.artifact.id,
+        )
 
         another_work_request = self.playground.create_work_request(
             worker=another_worker,
