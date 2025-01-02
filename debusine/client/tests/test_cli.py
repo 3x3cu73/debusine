@@ -33,6 +33,7 @@ import yaml
 
 from debusine.artifacts import LocalArtifact
 from debusine.artifacts.models import ArtifactCategory
+from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client import exceptions
 from debusine.client.cli import Cli
 from debusine.client.config import ConfigHandler
@@ -40,6 +41,7 @@ from debusine.client.debusine import Debusine
 from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     ArtifactResponse,
+    AssetResponse,
     CreateWorkflowRequest,
     RelationResponse,
     RelationsResponse,
@@ -1545,6 +1547,121 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
         self.assertEqual(stderr, "")
         self.assertEqual(stdout, stdout_expected)
+
+
+class CliCreateAssetTests(BaseCliTests):
+    """Tests for the Cli functionality related to creating assets."""
+
+    def patch_asset_create(self) -> MagicMock:
+        """Patch Debusine.asset_create."""
+        patcher_asset_create = mock.patch.object(
+            Debusine, "asset_create", autospec=True
+        )
+        mocked_asset_create = patcher_asset_create.start()
+
+        self.addCleanup(patcher_asset_create.stop)
+        return mocked_asset_create
+
+    def assert_create_signing_asset(
+        self,
+        use_stdin: bool = True,
+        simulate_failure: bool = False,
+    ) -> None:
+        """Create a debusine:signing-key asset using the CLI."""
+        category = AssetCategory.SIGNING_KEY
+        asset_id = 2
+        workspace = "test"
+        data = SigningKeyData(
+            purpose=KeyPurpose.OPENPGP,
+            fingerprint="ABC123",
+            public_key=(
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
+                "-----END PGP PUBLIC KEY BLOCK-----\n"
+            ),
+            description="A Description",
+        )
+
+        mocked_asset_create = self.patch_asset_create()
+
+        assert_system_exit_code: int | None = None
+        if simulate_failure:
+            mocked_asset_create.side_effect = DebusineError(
+                {
+                    "title": "Workspace not found",
+                    "detail": "Workspace test not found in scope debusine",
+                }
+            )
+            assert_system_exit_code = 3
+        else:
+            mocked_asset_create.return_value = AssetResponse(
+                id=asset_id,
+                data=data,
+                category=category,
+                workspace=workspace,
+            )
+
+        create_cli_options = [category, "--workspace", workspace]
+
+        yaml_data = yaml.safe_dump(data.dict()).encode("UTF-8")
+        if use_stdin:
+            mocked_sys_stdin_read = self.patch_sys_stdin_read()
+            mocked_sys_stdin_read.return_value = yaml_data
+            create_cli_options.extend(["--data", "-"])
+        else:
+            data_file_temp = self.create_temporary_file(
+                prefix="create-asset",
+                contents=yaml_data,
+            )
+            create_cli_options.extend(["--data", str(data_file_temp)])
+
+        cli = self.create_cli(["create-asset", *create_cli_options])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=assert_system_exit_code
+        )
+
+        mocked_asset_create.assert_called_once_with(
+            mock.ANY, category=category, data=data, workspace=workspace
+        )
+
+        server_url = self.servers[self.default_server]["api-url"]
+
+        if simulate_failure:
+            expected_data = {
+                "result": "failure",
+                "error": {
+                    "title": "Workspace not found",
+                    "detail": "Workspace test not found in scope debusine",
+                },
+            }
+        else:
+            expected_data = {
+                "result": "success",
+                "message": (
+                    f"New asset created in {server_url} in workspace "
+                    f"{workspace} with id {asset_id}."
+                ),
+            }
+        expected = yaml.safe_dump(
+            expected_data, sort_keys=False, width=math.inf
+        )
+        if use_stdin:
+            expected = f"---\n{expected}"
+
+        self.assertEqual(stdout, expected)
+        self.assertEqual(stderr, "")
+
+    def test_create_signing_asset_stdin(self) -> None:
+        """Test create an asset with stdin YAML data."""
+        self.assert_create_signing_asset(use_stdin=True)
+
+    def test_create_signing_asset_file(self) -> None:
+        """Test create an asset with YAML data in a file."""
+        self.assert_create_signing_asset(use_stdin=False)
+
+    def test_create_signing_asset_existing(self) -> None:
+        """Test create an asset with YAML data in a file."""
+        self.assert_create_signing_asset(simulate_failure=True)
 
 
 class CliCreateWorkRequestTests(BaseCliTests):

@@ -42,6 +42,7 @@ from debusine.artifacts import (
     SourcePackage,
     Upload,
 )
+from debusine.assets import AssetCategory, asset_class_from_category
 from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
@@ -337,6 +338,28 @@ class Cli:
             help="Show reverse relationships, rather than forward ones",
         )
 
+        create_asset = subparsers.add_parser(
+            "create-asset", help="Create an asset"
+        )
+        create_asset.add_argument(
+            "category",
+            type=AssetCategory,
+            help="Category of asset",
+        )
+        create_asset.add_argument(
+            "--workspace",
+            type=str,
+            required=True,
+            help="Workspace for this asset",
+        )
+        create_asset.add_argument(
+            "--data",
+            type=argparse.FileType("r"),
+            required=True,
+            help="File path (or - for stdin) to read the data "
+            "for the asset. YAML format",
+        )
+
         on_work_request_completed = subparsers.add_parser(
             "on-work-request-completed",
             help="Execute a command when a work request is completed. "
@@ -491,6 +514,18 @@ class Cli:
             case "show-artifact-relations":
                 self._show_artifact_relations(
                     debusine, self.args.id, self.args.reverse
+                )
+            case "create-asset":
+                data = self.args.data.read()
+                self.args.data.close()
+                if self.args.data == sys.stdin:
+                    print("---")  # avoid confusion between input and output
+
+                self._create_asset(
+                    debusine,
+                    self.args.category,
+                    self.args.workspace,
+                    data,
                 )
             case "on-work-request-completed":
                 self._on_work_request_completed(
@@ -1111,6 +1146,38 @@ class Cli:
 
         relations = [model_to_json_serializable_dict(model) for model in models]
         self._print_yaml(relations)
+
+    def _create_asset(
+        self,
+        debusine: Debusine,
+        category: AssetCategory,
+        workspace: str,
+        data_yaml: str | None,
+    ) -> None:
+        data = self._parse_yaml_data(data_yaml)
+
+        asset_cls = asset_class_from_category(category)
+        asset_data = asset_cls.parse_obj(data)
+
+        try:
+            with self._api_call_or_fail():
+                asset = debusine.asset_create(
+                    category=category, data=asset_data, workspace=workspace
+                )
+        except DebusineError as err:
+            output = {"result": "failure", "error": err.asdict()}
+            self._print_yaml(output)
+            raise SystemExit(3)
+        else:
+            self._print_yaml(
+                {
+                    "result": "success",
+                    "message": (
+                        f"New asset created in {debusine.base_api_url} "
+                        f"in workspace {asset.workspace} with id {asset.id}."
+                    ),
+                }
+            )
 
     def _on_work_request_completed(
         self,
