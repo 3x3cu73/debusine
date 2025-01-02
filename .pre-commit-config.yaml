@@ -3,6 +3,8 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
+    # Deliberately pinned to <5.0.0 for compatibility with pre-commit
+    # <3.2.0.
     rev: v4.6.0
     hooks:
       - id: check-added-large-files
@@ -16,7 +18,7 @@ repos:
       - id: file-contents-sorter
         files: ^\.codespell-ignore
   - repo: https://github.com/asottile/pyupgrade
-    rev: v3.16.0
+    rev: v3.19.1
     hooks:
       - id: pyupgrade
         args:
@@ -27,15 +29,15 @@ repos:
     hooks:
       - id: isort
   - repo: https://github.com/psf/black-pre-commit-mirror
-    rev: 24.4.2
+    rev: 24.10.0
     hooks:
       - id: black
   - repo: https://github.com/djlint/djLint
-    rev: v1.34.1
+    rev: v1.36.4
     hooks:
       - id: djlint-reformat
   - repo: https://github.com/PyCQA/flake8
-    rev: 7.1.0
+    rev: 7.1.1
     hooks:
       - id: flake8
         args:
@@ -123,6 +125,6 @@ repos:
         # Always pass this as input, since it's sourced by other scripts.
         args: [debian/tests/utils/add-debusine-log-files-to-artifacts.sh]
   - repo: https://github.com/jendrikseipp/vulture
-    rev: v2.11
+    rev: v2.14
     hooks:
       - id: vulture
