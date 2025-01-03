@@ -58,7 +58,7 @@ class DebianEnvironmentsManagerTests(TestCase):
     def test_do_add_artifact(self) -> None:
         """Test do_add_artifact adds the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -76,11 +76,11 @@ class DebianEnvironmentsManagerTests(TestCase):
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """Test do_add_artifact raise error: duplicated CollectionItem data."""
         data = {"codename": "bookworm", "architecture": "amd64"}
-        artifact_1, _ = self.create_artifact(
+        artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL, data=data
         )
 
-        artifact_2, _ = self.create_artifact(
+        artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data=data,
         )
@@ -95,7 +95,7 @@ class DebianEnvironmentsManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_do_add_artifact_override_codename(self) -> None:
         """`do_add_artifact` can be told to override the codename."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -120,7 +120,7 @@ class DebianEnvironmentsManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_do_add_artifact_variant(self) -> None:
         """`do_add_artifact` can be told to set a variant name."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -147,7 +147,7 @@ class DebianEnvironmentsManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_do_add_artifact_backend(self) -> None:
         """`do_add_artifact` can be told to set a backend name."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -180,7 +180,7 @@ class DebianEnvironmentsManagerTests(TestCase):
             data={**data, "with_dev": True},
         )
         collection_item = self.manager.add_artifact(artifact, user=self.user)
-        artifact2, _ = self.create_artifact(
+        artifact2, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -202,7 +202,7 @@ class DebianEnvironmentsManagerTests(TestCase):
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         data = {"codename": "bookworm", "architecture": "amd64"}
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -219,7 +219,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         """Test do_remove_artifact removes the artifact."""
         data = {"codename": "bookworm", "architecture": "amd64"}
 
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -302,13 +302,13 @@ class DebianEnvironmentsManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_lookup_return_matching_collection_item(self) -> None:
         """Test lookup return artifacts."""
-        artifact_1, _ = self.create_artifact(
+        artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
         item_1 = self.manager.add_artifact(artifact_1, user=self.user)
 
-        artifact_2, _ = self.create_artifact(
+        artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -318,19 +318,19 @@ class DebianEnvironmentsManagerTests(TestCase):
             variables={"variant": "buildd", "backend": "unshare"},
         )
 
-        artifact_3, _ = self.create_artifact(
+        artifact_3, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "i386"},
         )
         item_3 = self.manager.add_artifact(artifact_3, user=self.user)
 
-        artifact_4, _ = self.create_artifact(
+        artifact_4, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "trixie", "architecture": "amd64"},
         )
         item_4 = self.manager.add_artifact(artifact_4, user=self.user)
 
-        artifact_5, _ = self.create_artifact(
+        artifact_5, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -340,7 +340,7 @@ class DebianEnvironmentsManagerTests(TestCase):
         # created it manually because self.manager.add_artifact would fail
         # with a constraint violation before we have a chance to mark the
         # artifact as being removed.)
-        artifact_6, _ = self.create_artifact(
+        artifact_6, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_IMAGE,
             data={"codename": "bookworm", "architecture": "amd64"},
         )

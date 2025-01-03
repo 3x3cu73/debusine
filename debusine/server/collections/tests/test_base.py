@@ -118,7 +118,7 @@ class CollectionManagerInterfaceTests(TestCase):
     def test_add_artifact(self) -> None:
         """Test add_artifact() call do_add_artifact()."""
         category = ArtifactCategory.TEST
-        artifact, _ = self.create_artifact(category=category)
+        artifact, _ = self.playground.create_artifact(category=category)
 
         self.manager.VALID_ARTIFACT_CATEGORIES = frozenset({category})
 
@@ -140,7 +140,7 @@ class CollectionManagerInterfaceTests(TestCase):
     ) -> None:
         """Test add_artifact() raise ItemAdditionError(): invalid category."""
         category = "invalid"
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=category,  # type: ignore[arg-type]
         )
 
@@ -160,7 +160,7 @@ class CollectionManagerInterfaceTests(TestCase):
     def test_add_artifact_any_category_valid(self) -> None:
         """If VALID_ARTIFACT_CATEGORIES is None, any category is valid."""
         category = ArtifactCategory.TEST
-        artifact, _ = self.create_artifact(category=category)
+        artifact, _ = self.playground.create_artifact(category=category)
         self.manager.VALID_ARTIFACT_CATEGORIES = None
 
         with patch.object(self.manager, "do_add_artifact") as mocked:
@@ -254,7 +254,7 @@ class CollectionManagerInterfaceTests(TestCase):
     @context.disable_permission_checks()
     def test_remove_artifact(self) -> None:
         """Test remove_artifact() call do_remove_artifact()."""
-        artifact, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
 
         with patch.object(self.manager, "do_remove_artifact") as mocked:
             self.manager.remove_artifact(
@@ -281,7 +281,7 @@ class CollectionManagerInterfaceTests(TestCase):
     @context.disable_permission_checks()
     def test_do_remove_child_types_artifact(self) -> None:
         """Test do_remove_child_types() call do_remove_artifact()."""
-        artifact, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
         CollectionItem.objects.create(
             name="test",
             artifact=artifact,

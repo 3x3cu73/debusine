@@ -41,7 +41,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         collection = self.playground.create_collection(
             "test", CollectionCategory.WORKFLOW_INTERNAL, workspace=workspace
         )
-        artifact_hello, _ = self.create_artifact(
+        artifact_hello, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": "hello",
@@ -61,7 +61,7 @@ class DeleteWorkspaceCommandTests(TestCase):
         artifact_hello.created_by_work_request = work_request
         artifact_hello.save()
 
-        artifact_hello_traditional, _ = self.create_artifact(
+        artifact_hello_traditional, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": "hello-traditional",

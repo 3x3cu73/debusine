@@ -178,7 +178,7 @@ class JsonDataUniqueConstraintTests(TestCase):
         not used by CollectionItem debian:environments constraint.
         """
         self.workspace = self.playground.create_workspace()
-        self.artifact, _ = self.create_artifact()
+        self.artifact, _ = self.playground.create_artifact()
 
         self.user = User.objects.create(
             username="John", email="john@example.com"

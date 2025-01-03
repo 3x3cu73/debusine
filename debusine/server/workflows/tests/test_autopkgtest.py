@@ -70,7 +70,7 @@ class AutopkgtestWorkflowTests(TestCase):
         self, architecture: str, filenames: list[str]
     ) -> Artifact:
         """Create a minimal `debian:upload` artifact with binaries."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD,
             data={
                 "type": "dpkg",

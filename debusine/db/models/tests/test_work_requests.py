@@ -1152,7 +1152,7 @@ class WorkRequestTests(TestCase):
 
         # Create the looked up artifact
         with context.disable_permission_checks():
-            tarball, _ = self.create_artifact(
+            tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"architecture": "amd64", "codename": "bookworm"},
             )
@@ -2932,7 +2932,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
         cm = CollectionManagerInterface.get_manager_for(c)
-        a_replaced, _ = self.create_artifact(
+        a_replaced, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
@@ -2949,7 +2949,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertEqual(item.artifact, a_replaced)
 
-        a_ignored, _ = self.create_artifact(
+        a_ignored, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
@@ -2964,7 +2964,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         assert item is not None
         self.assertEqual(item.artifact, a_ignored)
 
-        a_replacement, _ = self.create_artifact(
+        a_replacement, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST,
             data={
                 'deb_fields': {
@@ -2976,7 +2976,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             work_request=wr,
         )
 
-        a_added, _ = self.create_artifact(
+        a_added, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST,
             data={
                 "deb_fields": {
@@ -3036,7 +3036,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             category=CollectionCategory.ENVIRONMENTS,
             workspace=default_workspace(),
         )
-        tarball, _ = self.create_artifact(
+        tarball, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"architecture": "amd64"},
             work_request=wr,
@@ -3076,7 +3076,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
-        self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
+        self.playground.create_artifact(
+            category=ArtifactCategory.TEST, work_request=wr
+        )
         # This action does not specify an item name.
         action = ActionUpdateCollectionWithArtifacts(
             artifact_filters={"category": ArtifactCategory.TEST},
@@ -3132,7 +3134,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             name=f"workflow-{wr.id}",
             category=CollectionCategory.WORKFLOW_INTERNAL,
         )
-        self.create_artifact(category=ArtifactCategory.TEST, work_request=wr)
+        self.playground.create_artifact(
+            category=ArtifactCategory.TEST, work_request=wr
+        )
         action = ActionUpdateCollectionWithArtifacts.parse_obj(
             {
                 "artifact_filters": {"category": ArtifactCategory.TEST},

@@ -1100,8 +1100,10 @@ class ArtifactViewTests(TestCase):
         """Files not in this workspace must be reuploaded."""
         with context.disable_permission_checks():
             other_workspace = self.playground.create_workspace(name="other")
-            other_artifact, other_files_contents = self.create_artifact(
-                paths=["foo"], workspace=other_workspace, create_files=True
+            other_artifact, other_files_contents = (
+                self.playground.create_artifact(
+                    paths=["foo"], workspace=other_workspace, create_files=True
+                )
             )
         artifact_serialized = {
             "workspace": self.default_workspace_name,
@@ -1138,7 +1140,7 @@ class ArtifactViewTests(TestCase):
     def test_create_artifact_reuse_visible_files(self) -> None:
         """Files in this workspace do not need to be reuploaded."""
         with context.disable_permission_checks():
-            artifact, files_contents = self.create_artifact(
+            artifact, files_contents = self.playground.create_artifact(
                 paths=["foo"], workspace=self.workspace, create_files=True
             )
         artifact_serialized = {
@@ -1301,7 +1303,7 @@ class ArtifactViewTests(TestCase):
     def test_get_information(self) -> None:
         """Get information for the artifact."""
         with context.disable_permission_checks():
-            artifact, _ = self.create_artifact()
+            artifact, _ = self.playground.create_artifact()
             token_key = self.scenario.user_token.key
 
             # Add a file (without "uploading" it) to test that files_to_upload
@@ -1352,7 +1354,7 @@ class ArtifactViewTests(TestCase):
         workspace = self.playground.create_workspace(
             scope=scope1, name="workspace", public=True
         )
-        artifact, _ = self.create_artifact(workspace=workspace)
+        artifact, _ = self.playground.create_artifact(workspace=workspace)
 
         hostname = "example.com"
         response = self.client.get(
@@ -1389,7 +1391,9 @@ class ArtifactViewTests(TestCase):
     def test_get_information_private_workspace_unauthorized(self) -> None:
         """Artifacts in private workspaces 404 to the unauthorized."""
         private_workspace = self.playground.create_workspace(name="Private")
-        artifact, _ = self.create_artifact(workspace=private_workspace)
+        artifact, _ = self.playground.create_artifact(
+            workspace=private_workspace
+        )
 
         hostname = "example.com"
         response = self.client.get(
@@ -1414,7 +1418,9 @@ class ArtifactViewTests(TestCase):
         self.playground.create_group_role(
             private_workspace, Workspace.Roles.OWNER, self.scenario.user
         )
-        artifact, _ = self.create_artifact(workspace=private_workspace)
+        artifact, _ = self.playground.create_artifact(
+            workspace=private_workspace
+        )
 
         hostname = "example.com"
         response = self.client.get(
@@ -1618,7 +1624,7 @@ class UploadFileViewTests(TestCase):
         self.token = self.playground.create_worker_token()
         self.path_in_artifact = "README"
         self.file_size = 100
-        self.artifact, self.files_contents = self.create_artifact(
+        self.artifact, self.files_contents = self.playground.create_artifact(
             [self.path_in_artifact], files_size=self.file_size
         )
         self.file_contents = self.files_contents[self.path_in_artifact]
@@ -3158,7 +3164,9 @@ class LookupSingleViewTests(TestCase):
     def test_success_string(self) -> None:
         """A string lookup succeeds and returns an artifact ID."""
         with context.disable_permission_checks():
-            artifact = self.create_artifact(workspace=self.workspace)[0]
+            artifact = self.playground.create_artifact(
+                workspace=self.workspace
+            )[0]
 
         response = self.post_lookup(
             f"{artifact.id}@artifacts", LookupChildType.ARTIFACT
@@ -3178,7 +3186,9 @@ class LookupSingleViewTests(TestCase):
     def test_success_integer(self) -> None:
         """An integer lookup succeeds and returns an artifact ID."""
         with context.disable_permission_checks():
-            artifact = self.create_artifact(workspace=self.workspace)[0]
+            artifact = self.playground.create_artifact(
+                workspace=self.workspace
+            )[0]
 
         response = self.post_lookup(artifact.id, LookupChildType.ARTIFACT)
 
@@ -3226,7 +3236,7 @@ class LookupSingleViewTests(TestCase):
         """The item must be in a visible workspace."""
         with context.disable_permission_checks():
             workspace = self.playground.create_workspace(name="test")
-            artifact = self.create_artifact(workspace=workspace)[0]
+            artifact = self.playground.create_artifact(workspace=workspace)[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.ARTIFACT)
@@ -3254,7 +3264,9 @@ class LookupSingleViewTests(TestCase):
     def test_wrong_type(self) -> None:
         """The item must be of the correct type."""
         with context.disable_permission_checks():
-            artifact = self.create_artifact(workspace=self.workspace)[0]
+            artifact = self.playground.create_artifact(
+                workspace=self.workspace
+            )[0]
         lookup = f"{artifact.id}@artifacts"
 
         response = self.post_lookup(lookup, LookupChildType.COLLECTION)
@@ -3424,7 +3436,9 @@ class LookupMultipleViewTests(TestCase):
                 "collection", CollectionCategory.TEST, workspace=self.workspace
             )
             artifacts = [
-                self.create_artifact(category=ArtifactCategory.TEST)[0]
+                self.playground.create_artifact(category=ArtifactCategory.TEST)[
+                    0
+                ]
                 for _ in range(2)
             ]
             collection_items = [
@@ -3468,7 +3482,9 @@ class LookupMultipleViewTests(TestCase):
                 "collection", CollectionCategory.TEST, workspace=self.workspace
             )
             artifacts = [
-                self.create_artifact(category=ArtifactCategory.TEST)[0]
+                self.playground.create_artifact(category=ArtifactCategory.TEST)[
+                    0
+                ]
                 for _ in range(2)
             ]
             collection_items = [
@@ -3618,7 +3634,9 @@ class LookupMultipleViewTests(TestCase):
             collection = self.playground.create_collection(
                 "collection", CollectionCategory.TEST, workspace=self.workspace
             )
-            artifact = self.create_artifact(category=ArtifactCategory.TEST)[0]
+            artifact = self.playground.create_artifact(
+                category=ArtifactCategory.TEST
+            )[0]
             collection_item = CollectionItem.objects.create(
                 parent_collection=collection,
                 name="artifact",

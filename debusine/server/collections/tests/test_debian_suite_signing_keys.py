@@ -51,7 +51,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         self, purpose: KeyPurpose, fingerprint: str
     ) -> Artifact:
         """Create a minimal `debusine:signing-key` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SIGNING_KEY,
             data={
                 "purpose": purpose,

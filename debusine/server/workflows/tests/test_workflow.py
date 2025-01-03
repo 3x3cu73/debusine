@@ -503,7 +503,7 @@ class WorkflowTests(TestCase):
     def test_lookup_result_other_artifacts(self) -> None:
         """lookup_result_architecture with source package artifact."""
         with context.disable_permission_checks():
-            artifact, _ = self.create_artifact(
+            artifact, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SOURCE_PACKAGE,
                 data={
                     "name": "hello",

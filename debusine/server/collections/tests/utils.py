@@ -27,7 +27,7 @@ class CollectionTestMixin(TestCase):
         self, name: str, version: str, dsc_fields: dict[str, Any] | None = None
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
@@ -62,7 +62,7 @@ class CollectionTestMixin(TestCase):
         architecture: str,
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -114,7 +114,7 @@ class CollectionTestMixin(TestCase):
                 for fileinartifact in related_artifact.fileinartifact_set.all()
             },
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(

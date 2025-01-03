@@ -132,7 +132,7 @@ class LintianWorkflowTests(TestCase):
         self, srcpkg_name: str, srcpkg_version: str, architecture: str
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,

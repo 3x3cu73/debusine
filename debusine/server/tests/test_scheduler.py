@@ -176,7 +176,7 @@ class TaskDatabaseTests(TestCase):
         collection = self.playground.create_collection(
             "debian", CollectionCategory.ENVIRONMENTS, workspace=self.workspace
         )
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={"codename": "bookworm", "architecture": "amd64"},
         )
@@ -213,7 +213,7 @@ class TaskDatabaseTests(TestCase):
         )
         artifacts: list[Artifact] = []
         for codename in "bookworm", "trixie":
-            artifact, _ = self.create_artifact(
+            artifact, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"codename": codename, "architecture": "amd64"},
             )

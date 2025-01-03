@@ -153,7 +153,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             "architecture": "amd64",
             "variant": "buildd",
         }
-        tarball, _ = self.create_artifact(
+        tarball, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
             data={**data, "with_dev": True},
         )
@@ -367,7 +367,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 self.playground.create_debian_environments_collection()
             )
             tarballs = {
-                arch: self.create_artifact(
+                arch: self.playground.create_artifact(
                     category=ArtifactCategory.SYSTEM_TARBALL,
                     data={
                         "codename": "bookworm",
@@ -517,7 +517,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 self.playground.create_debian_environments_collection()
             )
             tarballs = {
-                arch: self.create_artifact(
+                arch: self.playground.create_artifact(
                     category=ArtifactCategory.SYSTEM_TARBALL,
                     data={
                         "codename": "bookworm",
@@ -591,7 +591,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             environments = (
                 self.playground.create_debian_environments_collection()
             )
-            tarball, _ = self.create_artifact(
+            tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={
                     "codename": "bookworm",
@@ -730,7 +730,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             environments = (
                 self.playground.create_debian_environments_collection()
             )
-            tarball, _ = self.create_artifact(
+            tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={
                     "codename": "bookworm",
@@ -813,7 +813,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             environments = (
                 self.playground.create_debian_environments_collection()
             )
-            tarball, _ = self.create_artifact(
+            tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={
                     "codename": "bookworm",
@@ -910,7 +910,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             orchestrator = SbuildWorkflow(workflow)
             return orchestrator
 
-        invalid_artifact, _ = self.create_artifact(
+        invalid_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
         orchestrator = create_orchestrator(invalid_artifact)

@@ -39,17 +39,8 @@ from django.db import transaction
 from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 
-from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import (
-    Artifact,
-    File,
-    Scope,
-    Token,
-    User,
-    WorkRequest,
-    Workspace,
-)
+from debusine.db.models import File, Scope, Token, User, WorkRequest, Workspace
 from debusine.db.models.permissions import (
     PermissionCheckPredicate,
     PermissionUser,
@@ -751,52 +742,6 @@ class TestCase(
         :param contents: contents of the file
         """
         return cls.playground.create_file_in_backend(backend, contents)
-
-    @classmethod
-    def create_artifact(
-        cls,
-        paths: list[str] | None = None,
-        files_size: int = 100,
-        *,
-        category: ArtifactCategory = ArtifactCategory.TEST,
-        workspace: Workspace | None = None,
-        data: dict[str, Any] | None = None,
-        expiration_delay: int | None = None,
-        work_request: WorkRequest | None = None,
-        created_by: User | None = None,
-        create_files: bool = False,
-        skip_add_files_in_store: bool = False,
-    ) -> tuple[Artifact, dict[str, bytes]]:
-        """
-        Create an artifact and return tuple with the artifact and files data.
-
-        :param paths: list of paths to create (will contain random data)
-        :param files_size: size of the test data
-        :param category: this artifact's category (see :ref:`artifacts`)
-        :param data: key-value data for this artifact (see :ref:`artifacts`)
-        :param expiration_delay: set expiration_delay field (in days)
-        :param work_request: work request that created this artifact
-        :param created_by: set Artifact.created_by to it
-        :param create_files: create a file and add it into the LocalFileBackend
-        :param skip_add_files_in_store: do not add the files in the store
-          (only create the File object in the database)
-
-        This method return a tuple:
-        - artifact: Artifact
-        - files_contents: Dict[str, bytes] (paths and test data)
-        """
-        return cls.playground.create_artifact(
-            paths,
-            files_size,
-            category=category,
-            workspace=workspace,
-            data=data,
-            expiration_delay=expiration_delay,
-            work_request=work_request,
-            created_by=created_by,
-            create_files=create_files,
-            skip_add_files_in_store=skip_add_files_in_store,
-        )
 
     def assert_work_request_event_reactions(
         self,

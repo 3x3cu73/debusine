@@ -169,8 +169,8 @@ class TestCaseTests(TestCase):
     @context.disable_permission_checks()
     def test_create_artifact_relation_default_type(self) -> None:
         """create_artifact_relation() create artifact with type=RELATED_TO."""
-        artifact, _ = self.create_artifact()
-        target, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
+        target, _ = self.playground.create_artifact()
         created_artifact_relation = self.playground.create_artifact_relation(
             artifact, target
         )
@@ -186,8 +186,8 @@ class TestCaseTests(TestCase):
     @context.disable_permission_checks()
     def test_create_artifact_relation_specific_type(self) -> None:
         """create_artifact_relation() create artifact with given type."""
-        artifact, _ = self.create_artifact()
-        target, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
+        target, _ = self.playground.create_artifact()
         relation_type = ArtifactRelation.Relations.BUILT_USING
 
         created_artifact_relation = self.playground.create_artifact_relation(
@@ -217,7 +217,7 @@ class TestCaseTests(TestCase):
     @context.disable_permission_checks()
     def test_create_artifact_default_expire_date(self) -> None:
         """create_artifact() set expire_at to None by default."""
-        artifact, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
         artifact.refresh_from_db()
         self.assertIsNone(artifact.expire_at)
 
@@ -225,7 +225,7 @@ class TestCaseTests(TestCase):
     def test_create_artifact_expire_date(self) -> None:
         """create_artifact() set expire_at use correct expire_at.."""
         now = timezone.now()
-        artifact, _ = self.create_artifact(expiration_delay=1)
+        artifact, _ = self.playground.create_artifact(expiration_delay=1)
         artifact.created_at = now - timedelta(days=1)
         artifact.save()
         artifact.refresh_from_db()
@@ -237,7 +237,7 @@ class TestCaseTests(TestCase):
         paths = ["src/a", "b"]
         files_size = 12
 
-        artifact, files_contents = self.create_artifact(
+        artifact, files_contents = self.playground.create_artifact(
             paths, files_size, create_files=True
         )
 
@@ -259,7 +259,9 @@ class TestCaseTests(TestCase):
     @context.disable_permission_checks()
     def test_create_artifact_do_not_create_files(self) -> None:
         """create_artifact() returns an Artifact and does not create files."""
-        artifact, _ = self.create_artifact(["README"], create_files=False)
+        artifact, _ = self.playground.create_artifact(
+            ["README"], create_files=False
+        )
 
         self.assertEqual(artifact.fileinartifact_set.all().count(), 0)
 
@@ -269,7 +271,7 @@ class TestCaseTests(TestCase):
             ValueError,
             "^skip_add_files_in_store must be False if create_files is False$",
         ):
-            self.create_artifact(
+            self.playground.create_artifact(
                 create_files=False, skip_add_files_in_store=True
             )
 

@@ -273,7 +273,7 @@ class UpdateEnvironmentsWorkflowTests(CollectionTestMixin, TestCase):
             name="debian", category=CollectionCategory.ENVIRONMENTS
         )
         with context.disable_permission_checks():
-            tarball, _ = self.create_artifact(
+            tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 data={"architecture": "amd64"},
                 work_request=child,
