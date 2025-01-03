@@ -50,6 +50,12 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
         return self.filter(workspace__scope=context.require_scope())
 
     @permission_filter
+    def can_display(self, user: PermissionUser) -> "AssetQuerySet[A]":
+        """Keep only Assets that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter
     def can_manage_permissions(
         self, user: PermissionUser
     ) -> "AssetQuerySet[A]":

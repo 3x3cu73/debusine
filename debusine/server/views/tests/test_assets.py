@@ -12,6 +12,7 @@
 from typing import Any
 
 from django.urls import reverse
+from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
@@ -35,7 +36,7 @@ class AssetViewTests(TestCase):
         scope: Scope,
     ) -> TestResponseType:
         """
-        Call self.client.post() to api:asset-create.
+        Call self.client.post() to api:asset.
 
         Pass the token.key and content_type="application/json".
 
@@ -46,11 +47,37 @@ class AssetViewTests(TestCase):
         headers["X-Debusine-Scope"] = scope.name
 
         return self.client.post(
-            reverse("api:asset-create"),
+            reverse("api:asset"),
             data=data,
             HTTP_TOKEN=token_key,
             content_type="application/json",
             headers=headers,
+        )
+
+    def get_asset_list(
+        self,
+        *,
+        token_key: str,
+        query_params: dict[str, Any],
+        scope: Scope,
+    ) -> TestResponseType:
+        """
+        Call self.client.get() to api:asset.
+
+        Pass the token.key and content_type="application/json".
+
+        :param token_key: value of the Token header for the request
+        :param query_params: query keys and values
+        """
+        headers: dict[str, str] = {}
+        headers["Accept"] = "application/json"
+        headers["X-Debusine-Scope"] = scope.name
+
+        return self.client.get(
+            reverse("api:asset"),
+            HTTP_TOKEN=token_key,
+            headers=headers,
+            data=query_params,
         )
 
     def signing_key_asset_as_dict_request(
@@ -126,3 +153,86 @@ class AssetViewTests(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         body = response.json()
         self.assertEqual(body["id"], asset.id)
+
+    def assert_asset_equals(
+        self, asset: Asset, asset_response: dict[str, Any]
+    ) -> None:
+        """Assert that asset == asset_response."""
+        self.assertEqual(asset_response["id"], asset.id)
+        self.assertEqual(asset_response["data"], asset.data)
+        self.assertEqual(asset_response["category"], asset.category)
+        self.assertEqual(
+            parse_datetime(asset_response["created_at"]), asset.created_at
+        )
+        self.assertEqual(
+            asset_response["work_request"], asset.created_by_work_request_id
+        )
+
+    def test_list_asset_by_id(self) -> None:
+        """List an asset by ID."""
+        workspace = self.playground.get_default_workspace()
+        asset = self.playground.create_signing_key_asset()
+        response = self.get_asset_list(
+            token_key=self.scenario.user_token.key,
+            query_params={"asset": asset.id},
+            scope=workspace.scope,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assert_asset_equals(asset, body[0])
+
+    def test_list_asset_by_work_request(self) -> None:
+        """List an asset by work request."""
+        workspace = self.playground.get_default_workspace()
+        work_request = self.playground.create_work_request()
+        asset = self.playground.create_signing_key_asset(
+            created_by_work_request=work_request
+        )
+        response = self.get_asset_list(
+            token_key=self.scenario.user_token.key,
+            query_params={"work_request": work_request.id},
+            scope=workspace.scope,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assert_asset_equals(asset, body[0])
+
+    def test_list_assets_by_workspace(self) -> None:
+        """List assets by workspace."""
+        workspace = self.playground.get_default_workspace()
+        asset1 = self.playground.create_signing_key_asset()
+        asset2 = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.UEFI
+        )
+        workspace2 = self.playground.create_workspace(name="workspace2")
+        self.playground.create_signing_key_asset(workspace=workspace2)
+        response = self.get_asset_list(
+            token_key=self.scenario.user_token.key,
+            query_params={"workspace": workspace.name},
+            scope=workspace.scope,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertEqual(len(body), 2)
+        self.assert_asset_equals(asset1, body[0])
+        self.assert_asset_equals(asset2, body[1])
+
+    def test_list_assets_unfiltered(self) -> None:
+        """List assets without a filter."""
+        workspace = self.playground.get_default_workspace()
+        response = self.get_asset_list(
+            token_key=self.scenario.user_token.key,
+            query_params={},
+            scope=workspace.scope,
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body,
+            {
+                "title": (
+                    '"asset", "work_request", or "workspace" parameters are '
+                    'mandatory'
+                ),
+            },
+        )

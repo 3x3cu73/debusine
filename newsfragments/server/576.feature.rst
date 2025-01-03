@@ -1,1 +1,1 @@
-Add API: ``1.0/asset/`` to create :ref:`assets`.
+Add API: ``1.0/asset/`` to create and list :ref:`assets`.

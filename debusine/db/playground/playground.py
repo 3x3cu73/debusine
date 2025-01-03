@@ -942,6 +942,7 @@ class Playground(ArtifactPlayground):
         data: BaseAssetDataModel | dict[str, Any],
         workspace: Workspace | None = None,
         created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
     ) -> Asset:
         """Create an Asset."""
         if workspace is None:
@@ -953,6 +954,7 @@ class Playground(ArtifactPlayground):
             workspace=workspace,
             data=data.dict() if isinstance(data, BaseAssetDataModel) else data,
             created_by=created_by,
+            created_by_work_request=created_by_work_request,
         )
 
     def create_signing_key_asset(
@@ -963,6 +965,7 @@ class Playground(ArtifactPlayground):
         description: str | None = "Test Key",
         workspace: Workspace | None = None,
         created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
     ) -> Asset:
         """Create a debusine:signing-key asset."""
         if fingerprint is None:
@@ -991,6 +994,7 @@ class Playground(ArtifactPlayground):
             ),
             workspace=workspace,
             created_by=created_by,
+            created_by_work_request=created_by_work_request,
         )
 
     @context.disable_permission_checks()

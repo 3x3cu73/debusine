@@ -100,7 +100,7 @@ urlpatterns = [
     path(
         "1.0/asset/",
         AssetView.as_view(),
-        name="asset-create",
+        name="asset",
     ),
     path(
         "1.0/lookup/single/", LookupSingleView.as_view(), name="lookup-single"

@@ -506,6 +506,8 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
 
     validation_error_title = "Cannot deserialize asset"
 
+    id = serializers.IntegerField(required=False, read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
     category = serializers.CharField(max_length=255)
     workspace = WorkspaceInCurrentScopeField(slug_field="name")
     # Deliberately incompatible with Serializer.data.

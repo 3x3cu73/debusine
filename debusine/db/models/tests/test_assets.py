@@ -39,6 +39,24 @@ class AssetManagerTests(TestCase):
             context.set_scope(scope2)
             self.assertFalse(Asset.objects.in_current_scope().exists())
 
+    def test_can_display(self) -> None:
+        """Test can_display() delegates to the workspace."""
+        default_workspace = self.playground.get_default_workspace()
+        private_scope = self.playground.get_or_create_scope("private")
+        private_workspace = self.playground.create_workspace(
+            public=False, scope=private_scope
+        )
+        # No access to private_workspace
+        user = self.playground.create_user(username="unprivileged")
+        asset = self.playground.create_signing_key_asset()
+        self.playground.create_signing_key_asset(workspace=private_workspace)
+
+        with context.local():
+            context.set_scope(default_workspace.scope)
+            context.set_user(user)
+            self.assertEqual(Asset.objects.can_display(user).count(), 1)
+            self.assertEqual(Asset.objects.can_display(user).first(), asset)
+
     def test_can_manage_permissions(self) -> None:
         """Test can_manage_permissions()."""
         user = self.playground.get_default_user()
