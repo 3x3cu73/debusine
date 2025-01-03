@@ -22,18 +22,14 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser
-from django.core.exceptions import PermissionDenied
 from django.db.models import Max
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
-from django.test import RequestFactory, override_settings
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
 from rest_framework import status
-from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.test import APIClient
@@ -72,13 +68,10 @@ from debusine.server.serializers import (
 )
 from debusine.server.views.artifacts import UploadFileView
 from debusine.server.views.base import (
-    BaseAPIView,
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
-    IsUserAuthenticated,
     IsWorkerAuthenticated,
-    ValidatePermissionsMixin,
 )
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
@@ -1555,41 +1548,6 @@ class IsTokenUserAuthenticatedTests(TestCase):
         )
 
 
-class IsUserAuthenticatedTests(TestCase):
-    """Tests for IsUserAuthenticated class."""
-
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.is_user_authenticated = IsUserAuthenticated()
-        self.http_request = Request(HttpRequest())
-
-    def test_user_is_not_authenticated(self) -> None:
-        """Request without authenticated user: has_permission is False."""
-        self.http_request.user = AnonymousUser()
-
-        self.assertFalse(
-            self.is_user_authenticated.has_permission(
-                self.http_request, APIView()
-            )
-        )
-
-    def test_user_is_authenticated(self) -> None:
-        """Request without authenticated user: has_permission is True."""
-        user = get_user_model().objects.create_user(
-            username="user",
-            password="password",
-            email="email@example.com",
-        )
-
-        self.http_request.user = user
-
-        self.assertTrue(
-            self.is_user_authenticated.has_permission(
-                self.http_request, APIView()
-            )
-        )
-
-
 class IsGetTests(TestCase):
     """Tests for IsGet."""
 
@@ -2361,70 +2319,6 @@ class UploadFileViewTests(TestCase):
 
         # It got created in the new FileStore
         self.assertTrue(new_file_store.files.filter(id=file_id).exists())
-
-
-class ValidatePermissionsMixinTests(TestCase):
-    """Tests for ValidatePermissionsMixin."""
-
-    class AllowedPermission(BasePermission):
-        """Class that has_permission() return True."""
-
-        def has_permission(
-            self, request: Request, view: APIView  # noqa: U100
-        ) -> bool:
-            """Return True."""
-            return True
-
-    class DeniedPermission(BasePermission):
-        """Class that has_permission() return True."""
-
-        def has_permission(
-            self, request: Request, view: APIView  # noqa: U100
-        ) -> bool:
-            """Return False."""
-            return False
-
-    def setUp(self) -> None:
-        """Set up test objects."""
-
-        class ValidatePermissionView(ValidatePermissionsMixin, BaseAPIView):
-            pass
-
-        self.permissions_mixin = ValidatePermissionView()
-        self.permissions_mixin.permission_classes = []
-
-    def test_no_permissions(self) -> None:
-        """Do not raise PermissionDenied if no permission_classes."""
-        self.permissions_mixin._check_permissions(HttpRequest())
-
-    def test_raise_permission_denied(self) -> None:
-        """Raise PermissionDenied: permission is denied."""
-        self.permissions_mixin.permission_classes = [self.DeniedPermission]
-
-        with self.assertRaises(PermissionDenied):
-            self.permissions_mixin._check_permissions(HttpRequest())
-
-    def test_permission_allowed(self) -> None:
-        """Do not raise PermissionDenied: permissions is not denied."""
-        self.permissions_mixin.permission_classes = [self.AllowedPermission]
-        self.permissions_mixin._check_permissions(HttpRequest())
-
-    def test_permission_denied_message(self) -> None:
-        """The message is included in the exception."""
-        message = "Cannot browse artifact"
-        self.permissions_mixin.permission_classes = [self.DeniedPermission]
-        self.permissions_mixin.permission_denied_message = message
-
-        with self.assertRaisesRegex(PermissionDenied, message):
-            self.permissions_mixin._check_permissions(HttpRequest())
-
-    def test_dispatch_raise_permission_denied(self) -> None:
-        """dispatch() raise PermissionDenied()."""
-        self.permissions_mixin.permission_classes = [self.DeniedPermission]
-
-        request = RequestFactory().get("/url/")
-        with self.assertRaises(PermissionDenied):
-            self.permissions_mixin.dispatch(request)
 
 
 class ArtifactRelationsViewTests(TestCase):

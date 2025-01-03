@@ -13,6 +13,7 @@ from typing import ClassVar
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
 from django.utils import timezone
 
@@ -25,6 +26,7 @@ from debusine.db.models import (
     Worker,
     Workspace,
 )
+from debusine.db.models.auth import system_user
 from debusine.db.playground import scenarios
 from debusine.test.django import ChannelsHelpersMixin, TestCase
 
@@ -178,8 +180,62 @@ class TokenManagerTests(TestCase):
         )
 
 
+class UserTests(TestCase):
+    """Tests for the User class."""
+
+    scenario = scenarios.DefaultScopeUser()
+    user: ClassVar[User]
+    system_user: ClassVar[User]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.user = cls.playground.create_user("test")
+        cls.system_user = system_user()
+
+    def test_can_display_anonymous(self) -> None:
+        """Test can_display with anonymous user."""
+        self.assertPermission(
+            "can_display",
+            AnonymousUser(),
+            denied=[self.scenario.user, self.user, self.system_user],
+        )
+
+    def test_can_display(self) -> None:
+        """Test the can_display predicate."""
+        self.assertPermission(
+            "can_display",
+            [self.scenario.user, self.user, self.system_user],
+            allowed=[self.scenario.user, self.user, self.system_user],
+        )
+
+    def test_can_manage_anonymous(self) -> None:
+        """Test can_manage with anonymous user."""
+        self.assertPermission(
+            "can_manage",
+            AnonymousUser(),
+            denied=[self.scenario.user, self.user, self.system_user],
+        )
+
+    def test_can_manage(self) -> None:
+        """Test can_manage."""
+        self.assertPermission(
+            "can_manage",
+            self.scenario.user,
+            allowed=self.scenario.user,
+            denied=self.user,
+        )
+        self.assertPermission(
+            "can_manage",
+            self.user,
+            allowed=self.user,
+            denied=self.scenario.user,
+        )
+
+
 class IdentityTests(TestCase):
-    """Test for Identity class."""
+    """Tests for the Identity class."""
 
     def test_str(self) -> None:
         """Stringification should show the unique key."""

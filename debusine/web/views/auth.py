@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright 2022--2025 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,13 +15,13 @@ from django.contrib.auth import views as auth_views
 from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.template.response import TemplateResponse
-from django.urls import reverse_lazy
+from django.urls import reverse
 
-from debusine.db.models import Scope, Token, User
+from debusine.db.models import Token, User
 from debusine.server.signon.views import SignonLogoutMixin
-from debusine.server.views import IsUserAuthenticated, ValidatePermissionsMixin
 from debusine.web.forms import TokenForm
 from debusine.web.views.base import (
+    BaseUIView,
     CreateViewBase,
     DeleteViewBase,
     ListViewBase,
@@ -33,7 +33,34 @@ class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
     """Class for the logout view."""
 
 
-class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
+class UserView(BaseUIView):
+    """Base view for a user."""
+
+    user: User
+
+    def init_view(self) -> None:
+        """Enforce permissions."""
+        super().init_view()
+        self.user = User.objects.get(username=self.kwargs["username"])
+        self.enforce(self.user.can_display)
+
+
+class TokenView(UserView):
+    """Base view for token management."""
+
+    def init_view(self) -> None:
+        """Enforce permissions."""
+        super().init_view()
+        self.enforce(self.user.can_manage)
+
+    def get_success_url(self) -> str:
+        """Redirect to the view to see the created artifact."""
+        return reverse(
+            "user:token-list", kwargs={"username": self.user.username}
+        )
+
+
+class UserTokenListView(TokenView, ListViewBase[Token]):
     """List tokens for the user."""
 
     model = Token
@@ -41,41 +68,27 @@ class UserTokenListView(ValidatePermissionsMixin, ListViewBase[Token]):
     context_object_name = "token_list"
     ordering = "name"
 
-    permission_denied_message = "You need to be authenticated to list tokens"
-    permission_classes = [IsUserAuthenticated]
-
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        """Return context_data with work_request_list and workspace_list."""
-        context = super().get_context_data(**kwargs)
-        scopes = list(
-            Scope.objects.can_display(user=self.request.user).order_by("name")
-        )
-        context["scopes"] = scopes
-        context["only_one_scope"] = len(scopes) == 1
-        return context
+        """Add bits needed by the template."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["only_one_scope"] = len(ctx["scopes"]) == 1
+        return ctx
 
     def get_queryset(self) -> QuerySet[Token]:
         """All tokens for the authenticated user."""
-        return Token.objects.filter(user=self.request.user).order_by(
-            'created_at'
-        )
+        return Token.objects.filter(user=self.user).order_by('created_at')
 
 
-class UserTokenCreateView(
-    ValidatePermissionsMixin, CreateViewBase[Token, TokenForm]
-):
+class UserTokenCreateView(TokenView, CreateViewBase[Token, TokenForm]):
     """Form view for creating tokens."""
 
     template_name = "web/user_token-form.html"
     form_class = TokenForm
 
-    permission_denied_message = "You need to be authenticated to create a token"
-    permission_classes = [IsUserAuthenticated]
-
     def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
-        kwargs["user"] = self.request.user
+        kwargs["user"] = self.user
         return kwargs
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
@@ -86,9 +99,7 @@ class UserTokenCreateView(
 
     def form_valid(self, form: TokenForm) -> HttpResponse:
         """Validate form and return token created page."""
-        # User must be authenticated before we get here.
-        assert isinstance(self.request.user, User)
-        form.instance.user = self.request.user
+        form.instance.user = self.user
         token = form.save()
 
         return TemplateResponse(
@@ -96,30 +107,22 @@ class UserTokenCreateView(
         )
 
 
-class UserTokenUpdateView(
-    ValidatePermissionsMixin, UpdateViewBase[Token, TokenForm]
-):
+class UserTokenUpdateView(TokenView, UpdateViewBase[Token, TokenForm]):
     """Form view for creating tokens."""
 
     model = Token
     template_name = "web/user_token-form.html"
     form_class = TokenForm
-    success_url = reverse_lazy("user:token-list")
-
-    permission_denied_message = "You need to be authenticated to edit tokens"
-    permission_classes = [IsUserAuthenticated]
 
     def get_form_kwargs(self) -> dict[str, Any]:
         """Extend the default kwarg arguments: add "user"."""
         kwargs = super().get_form_kwargs()
-        kwargs["user"] = self.request.user
+        kwargs["user"] = self.user
         return kwargs
 
     def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
-        # User must be authenticated before we get here.
-        assert isinstance(self.request.user, User)
-        return super().get_queryset().filter(user=self.request.user)
+        return super().get_queryset().filter(user=self.user)
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Extend the default context: add action."""
@@ -128,21 +131,13 @@ class UserTokenUpdateView(
         return context
 
 
-class UserTokenDeleteView(
-    ValidatePermissionsMixin, DeleteViewBase[Token, TokenForm]
-):
+class UserTokenDeleteView(TokenView, DeleteViewBase[Token, TokenForm]):
     """View for deleting tokens."""
 
     object: Token  # https://github.com/typeddjango/django-stubs/issues/1227
     model = Token
     template_name = "web/user_token-confirm_delete.html"
-    success_url = reverse_lazy("user:token-list")
-
-    permission_denied_message = "You need to be authenticated to delete tokens"
-    permission_classes = [IsUserAuthenticated]
 
     def get_queryset(self) -> QuerySet[Token]:
         """Only include tokens for the current user."""
-        # User must be authenticated before we get here.
-        assert isinstance(self.request.user, User)
-        return super().get_queryset().filter(user=self.request.user)
+        return super().get_queryset().filter(user=self.user)

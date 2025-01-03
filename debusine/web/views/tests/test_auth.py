@@ -21,7 +21,6 @@ from rest_framework import status
 from debusine.db.models import Token, User
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
-from debusine.web.views.auth import UserTokenDeleteView
 from debusine.web.views.tests.utils import (
     ViewTestMixin,
     date_format,
@@ -51,7 +50,7 @@ class LoginViewTests(TestCase):
 
 
 class LogoutViewTests(TestCase):
-    """Tests for the user:logout view."""
+    """Tests for the logout view."""
 
     def test_successful_render(self) -> None:
         """
@@ -61,7 +60,7 @@ class LogoutViewTests(TestCase):
         is implemented by Debusine, and it's rendered here to assert that
         no missing template variables and contains the expected strings.
         """
-        response = self.client.post(reverse("user:logout"))
+        response = self.client.post(reverse("logout"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -74,7 +73,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
     def test_only_one_scope(self) -> None:
         """Test hiding the scopes list if there is only one."""
         self.client.force_login(self.scenario.user)
-        response = self.client.get(reverse("user:token-list"))
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
         tree = self.assertHTMLValid(response)
         sample_cfg = self.assertHasElement(tree, "//pre[@id='example-config']")
         fqdn = settings.DEBUSINE_FQDN
@@ -96,7 +100,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         """Test when there is more than one scope."""
         self.playground.get_or_create_scope("test")
         self.client.force_login(self.scenario.user)
-        response = self.client.get(reverse("user:token-list"))
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
         tree = self.assertHTMLValid(response)
         sample_cfg = self.assertHasElement(tree, "//pre[@id='example-config']")
         fqdn = settings.DEBUSINE_FQDN
@@ -124,7 +133,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         another_token = Token.objects.create(user=another_user)
 
         self.client.force_login(self.scenario.user)
-        response = self.client.get(reverse("user:token-list"))
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
         tree = self.assertHTMLValid(response)
         self.assertNavHasUser(tree, self.scenario.user)
 
@@ -133,7 +147,10 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
             "You do not currently have any tokens",
         )
 
-        create_token_url = reverse("user:token-create")
+        create_token_url = reverse(
+            "user:token-create",
+            kwargs={"username": self.scenario.user.username},
+        )
         self.assertContains(
             response,
             f'<a href="{create_token_url}">create a new token</a>',
@@ -143,11 +160,16 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         # Ensure that a token for another user is not displayed
         self.assertNotContains(response, another_token.key)
 
-    @staticmethod
-    def row_for_token(token: Token) -> str:
+    def row_for_token(self, token: Token) -> str:
         """Return HTML for the row of the table for token."""
-        edit_url = reverse("user:token-edit", kwargs={"pk": token.pk})
-        delete_url = reverse("user:token-delete", kwargs={"pk": token.pk})
+        edit_url = reverse(
+            "user:token-edit",
+            kwargs={"pk": token.pk, "username": self.scenario.user.username},
+        )
+        delete_url = reverse(
+            "user:token-delete",
+            kwargs={"pk": token.pk, "username": self.scenario.user.username},
+        )
 
         return (
             "<tr>"
@@ -173,7 +195,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         )
 
         self.client.force_login(self.scenario.user)
-        response = self.client.get(reverse("user:token-list"))
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
 
         self.assertContains(response, self.row_for_token(token1), html=True)
         self.assertContains(response, self.row_for_token(token2), html=True)
@@ -190,7 +217,12 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
         token1.created_at = token2.created_at + timedelta(minutes=1)
         token1.save()
 
-        response = self.client.get(reverse("user:token-list"))
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
 
         # Tokens appear in the opposite order than before
         self.assertGreater(
@@ -200,13 +232,16 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
 
     def test_no_logged(self) -> None:
         """Request with a non-logged user: does not return any token."""
-        response = self.client.get(reverse("user:token-list"))
-
-        self.assertContains(
-            response,
-            "You need to be authenticated to list tokens",
-            status_code=status.HTTP_403_FORBIDDEN,
-            html=True,
+        response = self.client.get(
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            )
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "AnonymousUser cannot display user playground",
         )
 
 
@@ -228,7 +263,11 @@ class UserTokenCreateViewTests(TestCase):
         self.client.force_login(self.user)
         comment = "Test 1"
         response = self.client.post(
-            reverse("user:token-create"), {"comment": comment}
+            reverse(
+                "user:token-create",
+                kwargs={"username": self.user.username},
+            ),
+            {"comment": comment},
         )
 
         # The token got created...
@@ -256,20 +295,28 @@ class UserTokenCreateViewTests(TestCase):
 
     def test_no_logged(self) -> None:
         """Request with a non-logged user: cannot create a token."""
-        response = self.client.get(reverse("user:token-create"))
-
-        self.assertContains(
-            response,
-            "You need to be authenticated to create a token",
-            status_code=status.HTTP_403_FORBIDDEN,
-            html=True,
+        response = self.client.get(
+            reverse(
+                "user:token-create",
+                kwargs={"username": self.user.username},
+            )
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "AnonymousUser cannot display user testuser",
         )
 
     def test_initial_form(self) -> None:
         """Get request to ensure the form is displayed."""
         self.client.force_login(self.user)
 
-        response = self.client.get(reverse("user:token-create"))
+        response = self.client.get(
+            reverse(
+                "user:token-create",
+                kwargs={"username": self.user.username},
+            )
+        )
 
         self.assertContains(
             response, "<title>Debusine - Create a token</title>", html=True
@@ -297,11 +344,23 @@ class UserTokenUpdateViewTests(TestCase):
         comment = "This is a token"
 
         response = self.client.post(
-            reverse("user:token-edit", kwargs={"pk": token.pk}),
+            reverse(
+                "user:token-edit",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            ),
             {"comment": comment, "enabled": enabled},
         )
 
-        self.assertRedirects(response, reverse("user:token-list"))
+        self.assertRedirects(
+            response,
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            ),
+        )
 
         token.refresh_from_db()
 
@@ -319,11 +378,21 @@ class UserTokenUpdateViewTests(TestCase):
 
         self.client.force_login(user2)
         response = self.client.get(
-            reverse("user:token-edit", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-edit",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
-
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "testuser2 cannot manage user playground",
+        )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
     def test_put_404_not_found(self) -> None:
@@ -339,12 +408,22 @@ class UserTokenUpdateViewTests(TestCase):
         comment = "This is the new comment"
         enabled = False
         response = self.client.put(
-            reverse("user:token-edit", kwargs={"pk": token.pk}),
+            reverse(
+                "user:token-edit",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            ),
             {"comment": comment, "enabled": enabled},
         )
-
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "testuser2 cannot manage user playground",
+        )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
     def test_initial_form(self) -> None:
@@ -353,7 +432,13 @@ class UserTokenUpdateViewTests(TestCase):
         self.client.force_login(self.scenario.user)
 
         response = self.client.get(
-            reverse("user:token-edit", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-edit",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
 
         self.assertContains(
@@ -383,7 +468,13 @@ class UserTokenDeleteViewTests(TestCase):
         self.client.force_login(self.scenario.user)
 
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
 
         expected_contents = (
@@ -402,10 +493,22 @@ class UserTokenDeleteViewTests(TestCase):
         self.client.force_login(self.scenario.user)
 
         response = self.client.post(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
 
-        self.assertRedirects(response, reverse("user:token-list"))
+        self.assertRedirects(
+            response,
+            reverse(
+                "user:token-list",
+                kwargs={"username": self.scenario.user.username},
+            ),
+        )
 
         # The token was deleted
         self.assertEqual(Token.objects.filter(pk=token.pk).count(), 0)
@@ -418,26 +521,36 @@ class UserTokenDeleteViewTests(TestCase):
         """
         token = self.scenario.user_token
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
-
-        self.assertContains(
-            response,
-            UserTokenDeleteView.permission_denied_message,
-            status_code=status.HTTP_403_FORBIDDEN,
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "AnonymousUser cannot display user playground",
         )
         self.assertNotContains(
             response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
         response = self.client.post(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
-
-        self.assertContains(
-            response,
-            UserTokenDeleteView.permission_denied_message,
-            status_code=status.HTTP_403_FORBIDDEN,
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "AnonymousUser cannot display user playground",
         )
         self.assertNotContains(
             response, token.hash, status_code=status.HTTP_403_FORBIDDEN
@@ -459,21 +572,39 @@ class UserTokenDeleteViewTests(TestCase):
         self.client.force_login(user2)
 
         response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "testuser2 cannot manage user playground",
+        )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
-        response = self.client.get(
-            reverse("user:token-delete", kwargs={"pk": token.pk})
+        response = self.client.post(
+            reverse(
+                "user:token-delete",
+                kwargs={
+                    "pk": token.pk,
+                    "username": self.scenario.user.username,
+                },
+            )
         )
-
-        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.context["exception"],
+            "testuser2 cannot manage user playground",
+        )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
+            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
         )
 
         self.assertEqual(Token.objects.filter(pk=token.pk).count(), 1)

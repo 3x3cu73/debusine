@@ -12,18 +12,22 @@
 import hashlib
 import re
 import secrets
-from typing import Any, Optional, TYPE_CHECKING, cast
+from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar, cast
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 
 from debusine.db.models.permissions import (
+    PermissionUser,
     Roles,
     get_resource_scope,
+    permission_check,
+    permission_filter,
     resolve_role,
 )
 from debusine.db.models.scopes import Scope
@@ -37,6 +41,8 @@ if TYPE_CHECKING:
 else:
     TypedModelMeta = object
     AbstractUserMeta = AbstractUser.Meta
+
+A = TypeVar("A")
 
 
 class TokenManager(models.Manager["Token"]):
@@ -163,10 +169,57 @@ def system_user() -> "User":
     return User.objects.get(username=SYSTEM_USER_NAME)
 
 
+class UserQuerySet(QuerySet["User", A], Generic[A]):
+    """Custom QuerySet for User."""
+
+    @permission_filter
+    def can_display(
+        self, user: PermissionUser  # noqa: U100
+    ) -> "UserQuerySet[A]":
+        """Keep only Users that can be displayed."""
+        assert user is not None  # Enforced by decorator
+        if not user.is_authenticated:
+            return self.none()
+        return self
+
+    @permission_filter
+    def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
+        """Keep only Users that the given user can manage."""
+        assert user is not None  # Enforced by decorator
+        if not user.is_authenticated:
+            return self.none()
+        return self.filter(pk=user.pk)
+
+
+class UserManager(DjangoUserManager["User"]):
+    """Manager for User model."""
+
+    # We cannot use from_queryset or we hit this problem:
+    # https://stackoverflow.com/questions/68367703/adding-custom-queryset-to-usermodel-causes-makemigrations-exception  # noqa: E501
+    # Therefore we need to proxy all permission filters here
+
+    def can_display(
+        self, user: PermissionUser  # noqa: U100
+    ) -> "UserQuerySet[A]":
+        """Keep only Users that can be displayed."""
+        return self.get_queryset().can_display(user)
+
+    def can_manage(self, user: PermissionUser) -> "UserQuerySet[A]":
+        """Keep only Users that the given user can manage."""
+        return self.get_queryset().can_manage(user)
+
+    def get_queryset(self) -> UserQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return UserQuerySet(self.model, using=self._db)
+
+
 class User(AbstractUser):
     """Debusine user."""
 
     is_system = models.BooleanField(default=False)
+
+    # mypy seems to struggle changing the manager in a subclass
+    objects = UserManager()  # type: ignore[misc]
 
     class Meta(AbstractUserMeta):
         constraints = [
@@ -182,6 +235,28 @@ class User(AbstractUser):
                 name="%(app_label)s_%(class)s_unique_email",
             ),
         ]
+
+    @permission_check("{user} cannot display user {resource}")
+    def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
+        """Check if the user can be displayed."""
+        assert user is not None  # enforced by decorator
+        # Disallow unauthenticated people to enumerate users in the system.
+        #
+        # In general, we do not assume that user information is automatically
+        # public.
+        #
+        # This could help make life a bit harder, for example, for drive-by
+        # spammers trying to enumerate users and their personal information.
+        return user.is_authenticated
+
+    @permission_check("{user} cannot manage user {resource}")
+    def can_manage(self, user: PermissionUser) -> bool:
+        """Check if the user can manage this user."""
+        assert user is not None  # enforced by decorator
+        # Token is not taken into account here
+        if not user.is_authenticated:
+            return False
+        return self.pk == user.pk
 
 
 class Identity(models.Model):

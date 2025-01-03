@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright 2023-2025 The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,10 +9,9 @@
 
 """URLs related to user (e.g. token handling)."""
 
-from django.urls import path
+from django.urls import URLPattern, URLResolver, include, path
 
 from debusine.web.views.auth import (
-    LogoutView,
     UserTokenCreateView,
     UserTokenDeleteView,
     UserTokenListView,
@@ -21,7 +20,7 @@ from debusine.web.views.auth import (
 
 app_name = "user"
 
-urlpatterns = [
+user_urlpatterns: list[URLPattern | URLResolver] = [
     path(
         "token/",
         UserTokenListView.as_view(),
@@ -42,12 +41,11 @@ urlpatterns = [
         UserTokenDeleteView.as_view(),
         name="token-delete",
     ),
+]
+
+urlpatterns = [
     path(
-        "logout/",
-        LogoutView.as_view(
-            template_name="account/logged_out.html",
-            extra_context={"is_logout_view": True},
-        ),
-        name="logout",
+        "<str:username>/",
+        include(user_urlpatterns),
     ),
 ]
