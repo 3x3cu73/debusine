@@ -147,7 +147,9 @@ class LintianViewTests(TestCase):
             artifact.workspace.default_file_store.get_backend_object()
         )
         if complete:
-            fileobj = self.create_file_in_backend(file_backend, contents)
+            fileobj = self.playground.create_file_in_backend(
+                file_backend, contents
+            )
         else:
             fileobj = self.playground.create_file(contents)
         FileInArtifact.objects.create(

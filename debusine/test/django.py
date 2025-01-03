@@ -40,7 +40,7 @@ from django.db.models import Model, QuerySet
 from django.http.response import HttpResponseBase
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import File, Scope, Token, User, WorkRequest, Workspace
+from debusine.db.models import Scope, Token, User, WorkRequest, Workspace
 from debusine.db.models.permissions import (
     PermissionCheckPredicate,
     PermissionUser,
@@ -50,7 +50,6 @@ from debusine.db.models.permissions import (
     resolve_roles_list,
 )
 from debusine.db.playground.scenarios import Scenario
-from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.test.playground import Playground
 
 # Relative import needed to break an import loop
@@ -728,20 +727,6 @@ class TestCase(
                 # call set_current here instead of in setUpTestData
                 if scenario.needs_set_current:
                     scenario.set_current()
-
-    @classmethod
-    def create_file_in_backend(
-        cls,
-        backend: FileBackendInterface[Any],
-        contents: bytes = b"test",
-    ) -> File:
-        """
-        Create a temporary file and adds it in the backend.
-
-        :param backend: file backend to add the file in
-        :param contents: contents of the file
-        """
-        return cls.playground.create_file_in_backend(backend, contents)
 
     def assert_work_request_event_reactions(
         self,

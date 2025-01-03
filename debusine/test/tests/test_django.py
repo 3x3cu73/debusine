@@ -24,13 +24,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 from debusine.db.context import context
-from debusine.db.models import (
-    ArtifactRelation,
-    FileStore,
-    Scope,
-    User,
-    Workspace,
-)
+from debusine.db.models import ArtifactRelation, Scope, User, Workspace
 from debusine.server.views import ProblemResponse
 from debusine.test.django import (
     AllowAll,
@@ -198,21 +192,6 @@ class TestCaseTests(TestCase):
         self.assertEqual(created_artifact_relation.artifact, artifact)
         self.assertEqual(created_artifact_relation.target, target)
         self.assertEqual(created_artifact_relation.type, relation_type)
-
-    def test_create_file_in_backend(self) -> None:
-        """create_file_in_backend() returns a File and write contents to it."""
-        file_backend = FileStore.default().get_backend_object()
-        contents = b"some-test-data"
-
-        fileobj = self.create_file_in_backend(
-            file_backend,
-            contents,
-        )
-
-        self.assertIsInstance(fileobj.id, int)
-        local_path = file_backend.get_local_path(fileobj)
-        assert local_path is not None
-        self.assertEqual(local_path.read_bytes(), contents)
 
     @context.disable_permission_checks()
     def test_create_artifact_default_expire_date(self) -> None:

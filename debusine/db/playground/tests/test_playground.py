@@ -135,6 +135,19 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         )
         self.assertEqual(ws2.default_file_store, custom_store)
 
+    def test_create_file_in_backend(self) -> None:
+        """create_file_in_backend() returns a File and writes contents to it."""
+        playground = self.enterContext(Playground(memory_file_store=False))
+        file_backend = FileStore.default().get_backend_object()
+        contents = b"some-test-data"
+
+        fileobj = playground.create_file_in_backend(file_backend, contents)
+
+        self.assertIsInstance(fileobj.id, int)
+        local_path = file_backend.get_local_path(fileobj)
+        assert local_path is not None
+        self.assertEqual(local_path.read_bytes(), contents)
+
     def test_compute_dynamic_data_noop(self) -> None:
         """Test compute_dynamic_data with empty result."""
         playground = Playground()
