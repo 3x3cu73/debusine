@@ -1,7 +1,6 @@
-{% extends "web/_base.html" %}
-{% block title %}{{ action }} a token{% endblock %}
+{% extends base_template %}
 {% block content %}
-    <h1>{{ action }} token</h1>
+    <h1>{{ title }}</h1>
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}

@@ -123,6 +123,8 @@ class Playground(ArtifactPlayground):
         default_username: str = "playground",
         default_user_password: str | None = None,
         default_user_email: str = "playground@example.org",
+        default_user_first_name: str = "Play",
+        default_user_last_name: str = "Ground",
     ):
         """Set default values."""
         super().__init__()
@@ -131,6 +133,8 @@ class Playground(ArtifactPlayground):
         self.default_username = default_username
         self.default_user_password = default_user_password
         self.default_user_email = default_user_email
+        self.default_user_first_name = default_user_first_name
+        self.default_user_last_name = default_user_last_name
         # Registry of scenarios created by this playground.
         #
         # This can be used when instantiating multiple scenarios, allowing one
@@ -146,6 +150,8 @@ class Playground(ArtifactPlayground):
             user = User.objects.create_user(
                 username=self.default_username,
                 email=self.default_user_email,
+                first_name=self.default_user_first_name,
+                last_name=self.default_user_last_name,
             )
             if self.default_user_password is not None:
                 user.set_password(self.default_user_password)

@@ -408,6 +408,10 @@ class ViewTestMixin(BaseDjangoTestCase):
         ul = self.assertHasElement(tree, "//ul[@id='navbar-user-actions']")
         self.assertEqual(
             ul.li[0].a.get("href"),
+            reverse("user:detail", kwargs={"username": user.username}),
+        )
+        self.assertEqual(
+            ul.li[1].a.get("href"),
             reverse("user:token-list", kwargs={"username": user.username}),
         )
         self.assertEqual(ul.li[-1].form.get("action"), reverse("logout"))

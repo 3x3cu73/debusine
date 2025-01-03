@@ -25,6 +25,7 @@ from debusine.db.models import (
     WorkflowTemplate,
     Workspace,
 )
+from debusine.db.models.auth import Identity
 from debusine.server.collections.debian_suite import DebianSuiteManager
 
 if TYPE_CHECKING:
@@ -163,6 +164,14 @@ class UIPlayground(DefaultContext):
         # Set a password for the test user
         self.user.set_password("playground")
         self.user.save()
+
+        # Pretend the user comes from Salsa
+        Identity.objects.create(
+            user=self.user,
+            issuer="salsa",
+            subject="playground@debian.org",
+            claims={"test": True},
+        )
 
         # Make them owners of the playground workspace
         self.playground.create_group_role(

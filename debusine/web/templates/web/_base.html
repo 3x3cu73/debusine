@@ -146,6 +146,13 @@
                                 <ul class="dropdown-menu" id="navbar-user-actions">
                                     <li>
                                         <a class="dropdown-item"
+                                           href="{% url "user:detail" username=user.username %}">{{ user.get_full_name }}
+                                            <br>
+                                            <small class="ms-1">{{ user.username }}</small>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item"
                                            href="{% url "user:token-list" username=user.username %}">Tokens</a>
                                     </li>
                                     <li>

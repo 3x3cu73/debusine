@@ -233,6 +233,13 @@ class UserTests(TestCase):
             denied=self.scenario.user,
         )
 
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.scenario.user.get_absolute_url(),
+            f"/-/user/{self.scenario.user.username}/",
+        )
+
 
 class IdentityTests(TestCase):
     """Tests for the Identity class."""

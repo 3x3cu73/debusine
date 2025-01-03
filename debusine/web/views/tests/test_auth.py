@@ -15,11 +15,14 @@ from typing import ClassVar
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.template.response import SimpleTemplateResponse
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Token, User
+from debusine.db.models import Group, Token, User
+from debusine.db.models.auth import Identity
 from debusine.db.playground import scenarios
+from debusine.server.signon.providers import Provider
 from debusine.test.django import TestCase
 from debusine.web.views.tests.utils import (
     ViewTestMixin,
@@ -63,6 +66,138 @@ class LogoutViewTests(TestCase):
         response = self.client.post(reverse("logout"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+
+class UserDetailViewTests(ViewTestMixin, TestCase):
+    """Test for UserDetailView class."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_anonymous(self) -> None:
+        """Test accessing as anonymous user."""
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            response.context["exception"], "No User matches the given query."
+        )
+
+    def test_detail(self) -> None:
+        """Test viewing the default user."""
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        dl = self.assertHasElement(tree, "//dl[@id='person-info']")
+        self.assertTextContentEqual(
+            dl.dd[0], self.scenario.user.get_full_name()
+        )
+        self.assertTextContentEqual(dl.dd[1], self.scenario.user.username)
+        self.assertTextContentEqual(
+            dl.dd[2], str(self.scenario.user.token_set.count())
+        )
+
+        self.assertFalse(tree.xpath("//table[@id='person-groups']"))
+        self.assertFalse(tree.xpath("//table[@id='person-identities']"))
+
+    def test_detail_groups(self) -> None:
+        """Test viewing a user with groups."""
+        self.client.force_login(self.scenario.user)
+        debusine_groups = ("foo", "bar", "baz")
+        another_groups = ("wobble", "wibble", "wabble")
+
+        for name in debusine_groups:
+            Group.objects.create(
+                scope=self.scenario.scope, name=name
+            ).users.add(self.scenario.user)
+
+        scope = self.playground.get_or_create_scope("another")
+        for name in another_groups:
+            Group.objects.create(scope=scope, name=name).users.add(
+                self.scenario.user
+            )
+
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        table = self.assertHasElement(tree, "//table[@id='person-groups']")
+        tbody = self.assertHasElement(table, "tbody")
+        self.assertTextContentEqual(tbody.tr[0].td[0], "another")
+        for li, name in zip(tbody.tr[0].td[1].ul.li, sorted(another_groups)):
+            self.assertTextContentEqual(li, name)
+        self.assertTextContentEqual(tbody.tr[1].td[0], "debusine")
+        for li, name in zip(tbody.tr[1].td[1].ul.li, sorted(debusine_groups)):
+            self.assertTextContentEqual(li, name)
+
+    @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
+    def test_detail_identities(self) -> None:
+        """Test viewing a user with SSO identities."""
+        self.client.force_login(self.scenario.user)
+
+        identity = Identity.objects.create(
+            user=self.scenario.user,
+            issuer="salsa",
+            subject="playground@debian.org",
+        )
+
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+
+        table = self.assertHasElement(tree, "//table[@id='person-identities']")
+        tr = self.assertHasElement(table, "tbody/tr")
+        self.assertTextContentEqual(tr.td[0], "Salsa")
+        self.assertTextContentEqual(tr.td[1], "playground@debian.org")
+        self.assertTextContentEqual(
+            tr.td[2], identity.last_used.strftime("%Y-%m-%d %H:%M")
+        )
+
+    @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
+    def test_detail_identities_cannot_manage(self) -> None:
+        """Test viewing another user with SSO identities."""
+        self.client.force_login(self.scenario.user)
+
+        user = self.playground.create_user("test")
+        Identity.objects.create(
+            user=user,
+            issuer="salsa",
+            subject="playground@debian.org",
+        )
+
+        response = self.client.get(user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='person-identities']"))
+
+    def test_detail_identities_without_provider(self) -> None:
+        """Test showing a user with identities without a SSO provider."""
+        self.client.force_login(self.scenario.user)
+
+        Identity.objects.create(
+            user=self.scenario.user,
+            issuer="salsa",
+            subject="playground@debian.org",
+        )
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='person-identities']"))
+
+    @override_settings(SIGNON_PROVIDERS=[Provider(name="salsa", label="Salsa")])
+    def test_detail_identities_with_wrong_provider(self) -> None:
+        """Test showing a user with identities of nonexisting SSO provider."""
+        self.client.force_login(self.scenario.user)
+
+        Identity.objects.create(
+            user=self.scenario.user,
+            issuer="nachos",
+            subject="playground@debian.org",
+        )
+        response = self.client.get(self.scenario.user.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='person-identities']"))
 
 
 class UserTokenListViewTests(ViewTestMixin, TestCase):
@@ -238,10 +373,9 @@ class UserTokenListViewTests(ViewTestMixin, TestCase):
                 kwargs={"username": self.scenario.user.username},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
-            response.context["exception"],
-            "AnonymousUser cannot display user playground",
+            response.context["exception"], "No User matches the given query."
         )
 
 
@@ -301,10 +435,9 @@ class UserTokenCreateViewTests(TestCase):
                 kwargs={"username": self.user.username},
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
-            response.context["exception"],
-            "AnonymousUser cannot display user testuser",
+            response.context["exception"], "No User matches the given query."
         )
 
     def test_initial_form(self) -> None:
@@ -319,7 +452,7 @@ class UserTokenCreateViewTests(TestCase):
         )
 
         self.assertContains(
-            response, "<title>Debusine - Create a token</title>", html=True
+            response, "<title>Debusine - Create token</title>", html=True
         )
         self.assertContains(response, "<h1>Create token</h1>", html=True)
         self.assertContains(
@@ -442,7 +575,7 @@ class UserTokenUpdateViewTests(TestCase):
         )
 
         self.assertContains(
-            response, "<title>Debusine - Edit a token</title>", html=True
+            response, "<title>Debusine - Edit token</title>", html=True
         )
         self.assertContains(response, "<h1>Edit token</h1>", html=True)
         self.assertContains(
@@ -529,13 +662,12 @@ class UserTokenDeleteViewTests(TestCase):
                 },
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
-            response.context["exception"],
-            "AnonymousUser cannot display user playground",
+            response.context["exception"], "No User matches the given query."
         )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
         response = self.client.post(
@@ -547,13 +679,12 @@ class UserTokenDeleteViewTests(TestCase):
                 },
             )
         )
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(
-            response.context["exception"],
-            "AnonymousUser cannot display user playground",
+            response.context["exception"], "No User matches the given query."
         )
         self.assertNotContains(
-            response, token.hash, status_code=status.HTTP_403_FORBIDDEN
+            response, token.hash, status_code=status.HTTP_404_NOT_FOUND
         )
 
     def test_get_post_delete_token_another_user(self) -> None:
