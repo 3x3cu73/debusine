@@ -22,8 +22,6 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import AnonymousUser
 from django.db.models import Max
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
@@ -73,7 +71,6 @@ from debusine.server.views.base import (
     IsGet,
     IsTokenAuthenticated,
     IsTokenUserAuthenticated,
-    IsUserAuthenticated,
     IsWorkerAuthenticated,
 )
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
@@ -1547,41 +1544,6 @@ class IsTokenUserAuthenticatedTests(TestCase):
         self.assertTrue(
             self.is_token_user_authenticated.has_permission(
                 self.request, APIView()
-            )
-        )
-
-
-class IsUserAuthenticatedTests(TestCase):
-    """Tests for IsUserAuthenticated class."""
-
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.is_user_authenticated = IsUserAuthenticated()
-        self.http_request = Request(HttpRequest())
-
-    def test_user_is_not_authenticated(self) -> None:
-        """Request without authenticated user: has_permission is False."""
-        self.http_request.user = AnonymousUser()
-
-        self.assertFalse(
-            self.is_user_authenticated.has_permission(
-                self.http_request, APIView()
-            )
-        )
-
-    def test_user_is_authenticated(self) -> None:
-        """Request without authenticated user: has_permission is True."""
-        user = get_user_model().objects.create_user(
-            username="user",
-            password="password",
-            email="email@example.com",
-        )
-
-        self.http_request.user = user
-
-        self.assertTrue(
-            self.is_user_authenticated.has_permission(
-                self.http_request, APIView()
             )
         )
 

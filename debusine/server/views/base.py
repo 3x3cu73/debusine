@@ -179,16 +179,6 @@ class IsTokenUserAuthenticatedDjangoModelPermissions(DjangoModelPermissions):
         return True
 
 
-class IsUserAuthenticated(BasePermission):
-    """Allow access to requests with an authenticated user."""
-
-    def has_permission(
-        self, request: Request, view: APIView  # noqa: U100
-    ) -> bool:
-        """Return True if the request has an authenticated user."""
-        return request.user.is_authenticated
-
-
 class IsWorkerAuthenticated(IsTokenAuthenticated):
     """Allow access to requests with a token assigned to a worker."""
 
