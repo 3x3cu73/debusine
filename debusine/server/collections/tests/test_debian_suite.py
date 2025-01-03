@@ -81,7 +81,7 @@ class DebianSuiteManagerTests(TestCase):
         self, name: str, version: str, paths: list[str]
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
@@ -105,7 +105,7 @@ class DebianSuiteManagerTests(TestCase):
         paths: list[str],
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -214,7 +214,7 @@ class DebianSuiteManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_add_source_package_wrong_category(self) -> None:
         """`add_source_package` requires `debian:source-package` artifacts."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE
         )
 
@@ -339,7 +339,7 @@ class DebianSuiteManagerTests(TestCase):
     @context.disable_permission_checks()
     def test_add_binary_package_wrong_category(self) -> None:
         """`add_binary_package` requires `debian:binary-package` artifacts."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE
         )
 

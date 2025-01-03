@@ -409,7 +409,9 @@ class PackageUploadWorkflowTests(TestCase):
         """Upload signed artifacts."""
         with context.disable_permission_checks():
             source, binary = self.create_source_binary_artifacts()
-            key, _ = self.create_artifact(category=ArtifactCategory.SIGNING_KEY)
+            key, _ = self.playground.create_artifact(
+                category=ArtifactCategory.SIGNING_KEY
+            )
 
         wr = self.orchestrate(
             data={

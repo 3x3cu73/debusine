@@ -145,7 +145,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
         with context.disable_permission_checks():
-            artifact, _ = self.create_artifact()
+            artifact, _ = self.playground.create_artifact()
             artifact.created_by_work_request = self.work_request
             artifact.save()
 
@@ -184,7 +184,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
     def test_get_work_request_incomplete(self) -> None:
         """Artifacts with incomplete files are marked as incomplete."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             paths=["incomplete"],
             create_files=True,
             skip_add_files_in_store=True,
@@ -344,7 +344,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
 
         Contains lintian.txt file.
         """
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             paths=[Lintian.CAPTURE_OUTPUT_FILENAME],
             create_files=True,
             category=LintianArtifact._category,

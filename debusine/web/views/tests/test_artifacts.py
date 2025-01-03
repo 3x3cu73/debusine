@@ -374,7 +374,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
         with context.disable_permission_checks():
-            artifact, _ = self.create_artifact([])
+            artifact, _ = self.playground.create_artifact([])
         response = self._get(artifact.id)
         tree = self.assertHTMLValid(response)
         self.assertFalse(tree.xpath("//table[@id='file-list']"))

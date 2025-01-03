@@ -54,17 +54,17 @@ class LintianViewTests(TestCase):
             name="Public", public=True
         )
 
-        source_artifact, _ = cls.create_artifact(
+        source_artifact, _ = cls.playground.create_artifact(
             paths=["hello.dsc"],
             create_files=True,
             workspace=cls.workspace,
         )
-        binary_artifact_1, _ = cls.create_artifact(
+        binary_artifact_1, _ = cls.playground.create_artifact(
             paths=["hello-1.deb"],
             create_files=True,
             workspace=cls.workspace,
         )
-        binary_artifact_2, _ = cls.create_artifact(
+        binary_artifact_2, _ = cls.playground.create_artifact(
             paths=["hello-2.deb"],
             create_files=True,
             workspace=cls.workspace,
@@ -97,7 +97,7 @@ class LintianViewTests(TestCase):
                 }
             }
         }
-        cls.binary_artifact, _ = cls.create_artifact(
+        cls.binary_artifact, _ = cls.playground.create_artifact(
             paths=["summary.json", "lintian.txt"],
             create_files=True,
             workspace=cls.workspace,
@@ -110,7 +110,7 @@ class LintianViewTests(TestCase):
         summary_source_package = {
             "summary": {"package_filename": {"hello": cls.package_source_file}}
         }
-        cls.source_artifact, _ = cls.create_artifact(
+        cls.source_artifact, _ = cls.playground.create_artifact(
             paths=["lintian.txt"],
             create_files=True,
             workspace=cls.workspace,
@@ -120,7 +120,7 @@ class LintianViewTests(TestCase):
         cls.source_artifact.created_by_work_request = cls.work_request
         cls.source_artifact.save()
 
-        build_log_artifact, _ = cls.create_artifact(
+        build_log_artifact, _ = cls.playground.create_artifact(
             paths=["some-file.log"],
             create_files=True,
             workspace=cls.workspace,
@@ -637,7 +637,7 @@ class LintianViewTests(TestCase):
     def test_find_lintian_txt_url_path_artifact_no_files(self) -> None:
         """_find_lintian_txt_url_path(), artifact no files: return None."""
         with context.disable_permission_checks():
-            artifact, _ = self.create_artifact()
+            artifact, _ = self.playground.create_artifact()
 
         self.assertIsNone(LintianView._find_lintian_txt_url_path([artifact]))
 

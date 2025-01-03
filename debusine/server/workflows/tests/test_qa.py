@@ -173,7 +173,9 @@ class QAWorkflowTests(TestCase):
 
     def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:
         """`source_artifact` must be a source-package or upload."""
-        artifact, _ = self.create_artifact(category=ArtifactCategory.TEST)
+        artifact, _ = self.playground.create_artifact(
+            category=ArtifactCategory.TEST
+        )
         wr = self.playground.create_workflow(
             task_name="qa",
             task_data=QAWorkflowData(
@@ -392,7 +394,7 @@ class QAWorkflowTests(TestCase):
                 workspace=self.playground.get_default_workspace(),
             )
             for arch in ["amd64", "i386"]:
-                artifact, _ = self.create_artifact(
+                artifact, _ = self.playground.create_artifact(
                     category=ArtifactCategory.SYSTEM_TARBALL,
                     data={"codename": "bookworm", "architecture": arch},
                 )

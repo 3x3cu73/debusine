@@ -123,8 +123,12 @@ class WorkRequestSerializerTests(TestCase):
         self,
     ) -> None:
         """Assert serialized WorkRequest include artifact ids created by it."""
-        artifact_1, _ = self.create_artifact(work_request=self.work_request)
-        artifact_2, _ = self.create_artifact(work_request=self.work_request)
+        artifact_1, _ = self.playground.create_artifact(
+            work_request=self.work_request
+        )
+        artifact_2, _ = self.playground.create_artifact(
+            work_request=self.work_request
+        )
         serialized = self.work_request_serializer.data
         self.assertEqual(
             serialized["artifacts"], sorted([artifact_1.id, artifact_2.id])

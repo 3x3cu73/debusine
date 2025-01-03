@@ -72,7 +72,7 @@ class DebianSuiteLintianManagerTests(TestCase):
 
     def create_source_package(self, name: str, version: str) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
@@ -87,7 +87,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         self, srcpkg_name: str, srcpkg_version: str
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -106,7 +106,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         architecture: str,
     ) -> Artifact:
         """Create a minimal `debian:binary-packages` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGES,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -122,7 +122,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         self, architecture: str, filenames: list[str]
     ) -> Artifact:
         """Create a minimal `debian:upload` artifact with binaries."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD,
             data={
                 "type": "dpkg",
@@ -156,7 +156,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -182,7 +182,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -210,7 +210,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -244,7 +244,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0_amd64.deb"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -324,7 +324,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -351,13 +351,13 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact_1, _ = self.create_artifact(
+        lintian_artifact_1, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
             lintian_artifact_1, source_package_artifact
         )
-        lintian_artifact_2, _ = self.create_artifact(
+        lintian_artifact_2, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -378,7 +378,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
 
@@ -402,7 +402,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -437,7 +437,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -462,7 +462,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -471,7 +471,7 @@ class DebianSuiteLintianManagerTests(TestCase):
         collection_item = self.manager.add_artifact(
             lintian_artifact, user=self.user
         )
-        lintian_artifact2, _ = self.create_artifact(
+        lintian_artifact2, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -498,7 +498,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -520,7 +520,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {"hello": "hello_1.0.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(
@@ -625,7 +625,7 @@ class DebianSuiteLintianManagerTests(TestCase):
                     )
                 },
             }
-            lintian_artifact, _ = self.create_artifact(
+            lintian_artifact, _ = self.playground.create_artifact(
                 category=ArtifactCategory.LINTIAN, data={"summary": summary}
             )
             self.playground.create_artifact_relation(
@@ -640,7 +640,7 @@ class DebianSuiteLintianManagerTests(TestCase):
             **self.basic_summary,
             "package_filename": {name: f"{name}_{version}.dsc"},
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
         self.playground.create_artifact_relation(

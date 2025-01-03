@@ -172,7 +172,7 @@ class BaseServerTaskTests(TestCase):
 
         The relation is from the debug logs artifact to the source_artifact_id.
         """
-        source_artifact = self.create_artifact()[0]
+        source_artifact = self.playground.create_artifact()[0]
         expected_files = self.setup_upload_work_request_debug_logs(
             [source_artifact]
         )

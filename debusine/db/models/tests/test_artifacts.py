@@ -414,7 +414,7 @@ class FileInArtifactTests(TestCase):
             fileobj = self.playground.create_file()
 
         if artifact is None:
-            artifact, _ = self.create_artifact()
+            artifact, _ = self.playground.create_artifact()
 
         if path is None:
             path = "/usr/bin/test"
@@ -426,7 +426,7 @@ class FileInArtifactTests(TestCase):
     @context.disable_permission_checks()
     def test_artifact_path_unique_constraint(self) -> None:
         """Test two FileInArtifact cannot have the same artifact and path."""
-        artifact, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
 
         file1 = self.playground.create_file(b"contents1")
         file2 = self.playground.create_file(b"contents2")
@@ -627,7 +627,7 @@ class ArtifactRelationTests(TestCase):
     @context.disable_permission_checks()
     def setUp(self) -> None:
         """Initialize test object."""
-        self.artifact_1, _ = self.create_artifact()
+        self.artifact_1, _ = self.playground.create_artifact()
         self.artifact_2 = Artifact.objects.create(
             workspace=self.artifact_1.workspace,
             category=self.artifact_1.category,
