@@ -140,7 +140,6 @@ class ArtifactCategory(enum.StrEnum):
     BLHC = "debian:blhc"
     DEBDIFF = "debian:debdiff"
     SYSTEM_IMAGE = "debian:system-image"
-    SIGNING_KEY = "debusine:signing-key"
     SIGNING_INPUT = "debusine:signing-input"
     SIGNING_OUTPUT = "debusine:signing-output"
 
@@ -565,18 +564,6 @@ class KeyPurpose(enum.StrEnum):
 
     UEFI = "uefi"
     OPENPGP = "openpgp"
-
-
-class DebusineSigningKey(ArtifactData):
-    """Data for debusine:signing-key artifacts."""
-
-    purpose: KeyPurpose
-    fingerprint: str
-    public_key: str  # base64-encoded bytes
-
-    def get_label(self) -> str:
-        """Return a short human-readable label for the artifact."""
-        return self.fingerprint
 
 
 class DebusineSigningInput(ArtifactData):
