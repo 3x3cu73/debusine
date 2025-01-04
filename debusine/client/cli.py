@@ -55,6 +55,7 @@ from debusine.client.models import (
     WorkRequestResponse,
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
+    model_to_json_serializable_list,
 )
 from debusine.client.utils import get_debian_package
 
@@ -360,6 +361,26 @@ class Cli:
             "for the asset. YAML format",
         )
 
+        list_assets = subparsers.add_parser("list-assets", help="List assets")
+        list_assets.add_argument(
+            "--id",
+            metavar="ID",
+            type=int,
+            help="Show an individual asset by ID.",
+        )
+        list_assets.add_argument(
+            "--workspace",
+            metavar="NAME",
+            type=str,
+            help="List all assets in workspace.",
+        )
+        list_assets.add_argument(
+            "--work-request",
+            metavar="ID",
+            type=int,
+            help="List assets created by work request.",
+        )
+
         on_work_request_completed = subparsers.add_parser(
             "on-work-request-completed",
             help="Execute a command when a work request is completed. "
@@ -526,6 +547,13 @@ class Cli:
                     self.args.category,
                     self.args.workspace,
                     data,
+                )
+            case "list-assets":
+                self._list_assets(
+                    debusine,
+                    asset=self.args.id,
+                    workspace=self.args.workspace,
+                    work_request=self.args.work_request,
                 )
             case "on-work-request-completed":
                 self._on_work_request_completed(
@@ -1178,6 +1206,31 @@ class Cli:
                     ),
                 }
             )
+
+    def _list_assets(
+        self,
+        debusine: Debusine,
+        asset: int | None,
+        workspace: str | None,
+        work_request: int | None,
+    ) -> None:
+        if asset is None and workspace is None and work_request is None:
+            self._fail(
+                "At least one of --id, --workspace, and --work-request must "
+                "be specified."
+            )
+        try:
+            with self._api_call_or_fail():
+                assets = debusine.asset_list(
+                    asset_id=asset,
+                    work_request=work_request,
+                    workspace=workspace,
+                )
+        except DebusineError as err:
+            output = {"result": "failure", "error": err.asdict()}
+            self._print_yaml(output)
+            raise SystemExit(3)
+        self._print_yaml(model_to_json_serializable_list(assets))
 
     def _on_work_request_completed(
         self,

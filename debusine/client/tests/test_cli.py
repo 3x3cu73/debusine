@@ -42,6 +42,7 @@ from debusine.client.exceptions import DebusineError, NotFoundError
 from debusine.client.models import (
     ArtifactResponse,
     AssetResponse,
+    AssetsResponse,
     CreateWorkflowRequest,
     RelationResponse,
     RelationsResponse,
@@ -1662,6 +1663,135 @@ class CliCreateAssetTests(BaseCliTests):
     def test_create_signing_asset_existing(self) -> None:
         """Test create an asset with YAML data in a file."""
         self.assert_create_signing_asset(simulate_failure=True)
+
+
+class CliListAssetTests(BaseCliTests):
+    """Tests for the cli functionality related to listing assets."""
+
+    def patch_asset_list(self) -> MagicMock:
+        """Patch Debusine.asset_list."""
+        patcher_asset_list = mock.patch.object(
+            Debusine, "asset_list", autospec=True
+        )
+        mocked_asset_list = patcher_asset_list.start()
+
+        self.addCleanup(patcher_asset_list.stop)
+        return mocked_asset_list
+
+    def assert_list_signing_assets(
+        self,
+        args: list[str],
+        expected_call: mock._Call,
+        simulate_failure: bool = False,
+    ) -> None:
+        """List assets using the CLI."""
+        mocked_asset_list = self.patch_asset_list()
+        asset_response = AssetResponse(
+            id=2,
+            category=AssetCategory.SIGNING_KEY,
+            workspace="test",
+            data=SigningKeyData(
+                purpose=KeyPurpose.OPENPGP,
+                fingerprint="ABC123",
+                public_key=(
+                    "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n"
+                    "-----END PGP PUBLIC KEY BLOCK-----\n"
+                ),
+                description="A Description",
+            ),
+            work_request=12,
+        ).dict()
+        assert_system_exit_code: int | None = None
+        if simulate_failure:
+            mocked_asset_list.side_effect = DebusineError(
+                {
+                    "title": "Workspace not found",
+                    "detail": "Workspace test not found in scope debusine",
+                }
+            )
+            assert_system_exit_code = 3
+        else:
+            mocked_asset_list.return_value = AssetsResponse.parse_obj(
+                [asset_response]
+            )
+
+        cli = self.create_cli(["list-assets", *args])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=assert_system_exit_code
+        )
+
+        mocked_asset_list.assert_has_calls([expected_call])
+        self.assertEqual(len(mocked_asset_list.mock_calls), 1)
+
+        expected_data: list[dict[str, Any]] | dict[str, Any]
+        if simulate_failure:
+            expected_data = {
+                "result": "failure",
+                "error": {
+                    "title": "Workspace not found",
+                    "detail": "Workspace test not found in scope debusine",
+                },
+            }
+        else:
+            expected_data = [asset_response]
+        expected = yaml.safe_dump(
+            expected_data, sort_keys=False, width=math.inf
+        )
+
+        self.assertEqual(stdout, expected)
+        self.assertEqual(stderr, "")
+
+    def test_list_assets_by_id(self) -> None:
+        """Test list an asset by ID."""
+        self.assert_list_signing_assets(
+            args=["--id", "2"],
+            expected_call=mock.call(
+                mock.ANY, asset_id=2, work_request=None, workspace=None
+            ),
+        )
+
+    def test_list_assets_by_workspace(self) -> None:
+        """Test list an asset by workspace."""
+        self.assert_list_signing_assets(
+            args=["--workspace", "test"],
+            expected_call=mock.call(
+                mock.ANY, asset_id=None, work_request=None, workspace="test"
+            ),
+        )
+
+    def test_list_assets_by_work_request(self) -> None:
+        """Test list an asset by work_request."""
+        self.assert_list_signing_assets(
+            args=["--work-request", "12"],
+            expected_call=mock.call(
+                mock.ANY, asset_id=None, work_request=12, workspace=None
+            ),
+        )
+
+    def test_list_assets_failure(self) -> None:
+        """Test list an asset by work_request."""
+        self.assert_list_signing_assets(
+            args=["--work-request", "12"],
+            expected_call=mock.call(
+                mock.ANY, asset_id=None, work_request=12, workspace=None
+            ),
+            simulate_failure=True,
+        )
+
+    def test_list_assets_unfiltered(self) -> None:
+        cli = self.create_cli(["list-assets"])
+
+        stderr, stdout = self.capture_output(
+            cli.execute, assert_system_exit_code=3
+        )
+        self.assertEqual(
+            stderr,
+            (
+                "At least one of --id, --workspace, and --work-request must "
+                "be specified.\n"
+            ),
+        )
 
 
 class CliCreateWorkRequestTests(BaseCliTests):

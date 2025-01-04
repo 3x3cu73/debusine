@@ -1,2 +1,2 @@
 Add ``asset_create`` and ``asset_list`` methods to create and list :ref:`assets`.
-Add ``create-asset`` command to create assets.
+Add ``create-asset`` and ``list-assets`` commands to create and list assets.

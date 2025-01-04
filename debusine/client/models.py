@@ -370,3 +370,12 @@ def model_to_json_serializable_dict(
     serializable = json.loads(model.json(exclude_unset=exclude_unset))
     assert isinstance(serializable, dict)
     return serializable
+
+
+def model_to_json_serializable_list(
+    model: pydantic.BaseModel, exclude_unset: bool = False
+) -> list[dict[Any, Any]]:
+    """Similar to model_to_json_serializable_dict, but for a list response."""
+    serializable = json.loads(model.json(exclude_unset=exclude_unset))
+    assert isinstance(serializable, list)
+    return serializable
