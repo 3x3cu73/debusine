@@ -244,9 +244,28 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         # Status is "-"
         self.assertHTMLContentsEquivalent(table.tbody.tr[0].td[2], "<td>-</td>")
 
+    def test_get_ordering(self) -> None:
+        """The workers list can be ordered."""
+        for field in (
+            "name",
+            "worker_type",
+            "registered_at",
+            "token__last_seen_at",
+            "token__enabled",
+        ):
+            for asc in ["0", "1"]:
+                response = self.client.get(
+                    f"/-/status/workers/?order={field}&asc={asc}"
+                )
+
+            self.assertEqual(response.context["order"], field)
+            self.assertEqual(response.context["asc"], asc)
+
     def test_get_ordering_ascending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "name"."""
-        request = self.factory.get("/workers", {"order": "name", "asc": "1"})
+        request = self.factory.get(
+            "/-/status/workers/", {"order": "name", "asc": "1"}
+        )
 
         view = WorkersListView()
         view.request = request
@@ -255,7 +274,9 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_get_ordering_descending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "-name"."""
-        request = self.factory.get("/workers", {"order": "name", "asc": "0"})
+        request = self.factory.get(
+            "/-/status/workers/", {"order": "name", "asc": "0"}
+        )
 
         view = WorkersListView()
         view.request = request
@@ -264,7 +285,9 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
 
     def test_get_ordering_not_in_list(self) -> None:
         """WorkersListView.get_ordering return correct: "-name"."""
-        request = self.factory.get("/workers", {"order": "a_field", "asc": "1"})
+        request = self.factory.get(
+            "/-/status/workers/", {"order": "a_field", "asc": "1"}
+        )
 
         view = WorkersListView()
         view.request = request

@@ -33,7 +33,7 @@ class WorkersListView(BaseUIView, PaginationMixin, ListViewBase[Worker]):
             "name",
             "worker_type",
             "registered_at",
-            "last_seen_at",
+            "token__last_seen_at",
             "token__enabled",
         ):
             if self.request.GET["asc"] == "0":
