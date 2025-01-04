@@ -231,6 +231,17 @@ class AssetResponse(StrictBaseModel):
         return values
 
 
+class AssetsResponse(StrictBaseModel):
+    """A response from the server with multiple AssetResponse objects."""
+
+    # This model parses a list, not an object/dict.
+    __root__: Sequence[AssetResponse]
+
+    def __iter__(self) -> Iterator[AssetResponse]:  # type: ignore[override]
+        """Iterate over individual asset responses."""
+        return iter(self.__root__)
+
+
 class RelationType(StrEnum):
     """Possible values for `RelationCreateRequest.type`."""
 

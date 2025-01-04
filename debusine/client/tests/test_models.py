@@ -17,9 +17,11 @@ try:
 except ImportError:
     import pydantic  # type: ignore
 
+from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
     ArtifactCreateRequest,
     AssetResponse,
+    AssetsResponse,
     FileRequest,
     FilesRequestType,
     LookupMultipleResponse,
@@ -351,3 +353,26 @@ class AssetResponseTest(TestCase):
         }
         with self.assertRaisesRegex(pydantic.ValidationError, r".*category.*"):
             AssetResponse.parse_obj(body)
+
+
+class AssetsResponsesTest(TestCase):
+    """Tests for the AssetsResponses model."""
+
+    def test_iter(self) -> None:
+        """Test that AssetsResponses are iterable."""
+        responses = AssetsResponse.parse_obj(
+            [
+                AssetResponse(
+                    id=99,
+                    category=AssetCategory.SIGNING_KEY,
+                    workspace="test",
+                    data=SigningKeyData(
+                        purpose=KeyPurpose.OPENPGP,
+                        fingerprint="ABC123",
+                        public_key="PUBLIC KEY",
+                        description="Description",
+                    ),
+                ).dict()
+            ]
+        )
+        self.assertEqual(len(list(responses)), 1)

@@ -45,6 +45,7 @@ from debusine.client.models import (
     ArtifactResponse,
     AssetCreateRequest,
     AssetResponse,
+    AssetsResponse,
     CreateWorkflowRequest,
     LookupChildType,
     LookupMultipleRequest,
@@ -606,6 +607,32 @@ class Debusine:
                 ).json()
             ),
             expected_statuses=[requests.codes.created],
+        )
+
+    def asset_list(
+        self,
+        *,
+        asset_id: int | None = None,
+        work_request: int | None = None,
+        workspace: str | None = None,
+    ) -> AssetsResponse:
+        """Create asset in the debusine server."""
+        params: dict[str, str | int] = {}
+        if asset_id:
+            params["asset"] = asset_id
+        if work_request:
+            params["work_request"] = work_request
+        if workspace:
+            params["workspace"] = workspace
+        if not params:
+            raise ValueError(
+                "At least one of asset, work_request, and workspace must be "
+                "specified"
+            )
+        query = urlencode(params)
+        return self._debusine_http_client.get(
+            f"/asset/?{query}",
+            AssetsResponse,
         )
 
     @overload
