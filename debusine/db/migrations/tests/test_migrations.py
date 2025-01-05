@@ -2183,3 +2183,93 @@ class MigrationTests(TestCase):
             new_old_work_requests[4].dynamic_task_data,
             {"key_id": artifacts[1].id},
         )
+
+    def test_signing_key_asset_migration(self) -> None:
+        """`debusine:signing-key` artifacts are migrated to assets."""
+        migrate_from = [("db", "0117_signing_work_request_fingerprints")]
+        migrate_to = [("db", "0118_signing_key_assets")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+            name=DEFAULT_WORKSPACE_NAME,
+        )
+
+        old_artifacts = [
+            (
+                {
+                    "purpose": KeyPurpose.UEFI,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123456",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+            # Duplicate fingerprint, will be ignored
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+        ]
+        # The duplicate remains undeleted. The others are re-created
+        new_old_artifacts = old_artifacts[2:] + old_artifacts[:2]
+        new_assets = [
+            (
+                {
+                    "purpose": KeyPurpose.UEFI,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                    "description": None,
+                },
+            ),
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123456",
+                    "public_key": "PUBLIC_KEY",
+                    "description": None,
+                },
+            ),
+        ]
+
+        self.maxDiff = None
+        for (data,) in old_artifacts:
+            old_apps.get_model("db", "Artifact").objects.create(
+                workspace=workspace,
+                category="debusine:signing-key",
+                data=data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertQuerySetEqual(
+            new_apps.get_model("db", "Asset")
+            .objects.order_by("id")
+            .values_list("data"),
+            new_assets,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        self.assertQuerySetEqual(
+            old_apps.get_model("db", "Artifact")
+            .objects.order_by("id")
+            .values_list("data"),
+            new_old_artifacts,
+        )
