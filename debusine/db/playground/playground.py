@@ -268,8 +268,8 @@ class Playground(ArtifactPlayground):
 
         if worker is None:
             worker = self.create_worker()
-            worker.token = token
-            worker.save()
+        worker.token = token
+        worker.save()
 
         if enabled:
             token.enable()
