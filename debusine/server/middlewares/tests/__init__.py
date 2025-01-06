@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 
 # See the AUTHORS file at the top-level directory of this distribution
 #

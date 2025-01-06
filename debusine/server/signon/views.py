@@ -1,5 +1,5 @@
 # Copyright 2020-2023 Enrico Zini <enrico@debian.org>
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
