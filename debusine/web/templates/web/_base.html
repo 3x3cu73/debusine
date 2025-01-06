@@ -83,9 +83,31 @@
                                     <a class="nav-link btn btn-light"
                                        href="{% url "workspaces:work-requests:list" wname=workspace.name %}"><span class="bi {% icon "work_request" %}"></span> Work requests</a>
                                 </li>
-                                <li class="nav-item">
-                                    <a class="nav-link btn btn-light"
-                                       href="{% url "workspaces:workflows:list" wname=workspace.name %}"><span class="bi {% icon "workflow" %}"></span> Workflows</a>
+                                <li class="nav-item" id="nav-workflows">
+                                    {% if workflow_templates %}
+                                        <div class="btn-group">
+                                            <a class="nav-link btn btn-light"
+                                               href="{% url "workspaces:workflows:list" wname=workspace.name %}"><span class="bi {% icon "workflow" %}"></span> Workflows</a>
+                                            <a class="nav-link btn btn-light dropdown-toggle dropdown-toggle-split"
+                                               href="#"
+                                               role="button"
+                                               data-bs-toggle="dropdown"
+                                               aria-expanded="false">
+                                                <span class="visually-hidden">Toggle Dropdown</span>
+                                            </a>
+                                            <ul class="dropdown-menu">
+                                                {% for workflow_template in workflow_templates %}
+                                                    <li>
+                                                        <a class="dropdown-item"
+                                                           href="{% url "workspaces:workflows:list" wname=workspace.name %}?workflow_templates={{ workflow_template.name }}">{{ workflow_template.name }}</a>
+                                                    </li>
+                                                {% endfor %}
+                                            </ul>
+                                        </div>
+                                    {% else %}
+                                        <a class="nav-link btn btn-light"
+                                           href="{% url "workspaces:workflows:list" wname=workspace.name %}"><span class="bi {% icon "workflow" %}"></span> Workflows</a>
+                                    {% endif %}
                                 </li>
                                 <li class="nav-item dropdown" id="nav-collections">
                                     <div class="btn-group">
