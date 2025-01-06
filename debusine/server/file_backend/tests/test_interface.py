@@ -91,7 +91,7 @@ class FileBackendInterfaceTests(TestCase):
 
     def test_remove_file_in_file_backend(self) -> None:
         """remove_file() call _remove_file, delete file from FileInStore()."""
-        fileobj = self.create_file_in_backend(self.file_backend)
+        fileobj = self.playground.create_file_in_backend(self.file_backend)
 
         self.assertTrue(
             FileInStore.objects.filter(

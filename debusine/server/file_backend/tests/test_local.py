@@ -102,7 +102,7 @@ class LocalFileBackendTests(TestCase):
 
         file_backend = LocalFileBackend(local_store)
 
-        fileobj = self.create_file_in_backend(file_backend)
+        fileobj = self.playground.create_file_in_backend(file_backend)
         # No need to schedule deletion of the file because
         # the local_store_directory is cleaned up
 
@@ -141,7 +141,7 @@ class LocalFileBackendTests(TestCase):
 
     def test_get_url(self) -> None:
         """LocalFileBackend.get_url return None."""
-        fileobj = self.create_file_in_backend(self.file_backend)
+        fileobj = self.playground.create_file_in_backend(self.file_backend)
 
         url = self.file_backend.get_url(  # type: ignore[func-returns-value]
             fileobj
@@ -278,7 +278,7 @@ class LocalFileBackendTests(TestCase):
 
         Assert that shutil.copy is not called.
         """
-        fileobj = self.create_file_in_backend(self.file_backend)
+        fileobj = self.playground.create_file_in_backend(self.file_backend)
 
         mocked_copy = self.patch_shutil_copy_raise_filenotfound()
 
@@ -351,16 +351,16 @@ class LocalFileBackendTests(TestCase):
     def test_get_stream(self) -> None:
         """LocalFileBackend.get_stream return a stream with file contents."""
         contents = b"this is a test"
-        file = self.create_file_in_backend(self.file_backend, contents)
+        file = self.playground.create_file_in_backend(
+            self.file_backend, contents
+        )
 
         with self.file_backend.get_stream(file) as f:
             self.assertEqual(f.read(), contents)
 
     def test_remove_file(self) -> None:
         """LocalFileBackend._remove_file delete the file from the backend."""
-        file = self.create_file_in_backend(
-            self.file_backend,
-        )
+        file = self.playground.create_file_in_backend(self.file_backend)
 
         self.assertTrue(self.file_backend.get_local_path(file).exists())
 
@@ -374,7 +374,7 @@ class LocalFileBackendTests(TestCase):
 
         This could happen if remove_file() was called concurrently.
         """
-        file = self.create_file_in_backend(self.file_backend)
+        file = self.playground.create_file_in_backend(self.file_backend)
         self.file_backend.get_local_path(file).unlink()
 
         self.file_backend._remove_file(file)
