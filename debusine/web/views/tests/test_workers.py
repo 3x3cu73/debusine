@@ -250,8 +250,8 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
             "name",
             "worker_type",
             "registered_at",
-            "token__last_seen_at",
-            "token__enabled",
+            "last_seen_at",
+            "enabled",
         ):
             for asc in ["0", "1"]:
                 response = self.client.get(
@@ -270,7 +270,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         view = WorkersListView()
         view.request = request
 
-        self.assertEqual(view.get_ordering(), "name")
+        self.assertEqual(view.get_ordering(), ["name"])
 
     def test_get_ordering_descending(self) -> None:
         """WorkersListView.get_ordering return correct ordering: "-name"."""
@@ -281,7 +281,7 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         view = WorkersListView()
         view.request = request
 
-        self.assertEqual(view.get_ordering(), "-name")
+        self.assertEqual(view.get_ordering(), ["-name"])
 
     def test_get_ordering_not_in_list(self) -> None:
         """WorkersListView.get_ordering return correct: "-name"."""
@@ -292,4 +292,4 @@ class WorkersListViewTests(ViewTestMixin, TestCase):
         view = WorkersListView()
         view.request = request
 
-        self.assertEqual(view.get_ordering(), "name")
+        self.assertEqual(view.get_ordering(), ["name"])

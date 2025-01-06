@@ -8,11 +8,11 @@
                 </th>
                 <th>
                     Last seen
-                    {% include "web/_order.html" with name="token__last_seen_at" order=order asc=asc only %}
+                    {% include "web/_order.html" with name="last_seen_at" order=order asc=asc only %}
                 </th>
                 <th>
                     Status
-                    {% include "web/_order.html" with name="token__enabled" order=order asc=asc only %}
+                    {% include "web/_order.html" with name="enabled" order=order asc=asc only %}
                 </th>
             </tr>
         </thead>
