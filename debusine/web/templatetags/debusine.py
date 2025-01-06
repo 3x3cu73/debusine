@@ -29,6 +29,7 @@ from debusine.server.scopes import urlconf_scope
 from debusine.web.helps import HELPS
 from debusine.web.icons import Icons
 from debusine.web.views.base import Widget
+from debusine.web.views.ui.base import UI
 from debusine.web.views.ui_shortcuts import UIShortcut
 
 logger = logging.getLogger("debusine.web")
@@ -97,7 +98,7 @@ class WidgetNode(Node):
             # using `string_if_invalid` configured in the template `Engine`.
             # If True, then django will *not* handle failures, and use None for
             # an undefined variable, which is something that we can look for.
-            value: str | Widget = self.value.resolve(
+            value: str | Widget | None = self.value.resolve(
                 context, ignore_failures=True
             )
         except Exception as e:
@@ -254,3 +255,105 @@ def is_dict_like(value: Any) -> bool:
 def _help(name: str) -> str:
     """Return HTML with a "?" icon and a popover with the html."""
     return render_to_string("web/_help.html", HELPS[name]._asdict())
+
+
+class UINode(Node):
+    """Template node implementing the {% ui %} tag."""
+
+    def __init__(self, objvar: FilterExpression, asvar: str) -> None:
+        """Store node arguments."""
+        self.objvar = objvar
+        self.asvar = asvar
+
+    def _lookup_error(
+        self,
+        devel_message: str,
+        exception: Exception | None = None,
+    ) -> None:
+        """
+        Render a description for a rendering error.
+
+        Depending on settings, it can either raise an exception or render a
+        description suitable for template output.
+        """
+        if settings.DEBUG or getattr(settings, "TEST_MODE", False):
+            if exception is not None:
+                exception.add_note(devel_message)
+                raise exception
+            else:
+                raise ValueError(devel_message)
+
+        # When running in production, avoid leaking possibly sensitive error
+        # information while providing enough information for a potential bug
+        # report to locate the stack trace in the logs
+        logger.warning(
+            "UI helper lookup failed: %s", devel_message, exc_info=exception
+        )
+
+    def render(self, context: Context) -> SafeString:
+        """Lookup the helper and store it in the context."""
+        try:
+            # ignore_failures seems counterintuitive to me.
+            # If False, then django will *handle* failures, generating a value
+            # using `string_if_invalid` configured in the template `Engine`.
+            # If True, then django will *not* handle failures, and use None for
+            # an undefined variable, which is something that we can look for.
+            instance: Model | None = self.objvar.resolve(
+                context, ignore_failures=True
+            )
+        except Exception as e:
+            self._lookup_error(
+                f"Invalid ui argument: {self.objvar!r}",
+                exception=e,
+            )
+            context[self.asvar] = None
+            return SafeString()
+
+        match instance:
+            case None:
+                self._lookup_error(
+                    f"ui model instance {self.objvar!r} resolved to None"
+                )
+                context[self.asvar] = None
+            case Model():
+                try:
+                    context[self.asvar] = UI.for_instance(
+                        context["request"], instance
+                    )
+                except Exception as e:
+                    self._lookup_error(
+                        f"ui helper lookup for {self.objvar!r} failed",
+                        exception=e,
+                    )
+                    context[self.asvar] = None
+
+            case _:
+                self._lookup_error(
+                    f"ui model instance {self.objvar!r} {instance!r}"
+                    " has invalid type"
+                )
+                context[self.asvar] = None
+        return SafeString()
+
+
+@register.tag
+def ui(parser: Parser, token: Token) -> UINode:
+    """
+    Lookup the UI helper for a model object.
+
+    Usage::
+
+        {% ui file as fileui %}
+
+        ...use fileui at will...
+    """
+    bits = token.split_contents()
+    asvar = None
+    if len(bits) == 4 and bits[-2] == "as":
+        objvar = bits[1]
+        asvar = bits[3]
+    else:
+        raise TemplateSyntaxError(
+            "'ui' statement syntax is {% ui [object] as [variable] %}"
+        )
+    return UINode(parser.compile_filter(objvar), asvar)
