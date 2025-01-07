@@ -108,9 +108,9 @@ Other collection-specific characteristics:
 * Data:
 
   * ``old_items_to_keep``: number of old items to keep. Defaults to 5.
-    The collection always keeps the last success and last failure, and
-    a given number of most recent entries for each subject/context
-    combination. The cleanup is automatically done when adding new items.
+    For each subject/context combination, the collection always keeps the
+    last success, the last failure, and a given number of most recent
+    entries. The cleanup is automatically done when adding new items.
 
     .. note::
 
