@@ -156,7 +156,7 @@ On top of the mandatory classification fields documented above, the
 following fields are defined in the data item:
 
 * ``timestamp`` (required): the date and time (as a Unix timestamp — cf
-  ``date +%s``) of the task run
+  ``date +%s``) when the task started
 * ``runtime_statistics`` (required): duplicates the value of the
   ``runtime_statistics`` key in the ``output_data`` dictionary of the
   associated WorkRequest
