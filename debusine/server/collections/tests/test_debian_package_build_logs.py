@@ -9,7 +9,9 @@
 
 """Unit tests for DebianPackageBuildLogsManager."""
 
-from django.db.models import Q
+from django.db.models import IntegerField, Q
+from django.db.models.functions import Cast
+from django.db.models.lookups import In
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -524,7 +526,13 @@ class DebianPackageBuildLogsManagerTests(TestCase):
             user=self.user,
         )
         self.assertEqual(
-            condition, Q(data__work_request_id__in={work_requests[0].id})
+            condition,
+            Q(
+                In(
+                    Cast("data__work_request_id", IntegerField()),
+                    {work_requests[0].id},
+                )
+            ),
         )
         self.assertQuerySetEqual(
             CollectionItem.active_objects.filter(
@@ -600,9 +608,10 @@ class DebianPackageBuildLogsManagerTests(TestCase):
         self.assertEqual(
             condition,
             Q(
-                data__work_request_id__in={
-                    work_request.id for work_request in work_requests[:2]
-                }
+                In(
+                    Cast("data__work_request_id", IntegerField()),
+                    {work_request.id for work_request in work_requests[:2]},
+                )
             ),
         )
         self.assertQuerySetEqual(
