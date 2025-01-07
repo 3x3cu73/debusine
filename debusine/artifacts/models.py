@@ -19,6 +19,21 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
+class BaseArtifactDataModel(pydantic.BaseModel):
+    """Base pydantic model for bare/artifact data and their components."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    def dict(self, **kwargs: Any) -> dict[str, Any]:
+        """Use aliases by default when serializing."""
+        kwargs.setdefault("by_alias", True)
+        return super().dict(**kwargs)
+
+
 class BareDataCategory(enum.StrEnum):
     """Possible categories for bare data in collection items."""
 
@@ -57,6 +72,31 @@ class DebusinePromise(pydantic.BaseModel):
                 )
 
         return values
+
+
+class RuntimeStatistics(BaseArtifactDataModel):
+    """Runtime statistics about a completed task."""
+
+    #: Runtime duration of task, in seconds.
+    duration: int | None = None
+
+    #: Amount of CPU time used (both user and system), in seconds.
+    cpu_time: int | None = None
+
+    #: Maximum disk space used, in bytes.
+    disk_space: int | None = None
+
+    #: Maximum RAM used, in bytes.
+    memory: int | None = None
+
+    #: Available disk space when the task started, in bytes; may be rounded.
+    available_disk_space: int | None = None
+
+    #: Available RAM when the task started, in bytes; may be rounded.
+    available_memory: int | None = None
+
+    #: Number of CPU cores on the worker that ran the task.
+    cpu_count: int | None = None
 
 
 class ArtifactCategory(enum.StrEnum):
@@ -101,21 +141,6 @@ SINGLETON_COLLECTION_CATEGORIES = {
     CollectionCategory.PACKAGE_BUILD_LOGS,
     CollectionCategory.TASK_HISTORY,
 }
-
-
-class BaseArtifactDataModel(pydantic.BaseModel):
-    """Base pydantic model for artifact data and their components."""
-
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = pydantic.Extra.forbid
-
-    def dict(self, **kwargs: Any) -> dict[str, Any]:
-        """Use aliases by default when serializing."""
-        kwargs.setdefault("by_alias", True)
-        return super().dict(**kwargs)
 
 
 class ArtifactData(BaseArtifactDataModel, abc.ABC):

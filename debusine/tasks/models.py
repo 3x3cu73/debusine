@@ -26,7 +26,7 @@ except ImportError:
 
 import yaml
 
-from debusine.artifacts.models import BareDataCategory
+from debusine.artifacts.models import BareDataCategory, RuntimeStatistics
 from debusine.client.models import LookupChildType
 
 _Get = TypeVar("_Get", covariant=True)
@@ -598,31 +598,6 @@ class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""
 
     environment_id: int | None = None
-
-
-class RuntimeStatistics(BaseTaskDataModel):
-    """Runtime statistics about a completed task."""
-
-    #: Runtime duration of task, in seconds.
-    duration: int | None = None
-
-    #: Amount of CPU time used (both user and system), in seconds.
-    cpu_time: int | None = None
-
-    #: Maximum disk space used, in bytes.
-    disk_space: int | None = None
-
-    #: Maximum RAM used, in bytes.
-    memory: int | None = None
-
-    #: Available disk space when the task started, in bytes; may be rounded.
-    available_disk_space: int | None = None
-
-    #: Available RAM when the task started, in bytes; may be rounded.
-    available_memory: int | None = None
-
-    #: Number of CPU cores on the worker that ran the task.
-    cpu_count: int | None = None
 
 
 class OutputDataError(BaseTaskDataModel):

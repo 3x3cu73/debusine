@@ -35,7 +35,11 @@ from rest_framework.response import Response
 from rest_framework.test import APIClient
 from rest_framework.views import APIView
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    RuntimeStatistics,
+)
 from debusine.client.models import (
     LookupChildType,
     LookupResultType,
@@ -83,7 +87,6 @@ from debusine.server.views.workers import (
 from debusine.tasks.models import (
     LookupMultiple,
     OutputData,
-    RuntimeStatistics,
     SbuildData,
     SbuildInput,
     TaskTypes,
