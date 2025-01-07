@@ -201,7 +201,12 @@ class ReverseDependenciesAutopkgtestWorkflowTests(TestCase):
             workflow.work_request.internal_collection,
             "build-amd64",
             category=BareDataCategory.PROMISE,
-            data={"binary_names": ["hello", "hello-dev"]},
+            data={
+                "promise_work_request_id": workflow.work_request.id + 1,
+                "promise_workflow_id": workflow.work_request.id,
+                "promise_category": ArtifactCategory.UPLOAD,
+                "binary_names": ["hello", "hello-dev"],
+            },
         )
 
         self.assertEqual(workflow.get_binary_names(), {"hello", "hello-dev"})

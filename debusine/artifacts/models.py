@@ -44,14 +44,14 @@ class BareDataCategory(enum.StrEnum):
     TEST = "debusine:test"
 
 
-class DebusinePromise(pydantic.BaseModel):
+class DebusinePromise(BaseArtifactDataModel):
     """Pydantic model for debusine promise data."""
 
     promise_work_request_id: int
     promise_workflow_id: int
     promise_category: str
 
-    class Config:
+    class Config(BaseArtifactDataModel.Config):
         """Allow extra fields."""
 
         extra = pydantic.Extra.allow

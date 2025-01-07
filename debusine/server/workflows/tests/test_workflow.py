@@ -16,6 +16,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebianSourcePackage,
+    DebusinePromise,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
@@ -327,7 +328,12 @@ class WorkflowTests(TestCase):
             collection,
             "test",
             category=BareDataCategory.PROMISE,
-            data={"architecture": "amd64"},
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+                "architecture": "amd64",
+            },
         )
         result = LookupResult(
             result_type=CollectionItem.Types.BARE, collection_item=promise
@@ -341,7 +347,14 @@ class WorkflowTests(TestCase):
             "test", CollectionCategory.TEST
         )
         promise = self.playground.create_bare_data_item(
-            collection, "test", category=BareDataCategory.PROMISE
+            collection,
+            "test",
+            category=BareDataCategory.PROMISE,
+            data=DebusinePromise(
+                promise_work_request_id=2,
+                promise_workflow_id=1,
+                promise_category=ArtifactCategory.TEST,
+            ),
         )
         result = LookupResult(
             result_type=CollectionItem.Types.BARE, collection_item=promise
@@ -548,7 +561,12 @@ class WorkflowTests(TestCase):
             collection,
             "test",
             category=BareDataCategory.PROMISE,
-            data={"architecture": 000},
+            data={
+                "promise_work_request_id": 2,
+                "promise_workflow_id": 1,
+                "promise_category": ArtifactCategory.TEST,
+                "architecture": 000,
+            },
         )
         result = LookupResult(
             result_type=CollectionItem.Types.BARE, collection_item=promise

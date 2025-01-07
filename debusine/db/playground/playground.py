@@ -28,6 +28,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     ArtifactData,
     BareDataCategory,
+    BaseArtifactDataModel,
     CollectionCategory,
     DebianPackageBuildLog,
 )
@@ -543,17 +544,18 @@ class Playground(ArtifactPlayground):
         name: str,
         *,
         category: BareDataCategory = BareDataCategory.TEST,
-        data: dict[str, Any] | None = None,
+        data: BaseArtifactDataModel | dict[str, Any] | None = None,
         created_by_user: User | None = None,
+        created_by_workflow: WorkRequest | None = None,
     ) -> CollectionItem:
         """Create a collection item holding bare data."""
-        return CollectionItem.objects.create(
+        return CollectionItem.objects.create_from_bare_data(
             parent_collection=parent_collection,
             name=name,
-            child_type=CollectionItem.Types.BARE,
             category=category,
             data=data or {},
             created_by_user=created_by_user or self.get_default_user(),
+            created_by_workflow=created_by_workflow,
         )
 
     @context.disable_permission_checks()

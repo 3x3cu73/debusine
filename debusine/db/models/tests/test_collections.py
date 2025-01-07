@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebusinePromise,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -416,11 +417,11 @@ class CollectionItemManagerTests(TestCase):
         """Verify create_from_bare_data with debusine:promise category."""
         category = BareDataCategory.PROMISE
         name = "valid-promise"
-        data = {
-            "promise_work_request_id": 1,
-            "promise_workflow_id": 100,
-            "promise_category": "debian:binary-package",
-        }
+        data = DebusinePromise(
+            promise_work_request_id=1,
+            promise_workflow_id=100,
+            promise_category=ArtifactCategory.BINARY_PACKAGE,
+        )
 
         # Create a CollectionItem with valid DebusinePromiseData
         collection_item = CollectionItem.objects.create_from_bare_data(
