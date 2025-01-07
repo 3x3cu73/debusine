@@ -182,21 +182,21 @@ This action is meant to be used as an event reaction to store the current
 task run in a ``debusine:task-history`` collection. The following fields
 are supported:
 
-* ``collection`` (:ref:`lookup-single`, required):
-  ``debusine:task-history`` collection to update
 * ``subject`` (optional, defaults to value stored in dynamic_data): the
   subject string used to record the statistics
 * ``context`` (optional, defaults to value stored in dynamic_data): the
   *runtime context* string used to record the statistics
 
-When the action is executed, it simply adds a new entry to the collection.
+When the action is executed, it looks up the :ref:`debusine:task-history
+<collection-task-history>` singleton collection corresponding to the work
+request's workspace, and adds a new entry to it. If there is no such
+collection, it does nothing.
 
 .. note::
 
    This action is not meant to be manually added on each work request.
    Instead it should be automatically executed upon completion of each
-   work request provided that the target collection has been set in the
-   new ``task_history`` task_data field.
+   work request.
 
 Open question: how and where to use the statistics
 ==================================================
@@ -215,14 +215,9 @@ advance and can possibly configure the work request at creation time.
 Implementation plan
 ===================
 
-* Add a new optional ``task_history`` :ref:`lookup-single` field in
-  BaseTaskData.
-
 * Add a new ``get_event_reactions(event_name)`` method on the ``BaseTask``
-  class that returns a list of actions. By default that list should
-  contain the new ``record-in-task-history`` action configured with the
-  collection passed in the ``task_data.task_history`` field. If the
-  collection is not set, then the returned list is empty.
+  class that returns a list of actions. By default that list should contain
+  the new ``record-in-task-history`` action.
 
 * Tweak ``WorkRequest.get_triggered_actions()`` to combine the event
   reactions provided by the task implementation with the event reactions
