@@ -15,6 +15,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from functools import cached_property
+from itertools import chain
 from typing import (
     Any,
     Generic,
@@ -1301,7 +1302,15 @@ class WorkRequest(models.Model):
         actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
-        for action in getattr(self.event_reactions, event_name):
+        try:
+            task = self.get_task()
+        except Exception:
+            task_event_reactions = []
+        else:
+            task_event_reactions = task.get_event_reactions(event_name)
+        for action in chain(
+            task_event_reactions, getattr(self.event_reactions, event_name)
+        ):
             action_type = action.action
             actions[action_type].append(action)
         return actions

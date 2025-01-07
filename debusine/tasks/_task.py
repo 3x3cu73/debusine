@@ -40,6 +40,7 @@ from typing import (
     ClassVar,
     Generic,
     IO,
+    Literal,
     TYPE_CHECKING,
     TextIO,
     TypeVar,
@@ -67,6 +68,7 @@ from debusine.tasks.models import (
     BaseTaskData,
     BaseTaskDataWithExecutor,
     BaseTaskDataWithExtraRepositories,
+    EventReaction,
     LookupSingle,
     TaskTypes,
     WorkerType,
@@ -584,6 +586,20 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         :return: None if no label could be computed from task data
         """
+
+    def get_event_reactions(
+        self,
+        event_name: Literal[  # noqa: U100
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> list[EventReaction]:
+        """
+        Return event reactions for this task.
+
+        This allows tasks to provide actions that are processed by the
+        server at various points in the lifecycle of the work request.
+        """
+        return []
 
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):

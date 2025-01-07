@@ -218,7 +218,7 @@ Implementation plan
 * Add a new ``get_event_reactions(event_name)`` method on the ``BaseTask``
   class that returns a list of actions. By default that list should
   contain the new ``record-in-task-history`` action configured with the
-  collection passed in the ``task_data.tash_history`` field. If the
+  collection passed in the ``task_data.task_history`` field. If the
   collection is not set, then the returned list is empty.
 
 * Tweak ``WorkRequest.get_triggered_actions()`` to combine the event
