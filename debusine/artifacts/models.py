@@ -39,6 +39,7 @@ class BareDataCategory(enum.StrEnum):
 
     PACKAGE_BUILD_LOG = "debian:package-build-log"
     PROMISE = "debusine:promise"
+    HISTORICAL_TASK_RUN = "debusine:historical-task-run"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -97,6 +98,31 @@ class RuntimeStatistics(BaseArtifactDataModel):
 
     #: Number of CPU cores on the worker that ran the task.
     cpu_count: int | None = None
+
+
+class DebusineHistoricalTaskRun(BaseArtifactDataModel):
+    """Pydantic model for historical task runs."""
+
+    # Really TaskTypes, but for layering reasons we don't want to import
+    # from debusine.tasks here.
+    task_type: str
+    task_name: str
+    subject: str
+    context: str | None = None
+    timestamp: int
+    work_request_id: int
+    # Really WorkRequest.Results, but for layering reasons we don't want to
+    # import from debusine.db here.
+    result: str
+    runtime_statistics: RuntimeStatistics
+
+    @pydantic.validator("context")
+    @classmethod
+    def validate_context(cls, values: str | None) -> str | None:
+        """Check `context` field.  Colons would break item name framing."""
+        if values is not None and ":" in values:
+            raise ValueError(f"Context may not contain ':'; got {values!r}")
+        return values
 
 
 class ArtifactCategory(enum.StrEnum):
