@@ -409,7 +409,7 @@ Follow the `Code Review Doctor model method order <https://codereview.doctor/fea
  #. ``class Meta``
  #. ``def __str__()``
  #. ``def save()``
- #. ``def delete``
+ #. ``def delete()``
  #. ``def get_absolute_url()``
  #. Any custom methods
 
@@ -536,6 +536,54 @@ to discuss a UI prototype, you can:
    using ``git push -o ci.skip``
 4. Use ``bin/playground-vm`` to deploy the merge request to a publicly
    accessible VM.
+
+Relaxed docstring requirements for test methods
+***********************************************
+
+There are common cases in test code where docstrings would be a trivial
+rephrasing of the test method names, and can be omitted. For example::
+
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+
+    def test_str(self) -> None:
+        """Test stringification."""
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+
+    def test_is_valid_workspace_name(self) -> None:
+        """Test is_valid_workspace_name."""
+
+    def test_workspace_name_validation(self) -> None:
+        """Test validation for workspace names."""
+
+Do use docstrings, however, when the intention of the test method is not clear
+from its name alone. For example::
+
+    def test_workspace_roles_empty(self) -> None:
+        """Test the WORKSPACE_ROLES query filter with no args."""
+
+    def test_populate_qa_with_sbuild_subset(self) -> None:
+        """`sbuild` may only create a subset of the requested architectures."""
+
+When the test method name is clear enough as a summary and a longer explanation
+is needed, you can omit the summary in the docstring::
+
+    def test_populate_use_available_architectures(self) -> None:
+        """
+        The user didn't specify "architectures", DebianPipelineWorkflow
+        checks available architectures and "all" and use them.
+        """
+
+flake8 tests for test code have been relaxed accordingly.
+
+For a short guideline for writing docstrings for tests, have a look at `How to
+write docstrings for tests <https://jml.io/test-docstrings/>`_.
+
+Unfortunately it is not possible to distinguish between test method names and
+other method names in flake8 configuration, so please make sure to have
+appropriate docstrings for all ``assert*`` and other helper methods.
 
 Naming data keys
 ~~~~~~~~~~~~~~~~
