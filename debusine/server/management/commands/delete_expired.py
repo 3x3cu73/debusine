@@ -418,11 +418,11 @@ class DeleteExpiredWorkRequests:
 
     def perform_deletions(self) -> None:
         """Delete objects found in self.work_requests and self.collections."""
-        WorkRequest.objects.filter(
-            id__in=[wr.id for wr in self.work_requests]
-        ).delete()
         CollectionItem.objects.filter(
             parent_collection__in=self.collections
+        ).delete()
+        WorkRequest.objects.filter(
+            id__in=[wr.id for wr in self.work_requests]
         ).delete()
         Collection.objects.filter(
             id__in=[c.id for c in self.collections]
