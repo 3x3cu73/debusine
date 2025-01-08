@@ -12,7 +12,7 @@
 import io
 import logging
 from datetime import datetime, timedelta
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 from unittest import mock
 
 from asgiref.sync import sync_to_async
@@ -66,10 +66,13 @@ from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
     ActionRetryWithDelays,
+    ActionSendNotification,
+    ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
     BaseTaskData,
+    EventReaction,
     EventReactions,
     NoopData,
     TaskTypes,
@@ -2916,6 +2919,60 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         self.assertEqual(
             raised.exception.message_dict,
             {"task_name": ["does-not-exist: invalid Worker task name"]},
+        )
+
+    @preserve_task_registry()
+    def test_get_triggered_actions(self) -> None:
+        """`get_triggered_actions` combines actions from various sources."""
+
+        class EventReactionsTask(Noop):
+            """Task that provides more event reactions."""
+
+            def get_event_reactions(
+                self,
+                event_name: Literal[
+                    "on_creation", "on_unblock", "on_success", "on_failure"
+                ],
+            ) -> list[EventReaction]:
+                """Return event reactions for this task."""
+                event_reactions = list(super().get_event_reactions(event_name))
+                if event_name == "on_failure":
+                    event_reactions.append(ActionRetryWithDelays(delays=["1m"]))
+                return event_reactions
+
+        base_actions: dict[str, list[EventReaction]] = {
+            action: [] for action in ActionTypes
+        }
+
+        wr = self.playground.create_work_request(
+            task_name="eventreactionstask", task_data=NoopData()
+        )
+        self.assertEqual(wr.get_triggered_actions("on_success"), base_actions)
+        self.assertEqual(
+            wr.get_triggered_actions("on_failure"),
+            {
+                **base_actions,
+                ActionTypes.RETRY_WITH_DELAYS: [
+                    ActionRetryWithDelays(delays=["1m"])
+                ],
+            },
+        )
+
+        wr.event_reactions = EventReactions(
+            on_failure=[ActionSendNotification(channel="admin-team")]
+        )
+        self.assertEqual(wr.get_triggered_actions("on_success"), base_actions)
+        self.assertEqual(
+            wr.get_triggered_actions("on_failure"),
+            {
+                **base_actions,
+                ActionTypes.RETRY_WITH_DELAYS: [
+                    ActionRetryWithDelays(delays=["1m"])
+                ],
+                ActionTypes.SEND_NOTIFICATION: [
+                    ActionSendNotification(channel="admin-team"),
+                ],
+            },
         )
 
     @context.disable_permission_checks()
