@@ -1155,6 +1155,37 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         )
         self.assert_dry_run_does_not_delete()
 
+    def test_delete_expired_with_internal_collection(self) -> None:
+        """Delete a work request referenced by an internal collection item."""
+        collection = self.playground.create_collection(
+            "internal", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request = self.playground.create_work_request(
+            created_at=timezone.now() - timedelta(days=365),
+            expiration_delay=timedelta(days=1),
+            internal_collection=collection,
+        )
+
+        collection.manager.add_bare_data(
+            name="Item",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request,
+        )
+
+        # Work request is now expired but referenced by an item in an internal
+        # collection: it should be deleted
+        with self.mock_perform_deletions():
+            self.delete_expired.run()
+        self.assertEqual(
+            self.delete_expired.work_requests,
+            {work_request},
+        )
+
+        # Check that it is actually deleted
+        self.delete_expired.run()
+
 
 def _format_deleted_work_requests(
     work_requests: list[WorkRequest], collections: list[Collection]
