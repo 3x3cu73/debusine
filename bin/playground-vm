@@ -90,7 +90,7 @@ DEPLOY_PLAYBOOK = r"""
        update_cache: yes
    - name: Install git
      ansible.builtin.apt:
-       name: [git, eatmydata, dpkg-dev, nginx, certbot, python3-certbot-nginx]
+       name: [git, eatmydata, dpkg-dev, nginx, certbot, python3-certbot-nginx, fail2ban]
        state: present
        update_cache: true
        cache_valid_time: 3600
