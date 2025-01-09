@@ -771,16 +771,12 @@ class WorkflowFilterFormTests(TestCase):
             ),
         )
 
-        self.playground.create_workflow(task_name="noop")
-        self.playground.create_workflow(task_name="sbuild", validate=False)
-
         self.form = WorkflowFilterForm()
 
         self.assertEqual(
             self.form.fields["workflow_templates"].widget.choices,
             [
-                ("noop-template", "noop-template"),
-                ("sbuild-template", "sbuild-template"),
+                ("name-1", "name-1"),
             ],
         )
 

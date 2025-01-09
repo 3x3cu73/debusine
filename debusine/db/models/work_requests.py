@@ -114,7 +114,7 @@ class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
     def can_display(
         self, user: PermissionUser
     ) -> "WorkflowTemplateQuerySet[A]":
-        """Keep only WorkRequests that can be displayed."""
+        """Keep only WorkflowTemplates that can be displayed."""
         # Delegate to workspace can_display check
         return self.filter(workspace__in=Workspace.objects.can_display(user))
 
@@ -187,6 +187,39 @@ class WorkflowTemplate(models.Model):
         """Check if the workflow template can be displayed."""
         # Delegate to workspace can_display check
         return self.workspace.can_display(user)
+
+    def completed_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.filter(workspace=context.workspace)
+            .filter(status=WorkRequest.Statuses.COMPLETED)
+            .count()
+        )
+
+    def running_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.in_current_workspace()
+            .filter(status=WorkRequest.Statuses.RUNNING)
+            .count()
+        )
+
+    def needs_input_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.filter(workspace=context.workspace)
+            .filter(
+                workflow_runtime_status=WorkRequest.RuntimeStatuses.NEEDS_INPUT
+            )
+            .count()
+        )
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical display URL."""
+        return reverse(
+            "workspaces:workflow_templates:detail",
+            kwargs={"wname": self.workspace.name, "name": self.name},
+        )
 
 
 class _WorkRequestStatuses(models.TextChoices):

@@ -33,4 +33,11 @@ urlpatterns = [
         "",
         include("debusine.web.urls.workspaces", namespace="workspaces"),
     ),
+    path(
+        "",
+        include(
+            "debusine.web.urls.workflow_templates",
+            namespace="workflow-templates",
+        ),
+    ),
 ]

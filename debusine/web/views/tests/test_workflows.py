@@ -10,7 +10,7 @@
 """Tests for the workflow views."""
 
 from typing import ClassVar
-from unittest.mock import call, patch
+from unittest.mock import patch
 
 import lxml
 from django.urls import reverse
@@ -125,12 +125,7 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
                 ),
             )
 
-        # can_display is called twice: one in the form (filter the
-        # workflow_template_name s used and second time in the view
-        # to filter the workflows displayed)
-        mock_can_display.assert_has_calls(
-            [call(self.scenario.user), call(self.scenario.user)]
-        )
+        mock_can_display.assert_called_once()
 
     def test_no_workflows(self) -> None:
         """View details shows "No workflows" if no workflows in the space."""
