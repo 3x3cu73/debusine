@@ -22,7 +22,13 @@ from debusine.assets import (
 )
 from debusine.db.context import context
 from debusine.db.models import Asset, Workspace
-from debusine.db.models.assets import AssetRoles, AssetUsage, AssetUsageRole
+from debusine.db.models.assets import (
+    AssetRoles,
+    AssetUsage,
+    AssetUsageRole,
+    AssetUsageRoles,
+    UnknownPermissionError,
+)
 from debusine.db.models.scopes import ScopeRoles
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
@@ -234,6 +240,40 @@ class AssetTests(TestCase):
             asset.workspace.scope, ScopeRoles.OWNER, users=[user]
         )
         self.assertFalse(asset.can_create(user))
+
+    def test_has_permission_direct(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        user = self.playground.get_default_user()
+        self.assertFalse(asset.has_permission("edit", user))
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
+        self.assertTrue(asset.has_permission("edit", user))
+
+    def test_has_permission_anonymous(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        self.assertFalse(asset.has_permission("edit", None))
+        self.assertFalse(asset.has_permission("edit", AnonymousUser()))
+
+    def test_has_permission_in_workspace(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        user = self.playground.get_default_user()
+        workspace = self.playground.get_default_workspace()
+        usage = self.playground.create_asset_usage(asset, workspace)
+        self.assertFalse(
+            asset.has_permission("sign_with", user, workspace=workspace)
+        )
+        self.playground.create_group_role(
+            usage, AssetUsageRoles.SIGNER, users=[user]
+        )
+        self.assertTrue(
+            asset.has_permission("sign_with", user, workspace=workspace)
+        )
+
+    def test_has_permission_unknown(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        user = self.playground.get_default_user()
+        workspace = self.playground.get_default_workspace()
+        with self.assertRaises(UnknownPermissionError):
+            asset.has_permission("unknown", user, workspace=workspace)
 
     def test_data_model(self) -> None:
         """Test data_model validations: No data."""

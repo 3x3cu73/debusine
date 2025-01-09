@@ -41,6 +41,10 @@ else:
     TypedModelMeta = object
 
 
+class UnknownPermissionError(Exception):
+    """A permission was requested, but does not exist."""
+
+
 A = TypeVar("A")
 
 
@@ -208,6 +212,30 @@ class Asset(models.Model):
             # Not currently creatable through the API
             return False
         return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
+
+    def has_permission(
+        self,
+        permission: str,
+        user: PermissionUser,
+        workspace: Workspace | None = None,
+    ) -> bool:
+        """Check user permissions on this asset (outside request context)."""
+        if user is None or not user.is_authenticated:
+            return False
+        try:
+            role = {
+                'edit': AssetRoles.OWNER,
+                'sign_with': AssetUsageRoles.SIGNER,
+                'manage_permissions': AssetRoles.OWNER,
+            }[permission]
+        except KeyError:
+            raise UnknownPermissionError()
+        if workspace is not None:
+            return self.usage.filter(
+                workspace=workspace, roles__role=role, roles__group__users=user
+            ).exists()
+        else:
+            return self.roles.filter(role=role, group__users=user).exists()
 
     @property
     def data_model(self) -> BaseAssetDataModel:
