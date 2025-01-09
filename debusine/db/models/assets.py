@@ -18,6 +18,7 @@ from django.db.models.constraints import CheckConstraint
 from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
+    SigningKeyData,
     asset_class_from_category,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
@@ -78,6 +79,19 @@ class AssetManager(models.Manager["Asset"]):
     def get_queryset(self) -> AssetQuerySet[Any]:
         """Use the custom QuerySet."""
         return AssetQuerySet(self.model, using=self._db)
+
+    def get_by_slug(self, category: str, slug: str) -> "Asset":
+        """Return an asset with a matching slug."""
+        match category:
+            case AssetCategory.SIGNING_KEY:
+                purpose, fingerprint = slug.split(":", 1)
+                return self.get(
+                    category=category,
+                    data__purpose=purpose,
+                    data__fingerprint=fingerprint,
+                )
+            case _:
+                raise ValueError(f"No slug defined for category '{category}'")
 
 
 class AssetUsageManager(models.Manager["AssetUsage"]):
@@ -151,6 +165,19 @@ class Asset(models.Model):
         :raise ValidationError: for invalid data.
         """
         self.data_model
+
+    @property
+    def slug(self) -> str:
+        """Return a string slug that uniquely identifies the asset."""
+        match self.category:
+            case AssetCategory.SIGNING_KEY:
+                data_model = self.data_model
+                assert isinstance(data_model, SigningKeyData)
+                return f"{data_model.purpose}:{data_model.fingerprint}"
+            case _:
+                raise NotImplementedError(
+                    f"No slug defined for category '{self.category}'"
+                )
 
     @permission_check("{user} cannot edit asset {resource}")
     def can_edit(self, user: PermissionUser) -> bool:

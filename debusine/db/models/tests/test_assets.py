@@ -95,6 +95,19 @@ class AssetManagerTests(TestCase):
             Asset.objects.can_manage_permissions(user).first(), asset
         )
 
+    def test_get_by_slug(self) -> None:
+        asset = self.playground.create_signing_key_asset()
+        self.assertEqual(
+            Asset.objects.get_by_slug(category=asset.category, slug=asset.slug),
+            asset,
+        )
+
+    def test_get_by_slug_unknown_category(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError, r"No slug defined for category 'unknown'"
+        ):
+            Asset.objects.get_by_slug(category="unknown", slug="abc123")
+
 
 class AssetUsageManagerTests(TestCase):
     """Tests for AssetUsageManager."""
@@ -149,6 +162,18 @@ class AssetTests(TestCase):
         asset.data["something"] = 42
         with self.assertRaisesRegex(ValidationError, r"invalid asset data"):
             asset.clean()
+
+    def test_slug(self) -> None:
+        asset = self.create_signing_key_asset()
+        self.assertEqual(asset.slug, "openpgp:ABC123")
+
+    def test_slug_unknown_category(self) -> None:
+        asset = self.create_signing_key_asset()
+        asset.category = "unknown"
+        with self.assertRaisesRegex(
+            NotImplementedError, r"No slug defined for category 'unknown'"
+        ):
+            asset.slug
 
     def test_can_edit(self) -> None:
         """Test that can_edit() only permits direct owners to edit."""
