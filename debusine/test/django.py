@@ -34,6 +34,7 @@ from unittest.util import safe_repr
 
 import django.test
 import requests
+from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import transaction
 from django.db.models import Model, QuerySet
@@ -57,6 +58,10 @@ from .base import TestCase as BaseTestCase  # noqa: ABS101
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
+
+    TestMixinBase = unittest.TestCase
+else:
+    TestMixinBase = object
 
 M = TypeVar("M", bound=Model)
 R = TypeVar("R", bound=Roles)
@@ -762,12 +767,18 @@ class TestCase(
         )
 
 
-class ChannelsHelpersMixin:
+class ChannelsHelpersMixin(TestMixinBase):
     """
     Channel-related methods to help writing unit tests.
 
     Provides methods to setup a channel and assert messages or lack of messages.
     """
+
+    def tearDown(self) -> None:
+        """Flush the channel layer."""
+        super().tearDown()
+        channel_layer = get_channel_layer()
+        async_to_sync(channel_layer.flush)()
 
     # TODO: coverage is confused by something here, possibly
     # https://github.com/python/cpython/issues/106749
