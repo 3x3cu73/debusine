@@ -16,7 +16,8 @@ import logging
 import signal
 import socket
 import threading
-from collections.abc import Awaitable
+from collections.abc import AsyncGenerator, Awaitable
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -595,6 +596,34 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         self.assertEqual(count, times)
 
+    @asynccontextmanager
+    async def completed_task(self) -> AsyncGenerator[None]:
+        """Context manager that waits for a task to complete."""
+        assert self.worker is not None
+        assert self.worker._main_event_loop is not None
+
+        completed = asyncio.Event()
+
+        async def report_completed(worker: Worker) -> None:
+            # Worker._reset_state would do this; we should clean up too.
+            if worker._task_lock.locked():  # pragma: no cover
+                worker._task_lock.release()
+
+            completed.set()
+
+        with mock.patch(
+            "debusine.worker._worker.Worker._reset_state",
+            side_effect=functools.partial(
+                asyncio.run_coroutine_threadsafe,
+                report_completed(self.worker),
+                self.worker._main_event_loop,
+            ),
+        ):
+            async with asyncio.timeout(10):
+                waiter_task = asyncio.create_task(completed.wait())
+                yield
+                await waiter_task
+
     async def receive_task_submit_result(
         self,
         task_type: TaskTypes,
@@ -636,7 +665,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.patch_debusine_work_request_completed_update()
         )
 
-        await self.worker.connect()
+        async with self.completed_task():
+            await self.worker.connect()
 
         # The WorkRequest is executed...
         self.assertEqual(mocked_execute.call_count, 1)
@@ -740,28 +770,25 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         log_message = "Worker is busy and can't execute a new work request"
 
-        # Log that a Work Request is available (coming from the server)
-        # but the Worker ignores it because the worker is already executing
-        # a task
-        with self.assertLogsContains(log_message):
-            await self.worker.connect()
+        async with self.completed_task():
+            # Log that a Work Request is available (coming from the server)
+            # but the Worker ignores it because the worker is already
+            # executing a task
+            with self.assertLogsContains(log_message):
+                await self.worker.connect()
 
-        # Sbuild.execute() is called only once
-        self.assertEqual(mocked_execute.call_count, 1)
+            # Sbuild.execute() is called only once
+            self.assertEqual(mocked_execute.call_count, 1)
 
-        # The server sent twice "work_request_available" and the worker
-        # called get-next-for-worker/ once only: because a Task is already
-        # being executed
-        self.assert_request_done_times(
-            "GET", "/api/1.0/work-request/get-next-for-worker/", times=1
-        )
+            # The server sent twice "work_request_available" and the worker
+            # called get-next-for-worker/ once only: because a Task is
+            # already being executed
+            self.assert_request_done_times(
+                "GET", "/api/1.0/work-request/get-next-for-worker/", times=1
+            )
 
-        # Allow the execute call to finish
-        lock.release()
-
-        # Let the task properly complete
-        while self.worker._task_exec_future is not None:
-            await asyncio.sleep(0)
+            # Allow the execute call to finish
+            lock.release()
 
     async def test_log_work_request_cannot_report_exit(self) -> None:
         """Worker can't report to the server, exits."""
@@ -856,16 +883,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         with self.assertLogsContains(error_msg):
-            with mock.patch(
-                "debusine.worker._worker.Worker._reset_state"
-            ):  # ensure worker._task_exec_future is not cleared after execution
+            async with self.completed_task():
                 await self.worker.connect()
-                # Wait for task completion (if ran at all) before
-                # checking the logs
-                if self.worker._task_exec_future is not None:
-                    concurrent.futures.wait(
-                        [self.worker._task_exec_future], timeout=10
-                    )
 
         self.assertEqual(work_request_completed_mocked.call_count, 1)
         self.assertRegex(
