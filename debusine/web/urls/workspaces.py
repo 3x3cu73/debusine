@@ -36,6 +36,13 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
         ),
     ),
     path(
+        "workflow-template/",
+        include(
+            "debusine.web.urls.workflow_templates",
+            namespace="workflow_templates",
+        ),
+    ),
+    path(
         "artifact/",
         include(
             "debusine.web.urls.workspace_artifacts",

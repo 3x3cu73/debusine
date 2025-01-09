@@ -56,6 +56,7 @@ from debusine.db.models import (
     Token,
     User,
     WorkRequest,
+    WorkflowTemplate,
     Workspace,
 )
 from debusine.tasks import BaseTask
@@ -478,15 +479,11 @@ class WorkflowFilterForm(Form):
         super().__init__(*args, **kwargs)
 
         workflow_templates_choices = [
-            (task_name, task_name)
-            for task_name in WorkRequest.objects.in_current_workspace()
+            (template_name, template_name)
+            for template_name in WorkflowTemplate.objects.in_current_workspace()
             .can_display(context.user)
-            .filter(workflow_data_json__workflow_template_name__isnull=False)
-            .order_by("workflow_data_json__workflow_template_name")
-            .distinct()
-            .values_list(
-                "workflow_data_json__workflow_template_name", flat=True
-            )
+            .order_by("name")
+            .values_list("name", flat=True)
         ]
 
         self.fields["workflow_templates"] = MultipleChoiceField(

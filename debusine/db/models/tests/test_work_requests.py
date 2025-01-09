@@ -20,6 +20,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 try:
@@ -3603,3 +3604,60 @@ class WorkflowTemplateTests(TestCase):
                 users=(AnonymousUser(), self.scenario.user),
                 denied=template,
             )
+
+    def test_completed_workflows(self) -> None:
+        """Test completed_workflows()."""
+        template = self.playground.create_workflow(
+            status=WorkRequest.Statuses.COMPLETED
+        ).workflow_template
+
+        assert template
+
+        context._workspace.set(template.workspace)
+
+        self.assertEqual(template.completed_workflows(), 1)
+
+    def test_running_workflows(self) -> None:
+        """Test running_workflows()."""
+        template = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
+        ).workflow_template
+
+        assert template
+
+        context._workspace.set(template.workspace)
+
+        self.assertEqual(template.running_workflows(), 1)
+
+    def test_needs_input_workflows(self) -> None:
+        """Test needs_input_workflows()."""
+        workflow = self.playground.create_workflow(
+            status=WorkRequest.Statuses.RUNNING
+        )
+
+        workflow.workflow_runtime_status = (
+            WorkRequest.RuntimeStatuses.NEEDS_INPUT
+        )
+        workflow.save()
+
+        assert workflow.workspace
+
+        context._workspace.set(workflow.workspace)
+
+        assert workflow.workflow_template
+
+        self.assertEqual(workflow.workflow_template.needs_input_workflows(), 1)
+
+    def test_get_absolute_url(self) -> None:
+        """Test for get_absolute_url."""
+        template = self.playground.create_workflow_template("test", "noop")
+        self.assertEqual(
+            template.get_absolute_url(),
+            reverse(
+                "workspaces:workflow_templates:detail",
+                kwargs={
+                    "wname": self.scenario.workspace.name,
+                    "name": template.name,
+                },
+            ),
+        )

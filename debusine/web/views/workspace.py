@@ -41,8 +41,10 @@ class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
         """Return context for this view."""
         ctx = super().get_context_data(*args, **kwargs)
 
-        ctx["workflow_templates"] = WorkflowTemplate.objects.filter(
-            workspace=self.object
+        ctx["workflow_templates"] = (
+            WorkflowTemplate.objects.can_display(context.user)
+            .filter(workspace=self.object)
+            .order_by("name")
         )
 
         # Collections grouped by category

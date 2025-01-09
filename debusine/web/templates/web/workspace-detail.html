@@ -19,45 +19,79 @@
     <h2>Workflow templates</h2>
     <div id="workflow-templates">
         {% if workflow_templates %}
-            {% for t in workflow_templates %}
-                <div class="card mb-2">
-                    <div class="card-header">
-                        <b>{{ t.name }}</b> (type <b>{{ t.task_name }}</b>, priority {{ t.priority }})
-                    </div>
-                    <div class="card-body text-white bg-dark">{{ t.task_data|format_yaml }}</div>
-                </div>
-            {% endfor %}
-        {% else %}
-            No workflow templates configured for this workspace.
-        {% endif %}
-    </div>
-    {% if collection_stats %}
-        <h2>Collections</h2>
-        <table class="table table-hover">
-            <thead>
-                <tr>
-                    <th>Category</th>
-                    <th>Count</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in collection_stats %}
+            <style>
+    #workflow-templates-list th:nth-last-child(-n+3),
+    #workflow-templates-list td:nth-last-child(-n+3) {
+        width: 1%;
+        white-space: nowrap; /* Prevent wrapping */
+    }
+            </style>
+            <table class="table table-hover" id="workflow-templates-list">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Task name</th>
+                        <th>
+                            <span title="Running workflows" class="badge text-bg-secondary">R</span>
+                        </th>
+                        <th>
+                            <span title="Input needed workflows" class="badge text-bg-secondary">I</span>
+                        </th>
+                        <th>
+                            <span title="Completed workflows" class="badge text-bg-primary">C</span>
+                        </th>
+                    </thead>
+                    <tbody>
+                        {% for t in workflow_templates %}
+                            <tr>
+                                <td>
+                                    <a href="{{ t.get_absolute_url }}">{{ t.name }}</a>
+                                </td>
+                                <td>{{ t.task_name }}</td>
+                                <td>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=running&amp;workflow_templates={{ t.name }}">{{ t.running_workflows }}</a>
+                                </td>
+                                <td>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?runtime_statuses=Needs_Input&amp;workflow_templates={{ t.name }}">{{ t.needs_input_workflows }}</a>
+                                </td>
+                                <td>
+                                    <a href="{% url "workspaces:workflows:list" wname=workspace.name %}?statuses=completed&amp;workflow_templates={{ t.name }}">{{ t.completed_workflows }}</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                No workflow templates configured for this workspace.
+            {% endif %}
+        </div>
+        {% if collection_stats %}
+            <h2>Collections</h2>
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Count</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in collection_stats %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'workspaces:collections:category_list' wname=workspace.name ccat=s.category %}">{{ s.category }}</a>
+                            </td>
+                            <td>{{ s.count }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
                     <tr>
                         <td>
-                            <a href="{% url 'workspaces:collections:category_list' wname=workspace.name ccat=s.category %}">{{ s.category }}</a>
+                            <a href="{% url 'workspaces:collections:list' wname=workspace.name %}">All collections</a>
                         </td>
-                        <td>{{ s.count }}</td>
+                        <td>{{ collection_count }}</td>
                     </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td>
-                        <a href="{% url 'workspaces:collections:list' wname=workspace.name %}">All collections</a>
-                    </td>
-                    <td>{{ collection_count }}</td>
-                </tr>
-            </tfoot>
-        </table>
-    {% endif %}
-{% endblock %}
+                </tfoot>
+            </table>
+        {% endif %}
+    {% endblock %}
