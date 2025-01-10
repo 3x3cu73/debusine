@@ -1,1 +1,1 @@
-New view with list of workflows (/<scope>/<workspace>/workflow/). List workflow templates with stats in the workspace view (</scope></workspace>/), new view with specific template information (/<scope>/<workspace>/workflow-template/<workflow-template>/).
+New view with list of workflows (``/<scope>/<workspace>/workflow/``). List workflow templates with stats in the workspace view (``/<scope></workspace>/``), new view with specific template information (``/<scope>/<workspace>/workflow-template/<workflow-template>/``).
