@@ -14,6 +14,7 @@ from typing import Any, AnyStr, Literal
 from unittest.mock import Mock, call, patch
 
 from debusine.tasks.executors.base import (
+    ExecutorStatistics,
     InstanceInterface,
     InstanceNotRunning,
     InstanceRunning,
@@ -63,6 +64,13 @@ class TestInstance(InstanceInterface):
         run_as_root: bool = False,
         **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
+        """Not implemented."""
+        raise NotImplementedError()
+
+    @classmethod
+    def get_statistics(
+        cls, instance: InstanceInterface | None
+    ) -> ExecutorStatistics:
         """Not implemented."""
         raise NotImplementedError()
 
