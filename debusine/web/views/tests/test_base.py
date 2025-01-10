@@ -19,6 +19,7 @@ from django.template.response import TemplateResponse
 from django.test import RequestFactory
 from django.views.generic import TemplateView
 
+from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Scope
 from debusine.db.playground import scenarios
@@ -126,13 +127,21 @@ class TestBaseUI(ViewTestMixin, TestCase):
         """Test get_context_data with a current workspace."""
         self.scenario.set_current()
 
+        self.playground.create_collection(
+            name="testing", category=CollectionCategory.WORKFLOW_INTERNAL
+        )
+
         view = BaseUIView()
         ctx = view.get_context_data()
         self.assertEqual(ctx["base_template"], "web/_base.html")
         self.assertEqual(ctx["title"], "")
         self.assertQuerySetEqual(
             ctx["workspace_collections"],
-            list(self.scenario.workspace.collections.all()),
+            list(
+                self.scenario.workspace.collections.exclude(
+                    category=CollectionCategory.WORKFLOW_INTERNAL
+                )
+            ),
             ordered=False,
         )
 
