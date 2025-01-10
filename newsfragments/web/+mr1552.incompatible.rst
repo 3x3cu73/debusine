@@ -1,0 +1,1 @@
+Remove /view/ from workspace view path (/<scope>/<workspace>/view/).

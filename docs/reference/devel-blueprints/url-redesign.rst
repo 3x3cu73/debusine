@@ -45,7 +45,7 @@ the Django admin and API endpoints::
   /<scope>/workspace/<str:wname>/collection/<str:ccat>/<str:cname>/
   /<scope>/workspace/<str:wname>/collection/<str:ccat>/<str:cname>/item/<str:iid>/<str:iname>/
   /<scope>/workspace/<str:wname>/collection/<str:ccat>/<str:cname>/search/
-  /<scope>/workspace/<str:wname>/view/
+  /<scope>/workspace/<str:wname>/
 
 Use ``/-/`` as path to non-data URL components
 ==============================================
