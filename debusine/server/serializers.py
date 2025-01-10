@@ -539,6 +539,32 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
         return Asset.objects.create(**data)
 
 
+class AssetPermissionCheckRequest(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
+    """Serializer for a permission check on an asset."""
+
+    validation_error_title = "Cannot deserialize permission check request"
+
+    artifact_id = serializers.IntegerField()
+    work_request_id = serializers.IntegerField()
+    workspace = serializers.CharField()
+
+
+class AssetPermissionCheckResponse(
+    DebusineSerializerMixin, serializers.Serializer[Never]
+):
+    """Serializer for a permission check result."""
+
+    validation_error_title = "Cannot serialize permission check result"
+
+    has_permission = serializers.BooleanField()
+    username = serializers.CharField(max_length=150, required=False)
+    resource = serializers.DictField(
+        child=serializers.CharField(max_length=255), required=False
+    )
+
+
 class LookupExpectTypeChoiceField(serializers.ChoiceField):
     """
     A field for `Lookup*.expect_type`.

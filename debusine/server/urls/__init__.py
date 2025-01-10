@@ -16,7 +16,7 @@ from debusine.server.views.artifacts import (
     ArtifactView,
     UploadFileView,
 )
-from debusine.server.views.assets import AssetView
+from debusine.server.views.assets import AssetPermissionCheckView, AssetView
 from debusine.server.views.base import Whoami
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.service_status import ServiceStatusView
@@ -101,6 +101,14 @@ urlpatterns = [
         "1.0/asset/",
         AssetView.as_view(),
         name="asset",
+    ),
+    path(
+        (
+            "1.0/asset/<str:asset_category>/<str:asset_slug>/"
+            "<str:permission_name>/"
+        ),
+        AssetPermissionCheckView.as_view(),
+        name="asset-permission-check",
     ),
     path(
         "1.0/lookup/single/", LookupSingleView.as_view(), name="lookup-single"

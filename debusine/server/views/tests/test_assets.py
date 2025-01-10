@@ -17,8 +17,10 @@ from rest_framework import status
 
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import Asset, Scope, Workspace
+from debusine.db.models.assets import AssetUsageRoles
 from debusine.db.models.scopes import ScopeRoles
 from debusine.db.playground import scenarios
+from debusine.server.views.assets import AssetPermissionCheckView, log
 from debusine.test.django import TestCase, TestResponseType
 
 
@@ -236,3 +238,321 @@ class AssetViewTests(TestCase):
                 ),
             },
         )
+
+
+class AssetPermissionCheckViewTests(TestCase):
+    """Tests for AssetPermissionCheckView."""
+
+    playground_memory_file_store = False
+
+    def post_permission_check(
+        self,
+        *,
+        asset_category: str,
+        asset_slug: str,
+        permission_name: str,
+        token_key: str,
+        data: dict[str, Any],
+    ) -> TestResponseType:
+        """
+        Call self.client.post() to api:asset-permission-check.
+
+        Pass the token.key and content_type="application/json".
+
+        :param token_key: value of the Token header for the request
+        :param data: data to post
+        """
+        return self.client.post(
+            reverse(
+                "api:asset-permission-check",
+                kwargs={
+                    "asset_category": asset_category,
+                    "asset_slug": asset_slug,
+                    "permission_name": permission_name,
+                },
+            ),
+            data=data,
+            HTTP_TOKEN=token_key,
+            content_type="application/json",
+        )
+
+    def test_permission_check_on_upload(self) -> None:
+        workspace = self.playground.get_default_workspace()
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        upload_artifacts = self.playground.create_upload_artifacts(binary=False)
+        work_request = self.playground.create_work_request(mark_running=True)
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": upload_artifacts.upload.id,
+                "work_request_id": work_request.id,
+                "workspace": workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertFalse(body["has_permission"])
+        self.assertEqual(body["username"], work_request.created_by.username)
+        self.assertEqual(
+            body["resource"],
+            {
+                "architecture": "source",
+                "source": "hello",
+                "version": "1.0-1",
+                "distribution": "unstable",
+            },
+        )
+
+    def test_permission_check_on_upload_granted(self) -> None:
+        workspace = self.playground.get_default_workspace()
+        token = self.playground.create_worker_token()
+        user = self.playground.get_default_user()
+        asset = self.playground.create_signing_key_asset()
+        asset_usage = self.playground.create_asset_usage(
+            resource=asset, workspace=workspace
+        )
+        self.playground.create_group_role(
+            asset_usage, AssetUsageRoles.SIGNER, users=[user]
+        )
+        upload_artifacts = self.playground.create_upload_artifacts(binary=False)
+        work_request = self.playground.create_work_request(
+            mark_running=True, created_by=user
+        )
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": upload_artifacts.upload.id,
+                "work_request_id": work_request.id,
+                "workspace": workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertTrue(body["has_permission"])
+        self.assertEqual(body["username"], user.username)
+
+    def test_permission_check_on_signing_input(self) -> None:
+        workspace = self.playground.get_default_workspace()
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        work_request = self.playground.create_work_request(mark_running=True)
+
+        signing_input = self.playground.create_signing_input_artifact()
+        self.playground.create_artifact_relation(
+            signing_input,
+            target=self.playground.create_minimal_binary_package_artifact(),
+        )
+
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": signing_input.id,
+                "work_request_id": work_request.id,
+                "workspace": workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        body = response.json()
+        self.assertFalse(body["has_permission"])
+        self.assertEqual(body["username"], work_request.created_by.username)
+        self.assertEqual(
+            body["resource"],
+            {
+                "architecture": "all",
+                "package": "hello",
+                "source": "hello",
+                "version": "1.0-1",
+            },
+        )
+
+    def test_permission_check_missing_asset(self) -> None:
+        token = self.playground.create_worker_token()
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug="openpgp:ABC123",
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": 1,
+                "work_request_id": 1,
+                "workspace": "workspace",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        body = response.json()
+        self.assertEqual(body["title"], "Asset matching query does not exist.")
+
+    def test_permission_check_malformed_slug(self) -> None:
+        token = self.playground.create_worker_token()
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug="foobar",
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": 1,
+                "work_request_id": 1,
+                "workspace": "workspace",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        body = response.json()
+        self.assertEqual(
+            body["title"],
+            (
+                "Malformed asset_slug: not enough values to unpack "
+                "(expected 2, got 1)"
+            ),
+        )
+
+    def test_permission_check_missing_artifact(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        work_request = self.playground.create_work_request(mark_running=True)
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": 0,
+                "work_request_id": work_request.id,
+                "workspace": work_request.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body["title"], "Artifact matching query does not exist."
+        )
+
+    def test_permission_check_missing_work_request(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        artifact = self.playground.create_signing_input_artifact()
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": 0,
+                "workspace": artifact.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body["title"], "WorkRequest matching query does not exist."
+        )
+
+    def test_permission_check_wrong_workspace(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        artifact = self.playground.create_signing_input_artifact()
+        work_request = self.playground.create_work_request(mark_running=True)
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": work_request.id,
+                "workspace": "another-workspace",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(body["title"], "workspace does not match work request")
+
+    def test_permission_check_unknown_permission(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        artifact = self.playground.create_signing_input_artifact()
+        work_request = self.playground.create_work_request(mark_running=True)
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="unknown",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": work_request.id,
+                "workspace": artifact.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(body["title"], "Unknown permission 'unknown'")
+
+    def test_describe_artifact_signing_input_standalone(self) -> None:
+        artifact = self.playground.create_signing_input_artifact()
+        with self.assertLogsContains(
+            (
+                f"INFO:debusine.server.views.assets:Unable to fully describe "
+                f"artifact {artifact!r}, no related debian:binary-package."
+            ),
+            logger=log,
+        ):
+            result = AssetPermissionCheckView.describe_artifact(artifact)
+            self.assertEqual(result, {"package": "hello"})
+
+    def test_describe_artifact_signing_input_multiple_relations(self) -> None:
+        artifact = self.playground.create_signing_input_artifact()
+        for i in range(2):
+            self.playground.create_artifact_relation(
+                artifact,
+                target=self.playground.create_minimal_binary_package_artifact(),
+            )
+        with self.assertLogsContains(
+            (
+                f"INFO:debusine.server.views.assets:Unable to fully describe "
+                f"artifact {artifact!r}, multiple related "
+                f"debian:binary-package."
+            ),
+            logger=log,
+        ):
+            result = AssetPermissionCheckView.describe_artifact(artifact)
+            self.assertEqual(result, {"package": "hello"})
+
+    def test_describe_artifact_signing_input_without_name(self) -> None:
+        """Looks up the package from the debian:binary-package, if missing."""
+        artifact = self.playground.create_signing_input_artifact(
+            binary_package_name=None
+        )
+        self.playground.create_artifact_relation(
+            artifact,
+            target=self.playground.create_minimal_binary_package_artifact(),
+        )
+        result = AssetPermissionCheckView.describe_artifact(artifact)
+        self.assertEqual(result["package"], "hello")
+
+    def test_describe_artifact_upload_unknown(self) -> None:
+        upload_artifacts = self.playground.create_upload_artifacts(binary=False)
+        artifact = upload_artifacts.upload
+        artifact.data["type"] = "unknown"
+        with self.assertRaisesRegex(
+            NotImplementedError,
+            f"Unable to describe upload artifact {artifact}",
+        ):
+            AssetPermissionCheckView.describe_artifact(artifact)
+
+    def test_describe_artifact_unknown(self) -> None:
+        artifact = self.playground.create_minimal_binary_package_artifact()
+        with self.assertRaisesRegex(
+            NotImplementedError,
+            f"Unable to describe artifact {artifact}",
+        ):
+            AssetPermissionCheckView.describe_artifact(artifact)
