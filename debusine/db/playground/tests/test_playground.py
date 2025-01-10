@@ -21,6 +21,7 @@ from debusine.artifacts.models import (
     DebianPackageBuildLog,
     DebianSourcePackage,
     DebianUpload,
+    DebusineSigningInput,
 )
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.context import context
@@ -418,6 +419,19 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         )
         self.assertEqual(buildlog.created_by, user)
         self.assertEqual(buildlog.created_by_work_request, work_request)
+
+    def test_create_signing_input_artifact(self) -> None:
+        playground = Playground()
+        bp = playground.create_signing_input_artifact("hello")
+        self.assertEqual(bp.category, ArtifactCategory.SIGNING_INPUT)
+        self.assertEqual(bp.workspace, playground.get_default_workspace())
+        self.assertEqual(bp.files.count(), 0)
+        self.assertIsNone(bp.created_by)
+        self.assertIsNone(bp.created_by_work_request)
+
+        artifact = DebusineSigningInput(**bp.data)
+        self.assertEqual(artifact.binary_package_name, "hello")
+        self.assertIsNone(artifact.trusted_certs)
 
     def test_create_signing_key_asset_defaults(self) -> None:
         """Test create_signing_key_asset with defaults."""

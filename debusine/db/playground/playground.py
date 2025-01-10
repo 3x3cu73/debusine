@@ -966,6 +966,21 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    def create_signing_input_artifact(
+        self,
+        binary_package_name: str | None = "hello",
+        trusted_certs: list[str] | None = None,
+    ) -> Artifact:
+        """Create a minimal `debusine:signing-input` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SIGNING_INPUT,
+            data={
+                "trusted_certs": trusted_certs,
+                "binary_package_name": binary_package_name,
+            },
+        )
+        return artifact
+
     @context.disable_permission_checks()
     def create_asset(
         self,
