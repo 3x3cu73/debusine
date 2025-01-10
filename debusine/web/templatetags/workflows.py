@@ -13,6 +13,8 @@ from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
 from debusine.db.models import WorkRequest
+from debusine.db.models.work_requests import workflow_flattened
+from debusine.tasks.models import TaskTypes
 
 register = template.Library()
 
@@ -62,13 +64,25 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
         runtime_status_title = workflow_runtime_status.label
 
         runtime_status_html = format_html(
-            ' <span title="{runtime_status_title}"'
+            '<span title="{runtime_status_title}" '
             'class="badge text-bg-{runtime_status_color}">'
             '{runtime_status_text}</span>',
             runtime_status_title=runtime_status_title,
             runtime_status_color=runtime_status_color,
             runtime_status_text=runtime_status_text,
         )
+
+        if workflow_runtime_status == WorkRequest.RuntimeStatuses.NEEDS_INPUT:
+            work_request_needs_input = _first_workrequest_needs_input(workflow)
+            if work_request_needs_input is not None:
+                runtime_status_html = format_html(
+                    '<a href="{url}">{runtime_status_html}</a>',
+                    url=work_request_needs_input.get_absolute_url(),
+                    runtime_status_html=runtime_status_html,
+                )
+
+        runtime_status_html = SafeString(" " + runtime_status_html)
+
     else:
         runtime_status_html = SafeString("")
 
@@ -89,3 +103,20 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
     )
 
     return html
+
+
+def _first_workrequest_needs_input(workflow: WorkRequest) -> WorkRequest | None:
+    assert workflow.task_type == TaskTypes.WORKFLOW
+
+    for work_request in sorted(
+        workflow_flattened(workflow),
+        key=lambda workrequest: workrequest.created_at,
+    ):
+        if (
+            work_request.task_type == TaskTypes.WAIT
+            and work_request.status == WorkRequest.Statuses.RUNNING
+            and work_request.workflow_data_json.get("needs_input")
+        ):
+            return work_request
+
+    return None
