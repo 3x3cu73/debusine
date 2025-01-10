@@ -16,6 +16,7 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
     DebianBinaryPackages,
     DebianPackageBuildLog,
     DebianSourcePackage,
@@ -179,10 +180,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_minimal_binary_packages_artifact(self) -> None:
         """Test creating a binary_packages artifact."""
         playground = Playground()
-        with context.disable_permission_checks():
-            bp = playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0-1", "1.0-1", "amd64"
-            )
+        bp = playground.create_minimal_binary_packages_artifact(
+            "hello", "1.0-1", "1.0-1", "amd64"
+        )
         self.assertEqual(bp.category, ArtifactCategory.BINARY_PACKAGES)
         self.assertEqual(bp.workspace, playground.get_default_workspace())
         self.assertEqual(bp.files.count(), 0)
@@ -195,6 +195,31 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(artifact.version, "1.0-1")
         self.assertEqual(artifact.architecture, "amd64")
         self.assertEqual(artifact.packages, [])
+
+    def test_create_minimal_binary_package_artifact(self) -> None:
+        """Test creating a binary_package artifact."""
+        playground = Playground()
+        bp = playground.create_minimal_binary_package_artifact(
+            "hello", "1.0-1", "hello", "1.0-1", "amd64"
+        )
+        self.assertEqual(bp.category, ArtifactCategory.BINARY_PACKAGE)
+        self.assertEqual(bp.workspace, playground.get_default_workspace())
+        self.assertEqual(bp.files.count(), 0)
+        self.assertIsNone(bp.created_by)
+        self.assertIsNone(bp.created_by_work_request)
+
+        artifact = DebianBinaryPackage(**bp.data)
+        self.assertEqual(artifact.srcpkg_name, "hello")
+        self.assertEqual(artifact.srcpkg_version, "1.0-1")
+        self.assertEqual(artifact.deb_control_files, [])
+        self.assertEqual(
+            artifact.deb_fields,
+            {
+                "Architecture": "amd64",
+                "Package": "hello",
+                "Version": "1.0-1",
+            },
+        )
 
     def test_create_source_artifact_with_files(self) -> None:
         """Test creating a source artifact with its files."""
