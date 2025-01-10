@@ -47,7 +47,12 @@ from debusine.tasks import (
     Sbuild,
     TaskConfigError,
 )
-from debusine.tasks.models import TaskTypes, WorkerType
+from debusine.tasks.models import (
+    OutputData,
+    OutputDataError,
+    TaskTypes,
+    WorkerType,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test import TestCase
 from debusine.worker import Worker
@@ -673,13 +678,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         # Check the workspace and worker host architecture assigned to the
         # task
-        self.assertEqual(
-            mocked_execute.call_args[0][0].workspace_name, "TestWorkspace"
-        )
-        self.assertEqual(
-            mocked_execute.call_args[0][0].worker_host_architecture,
-            host_architecture(),
-        )
+        task = mocked_execute.call_args[0][0]
+        self.assertEqual(task.workspace_name, "TestWorkspace")
+        self.assertEqual(task.worker_host_architecture, host_architecture())
 
         # BaseTask.configure_server_access was called
         debusine_server = mocked_configure_server_access.mock_calls[0][1][1]
@@ -687,17 +688,12 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(debusine_server.token, self.config.token)
         self.assertEqual(debusine_server.base_api_url, self.config.api_url)
 
-        work_request_completed_mocked.assert_called_once()
-
-        # The first argument of the call: work_request_id
-        self.assertRegex(
-            str(work_request_completed_mocked.mock_calls[0][1][0]), r"^\d+$"
+        work_request_completed_mocked.assert_called_once_with(
+            task.work_request_id, json_result, mock.ANY
         )
 
-        # Second argument of the call: result
-        self.assertEqual(
-            work_request_completed_mocked.mock_calls[0][1][1], json_result
-        )
+        output_data = work_request_completed_mocked.call_args[0][2]
+        self.assertIsInstance(output_data, OutputData)
 
     async def test_task_is_received_executed_submit_success(self) -> None:
         """Receive a task, execute it and submit success completion."""
@@ -865,6 +861,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     async def assert_execute_work_request_send_and_log_error(
         self,
         error_msg: str,
+        error_code: str,
         worker_type: Literal[
             WorkerType.EXTERNAL, WorkerType.SIGNING
         ] = WorkerType.EXTERNAL,
@@ -886,11 +883,18 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             async with self.completed_task():
                 await self.worker.connect()
 
-        self.assertEqual(work_request_completed_mocked.call_count, 1)
-        self.assertRegex(
-            str(work_request_completed_mocked.call_args[0][0]), r"^\d+$"
+        work_request_completed_mocked.assert_called_once_with(
+            mock.ANY, "error", mock.ANY
         )
-        self.assertEqual(work_request_completed_mocked.call_args[0][1], "error")
+        work_request_id, _, output_data = (
+            work_request_completed_mocked.call_args[0]
+        )
+        self.assertIsInstance(work_request_id, int)
+        self.assertIsInstance(output_data, OutputData)
+        self.assertEqual(
+            output_data.errors,
+            [OutputDataError(message=error_msg, code=error_code)],
+        )
 
     async def test_task_configure_error_submit_error(self) -> None:
         """Sbuild.configure fails, Worker submits error."""
@@ -900,7 +904,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
-            'Task: sbuild Error configure: Invalid schema'
+            "Task: sbuild Error configure: Invalid schema", "configure-failed"
         )
 
     async def test_server_task_on_external_worker(self) -> None:
@@ -949,7 +953,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         await self.assert_execute_work_request_send_and_log_error(
-            "Task: servertest is of type Server, not Worker"
+            "Task: servertest is of type Server, not Worker", "wrong-task-type"
         )
 
     async def test_signing_task_on_external_worker(self) -> None:
@@ -995,7 +999,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         )
 
         await self.assert_execute_work_request_send_and_log_error(
-            "Task: signingtest is of type Signing, not Worker"
+            "Task: signingtest is of type Signing, not Worker",
+            "wrong-task-type",
         )
 
     async def test_worker_task_on_signing_worker(self) -> None:
@@ -1024,6 +1029,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         await self.assert_execute_work_request_send_and_log_error(
             "Task: noop is of type Worker, not Signing",
+            "wrong-task-type",
             worker_type=WorkerType.SIGNING,
         )
 
@@ -1103,7 +1109,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
 
         await self.assert_execute_work_request_send_and_log_error(
             "Task: nonexistent Error setup:"
-            " 'nonexistent' is not a registered Worker task_name"
+            " 'nonexistent' is not a registered Worker task_name",
+            "setup-failed",
         )
 
     def patch_debusine_work_request_completed_update(self) -> MagicMock:
@@ -1128,7 +1135,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.addCleanup(patcher_execute.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
-            'Task: sbuild Error execute: No suitable schroot'
+            'Task: sbuild Error execute: No suitable schroot', "execute-failed"
         )
 
     async def test_process_message_invalid_msg(self) -> None:
