@@ -104,7 +104,7 @@ repos:
           - requests-file
           - requests-oauthlib
           - requests-toolbelt
-          - responses
+          - responses!=0.25.5
           - rich
           - tenacity
           # Dependencies specific to mypy.
