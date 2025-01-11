@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
+    ExecutorStatistics,
     ImageImportError,
     ImageNotDownloadedError,
     executor_class,
@@ -140,3 +141,9 @@ class QemuExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         """Test create() raises NotImplemented."""
         with self.assertRaises(NotImplementedError):
             self.executor.create()
+
+    def test_get_statistics(self) -> None:
+        """`get_statistics` returns empty statistics."""
+        self.assertEqual(
+            QemuExecutor.get_statistics(None), ExecutorStatistics()
+        )

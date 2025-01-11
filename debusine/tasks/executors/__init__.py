@@ -16,6 +16,7 @@ Provides containment for tasks using a variety of backends.
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
     ExecutorInterface,
+    ExecutorStatistics,
     InstanceInterface,
     analyze_worker_all_executors,
     executor_class,
@@ -31,6 +32,7 @@ from debusine.tasks.executors.unshare import UnshareExecutor, UnshareInstance
 __all__ = [
     "ExecutorImageCategory",
     "ExecutorInterface",
+    "ExecutorStatistics",
     "IncusInstance",
     "IncusLXCExecutor",
     "IncusVMExecutor",

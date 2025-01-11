@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """Unit tests for the UnshareExecutor class."""
+
+import os
 import shlex
 import stat
 from pathlib import Path, PurePath
@@ -17,9 +19,12 @@ from typing import Any
 from unittest import mock
 from unittest.mock import MagicMock, call
 
+import psutil
+
 from debusine.client.debusine import Debusine
 from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
+    ExecutorStatistics,
     ImageNotDownloadedError,
     InstanceNotRunning,
     executor_class,
@@ -119,6 +124,50 @@ class UnshareExecutorTests(ExternalTaskHelperMixin[Noop], TestCase):
         msg_starts_with = r"^UnshareExecutor\.download_image\(\) should have"
         with self.assertRaisesRegex(ImageNotDownloadedError, msg_starts_with):
             self.executor.create()
+
+    def test_get_statistics_without_instance(self) -> None:
+        """`get_statistics` returns some statistics without an instance."""
+        memory = psutil.virtual_memory()
+
+        with mock.patch("psutil.virtual_memory", return_value=memory):
+            statistics = UnshareExecutor.get_statistics(None)
+
+        self.assertEqual(
+            statistics,
+            ExecutorStatistics(
+                memory=memory.used,
+                available_memory=memory.total,
+                cpu_count=psutil.cpu_count() or 1,
+            ),
+        )
+
+    def test_get_statistics_with_instance(self) -> None:
+        """`get_statistics` returns all statistics with an instance."""
+        image_file = self.create_temporary_file()
+        instance = UnshareInstance(image_file)
+        instance._extracted = self.create_temporary_directory()
+        instance._root.mkdir()
+        statvfs = os.statvfs(instance._root)
+        memory = psutil.virtual_memory()
+
+        with (
+            mock.patch("psutil.virtual_memory", return_value=memory),
+            mock.patch("os.statvfs", return_value=statvfs),
+        ):
+            statistics = UnshareExecutor.get_statistics(instance)
+
+        self.assertEqual(
+            statistics,
+            ExecutorStatistics(
+                disk_space=(
+                    (statvfs.f_blocks - statvfs.f_bfree) * statvfs.f_frsize
+                ),
+                memory=memory.used,
+                available_disk_space=statvfs.f_blocks * statvfs.f_frsize,
+                available_memory=memory.total,
+                cpu_count=psutil.cpu_count() or 1,
+            ),
+        )
 
 
 class UnshareInstanceTests(TestCase):

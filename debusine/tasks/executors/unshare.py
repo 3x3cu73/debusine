@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
+
+import os
 import shlex
 import shutil
 import subprocess
@@ -16,12 +18,15 @@ from pathlib import Path, PurePath
 from subprocess import CompletedProcess
 from typing import Any, AnyStr, Literal, overload
 
+import psutil
+
 from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
     ExecutorInterface,
+    ExecutorStatistics,
     ImageNotDownloadedError,
     InstanceInterface,
     InstanceNotRunning,
@@ -102,6 +107,31 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
             "--tarball",
             str(self._local_path),
         ]
+
+    @classmethod
+    def get_statistics(
+        cls, instance: InstanceInterface | None
+    ) -> ExecutorStatistics:
+        """Return statistics for this instance."""
+        statistics = ExecutorStatistics()
+
+        if instance is not None and instance.is_started():
+            assert isinstance(instance, UnshareInstance)
+            statvfs = os.statvfs(instance._root)
+            statistics.disk_space = (
+                statvfs.f_blocks - statvfs.f_bfree
+            ) * statvfs.f_frsize
+            statistics.available_disk_space = (
+                statvfs.f_blocks * statvfs.f_frsize
+            )
+
+        memory = psutil.virtual_memory()
+        statistics.memory = memory.used
+        statistics.available_memory = memory.total
+
+        statistics.cpu_count = psutil.cpu_count() or 1
+
+        return statistics
 
 
 class UnshareInstance(InstanceInterface):

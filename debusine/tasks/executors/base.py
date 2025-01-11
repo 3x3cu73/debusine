@@ -14,11 +14,12 @@ from enum import StrEnum
 from pathlib import Path, PurePath
 from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, ClassVar, Literal, overload
+from typing import Any, AnyStr, ClassVar, Literal, Optional, overload
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
+from debusine.tasks.models import BaseTaskDataModel
 
 _backends = {}
 
@@ -44,6 +45,34 @@ class ExecutorImageCategory(StrEnum):
 
     TARBALL = str(ArtifactCategory.SYSTEM_TARBALL)
     IMAGE = str(ArtifactCategory.SYSTEM_IMAGE)
+
+
+class ExecutorStatistics(BaseTaskDataModel):
+    """
+    Statistics for an executor.
+
+    Similar to :py:class:`debusine.tasks.models.RuntimeStatistics`, but
+    decoupled from that since tasks involve more than their executor.
+    """
+
+    #: Maximum disk space used, in bytes.
+    disk_space: int | None = None
+
+    #: Maximum RAM used, in bytes.
+    memory: int | None = None
+
+    #: Available disk space, in bytes; may be rounded.  (This is usually a
+    #: property of the worker, but virtual machines can have more limited
+    #: disk space.)
+    available_disk_space: int | None = None
+
+    #: Available RAM, in bytes; may be rounded.  (This is usually a property
+    #: of the worker, but virtual machines can have more limited RAM.)
+    available_memory: int | None = None
+
+    #: Number of CPU cores.  (This is usually a property of the worker, but
+    #: virtual machines can have different numbers of cores.)
+    cpu_count: int | None = None
 
 
 class ExecutorInterface(ABC):
@@ -115,6 +144,20 @@ class ExecutorInterface(ABC):
 
         Tasks using tools that support the autopkgtest-virt-server interface
         can call this to generate the correct commandline for using this image.
+        """
+
+    @classmethod
+    @abstractmethod
+    def get_statistics(
+        cls, instance: Optional["InstanceInterface"]
+    ) -> ExecutorStatistics:
+        """
+        Return statistics for this executor.
+
+        The worker may start collecting statistics as soon as the task
+        starts, before an instance has been created.  Some statistics may
+        not be available until an instance has been created, depending on
+        the executor.
         """
 
 
