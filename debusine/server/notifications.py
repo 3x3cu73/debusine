@@ -32,7 +32,7 @@ async def _group_send_and_close(key: str, message: dict[str, Any]) -> None:
 
     See https://github.com/django/channels_redis/issues/332.
     """
-    channel_layer = channel_layers.make_backend(DEFAULT_CHANNEL_LAYER)
+    channel_layer = channel_layers[DEFAULT_CHANNEL_LAYER]
     await channel_layer.group_send(key, message)
     if isinstance(channel_layer, RedisChannelLayer):  # pragma: no cover
         await channel_layer.close_pools()

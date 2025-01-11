@@ -410,7 +410,7 @@ EMAIL_TIMEOUT = 5
 DEBUSINE_FQDN: str = socket.getfqdn()
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
-CHANNEL_LAYERS = {
+CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
     "default": {
         "BACKEND": "channels_redis.pubsub.RedisPubSubChannelLayer",
         "CONFIG": {"hosts": ["redis://localhost:6379"]},
