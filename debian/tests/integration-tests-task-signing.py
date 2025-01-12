@@ -120,6 +120,19 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
         return work_request_id
 
+    def grant_sign_permission(self, asset_id: int) -> None:
+        """Grant the test user permission to sign with asset."""
+        result = DebusineServer.execute_command(
+            "asset",
+            "grant_role",
+            str(asset_id),
+            "--workspace",
+            "debusine/System",
+            "signer",
+            "Owners",
+        )
+        self.assertEqual(result.returncode, 0)
+
     def find_created_asset(self, work_request_id: int) -> dict[str, Any]:
         """Return a dict describing the asset created by work_request_id."""
         result = Client.execute_command(
@@ -175,13 +188,15 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     ] = (extracted_package / file["file"]).read_bytes()
 
             signing_input_id = self.create_artifact_signing_input(
-                self.signing_input_files
+                template_package_name, self.signing_input_files
             )
 
         result = DebusineServer.execute_command(
             "create_work_request",
             "signing",
             "sign",
+            "--created-by",
+            "test-user",
             stdin=yaml.safe_dump(
                 {
                     "purpose": "uefi",
@@ -194,14 +209,15 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
         return work_request_id
 
-    def wait_and_assert_success(self, work_request_id: int) -> None:
+    def wait_and_assert_result(
+        self, work_request_id: int, result: str = "success"
+    ) -> None:
         """Wait for a task to complete, assert success."""
-        status = Client.wait_for_work_request_completed(
-            work_request_id, "success"
-        )
+        status = Client.wait_for_work_request_completed(work_request_id, result)
         if not status:
             self.print_work_request_debug_logs(work_request_id)
-        self.assertTrue(status)
+        if status == "success":
+            self.assertTrue(status)
 
     def assert_successful_sign(
         self, work_request_id: int, signing_key_data: SigningKeyData
@@ -317,7 +333,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
     def test_generate_and_sign(self) -> None:
         """Generate a key and sign something with it."""
         generate_task_id = self.generate_signing_key()
-        self.wait_and_assert_success(generate_task_id)
+        self.wait_and_assert_result(generate_task_id)
         signing_asset = self.find_created_asset(generate_task_id)
         signing_key_data = SigningKeyData.parse_obj(signing_asset["data"])
         signed_package_name = self.grub_signed_package_name()
@@ -325,17 +341,27 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             # Not all architectures have signed grub, just stop here
             return
         template_package_name = f"{signed_package_name}-template"
+
+        # No permission yet, we expect failure
         signing_task_id = self.sign_template_package(
             template_package_name, signing_key_data.fingerprint
         )
-        self.wait_and_assert_success(signing_task_id)
+        self.wait_and_assert_result(signing_task_id, result="failure")
+
+        # Grant permission, expect success
+        self.grant_sign_permission(signing_asset["id"])
+        signing_task_id = self.sign_template_package(
+            template_package_name, signing_key_data.fingerprint
+        )
+        self.wait_and_assert_result(signing_task_id)
+
         signing_output_artifact_id = self.assert_successful_sign(
             signing_task_id, signing_key_data
         )
         assemble_signed_source_task_id = self.assemble_signed_source(
             template_package_name, signing_output_artifact_id
         )
-        self.wait_and_assert_success(assemble_signed_source_task_id)
+        self.wait_and_assert_result(assemble_signed_source_task_id)
         self.assert_successful_assembly(
             assemble_signed_source_task_id, signed_package_name
         )

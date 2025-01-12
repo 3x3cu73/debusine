@@ -20,7 +20,12 @@ from django.conf import settings
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import KeyPurpose, SigningResult
-from debusine.client.models import FilesResponseType, RelationType
+from debusine.assets.models import AssetCategory
+from debusine.client.models import (
+    AssetPermissionCheckResponse,
+    FilesResponseType,
+    RelationType,
+)
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -43,6 +48,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         self._files: dict[int, FilesResponseType] | None = None
         self._key: Key | None = None
+        self._permission_checks: dict[int, AssetPermissionCheckResponse] = {}
         self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
     @classmethod
@@ -87,8 +93,12 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
     def fetch_input(self, destination: Path) -> bool:
         """Fetch artifacts and database objects needed by the task."""
+        assert self.debusine is not None
         assert self.dynamic_data is not None
+        assert self.work_request_id is not None
+        assert self.workspace_name is not None
 
+        asset_slug = f"{self.data.purpose}:{self.data.key}"
         self._files = {}
         for unsigned_id in self.dynamic_data.unsigned_ids:
             unsigned = self.fetch_artifact(unsigned_id, destination)
@@ -103,6 +113,25 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     )
                     return False
             self._files[unsigned_id] = unsigned.files
+
+            permission_check = self.debusine.asset_permission_check(
+                asset_category=AssetCategory.SIGNING_KEY,
+                asset_slug=asset_slug,
+                permission_name="sign_with",
+                artifact_id=unsigned_id,
+                work_request_id=self.work_request_id,
+                workspace=self.workspace_name,
+            )
+            if not permission_check.has_permission:
+                self.append_to_log_file(
+                    "fetch_input.log",
+                    [
+                        f"User {permission_check.username} does not have "
+                        f"permission to sign {unsigned_id} with {asset_slug}."
+                    ],
+                )
+                return False
+            self._permission_checks[unsigned_id] = permission_check
 
         try:
             self._key = Key.objects.get(
