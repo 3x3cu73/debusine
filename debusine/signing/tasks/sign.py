@@ -199,12 +199,15 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             mode = SigningMode.CLEAR
                         case _ as unreachable:
                             assert_never(unreachable)
+                    permission_check = self._permission_checks[unsigned_id]
                     try:
                         self._key.sign(
                             data_path,
                             signature_path,
                             mode,
                             self.work_request_id,
+                            username=permission_check.username,
+                            resource=permission_check.resource,
                             log_file=log_file,
                         )
                         signed_any = True
