@@ -1,0 +1,1 @@
+Allow recording username and resource data in the signing service audit log.
