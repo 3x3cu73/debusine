@@ -23,6 +23,8 @@ from django.utils import timezone
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
+    EmptyArtifactData,
     KeyPurpose,
 )
 from debusine.db.context import context
@@ -58,9 +60,13 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import TestCase, TransactionTestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.utils import (
+    create_system_tarball_data,
+    preserve_task_registry,
+)
 
 if TYPE_CHECKING:
     from debusine.test.playground import Playground
@@ -87,14 +93,22 @@ class HelperMixin:
     def patch_task_database(
         self,
         single_lookups: (
-            dict[tuple[LookupSingle, str | None], int] | None
+            dict[tuple[LookupSingle, CollectionCategory | None], ArtifactInfo]
+            | None
         ) = None,
     ) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
             side_effect=lambda _: FakeTaskDatabase(
-                single_lookups=single_lookups or {(10, None): 10},
+                single_lookups=single_lookups
+                or {
+                    (10, None): ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.TEST,
+                        data=EmptyArtifactData(),
+                    )
+                },
                 settings={"DEBUSINE_FQDN": "debusine.example.net"},
             ),
         )
@@ -178,7 +192,9 @@ class TaskDatabaseTests(TestCase):
         )
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
-            data={"codename": "bookworm", "architecture": "amd64"},
+            data=create_system_tarball_data(
+                codename="bookworm", architecture="amd64"
+            ),
         )
         collection.manager.add_artifact(
             artifact, user=self.playground.get_default_user()
@@ -189,14 +205,18 @@ class TaskDatabaseTests(TestCase):
             task_db.lookup_single_artifact(
                 "debian@debian:environments/match:codename=bookworm"
             ),
-            artifact.id,
+            ArtifactInfo(
+                id=artifact.id, category=artifact.category, data=artifact.data
+            ),
         )
         self.assertEqual(
             task_db.lookup_single_artifact(
                 "debian/match:codename=bookworm",
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            artifact.id,
+            ArtifactInfo(
+                id=artifact.id, category=artifact.category, data=artifact.data
+            ),
         )
         with self.assertRaisesRegex(
             LookupError,
@@ -215,7 +235,9 @@ class TaskDatabaseTests(TestCase):
         for codename in "bookworm", "trixie":
             artifact, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"codename": codename, "architecture": "amd64"},
+                data=create_system_tarball_data(
+                    codename=codename, architecture="amd64"
+                ),
             )
             collection.manager.add_artifact(
                 artifact, user=self.playground.get_default_user()
@@ -229,14 +251,28 @@ class TaskDatabaseTests(TestCase):
                     {"collection": "debian@debian:environments"}
                 )
             ),
-            [artifact.id for artifact in artifacts],
+            [
+                ArtifactInfo(
+                    id=artifact.id,
+                    category=artifact.category,
+                    data=artifact.data,
+                )
+                for artifact in artifacts
+            ],
         )
         self.assertCountEqual(
             task_db.lookup_multiple_artifacts(
                 LookupMultiple.parse_obj({"collection": "debian"}),
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            [artifact.id for artifact in artifacts],
+            [
+                ArtifactInfo(
+                    id=artifact.id,
+                    category=artifact.category,
+                    data=artifact.data,
+                )
+                for artifact in artifacts
+            ],
         )
         with self.assertRaisesRegex(
             LookupError,
@@ -628,12 +664,22 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         )
         self.patch_task_database(
             single_lookups={
-                (1, None): 1,
+                (1, None): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
                 (
                     "debian/match:codename=bookworm:architecture=i386:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 2,
+                ): ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
             }
         )
 

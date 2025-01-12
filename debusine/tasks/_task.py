@@ -925,7 +925,7 @@ def get_environment(
 
     return task_database.lookup_single_artifact(
         lookup, default_category=default_category
-    )
+    ).id
 
 
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)

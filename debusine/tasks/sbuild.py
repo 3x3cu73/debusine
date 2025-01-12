@@ -82,6 +82,9 @@ class Sbuild(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
         """Resolve artifact lookups for this task."""
+        input_source_artifact = task_database.lookup_single_artifact(
+            self.data.input.source_artifact
+        )
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
         return SbuildDynamicData(
             environment_id=(
@@ -93,14 +96,13 @@ class Sbuild(
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
-            input_source_artifact_id=task_database.lookup_single_artifact(
-                self.data.input.source_artifact
-            ),
-            input_extra_binary_artifacts_ids=(
-                task_database.lookup_multiple_artifacts(
+            input_source_artifact_id=input_source_artifact.id,
+            input_extra_binary_artifacts_ids=[
+                result.id
+                for result in task_database.lookup_multiple_artifacts(
                     self.data.input.extra_binary_artifacts
                 )
-            ),
+            ],
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
         )
 

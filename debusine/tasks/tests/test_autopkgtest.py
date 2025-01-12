@@ -23,12 +23,18 @@ except ImportError:
 
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
+    ArtifactCategory,
     CollectionCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResult,
 )
 from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
-from debusine.artifacts.models import DebianAutopkgtestSource
+from debusine.artifacts.models import (
+    DebianAutopkgtestSource,
+    DebianBinaryPackages,
+    DebianSourcePackage,
+    DebianUpload,
+)
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -45,11 +51,13 @@ from debusine.tasks.models import (
     LookupMultiple,
     WorkerType,
 )
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
+from debusine.test.utils import create_system_tarball_data
 
 
 class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
@@ -508,6 +516,28 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             )
         )
 
+    def create_binary_packages_data(
+        self, srcpkg_name: str
+    ) -> DebianBinaryPackages:
+        """Create sample `debian:binary-packages` artifact data."""
+        return DebianBinaryPackages(
+            srcpkg_name=srcpkg_name,
+            srcpkg_version="1.0",
+            version="1.0",
+            architecture="amd64",
+            packages=[],
+        )
+
+    def create_upload_data(self, name: str) -> DebianUpload:
+        """Create sample `debian:upload` artifact data."""
+        return DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Architecture": "amd64",
+                "Files": [{"name": f"{name}_1.0_amd64.deb"}],
+            },
+        )
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
@@ -518,13 +548,34 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
-                (5, None): 5,
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (binary_artifacts_lookup, None): [10, 11]
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=11,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("hello"),
+                    ),
+                ],
             },
         )
 
@@ -551,15 +602,47 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
-                (5, None): 5,
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (binary_artifacts_lookup, None): [10, 11],
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=11,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("hello"),
+                    ),
+                ],
                 # input.context_artifacts
-                (self.task.data.input.context_artifacts, None): [2, 3],
+                (self.task.data.input.context_artifacts, None): [
+                    ArtifactInfo(
+                        id=2,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("context"),
+                    ),
+                    ArtifactInfo(
+                        id=3,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("context"),
+                    ),
+                ],
             },
         )
 

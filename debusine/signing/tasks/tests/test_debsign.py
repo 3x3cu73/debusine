@@ -30,6 +30,8 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.models import (
     ArtifactCategory,
+    DebianUpload,
+    DebusineSigningKey,
     EmptyArtifactData,
     KeyPurpose,
 )
@@ -41,6 +43,7 @@ from debusine.signing.tasks import Debsign
 from debusine.signing.tasks.models import DebsignDynamicData
 from debusine.signing.tasks.tests.test_sign import SignTestMixin
 from debusine.tasks.models import WorkerType
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
 
@@ -107,9 +110,27 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task_db = FakeTaskDatabase(
             single_lookups={
                 # unsigned
-                (2, None): 2,
+                (2, None): ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.UPLOAD,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Architecture": "source",
+                            "Files": [{"name": "hello_1.0.dsc"}],
+                        },
+                    ),
+                ),
                 # key
-                (key_lookup, None): 1,
+                (key_lookup, None): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SIGNING_KEY,
+                    data=DebusineSigningKey(
+                        purpose=KeyPurpose.OPENPGP,
+                        fingerprint="",
+                        public_key="",
+                    ),
+                ),
             }
         )
 

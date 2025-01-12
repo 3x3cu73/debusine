@@ -100,12 +100,19 @@ class Lintian(
                     default_category=CollectionCategory.ENVIRONMENTS,
                 )
             ),
-            input_source_artifact_id=task_database.lookup_single_artifact(
-                self.data.input.source_artifact
+            input_source_artifact_id=(
+                None
+                if self.data.input.source_artifact is None
+                else task_database.lookup_single_artifact(
+                    self.data.input.source_artifact
+                ).id
             ),
-            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.input.binary_artifacts
-            ),
+            input_binary_artifacts_ids=[
+                result.id
+                for result in task_database.lookup_multiple_artifacts(
+                    self.data.input.binary_artifacts
+                )
+            ],
         )
 
     @classmethod

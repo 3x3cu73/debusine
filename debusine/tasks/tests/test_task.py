@@ -34,7 +34,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, EmptyArtifactData
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks import (
@@ -62,13 +62,17 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
     TestTaskMixin,
 )
 from debusine.test import TestCase
-from debusine.test.utils import preserve_task_registry
+from debusine.test.utils import (
+    create_system_tarball_data,
+    preserve_task_registry,
+)
 
 
 class TestBaseTask(
@@ -1861,7 +1865,15 @@ class BaseTaskWithExecutorTests(TestCase):
 
     def test_get_environment_int(self) -> None:
         """`get_environment` passes through integer lookups."""
-        task_db = FakeTaskDatabase(single_lookups={(1, None): 1})
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                (1, None): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.TEST,
+                    data=EmptyArtifactData(),
+                )
+            }
+        )
 
         self.assertEqual(self.task.get_environment(task_db, 1), 1)
 
@@ -1882,7 +1894,11 @@ class BaseTaskWithExecutorTests(TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     None,
-                ): 2
+                ): ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                )
             }
         )
 
@@ -1907,7 +1923,11 @@ class BaseTaskWithExecutorTests(TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=image:backend=unshare",
                     None,
-                ): 3
+                ): ArtifactInfo(
+                    id=3,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                )
             }
         )
 
@@ -1931,7 +1951,11 @@ class BaseTaskWithExecutorTests(TestCase):
                     "debian/match:codename=bookworm:format=image:"
                     "backend=unshare",
                     None,
-                ): 3
+                ): ArtifactInfo(
+                    id=3,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                )
             }
         )
 

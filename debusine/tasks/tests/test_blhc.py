@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
+from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -20,6 +21,7 @@ from debusine.client.models import (
 )
 from debusine.tasks import Blhc, TaskConfigError
 from debusine.tasks.models import BlhcDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
@@ -91,7 +93,15 @@ class BlhcTaskTests(ExternalTaskHelperMixin[Blhc], TestCase):
         task_db = FakeTaskDatabase(
             single_lookups={
                 # input.artifact
-                (421, None): 421
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.PACKAGE_BUILD_LOG,
+                    data=DebianPackageBuildLog(
+                        source="hello",
+                        version="1.0",
+                        filename="hello_1.0_amd64.buildlog",
+                    ),
+                )
             }
         )
 

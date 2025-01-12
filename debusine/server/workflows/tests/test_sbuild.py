@@ -37,6 +37,7 @@ from debusine.tasks.models import (
     TaskTypes,
 )
 from debusine.test.django import TestCase
+from debusine.test.utils import create_system_tarball_data
 
 
 class SbuildWorkflowTests(CollectionTestMixin, TestCase):
@@ -148,14 +149,11 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         o.validate_input()
 
         # environment_variant
-        data = {
-            "codename": "bookworm",
-            "architecture": "amd64",
-            "variant": "buildd",
-        }
         tarball, _ = self.playground.create_artifact(
             category=ArtifactCategory.SYSTEM_TARBALL,
-            data={**data, "with_dev": True},
+            data=create_system_tarball_data(
+                codename="bookworm", variant="buildd"
+            ),
         )
         # add with explicit :variant
         tarball_item = self.playground.create_debian_environment(
@@ -369,12 +367,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             tarballs = {
                 arch: self.playground.create_artifact(
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data={
-                        "codename": "bookworm",
-                        "architecture": arch,
-                        "variant": "apt",
-                        "with_dev": True,
-                    },
+                    data=create_system_tarball_data(
+                        codename="bookworm", variant="apt", architecture=arch
+                    ),
                 )[0]
                 for arch in ("amd64", "s390x")
             }
@@ -519,12 +514,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             tarballs = {
                 arch: self.playground.create_artifact(
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data={
-                        "codename": "bookworm",
-                        "architecture": arch,
-                        "variant": "apt",
-                        "with_dev": True,
-                    },
+                    data=create_system_tarball_data(
+                        codename="bookworm", variant="apt", architecture=arch
+                    ),
                 )[0]
                 for arch in ("amd64", "s390x")
             }
@@ -593,12 +585,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             )
             tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={
-                    "codename": "bookworm",
-                    "architecture": "amd64",
-                    "variant": "apt",
-                    "with_dev": True,
-                },
+                data=create_system_tarball_data(
+                    codename="bookworm", variant="apt", architecture="amd64"
+                ),
             )
             environments.manager.add_artifact(
                 tarball,
@@ -732,12 +721,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             )
             tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={
-                    "codename": "bookworm",
-                    "architecture": "amd64",
-                    "variant": "apt",
-                    "with_dev": True,
-                },
+                data=create_system_tarball_data(
+                    codename="bookworm", variant="apt", architecture="amd64"
+                ),
             )
             environments.manager.add_artifact(
                 tarball,
@@ -815,12 +801,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             )
             tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={
-                    "codename": "bookworm",
-                    "architecture": "amd64",
-                    "variant": "apt",
-                    "with_dev": True,
-                },
+                data=create_system_tarball_data(
+                    codename="bookworm", variant="apt", architecture="amd64"
+                ),
             )
             environments.manager.add_artifact(
                 tarball,

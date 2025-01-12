@@ -70,11 +70,12 @@ from debusine.tasks.models import (
     OutputData,
     TaskTypes,
 )
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
+    from debusine.db.models.artifacts import Artifact
     from debusine.db.models.auth import User
     from debusine.db.models.workers import Worker
     from debusine.server.workflows.models import (
@@ -1972,12 +1973,21 @@ class TaskDatabase(TaskDatabaseInterface):
         """Construct a :py:class:`TaskDatabase`."""
         self.work_request = work_request
 
+    @staticmethod
+    def _make_artifact_info(artifact: "Artifact") -> ArtifactInfo:
+        """Extract basic information from an artifact."""
+        return ArtifactInfo(
+            id=artifact.id,
+            category=artifact.category,
+            data=artifact.create_data(),
+        )
+
     @overload
     def lookup_single_artifact(
         self,
         lookup: LookupSingle,
         default_category: CollectionCategory | None = None,
-    ) -> int: ...
+    ) -> ArtifactInfo: ...
 
     @overload
     def lookup_single_artifact(
@@ -1990,7 +2000,7 @@ class TaskDatabase(TaskDatabaseInterface):
         self,
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
-    ) -> int | None:
+    ) -> ArtifactInfo | None:
         """Look up a single artifact using :ref:`lookup-single`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
@@ -1998,21 +2008,23 @@ class TaskDatabase(TaskDatabaseInterface):
         return (
             None
             if lookup is None
-            else lookup_single(
-                lookup=lookup,
-                workspace=self.work_request.workspace,
-                user=self.work_request.created_by,
-                default_category=default_category,
-                workflow_root=self.work_request.get_workflow_root(),
-                expect_type=LookupChildType.ARTIFACT,
-            ).artifact.id
+            else self._make_artifact_info(
+                lookup_single(
+                    lookup=lookup,
+                    workspace=self.work_request.workspace,
+                    user=self.work_request.created_by,
+                    default_category=default_category,
+                    workflow_root=self.work_request.get_workflow_root(),
+                    expect_type=LookupChildType.ARTIFACT,
+                ).artifact
+            )
         )
 
     def lookup_multiple_artifacts(
         self,
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
-    ) -> list[int]:
+    ) -> list[ArtifactInfo]:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_multiple
@@ -2021,7 +2033,7 @@ class TaskDatabase(TaskDatabaseInterface):
             []
             if lookup is None
             else [
-                result.artifact.id
+                self._make_artifact_info(result.artifact)
                 for result in lookup_multiple(
                     lookup=lookup,
                     workspace=self.work_request.workspace,

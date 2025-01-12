@@ -53,7 +53,7 @@ class PackageUpload(
         return PackageUploadDynamicData(
             input_upload_id=task_database.lookup_single_artifact(
                 self.data.input.upload
-            )
+            ).id
         )
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:

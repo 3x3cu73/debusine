@@ -58,7 +58,7 @@ class MakeSourcePackageUpload(
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
-            ),
+            ).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:

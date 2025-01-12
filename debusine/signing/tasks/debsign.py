@@ -78,8 +78,8 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         return DebsignDynamicData(
             unsigned_id=task_database.lookup_single_artifact(
                 self.data.unsigned
-            ),
-            key_id=task_database.lookup_single_artifact(self.data.key),
+            ).id,
+            key_id=task_database.lookup_single_artifact(self.data.key).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:
