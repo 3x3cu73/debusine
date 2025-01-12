@@ -185,7 +185,7 @@ Stage 3: Permissions for Signing Tasks
 
     * ``artifact_id``: int (``debusine:signing-input``)
     * ``work_request_id``: int
-    * ``workspace_id``: int
+    * ``workspace``: string
 
   Response Data:
 
