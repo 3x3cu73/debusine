@@ -242,6 +242,14 @@ class AssetsResponse(StrictBaseModel):
         return iter(self.__root__)
 
 
+class AssetPermissionCheckResponse(StrictBaseModel):
+    """A response from the asset permission check endpoint."""
+
+    has_permission: bool
+    username: str | None
+    resource: dict[str, Any] | None
+
+
 class RelationType(StrEnum):
     """Possible values for `RelationCreateRequest.type`."""
 
