@@ -2001,7 +2001,18 @@ class TaskDatabase(TaskDatabaseInterface):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> ArtifactInfo | None:
-        """Look up a single artifact using :ref:`lookup-single`."""
+        """
+        Look up a single artifact.
+
+        :param lookup: A :ref:`lookup-single`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: Information about the artifact, or None if the provided
+          lookup is None (for convenience in some call sites).
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way.
+        """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
 
@@ -2025,7 +2036,17 @@ class TaskDatabase(TaskDatabaseInterface):
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
     ) -> list[ArtifactInfo]:
-        """Look up multiple artifacts using :ref:`lookup-multiple`."""
+        """
+        Look up multiple artifacts.
+
+        :param lookup: A :ref:`lookup-multiple`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: Information about each artifact.
+        :raises KeyError: if any of the lookups does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way.
+        """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_multiple
 
@@ -2064,7 +2085,18 @@ class TaskDatabase(TaskDatabaseInterface):
         lookup: LookupSingle | None,
         default_category: CollectionCategory | None = None,
     ) -> int | None:
-        """Look up a single collection using :ref:`lookup-single`."""
+        """
+        Look up a single collection.
+
+        :param lookup: A :ref:`lookup-single`.
+        :param default_category: If the first segment of a string lookup
+          (which normally identifies a collection) does not specify a
+          category, use this as the default category.
+        :return: The ID of the collection, or None if the provided lookup is
+          None (for convenience in some call sites).
+        :raises KeyError: if the lookup does not resolve to an item.
+        :raises LookupError: if the lookup is invalid in some way.
+        """
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_single
 
