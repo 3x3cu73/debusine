@@ -9,7 +9,7 @@
 
 """Tests for the workflow views."""
 
-from typing import ClassVar
+from typing import ClassVar, cast
 from unittest.mock import patch
 
 import lxml
@@ -20,7 +20,6 @@ from debusine.db.models import WorkRequest, WorkflowTemplate
 from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.forms import WorkflowFilterForm
-from debusine.web.templatetags.workflows import workflow_runtime_status_small
 from debusine.web.views.tests.utils import ViewTestMixin
 from debusine.web.views.utils import PaginationMixin
 from debusine.web.views.workflows import WorkflowsListView
@@ -67,9 +66,19 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             tr.td[1], workflow.workflow_display_name_parameters
         )
 
-        self.assertHTMLContentsEquivalent(
-            tr.td[2], "<td>" + workflow_runtime_status_small(workflow) + "</td>"
-        )
+        if workflow.status == WorkRequest.Statuses.RUNNING:
+            assert workflow.workflow_runtime_status
+            self.assertTextContentEqual(
+                tr.td[2],
+                "R "
+                + WorkRequest.RuntimeStatuses(
+                    workflow.workflow_runtime_status
+                ).label[0],
+            )
+        else:
+            self.assertTextContentEqual(
+                tr.td[2], cast(WorkRequest.Statuses, workflow.status).label[0]
+            )
 
         result = WorkRequest.Results(workflow.result)
         if result != "":
@@ -275,9 +284,25 @@ class WorkflowListViewTests(ViewTestMixin, TestCase):
             status=WorkRequest.Statuses.BLOCKED,
         )
 
-        form = WorkflowFilterForm(
-            data={"runtime_statuses": [WorkRequest.RuntimeStatuses.BLOCKED]}
+        form = WorkflowFilterForm(data={"statuses": ["running__blocked"]})
+
+        self.assert_filtered(form, self.workflow_1)
+
+    def test_list_filtering_runtime_any(self) -> None:
+        """
+        Test Workflow with running status is displayed.
+
+        No need for any specific WorkRequest.workflow_running_status.
+        """
+        self.workflow_1.status = WorkRequest.Statuses.RUNNING
+        self.workflow_1.save()
+
+        self.workflow_1.create_child(
+            "noop",
+            status=WorkRequest.Statuses.BLOCKED,
         )
+
+        form = WorkflowFilterForm(data={"statuses": ["running__any"]})
 
         self.assert_filtered(form, self.workflow_1)
 

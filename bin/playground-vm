@@ -12,6 +12,9 @@ Setup:
    hetzner_debusine_dev_dns = <hetzner DNS token>
 3. add your ssh key to the ssh keys in the Debusine Playground project on
    Hetzner
+4. if you need to use only ipv4 to connect to the server, also add:
+   [debusine]
+   force_ipv4 = true
 
 Usage:
 
@@ -294,7 +297,10 @@ class Playground(contextlib.ExitStack):
 
     def get_address_ssh(self, server: hcloud.servers.client.BoundServer) -> str:
         """Get the address to use to connect via ssh."""
-        return self.get_address_ipv6(server)
+        if self.config.getboolean("debusine", "force_ipv4", fallback=False):
+            return self.get_address_ipv4(server)
+        else:
+            return self.get_address_ipv6(server)
 
     @cached_property
     def address_ipv6(self) -> str:

@@ -43,9 +43,10 @@ dependencies = [
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
   "tenacity >= 8.2.1",              # deb: python3-tenacity (>= 8.2.1)
                                     # Packages not in pypi
+                                    # deb: arch-test
+                                    # deb: libjs-select2.js
                                     # deb: pre-commit
                                     # deb: sensible-utils (>= 0.0.17)
-                                    # deb: arch-test
 ]
 
 [project.urls]
