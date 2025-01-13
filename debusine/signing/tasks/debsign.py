@@ -24,7 +24,12 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
-from debusine.client.models import FilesResponseType, RelationType
+from debusine.assets.models import AssetCategory
+from debusine.client.models import (
+    AssetPermissionCheckResponse,
+    FilesResponseType,
+    RelationType,
+)
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -48,6 +53,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self._files: FilesResponseType | None = None
         self._key: Key | None = None
         self._signed_changes_path: Path | None = None
+        self._permission_check: AssetPermissionCheckResponse | None = None
 
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
@@ -83,7 +89,10 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
 
     def fetch_input(self, destination: Path) -> bool:
         """Fetch artifacts and database objects needed by the task."""
+        assert self.debusine is not None
         assert self.dynamic_data is not None
+        assert self.work_request_id is not None
+        assert self.workspace_name is not None
 
         unsigned = self.fetch_artifact(
             self.dynamic_data.unsigned_id, destination
@@ -98,6 +107,26 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
             )
             return False
         self._files = unsigned.files
+
+        asset_slug = f"openpgp:{self.data.key}"
+        permission_check = self.debusine.asset_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset_slug,
+            permission_name="sign_with",
+            artifact_id=unsigned.id,
+            work_request_id=self.work_request_id,
+            workspace=self.workspace_name,
+        )
+        self._permission_check = permission_check
+        if not permission_check.has_permission:
+            self.append_to_log_file(
+                "fetch_input.log",
+                [
+                    f"User {permission_check.username} does not have "
+                    f"permission to sign {unsigned.id} with {asset_slug}."
+                ],
+            )
+            return False
 
         try:
             self._key = Key.objects.get(

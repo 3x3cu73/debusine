@@ -32,7 +32,11 @@ from debusine.artifacts.models import (
     DebianUpload,
     EmptyArtifactData,
 )
-from debusine.client.models import ArtifactResponse, RemoteArtifact
+from debusine.client.models import (
+    ArtifactResponse,
+    AssetPermissionCheckResponse,
+    RemoteArtifact,
+)
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
@@ -142,6 +146,8 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             task_data={"unsigned": source_package_id, "key": "ABC123"},
             dynamic_task_data={"unsigned_id": source_package_id},
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = source_package_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -174,6 +180,8 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             task_data={"unsigned": upload_id, "key": fingerprint},
             dynamic_task_data={"unsigned_id": upload_id},
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = upload_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -186,6 +194,51 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         self.assertEqual(
             Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
             f"Signing key openpgp:{fingerprint} does not exist\n",
+        )
+        debusine_mock.download_artifact.assert_called_once_with(
+            upload_id, destination, tarball=mock.ANY
+        )
+
+    def test_fetch_input_permission_denied(self) -> None:
+        key = Key.objects.create(
+            purpose=Key.Purpose.OPENPGP,
+            fingerprint="0" * 64,
+            private_key={},
+            public_key=b"",
+        )
+        directory = self.create_temporary_directory()
+        changes_file = directory / "foo.changes"
+        self.write_changes_file(changes_file, [])
+        upload = Upload.create(changes_file=changes_file)
+        upload_id = 2
+        upload_response = self.make_artifact_response(upload, upload_id)
+
+        task = Debsign(
+            task_data={"unsigned": upload_id, "key": key.fingerprint},
+            dynamic_task_data={"unsigned_id": upload_id},
+        )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
+        debusine_mock = self.mock_debusine(task)
+        debusine_mock.download_artifact.return_value = upload_response
+        debusine_mock.asset_permission_check.return_value = (
+            AssetPermissionCheckResponse(
+                has_permission=False,
+                username="testuser",
+                resource={},
+            )
+        )
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+        destination = self.create_temporary_directory()
+
+        self.assertFalse(task.fetch_input(destination))
+
+        self.assertEqual(
+            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            f"User testuser does not have permission to sign "
+            f"{upload_id} with openpgp:{key.fingerprint}.\n",
         )
         debusine_mock.download_artifact.assert_called_once_with(
             upload_id, destination, tarball=mock.ANY
