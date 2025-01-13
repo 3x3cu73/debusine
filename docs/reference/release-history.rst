@@ -6,6 +6,156 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.8.1:
+
+0.8.1 (2025-01-13)
+------------------
+
+Server
+~~~~~~
+
+Features
+^^^^^^^^
+
+- New view with list of workflows (``/<scope>/<workspace>/workflow/``). List
+  workflow templates with stats in the workspace view
+  (``/<scope></workspace>/``), new view with specific template information
+  (``/<scope>/<workspace>/workflow-template/<workflow-template>/``). (`#400
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/400>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Use an in-memory channel layer for tests, rather than Redis. (`#617
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/617>`__)
+- Fix cleanup of expired work requests referenced by internal collections.
+  (`#644 <https://salsa.debian.org/freexian-team/debusine/-/issues/644>`__)
+- Retry any work requests that a worker is currently running when it asks for a
+  new work request. (`#667
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
+- Fix tests with python-debian >= 0.1.50. (`#672
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/672>`__)
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Split collections documentation by category. (`#541
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
+
+
+Web UI
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Reorganize ``/-/user/`` URLs to contain the user name, and move the logout
+  view to ``/-/logout/``. (`#649
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/649>`__)
+- Remove ``/view/`` from workspace view path (``/<scope>/<workspace>/view/``).
+
+
+Features
+^^^^^^^^
+
+- Add workflows split-button pulldown to base template. (`#620
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/620>`__)
+- For workflows that need input, link to the first work request that needs
+  input. (`#674
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/674>`__)
+- Add a user detail view.
+- Extend workspace detail view to show figures about workflows.
+- Use `select2 <https://select2.org/>`__ for the multiple choice fields on the
+  workflow list form.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Hide collections with the category ``workflow-internal`` from the navbar
+  collections dropdown. (`#639
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/639>`__)
+- Return 404 when trying to view incomplete files, rather than logging a noisy
+  traceback.
+  Don't link to incomplete files, and mark them as "(incomplete)".
+  Mark artifacts as incomplete in artifact lists if any of their files are
+  incomplete. (`#667
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/667>`__)
+- Fix ordering of workers list by "Last seen". (`#669
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/669>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Features
+^^^^^^^^
+
+- :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`qa <workflow-qa>`,
+  :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`, :ref:`sbuild
+  <workflow-sbuild>`: Support ``debian:upload`` artifacts as input. (`#590
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/590>`__)
+- :ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts
+  <workflow-piuparts>`, :ref:`reverse_dependencies_autopkgtest
+  <workflow-reverse-dependencies-autopkgtest>`, :ref:`qa <workflow-qa>`,
+  :ref:`debian_pipeline <workflow-debian-pipeline>`: Add support for
+  ``extra_repositories``. (`#622
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix looking up the architecture from a lookup that returns an artifact from a
+  collection. (`#661
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/661>`__)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`Autopkgtest <task-autopkgtest>`: Replace the ``extra_apt_sources``
+  property with ``extra_repositories``, following the same syntax as
+  :ref:`Sbuild <task-sbuild>`. (`#622
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+
+
+Features
+^^^^^^^^
+
+- Gather runtime statistics from executors. (`#510
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- :ref:`Piuparts <task-piuparts>`: Add support for ``extra_repositories``.
+  (`#622 <https://salsa.debian.org/freexian-team/debusine/-/issues/622>`__)
+- :ref:`SimpleSystemImageBuild <task-simplesystemimagebuild>`: Switch from
+  debos to debefivm-create for VM image creation. This also drops support for
+  the Debian Jessie release.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`Piuparts <task-piuparts>`: Compress processed base tarball for pre-1.3
+  compatibility. (`#638
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/638>`__)
+
+
+General
+~~~~~~~
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#648 <https://salsa.debian.org/freexian-team/debusine/-/issues/648>`__,
+  `#670 <https://salsa.debian.org/freexian-team/debusine/-/issues/670>`__
+
+
 .. _release-0.8.0:
 
 0.8.0 (2024-12-26)

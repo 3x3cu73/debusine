@@ -1,1 +1,0 @@
-Add workflows split-button pulldown to base template.

@@ -1,1 +1,0 @@
-Fix looking up the architecture from a lookup that returns an artifact from a collection.

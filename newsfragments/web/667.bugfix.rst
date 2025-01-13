@@ -1,3 +1,0 @@
-Return 404 when trying to view incomplete files, rather than logging a noisy traceback.
-Don't link to incomplete files, and mark them as "(incomplete)".
-Mark artifacts as incomplete in artifact lists if any of their files are incomplete.
