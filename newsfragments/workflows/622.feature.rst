@@ -1,1 +1,0 @@
-:ref:`autopkgtest <workflow-autopkgtest>`, :ref:`piuparts <workflow-piuparts>`, :ref:`reverse_dependencies_autopkgtest <workflow-reverse-dependencies-autopkgtest>`, :ref:`qa <workflow-qa>`, :ref:`debian_pipeline <workflow-debian-pipeline>`: Add support for ``extra_repositories``.

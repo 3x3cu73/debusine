@@ -1,1 +1,0 @@
-Fix tests with python-debian >= 0.1.50.

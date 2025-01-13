@@ -1,3 +1,11 @@
+debusine (0.8.1) unstable; urgency=medium
+
+  * New release.
+    - Use an in-memory channel layer for tests, rather than Redis (closes:
+      #1092587).
+
+ -- Colin Watson <cjwatson@debian.org>  Mon, 13 Jan 2025 16:29:22 +0000
+
 debusine (0.8.0) unstable; urgency=medium
 
   * New release.  Highlights:

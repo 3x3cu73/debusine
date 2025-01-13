@@ -1,1 +1,0 @@
-Use an in-memory channel layer for tests, rather than Redis.

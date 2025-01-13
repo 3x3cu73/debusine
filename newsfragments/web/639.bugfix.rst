@@ -1,1 +1,0 @@
-Hide collections with the category ``workflow-internal`` from the navbar collections dropdown.

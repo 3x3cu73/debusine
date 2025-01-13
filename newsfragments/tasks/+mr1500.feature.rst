@@ -1,1 +1,0 @@
-:ref:`SimpleSystemImageBuild <task-simplesystemimagebuild>`: Switch from debos to debefivm-create for VM image creation. This also drops support for the Debian Jessie release.
