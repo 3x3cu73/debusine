@@ -368,7 +368,7 @@ class DebianLintianTest(TestCase):
     """Test the DebianLintian model."""
 
     def test_get_label(self) -> None:
-        """get_label returns shortest package name."""
+        """get_label returns package names."""
 
         def make_lintian(**kwargs: str) -> data_models.DebianLintian:
             return data_models.DebianLintian(
@@ -382,14 +382,15 @@ class DebianLintianTest(TestCase):
                 )
             )
 
+        self.assertEqual(make_lintian().get_label(), "lintian (empty)")
         self.assertEqual(
-            make_lintian(hello="hello_1.0-1.dsc").get_label(), "hello"
+            make_lintian(hello="hello_1.0-1.dsc").get_label(), "lintian: hello"
         )
         self.assertEqual(
             make_lintian(
                 libhello="libhello_1.0-1.deb", hello="hello_1.0-1.deb"
             ).get_label(),
-            "hello",
+            "lintian: hello, libhello",
         )
 
 

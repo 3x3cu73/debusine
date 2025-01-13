@@ -464,9 +464,12 @@ class DebianLintian(ArtifactData):
 
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
-        return min(
-            self.summary.package_filename.keys(), key=lambda name: len(name)
-        )
+        if self.summary.package_filename:
+            return (
+                f"lintian: {', '.join(sorted(self.summary.package_filename))}"
+            )
+        else:
+            return "lintian (empty)"
 
 
 class DebianAutopkgtestResultStatus(enum.StrEnum):
