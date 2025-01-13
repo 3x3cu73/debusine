@@ -19,3 +19,30 @@ Workspace's details page. (e.g. for `debusine.debian.net
    :glob:
 
    specs/*
+
+========================
+Runtime status workflows
+========================
+
+The runtime status can have the following values (order of checks matters
+here, first match defines the status):
+
+- "Needs input": there's at least one child work request with task type
+  WAIT and status == RUNNING where ``workflow_data['needs_input']`` is true.
+
+- "Running": there's at least one child work request with task type !=
+  WAIT and status == RUNNING.
+
+- "Waiting": there's at least one child work request with task type
+  WAIT and status == RUNNING where ``workflow_data['needs_input']`` is false.
+
+- "Pending": there's at least one child work request where status ==
+  PENDING.
+
+- "Blocked": there's at least one child work request where status == BLOCKED.
+
+- "Aborted": there's at least one child work request where status == ABORTED.
+
+- "Completed": all the child work requests are in status COMPLETED.
+
+The runtime status is accessible via ``workflow.workflow_runtime_status``.
