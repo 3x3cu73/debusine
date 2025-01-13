@@ -29,6 +29,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSystemTarball,
+    DebianUpload,
 )
 from debusine.client.models import (
     ArtifactResponse,
@@ -38,11 +39,13 @@ from debusine.client.models import (
 )
 from debusine.tasks import Piuparts, TaskConfigError
 from debusine.tasks.models import LookupMultiple, PiupartsDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
+from debusine.test.utils import create_system_tarball_data
 
 
 class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
@@ -54,6 +57,14 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         "environment": "debian/match:codename=bookworm",
         "base_tgz": 44,
     }
+
+    _binary_upload_data = DebianUpload(
+        type="dpkg",
+        changes_fields={
+            "Architecture": "amd64",
+            "Files": [{"name": "hello_1.0_amd64.deb"}],
+        },
+    )
 
     def setUp(self) -> None:  # noqa: D102
         self.task = Piuparts(self.SAMPLE_TASK_DATA)
@@ -97,13 +108,27 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # base_tgz
-                (44, CollectionCategory.ENVIRONMENTS): 44,
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (binary_artifacts_lookup, None): [421]
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self._binary_upload_data,
+                    )
+                ]
             },
         )
 
@@ -132,17 +157,31 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # base_tgz
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball",
                     CollectionCategory.ENVIRONMENTS,
-                ): 44,
+                ): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (binary_artifacts_lookup, None): [421]
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self._binary_upload_data,
+                    )
+                ]
             },
         )
 

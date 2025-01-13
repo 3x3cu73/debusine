@@ -13,7 +13,11 @@ from pathlib import Path
 from unittest.mock import call
 
 from debusine.artifacts import DebDiffArtifact
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianSourcePackage,
+)
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -21,11 +25,13 @@ from debusine.client.models import (
 )
 from debusine.tasks import DebDiff, TaskConfigError
 from debusine.tasks.models import DebDiffDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
+from debusine.test.utils import create_system_tarball_data
 
 
 class DebDiffTaskTests(ExternalTaskHelperMixin[DebDiff], TestCase):
@@ -105,10 +111,26 @@ class DebDiffTaskTests(ExternalTaskHelperMixin[DebDiff], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
-                # input.artifact
-                (421, None): 421,
-                (123, None): 123,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifacts
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
+                (123, None): ArtifactInfo(
+                    id=123,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             }
         )
 

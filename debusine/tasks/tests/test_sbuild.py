@@ -29,6 +29,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
+    DebianSourcePackage,
     DoseDistCheck,
 )
 from debusine.client.debusine import Debusine
@@ -36,12 +37,16 @@ from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import Sbuild, TaskConfigError
 from debusine.tasks.executors import ExecutorInterface
 from debusine.tasks.models import SbuildDynamicData, WorkerType
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
 class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
@@ -76,9 +81,19 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
-                (5, None): 5,
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             },
             settings={
                 "DEBUSINE_FQDN": "debusine.example.com",
@@ -100,7 +115,13 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         task_db = FakeTaskDatabase(
             single_lookups={
                 # input.source_artifact
-                (5, None): 5
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                )
             },
             settings={
                 "DEBUSINE_FQDN": "debusine.example.com",

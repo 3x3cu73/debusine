@@ -26,7 +26,12 @@ from django.utils import timezone
 from django.utils.http import urlencode
 from rest_framework import status
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    ArtifactData,
+    DebianSourcePackage,
+    DebianUpload,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -1686,6 +1691,13 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         cls.unsigned, _ = cls.playground.create_artifact(
             paths=cls.unsigned_files,
             category=ArtifactCategory.UPLOAD,
+            data=DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": name} for name in cls.unsigned_files],
+                },
+            ),
             create_files=True,
             skip_add_files_in_store=True,
         )
@@ -1776,6 +1788,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         cls,
         paths: list[str] | dict[str, bytes] | None = None,
         category: ArtifactCategory = ArtifactCategory.UPLOAD,
+        data: ArtifactData | None = None,
     ) -> Artifact:
         """
         Create a signed upload artifact.
@@ -1786,16 +1799,24 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         :param category: the upload artifact category, defaulting to
           `debian:upload`
         """
+        if paths is None:
+            paths = {
+                **cls.unsigned_files,
+                "foo_1.0.dsc": b"signed dsc",
+                "foo_1.0_source.changes": b"signed changes",
+            }
+        if data is None:
+            data = DebianUpload(
+                type="dpkg",
+                changes_fields={
+                    "Architecture": "source",
+                    "Files": [{"name": name} for name in paths],
+                },
+            )
         signed, _ = cls.playground.create_artifact(
-            paths=(
-                paths
-                or {
-                    **cls.unsigned_files,
-                    "foo_1.0.dsc": b"signed dsc",
-                    "foo_1.0_source.changes": b"signed changes",
-                }
-            ),
+            paths=paths,
             category=category,
+            data=data,
             create_files=True,
             skip_add_files_in_store=True,
         )
@@ -2066,7 +2087,10 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
     def test_post_wrong_category(self) -> None:
         """A `POST` request checks the category of the signed artifact."""
         signed = self.create_signed_artifact(
-            category=ArtifactCategory.SOURCE_PACKAGE
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello", version="1.0", type="dpkg", dsc_fields={}
+            ),
         )
 
         response = self.post(signed=signed)

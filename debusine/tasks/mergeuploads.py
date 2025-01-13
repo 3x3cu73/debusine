@@ -61,7 +61,7 @@ class MergeUploads(
             ),
             input_uploads_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.uploads
-            ),
+            ).get_ids(),
         )
 
     def fetch_input(self, destination: Path) -> bool:

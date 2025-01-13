@@ -24,7 +24,12 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianLintianSummary,
+    DebianSourcePackage,
+)
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -36,11 +41,13 @@ from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.lintian import LintianVersionParseError
 from debusine.tasks.models import LintianDynamicData, LintianPackageType
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
+from debusine.test.utils import create_system_tarball_data
 
 
 class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
@@ -652,9 +659,19 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
-                (5, None): 5,
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             }
         )
 

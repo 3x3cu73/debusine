@@ -13,7 +13,11 @@ from unittest import mock
 from unittest.mock import call
 
 from debusine.artifacts import Upload
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianUpload,
+)
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -21,12 +25,16 @@ from debusine.client.models import (
 )
 from debusine.tasks import MergeUploads, TaskConfigError
 from debusine.tasks.models import LookupMultiple, MergeUploadsDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
 class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
@@ -55,11 +63,38 @@ class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                     "debian/match:codename=bookworm:format=tarball:"
                     "backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
             },
             multiple_lookups={
                 # input.uploads
-                (binary_artifacts_lookup, None): [421, 666]
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Files": [{"name": "hello_1.0_amd64.deb"}],
+                            },
+                        ),
+                    ),
+                    ArtifactInfo(
+                        id=666,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "s390x",
+                                "Files": [{"name": "hello_1.0_s390x.deb"}],
+                            },
+                        ),
+                    ),
+                ]
             },
         )
 

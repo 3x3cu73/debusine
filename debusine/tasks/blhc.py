@@ -58,7 +58,7 @@ class Blhc(
             ),
             input_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.artifact
-            ),
+            ).id,
         )
 
     def _cmdline(self) -> list[str]:

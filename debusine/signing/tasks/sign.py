@@ -78,8 +78,8 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         return SignDynamicData(
             unsigned_ids=task_database.lookup_multiple_artifacts(
                 self.data.unsigned
-            ),
-            key_id=task_database.lookup_single_artifact(self.data.key),
+            ).get_ids(),
+            key_id=task_database.lookup_single_artifact(self.data.key).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:

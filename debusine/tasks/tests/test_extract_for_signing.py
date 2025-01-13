@@ -19,7 +19,11 @@ from typing import Any, AnyStr
 from unittest import mock
 
 from debusine.artifacts import LocalArtifact, SigningInputArtifact
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianBinaryPackage,
+)
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.client.models import ArtifactResponse, RemoteArtifact
 from debusine.tasks import ExtractForSigning
@@ -29,12 +33,17 @@ from debusine.tasks.models import (
     LookupMultiple,
     WorkerType,
 )
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response, create_file_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_file_response,
+    create_system_tarball_data,
+)
 
 
 def _mock_run(
@@ -110,13 +119,47 @@ class ExtractForSigningTests(
                     "debian/match:codename=bookworm:format=tarball:"
                     "backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.template_artifact
-                (2, None): 2,
+                (2, None): ArtifactInfo(
+                    id=2,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
+                        srcpkg_name="template",
+                        srcpkg_version="1.0",
+                        deb_fields={},
+                        deb_control_files=[],
+                    ),
+                ),
             },
             multiple_lookups={
                 # input.binary_artifacts
-                (LookupMultiple.parse_obj([3, 4]), None): [3, 4]
+                (LookupMultiple.parse_obj([3, 4]), None): [
+                    ArtifactInfo(
+                        id=3,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=DebianBinaryPackage(
+                            srcpkg_name="unsigned",
+                            srcpkg_version="1.0",
+                            deb_fields={"Package": "unsigned-1"},
+                            deb_control_files=[],
+                        ),
+                    ),
+                    ArtifactInfo(
+                        id=4,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=DebianBinaryPackage(
+                            srcpkg_name="unsigned",
+                            srcpkg_version="1.0",
+                            deb_fields={"Package": "unsigned-2"},
+                            deb_control_files=[],
+                        ),
+                    ),
+                ]
             },
         )
 

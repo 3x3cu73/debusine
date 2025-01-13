@@ -37,6 +37,8 @@ from debusine.artifacts import (
 )
 from debusine.artifacts.models import (
     ArtifactCategory,
+    DebusineSigningInput,
+    DebusineSigningKey,
     DebusineSigningOutput,
     EmptyArtifactData,
     KeyPurpose,
@@ -56,6 +58,7 @@ from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask, Sign
 from debusine.signing.tasks.models import SignDynamicData
 from debusine.tasks.models import LookupMultiple, WorkerType
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
 from debusine.test import TestCase
 from debusine.utils import calculate_hash, is_command_available
@@ -240,11 +243,23 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task_db = FakeTaskDatabase(
             single_lookups={
                 # key
-                (key_lookup, None): 1,
+                (key_lookup, None): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SIGNING_KEY,
+                    data=DebusineSigningKey(
+                        purpose=KeyPurpose.UEFI, fingerprint="", public_key=""
+                    ),
+                ),
             },
             multiple_lookups={
                 # unsigned
-                (LookupMultiple.parse_obj([2]), None): [2]
+                (LookupMultiple.parse_obj([2]), None): [
+                    ArtifactInfo(
+                        id=2,
+                        category=ArtifactCategory.SIGNING_INPUT,
+                        data=DebusineSigningInput(),
+                    )
+                ]
             },
         )
 

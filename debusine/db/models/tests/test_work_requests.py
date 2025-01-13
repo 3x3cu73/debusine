@@ -87,7 +87,10 @@ from debusine.test.django import (
     TestCase,
     override_permission,
 )
-from debusine.test.utils import preserve_task_registry
+from debusine.test.utils import (
+    create_system_tarball_data,
+    preserve_task_registry,
+)
 
 
 class TestWorkflowData(BaseWorkflowData):
@@ -1158,7 +1161,9 @@ class WorkRequestTests(TestCase):
         with context.disable_permission_checks():
             tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"architecture": "amd64", "codename": "bookworm"},
+                data=create_system_tarball_data(
+                    codename="bookworm", architecture="amd64"
+                ),
             )
         collection.manager.add_artifact(tarball, user=self.scenario.user)
 

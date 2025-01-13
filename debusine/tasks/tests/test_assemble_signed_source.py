@@ -26,6 +26,8 @@ from debusine.artifacts import LocalArtifact, SourcePackage, Upload
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
+    DebusineSigningOutput,
     KeyPurpose,
 )
 from debusine.artifacts.playground import ArtifactPlayground
@@ -41,12 +43,17 @@ from debusine.tasks.models import (
     LookupMultiple,
     WorkerType,
 )
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response, create_file_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_file_response,
+    create_system_tarball_data,
+)
 
 
 class AssembleSignedSourceTests(
@@ -116,13 +123,34 @@ class AssembleSignedSourceTests(
                     "debian/match:codename=bookworm:format=tarball:"
                     "backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # template
-                (11, None): 11,
+                (11, None): ArtifactInfo(
+                    id=11,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
+                        srcpkg_name="template",
+                        srcpkg_version="1.0",
+                        deb_fields={},
+                        deb_control_files=[],
+                    ),
+                ),
             },
             multiple_lookups={
                 # signed
-                (LookupMultiple.parse_obj([12]), None): [12]
+                (LookupMultiple.parse_obj([12]), None): [
+                    ArtifactInfo(
+                        id=12,
+                        category=ArtifactCategory.SIGNING_OUTPUT,
+                        data=DebusineSigningOutput(
+                            purpose=KeyPurpose.UEFI, fingerprint="", results=[]
+                        ),
+                    )
+                ]
             },
         )
 

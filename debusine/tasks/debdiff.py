@@ -57,7 +57,7 @@ class DebDiff(
                 None
                 if self.data.input.source_artifacts is None
                 else [
-                    task_database.lookup_single_artifact(artifact)
+                    task_database.lookup_single_artifact(artifact).id
                     for artifact in self.data.input.source_artifacts
                 ]
             ),
@@ -65,7 +65,7 @@ class DebDiff(
                 None
                 if self.data.input.binary_artifacts is None
                 else [
-                    task_database.lookup_multiple_artifacts(artifact)
+                    task_database.lookup_multiple_artifacts(artifact).get_ids()
                     for artifact in self.data.input.binary_artifacts
                 ]
             ),

@@ -103,13 +103,13 @@ class Autopkgtest(
             ),
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
-            ),
+            ).id,
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
-            ),
+            ).get_ids(),
             input_context_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.context_artifacts
-            ),
+            ).get_ids(),
         )
 
     def check_directory_for_consistency_errors(
