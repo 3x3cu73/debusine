@@ -165,6 +165,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         assert self.work_request_id is not None
         assert self._files is not None
         assert self._key is not None
+        assert self._permission_check is not None
 
         with self.open_debug_log_file("cmd-output.log", mode="wb") as log_file:
             # Upload.files_contain_changes checks that there is exactly one
@@ -181,6 +182,8 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
                     signature_path,
                     SigningMode.DEBSIGN,
                     self.work_request_id,
+                    username=self._permission_check.username,
+                    resource=self._permission_check.resource,
                     log_file=log_file,
                 )
             except Exception as e:

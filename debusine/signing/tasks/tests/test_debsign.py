@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
     DebianUpload,
     EmptyArtifactData,
 )
+from debusine.assets.models import AssetCategory
 from debusine.client.models import (
     ArtifactResponse,
     AssetPermissionCheckResponse,
@@ -259,6 +260,9 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.work_request_id = 1
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
+        task._permission_check = AssetPermissionCheckResponse(
+            has_permission=True, username="testuser", resource={}
+        )
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
         task._debug_log_files_directory = debug_log_files_directory
@@ -287,6 +291,11 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.work_request_id = 1
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
+        task._permission_check = AssetPermissionCheckResponse(
+            has_permission=True,
+            username="testuser",
+            resource={"package": "foo"},
+        )
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
         task._debug_log_files_directory = debug_log_files_directory
@@ -304,6 +313,8 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             execute_directory / "output" / "foo.changes",
             SigningMode.DEBSIGN,
             1,
+            username="testuser",
+            resource={"package": "foo"},
             log_file=mock.ANY,
         )
 
@@ -386,6 +397,13 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
+        debusine_mock.asset_permission_check.return_value = (
+            AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                resource={},
+            )
+        )
         task.work_request_id = 1
         task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -396,6 +414,15 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
             self.assertTrue(task.execute())
+
+        debusine_mock.asset_permission_check.assert_called_once_with(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=f"openpgp:{key.fingerprint}",
+            permission_name="sign_with",
+            artifact_id=upload_id,
+            work_request_id=task.work_request_id,
+            workspace=task.workspace_name,
+        )
 
         # The task uploaded an artifact with the expected properties.
         self.assertEqual(len(uploaded_paths), 3)
