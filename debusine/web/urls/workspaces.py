@@ -17,7 +17,7 @@ app_name = "workspaces"
 
 workspace_urlpatterns: list[URLPattern | URLResolver] = [
     path(
-        "view/",
+        "",
         views.WorkspaceDetailView.as_view(),
         name="detail",
     ),

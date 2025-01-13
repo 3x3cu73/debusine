@@ -64,7 +64,7 @@ class WorkspaceManagerTests(TestCase):
         """Test the get_absolute_url method."""
         self.assertEqual(
             self.scenario.workspace.get_absolute_url(),
-            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/view/",
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
         )
 
     def test_get_roles_model(self) -> None:
