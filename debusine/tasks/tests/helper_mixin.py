@@ -37,7 +37,11 @@ from debusine.client.models import (
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.tasks.models import LookupMultiple, LookupSingle
-from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
+from debusine.tasks.server import (
+    ArtifactInfo,
+    MultipleArtifactInfo,
+    TaskDatabaseInterface,
+)
 from debusine.utils import extract_generic_type_arguments
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
@@ -110,11 +114,13 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         self,
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,  # noqa: U100
-    ) -> list[ArtifactInfo]:
+    ) -> MultipleArtifactInfo:
         """Pretend to look up multiple artifacts."""
         if not lookup:
-            return []
-        return self.multiple_lookups[(lookup, default_category)]
+            return MultipleArtifactInfo()
+        return MultipleArtifactInfo(
+            self.multiple_lookups[(lookup, default_category)]
+        )
 
     @overload
     def lookup_single_collection(

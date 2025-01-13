@@ -76,12 +76,9 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
     ) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
         return SignDynamicData(
-            unsigned_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
-                    self.data.unsigned
-                )
-            ],
+            unsigned_ids=task_database.lookup_multiple_artifacts(
+                self.data.unsigned
+            ).get_ids(),
             key_id=task_database.lookup_single_artifact(self.data.key).id,
         )
 

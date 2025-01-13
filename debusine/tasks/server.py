@@ -33,6 +33,14 @@ class ArtifactInfo:
     data: ArtifactData
 
 
+class MultipleArtifactInfo(tuple[ArtifactInfo, ...]):
+    """Information about multiple artifacts."""
+
+    def get_ids(self) -> list[int]:
+        """Return the ID of each artifact."""
+        return [item.id for item in self]
+
+
 class TaskDatabaseInterface(ABC):
     """Interface for interacting with the database from worker tasks."""
 
@@ -65,7 +73,7 @@ class TaskDatabaseInterface(ABC):
         self,
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
-    ) -> list[ArtifactInfo]:
+    ) -> MultipleArtifactInfo:
         """Look up multiple artifacts using :ref:`lookup-multiple`."""
 
     @overload

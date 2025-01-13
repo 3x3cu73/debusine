@@ -90,12 +90,9 @@ class ExtractForSigning(
             input_template_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.template_artifact
             ).id,
-            input_binary_artifacts_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
-                    self.data.input.binary_artifacts
-                )
-            ],
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ).get_ids(),
         )
 
     def fetch_input(self, destination: Path) -> bool:

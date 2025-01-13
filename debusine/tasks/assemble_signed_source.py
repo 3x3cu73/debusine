@@ -104,12 +104,9 @@ class AssembleSignedSource(
             template_id=task_database.lookup_single_artifact(
                 self.data.template
             ).id,
-            signed_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
-                    self.data.signed
-                )
-            ],
+            signed_ids=task_database.lookup_multiple_artifacts(
+                self.data.signed
+            ).get_ids(),
         )
 
     def _check_category(

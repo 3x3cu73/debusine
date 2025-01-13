@@ -70,12 +70,9 @@ class Piuparts(
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ),
-            input_binary_artifacts_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
-                    self.data.input.binary_artifacts
-                )
-            ],
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ).get_ids(),
             base_tgz_id=self.get_environment(
                 task_database,
                 self.data.base_tgz,

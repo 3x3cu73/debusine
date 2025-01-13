@@ -107,12 +107,9 @@ class Lintian(
                     self.data.input.source_artifact
                 ).id
             ),
-            input_binary_artifacts_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
-                    self.data.input.binary_artifacts
-                )
-            ],
+            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
+                self.data.input.binary_artifacts
+            ).get_ids(),
         )
 
     @classmethod

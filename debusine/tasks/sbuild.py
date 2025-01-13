@@ -97,12 +97,11 @@ class Sbuild(
                 )
             ),
             input_source_artifact_id=input_source_artifact.id,
-            input_extra_binary_artifacts_ids=[
-                result.id
-                for result in task_database.lookup_multiple_artifacts(
+            input_extra_binary_artifacts_ids=(
+                task_database.lookup_multiple_artifacts(
                     self.data.input.extra_binary_artifacts
-                )
-            ],
+                ).get_ids()
+            ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
         )
 

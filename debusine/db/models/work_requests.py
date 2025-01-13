@@ -70,7 +70,11 @@ from debusine.tasks.models import (
     OutputData,
     TaskTypes,
 )
-from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
+from debusine.tasks.server import (
+    ArtifactInfo,
+    MultipleArtifactInfo,
+    TaskDatabaseInterface,
+)
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
@@ -2035,7 +2039,7 @@ class TaskDatabase(TaskDatabaseInterface):
         self,
         lookup: LookupMultiple | None,
         default_category: CollectionCategory | None = None,
-    ) -> list[ArtifactInfo]:
+    ) -> MultipleArtifactInfo:
         """
         Look up multiple artifacts.
 
@@ -2050,7 +2054,7 @@ class TaskDatabase(TaskDatabaseInterface):
         # Import here to prevent circular imports
         from debusine.server.collections.lookup import lookup_multiple
 
-        return (
+        return MultipleArtifactInfo(
             []
             if lookup is None
             else [
