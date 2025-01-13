@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import QueryDict
 from django.utils.datastructures import MultiValueDict
 
 try:
@@ -782,23 +783,31 @@ class WorkflowFilterFormTests(TestCase):
 
     def test_statuses_field(self) -> None:
         """Test statuses field."""
-        self.assertEqual(
-            self.form.fields["statuses"].widget.choices,
-            sorted(WorkRequest.Statuses.choices),
+        choices = sorted(WorkRequest.Statuses.choices)
+        choices.remove(("running", "Running"))
+
+        choices.extend(
+            [
+                (f"running__{value}", f"running__{label}")
+                for value, label in WorkRequest.RuntimeStatuses.choices
+            ]
         )
+        choices.extend([("running__any", "running__Any")])
+
+        self.assertEqual(self.form.fields["statuses"].widget.choices, choices)
 
     def test_runtime_statuses_field(self) -> None:
         """Test runtime_statuses field."""
         self.assertEqual(
             self.form.fields["runtime_statuses"].widget.choices,
             [
-                ("Needs_Input", "Needs Input"),
-                ("Running", "Running"),
-                ("Waiting", "Waiting"),
-                ("Pending", "Pending"),
-                ("Aborted", "Aborted"),
-                ("Completed", "Completed"),
-                ("Blocked", "Blocked"),
+                ("needs_input", "Needs Input"),
+                ("running", "Running"),
+                ("waiting", "Waiting"),
+                ("pending", "Pending"),
+                ("aborted", "Aborted"),
+                ("completed", "Completed"),
+                ("blocked", "Blocked"),
             ],
         )
 
@@ -847,3 +856,30 @@ class WorkflowFilterFormTests(TestCase):
     def test_with_failed_work_requests_failed_field(self) -> None:
         """Test with_failed_work_requests field."""
         self.assertIn("with_failed_work_requests", self.form.fields)
+
+    def test_statuses_runtime_statuses(self) -> None:
+        """Test statuses_runtime_statuses() generated HTML."""
+        self.form.data = QueryDict(
+            "statuses=pending&statuses=running__needs_input"
+        )
+        self.assertHTMLEqual(
+            self.form.statuses_runtime_statuses(),
+            """
+            <select name="statuses" id="id_statuses" multiple>
+                <option value="pending" selected>Pending</option>
+                <optgroup label="Running"><option value="running__needs_input"
+                        selected>Needs Input</option>
+                    <option value="running__running">Running</option>
+                    <option value="running__waiting">Waiting</option>
+                    <option value="running__pending">Pending</option>
+                    <option value="running__aborted">Aborted</option>
+                    <option value="running__completed">Completed</option>
+                    <option value="running__blocked">Blocked</option>
+                    <option value="running__any">Any</option>
+                </optgroup>
+            <option value="completed">Completed</option>
+            <option value="aborted">Aborted</option>
+            <option value="blocked">Blocked</option>
+            </select>
+            """,
+        )

@@ -49,5 +49,6 @@ class WorkflowRuntimeStatusSmallTests(TestCase):
 
         self.assertHTMLEqual(
             actual,
+            '<span class="badge text-bg-secondary" title="Running">R</span>'
             '<span class="badge text-bg-dark" title="Blocked">B</span>',
         )

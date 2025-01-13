@@ -493,13 +493,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
 
 
 class _RuntimeStatuses(models.TextChoices):
-    NEEDS_INPUT = "Needs_Input", "Needs Input"
-    RUNNING = "Running", "Running"
-    WAITING = "Waiting", "Waiting"
-    PENDING = "Pending", "Pending"
-    ABORTED = "Aborted", "Aborted"
-    COMPLETED = "Completed", "Completed"
-    BLOCKED = "Blocked", "Blocked"
+    NEEDS_INPUT = "needs_input", "Needs Input"
+    RUNNING = "running", "Running"
+    WAITING = "waiting", "Waiting"
+    PENDING = "pending", "Pending"
+    ABORTED = "aborted", "Aborted"
+    COMPLETED = "completed", "Completed"
+    BLOCKED = "blocked", "Blocked"
 
 
 class WorkRequest(models.Model):

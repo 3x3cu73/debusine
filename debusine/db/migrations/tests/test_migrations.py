@@ -1906,3 +1906,54 @@ class MigrationTests(TestCase):
             .values_list("task_data"),
             new_old_work_requests,
         )
+
+    def test_workrequest_workflow_runtime_status_use_value(self) -> None:
+        """Test WorkRequest workflow_runtime_status uses value not UI string."""
+        migrate_from = [("db", "0114_user_manager_with_permissions")]
+        migrate_to = [
+            ("db", "0115_workrequest_workflow_runtime_status_use_value")
+        ]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        old_work_request = old_apps.get_model(
+            "db", "WorkRequest"
+        ).objects.create(
+            created_by_id=self.get_test_user_for_apps(old_apps).id,
+            task_name="foo",
+            workspace=old_apps.get_model("db", "Workspace").objects.get(
+                name=DEFAULT_WORKSPACE_NAME
+            ),
+            workflow_runtime_status="Needs Input",
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        self.assertEqual(
+            NewWorkRequest.objects.get(
+                pk=old_work_request.pk
+            ).workflow_runtime_status,
+            "needs_input",
+        )
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        self.assertEqual(
+            OldWorkRequest.objects.get(
+                pk=old_work_request.pk
+            ).workflow_runtime_status,
+            "Needs Input",
+        )

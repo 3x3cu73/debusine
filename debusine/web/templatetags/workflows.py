@@ -10,6 +10,7 @@
 """Template tag library for workflows."""
 from django import template
 from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
 from debusine.db.models import WorkRequest
 
@@ -21,61 +22,70 @@ def workflow_runtime_status_small(workflow: WorkRequest) -> str:
     """
     Render workflow runtime status component.
 
-    If the status is not running: returns badge with one-letter for the
-    Status.
-    If the status is running: returns badge with the RuntimeStatus.
+    It displays a badge with one letter for the workflow.status. If the
+    status is RUNNING, it displays a second batch with
+    workflow.workflow_runtime_status.
     """
-    statuses_formatting = {
-        WorkRequest.Statuses.PENDING: ("Pending", "secondary", "P"),
-        WorkRequest.Statuses.RUNNING: ("Running", "secondary", "R"),
-        WorkRequest.Statuses.COMPLETED: ("Completed", "primary", "C"),
-        WorkRequest.Statuses.ABORTED: ("Aborted", "dark", "A"),
-        WorkRequest.Statuses.BLOCKED: ("Blocked", "dark", "B"),
+    statuses_formatting: dict[WorkRequest.Statuses, tuple[str, str]] = {
+        WorkRequest.Statuses.PENDING: ("secondary", "P"),
+        WorkRequest.Statuses.RUNNING: ("secondary", "R"),
+        WorkRequest.Statuses.COMPLETED: ("primary", "C"),
+        WorkRequest.Statuses.ABORTED: ("dark", "A"),
+        WorkRequest.Statuses.BLOCKED: ("dark", "B"),
     }
 
-    runtime_status_formatting = {
+    runtime_status_formatting: dict[
+        WorkRequest.RuntimeStatuses, tuple[str, str]
+    ] = {
         WorkRequest.RuntimeStatuses.NEEDS_INPUT: (
-            "Input needed",
             "secondary",
             "I",
         ),
-        WorkRequest.RuntimeStatuses.RUNNING: ("Running", "secondary", "R"),
-        WorkRequest.RuntimeStatuses.WAITING: ("Waiting", "secondary", "W"),
-        WorkRequest.RuntimeStatuses.PENDING: ("Pending", "secondary", "P"),
-        WorkRequest.RuntimeStatuses.ABORTED: ("Aborted", "dark", "A"),
-        WorkRequest.RuntimeStatuses.COMPLETED: ("Completed", "primary", "C"),
-        WorkRequest.RuntimeStatuses.BLOCKED: ("Blocked", "dark", "B"),
+        WorkRequest.RuntimeStatuses.RUNNING: ("secondary", "R"),
+        WorkRequest.RuntimeStatuses.WAITING: ("secondary", "W"),
+        WorkRequest.RuntimeStatuses.PENDING: ("secondary", "P"),
+        WorkRequest.RuntimeStatuses.ABORTED: ("dark", "A"),
+        WorkRequest.RuntimeStatuses.COMPLETED: ("primary", "C"),
+        WorkRequest.RuntimeStatuses.BLOCKED: ("dark", "B"),
     }
 
     if workflow.status == WorkRequest.Statuses.RUNNING:
         # Return badge with the workflow.workflow_runtime_status only
         assert workflow.workflow_runtime_status
-
-        runtime_status_title, runtime_status_color, runtime_status_text = (
-            runtime_status_formatting[
-                WorkRequest.RuntimeStatuses(workflow.workflow_runtime_status)
-            ]
+        workflow_runtime_status = WorkRequest.RuntimeStatuses(
+            workflow.workflow_runtime_status
         )
 
-        return format_html(
-            ' <span title="{runtime_status_title}" '
+        runtime_status_color, runtime_status_text = runtime_status_formatting[
+            workflow_runtime_status
+        ]
+        runtime_status_title = workflow_runtime_status.label
+
+        runtime_status_html = format_html(
+            ' <span title="{runtime_status_title}"'
             'class="badge text-bg-{runtime_status_color}">'
             '{runtime_status_text}</span>',
             runtime_status_title=runtime_status_title,
             runtime_status_color=runtime_status_color,
             runtime_status_text=runtime_status_text,
         )
+    else:
+        runtime_status_html = SafeString("")
 
-    status_title, status_color, status_text = statuses_formatting[
-        WorkRequest.Statuses(workflow.status)
-    ]
+    status = WorkRequest.Statuses(workflow.status)
+
+    status_color, status_text = statuses_formatting[status]
+
+    status_title = status.label
 
     html = format_html(
         '<span title="{status_title}" class="badge text-bg-{status_color}">'
-        '{status_text}</span>',
+        '{status_text}</span>'
+        '{runtime_status_html}',
         status_title=status_title,
         status_color=status_color,
         status_text=status_text,
+        runtime_status_html=runtime_status_html,
     )
 
     return html
