@@ -1,0 +1,1 @@
+Reorganize ``/-/user/`` URLs to contain the user name, and move the logout view to ``/-/logout/``.
