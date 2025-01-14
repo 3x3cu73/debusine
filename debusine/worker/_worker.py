@@ -497,7 +497,8 @@ class Worker:
             error_message = "Task: %s is of type %s, not %s"
             error_args = (work_request.task_name, task_type, expected_task_type)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -520,7 +521,8 @@ class Worker:
             error_message = "Task: %s Error setup: %s"
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -543,7 +545,8 @@ class Worker:
             error_message = "Task: %s Error configure: %s"
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
