@@ -1544,7 +1544,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Noop has been aborted", level=logging.INFO
         ):
-            self.worker._send_task_result(11, concurrent.futures.Future())
+            await self.worker._send_task_result(11, concurrent.futures.Future())
 
         work_request_completed_update.assert_not_called()
 

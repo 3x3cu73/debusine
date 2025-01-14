@@ -579,12 +579,14 @@ class Worker:
             self._task_running.execute_logging_exceptions
         )
 
-        self._task_exec_future.add_done_callback(
-            functools.partial(
-                self._send_task_result,
-                work_request.id,
+        def send_task_result(task_exec_future: Future[bool]) -> None:
+            assert self._main_event_loop is not None
+            asyncio.run_coroutine_threadsafe(
+                self._send_task_result(work_request.id, task_exec_future),
+                self._main_event_loop,
             )
-        )
+
+        self._task_exec_future.add_done_callback(send_task_result)
 
     def _reset_state(self) -> None:
         """Reset worker to a clean state, ready for the next work request."""
@@ -595,7 +597,7 @@ class Worker:
             # work request
             self._task_lock.release()
 
-    def _send_task_result(
+    async def _send_task_result(
         self, work_request_id: int, task_exec_future: Future[bool]
     ) -> None:
         """
@@ -607,8 +609,7 @@ class Worker:
           object
         """
         # This is called unconditionally after Task completion /
-        # failure, on a separate thread (normally the Task thread),
-        # i.e. *not* in the main thread with the asyncio loop
+        # failure, in the main thread with the asyncio loop.
         assert self._task_running is not None
 
         try:
@@ -633,8 +634,11 @@ class Worker:
                 result = 'success' if task_exec_future.result() else 'failure'
 
             try:
-                self._debusine.work_request_completed_update(
-                    work_request_id, result, output_data
+                await asyncio.to_thread(
+                    self._debusine.work_request_completed_update,
+                    work_request_id,
+                    result,
+                    output_data,
                 )
             except Exception:
                 # Log this, but leave the work request running.  The server
