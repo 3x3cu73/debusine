@@ -39,6 +39,7 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
     DoseDistCheck,
 )
 from debusine.client.models import RelationType, RemoteArtifact
@@ -85,7 +86,20 @@ class Sbuild(
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
+        # TODO: avoid assert?
+        assert isinstance(input_source_artifact.data, DebianSourcePackage)
+
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
+
+        if isinstance(environment := self.data.environment, str):
+            suite_name = environment.split("=")[-1]
+            context = (
+                f"{suite_name}-{self.data.backend}-"
+                f"{self.data.host_architecture}"
+            )
+        else:
+            context = f"{self.data.backend}-{self.data.host_architecture}"
+
         return SbuildDynamicData(
             environment_id=(
                 None
@@ -103,6 +117,8 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
+            subject=input_source_artifact.data.name,
+            context=context,
         )
 
     def get_source_artifacts_ids(self) -> list[int]:
