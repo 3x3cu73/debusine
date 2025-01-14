@@ -797,15 +797,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             # Allow the execute call to finish
             lock.release()
 
-    async def test_log_work_request_cannot_report_exit(self) -> None:
-        """Worker can't report to the server, exits."""
-        # Can't catch SystemExit from main thread in async tests
-        patcher = mock.patch(
-            'debusine.worker.Worker._exit_thread', autospec=True
-        )
-        patched_exit_thread = patcher.start()
-        self.addCleanup(patcher.stop)
-
+    async def test_log_work_request_cannot_report_logs(self) -> None:
+        """Worker can't report to the server, so logs this."""
         # Mock Sbuild.execute()
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
@@ -834,8 +827,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Cannot reach server", level=logging.ERROR
         ):
-            await self.worker.connect()
-            patched_exit_thread.assert_called()
+            async with self.completed_task():
+                await self.worker.connect()
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker: ServerConfig.GetNextForWorkerResponse

@@ -592,11 +592,6 @@ class Worker:
             # work request
             self._task_lock.release()
 
-    @staticmethod
-    async def _exit_thread() -> NoReturn:  # pragma: no cover
-        """Exit current thread, mocked in tests."""
-        raise SystemExit(1)
-
     def _send_task_result(
         self, work_request_id: int, task_exec_future: Future[bool]
     ) -> None:
@@ -639,16 +634,11 @@ class Worker:
                     work_request_id, result, output_data
                 )
             except Exception:
-                # Don't leave the worker stuck in "Running" state on the server
+                # Log this, but leave the work request running.  The server
+                # will retry it when this worker next manages to connect and
+                # request a new work request to run.
                 logging.exception(
-                    "Cannot reach server to report work request completed,"
-                    " exiting."
-                )
-                # _main_event_loop initialized in main and never unset
-                assert self._main_event_loop is not None
-                # Exit main asyncio thread from this secondary thread
-                asyncio.run_coroutine_threadsafe(
-                    self._exit_thread(), self._main_event_loop
+                    "Cannot reach server to report work request completed."
                 )
         finally:
             self._reset_state()
