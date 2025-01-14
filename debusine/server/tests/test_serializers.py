@@ -16,6 +16,7 @@ from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
+from debusine.artifacts.models import RuntimeStatistics
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
@@ -43,12 +44,7 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
 )
-from debusine.tasks.models import (
-    OutputData,
-    RuntimeStatistics,
-    SbuildData,
-    SbuildInput,
-)
+from debusine.tasks.models import OutputData, SbuildData, SbuildInput
 from debusine.test import utils
 from debusine.test.django import TestCase
 

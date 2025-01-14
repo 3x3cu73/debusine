@@ -87,6 +87,10 @@ the bare data item always has the following fields:
   *runtime context* in which the task is executed. It is meant to represent
   some of the task parameters that can significantly alter the runtime
   behaviour of the task.
+* ``work_request_id`` (required): the ID of the WorkRequest corresponding to
+  the monitored task
+* ``result`` (required): duplicates the string value of the result field of
+  the associated WorkRequest
 
 For example, for the ``sbuild`` task, ``subject`` would typically be
 the source package name while ``context`` would be the name of the target
@@ -96,16 +100,17 @@ The subject and runtime context are computed dynamically by the task's
 ``compute_dynamic_data()`` method and thus stored in the corresponding
 field.
 
-The name of each item is ``TASK_TYPE:TASK_NAME:SUBJECT:CONTEXT:WORKREQUESTID``.
+The name of each item is
+``TASK_TYPE:TASK_NAME:SUBJECT:CONTEXT:WORK_REQUEST_ID``.
 
 Other collection-specific characteristics:
 
 * Data:
 
   * ``old_items_to_keep``: number of old items to keep. Defaults to 5.
-    The collection always keeps the last success and last failure, and
-    a given number of most recent entries for each subject/context
-    combination. The cleanup is automatically done when adding new items.
+    For each subject/context combination, the collection always keeps the
+    last success, the last failure, and a given number of most recent
+    entries. The cleanup is automatically done when adding new items.
 
     .. note::
 
@@ -150,10 +155,6 @@ following fields are defined in the data item:
 
 * ``timestamp`` (required): the date and time (as a Unix timestamp — cf
   ``date +%s``) of the task run
-* ``work_request_id`` (required): the ID of the WorkRequest corresponding to the
-  monitored task
-* ``result`` (required): duplicates the string value of the result field of the
-  associated WorkRequest
 * ``runtime_statistics`` (required): duplicates the value of the
   ``runtime_statistics`` key in the ``output_data`` dictionary of the
   associated WorkRequest

@@ -32,6 +32,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebusinePromise,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -1588,6 +1589,7 @@ class WorkRequestTests(TestCase):
             parent=workflow,
             task_name="noop",
         )
+        assert wr_to_retry.parent_id is not None
         wr_aborted = self.playground.create_work_request(
             parent=workflow,
             task_name="noop",
@@ -1596,20 +1598,24 @@ class WorkRequestTests(TestCase):
         wr_to_retry.mark_aborted()
         wr_aborted.mark_aborted()
 
-        data = {
-            "promise_workflow_id": wr_to_retry.parent_id,
-            "promise_category": "something",
-        }
         debusine_promise_updated = collection.manager.add_bare_data(
             category=BareDataCategory.PROMISE,
             name="test-1",
-            data={**data, "promise_work_request_id": wr_to_retry.id},
+            data=DebusinePromise(
+                promise_work_request_id=wr_to_retry.id,
+                promise_workflow_id=wr_to_retry.parent_id,
+                promise_category="something",
+            ),
             user=user,
         )
         debusine_promise_not_updated = collection.manager.add_bare_data(
             category=BareDataCategory.PROMISE,
             name="test-2",
-            data={**data, "promise_work_request_id": wr_aborted.id},
+            data=DebusinePromise(
+                promise_work_request_id=wr_aborted.id,
+                promise_workflow_id=wr_to_retry.parent_id,
+                promise_category="something",
+            ),
             user=user,
         )
 

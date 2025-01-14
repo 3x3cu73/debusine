@@ -11,12 +11,13 @@
 from typing import Any
 from unittest import TestCase
 
-import debusine.artifacts.models as data_models
-
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
+
+import debusine.artifacts.models as data_models
+from debusine.tasks.models import TaskTypes
 
 
 class EnumTests(TestCase):
@@ -32,6 +33,43 @@ class EnumTests(TestCase):
                 for el in enum_cls:
                     with self.subTest(el=el):
                         self.assertEqual(str(el), el.value)
+
+
+class DebusineHistoricalTaskRunTests(TestCase):
+    """Test the DebusineHistoricalTaskRun model."""
+
+    def test_context_valid(self) -> None:
+        """Context fields without colons are allowed."""
+        for context in ("sid/amd64", None):
+            with self.subTest(context=context):
+                data_models.DebusineHistoricalTaskRun(
+                    task_type=TaskTypes.WORKER,
+                    task_name="noop",
+                    subject="subject",
+                    context=context,
+                    timestamp=0,
+                    work_request_id=1,
+                    result="success",
+                    runtime_statistics=data_models.RuntimeStatistics(
+                        duration=1
+                    ),
+                )
+
+    def test_context_invalid(self) -> None:
+        """Context fields with colons are forbidden."""
+        with self.assertRaisesRegex(
+            ValueError, r"Context may not contain ':'; got 'sid:amd64'"
+        ):
+            data_models.DebusineHistoricalTaskRun(
+                task_type=TaskTypes.WORKER,
+                task_name="noop",
+                subject="subject",
+                context="sid:amd64",
+                timestamp=0,
+                work_request_id=1,
+                result="success",
+                runtime_statistics=data_models.RuntimeStatistics(duration=1),
+            )
 
 
 class EmptyArtifactDataTest(TestCase):

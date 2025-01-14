@@ -19,24 +19,40 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
+class BaseArtifactDataModel(pydantic.BaseModel):
+    """Base pydantic model for bare/artifact data and their components."""
+
+    class Config:
+        """Set up stricter pydantic Config."""
+
+        validate_assignment = True
+        extra = pydantic.Extra.forbid
+
+    def dict(self, **kwargs: Any) -> dict[str, Any]:
+        """Use aliases by default when serializing."""
+        kwargs.setdefault("by_alias", True)
+        return super().dict(**kwargs)
+
+
 class BareDataCategory(enum.StrEnum):
     """Possible categories for bare data in collection items."""
 
     PACKAGE_BUILD_LOG = "debian:package-build-log"
     PROMISE = "debusine:promise"
+    HISTORICAL_TASK_RUN = "debusine:historical-task-run"
 
     # Only implemented in tests.
     TEST = "debusine:test"
 
 
-class DebusinePromise(pydantic.BaseModel):
+class DebusinePromise(BaseArtifactDataModel):
     """Pydantic model for debusine promise data."""
 
     promise_work_request_id: int
     promise_workflow_id: int
     promise_category: str
 
-    class Config:
+    class Config(BaseArtifactDataModel.Config):
         """Allow extra fields."""
 
         extra = pydantic.Extra.allow
@@ -56,6 +72,56 @@ class DebusinePromise(pydantic.BaseModel):
                     f"'promise_' is not allowed."
                 )
 
+        return values
+
+
+class RuntimeStatistics(BaseArtifactDataModel):
+    """Runtime statistics about a completed task."""
+
+    #: Runtime duration of task, in seconds.
+    duration: int | None = None
+
+    #: Amount of CPU time used (both user and system), in seconds.
+    cpu_time: int | None = None
+
+    #: Maximum disk space used, in bytes.
+    disk_space: int | None = None
+
+    #: Maximum RAM used, in bytes.
+    memory: int | None = None
+
+    #: Available disk space when the task started, in bytes; may be rounded.
+    available_disk_space: int | None = None
+
+    #: Available RAM when the task started, in bytes; may be rounded.
+    available_memory: int | None = None
+
+    #: Number of CPU cores on the worker that ran the task.
+    cpu_count: int | None = None
+
+
+class DebusineHistoricalTaskRun(BaseArtifactDataModel):
+    """Pydantic model for historical task runs."""
+
+    # Really TaskTypes, but for layering reasons we don't want to import
+    # from debusine.tasks here.
+    task_type: str
+    task_name: str
+    subject: str
+    context: str | None = None
+    timestamp: int
+    work_request_id: int
+    # Really WorkRequest.Results, but for layering reasons we don't want to
+    # import from debusine.db here.
+    result: str
+    runtime_statistics: RuntimeStatistics
+
+    @pydantic.validator("context")
+    @classmethod
+    def validate_context(cls, values: str | None) -> str | None:
+        """Check `context` field.  Colons would break item name framing."""
+        if values is not None and ":" in values:
+            raise ValueError(f"Context may not contain ':'; got {values!r}")
         return values
 
 
@@ -101,21 +167,6 @@ SINGLETON_COLLECTION_CATEGORIES = {
     CollectionCategory.PACKAGE_BUILD_LOGS,
     CollectionCategory.TASK_HISTORY,
 }
-
-
-class BaseArtifactDataModel(pydantic.BaseModel):
-    """Base pydantic model for artifact data and their components."""
-
-    class Config:
-        """Set up stricter pydantic Config."""
-
-        validate_assignment = True
-        extra = pydantic.Extra.forbid
-
-    def dict(self, **kwargs: Any) -> dict[str, Any]:
-        """Use aliases by default when serializing."""
-        kwargs.setdefault("by_alias", True)
-        return super().dict(**kwargs)
 
 
 class ArtifactData(BaseArtifactDataModel, abc.ABC):

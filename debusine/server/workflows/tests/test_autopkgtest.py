@@ -12,7 +12,11 @@
 from collections.abc import Iterable
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    BareDataCategory,
+    DebusinePromise,
+)
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
@@ -219,6 +223,11 @@ class AutopkgtestWorkflowTests(TestCase):
             w.work_request.internal_collection,
             "build-amd64",
             category=BareDataCategory.PROMISE,
+            data=DebusinePromise(
+                promise_work_request_id=w.work_request.id + 1,
+                promise_workflow_id=w.work_request.id,
+                promise_category=ArtifactCategory.UPLOAD,
+            ),
         )
 
         with self.assertRaisesRegex(
