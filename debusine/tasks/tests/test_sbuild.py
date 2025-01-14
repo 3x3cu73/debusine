@@ -105,6 +105,36 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+                subject="hello",
+                context="bookworm-unshare-amd64",
+            ),
+        )
+
+    def test_compute_dynamic_data_environment(self) -> None:
+        """Dynamic data includes environment ID if relevant."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                )
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            SbuildDynamicData(
+                input_source_artifact_id=5,
+                binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+                subject="hello",
+                context="schroot-amd64",
             ),
         )
 
