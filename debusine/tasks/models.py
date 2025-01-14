@@ -592,6 +592,17 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: work request.
     parameter_summary: str | None = None
 
+    #: An abstract string value representing the subject of the task, for
+    #: the purpose of recording statistics.  It is meant to group possible
+    #: inputs into groups that we expect to behave similarly.
+    subject: str | None = None
+
+    #: An abstract string value representing the runtime context in which
+    #: the task is executed, for the purpose of recording statistics.  It is
+    #: meant to represent some of the task parameters that can significantly
+    #: alter the runtime behaviour of the task.
+    context: str | None = None
+
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""
