@@ -602,17 +602,28 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(count, times)
 
     @asynccontextmanager
-    async def completed_task(self) -> AsyncGenerator[None]:
-        """Context manager that waits for a task to complete."""
+    async def completed_task(
+        self, *, keep_state: bool = False
+    ) -> AsyncGenerator[None]:
+        """
+        Context manager that waits for a task to complete.
+
+        :param keep_state: If True, don't reset state at the end of the
+          task, to allow tests to inspect it.
+        """
         assert self.worker is not None
         assert self.worker._main_event_loop is not None
 
         completed = asyncio.Event()
+        original_reset_state = self.worker._reset_state
 
         async def report_completed(worker: Worker) -> None:
-            # Worker._reset_state would do this; we should clean up too.
-            if worker._task_lock.locked():  # pragma: no cover
-                worker._task_lock.release()
+            if keep_state:
+                # Worker._reset_state would do this; we should clean up too.
+                if worker._task_lock.locked():  # pragma: no cover
+                    worker._task_lock.release()
+            else:
+                original_reset_state()
 
             completed.set()
 
@@ -670,7 +681,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.patch_debusine_work_request_completed_update()
         )
 
-        async with self.completed_task():
+        async with self.completed_task(keep_state=True):
             await self.worker.connect()
 
         # The WorkRequest is executed...
