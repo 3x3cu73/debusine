@@ -2402,12 +2402,17 @@ broken-packages: 4
         )
         self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
 
-    def test_label_no_subject(self) -> None:
-        """Test get_label if dynamic_data's subject is None."""
+    def test_label_subject_is_none(self) -> None:
+        """Test get_label if dynamic_data.subject is None."""
+        self.assertEqual(self.task.get_label(), "build a package")
+
+    def test_label_dynamic_data_is_none(self) -> None:
+        """Test get_label if dynamic_data is None."""
+        self.task.dynamic_data = None
         self.assertEqual(self.task.get_label(), "build a package")
 
     def test_label_package_subject(self) -> None:
-        """Test get_label if dynamic_data's subject is set."""
+        """Test get_label if dynamic_data.subject is set."""
         self.task.dynamic_data = SbuildDynamicData(
             input_source_artifact_id=1, environment_id=2, subject="hello"
         )
