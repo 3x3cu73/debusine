@@ -107,12 +107,12 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
-                subject="hello",
+                subject="hello_1.0",
                 context="bookworm-unshare-amd64",
             ),
         )
 
-        self.assertEqual(self.task._package_name, "hello")
+        self.assertEqual(self.task._source_artifact_label, "hello_1.0")
 
     def test_compute_dynamic_data_environment(self) -> None:
         """Dynamic data includes environment ID if relevant."""
@@ -137,7 +137,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             SbuildDynamicData(
                 input_source_artifact_id=5,
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
-                subject="hello",
+                subject="hello_1.0",
                 context="schroot-amd64",
             ),
         )
@@ -2651,11 +2651,11 @@ broken-packages: 4
         )
         self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
 
-    def test_label_no_package_name(self) -> None:
+    def test_label_no_source_artifact_label(self) -> None:
         """Test get_label if package name not set."""
         self.assertEqual(self.task.get_label(), "build a package")
 
-    def test_label_package_name(self) -> None:
+    def test_label_package_source_artifact_label(self) -> None:
         """Test get_label if package name is set."""
-        self.task._package_name = "hello"
-        self.assertEqual(self.task.get_label(), "build hello")
+        self.task._source_artifact_label = "hello_1.0"
+        self.assertEqual(self.task.get_label(), "build hello_1.0")
