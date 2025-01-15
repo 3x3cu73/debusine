@@ -602,17 +602,28 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         self.assertEqual(count, times)
 
     @asynccontextmanager
-    async def completed_task(self) -> AsyncGenerator[None]:
-        """Context manager that waits for a task to complete."""
+    async def completed_task(
+        self, *, keep_state: bool = False
+    ) -> AsyncGenerator[None]:
+        """
+        Context manager that waits for a task to complete.
+
+        :param keep_state: If True, don't reset state at the end of the
+          task, to allow tests to inspect it.
+        """
         assert self.worker is not None
         assert self.worker._main_event_loop is not None
 
         completed = asyncio.Event()
+        original_reset_state = self.worker._reset_state
 
         async def report_completed(worker: Worker) -> None:
-            # Worker._reset_state would do this; we should clean up too.
-            if worker._task_lock.locked():  # pragma: no cover
-                worker._task_lock.release()
+            if keep_state:
+                # Worker._reset_state would do this; we should clean up too.
+                if worker._task_lock.locked():  # pragma: no cover
+                    worker._task_lock.release()
+            else:
+                original_reset_state()
 
             completed.set()
 
@@ -670,7 +681,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             self.patch_debusine_work_request_completed_update()
         )
 
-        async with self.completed_task():
+        async with self.completed_task(keep_state=True):
             await self.worker.connect()
 
         # The WorkRequest is executed...
@@ -786,15 +797,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             # Allow the execute call to finish
             lock.release()
 
-    async def test_log_work_request_cannot_report_exit(self) -> None:
-        """Worker can't report to the server, exits."""
-        # Can't catch SystemExit from main thread in async tests
-        patcher = mock.patch(
-            'debusine.worker.Worker._exit_thread', autospec=True
-        )
-        patched_exit_thread = patcher.start()
-        self.addCleanup(patcher.stop)
-
+    async def test_log_work_request_cannot_report_logs(self) -> None:
+        """Worker can't report to the server, so logs this."""
         # Mock Sbuild.execute()
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
@@ -823,8 +827,8 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Cannot reach server", level=logging.ERROR
         ):
-            await self.worker.connect()
-            patched_exit_thread.assert_called()
+            async with self.completed_task():
+                await self.worker.connect()
 
     async def assert_invalid_get_next_for_worker_logging(
         self, get_next_for_worker: ServerConfig.GetNextForWorkerResponse
@@ -1540,7 +1544,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         with self.assertLogsContains(
             "Task: Noop has been aborted", level=logging.INFO
         ):
-            self.worker._send_task_result(11, concurrent.futures.Future())
+            await self.worker._send_task_result(11, concurrent.futures.Future())
 
         work_request_completed_update.assert_not_called()
 

@@ -497,7 +497,8 @@ class Worker:
             error_message = "Task: %s is of type %s, not %s"
             error_args = (work_request.task_name, task_type, expected_task_type)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -520,7 +521,8 @@ class Worker:
             error_message = "Task: %s Error setup: %s"
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -543,7 +545,8 @@ class Worker:
             error_message = "Task: %s Error configure: %s"
             error_args = (work_request.task_name, exc)
             logging.error(error_message, *error_args)
-            self._debusine.work_request_completed_update(
+            await asyncio.to_thread(
+                self._debusine.work_request_completed_update,
                 work_request.id,
                 "error",
                 OutputData(
@@ -576,12 +579,14 @@ class Worker:
             self._task_running.execute_logging_exceptions
         )
 
-        self._task_exec_future.add_done_callback(
-            functools.partial(
-                self._send_task_result,
-                work_request.id,
+        def send_task_result(task_exec_future: Future[bool]) -> None:
+            assert self._main_event_loop is not None
+            asyncio.run_coroutine_threadsafe(
+                self._send_task_result(work_request.id, task_exec_future),
+                self._main_event_loop,
             )
-        )
+
+        self._task_exec_future.add_done_callback(send_task_result)
 
     def _reset_state(self) -> None:
         """Reset worker to a clean state, ready for the next work request."""
@@ -592,12 +597,7 @@ class Worker:
             # work request
             self._task_lock.release()
 
-    @staticmethod
-    async def _exit_thread() -> NoReturn:  # pragma: no cover
-        """Exit current thread, mocked in tests."""
-        raise SystemExit(1)
-
-    def _send_task_result(
+    async def _send_task_result(
         self, work_request_id: int, task_exec_future: Future[bool]
     ) -> None:
         """
@@ -609,8 +609,7 @@ class Worker:
           object
         """
         # This is called unconditionally after Task completion /
-        # failure, on a separate thread (normally the Task thread),
-        # i.e. *not* in the main thread with the asyncio loop
+        # failure, in the main thread with the asyncio loop.
         assert self._task_running is not None
 
         try:
@@ -635,20 +634,18 @@ class Worker:
                 result = 'success' if task_exec_future.result() else 'failure'
 
             try:
-                self._debusine.work_request_completed_update(
-                    work_request_id, result, output_data
+                await asyncio.to_thread(
+                    self._debusine.work_request_completed_update,
+                    work_request_id,
+                    result,
+                    output_data,
                 )
             except Exception:
-                # Don't leave the worker stuck in "Running" state on the server
+                # Log this, but leave the work request running.  The server
+                # will retry it when this worker next manages to connect and
+                # request a new work request to run.
                 logging.exception(
-                    "Cannot reach server to report work request completed,"
-                    " exiting."
-                )
-                # _main_event_loop initialized in main and never unset
-                assert self._main_event_loop is not None
-                # Exit main asyncio thread from this secondary thread
-                asyncio.run_coroutine_threadsafe(
-                    self._exit_thread(), self._main_event_loop
+                    "Cannot reach server to report work request completed."
                 )
         finally:
             self._reset_state()
