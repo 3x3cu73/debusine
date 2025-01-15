@@ -39,6 +39,7 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
     DoseDistCheck,
 )
 from debusine.client.models import RelationType, RemoteArtifact
@@ -78,8 +79,6 @@ class Sbuild(
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
-        self._source_artifact_label: str | None = None
-
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
@@ -91,7 +90,11 @@ class Sbuild(
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
-        self._source_artifact_label = input_source_artifact.data.get_label()
+
+        if isinstance(input_source_artifact.data, DebianSourcePackage):
+            package_name = input_source_artifact.data.name
+        else:
+            package_name = None
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
@@ -121,7 +124,7 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=self._source_artifact_label,
+            subject=package_name,
             context=context,
         )
 
@@ -790,7 +793,10 @@ class Sbuild(
 
     def get_label(self) -> str:
         """Return the task label."""
-        if self._source_artifact_label is not None:
-            return f"build {self._source_artifact_label}"
+        if (
+            self.dynamic_data is not None
+            and self.dynamic_data.subject is not None
+        ):
+            return f"build {self.dynamic_data.subject}"
         else:
             return "build a package"
