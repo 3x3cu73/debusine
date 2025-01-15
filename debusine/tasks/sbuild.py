@@ -77,15 +77,23 @@ class Sbuild(
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
+        self._package_name: str | None = None
+
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """Resolve artifact lookups for this task."""
+        """
+        Resolve artifact lookups for this task.
+
+        Update self._package_name.
+        """
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
         # TODO: avoid assert?
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
+
+        self._package_name = input_source_artifact.data.name
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
@@ -115,7 +123,7 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=input_source_artifact.data.name,
+            subject=self._package_name,
             context=context,
         )
 
@@ -686,6 +694,7 @@ class Sbuild(
 
     def get_label(self) -> str:
         """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "build a package"
+        if self._package_name is not None:
+            return f"build {self._package_name}"
+        else:
+            return "build a package"

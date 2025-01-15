@@ -110,6 +110,8 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             ),
         )
 
+        self.assertEqual(self.task._package_name, "hello")
+
     def test_compute_dynamic_data_environment(self) -> None:
         """Dynamic data includes environment ID if relevant."""
         task_db = FakeTaskDatabase(
@@ -2402,6 +2404,11 @@ broken-packages: 4
         )
         self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
 
-    def test_label(self) -> None:
-        """Test get_label."""
+    def test_label_no_package_name(self) -> None:
+        """Test get_label if package name not set."""
         self.assertEqual(self.task.get_label(), "build a package")
+
+    def test_label_package_name(self) -> None:
+        """Test get_label if package name is set."""
+        self.task._package_name = "hello"
+        self.assertEqual(self.task.get_label(), "build hello")
