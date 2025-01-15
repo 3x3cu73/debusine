@@ -108,7 +108,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                context="bookworm-unshare-amd64",
+                context="bookworm:unshare:amd64",
             ),
         )
 
@@ -136,7 +136,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                context="schroot-amd64",
+                context="schroot:amd64",
             ),
         )
 

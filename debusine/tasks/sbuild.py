@@ -101,11 +101,11 @@ class Sbuild(
         if isinstance(environment := self.data.environment, str):
             suite_name = environment.split("=")[-1]
             context = (
-                f"{suite_name}-{self.data.backend}-"
+                f"{suite_name}:{self.data.backend}:"
                 f"{self.data.host_architecture}"
             )
         else:
-            context = f"{self.data.backend}-{self.data.host_architecture}"
+            context = f"{self.data.backend}:{self.data.host_architecture}"
 
         return SbuildDynamicData(
             environment_id=(
