@@ -27,8 +27,12 @@ from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
     DebianLintianSummary,
     DebianSourcePackage,
+    DebianSystemTarball,
+    DebianUpload,
 )
 from debusine.client.models import (
     ArtifactResponse,
@@ -40,7 +44,11 @@ from debusine.client.models import (
 from debusine.tasks import Lintian, TaskConfigError
 from debusine.tasks.executors import InstanceInterface
 from debusine.tasks.lintian import LintianVersionParseError
-from debusine.tasks.models import LintianDynamicData, LintianPackageType
+from debusine.tasks.models import (
+    LintianDynamicData,
+    LintianPackageType,
+    LookupMultiple,
+)
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
@@ -651,7 +659,6 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.configure_task(override={"input": {"binary_artifacts": [6, 7]}})
 
     def test_compute_dynamic_data(self) -> None:
-        """Dynamic data receives relevant artifact IDs."""
         task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
@@ -669,7 +676,10 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     id=5,
                     category=ArtifactCategory.SOURCE_PACKAGE,
                     data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                        name="hello",
+                        version="1.0",
+                        type="dpkg",
+                        dsc_fields={},
                     ),
                 ),
             }
@@ -677,8 +687,262 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            LintianDynamicData(environment_id=1, input_source_artifact_id=5),
+            LintianDynamicData(
+                environment_id=1,
+                input_source_artifact_id=5,
+                subject="hello",
+            ),
         )
+
+    def test_compute_dynamic_data_debian_upload_subject(self) -> None:
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianUpload(
+                        type="dpkg",
+                        changes_fields={
+                            "Source": "hello",
+                            "Architecture": "amd64",
+                            "Files": [{"name": "hello_1.0_amd64.deb"}],
+                        },
+                    ),
+                ),
+            }
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db).subject, "hello"
+        )
+
+    def test_compute_dynamic_data_source_subject_is_none(self) -> None:
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSystemTarball(
+                        filename="test.tar",
+                        vendor="debian",
+                        codename="bookworm",
+                        mirror=pydantic.parse_obj_as(
+                            pydantic.AnyUrl, "https://deb.debian.org"
+                        ),
+                        variant=None,
+                        pkglist={},
+                        architecture="amd64",
+                        with_dev=True,
+                        with_init=False,
+                    ),
+                ),
+            }
+        )
+
+        self.assertIsNone(self.task.compute_dynamic_data(task_db).subject)
+
+    def test_compute_dynamic_data_debian_binary_package(self) -> None:
+        binary_artifacts_lookup = LookupMultiple.parse_obj([6])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.BINARY_PACKAGE,
+                        data=DebianBinaryPackage(
+                            srcpkg_name="hello",
+                            srcpkg_version="1.0",
+                            deb_fields={
+                                "Package": "hello2",
+                                "Version": "1.0",
+                                "Architecture": "amd64",
+                            },
+                            deb_control_files=[],
+                        ),
+                    ),
+                ],
+            },
+        )
+
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["input"] = {"binary_artifacts": [6]}
+
+        self.task = Lintian(task_data)
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            LintianDynamicData(
+                subject="hello",
+                environment_id=1,
+                input_binary_artifacts_ids=[6],
+            ),
+        )
+
+    def test_compute_dynamic_data_debian_binary_packages_subject(self) -> None:
+        binary_artifacts_lookup = LookupMultiple.parse_obj([6])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=DebianBinaryPackages(
+                            srcpkg_name="hello",
+                            srcpkg_version="1.0",
+                            version="1.0",
+                            architecture="amd64",
+                            packages=["hello"],
+                        ),
+                    )
+                ],
+            },
+        )
+
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["input"] = {"binary_artifacts": [6]}
+
+        self.task = Lintian(task_data)
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db).subject, "hello"
+        )
+
+    def test_compute_dynamic_data_binary_debian_upload_subject(self) -> None:
+        binary_artifacts_lookup = LookupMultiple.parse_obj([6])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Source": "hello",
+                                "Architecture": "amd64",
+                                "Files": [{"name": "hello_1.0_amd64.deb"}],
+                            },
+                        ),
+                    )
+                ],
+            },
+        )
+
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["input"] = {"binary_artifacts": [6]}
+
+        self.task = Lintian(task_data)
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db).subject, "hello"
+        )
+
+    def test_compute_dynamic_data_binary_subject_is_none(self) -> None:
+        binary_artifacts_lookup = LookupMultiple.parse_obj([6])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=DebianSystemTarball(
+                            filename="test.tar",
+                            vendor="debian",
+                            codename="bookworm",
+                            mirror=pydantic.parse_obj_as(
+                                pydantic.AnyUrl, "https://deb.debian.org"
+                            ),
+                            variant=None,
+                            pkglist={},
+                            architecture="amd64",
+                            with_dev=True,
+                            with_init=False,
+                        ),
+                    )
+                ],
+            },
+        )
+
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["input"] = {"binary_artifacts": [6]}
+
+        self.task = Lintian(task_data)
+
+        self.assertIsNone(self.task.compute_dynamic_data(task_db).subject)
 
     def test_cmdline_minimum_options(self) -> None:
         """Test Lintian._cmdline minimum options."""
@@ -1340,6 +1604,16 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         ).read_text()
         self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")
 
-    def test_label(self) -> None:
+    def test_label_dynamic_data_is_none(self) -> None:
         """Test get_label."""
         self.assertEqual(self.task.get_label(), "lintian")
+
+    def test_label_dynamic_data_subject_is_none(self) -> None:
+        """Test get_label."""
+        self.task.dynamic_data = LintianDynamicData()
+        self.assertEqual(self.task.get_label(), "lintian")
+
+    def test_label_dynamic_data_subject_is_hello(self) -> None:
+        """Test get_label."""
+        self.task.dynamic_data = LintianDynamicData(subject="hello")
+        self.assertEqual(self.task.get_label(), "lintian hello")

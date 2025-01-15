@@ -691,6 +691,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
                 "input_source_artifact_id": 1,
                 "input_binary_artifacts_ids": [],
                 "environment_id": 2,
+                "subject": "hello",
             },
         )
 

@@ -16,7 +16,14 @@ from typing import Any
 from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
-from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
+from debusine.artifacts.models import (
+    CollectionCategory,
+    DebianBinaryPackage,
+    DebianBinaryPackages,
+    DebianLintianSummary,
+    DebianSourcePackage,
+    DebianUpload,
+)
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
@@ -90,6 +97,29 @@ class Lintian(
         self, task_database: TaskDatabaseInterface
     ) -> LintianDynamicData:
         """Resolve artifact lookups for this task."""
+        input_source_artifact = task_database.lookup_single_artifact(
+            self.data.input.source_artifact
+        )
+        input_binary_artifacts = task_database.lookup_multiple_artifacts(
+            self.data.input.binary_artifacts
+        )
+        subject = None
+
+        if input_source_artifact is not None:
+            data = input_source_artifact.data
+            if isinstance(data, DebianSourcePackage):
+                subject = data.name
+            elif isinstance(data, DebianUpload):
+                subject = data.changes_fields.get("Source")
+
+        if subject is None and len(input_binary_artifacts) > 0:
+            data = input_binary_artifacts[0].data
+
+            if isinstance(data, (DebianBinaryPackage, DebianBinaryPackages)):
+                subject = data.srcpkg_name
+            elif isinstance(data, DebianUpload):
+                subject = data.changes_fields.get("Source")
+
         return LintianDynamicData(
             environment_id=(
                 None
@@ -102,14 +132,11 @@ class Lintian(
             ),
             input_source_artifact_id=(
                 None
-                if self.data.input.source_artifact is None
-                else task_database.lookup_single_artifact(
-                    self.data.input.source_artifact
-                ).id
+                if input_source_artifact is None
+                else input_source_artifact.id
             ),
-            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.input.binary_artifacts
-            ).get_ids(),
+            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
+            subject=subject,
         )
 
     @classmethod
@@ -608,6 +635,10 @@ class Lintian(
 
     def get_label(self) -> str:
         """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "lintian"
+        if (
+            self.dynamic_data is not None
+            and self.dynamic_data.subject is not None
+        ):
+            return f"lintian {self.dynamic_data.subject}"
+        else:
+            return "lintian"
