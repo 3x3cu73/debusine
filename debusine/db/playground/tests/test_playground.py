@@ -180,6 +180,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 "binnmu_maintainer": (
                     "Debusine <noreply@debusine-playground.net>"
                 ),
+                "context": "unshare-all",
+                "subject": "hello_1.0-1",
             },
         )
 
@@ -727,6 +729,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
+                subject="hello_1.0-1",
+                context="unshare-all",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -856,6 +860,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
+                subject="test_2.0",
+                context="unshare-all",
             ),
         )
         self.assertIsNone(wr.parent)
