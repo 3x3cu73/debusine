@@ -164,7 +164,6 @@ Recommends:
  e2fsprogs,
  fdisk,
  mmdebstrap,
- mmdebstrap,
  mount,
  mtools,
  parted,
@@ -172,7 +171,6 @@ Recommends:
  sbuild,
  systemd,
  systemd-ukify | systemd (<< 255.1-1),
- uidmap,
  uidmap,
  xz-utils,
 Suggests:
