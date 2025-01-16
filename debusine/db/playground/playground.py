@@ -578,8 +578,10 @@ class Playground(ArtifactPlayground):
 
         :param paths: list of paths to create (will contain random data)
         :param files_size: size of the test data
-        :param category: this artifact's category (see :ref:`artifacts`)
-        :param data: key-value data for this artifact (see :ref:`artifacts`)
+        :param category: this artifact's category (see
+          :ref:`artifact-reference`)
+        :param data: key-value data for this artifact (see
+          :ref:`artifact-reference`)
         :param expiration_delay: set expiration_delay field (in days)
         :param work_request: work request that created this artifact
         :param created_by: set Artifact.created_by to it
