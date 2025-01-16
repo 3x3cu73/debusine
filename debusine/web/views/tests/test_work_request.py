@@ -155,7 +155,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         tree = self.assertHTMLValid(response)
 
         sidebar = response.context["sidebar_items"]
-        self.assertEqual(sidebar[0].value, "build a package")
+        self.assertEqual(sidebar[0].value, "build hello")
         self.assertEqual(
             sidebar[0].detail,
             f'{self.work_request.task_type} {self.work_request.task_name} task',
