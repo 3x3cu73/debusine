@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,11 +14,12 @@ from enum import StrEnum
 from pathlib import Path, PurePath
 from stat import S_IMODE
 from subprocess import CalledProcessError, CompletedProcess, PIPE
-from typing import Any, AnyStr, ClassVar, Literal, overload
+from typing import Any, AnyStr, ClassVar, Literal, Optional, overload
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
+from debusine.tasks.models import BaseTaskDataModel
 
 _backends = {}
 
@@ -46,6 +47,34 @@ class ExecutorImageCategory(StrEnum):
     IMAGE = str(ArtifactCategory.SYSTEM_IMAGE)
 
 
+class ExecutorStatistics(BaseTaskDataModel):
+    """
+    Statistics for an executor.
+
+    Similar to :py:class:`debusine.tasks.models.RuntimeStatistics`, but
+    decoupled from that since tasks involve more than their executor.
+    """
+
+    #: Maximum disk space used, in bytes.
+    disk_space: int | None = None
+
+    #: Maximum RAM used, in bytes.
+    memory: int | None = None
+
+    #: Available disk space, in bytes; may be rounded.  (This is usually a
+    #: property of the worker, but virtual machines can have more limited
+    #: disk space.)
+    available_disk_space: int | None = None
+
+    #: Available RAM, in bytes; may be rounded.  (This is usually a property
+    #: of the worker, but virtual machines can have more limited RAM.)
+    available_memory: int | None = None
+
+    #: Number of CPU cores.  (This is usually a property of the worker, but
+    #: virtual machines can have different numbers of cores.)
+    cpu_count: int | None = None
+
+
 class ExecutorInterface(ABC):
     """
     Interface for managing an executor.
@@ -57,14 +86,14 @@ class ExecutorInterface(ABC):
     backend_name: str
     image_category: ClassVar[ExecutorImageCategory]
 
-    def __init_subclass__(cls, /, backend_name, **kwargs):
+    def __init_subclass__(cls, /, backend_name: str, **kwargs: Any) -> None:
         """Register the backend in _backends."""
         super().__init_subclass__(**kwargs)
         cls.backend_name = backend_name
         _backends[backend_name] = cls
 
     @abstractmethod
-    def __init__(self, debusine_api: Debusine, system_image_id: int):
+    def __init__(self, debusine_api: Debusine, system_image_id: int) -> None:
         """
         Instantiate an ExecutorInterface.
 
@@ -117,6 +146,20 @@ class ExecutorInterface(ABC):
         can call this to generate the correct commandline for using this image.
         """
 
+    @classmethod
+    @abstractmethod
+    def get_statistics(
+        cls, instance: Optional["InstanceInterface"]
+    ) -> ExecutorStatistics:
+        """
+        Return statistics for this executor.
+
+        The worker may start collecting statistics as soon as the task
+        starts, before an instance has been created.  Some statistics may
+        not be available until an instance has been created, depending on
+        the executor.
+        """
+
 
 class InstanceInterface(ABC):
     """
@@ -131,7 +174,7 @@ class InstanceInterface(ABC):
     _gid_map: dict[str, int]
     non_root_user: str = "_debusine"
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize an InstanceInterface."""
         self._uid_map = {"root": 0}
         self._gid_map = {"root": 0}
@@ -318,7 +361,7 @@ class InstanceInterface(ABC):
         group: str = "root",
         mode: int = 0o755,
         parents: bool = False,
-    ):
+    ) -> None:
         """
         Create directory inside the instance.
 
@@ -370,7 +413,7 @@ class InstanceInterface(ABC):
         *,
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -380,13 +423,13 @@ class InstanceInterface(ABC):
         *,
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     def run(
         self,
         args: list[str],
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command in the environment.
@@ -408,7 +451,7 @@ class InstanceInterface(ABC):
         args: list[str],
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -418,7 +461,7 @@ class InstanceInterface(ABC):
         args: list[str],
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     @abstractmethod
@@ -427,7 +470,7 @@ class InstanceInterface(ABC):
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command in the environment.

@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,17 +14,16 @@ import shutil
 from unittest import mock
 
 from django.conf import settings
-from django.test import TestCase
 
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.test import setup_temp_data_directories
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class TestCommandTests(TestHelpersMixin, TestCase):
+class TestCommandTests(TestCase):
     """Tests for test command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Save settings."""
         self.original_settings = {
             'DEBUSINE_DATA_PATH': '',
@@ -36,12 +35,12 @@ class TestCommandTests(TestHelpersMixin, TestCase):
         for key in self.original_settings.keys():
             self.original_settings[key] = getattr(settings, key)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Restore settings."""
         for key in self.original_settings.keys():
             setattr(settings, key, self.original_settings[key])
 
-    def test_data_directory_removal(self):
+    def test_data_directory_removal(self) -> None:
         """Test '--keepdata'."""
         with mock.patch(
             "django.core.management.commands.test.Command.handle", autospec=True

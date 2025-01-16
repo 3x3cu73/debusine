@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -24,7 +24,6 @@ from subprocess import (
     CalledProcessError,
     CompletedProcess,
     DEVNULL,
-    PIPE,
     check_call,
     check_output,
 )
@@ -33,6 +32,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, AnyStr, ClassVar, Literal, overload
 
 import yaml
+from prometheus_client.parser import text_string_to_metric_families
 
 from debusine import utils
 from debusine.client.debusine import Debusine
@@ -40,6 +40,7 @@ from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
     ExecutorInterface,
+    ExecutorStatistics,
     ImageImportError,
     InstanceInterface,
     InstanceNotRunning,
@@ -79,15 +80,17 @@ TEMPLATES = {
 log = logging.getLogger(__name__)
 
 
-def run_incus_cmd(*args: str, suppress_stderr=False) -> str:
+def run_incus_cmd(*args: str, suppress_stderr: bool = False) -> str:
     """Execute an incus CLI command, return the output."""
     cmd = ["incus"]
     cmd.extend(args)
     log.debug("Executing %r", cmd)
-    kwargs: dict[str, Any] = {"encoding": "utf-8"}
-    if suppress_stderr:
-        kwargs["stderr"] = DEVNULL
-    return check_output(cmd, **kwargs)
+    return check_output(
+        cmd,
+        text=True,
+        encoding="utf-8",
+        stderr=DEVNULL if suppress_stderr else None,
+    )
 
 
 class IncusImageCache(ImageCache):
@@ -462,6 +465,71 @@ class IncusExecutorMixin:
         """Remove incus images from the cache."""
         run_incus_cmd("image", "rm", f"artifact/{artifact_id}")
 
+    @classmethod
+    def get_statistics(
+        cls, instance: InstanceInterface | None
+    ) -> ExecutorStatistics:
+        """Return statistics for this executor."""
+        statistics = ExecutorStatistics()
+
+        if instance is not None and instance.is_started():
+            assert isinstance(instance, IncusInstance)
+            assert instance._instance is not None
+
+            free_disk_space: int | None = None
+            free_memory: int | None = None
+            for family in text_string_to_metric_families(
+                subprocess.run(
+                    ["incus", "query", "/1.0/metrics"],
+                    capture_output=True,
+                    check=True,
+                    text=True,
+                ).stdout
+            ):
+
+                def sum_relevant_samples() -> float:
+                    return sum(
+                        sample.value
+                        for sample in family.samples
+                        if sample.labels.get("name") == instance._instance
+                    )
+
+                match family.name:
+                    case "incus_cpu_effective_total":
+                        statistics.cpu_count = int(sum_relevant_samples())
+                    case "incus_filesystem_avail_bytes":
+                        free_disk_space = int(sum_relevant_samples())
+                    case "incus_filesystem_size_bytes":
+                        statistics.available_disk_space = int(
+                            sum_relevant_samples()
+                        )
+                    case "incus_memory_MemFree_bytes":
+                        free_memory = int(sum_relevant_samples())
+                    case "incus_memory_MemTotal_bytes":
+                        statistics.available_memory = int(
+                            sum_relevant_samples()
+                        )
+
+            if (
+                statistics.available_disk_space is not None
+                and free_disk_space is not None
+            ):
+                statistics.disk_space = (
+                    statistics.available_disk_space - free_disk_space
+                )
+            if (
+                statistics.available_memory is not None
+                and free_memory is not None
+            ):
+                # TODO: This is an approximation; in particular, it doesn't take
+                # swap into account.  Incus's metrics don't seem to include
+                # available swap space, so we'd probably need to do something
+                # more complicated to sum all the relevant categories of used
+                # memory.
+                statistics.memory = statistics.available_memory - free_memory
+
+        return statistics
+
 
 class IncusLXCExecutor(
     IncusExecutorMixin, ExecutorInterface, backend_name="incus-lxc"
@@ -530,26 +598,45 @@ class IncusInstance(InstanceInterface):
 
     def _spin_until_started(
         self, sleep_time: float = 0.2, timeout: float = 60.0
-    ):
+    ) -> None:
         """Wait for an instance to become ready."""
         assert self._instance is not None
         start_time = time.monotonic()
         end_time = start_time + timeout
         while time.monotonic() < end_time:
             p = subprocess.run(
-                ["incus", "exec", self._instance, "true"],
-                stderr=PIPE,
+                [
+                    "incus",
+                    "exec",
+                    self._instance,
+                    "systemctl",
+                    "is-system-running",
+                ],
+                capture_output=True,
                 text=True,
             )
-            if p.returncode == 0:
+            stdout = p.stdout.strip()
+            stderr = p.stderr.strip()
+            if stdout in ("running", "degraded", "maintenance"):
                 return
-            if (
-                p.returncode != 1
-                or p.stderr.strip() != "Error: VM agent isn't currently running"
+            elif stdout in ("initializing", "starting"):
+                pass
+            elif (
+                p.returncode == 1
+                and stderr == "Error: VM agent isn't currently running"
             ):
-                raise InstanceNotRunning(
-                    f"Unexpected response from exec true: "
-                    f"{p.returncode}: {p.stderr}"
+                pass
+            elif p.returncode == 1 and stderr.startswith(
+                "Failed to connect to system scope bus via local transport:"
+            ):
+                pass
+            else:
+                log.warning(
+                    "Unexpected response from exec systemctl "
+                    "is-system-running: returncode: %i, stdout: %s, stderr: %s",
+                    p.returncode,
+                    p.stdout,
+                    p.stderr,
                 )
             time.sleep(sleep_time)
         raise InstanceNotRunning(
@@ -650,7 +737,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -659,7 +746,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     def do_run(
@@ -667,7 +754,7 @@ class IncusInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.

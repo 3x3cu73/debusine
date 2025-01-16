@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,7 +15,7 @@ import textwrap
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 try:
@@ -40,12 +40,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class LintianTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Lintian], TestCase
-):
+class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
     """Tests for Lintian."""
 
     SAMPLE_TASK_DATA = {
@@ -732,11 +730,19 @@ class LintianTests(
 
         cast(MagicMock, self.task.executor_instance).assert_has_calls(
             [
-                call.run(["apt-get", "update"], run_as_root=True, check=True),
+                call.run(
+                    ["apt-get", "update"],
+                    run_as_root=True,
+                    check=True,
+                    stdout=mock.ANY,
+                    stderr=mock.ANY,
+                ),
                 call.run(
                     ["apt-get", "--yes", "install", "lintian"],
                     run_as_root=True,
                     check=True,
+                    stdout=mock.ANY,
+                    stderr=mock.ANY,
                 ),
             ]
         )

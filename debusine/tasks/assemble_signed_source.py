@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -33,7 +33,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
-from debusine.client.models import ArtifactResponse, RelationCreateRequestType
+from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     AssembleSignedSourceData,
@@ -89,7 +89,7 @@ class AssembleSignedSource(
             return False
 
         executor_available_key = f"executor:{self.backend}:available"
-        return worker_metadata.get(executor_available_key, False)
+        return bool(worker_metadata.get(executor_available_key, False))
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
@@ -127,7 +127,7 @@ class AssembleSignedSource(
         self,
         artifact_id: int,
         target_category: ArtifactCategory,
-        relation_type: RelationCreateRequestType = "relates-to",
+        relation_type: RelationType = RelationType.RELATES_TO,
     ) -> Generator[int, None, None]:
         assert self.debusine is not None
 
@@ -506,7 +506,7 @@ class AssembleSignedSource(
                 self.debusine.relation_create(
                     uploaded_source_package_artifact.id,
                     built_using_id,
-                    "built-using",
+                    RelationType.BUILT_USING,
                 )
             uploaded_upload_artifact = self.debusine.upload_artifact(
                 self._upload_artifact,
@@ -516,7 +516,7 @@ class AssembleSignedSource(
             self.debusine.relation_create(
                 uploaded_upload_artifact.id,
                 uploaded_source_package_artifact.id,
-                "extends",
+                RelationType.EXTENDS,
             )
 
     def cleanup(self) -> None:

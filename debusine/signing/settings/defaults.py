@@ -1,4 +1,4 @@
-# Copyright 2019-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -40,8 +40,10 @@ More settings:
 
 """
 import os.path
+from collections.abc import Callable
 from os.path import dirname
 from pathlib import Path
+from typing import Any
 
 import django
 from django.core.exceptions import ImproperlyConfigured
@@ -180,7 +182,9 @@ DEBUSINE_SIGNING_TRUSTED_CERTS: list[str] = []
 # The lambda functions are evaluated at the end of the settings import
 # logic. They provide default values to settings which have not yet been
 # set (neither above nor in local.py).
-_COMPUTE_DEFAULT_SETTINGS = (
+_COMPUTE_DEFAULT_SETTINGS: tuple[
+    tuple[str, Callable[[dict[str, Any]], str]], ...
+] = (
     (
         'DEBUSINE_LOG_DIRECTORY',
         lambda t: os.path.join(t['DEBUSINE_DATA_PATH'], 'logs'),
@@ -188,7 +192,7 @@ _COMPUTE_DEFAULT_SETTINGS = (
 )
 
 
-def compute_default_settings(target):
+def compute_default_settings(target: dict[str, Any]) -> None:
     """
     Dynamically generate some default settings.
 

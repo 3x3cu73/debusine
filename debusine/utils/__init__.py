@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,10 +12,18 @@
 import hashlib
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import GenericAlias
-from typing import Any, TYPE_CHECKING, Union, get_args, get_origin
+from typing import (
+    Any,
+    Literal,
+    TYPE_CHECKING,
+    TypedDict,
+    Union,
+    get_args,
+    get_origin,
+)
 
 from requests.structures import CaseInsensitiveDict
 
@@ -27,7 +35,7 @@ if TYPE_CHECKING:
 CALCULATE_HASH_CHUNK_SIZE = 1 * 1024 * 1024
 
 
-def calculate_hash(file_path: Path, hash_name: str):
+def calculate_hash(file_path: Path, hash_name: str) -> bytes:
     """Return hash (using algorithm hash_name) of file."""
     hasher = hashlib.new(hash_name)
 
@@ -38,7 +46,7 @@ def calculate_hash(file_path: Path, hash_name: str):
     return hasher.digest()
 
 
-def _error_message_invalid_header(header_name, header_value):
+def _error_message_invalid_header(header_name: str, header_value: str) -> str:
     return f'Invalid {header_name} header: "{header_value}"'
 
 
@@ -58,9 +66,17 @@ def parse_range_header(
     raise ValueError(_error_message_invalid_header(header_name, header_value))
 
 
+class ParsedContentRange(TypedDict):
+    """A parsed Content-Range header."""
+
+    start: int | Literal["*"]
+    end: int | None
+    size: int | Literal["*"]
+
+
 def parse_content_range_header(
-    headers: dict[str, str]
-) -> dict[str, int | str | None] | None:
+    headers: Mapping[str, str]
+) -> ParsedContentRange | None:
     """Parse headers["Content-Range"]. Return dictionary with information."""
     header_name = "Content-Range"
     header_value = headers.get("Content-Range")

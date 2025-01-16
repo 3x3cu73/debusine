@@ -9,8 +9,8 @@ refer to :ref:`explanation-artifacts` and :ref:`explanation-collections`.
 Rather than having to use raw IDs everywhere, this is normally done using
 lookups, written in a special-purpose query language.  Lookups allow
 traversing collections to find items stored in them.  Each :ref:`category of
-collection <collections>` defines lookup names tailored to the structure and
-content of the collection.
+collection <available-collections>` defines lookup names tailored to the
+structure and content of the collection.
 
 Some lookups resolve to a single artifact or collection, or raise an error
 if it cannot be found: these are called "single lookups".  For example, a

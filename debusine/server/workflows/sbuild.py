@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 """Sbuild Workflow."""
 
+import re
 from functools import cached_property
 
 from debian.debian_support import DpkgArchTable
@@ -17,6 +18,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebianSourcePackage,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
@@ -36,6 +38,7 @@ from debusine.tasks.models import (
     SbuildBuildComponent,
     SbuildData,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
@@ -52,29 +55,42 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
     @cached_property
     def source_package(self) -> Artifact:
         """Source package artifact."""
-        assert self.workspace is not None
-        assert self.work_request is not None
         artifact = lookup_single(
             self.data.input.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        if artifact.category != ArtifactCategory.SOURCE_PACKAGE:
-            raise ValueError(
-                f"source artifact is type {artifact.category!r}"
-                f" instead of {ArtifactCategory.SOURCE_PACKAGE}"
-            )
-        return artifact
+        return self.locate_debian_source_package(artifact)
+
+    @cached_property
+    def source_package_data(self) -> DebianSourcePackage:
+        """Parsed source package artifact data."""
+        return SourcePackage.create_data(self.source_package.data)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        source_data = self.source_package_data
+        return BaseDynamicTaskData(
+            parameter_summary=f"{source_data.name}_{source_data.version}"
+        )
+
+    @cached_property
+    def binary_names(self) -> list[str]:
+        """Binary names that may be built."""
+        return re.split(
+            r"\s*,\s*", self.source_package_data.dsc_fields.get("Binary", "")
+        )
 
     @cached_property
     def architectures(self) -> set[str]:
         """Architectures to build."""
         workflow_arches = set(self.data.architectures)
 
-        artifact_data = SourcePackage.create_data(self.source_package.data)
         package_arches = set(
-            artifact_data.dsc_fields.get("Architecture", "").split()
+            self.source_package_data.dsc_fields.get("Architecture", "").split()
         )
         if not package_arches:
             raise WorkflowValidationError("package architecture list is empty")
@@ -113,9 +129,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         `architecture` may be "all".
         """
-        # TODO (#358): un-hardcode "amd64" default,
-        # possibly support XS-Build-Indep-Architecture
-        return "amd64" if architecture == "all" else architecture
+        # TODO (#358): possibly support XS-Build-Indep-Architecture
+        return (
+            self.data.arch_all_host_architecture
+            if architecture == "all"
+            else architecture
+        )
 
     def _get_environment_lookup(self) -> str:
         """
@@ -241,12 +260,16 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         *,
         environment: str | None = None,
         distribution: str | None = None,
-    ):
+    ) -> None:
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         host_architecture = self._get_host_architecture(architecture)
+        input_ = self.data.input.copy()
+        input_.source_artifact = self.locate_debian_source_package_lookup(
+            self.data.input.source_artifact
+        )
         task_data = SbuildData(
-            input=self.data.input,
+            input=input_,
             host_architecture=host_architecture,
             environment=environment,
             backend=self.data.backend,
@@ -259,11 +282,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 )
             ],
             build_profiles=self.data.build_profiles,
+            extra_repositories=self.data.extra_repositories,
             binnmu=self.data.binnmu,
         )
         wr = self.work_request.create_child(
             task_name="sbuild",
-            task_data=task_data.dict(),
+            task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Build {architecture}",
                 step=f"build-{architecture}",
@@ -274,41 +298,29 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             wr,
             ArtifactCategory.UPLOAD,
             f"{self.data.prefix}build-{architecture}",
-            data={"architecture": architecture},
+            data={
+                "binary_names": self.binary_names,
+                "architecture": architecture,
+            },
         )
 
         try:
-            build_logs_collection = lookup_single(
-                f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}",
-                workspace=self.workspace,
-                user=self.work_request.created_by,
-                expect_type=LookupChildType.COLLECTION,
-            )
-            build_logs_collection_id = build_logs_collection.collection.id
+            build_logs_collection_id = self.lookup_singleton_collection(
+                CollectionCategory.PACKAGE_BUILD_LOGS
+            ).id
         except KeyError:
             build_logs_collection_id = None
 
-        source_artifact = lookup_single(
-            self.data.input.source_artifact,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT,
-        ).artifact
-
         if build_logs_collection_id is not None:
             vendor, codename = self.data.target_distribution.split(":", 1)
-            source_package_data = SourcePackage.create_data(
-                source_artifact.data
-            )
 
             variables = {
                 "work_request_id": wr.id,
                 "vendor": vendor,
                 "codename": codename,
                 "architecture": host_architecture,
-                "srcpkg_name": source_package_data.name,
-                "srcpkg_version": source_package_data.version,
+                "srcpkg_name": self.source_package_data.name,
+                "srcpkg_version": self.source_package_data.version,
             }
             event_reactions = wr.event_reactions
             event_reactions.on_creation.append(

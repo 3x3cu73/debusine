@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,7 +16,7 @@ from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TypeAlias, Union
+from typing import Any, TypeAlias, Union
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import requests
@@ -31,7 +31,7 @@ DownloadedFileStats: TypeAlias = dict[str, Union[str, int]]
 
 
 def requests_put_or_connection_error(
-    *args, **kwargs
+    *args: Any, **kwargs: Any
 ) -> requests.models.Response:
     r"""Return requests.put(\*args, \*\*kwargs) or ClientConnectionError."""
     try:
@@ -127,7 +127,7 @@ class DGet:
     queue: list[str]
     workdir: Path
 
-    def __init__(self, url: str, workdir: Path):
+    def __init__(self, url: str, workdir: Path) -> None:
         """Set up for a single set of downloads."""
         parsed_url = urlparse(url)
         # If we are downloading multiple files, we need a logical structure
@@ -146,12 +146,12 @@ class DGet:
         self.queue = [url_path.name]
         self.workdir = workdir
 
-    def download(self):
+    def download(self) -> None:
         """Download all queued files."""
         while self.queue:
             self.download_file(self.queue.pop(0))
 
-    def download_file(self, filename: str):
+    def download_file(self, filename: str) -> None:
         """Download one filename into workdir."""
         if filename in self.downloaded:  # pragma: no cover
             return
@@ -162,7 +162,9 @@ class DGet:
         if destination.suffix in (".dsc", ".changes"):
             self._add_referenced_files(destination)
 
-    def _record_download(self, filename: str, stats: DownloadedFileStats):
+    def _record_download(
+        self, filename: str, stats: DownloadedFileStats
+    ) -> None:
         self.downloaded.add(filename)
         self.known_files.setdefault(filename, {})
         for stat_name, value in stats.items():
@@ -174,7 +176,7 @@ class DGet:
         filename: str,
         stat_name: str,
         value: str | int,
-    ):
+    ) -> None:
         stats = self.known_files[filename]
         if stat_name in stats:
             if stats[stat_name] != value:
@@ -185,7 +187,7 @@ class DGet:
         else:
             stats[stat_name] = value
 
-    def _add_referenced_files(self, path: Path):
+    def _add_referenced_files(self, path: Path) -> None:
         for name, size, hash_name, hash_digest in self._iter_referenced_files(
             path
         ):
@@ -229,7 +231,7 @@ class DGet:
                 yield name, size, hash_name, hash_digest
 
 
-def dget(url: str, workdir: Path):
+def dget(url: str, workdir: Path) -> None:
     """Execute a download with DGet."""
     DGet(url, workdir).download()
 

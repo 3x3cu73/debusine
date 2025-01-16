@@ -1,4 +1,4 @@
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,14 +14,17 @@ import os
 import shutil
 import tarfile
 import tempfile
+from collections.abc import Iterator
 
-from debusine.db.models import Artifact
+from debusine.db.models import Artifact, File
 
 
 class TarArtifact:
     """Create a .tar.gz file."""
 
-    def __init__(self, artifact: Artifact, subdirectory: str | None = None):
+    def __init__(
+        self, artifact: Artifact, subdirectory: str | None = None
+    ) -> None:
         """Initialize member variables."""
         self._artifact = artifact
 
@@ -38,6 +41,7 @@ class TarArtifact:
         )
 
         self._tar = tarfile.open(tar_file, mode="w|gz")
+        self._tar_closed = False
 
         self._tar_file = open(tar_file, "rb")
 
@@ -49,8 +53,10 @@ class TarArtifact:
         )
 
     @staticmethod
-    def _get_file_list(artifact, subdirectory):
-        """Return dictionary of file paths - file objects to be deleted."""
+    def _get_file_list(
+        artifact: Artifact, subdirectory: str | None
+    ) -> dict[str, File]:
+        """Return dictionary of file paths - file objects to be included."""
         files = {}
 
         if subdirectory is None:
@@ -58,18 +64,18 @@ class TarArtifact:
 
         for file_in_artifact in (
             artifact.fileinartifact_set.select_related("file")
-            .filter(path__startswith=subdirectory)
+            .filter(path__startswith=subdirectory, complete=True)
             .order_by("-path")
         ):
             files[file_in_artifact.path] = file_in_artifact.file
 
         return files
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[bytes]:
         """Self is an iterator."""
         return self
 
-    def __next__(self):
+    def __next__(self) -> bytes:
         """
         Return data or raise StopIteration if any exception happened.
 
@@ -88,7 +94,7 @@ class TarArtifact:
             shutil.rmtree(self._temp_directory)
             raise StopIteration
 
-    def next(self):
+    def next(self) -> bytes:
         """Return pending data (from the last added file) and adds a file."""
         data = self._tar_file.read(self._max_chunk_size)
 
@@ -105,15 +111,19 @@ class TarArtifact:
             with self._file_backend.get_stream(fileobj) as file:
                 tarinfo = tarfile.TarInfo(path)
                 tarinfo.size = fileobj.size
-                tarinfo.mtime = self._artifact.created_at.timestamp()
-                self._tar.addfile(tarinfo, file)
-        elif self._tar.closed:
+                mtime = self._artifact.created_at.timestamp()
+                # https://github.com/python/typeshed/pull/12521
+                tarinfo.mtime = mtime  # type: ignore[assignment]
+                # https://github.com/python/typeshed/pull/12961
+                self._tar.addfile(tarinfo, file)  # type: ignore[arg-type]
+        elif self._tar_closed:
             # No data read and the tar file is closed: stop iterating
             raise StopIteration
         elif len(self._files) == 0:
             # No data read: close the file. On closing the file
             # some more data might be read on the next iteration
             self._tar.close()
+            self._tar_closed = True
         else:
             raise AssertionError  # pragma: no cover
 

@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -52,7 +52,7 @@ def _html_work_request_status(status: str) -> str:
         text_bg = "text-bg-dark"
         text = "Aborted"
     elif status == "blocked":
-        text_bg = "text-bg-secondary"
+        text_bg = "text-bg-dark"
         text = "Blocked"
     else:
         assert False
@@ -63,7 +63,7 @@ def _html_work_request_status(status: str) -> str:
 class TemplateTests(TestCase):
     """Tests for the project level templates."""
 
-    def test_404_render_exception(self):
+    def test_404_render_exception(self) -> None:
         """404.html template renders the exception message."""
         template = get_template("404.html")
         exception_msg = "This is an exception message"
@@ -73,7 +73,7 @@ class TemplateTests(TestCase):
 
         self.assertIn(exception_msg, rendered_template)
 
-    def test_404_render_error(self):
+    def test_404_render_error(self) -> None:
         """404.html render error."""
         template = get_template("404.html")
         error = "This is an error message"
@@ -81,7 +81,7 @@ class TemplateTests(TestCase):
 
         self.assertIn(error, template.render(context))
 
-    def test_404_no_error_no_useful_exception(self):
+    def test_404_no_error_no_useful_exception(self) -> None:
         """
         Template 404.html does not render exception.__class__.__name.__.
 
@@ -97,11 +97,11 @@ class TemplateTests(TestCase):
 class WorkRequestResultTests(TestCase):
     """Tests for _work_request-result.html."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.template = get_template("web/_work_request-result.html")
 
-    def test_work_request_results(self):
+    def test_work_request_results(self) -> None:
         """Test rendering for success, failure and error results."""
         for result in ["success", "failure", "error"]:
             with self.subTest(result=result):
@@ -110,24 +110,54 @@ class WorkRequestResultTests(TestCase):
                     rendered_template, _html_work_request_result(result)
                 )
 
-    def test_work_request_other(self):
+    def test_work_request_other(self) -> None:
         """Test for result is empty."""
         context = {"result": ""}
         rendered_template = self.template.render(context)
         self.assertHTMLEqual(rendered_template, "")
 
 
+class WorkRequestResultSmallTests(TestCase):
+    """Tests for _work_request-result-small.html."""
+
+    def setUp(self) -> None:
+        """Initialize test."""
+        self.template = get_template("web/_work_request-result-small.html")
+
+    def test_work_request_result_small(self) -> None:
+        """Test rendering for different results."""
+        wr = WorkRequest.Results
+
+        def _render(css_class: str, title: str, text: str) -> str:
+            """Return HTML."""
+            return (
+                f'<span title="{title}" class="badge {css_class}">{text}</span>'
+            )
+
+        result_to_html = {
+            wr.SUCCESS: _render("text-bg-success", "Success", "S"),
+            wr.FAILURE: _render("text-bg-warning", "Failure", "F"),
+            wr.ERROR: _render("text-bg-danger", "Error", "E"),
+            "unknown-result": "unknown-result",
+        }
+
+        for result, rendered in result_to_html.items():
+            with self.subTest(result=result):
+                rendered_template = self.template.render({"result": result})
+
+                self.assertHTMLEqual(rendered_template, rendered)
+
+
 class WorkRequestStatusTests(TestCase):
     """Tests for _work_request-status.html."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.template = get_template("web/_work_request-status.html")
 
-    def test_work_request_status(self):
+    def test_work_request_status(self) -> None:
         """Test rendering for different status."""
-        for status in WorkRequest.Statuses.choices:
-            status = status[0]
+        for status, _ in WorkRequest.Statuses.choices:
             with self.subTest(status=status):
                 rendered_template = self.template.render({"status": status})
 
@@ -135,7 +165,38 @@ class WorkRequestStatusTests(TestCase):
                     rendered_template, _html_work_request_status(status)
                 )
 
-    def test_work_request_unexpected(self):
+    def test_work_request_unexpected(self) -> None:
         """Test rendering function raise assertion."""
         with self.assertRaises(AssertionError):
             _html_work_request_status("")
+
+
+class BadgeCountTests(TestCase):
+    """Tests for _badge-count.html."""
+
+    def setUp(self) -> None:
+        """Set up tests."""
+        self.template = get_template("web/_badge-count.html")
+
+    def test_count_is_zero(self) -> None:
+        """Test count is zero background is bg-light."""
+        self.assertHTMLEqual(
+            self.template.render(context={"count": 0, "title": "count of..."}),
+            '<span class="badge text-bg-light" title="count of...">0</span>',
+        )
+
+    def test_count_is_not_zero(self) -> None:
+        """Test count is zero background is as passed."""
+        self.assertHTMLEqual(
+            self.template.render(
+                context={
+                    "count": 11,
+                    "title": "count of...",
+                    "bg_class": "primary",
+                }
+            ),
+            (
+                '<span class="badge text-bg-primary" '
+                'title="count of...">11</span>'
+            ),
+        )

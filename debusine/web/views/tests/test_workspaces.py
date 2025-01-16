@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,37 +9,27 @@
 
 """Tests for the workspace views."""
 
-from datetime import timedelta
 from typing import ClassVar
 
-import lxml.objectify
-from django.test import TestCase
-from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import context
-from debusine.db.models import Collection, Scope, Workspace
-from debusine.test import TestHelpersMixin
+from debusine.db.models import Collection, Scope, WorkRequest, Workspace
+from debusine.db.playground import scenarios
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class WorkspaceViewsTestsEmptyDB(ViewTestMixin, TestHelpersMixin, TestCase):
-    """Tests for Workspace views with no workspaces."""
-
-    def test_list_no_workspaces(self):
-        """No workspaces: 'No workspaces' in response."""
-        default_workspace = self.playground.get_default_workspace()
-        default_workspace.public = False
-        default_workspace.save()
-
-        response = self.client.get(reverse("workspaces:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, "No workspaces.", html=True)
-
-
-class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class WorkspaceViewsTests(ViewTestMixin, TestCase):
     """Tests for Workspace views."""
+
+    scenario = scenarios.DefaultScopeUser()
 
     only_public_workspaces_message = (
         "Not authenticated. Only public workspaces are listed."
@@ -65,102 +55,65 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
             workspace=cls.workspace_public,
         )
 
-    def assertWorkspaceRow(
-        self, tr: lxml.objectify.ObjectifiedElement, name: str
-    ) -> None:
-        """Check that a tr element is a workspace list table row."""
-        self.assertEqual(tr.tag, "tr")
-        a = tr.td[0].a
-        self.assertEqual(
-            a.get("href"), reverse("workspaces:detail", kwargs={"wname": name})
-        )
-        self.assertEqual(a.text, name)
-
-    def test_list(self) -> None:
-        """Test workspace list view."""
-        response = self.client.get(reverse("workspaces:list"))
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
-
-    def test_list_authenticated_all_workspaces(self):
-        """All Workspaces are listed (request without a user)."""
-        self.client.force_login(self.playground.get_default_user())
-
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
-        self.assertNotContains(response, self.only_public_workspaces_message)
-
-    def test_list_workspace_expiration(self):
-        """Render public workspace's non-NULL default expiration delay."""
-        self.workspace_public.default_expiration_delay = timedelta(400)
-        self.workspace_public.save()
-
-        self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Private")
-        self.assertWorkspaceRow(rows[1], "Public")
-        self.assertWorkspaceRow(rows[2], "System")
-        self.assertEqual(len(rows), 3)
-
-        self.assertTextContentEqual(rows[0].td[2], "Never")
-        self.assertTextContentEqual(rows[1].td[2], "400")
-
-    def test_list_not_authenticated_only_public_workspaces(self):
-        """Only public Workspaces are listed (request without a user)."""
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-        self.assertContains(response, self.only_public_workspaces_message)
-
-    def test_list_only_scope_workspaces(self):
-        """Only Workspaces from current scope are listed."""
-        scope = Scope.objects.create(name="tests")
-        with context.disable_permission_checks():
-            self.playground.create_workspace(
-                name="WorkspaceFromAnotherScope",
-                public=True,
-                scope=scope,
-            )
-        response = self.client.get(reverse("workspaces:list"))
-        tree = self.assertHTMLValid(response)
-        rows = self.workspace_list_table_rows(tree)
-        self.assertWorkspaceRow(rows[0], "Public")
-        self.assertWorkspaceRow(rows[1], "System")
-        self.assertEqual(len(rows), 2)
-        self.assertContains(response, self.only_public_workspaces_message)
-
-    def test_detail(self):
+    def test_detail(self) -> None:
         """Test workspace detail view."""
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
-    def test_detail_private(self):
-        """Unauthenticated detail view cannot access private workspaces."""
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Private"})
+    def test_detail_permissions(self) -> None:
+        """Test permissions on workspace list view."""
+        self.assertSetsCurrentWorkspace(
+            self.workspace_public,
+            self.workspace_public.get_absolute_url(),
         )
+
+    def test_detail_can_create_artifact(self) -> None:
+        """User is logged in and can create artifacts."""
+        self.client.force_login(self.scenario.user)
+        with (
+            override_permission(Workspace, "can_create_artifacts", AllowAll),
+            override_permission(Workspace, "can_create_work_requests", DenyAll),
+        ):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertHasElement(tree, "//a[@id='nav-create-artifact']")
+        self.assertFalse(tree.xpath("//a[@id='nav-create-work-request']"))
+
+    def test_detail_can_create_work_request(self) -> None:
+        """User is logged in and can create work_request."""
+        self.client.force_login(self.scenario.user)
+        with (
+            override_permission(Workspace, "can_create_artifacts", DenyAll),
+            override_permission(
+                Workspace, "can_create_work_requests", AllowAll
+            ),
+        ):
+            response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//a[@id='nav-create-artifact']"))
+        self.assertHasElement(tree, "//a[@id='nav-create-work-request']")
+
+    def test_detail_private(self) -> None:
+        """Unauthenticated detail view cannot access private workspaces."""
+        response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
         self.client.force_login(self.playground.get_default_user())
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Private"})
+        response = self.client.get(self.workspace_private.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.playground.create_group_role(
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            self.playground.get_default_user(),
         )
+        response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_name_duplicate(self):
+    def test_name_duplicate(self) -> None:
         """Homonymous workspace in different scope does not trigger a dup."""
         scope = Scope.objects.create(name="tests")
         with context.disable_permission_checks():
@@ -169,8 +122,71 @@ class WorkspaceViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 public=True,
                 scope=scope,
             )
-        response = self.client.get(
-            reverse("workspaces:detail", kwargs={"wname": "Public"})
-        )
+        response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
+
+    def test_detail_workflowtemplate_list_empty(self) -> None:
+        """Test showing a workspace with no workflow templates."""
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
+        self.assertTextContentEqual(
+            div, "No workflow templates configured for this workspace."
+        )
+
+    def test_detail_workflowtemplate(self) -> None:
+        """Test showing a workspace with one workflow templates."""
+        template = self.playground.create_workflow_template(
+            name="noop-template",
+            task_name="noop",
+            workspace=self.workspace_public,
+        )
+
+        # 3 completed workflow
+        for i in range(3):
+            self.playground.create_workflow(
+                task_name="noop",
+                status=WorkRequest.Statuses.COMPLETED,
+            )
+
+        # 2 running workflows
+        for i in range(2):
+            self.playground.create_workflow(
+                task_name="noop",
+                status=WorkRequest.Statuses.RUNNING,
+            )
+
+        # 1 needs input workflow
+        workflow_needs_input = self.playground.create_workflow(
+            task_name="noop",
+            status=WorkRequest.Statuses.RUNNING,
+        )
+        workflow_needs_input.workflow_runtime_status = (
+            WorkRequest.RuntimeStatuses.NEEDS_INPUT
+        )
+        workflow_needs_input.save()
+
+        response = self.client.get(self.workspace_public.get_absolute_url())
+
+        self.assertTrue(response.context["workflow_templates"].ordered)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        div = self.assertHasElement(tree, "//div[@id='workflow-templates']")
+
+        workflow_templates = div.table
+
+        self.assertEqual(
+            workflow_templates.attrib["id"], "workflow-templates-list"
+        )
+
+        self.assertEqual(
+            workflow_templates.tbody.tr[0].td[0].a, "noop-template"
+        )
+        self.assertEqual(
+            workflow_templates.tbody.tr[0].td[0].a.attrib["href"],
+            template.get_absolute_url(),
+        )
+        self.assertEqual(workflow_templates.tbody.tr[0].td[1], "noop")

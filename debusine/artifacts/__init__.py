@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,7 +8,7 @@
 # contained in the LICENSE file.
 """Debusine client."""
 
-from debusine.artifacts.local_artifact import (  # noqa: F401
+from debusine.artifacts.local_artifact import (
     AutopkgtestArtifact,
     BinaryPackage,
     BinaryPackages,
@@ -25,3 +25,21 @@ from debusine.artifacts.local_artifact import (  # noqa: F401
     Upload,
     WorkRequestDebugLogs,
 )
+
+__all__ = [
+    "AutopkgtestArtifact",
+    "BinaryPackage",
+    "BinaryPackages",
+    "BlhcArtifact",
+    "DebDiffArtifact",
+    "DebianSystemTarballArtifact",
+    "LintianArtifact",
+    "LocalArtifact",
+    "PackageBuildLog",
+    "SigningInputArtifact",
+    "SigningKeyArtifact",
+    "SigningOutputArtifact",
+    "SourcePackage",
+    "Upload",
+    "WorkRequestDebugLogs",
+]

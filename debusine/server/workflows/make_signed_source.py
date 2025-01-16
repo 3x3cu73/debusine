@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -26,9 +26,11 @@ from debusine.tasks.models import (
     BaseDynamicTaskData,
     ExtractForSigningData,
     ExtractForSigningInput,
+    LookupDict,
     LookupMultiple,
     LookupSingle,
     SbuildInput,
+    TaskTypes,
 )
 
 
@@ -54,16 +56,20 @@ class MakeSignedSourceWorkflow(
         architectures = architectures.intersection(self.data.architectures)
 
         for arch in architectures:
-            signing_templates_lookup = self.filter_artifact_lookup(
+            signing_templates_lookup = self.filter_artifact_lookup_by_arch(
                 self.data.signing_template_artifacts, (arch,)
             )
 
-            binary_artifacts_lookups = self.filter_artifact_lookup(
+            binary_artifacts_lookups = self.filter_artifact_lookup_by_arch(
                 self.data.binary_artifacts,
                 (arch, "all"),
             )
 
             for signing_template_lookup in signing_templates_lookup:
+                # filter_artifact_lookup_by_arch always returns a parsed list of
+                # single lookups.
+                assert not isinstance(signing_template_lookup, LookupDict)
+
                 extracted_work_request, extracted_lookup = (
                     self._populate_extract_for_signing(
                         template_artifact=signing_template_lookup,
@@ -121,7 +127,7 @@ class MakeSignedSourceWorkflow(
                     template_artifact=template_artifact,
                     binary_artifacts=binary_artifacts,
                 ),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Extract for signing {architecture}",
                 step=f"extract-for-signing-{architecture}",
@@ -174,10 +180,9 @@ class MakeSignedSourceWorkflow(
         :returns: Lookup of the signed artifact in the collection.
         """
         wr = self.work_request_ensure_child(
+            task_type=TaskTypes.SIGNING,
             task_name="sign",
-            task_data=SignData(
-                purpose=purpose, unsigned=unsigned, key=key
-            ).dict(exclude_unset=True),
+            task_data=SignData(purpose=purpose, unsigned=unsigned, key=key),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Sign {architecture}",
                 step=f"sign-{architecture}",
@@ -211,7 +216,7 @@ class MakeSignedSourceWorkflow(
                 environment=environment,
                 template=template,
                 signed=LookupMultiple.parse_obj([signed]),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Assemble signed source {architecture}",
                 step=f"assemble-signed-source-{architecture}",
@@ -236,14 +241,15 @@ class MakeSignedSourceWorkflow(
     ) -> None:
         """Populate SbuildWorkflow."""
         wr = self.work_request_ensure_child(
-            task_name="sbuildworkflow",
+            task_type=TaskTypes.WORKFLOW,
+            task_name="sbuild",
             task_data=SbuildWorkflowData(
                 prefix="signed-source/",
                 input=SbuildInput(source_artifact=assembled),
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"Sbuild {architecture}",
                 step=f"sbuild-{architecture}",

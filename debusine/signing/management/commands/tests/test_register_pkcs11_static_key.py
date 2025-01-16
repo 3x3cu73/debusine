@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,8 +16,8 @@ import subprocess
 from typing import Any
 from unittest import mock
 
-import django.test
 from django.core.management import CommandError
+from django.test import TestCase as DjangoTestCase
 from django.test import override_settings
 
 from debusine.django.management.tests import call_command
@@ -28,7 +28,7 @@ from debusine.test import TestCase
 
 
 @override_settings(LANGUAGE_CODE="en-us")
-class RegisterPKCS11StaticKeyCommandTests(TestCase, django.test.TestCase):
+class RegisterPKCS11StaticKeyCommandTests(TestCase, DjangoTestCase):
     """Tests for the register_pkcs11_static_key command."""
 
     def test_register(self) -> None:
@@ -86,7 +86,7 @@ class RegisterPKCS11StaticKeyCommandTests(TestCase, django.test.TestCase):
         self.assertEqual(audit_log.data, {"description": "Test key"})
         self.assertIsNone(audit_log.created_by_work_request_id)
 
-    def test_register_duplicated_purpose_and_fingerprint(self):
+    def test_register_duplicated_purpose_and_fingerprint(self) -> None:
         """`register_pkcs11_static_key` returns error: duplicate purpose/fp."""
         pkcs11_uri = "pkcs11:id=%00%01"
         public_key = random.randbytes(64)

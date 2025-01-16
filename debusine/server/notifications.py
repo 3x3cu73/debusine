@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -32,13 +32,13 @@ async def _group_send_and_close(key: str, message: dict[str, Any]) -> None:
 
     See https://github.com/django/channels_redis/issues/332.
     """
-    channel_layer = channel_layers.make_backend(DEFAULT_CHANNEL_LAYER)
+    channel_layer = channel_layers[DEFAULT_CHANNEL_LAYER]
     await channel_layer.group_send(key, message)
     if isinstance(channel_layer, RedisChannelLayer):  # pragma: no cover
         await channel_layer.close_pools()
 
 
-def notify_work_request_assigned(work_request: "WorkRequest"):  # noqa: F821
+def notify_work_request_assigned(work_request: "WorkRequest") -> None:
     """Send a channel message of type 'work_request_assigned'."""
     if work_request.worker is None or work_request.worker.token is None:
         return
@@ -48,7 +48,7 @@ def notify_work_request_assigned(work_request: "WorkRequest"):  # noqa: F821
     )
 
 
-def notify_worker_token_disabled(token: "Token"):  # noqa: F821
+def notify_worker_token_disabled(token: "Token") -> None:
     """Notify to the WorkerConsumer that a worker has been disabled."""
     if not hasattr(token, "worker"):
         return
@@ -60,7 +60,7 @@ def notify_worker_token_disabled(token: "Token"):  # noqa: F821
 
 def notify_work_request_completed(
     work_request: "WorkRequest", notifications: list[EventReaction]
-):  # noqa: F821
+) -> None:
     """Notify to the interested parties that work_request is completed."""
     # Send to the channel_layer (Websockets) that the work request has completed
     assert work_request.completed_at is not None
@@ -106,11 +106,11 @@ def notify_work_request_completed(
 
 
 def _send_work_request_completed_notification(
-    notification_channel: "NotificationChannel",  # noqa: F821
-    work_request: "WorkRequest",  # noqa: F821
+    notification_channel: "NotificationChannel",
+    work_request: "WorkRequest",
     work_request_notification: ActionSendNotification,
     body: str,
-):
+) -> None:
     from debusine.db.models import NotificationChannel
 
     if notification_channel.method != NotificationChannel.Methods.EMAIL:

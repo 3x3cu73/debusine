@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,15 +14,15 @@ from unittest import mock
 from django.db import IntegrityError
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.models import CheckConstraint, Q
-from django.test import TestCase
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.constraints import JsonDataUniqueConstraint
+from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, User
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
+class JsonDataUniqueConstraintTests(TestCase):
     """Tests for JsonDataUniqueConstraint class."""
 
     def test_eq_true(self) -> None:
@@ -122,7 +122,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         self,
         constraint: JsonDataUniqueConstraint,
         expected_kwargs: dict[str, Any],
-    ):
+    ) -> None:
         """Assert constraint.deconstruct return expected path, args, kwargs."""
         path, args, kwargs = constraint.deconstruct()
         self.assertEqual(
@@ -164,6 +164,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
 
         self.assert_constraint_deconstruction(constraint, expected_kwargs)
 
+    @context.disable_permission_checks()
     def test_database_constraint(self) -> None:
         """
         Test cannot create two objects with duplicated data.
@@ -177,7 +178,7 @@ class JsonDataUniqueConstraintTests(TestHelpersMixin, TestCase):
         not used by CollectionItem debian:environments constraint.
         """
         self.workspace = self.playground.create_workspace()
-        self.artifact, _ = self.create_artifact()
+        self.artifact, _ = self.playground.create_artifact()
 
         self.user = User.objects.create(
             username="John", email="john@example.com"

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -24,7 +24,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
-from debusine.client.models import FilesResponseType
+from debusine.client.models import FilesResponseType, RelationType
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -50,7 +50,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self._signed_changes_path: Path | None = None
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
@@ -188,12 +188,12 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
         self.debusine.relation_create(
             uploaded_upload_artifact.id,
             self.dynamic_data.unsigned_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
         self.debusine.relation_create(
             uploaded_upload_artifact.id,
             self.dynamic_data.key_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
 
     def get_label(self) -> str:

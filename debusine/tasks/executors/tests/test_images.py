@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from unittest import TestCase
 from unittest.mock import MagicMock, create_autospec, patch
 
 from debusine.artifacts.models import ArtifactCategory
@@ -28,13 +27,13 @@ from debusine.tasks.executors.base import (
 from debusine.tasks.executors.images import CACHE_SIZE, ImageCache
 from debusine.tasks.executors.images import log as images_log
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
 class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
     """Common setup for unit tests of ImageCache class."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the Debusine API for tests."""
         self.debusine_api = create_autospec(Debusine)
         self.image_cache = ImageCache(
@@ -47,21 +46,21 @@ class ImageCacheTestMixin(ExternalTaskHelperMixin[Noop]):
 class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
     """Unit tests for ImageCache class that don't work with images."""
 
-    def test_cache_artifact_path(self):
+    def test_cache_artifact_path(self) -> None:
         """Test that cache_artifact_path builds the correct path."""
         self.assertEqual(
             self.image_cache.cache_artifact_path(42),
             self.image_cache.image_cache_path / "42",
         )
 
-    def test_cache_artifact_image_path(self):
+    def test_cache_artifact_image_path(self) -> None:
         """Test that cache_artifact_image_path builds the correct base path."""
         self.assertEqual(
             self.image_cache.cache_artifact_image_path(42, "foo.img"),
             self.image_cache.image_cache_path / "42" / "foo.img",
         )
 
-    def test_cache_artifact_image_path_for_backend(self):
+    def test_cache_artifact_image_path_for_backend(self) -> None:
         """Test that cache_artifact_image_path builds a correct backend path."""
         self.assertEqual(
             self.image_cache.cache_artifact_image_path(
@@ -74,13 +73,13 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
             / "foo.img",
         )
 
-    def test_image_artifact(self):
+    def test_image_artifact(self) -> None:
         """Test that image_metadata fetches the Artifact."""
         self.assertEqual(self.image_cache.image_artifact(42), self.artifact)
 
         self.debusine_api.artifact_get.assert_called_once_with(42)
 
-    def test_image_artifact_incorrect_category(self):
+    def test_image_artifact_incorrect_category(self) -> None:
         """Test that image_artifact rejects the wrong kind of artifact."""
         self.artifact.category = ArtifactCategory.SYSTEM_IMAGE
 
@@ -92,10 +91,10 @@ class ImageCacheMetadataTests(ImageCacheTestMixin, TestCase):
             self.image_cache.image_artifact(42)
 
 
-class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
+class ImageCacheTests(ImageCacheTestMixin, TestCase):
     """Unit tests for ImageCache class that work with images."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Mock the cache directory for tests."""
         super().setUp()
         self.cache_path = Path(mkdtemp(prefix="debusine-testsuite-images-"))
@@ -105,13 +104,13 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self.process_downloaded_image_mock = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def patch_download_image_artifact(self):
+    def patch_download_image_artifact(self) -> None:
         """Mock ImageCache._download_image_artifact()."""
         patcher = patch.object(self.image_cache, "_download_image_artifact")
         self._download_image_artifact_mock = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_download_image_uncached(self):
+    def test_download_image_uncached(self) -> None:
         """Test that download_image downloads images when not cached."""
         self.patch_download_image_artifact()
         image = self.image_cache.download_image(self.artifact)
@@ -122,7 +121,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         )
         self.process_downloaded_image_mock.assert_called_with(self.artifact)
 
-    def test_download_image_cached(self):
+    def test_download_image_cached(self) -> None:
         """Test that download_image uses cached images."""
         self.patch_download_image_artifact()
         image_path = self.cache_path / "42" / "system.tar.xz"
@@ -134,7 +133,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self._download_image_artifact_mock.assert_not_called()
         self.process_downloaded_image_mock.assert_not_called()
 
-    def test_download_image_cached_artifact(self):
+    def test_download_image_cached_artifact(self) -> None:
         """Test that download_image processes cached artifacts."""
         self.patch_download_image_artifact()
 
@@ -153,7 +152,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self._download_image_artifact_mock.assert_not_called()
         self.process_downloaded_image_mock.assert_called_with(self.artifact)
 
-    def test_download_image_invalid_name(self):
+    def test_download_image_invalid_name(self) -> None:
         """Test that download_image downloads images when not cached."""
         self.patch_download_image_artifact()
         self.artifact.data["filename"] = ".hidden.artifact"
@@ -162,25 +161,25 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         ):
             self.image_cache.download_image(self.artifact)
 
-    def test_image_in_cache_absent(self):
+    def test_image_in_cache_absent(self) -> None:
         """Test that image_in_cache returns false when not cached."""
         self.assertFalse(self.image_cache.image_in_cache(self.artifact))
 
-    def test_image_in_cache_present(self):
+    def test_image_in_cache_present(self) -> None:
         """Test that image_in_cache finds images in the cache."""
         image_path = self.cache_path / "42" / "system.tar.xz"
         image_path.parent.mkdir(parents=True)
         image_path.write_bytes(b"Fake Data")
         self.assertTrue(self.image_cache.image_in_cache(self.artifact))
 
-    def test_download_image_artifact(self):
+    def test_download_image_artifact(self) -> None:
         """Test that _download_image_artifact does a 2-stage download."""
 
         def download_tarball(
             artifact_id: int,  # noqa: U100
             path_in_artifact: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             destination.write_bytes(b"downloaded!")
 
         self.debusine_api.download_artifact_file.side_effect = download_tarball
@@ -198,7 +197,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self.assertTrue(destination.exists())
 
     @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use(self, datetime_mock):
+    def test_record_image_use(self, datetime_mock: MagicMock) -> None:
         """Test that record_image_use writes a usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
@@ -227,7 +226,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         )
 
     @patch("debusine.tasks.executors.images.datetime")
-    def test_record_image_use_appends(self, datetime_mock):
+    def test_record_image_use_appends(self, datetime_mock: MagicMock) -> None:
         """Test that record_image_use updates an existing usage log."""
         (dir_ := self.image_cache.cache_artifact_path(42)).mkdir()
         record_path = dir_ / "usage.json"
@@ -244,7 +243,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
             * 10,
         }
         with record_path.open("w") as f:
-            record = json.dump(existing, f)
+            json.dump(existing, f)
 
         datetime_mock.now.return_value = datetime(
             2024, 1, 2, 0, 0, 0, 0, tzinfo=timezone.utc
@@ -265,16 +264,16 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
             },
         )
 
-    def test_find_least_used_images_empty_cache(self):
+    def test_find_least_used_images_empty_cache(self) -> None:
         """Test _find_least_used_images with an empty cache."""
         self.assertEqual(self.image_cache._find_least_used_images(), [])
 
-    def test_find_least_used_images_ignores_non_digit_directories(self):
+    def test_find_least_used_images_ignores_non_digit_directories(self) -> None:
         """Test _find_least_used_images ignores non-digit directories."""
         (self.image_cache.image_cache_path / "foo").mkdir()
         self.assertEqual(self.image_cache._find_least_used_images(), [])
 
-    def test_find_least_used_images_missing_log(self):
+    def test_find_least_used_images_missing_log(self) -> None:
         """Test _find_least_used_images with an image missing a log."""
         self.image_cache.cache_artifact_path(42).mkdir()
         with self.assertLogsContains(
@@ -285,7 +284,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
                 [(42, set(_backends.keys()))],
             )
 
-    def test_find_least_used_images_invalid_log(self):
+    def test_find_least_used_images_invalid_log(self) -> None:
         """Test _find_least_used_images with an unparsable log."""
         (cache_dir := self.image_cache.cache_artifact_path(42)).mkdir()
         with (cache_dir / "usage.json").open("w") as f:
@@ -303,7 +302,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         artifact_id: int,
         timestamp: datetime | None = None,
         backends: set[str] | None = None,
-    ):
+    ) -> None:
         """Create an image usage log for artifact_id, with timestamp."""
         if timestamp is None:
             timestamp = datetime(2024, 1, 1, 0, 0, 0, 0, tzinfo=timezone.utc)
@@ -325,14 +324,14 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         with record_path.open("w") as f:
             json.dump(existing, f)
 
-    def test_find_least_used_images_under_size(self):
+    def test_find_least_used_images_under_size(self) -> None:
         """Test _find_least_used_images returns nothing under CACHE_SIZE."""
         assert CACHE_SIZE > 2
         self.write_image_usage_log(42)
         self.write_image_usage_log(43)
         self.assertEqual(self.image_cache._find_least_used_images(), [])
 
-    def test_find_least_used_images_over_size(self):
+    def test_find_least_used_images_over_size(self) -> None:
         """Test _find_least_used_images returns images over CACHE_SIZE."""
         for i in range(CACHE_SIZE):
             self.write_image_usage_log(i)
@@ -344,7 +343,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         )
 
     @patch("debusine.tasks.executors.images.rmtree")
-    def test_clean_up_old_images(self, rmtree):
+    def test_clean_up_old_images(self, rmtree: MagicMock) -> None:
         """Test that clean_up_old_images cleans them up."""
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()
@@ -363,7 +362,9 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         rmtree.assert_called_once_with(img_dir)
 
     @patch("debusine.tasks.executors.images.rmtree")
-    def test_clean_up_old_images_ignores_backends_without_cleanup(self, rmtree):
+    def test_clean_up_old_images_ignores_backends_without_cleanup(
+        self, rmtree: MagicMock
+    ) -> None:
         """Test that clean_up_old_images doesn't require backends cleeanup."""
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()
@@ -381,7 +382,7 @@ class ImageCacheTests(TestHelpersMixin, ImageCacheTestMixin, TestCase):
         self.assertFalse(hasattr(FooExecutor, "clean_up_image"))
         rmtree.assert_called_once_with(img_dir)
 
-    def test_clean_up_old_images_swallows_exceptions(self):
+    def test_clean_up_old_images_swallows_exceptions(self) -> None:
         """Test that clean_up_old_images swallows exceptions for backends."""
         patcher = patch.object(self.image_cache, "_find_least_used_images")
         _find_least_used_images = patcher.start()

@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,17 +9,17 @@
 
 """Tests for the system_information."""
 import subprocess
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
 
 from debusine.tasks.models import WorkerType
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker import system_information
 
 
-class TestSystemInformation(TestHelpersMixin, TestCase):
+class TestSystemInformation(TestCase):
     """Test for system_information.py functions."""
 
     def setUp(self) -> None:

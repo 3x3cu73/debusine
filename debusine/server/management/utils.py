@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,171 +9,286 @@
 
 """Utility methods used in management module."""
 
-from tabulate import tabulate
+import abc
+import datetime
+import io
+from collections.abc import Generator
+from dataclasses import dataclass
+from typing import Any, ClassVar, IO, cast
+
+import rich
+import yaml
+from django.db.models import QuerySet
+from rich.table import Table
 
 
-def print_tokens(output_file, tokens):
-    """Print tokens (table formatted) to output_file."""
-    headers = ['Token hash', 'User', 'Created', 'Enabled', 'Comment']
-    table = []
+@dataclass
+class Column:
+    """Represent a column in a tabular output."""
 
-    for token in tokens.order_by('user__username', 'created_at'):
-        table.append(
-            [
+    #: Name in YAML
+    name: str
+    #: Label in tables
+    label: str
+
+    def to_data(self, value: Any) -> Any:
+        """Return a value for YAML."""
+        return value
+
+    def to_rich(self, value: Any) -> str:
+        """Return a value for human-readable output."""
+        match value:
+            case None:
+                return "-"
+            case datetime.datetime():
+                return value.isoformat()
+            case _:
+                return str(value)
+
+
+@dataclass
+class AttrColumn(Column):
+    """Column displaying an attribute of an object."""
+
+    #: Attribute to use for value
+    attr: str
+
+    def to_data(self, value: Any) -> Any:
+        """Return a value for YAML."""
+        return getattr(value, self.attr) if value is not None else None
+
+    def to_rich(self, value: Any) -> str:
+        """Return a value for human-readable output."""
+        if value is None:
+            return "-"
+        value = getattr(value, self.attr)
+        return super().to_rich(value)
+
+
+class Printer(abc.ABC):
+    """Print tabular values in human or machine readable formats."""
+
+    #: Description of tabular columns
+    columns: ClassVar[list[Column]]
+
+    def __init__(self, yaml: bool) -> None:
+        """
+        Choose the output type.
+
+        :param yaml: use machine-readable YAML
+        """
+        self.yaml = yaml
+
+    @abc.abstractmethod
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+
+    def print(
+        self, qs: QuerySet[Any], file: IO[str] | io.TextIOBase | None = None
+    ) -> None:
+        """Generate and print output."""
+        if self.yaml:
+            self.print_yaml(qs, file)
+        else:
+            self.print_rich(qs, file)
+
+    def print_yaml(
+        self, qs: QuerySet[Any], file: IO[str] | io.TextIOBase | None = None
+    ) -> None:
+        """Generate machine-readable YAML."""
+        rows: list[dict[str, Any]] = []
+        for row in self.rows(qs):
+            rows.append(
+                {
+                    col.name: col.to_data(val)
+                    for col, val in zip(self.columns, row)
+                }
+            )
+        print(yaml.dump(rows), file=file)
+
+    def print_rich(
+        self, qs: QuerySet[Any], file: IO[str] | io.TextIOBase | None = None
+    ) -> None:
+        """Generate human-readable output."""
+        table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
+        for col in self.columns:
+            table.add_column(col.label)
+        for row in self.rows(qs):
+            table.add_row(
+                *(col.to_rich(val) for col, val in zip(self.columns, row))
+            )
+        rich.print(table, file=cast(IO[str], file))
+
+
+class Tokens(Printer):
+    """Display a queryset of tokens."""
+
+    columns = [
+        Column("hash", 'Token hash (do not copy)'),
+        AttrColumn("user", 'User', "username"),
+        Column("created", 'Created'),
+        Column("enabled", 'Enabled'),
+        Column("comment", 'Comment'),
+    ]
+
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for token in qs.order_by('user__username', 'created_at'):
+            yield [
                 token.hash,
-                token.user.username if token.user is not None else "-",
-                token.created_at.isoformat(),
+                token.user,
+                token.created_at,
                 token.enabled,
                 token.comment,
             ]
-        )
-
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f'Number of tokens: {len(table)}')
 
 
-def print_workers(output_file, workers):
-    """Print workers (table formatted) to output_file."""
-    headers = [
-        'Name',
-        'Type',
-        'Registered',
-        'Connected',
-        'Token hash',
-        'Enabled',
+class Workers(Printer):
+    """Display a queryset of workers."""
+
+    columns = [
+        Column("name", 'Name'),
+        Column("type", 'Type'),
+        Column("registered", 'Registered'),
+        Column("connected", 'Connected'),
+        AttrColumn("hash", 'Token hash (do not copy)', "hash"),
+        AttrColumn("enabled", 'Enabled', "enabled"),
     ]
-    table = []
 
-    for worker in workers.order_by('registered_at'):
-        token = worker.token
-        table.append(
-            [
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for worker in qs.order_by('registered_at'):
+            token = worker.token
+            yield [
                 worker.name,
                 worker.worker_type,
-                datetime_to_isoformat(worker.registered_at),
-                datetime_to_isoformat(worker.connected_at),
-                token.hash if token is not None else "-",
-                token.enabled if token is not None else True,
+                worker.registered_at,
+                worker.connected_at,
+                token,
+                token,
             ]
-        )
-
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f'Number of workers: {len(table)}')
 
 
-def print_workspaces(output_file, workspaces):
-    """Print workspaces (table formatted) to output_file."""
-    headers = [
-        'Name',
-        'Public',
-        'Default Expiration Delay (days)',
-        'Default File Store',
-        '# Other File Stores',
+class Workspaces(Printer):
+    """Display a queryset of workspaces."""
+
+    columns = [
+        Column("name", 'Name'),
+        Column("public", 'Public'),
+        Column("expiration", 'Default Expiration Delay (days)'),
+        Column("default_file_store", 'Default File Store'),
+        Column("other_file_store", '# Other File Stores'),
     ]
-    table = []
 
-    for workspace in workspaces.order_by('id'):
-        store_desc = (
-            f"{workspace.default_file_store.name}"
-            f" ({workspace.default_file_store.backend})"
-        )
-        table.append(
-            [
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for workspace in qs.order_by('id'):
+            store_desc = (
+                f"{workspace.default_file_store.name}"
+                f" ({workspace.default_file_store.backend})"
+            )
+            yield [
                 str(workspace),
                 workspace.public,
                 workspace.default_expiration_delay.days or "Never",
                 store_desc,
                 workspace.other_file_stores.count(),
             ]
-        )
-
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f'Number of workspaces: {len(table)}')
 
 
-def print_work_requests(output_file, work_requests):
-    """Print work_requests formatted as a table to output_file."""
-    headers = [
-        "id",
-        "worker",
-        "created_at",
-        "started_at",
-        "completed_at",
-        "status",
-        "result",
+class WorkspaceRoles(Printer):
+    """Display a queryset of workspace roles."""
+
+    columns = [
+        Column("group", 'Group'),
+        Column("role", 'Role'),
     ]
-    table = []
 
-    for work_request in work_requests.order_by("created_at"):
-        worker_name = work_request.worker.name if work_request.worker else "-"
-
-        table.append(
-            [
-                work_request.id,
-                worker_name,
-                datetime_to_isoformat(work_request.created_at),
-                datetime_to_isoformat(work_request.started_at),
-                datetime_to_isoformat(work_request.completed_at),
-                work_request.status,
-                value_or_dash(work_request.result),
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for role in qs.order_by('group__name', 'role'):
+            yield [
+                role.group.name,
+                role.role,
             ]
-        )
-
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f'Number of work requests: {len(table)}')
 
 
-def print_users(output_file, users):
-    """Print users formatted as a table to output_file."""
-    headers = ["username", "email", "date_joined"]
+class WorkRequests(Printer):
+    """Display a queryset of work requests."""
 
-    table = []
+    columns = [
+        Column("id", "ID"),
+        AttrColumn("worker", "Worker", "name"),
+        Column("created_at", "Created"),
+        Column("started_at", "Started"),
+        Column("completed_at", "Completed"),
+        Column("status", "Status"),
+        Column("result", "Result"),
+    ]
 
-    for user in users.order_by("date_joined"):
-        table.append(
-            [user.username, user.email, datetime_to_isoformat(user.date_joined)]
-        )
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for work_request in qs.order_by("created_at"):
+            yield [
+                work_request.id,
+                work_request.worker,
+                work_request.created_at,
+                work_request.started_at,
+                work_request.completed_at,
+                work_request.status,
+                work_request.result,
+            ]
 
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f"Number of users: {len(table)}")
+
+class Users(Printer):
+    """Display a queryset of users."""
+
+    columns = [
+        Column("username", "User"),
+        Column("email", "Email"),
+        Column("date_joined", "Joined"),
+    ]
+
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for user in qs.order_by("date_joined"):
+            yield [user.username, user.email, user.date_joined]
 
 
-def print_notification_channels(output_file, notification_channels):
-    """Print notification channels formatted as a table to output_file."""
-    headers = ["name", "method", "data"]
+class Groups(Printer):
+    """Display a queryset of groups."""
 
-    table = []
+    columns = [
+        Column("scope", "Scope"),
+        Column("group", "Group"),
+        Column("users", "Users"),
+    ]
 
-    for notification_channel in notification_channels.order_by("name"):
-        table.append(
-            [
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for group in qs.order_by("name"):
+            yield [group.scope.name, group.name, group.users.count()]
+
+
+def sort_keys(d: dict[str, Any]) -> dict[str, Any]:
+    """Order keys of a dict."""
+    return dict(sorted(d.items()))
+
+
+class NotificationChannels(Printer):
+    """Display a queryset of notification channels."""
+
+    columns = [
+        Column("name", "Name"),
+        Column("method", "Method"),
+        Column("data", "Data"),
+    ]
+
+    def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for notification_channel in qs.order_by("name"):
+            yield [
                 notification_channel.name,
                 notification_channel.method,
-                notification_channel.data,
+                sort_keys(notification_channel.data),
             ]
-        )
-
-    output_file.write(tabulate(table, headers))
-    output_file.write()
-    output_file.write(f"Number of notification channels: {len(table)}")
-
-
-def datetime_to_isoformat(date_time) -> str:
-    """Return date_time.isoformat() or - if it was None."""
-    if date_time is None:
-        return "-"
-
-    return date_time.isoformat()
-
-
-def value_or_dash(value):
-    """Return the value if it is not None or -."""
-    if value is None:
-        return "-"
-
-    return value

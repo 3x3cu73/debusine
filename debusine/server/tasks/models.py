@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -45,7 +45,9 @@ class APTMirrorData(BaseTaskData):
 
     @pydantic.root_validator
     @classmethod
-    def check_suite_components_consistency(cls, values):
+    def check_suite_components_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Components are only allowed/required for non-flat repositories."""
         if values["suite"].endswith("/"):
             if values.get("components") is not None:
@@ -97,6 +99,7 @@ class PackageUploadData(BaseTaskData):
 
     input: PackageUploadInput
     target: PackageUploadTarget
+    delayed_days: int | None = None
 
 
 class PackageUploadDynamicData(BaseDynamicTaskData):

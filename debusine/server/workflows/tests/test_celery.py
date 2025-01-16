@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,6 +13,7 @@ import logging
 from unittest import mock
 
 from debusine.db.models import WorkRequest
+from debusine.server.workflows.base import WorkflowRunError
 from debusine.server.workflows.celery import run_workflow_task
 from debusine.test.django import TestCase
 
@@ -33,6 +34,25 @@ class RunWorkflowTaskTests(TestCase):
 
         self.assertTrue(result.failed())
         self.assertIsInstance(result.result, WorkRequest.DoesNotExist)
+
+    def test_not_running(self) -> None:
+        """The Celery task fails if the work request is not running."""
+        wr = self.playground.create_workflow(task_name="noop")
+
+        with self.assertLogsContains(
+            f"Error running work request Workflow/noop ({wr.id}): "
+            f"work request is in status pending, not running",
+            logger="debusine.server.workflows.base",
+            level=logging.WARNING,
+        ):
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertTrue(result.failed())
+        self.assertIsInstance(result.result, WorkflowRunError)
+        self.assertEqual(
+            result.result.message,
+            "work request is in status pending, not running",
+        )
 
     def test_sub_workflow(self) -> None:
         """The Celery task fails if given a sub-workflow."""
@@ -65,6 +85,7 @@ class RunWorkflowTaskTests(TestCase):
         wr = WorkRequest.objects.create_workflow_callback(
             parent=parent, step="test"
         )
+        wr.mark_running()
 
         with mock.patch(
             "debusine.server.workflows.noop.NoopWorkflow.callback"
@@ -83,8 +104,12 @@ class RunWorkflowTaskTests(TestCase):
         wr = self.playground.create_workflow(task_name="noop")
         wr.mark_running()
 
+        def populate() -> None:
+            wr.create_child("noop")
+
         with mock.patch(
-            "debusine.server.workflows.noop.NoopWorkflow.populate"
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=populate,
         ) as mock_noop_populate:
             result = run_workflow_task.apply(args=(wr.id,))
 
@@ -94,3 +119,20 @@ class RunWorkflowTaskTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
         self.assertEqual(wr.result, WorkRequest.Results.NONE)
+
+    def test_workflow_empty(self) -> None:
+        """An empty workflow is populated and marked as completed."""
+        wr = self.playground.create_workflow(task_name="noop")
+        wr.mark_running()
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate"
+        ) as mock_noop_populate:
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertFalse(result.failed())
+        self.assertTrue(result.result)
+        mock_noop_populate.assert_called_once_with()
+        wr.refresh_from_db()
+        self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
+        self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)

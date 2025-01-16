@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,7 +9,7 @@
 
 """Unit tests for the mergeuploads task support on the worker."""
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import call
 
 from debusine.artifacts import Upload
@@ -25,13 +25,11 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import create_artifact_response
 
 
-class MergeUploadsTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[MergeUploads], TestCase
-):
+class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
     """Test the MergeUploads Task class."""
 
     SAMPLE_TASK_DATA = {

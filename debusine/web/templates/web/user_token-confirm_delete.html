@@ -1,7 +1,6 @@
-{% extends "web/_base.html" %}
-{% block title %}Delete a token{% endblock %}
+{% extends base_template %}
 {% block content %}
-    <h1>Delete token</h1>
+    <h1>{{ title }}</h1>
     <form method="post">
         {% csrf_token %}
         <ul>
@@ -14,6 +13,7 @@
         </ul>
         <p>Are you sure you want to delete this token?</p>
         <button class="btn btn-danger btn-primary btn-sm" type="submit">Delete</button>
-        <a class="btn btn-primary btn-sm" href="{% url "user:token-list" %}">Cancel</a>
+        <a class="btn btn-primary btn-sm"
+           href="{% url "user:token-list" username=person.username %}">Cancel</a>
     </form>
 {% endblock %}

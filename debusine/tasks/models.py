@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,11 +10,14 @@
 """Models used by debusine tasks."""
 
 import re
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
 from pathlib import Path
-from typing import Annotated, Any, Literal, TypeAlias, Union
+from typing import Annotated, Any, Generic, Literal, TypeAlias, TypeVar, Union
+
+import debian.deb822 as deb822
 
 try:
     import pydantic.v1 as pydantic
@@ -26,9 +29,11 @@ import yaml
 from debusine.artifacts.models import BareDataCategory
 from debusine.client.models import LookupChildType
 
+_Get = TypeVar("_Get", covariant=True)
+
 
 # taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
-class classproperty:
+class classproperty(Generic[_Get]):
     """
     classproperty definition.
 
@@ -36,11 +41,13 @@ class classproperty:
     that can be accessed directly from the class.
     """
 
-    def __init__(self, method=None):
+    def __init__(self, method: Callable[[Any], _Get]) -> None:
         """Define __init__."""
         self.fget = method
 
-    def __get__(self, instance, cls=None):  # noqa:
+    def __get__(
+        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
+    ) -> _Get:
         """Define __get__."""
         return self.fget(cls)
 
@@ -56,8 +63,8 @@ class TaskTypes(StrEnum):
     WAIT = "Wait"
 
     @classproperty
-    def choices(cls):
-        """To be compatible with django.db.models.TextChoice."""
+    def choices(cls) -> list[tuple[str, str]]:
+        """To be compatible with django.db.models.TextChoices."""
         return [(item, item) for item in cls]
 
 
@@ -69,8 +76,8 @@ class WorkerType(StrEnum):
     SIGNING = "signing"
 
     @classproperty
-    def choices(cls):
-        """To be compatible with django.db.models.TextChoice."""
+    def choices(cls) -> list[tuple[str, str]]:
+        """To be compatible with django.db.models.TextChoices."""
         return [(item, item) for item in cls]
 
 
@@ -175,6 +182,85 @@ class CollectionItemMatcher(BaseTaskDataModel):
 
     kind: CollectionItemMatcherKind
     value: Any
+
+
+class ExtraRepository(BaseTaskDataModel):
+    """extra_repositories for Debian tasks."""
+
+    url: pydantic.AnyUrl
+    suite: str
+    components: list[str] | None = None
+    signing_key: str | None = None
+
+    @pydantic.validator("suite")
+    @classmethod
+    def suite_regex(cls, suite: str) -> str:
+        """Ensure that suite matches a regex."""
+        # Replace with an Annotated[str] in pydantic 2
+        if not re.match(r"^(\w|[./ -])+$", suite):
+            raise ValueError(f"Invalid suite {suite}, must match (\\w|[./ -])+")
+        return suite
+
+    @pydantic.validator("components")
+    @classmethod
+    def components_regex(cls, components: list[str] | None) -> list[str] | None:
+        """Ensure that suite matches a regex."""
+        if not components:
+            return None
+        # Replace with an Annotated[str] in pydantic 2
+        for component in components:
+            if not re.match(r"^(\w|-)+$", component):
+                raise ValueError(
+                    f"Invalid component {component}, must match (\\w|-)+"
+                )
+        return components
+
+    @pydantic.root_validator
+    @classmethod
+    def flat_repository(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Check if suite is a flat repository."""
+        suite = values.get("suite")
+        components = values.get("components")
+        if suite and suite.endswith("/"):
+            if components is not None:
+                raise ValueError(
+                    "Components cannot be specified for a flat "
+                    "repository (where the suite ends with /)"
+                )
+        elif not components:
+            raise ValueError("Components must be specified")
+        return values
+
+    def as_oneline_source(self, signed_by_filename: str | None = None) -> str:
+        """Render a one-line sources.list entry."""
+        parts = ["deb"]
+        if self.signing_key:
+            if not signed_by_filename:
+                raise ValueError("No signed_by_filename specified")
+            parts.append(f"[signed-by={signed_by_filename}]")
+        parts.append(self.url)
+        parts.append(self.suite)
+        if self.components:
+            parts += self.components
+        return ' '.join(parts)
+
+    def as_deb822_source(self, signed_by_filename: str | None = None) -> str:
+        """Render a Deb822 sources.list.d entry."""
+        source = deb822.Deb822()
+        source["Types"] = "deb"
+        source["URIs"] = self.url
+        source["Suites"] = self.suite
+        if self.components:
+            source["Components"] = " ".join(self.components)
+        if self.signing_key:
+            if signed_by_filename:
+                source["Signed-By"] = signed_by_filename
+            else:
+                source["Signed-By"] = "\n" + "\n".join(
+                    " " + (line or ".")
+                    for line in self.signing_key.splitlines()
+                )
+        return source.dump()
 
 
 class LookupDict(BaseTaskDataModel):
@@ -346,9 +432,15 @@ class LookupMultiple(BaseTaskDataModel):
                 "a list"
             )
 
-    def __iter__(self):
+    def __iter__(  # type: ignore[override]
+        self,
+    ) -> Iterator[LookupSingle | LookupDict]:
         """Iterate over individual lookups."""
         return iter(self.__root__)
+
+    def __bool__(self) -> bool:
+        """Return True if and only if this lookup is non-empty."""
+        return bool(self.__root__)
 
     def export(self) -> dict[str, Any] | list[int | str | dict[str, Any]]:
         """
@@ -361,7 +453,7 @@ class LookupMultiple(BaseTaskDataModel):
         else:
             return [
                 lookup.export() if isinstance(lookup, LookupDict) else lookup
-                for lookup in self.__root__
+                for lookup in self
             ]
 
 
@@ -483,6 +575,12 @@ class BaseTaskDataWithExecutor(BaseTaskData):
     environment: LookupSingle | None = None
 
 
+class BaseTaskDataWithExtraRepositories(BaseTaskData):
+    """Base task data with fields used to configure extra_repositories."""
+
+    extra_repositories: list[ExtraRepository] | None = None
+
+
 class BaseDynamicTaskData(BaseTaskDataModel):
     """
     Base class for dynamic task data.
@@ -491,11 +589,54 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     It may involve resolving artifact lookups.
     """
 
+    #: Brief human-readable summary of the most important parameters to this
+    #: work request.
+    parameter_summary: str | None = None
+
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
     """Dynamic task data for executors."""
 
     environment_id: int | None = None
+
+
+class RuntimeStatistics(BaseTaskDataModel):
+    """Runtime statistics about a completed task."""
+
+    #: Runtime duration of task, in seconds.
+    duration: int | None = None
+
+    #: Amount of CPU time used (both user and system), in seconds.
+    cpu_time: int | None = None
+
+    #: Maximum disk space used, in bytes.
+    disk_space: int | None = None
+
+    #: Maximum RAM used, in bytes.
+    memory: int | None = None
+
+    #: Available disk space when the task started, in bytes; may be rounded.
+    available_disk_space: int | None = None
+
+    #: Available RAM when the task started, in bytes; may be rounded.
+    available_memory: int | None = None
+
+    #: Number of CPU cores on the worker that ran the task.
+    cpu_count: int | None = None
+
+
+class OutputDataError(BaseTaskDataModel):
+    """An error encountered when running a task."""
+
+    message: str
+    code: str
+
+
+class OutputData(BaseTaskDataModel):
+    """Data produced when a task is completed."""
+
+    runtime_statistics: RuntimeStatistics | None = None
+    errors: list[OutputDataError] | None = None
 
 
 class NoopData(BaseTaskData):
@@ -538,7 +679,9 @@ class AutopkgtestTimeout(BaseTaskDataModel):
     copy_: int | None = pydantic.Field(alias="copy", ge=0)
 
 
-class AutopkgtestData(BaseTaskDataWithExecutor):
+class AutopkgtestData(
+    BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories
+):
     """In memory task data for the Autopkgtest task."""
 
     input: AutopkgtestInput
@@ -546,7 +689,6 @@ class AutopkgtestData(BaseTaskDataWithExecutor):
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
     debug_level: int = pydantic.Field(default=0, ge=0, le=3)
-    extra_apt_sources: list[str] = pydantic.Field(default_factory=list)
     use_packages_from_base_repository: bool = False
     extra_environment: dict[str, str] = pydantic.Field(default_factory=dict)
     needs_internet: AutopkgtestNeedsInternet = AutopkgtestNeedsInternet.RUN
@@ -583,11 +725,12 @@ class LintianInput(BaseTaskDataModel):
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def check_one_of_source_or_binary(cls, values):
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Ensure a source or binary artifact is present."""
-        if values.get("source_artifact") is None and (
-            not isinstance(values.get("binary_artifacts"), LookupMultiple)
-            or not values.get("binary_artifacts").__root__
+        if values.get("source_artifact") is None and not values.get(
+            "binary_artifacts"
         ):
             raise ValueError(
                 'One of source_artifact or binary_artifacts must be set'
@@ -661,15 +804,17 @@ class DebDiffInput(BaseTaskDataModel):
     """Input for a debdiff task."""
 
     source_artifacts: list[LookupSingle] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
     binary_artifacts: list[LookupMultiple] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
 
     @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def check_one_of_source_or_binary(cls, values):
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Ensure only source or binary artifacts are present."""
         if (values.get("source_artifacts") is None) == (
             values.get("binary_artifacts") is None
@@ -713,15 +858,15 @@ class DebDiffDynamicData(BaseDynamicTaskDataWithExecutor):
     environment_id: int
 
     input_source_artifacts_ids: list[int] | None = pydantic.Field(
-        None, min_items=2, max_items=2
+        default=None, min_items=2, max_items=2
     )
     # TODO: Once we depend on pydantic 2.9.2-1 add a check:
-    # pydantic.Field(None, min_items=2, max_items=2)
+    # pydantic.Field(default=None, min_items=2, max_items=2)
     input_binary_artifacts_ids: list[list[int]] | None = None
 
 
 class MmDebstrapVariant(StrEnum):
-    """Possible values for variant."""
+    """Variants supported by `mmdebstrap`."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
@@ -736,8 +881,8 @@ class MmDebstrapVariant(StrEnum):
     STANDARD = "standard"
 
 
-class SystemBootstrapOptionsVariant(StrEnum):
-    """Possible values for system bootstrap variant."""
+class DebootstrapVariant(StrEnum):
+    """Variants supported by `debootstrap`."""
 
     BUILDD = "buildd"
     MINBASE = "minbase"
@@ -747,8 +892,11 @@ class SystemBootstrapOptions(BaseTaskDataModel):
     """Structure of SystemBootstrap options."""
 
     architecture: str
-    variant: SystemBootstrapOptionsVariant | None = None
+    # Specializations of this model for individual tasks should restrict
+    # this to particular values.
+    variant: str | None = None
     extra_packages: list[str] = pydantic.Field(default_factory=list)
+    use_signed_by: bool = True
 
 
 class SystemBootstrapRepositoryType(StrEnum):
@@ -806,7 +954,9 @@ class SystemBootstrapRepository(BaseTaskDataModel):
         min_items=1,
         unique_items=True,
     )
-    components: list[str] | None = pydantic.Field(None, unique_items=True)
+    components: list[str] | None = pydantic.Field(
+        default=None, unique_items=True
+    )
     check_signature_with: SystemBootstrapRepositoryCheckSignatureWith = (
         SystemBootstrapRepositoryCheckSignatureWith.SYSTEM
     )
@@ -839,25 +989,23 @@ class SystemBootstrapData(BaseTaskData):
     customization_script: str | None = None
 
 
-class MmDebstrapBootstrapOptions(BaseTaskDataModel):
+class MmDebstrapBootstrapOptions(SystemBootstrapOptions):
     """Structure of MmDebstrap options."""
 
-    architecture: str
-    # TODO: enums cannot inherit from other enums: find out how to make this
-    # extension type safe
     variant: MmDebstrapVariant | None = None
-    extra_packages: list[str] = pydantic.Field(default_factory=list)
     use_signed_by: bool = True
 
 
-class MmDebstrapData(BaseTaskData):
+class MmDebstrapData(SystemBootstrapData):
     """In memory task data for the MmDebstrap task."""
 
     bootstrap_options: MmDebstrapBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository] = pydantic.Field(
-        min_items=1
-    )
-    customization_script: str | None = None
+
+
+class DebootstrapBootstrapOptions(SystemBootstrapOptions):
+    """Structure of debootstrap options."""
+
+    variant: DebootstrapVariant | None = None
 
 
 class DiskImageFormat(StrEnum):
@@ -885,12 +1033,10 @@ class DiskImage(BaseTaskDataModel):
     partitions: list[Partition] = pydantic.Field(min_items=1)
 
 
-class SystemImageBuildData(BaseTaskData):
+class SystemImageBuildData(SystemBootstrapData):
     """Base for in-memory class data for SystemImageBuild tasks."""
 
-    bootstrap_options: SystemBootstrapOptions
-    bootstrap_repositories: list[SystemBootstrapRepository]
-    customization_script: str | None = None
+    bootstrap_options: DebootstrapBootstrapOptions
     disk_image: DiskImage
 
 
@@ -900,7 +1046,7 @@ class PiupartsDataInput(BaseTaskDataModel):
     binary_artifacts: LookupMultiple
 
 
-class PiupartsData(BaseTaskDataWithExecutor):
+class PiupartsData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Piuparts task."""
 
     input: PiupartsDataInput
@@ -952,7 +1098,7 @@ class SbuildBuildComponent(StrEnum):
     SOURCE = "source"
 
 
-class SbuildData(BaseTaskDataWithExecutor):
+class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
     """In memory task data for the Sbuild task."""
 
     input: SbuildInput
@@ -962,11 +1108,13 @@ class SbuildData(BaseTaskDataWithExecutor):
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
     binnmu: SbuildBinNMU | None = None
-    build_profiles: list[str] | None
+    build_profiles: list[str] | None = None
 
     @pydantic.root_validator
     @classmethod
-    def check_one_of_backend_or_environment(cls, values):
+    def check_one_of_backend_or_environment(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Make sure that backends have the arguments they need."""
         if values.get("backend") == BackendType.SCHROOT:
             if values.get("distribution") is None:
@@ -992,10 +1140,12 @@ class SbuildData(BaseTaskDataWithExecutor):
 
     @pydantic.root_validator
     @classmethod
-    def check_binnmu_against_components(cls, values):
+    def check_binnmu_against_components(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
         """Binnmus are incompatible with architecture-independent builds."""
         if values.get("binnmu") is not None:
-            if SbuildBuildComponent.ALL in values.get("build_components"):
+            if SbuildBuildComponent.ALL in values.get("build_components", []):
                 raise ValueError(
                     "Cannot build architecture-independent packages in a binNMU"
                 )

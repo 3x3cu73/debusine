@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,64 +9,43 @@
 
 """debusine workspace views."""
 
-from django.db.models import Count
-from django.http import Http404
+from typing import Any
+
+from django.db.models import Count, QuerySet
 
 from debusine.db.context import context
-from debusine.db.models import Collection, Workspace
-from debusine.web.views.base import BaseUIView, DetailViewBase, ListViewBase
+from debusine.db.models import Collection, WorkflowTemplate, Workspace
+from debusine.web.views.base import DetailViewBase, WorkspaceView
 
 
-class WorkspaceListView(BaseUIView, ListViewBase[Workspace]):
-    """List workspaces."""
-
-    model = Workspace
-    template_name = "web/workspace-list.html"
-    context_object_name = "workspace_list"
-    ordering = "name"
-
-    def get_queryset(self):
-        """All workspaces for authenticated users or only public ones."""
-        queryset = super().get_queryset().filter(scope=context.scope)
-        if not self.request.user.is_authenticated:
-            queryset = queryset.filter(public=True)
-        return queryset
-
-
-class WorkspaceDetailView(BaseUIView, DetailViewBase[Workspace]):
+class WorkspaceDetailView(WorkspaceView, DetailViewBase[Workspace]):
     """Show a workspace detail."""
 
     model = Workspace
     template_name = "web/workspace-detail.html"
     context_object_name = "workspace"
 
-    def get_object(self, queryset=None) -> Workspace:
+    def get_object(
+        self, queryset: QuerySet[Workspace] | None = None  # noqa: U100
+    ) -> Workspace:
         """Return the workspace object to show."""
-        if queryset is None:
-            queryset = self.get_queryset()  # pragma: no cover
-        try:
-            return queryset.get(name=self.kwargs["wname"])
-        except queryset.model.DoesNotExist:
-            raise Http404(f"Workspace {self.kwargs['wname']} not found")
-
-    def get_queryset(self):
-        """All workspaces for authenticated users or only public ones."""
-        if self.request.user.is_authenticated:
-            return Workspace.objects.filter(scope=context.scope)
-        else:
-            return Workspace.objects.filter(scope=context.scope, public=True)
-
-    def get_workspace(self) -> Workspace:
-        """Return the current workspace."""
-        return self.object
+        # Enforced by WorkspaceView.init()
+        assert context.workspace is not None
+        return context.workspace
 
     def get_title(self) -> str:
         """Return the page title."""
         return f"Workspace {self.object.name}"
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context for this view."""
-        context = super().get_context_data(*args, **kwargs)
+        ctx = super().get_context_data(*args, **kwargs)
+
+        ctx["workflow_templates"] = (
+            WorkflowTemplate.objects.can_display(context.user)
+            .filter(workspace=self.object)
+            .order_by("name")
+        )
 
         # Collections grouped by category
         stats = list(
@@ -76,7 +55,7 @@ class WorkspaceDetailView(BaseUIView, DetailViewBase[Workspace]):
             .annotate(count=Count("category"))
             .order_by("category")
         )
-        context["collection_stats"] = stats
-        context["collection_count"] = sum(s["count"] for s in stats)
+        ctx["collection_stats"] = stats
+        ctx["collection_count"] = sum(s["count"] for s in stats)
 
-        return context
+        return ctx

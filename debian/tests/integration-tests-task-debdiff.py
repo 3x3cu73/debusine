@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -45,7 +45,7 @@ class IntegrationTaskDebDiffTests(
 
     TASK_NAME = "debdiff"
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         # If debusine-server or nginx was launched just before the
         # integration-tests.py is launched the debusine-server might not be

@@ -3,11 +3,15 @@
 import datetime
 
 from django.db import migrations, models
+from django.db.backends.base.schema import BaseDatabaseSchemaEditor
+from django.db.migrations.state import StateApps
 from django.db.models import F, Value
 from django.db.models.functions import Cast, Concat, ExtractDay
 
 
-def workspace_day_to_duration(apps, schema_editor):
+def workspace_day_to_duration(
+    apps: StateApps, schema_editor: BaseDatabaseSchemaEditor
+) -> None:
     Workspace = apps.get_model("db", "Workspace")
     Workspace.objects.update(
         default_expiration_delay=Cast(
@@ -23,7 +27,9 @@ def workspace_day_to_duration(apps, schema_editor):
     )
 
 
-def artifact_expire_at_to_expiration_delay(apps, schema_editor):
+def artifact_expire_at_to_expiration_delay(
+    apps: StateApps, schema_editor: BaseDatabaseSchemaEditor
+) -> None:
     Artifact = apps.get_model("db", "Artifact")
     Artifact.objects.filter(expire_at__isnull=False).update(
         expiration_delay=F("expire_at") - F("created_at")

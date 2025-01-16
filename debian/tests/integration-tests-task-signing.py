@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -81,7 +81,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         signing_key_artifact: ArtifactResponse,
         image_data: bytes,
         signed_file: FileResponse,
-    ):
+    ) -> None:
         """Verify a signed file against its UEFI signing key."""
         with cls._temporary_directory() as temp_path:
             (certificate := temp_path / "uefi.crt").write_bytes(

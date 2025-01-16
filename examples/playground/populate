@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -23,7 +23,6 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -34,19 +33,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'debusine.project.settings')
 django.setup()
 from django.db import transaction  # noqa: E402, I100, I202
 
-from debusine.artifacts.models import (  # noqa: E402
-    ArtifactCategory,
-    CollectionCategory,
-)
-from debusine.db.models import (  # noqa: E402
-    Artifact,
-    Collection,
-    CollectionItem,
-    User,
-    WorkRequest,
-    Workspace,
-)
-from debusine.db.playground import Playground  # noqa: E402
+from debusine.db.playground import Playground, scenarios  # noqa: E402
 
 
 def debusine(*args: str, **kwargs: Any) -> subprocess.CompletedProcess:
@@ -90,183 +77,6 @@ def debusine_admin(
         return subprocess.run(cmdline, **kwargs)
 
 
-class Populate(Playground):
-    """Populate a database with simulated activity."""
-
-    def __init__(self):
-        """Initialize playground generator."""
-        super().__init__(
-            default_user_password="playground",
-            default_workspace_name="Playground",
-        )
-
-    @cached_property
-    def workspace(self) -> Workspace:
-        """Return the Playground workspace."""
-        return self.get_default_workspace()
-
-    @cached_property
-    def user(self) -> User:
-        """Return the Playground user."""
-        return self.get_default_user()
-
-    @cached_property
-    def suite_collection(self) -> Collection:
-        """Return a debian:suite collection."""
-        return self.playground.create_collection(
-            workspace=self.workspace,
-            name="play_bookworm",
-            category=CollectionCategory.SUITE,
-            data={
-                "may_reuse_versions": False,
-                "release_fields": {
-                    "Suite": "stable",
-                    "Codename": "bookworm",
-                    "Architectures": "all amd64 arm64 armel armhf i386"
-                    " mips64el mipsel ppc64el s390x",
-                    "Components": "main contrib non-free-firmware non-free",
-                },
-            },
-        )
-
-    @cached_property
-    def archive_collection(self) -> Collection:
-        """Return a debian:archive collection."""
-        return self.playground.create_collection(
-            name="play_debian",
-            category="debian:archive",
-            workspace=self.workspace,
-            data={"may_reuse_versions": False},
-        )
-
-    def add_results_to_suite(self, work_request: WorkRequest) -> None:
-        """Add the work request build results to suite_collection."""
-        source = Artifact.objects.get(
-            pk=work_request.task_data["input"]["source_artifact"]
-        )
-
-        suite_manager = self.suite_collection.manager
-
-        if not CollectionItem.active_objects.filter(
-            parent_collection=self.suite_collection, artifact=source
-        ).exists():
-            suite_manager.add_source_package(
-                source, user=self.user, component="main", section="devel"
-            )
-        for binary in Artifact.objects.filter(
-            created_by_work_request=work_request,
-            category=ArtifactCategory.BINARY_PACKAGE,
-        ):
-            suite_manager.add_binary_package(
-                binary,
-                user=self.user,
-                component="main",
-                section="devel",
-                priority="optional",
-            )
-
-    def populate_suite(self):
-        """Populate the debian:suite collection with artifacts."""
-        hello = self.create_source_artifact(
-            name="hello", version="1.0-1", create_files=True
-        )
-        wr = self.simulate_package_build(hello, architecture="amd64")
-        self.add_results_to_suite(wr)
-
-        dpkg = self.create_source_artifact(
-            name="dpkg", version="1.21.22", create_files=True
-        )
-        wr = self.simulate_package_build(dpkg, architecture="amd64")
-        self.add_results_to_suite(wr)
-        wr = self.simulate_package_build(dpkg, architecture="armhf")
-        self.add_results_to_suite(wr)
-
-    def populate_users(self):
-        """Set password for test user."""
-        self.user.set_password("playground")
-        self.user.save()
-
-    def populate_work_requests(self) -> None:
-        """Simulate some work requests."""
-        kwargs = {
-            "workspace": self.workspace,
-            "task_name": "noop",
-            "task_data": {},
-            "created_by": self.user,
-        }
-
-        WorkRequest.objects.create(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.SUCCESS,
-            **kwargs,
-        )
-        WorkRequest.objects.create(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.FAILURE,
-            **kwargs,
-        )
-        WorkRequest.objects.create(
-            status=WorkRequest.Statuses.COMPLETED,
-            result=WorkRequest.Results.ERROR,
-            **kwargs,
-        )
-        WorkRequest.objects.create(
-            status=WorkRequest.Statuses.ABORTED, **kwargs
-        )
-
-    def populate_workflow(self) -> None:
-        """Simulate a workflow."""
-        sbuild_template = self.create_workflow_template(
-            name="Build package", task_name="sbuild", task_data={}
-        )
-
-        udev = self.create_source_artifact(
-            name="udev", version="252.26-1~deb12u2", create_files=True
-        )
-
-        workflow = WorkRequest.objects.create_workflow(
-            template=sbuild_template,
-            data={
-                "input": {
-                    "source_artifact": udev.pk,
-                },
-                "backend": "schroot",
-                "target_distribution": "debian:bookworm",
-                "architectures": ["all", "amd64", "s390x"],
-            },
-            created_by=self.get_default_user(),
-        )
-        workflow.mark_running()
-        workflow.save()
-
-        # A successful build
-        self.simulate_package_build(
-            udev, workflow=workflow, architecture="amd64"
-        )
-
-        # A failed build
-        environment_item = self.create_debian_environment(architecture="s390x")
-        assert environment_item.artifact is not None
-        environment = environment_item.artifact
-        wr_s390x = self.create_sbuild_work_request(
-            source=udev,
-            architecture="s390x",
-            environment=environment,
-            workflow=workflow,
-        )
-        wr_s390x.mark_pending()
-        wr_s390x.mark_running()
-        wr_s390x.mark_completed(WorkRequest.Results.FAILURE)
-        wr_s390x.save()
-
-        # Retrying succeeded
-        new_wr_s390x = wr_s390x.retry()
-        new_wr_s390x.mark_pending()
-        new_wr_s390x.mark_running()
-        new_wr_s390x.mark_completed(WorkRequest.Results.SUCCESS)
-        new_wr_s390x.save()
-
-
 def main():
     """Run the populate program."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -276,21 +86,13 @@ def main():
         "delete_workspace", "debusine/Playground", "--yes", "--force"
     )
 
-    playground = Populate()
-
-    # TODO: Add bookworm suite to debian archive (see #388)
-    # with transaction.atomic():
-    #     archive_manager = playground.archive_collection.manager()
-    #     archive_manager.add_collection(
-    #         playground.suite_collection, user=playground.user
-    #     )
-
-    # Add packages to the debian suite
     with transaction.atomic():
-        playground.populate_suite()
-        playground.populate_users()
-        playground.populate_work_requests()
-        playground.populate_workflow()
+        playground = Playground(
+            default_user_password="playground",
+            default_workspace_name="Playground",
+        )
+        scenario = scenarios.UIPlayground()
+        playground.build_scenario(scenario)
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -163,12 +163,13 @@ class PackageUploadWorkflow(
                     f"{self.data.vendor}/match:"
                     f"codename={self.data.codename}"
                 ),
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="Make .changes file",
                 step="source-package-upload",
             ),
         )
+        self.requires_artifact(wr, lookup)
 
         artifact_name = "package-upload-source"
         self.provides_artifact(wr, ArtifactCategory.UPLOAD, artifact_name)
@@ -192,31 +193,31 @@ class PackageUploadWorkflow(
         """
         if key is not None:
             signer = self.work_request_ensure_child(
+                task_type=TaskTypes.SIGNING,
                 task_name="debsign",
-                task_data=DebsignData(unsigned=unsigned_artifact, key=key).dict(
-                    exclude_unset=True
-                ),
+                task_data=DebsignData(unsigned=unsigned_artifact, key=key),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Sign upload for {signer_identifier}",
                     step=f"debsign-{signer_identifier}",
                 ),
             )
-            self.requires_artifact(signer, unsigned_artifact)
 
         else:
             signer = self.work_request_ensure_child(
+                task_type=TaskTypes.WAIT,
                 task_name="externaldebsign",
-                task_data=ExternalDebsignData(unsigned=unsigned_artifact).dict(
-                    exclude_unset=True
-                ),
+                task_data=ExternalDebsignData(unsigned=unsigned_artifact),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=(
                         "Wait for signature on "
                         f"upload for {signer_identifier}"
                     ),
                     step=f"external-debsign-{signer_identifier}",
+                    needs_input=True,
                 ),
             )
+
+        self.requires_artifact(signer, unsigned_artifact)
 
         name_signed_artifact = (
             f"package-upload-signed-{unsigned_artifact}".replace(":", "_")
@@ -253,7 +254,7 @@ class PackageUploadWorkflow(
                             self._artifacts_pending_upload
                         )
                     ),
-                ).dict(exclude_unset=True),
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name="Merge uploads",
                     step="merge-uploads",
@@ -288,7 +289,8 @@ class PackageUploadWorkflow(
                     target=pydantic.parse_obj_as(
                         PackageUploadTarget, self.data.target
                     ),
-                ).dict(exclude_unset=True),
+                    delayed_days=self.data.delayed_days,
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Package upload {identifier}",
                     step=f"package-upload-{identifier}",

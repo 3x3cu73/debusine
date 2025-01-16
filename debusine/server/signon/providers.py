@@ -1,5 +1,5 @@
 # Copyright 2020-2023 Enrico Zini <enrico@debian.org>
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -51,6 +51,7 @@ from django.utils.crypto import constant_time_compare
 
 if TYPE_CHECKING:  # pragma: no cover
     import django.http
+    import jwcrypto.jwk
 
     from debusine.db.models import Identity
 
@@ -82,6 +83,12 @@ def get(name: str) -> "Provider":
     # Lookup provider by name
     for p in providers:
         if p.name == name:
+            if not isinstance(p, Provider):
+                raise ImproperlyConfigured(
+                    f"signon provider {name} requested,"
+                    f" but its entry in SIGNON_PROVIDERS setting is not a"
+                    f" Provider"
+                )
             return p
 
     raise ImproperlyConfigured(
@@ -100,7 +107,7 @@ class BoundProvider:
 
     def __init__(
         self, provider: "Provider", request: "django.http.HttpRequest"
-    ):
+    ) -> None:
         """
         Construct a BoundProvider from a Provider and a HttpRequest.
 
@@ -110,7 +117,7 @@ class BoundProvider:
         self.provider = provider
         self.request = request
 
-    def __getattr__(self, name: str):
+    def __getattr__(self, name: str) -> Any:
         """Proxy attribute access to the provider definition."""
         return getattr(self.provider, name)
 
@@ -126,7 +133,15 @@ class BoundProvider:
 class Provider:
     """Information about a signon identity provider."""
 
-    # Class used to create a request-bound version
+    #: Identifier to reference the provider in code and configuration
+    name: str
+    #: User-visible description
+    label: str
+    #: Optional user-visible icon, resolved via ``{% static %}`` in templates
+    icon: str | None
+    #: Freeform options used to configure behaviour for Signon subclasses
+    options: dict[str, Any]
+    #: Class used to create a request-bound version
     bound_class: type["BoundProvider"] = BoundProvider
 
     def __init__(
@@ -135,14 +150,10 @@ class Provider:
         label: str,
         *,
         icon: str | None = None,
-    ):
+        options: dict[str, Any] | None = None,
+    ) -> None:
         """
         Define an external authentication provider.
-
-        :param name: provider name to reference it in code and configuration
-        :param label: user-visible description
-        :param icon: optional user-visible icon, to be resolved via
-                     ``{% static %}`` in templates.
 
         Provider implementation subclasses can definer further keyword
         arguments.
@@ -150,6 +161,7 @@ class Provider:
         self.name = name
         self.label = label
         self.icon = icon
+        self.options: dict[str, Any] = options or {}
 
     def bind(self, request: "django.http.HttpRequest") -> "BoundProvider":
         """Create a BoundProvider for this session."""
@@ -186,7 +198,7 @@ class BoundOIDCProvider(BoundProvider):
                 # FIXME: the URL name is currently dependent on the way this
                 # module is deployed. This needs rethinking if we want to
                 # publish this as a reusable module
-                reverse("accounts:oidc_callback", args=(self.name,))
+                reverse("signon:oidc_callback", args=(self.name,))
             ),
         )
         self.tokens = None
@@ -200,10 +212,11 @@ class BoundOIDCProvider(BoundProvider):
         self.request.session[f"signon_state_{self.provider.name}_options"] = (
             options
         )
+        assert isinstance(url, str)
         return url
 
     @functools.cached_property
-    def keyset(self):
+    def keyset(self) -> "jwcrypto.jwk.JWKSet":
         """Load crypto keys from settings."""
         # TODO: better key caching can be considered in the future.
         #
@@ -223,12 +236,8 @@ class BoundOIDCProvider(BoundProvider):
         key_response.raise_for_status()
         return jwcrypto.jwk.JWKSet.from_json(key_response.text)
 
-    def load_tokens(self):
-        """
-        Fetch and validate access_token and id_token from OIDC provider.
-
-        Return the list of options previously set in get_authorization_url.
-        """
+    def load_tokens(self) -> None:
+        """Fetch and validate access_token and id_token from OIDC provider."""
         import jwcrypto.jwt
 
         expected_state = self.request.session.pop(
@@ -324,7 +333,7 @@ class OIDCProvider(Provider):
 
     def __init__(
         self,
-        *args,
+        *args: Any,
         client_id: str,
         client_secret: str,
         url_issuer: str,
@@ -334,8 +343,8 @@ class OIDCProvider(Provider):
         url_jwks: str,
         scope: str | Sequence[str],
         restrict: Sequence[str] = ("email-verified",),
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         """
         Define an OpenID Connect provider.
 
@@ -397,7 +406,7 @@ class OIDCProvider(Provider):
 class GitlabProvider(OIDCProvider):
     """Gitlab OIDC identity provider."""
 
-    def __init__(self, *args, url: str, **kwargs):
+    def __init__(self, *args: Any, url: str, **kwargs: Any) -> None:
         """
         Define a GitLab-based OIDC Connect provider.
 

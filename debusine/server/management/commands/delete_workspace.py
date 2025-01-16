@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,7 +9,9 @@
 
 """debusine-admin command to delete workspaces."""
 
-from django.core.management import CommandError
+from typing import Any
+
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 from django.db.models import Q
 
@@ -25,7 +27,10 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+
+# TODO: this is deprecated in favor of the 'workspace' command
 
 
 class Command(DebusineBaseCommand):
@@ -36,7 +41,7 @@ class Command(DebusineBaseCommand):
         "before deletion"
     )
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument(
             "scope_workspace",
@@ -53,8 +58,8 @@ class Command(DebusineBaseCommand):
         )
 
     def handle(
-        self, *, scope_workspace: str, yes: bool, force: bool, **options
-    ):
+        self, *, scope_workspace: str, yes: bool, force: bool, **options: Any
+    ) -> None:
         """Delete the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
@@ -118,6 +123,7 @@ class Command(DebusineBaseCommand):
                 | Q(target__workspace=workspace)
             ).delete()
             Artifact.objects.filter(workspace=workspace).delete()
+            WorkspaceRole.objects.filter(resource=workspace).delete()
             workspace.delete()
 
         raise SystemExit(0)

@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,7 +14,7 @@ import sys
 from debusine.client.cli import Cli
 
 
-def entry_point():
+def entry_point() -> None:
     """Entry point for the packaging."""
     main = Cli(sys.argv[1:])
     main.execute()

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,7 +13,6 @@ from functools import cached_property
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.models import WorkRequest
-from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows.base import Workflow, WorkflowValidationError
 from debusine.server.workflows.models import (
     AutopkgtestWorkflowData,
@@ -34,7 +33,7 @@ class AutopkgtestWorkflow(
 
     TASK_NAME = "autopkgtest"
 
-    def __init__(self, work_request: "WorkRequest"):
+    def __init__(self, work_request: "WorkRequest") -> None:
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
         if self.data.backend == BackendType.AUTO:
@@ -46,29 +45,18 @@ class AutopkgtestWorkflow(
         assert self.work_request is not None
         assert self.workspace is not None
 
-        workflow_root = self.work_request.get_workflow_root()
-        binary_artifacts_results = lookup_multiple(
-            lookup=self.data.binary_artifacts,
-            workspace=self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=workflow_root,
-        )
-
         try:
-            architectures = {
-                self.lookup_result_architecture(result)
-                for result in binary_artifacts_results
-            }
+            architectures = self.get_architectures(self.data.binary_artifacts)
         except ValueError as e:
             raise WorkflowValidationError(str(e)) from e
 
         # If the input only contains architecture-independent binary
-        # packages, then run tests on amd64 (hardcoded for now).  If it
+        # packages, then run tests on {arch_all_host_architecture}.  If it
         # contains a mix of architecture-independent and
         # architecture-dependent binary packages, then running tests on any
         # of the concrete architectures will do.
         if architectures == {"all"}:
-            architectures = {"amd64"}
+            architectures = {self.data.arch_all_host_architecture}
         architectures.discard("all")
 
         if self.data.architectures:
@@ -85,10 +73,10 @@ class AutopkgtestWorkflow(
         """Create an autopkgtest work request for a single architecture."""
         assert self.work_request is not None
 
-        filtered_binary_artifacts = self.filter_artifact_lookup(
+        filtered_binary_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.binary_artifacts, (architecture, "all")
         )
-        filtered_context_artifacts = self.filter_artifact_lookup(
+        filtered_context_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.context_artifacts, (architecture, "all")
         )
         task_data = AutopkgtestData(
@@ -104,6 +92,7 @@ class AutopkgtestWorkflow(
             backend=self.data.backend,
             include_tests=self.data.include_tests,
             exclude_tests=self.data.exclude_tests,
+            extra_repositories=self.data.extra_repositories,
             debug_level=self.data.debug_level,
             extra_environment=self.data.extra_environment,
             needs_internet=self.data.needs_internet,
@@ -112,7 +101,7 @@ class AutopkgtestWorkflow(
         )
         wr = self.work_request.create_child(
             task_name="autopkgtest",
-            task_data=task_data.dict(exclude_unset=True),
+            task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
                 display_name=f"autopkgtest {architecture}",
                 step=f"autopkgtest-{architecture}",

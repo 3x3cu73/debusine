@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -24,7 +24,7 @@ def sbsign(
     signature_path: Path,
     detached: bool = False,
     log_file: BinaryIO | None = None,
-):
+) -> None:
     """Sign a UEFI boot image using `sbsign`."""
     with private_key.available(public_key) as available:
         cmd: list[str | os.PathLike[str]] = ["sbsign", *available.sbsign_args]

@@ -8,14 +8,13 @@ Development blueprints
 
     permissions
     permission-predicates
+    signing-permissions
     ui-views
     package-upload
-    reverse-dependencies-autopkgtest
     task-configuration
     task-statistics
     build-instructions
     scoped-urls
     debian-pipeline
-    monitor-workflows
-    copy-artifacts
     url-redesign
+    url-user-redesign

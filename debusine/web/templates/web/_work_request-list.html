@@ -4,7 +4,7 @@
         <thead>
             <tr>
                 <th>
-                    Id
+                    ID
                     {% include "web/_order.html" with name="id" order=order asc=asc only %}
                 </th>
                 <th>
@@ -33,7 +33,7 @@
             {% for work_request in work_request_list %}
                 <tr>
                     <td>
-                        <a href="{% url "work_requests:detail" pk=work_request.id %}">{{ work_request.id }}</a>
+                        <a href="{{ work_request.get_absolute_url }}">{{ work_request.id }}</a>
                     </td>
                     <td title="{{ work_request.created_at }}">{{ work_request.created_at|timesince }}</td>
                     <td>{{ work_request.task_type }}</td>
@@ -45,6 +45,5 @@
         </tbody>
     </table>
 {% else %}
-    <p>No work requests.</p>
+    <p id="work_request-list-empty">No work requests.</p>
 {% endif %}
-{% if not user.is_authenticated %}Not authenticated. Only work requests in public workspaces are listed.{% endif %}

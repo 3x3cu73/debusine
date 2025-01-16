@@ -1,4 +1,4 @@
-#  Copyright 2023 The Debusine Developers
+#  Copyright © The Debusine Developers
 #  See the AUTHORS file at the top-level directory of this distribution
 #
 #  This file is part of Debusine. It is subject to the license terms
@@ -10,6 +10,7 @@
 """Test server for the tests."""
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from aiohttp import web
 from aiohttp.test_utils import AioHTTPTestCase
@@ -33,7 +34,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
     COMPLETED_AT = datetime.utcnow()
     ON_COMPLETED_WORK_REQUESTS = 1
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize configuration of the server."""
         super().__init__(*args, **kwargs)
 
@@ -47,7 +48,7 @@ class DebusineAioHTTPTestCase(AioHTTPTestCase):
         Used to test debusine client websocket related functionality.
         """
 
-        async def connect(request) -> web.WebSocketResponse:
+        async def connect(request: web.Request) -> web.WebSocketResponse:
             self.requests.append(request)
 
             ws = web.WebSocketResponse()

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -59,7 +59,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
 
         for architecture in sorted(architectures):
             # group arch-all + arch-any
-            arch_subset_binary_artifacts = self.filter_artifact_lookup(
+            arch_subset_binary_artifacts = self.filter_artifact_lookup_by_arch(
                 self.data.binary_artifacts,
                 (architecture, "all"),
             )
@@ -74,18 +74,18 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
             )
 
             # Create work-request (idempotent)
-            task_data = PiupartsData(
-                backend=backend,
-                environment=environment,
-                input=PiupartsDataInput(
-                    binary_artifacts=arch_subset_binary_artifacts,
-                ),
-                host_architecture=host_architecture,
-                base_tgz=base_tgz,
-            )
             wr = self.work_request_ensure_child(
                 task_name="piuparts",
-                task_data=task_data.dict(),
+                task_data=PiupartsData(
+                    backend=backend,
+                    environment=environment,
+                    input=PiupartsDataInput(
+                        binary_artifacts=arch_subset_binary_artifacts,
+                    ),
+                    host_architecture=host_architecture,
+                    base_tgz=base_tgz,
+                    extra_repositories=self.data.extra_repositories,
+                ),
                 workflow_data=WorkRequestWorkflowData(
                     display_name=f"Piuparts {architecture}",
                     step=f"piuparts-{architecture}",

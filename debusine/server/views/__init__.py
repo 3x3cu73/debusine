@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,18 +9,9 @@
 
 """Views for the server application."""
 
-from debusine.server.views.base import (
-    ArtifactInPublicWorkspace,
-    IsTokenAuthenticated,
-    IsUserAuthenticated,
-    ProblemResponse,
-    ValidatePermissionsMixin,
-)
+from debusine.server.views.base import IsTokenAuthenticated, ProblemResponse
 
 __all__ = [
-    "ArtifactInPublicWorkspace",
-    "ProblemResponse",
     "IsTokenAuthenticated",
-    "IsUserAuthenticated",
-    "ValidatePermissionsMixin",
+    "ProblemResponse",
 ]

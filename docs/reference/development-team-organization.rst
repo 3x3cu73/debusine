@@ -144,9 +144,7 @@ or as backup when the main person is not available.
   * Carles Pina
   * Colin Watson
   * Enrico Zini
-  * Jochen Sprickerhof
   * Stefano Rivera
-  * Sylvain Beucler
 
 * Project manager
 

@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -40,5 +40,5 @@ class Waiter:
 
         return True
 
-    wait_for_success = partialmethod(_wait_for, True)
-    wait_for_failure = partialmethod(_wait_for, False)
+    wait_for_success: partialmethod[bool] = partialmethod(_wait_for, True)
+    wait_for_failure: partialmethod[bool] = partialmethod(_wait_for, False)

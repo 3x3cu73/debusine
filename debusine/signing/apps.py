@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -17,7 +17,7 @@ class SigningConfig(AppConfig):
 
     name = "debusine.signing"
 
-    def ready(self):
+    def ready(self) -> None:
         """Finish initializing the signing application."""
         # Import signing tasks so that they are registered.
         import debusine.signing.tasks  # noqa: F401

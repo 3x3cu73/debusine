@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,7 +15,8 @@ from django.core.management import CommandError
 from django.test import override_settings
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
-from debusine.db.models import FileStore, Scope, Workspace
+from debusine.db.models import FileStore, Group, Scope, Workspace
+from debusine.db.models.workspaces import WorkspaceRole
 from debusine.django.management.tests import call_command
 from debusine.test.django import TestCase
 
@@ -25,14 +26,18 @@ class CreateWorkspaceCommandTests(TestCase):
     """Tests for the create_workspace command."""
 
     scope: ClassVar[Scope]
+    admin_group: ClassVar[Group]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="scope")
+        cls.admin_group, _ = Group.objects.get_or_create(
+            scope=cls.scope, name="Owners-test"
+        )
 
-    def test_create_workspace(self):
+    def test_create_workspace(self) -> None:
         """create_workspace creates a new workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -43,14 +48,18 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertFalse(workspace.public)
         self.assertQuerySetEqual(
-            workspace.collection_set.values_list("category", flat=True),
+            workspace.collections.values_list("category", flat=True),
             SINGLETON_COLLECTION_CATEGORIES,
             ordered=False,
         )
+        role = WorkspaceRole.objects.get(
+            resource=workspace, group=self.admin_group
+        )
+        self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_public_workspace(self):
+    def test_create_public_workspace(self) -> None:
         """create_workspace creates a new public workspace."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -64,14 +73,14 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_expiration_delay(self):
+    def test_create_workspace_with_default_expiration_delay(self) -> None:
         """Creates a workspace with a default_expiration_delay."""
         name = "test"
         default_expiration_delay = timedelta(days=7)
         stdout, stderr, exit_code = call_command(
             "create_workspace",
             "--default-expiration-delay",
-            default_expiration_delay.days,
+            str(default_expiration_delay.days),
             self.scope.name + "/" + name,
         )
 
@@ -84,7 +93,7 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_file_store(self):
+    def test_create_workspace_with_default_file_store(self) -> None:
         """Create a workspace with a different default file store."""
         name = "test"
         default_file_store = FileStore.objects.create(
@@ -104,7 +113,7 @@ class CreateWorkspaceCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-    def test_create_workspace_with_default_file_store_not_found(self):
+    def test_create_workspace_with_default_file_store_not_found(self) -> None:
         """create_workspace: default file store not found."""
         with self.assertRaisesRegex(
             CommandError, 'File store "nonexistent" not found'
@@ -118,7 +127,18 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_workspace_with_different_scopes(self):
+    def test_create_workspace_with_invalid_name(self) -> None:
+        """Create a workspace with an invalid name."""
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Error creating workspace: "
+            r"'invalid name' is not a valid workspace name$",
+        ) as exc:
+            call_command("create_workspace", "scope/invalid name")
+
+        self.assertEqual(exc.exception.returncode, 3)
+
+    def test_create_workspace_with_different_scopes(self) -> None:
         """Create a workspace with a different scopes."""
         name = "test"
         stdout, stderr, exit_code = call_command(
@@ -126,27 +146,22 @@ class CreateWorkspaceCommandTests(TestCase):
         )
 
         scope = Scope.objects.create(name="different")
+        admin_group, _ = Group.objects.get_or_create(
+            scope=scope, name="Owners-test"
+        )
         stdout, stderr, exit_code = call_command(
             "create_workspace", "different/" + name
         )
 
         workspace = Workspace.objects.get(scope=scope, name=name)
-
         self.assertFalse(workspace.public)
         self.assertEqual(workspace.scope, scope)
+        role = WorkspaceRole.objects.get(resource=workspace, group=admin_group)
+        self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
 
-        with self.assertRaisesRegex(
-            CommandError,
-            r"^Error creating workspace: "
-            r"Workspace with this Scope and Name already exists\.$",
-        ) as exc:
-            call_command("create_workspace", "different/" + name)
-
-        self.assertEqual(exc.exception.returncode, 3)
-
-    def test_create_workspace_with_scope_not_found(self):
+    def test_create_workspace_with_scope_not_found(self) -> None:
         """create_workspace: scope not found."""
         with self.assertRaisesRegex(
             CommandError, 'Scope "nonexistent" not found'
@@ -168,7 +183,38 @@ class CreateWorkspaceCommandTests(TestCase):
 
         self.assertFalse(workspace.public)
         self.assertQuerySetEqual(
-            workspace.collection_set.values_list("category", flat=True), []
+            workspace.collections.values_list("category", flat=True), []
         )
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
+
+    def test_create_workspace_with_specific_owners_group(self) -> None:
+        """Create a workspace with a specific owners group."""
+        name = "test"
+        admin_group, _ = Group.objects.get_or_create(
+            scope=self.scope, name="MyOwners"
+        )
+        stdout, stderr, exit_code = call_command(
+            "create_workspace",
+            self.scope.name + "/" + name,
+            "--with-owners-group",
+            "MyOwners",
+        )
+
+        workspace = Workspace.objects.get(scope=self.scope, name=name)
+
+        role = WorkspaceRole.objects.get(resource=workspace, group=admin_group)
+        self.assertEqual(role.role, WorkspaceRole.Roles.OWNER)
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        with self.assertRaisesRegex(
+            CommandError, 'Group "NonExistent" not found'
+        ) as exc:
+            call_command(
+                "create_workspace",
+                self.scope.name + "/" + name,
+                "--with-owners-group",
+                "NonExistent",
+            )
+        self.assertEqual(exc.exception.returncode, 3)

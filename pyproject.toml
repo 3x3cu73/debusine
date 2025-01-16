@@ -1,10 +1,16 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.version.raw-options]
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "[0-9]*"]
 
 [project]
 name = "debusine"
-version = "0.4.1"
+dynamic = ["version"]
 description = "Debusine is a general purpose software factory tailored to the needs of a Debian-based distribution."
 readme = "README.md"
 requires-python = ">= 3.11"
@@ -28,6 +34,7 @@ dependencies = [
   "psutil >= 5.9.4",                # deb: python3-psutil (>= 5.9.4)
   "pydantic >= 1.7.4",              # deb: python3-pydantic (>= 1.7.4)
   "email_validator",                # deb: python3-email-validator
+  "prometheus-client",              # deb: python3-prometheus-client
   "python-dateutil",                # deb: python3-dateutil
   "python_debian >= 0.1.49",        # deb: python3-debian (>= 0.1.49)
   "PyYAML >= 6.0",                  # deb: python3-yaml (>= 6.0)
@@ -37,9 +44,10 @@ dependencies = [
   "responses >= 0.18.0",            # deb: python3-responses (>= 0.18.0)
   "tenacity >= 8.2.1",              # deb: python3-tenacity (>= 8.2.1)
                                     # Packages not in pypi
+                                    # deb: arch-test
+                                    # deb: libjs-select2.js
                                     # deb: pre-commit
                                     # deb: sensible-utils (>= 0.0.17)
-                                    # deb: arch-test
 ]
 
 [project.urls]
@@ -51,7 +59,7 @@ server = [
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "daphne >= 4.0.0",                # deb: daphne (>= 4.0.0)
-  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
+  "Django >= 4.2,<5.2",             # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
@@ -60,10 +68,10 @@ server = [
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "pygments >= 2.14.0",             # deb: python3-pygments (>= 2.14.0)
   "requests-oauthlib >= 1.3.0",     # deb: python3-requests-oauthlib (>= 1.3.0)
-  "tabulate >= 0.8.9",              # deb: python3-tabulate (>= 0.8.9)
+  "rich",                           # deb: python3-rich
 ]
 signing = [
-  "Django >= 4.2,<5",               # deb: python3-django (>= 3:4.2)
+  "Django >= 4.2,<5.2",             # deb: python3-django (>= 3:4.2)
   "psycopg2 >= 2.9.5",              # deb: python3-psycopg2 (>= 2.9.5)
   "PyNaCl",                         # deb: python3-nacl
                                     # Packages not (usefully) in pypi
@@ -87,7 +95,6 @@ dev = [
   "selenium >= 4.8.3",              # deb: python3-selenium (>= 4.8.3)
   "tox >= 3.28.0",                  # deb: tox (>= 3.28.0)
                                     # Packages not in pypi
-                                    # deb: chromium-driver
                                     # deb: postgresql
                                     # deb: postgresql-client
                                     # deb: redis-server
@@ -132,7 +139,7 @@ plugins = [
     "mypy_drf_plugin.main",
     "pydantic.mypy",
 ]
-disallow_any_generics = true
+strict = true
 
 [[tool.mypy.overrides]]
 module = "celery.*"
@@ -239,3 +246,68 @@ ignore_names = [
   "_RequestContextManager",
   "app_configs",
 ]
+
+[tool.towncrier]
+directory = "newsfragments"
+filename = "docs/reference/release-history.rst"
+template = "newsfragments/release-history-template.rst"
+issue_format = "`#{issue} <https://salsa.debian.org/freexian-team/debusine/-/issues/{issue}>`__"
+underlines = ["-", "~", "^"]
+wrap = true
+
+[[tool.towncrier.section]]
+name = "Server"
+path = "server"
+
+[[tool.towncrier.section]]
+name = "Web UI"
+path = "web"
+
+[[tool.towncrier.section]]
+name = "Client"
+path = "client"
+
+[[tool.towncrier.section]]
+name = "Workflows"
+path = "workflows"
+
+[[tool.towncrier.section]]
+name = "Tasks"
+path = "tasks"
+
+[[tool.towncrier.section]]
+name = "Worker"
+path = "worker"
+
+[[tool.towncrier.section]]
+name = "Signing"
+path = "signing"
+
+[[tool.towncrier.section]]
+name = "General"
+path = ""
+
+[[tool.towncrier.type]]
+directory = "incompatible"
+name = "Incompatible Changes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "feature"
+name = "Features"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "bugfix"
+name = "Bug Fixes"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "doc"
+name = "Documentation"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "misc"
+name = "Miscellaneous"
+showcontent = false

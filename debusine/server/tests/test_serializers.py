@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,17 +10,25 @@
 """Tests for serializers."""
 
 from datetime import datetime, timezone
+from typing import Any, ClassVar
 
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
+from debusine.db.context import context
 from debusine.db.models import (
+    Artifact,
     DEFAULT_WORKSPACE_NAME,
     File,
+    Token,
     WorkRequest,
     Worker,
+    Workspace,
     default_workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
@@ -35,36 +43,55 @@ from debusine.server.serializers import (
     WorkerRegisterSerializer,
     WorkflowTemplateSerializer,
 )
-from debusine.test import TestHelpersMixin, utils
+from debusine.tasks.models import (
+    OutputData,
+    RuntimeStatistics,
+    SbuildData,
+    SbuildInput,
+)
+from debusine.test import utils
+from debusine.test.django import TestCase
 
 
-class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
+class WorkRequestSerializerTests(TestCase):
     """Tests for WorkRequestSerializer."""
 
-    def setUp(self):
+    token: ClassVar[Token]
+    work_request: ClassVar[WorkRequest]
+    work_request_serializer: ClassVar[WorkRequestSerializer]
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Initialize test."""
-        self.token = self.playground.create_token_enabled(with_user=True)
+        super().setUpTestData()
+
+        cls.token = cls.playground.create_user_token()
 
         worker = Worker.objects.create_with_fqdn(
-            'worker.lan', self.playground.create_token_enabled()
+            'worker.lan', token=cls.playground.create_bare_token()
         )
 
-        self.work_request = self.playground.create_work_request(
+        cls.work_request = cls.playground.create_work_request(
             started_at=datetime(2022, 2, 20, 15, 19, 1, 158424, timezone.utc),
             completed_at=datetime(2022, 2, 20, 16, 2, 3, 558425, timezone.utc),
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.SUCCESS,
             worker=worker,
             task_name='sbuild',
-            task_data={'arch': 'x64'},
-            created_by=self.token.user,
+            task_data=SbuildData(
+                input=SbuildInput(source_artifact=1),
+                host_architecture="x64",
+                environment="debian/match:codename=sid",
+            ),
+            created_by=cls.token.user,
         )
 
-        self.work_request_serializer = WorkRequestSerializer(self.work_request)
+        cls.work_request_serializer = WorkRequestSerializer(cls.work_request)
 
-        self.workspace = self.work_request.workspace
+        cls.workspace = cls.work_request.workspace
 
-    def test_expected_fields(self):
+    def test_expected_fields(self) -> None:
         """Serializer returns the expected fields."""
         self.assertCountEqual(
             self.work_request_serializer.data.keys(),
@@ -91,18 +118,29 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_serialize_include_artifact_ids_created_by_work_request(self):
+    @context.disable_permission_checks()
+    def test_serialize_include_artifact_ids_created_by_work_request(
+        self,
+    ) -> None:
         """Assert serialized WorkRequest include artifact ids created by it."""
-        artifact_1, _ = self.create_artifact(work_request=self.work_request)
-        artifact_2, _ = self.create_artifact(work_request=self.work_request)
+        artifact_1, _ = self.playground.create_artifact(
+            work_request=self.work_request
+        )
+        artifact_2, _ = self.playground.create_artifact(
+            work_request=self.work_request
+        )
         serialized = self.work_request_serializer.data
         self.assertEqual(
             serialized["artifacts"], sorted([artifact_1.id, artifact_2.id])
         )
 
     def assert_is_valid(
-        self, data, only_fields, is_valid_expected, errors=None
-    ):
+        self,
+        data: dict[str, Any],
+        only_fields: list[str] | None,
+        is_valid_expected: bool,
+        errors: dict[str, Any] | None = None,
+    ) -> WorkRequestSerializer:
         """Validate data using only_fields and expects is_valid_expected."""
         work_request_serializer = WorkRequestSerializer(
             data=data, only_fields=only_fields
@@ -112,8 +150,11 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
         if errors is not None:
             self.assertEqual(work_request_serializer.errors, errors)
 
-    def test_validate_only_fields_invalid(self):
+        return work_request_serializer
+
+    def test_validate_only_fields_invalid(self) -> None:
         """Use only_fields with an extra field."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
@@ -121,7 +162,7 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             'unwanted_field2': 'for testing',
             'binnmu': {'changelog': 'not allowed here', 'suffix': '+b1'},
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         errors = {
             'non_field_errors': [
@@ -139,28 +180,30 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             errors,
         )
 
-    def test_validate_only_fields_valid(self):
+    def test_validate_only_fields_valid(self) -> None:
         """Use only_fields with an extra field in data."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'task_data': {'foo': 'bar'},
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         self.assert_is_valid(
             data, ['task_name', 'task_data', 'workspace', 'created_by'], True
         )
 
-    def test_validate_without_only_fields(self):
+    def test_validate_without_only_fields(self) -> None:
         """is_valid() return True: not using only_fields."""
+        context.set_scope(self.workspace.scope)
         data = {
             'task_name': 'sbuild',
             'workspace': self.workspace.name,
-            'created_by': self.token.user.id,
+            'created_by': self.token.user_id,
         }
         self.assert_is_valid(data, None, True)
 
-    def test_serialized_workspace_name(self):
+    def test_serialized_workspace_name(self) -> None:
         """Serialized work request has workspace name."""
         work_request_serialized = WorkRequestSerializer(self.work_request).data
 
@@ -168,11 +211,76 @@ class WorkRequestSerializerTests(TestHelpersMixin, TestCase):
             work_request_serialized["workspace"], self.workspace.name
         )
 
+    def test_workspace_name_resolved_in_current_scope(self) -> None:
+        """The given workspace name is resolved in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        data = {
+            "task_name": "sbuild",
+            "workspace": "common-name",
+            "created_by": self.token.user_id,
+        }
+        only_fields = ["task_name", "workspace", "created_by"]
+
+        for workspace in (workspace1, workspace2):
+            with context.local():
+                context.set_scope(workspace.scope)
+                work_request_serializer = self.assert_is_valid(
+                    data, only_fields, True
+                )
+                self.assertEqual(
+                    work_request_serializer.validated_data["workspace"],
+                    workspace,
+                )
+
+        with context.local():
+            context.set_scope(scope3)
+            self.assert_is_valid(data, only_fields, False)
+
+    def test_default_workspace(self) -> None:
+        """Use the default workspace name in the current scope, if it exists."""
+        data = {"task_name": "noop", "created_by": self.token.user_id}
+        only_fields = ["task_name", "workspace", "created_by"]
+
+        with context.local():
+            context.set_scope(self.playground.get_default_scope())
+            work_request_serializer = self.assert_is_valid(
+                data, only_fields, True
+            )
+            self.assertEqual(
+                work_request_serializer.validated_data["workspace"],
+                self.playground.get_default_workspace(),
+            )
+
+        with context.local():
+            context.set_scope(
+                self.playground.get_or_create_scope("empty-scope")
+            )
+            self.assert_is_valid(
+                data,
+                only_fields,
+                False,
+                {
+                    "workspace": [
+                        ErrorDetail(
+                            string="This field is required.", code="required"
+                        )
+                    ]
+                },
+            )
+
 
 class WorkerRegisterSerializerTests(TestCase):
     """Test for WorkerRegisterSerializer class."""
 
-    def test_expected_fields(self):
+    def test_expected_fields(self) -> None:
         """Expected fields are defined in the serializer."""
         worker_register_serializer = WorkerRegisterSerializer()
         data = worker_register_serializer.data
@@ -183,8 +291,8 @@ class WorkerRegisterSerializerTests(TestCase):
 class WorkRequestCompletedSerializerTests(TestCase):
     """Test for WorkRequestCompletedSerializer class."""
 
-    def test_accept_success(self):
-        """Serializer accept {"result": "success" }."""
+    def test_accept_success(self) -> None:
+        """Serializer accepts {"result": "success"}."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'success'}
         )
@@ -194,15 +302,43 @@ class WorkRequestCompletedSerializerTests(TestCase):
             'success',
         )
 
-    def test_not_accept_unknown_result(self):
+    def test_accept_success_with_output_data(self) -> None:
+        """Serializer accepts output data."""
+        work_request_completed_serializer = WorkRequestCompletedSerializer(
+            data={
+                "result": "success",
+                "output_data": model_to_json_serializable_dict(
+                    OutputData(
+                        runtime_statistics=RuntimeStatistics(duration=60)
+                    ),
+                    exclude_unset=True,
+                ),
+            }
+        )
+        self.assertTrue(work_request_completed_serializer.is_valid())
+        self.assertEqual(
+            work_request_completed_serializer.validated_data['result'],
+            'success',
+        )
+
+    def test_not_accept_unknown_result(self) -> None:
         """Serializer does not accept unrecognised result."""
         work_request_completed_serializer = WorkRequestCompletedSerializer(
             data={'result': 'something'}
         )
         self.assertFalse(work_request_completed_serializer.is_valid())
+        self.assertIn("result", work_request_completed_serializer.errors)
+
+    def test_not_accept_invalid_output_data(self) -> None:
+        """Serializer does not accept invalid output data."""
+        work_request_completed_serializer = WorkRequestCompletedSerializer(
+            data={"result": "success", "output_data": {"nonsense": True}}
+        )
+        self.assertFalse(work_request_completed_serializer.is_valid())
+        self.assertIn("output_data", work_request_completed_serializer.errors)
 
 
-def serialized_file():
+def serialized_file() -> dict[str, Any]:
     """Return a file."""
     return {
         "type": "file",
@@ -218,7 +354,7 @@ def serialized_file():
 class FileSerializerTests(TestCase):
     """Test for FileSerializer class."""
 
-    def test_serializer_with_valid_data(self):
+    def test_serializer_with_valid_data(self) -> None:
         """Test File serializer (valid data)."""
         data = serialized_file()
 
@@ -227,7 +363,7 @@ class FileSerializerTests(TestCase):
         self.assertTrue(file_serializer.is_valid())
         self.assertEqual(file_serializer.validated_data, data)
 
-    def test_is_valid_false_missing_file_type(self):
+    def test_is_valid_false_missing_file_type(self) -> None:
         """Test FileSerializer (invalid data, no file_type)."""
         data = serialized_file()
 
@@ -237,7 +373,7 @@ class FileSerializerTests(TestCase):
 
         self.assertFalse(file_serializer.is_valid())
 
-    def test_is_valid_false_invalid_file_type(self):
+    def test_is_valid_false_invalid_file_type(self) -> None:
         """Test FileSerializer (invalid file type)."""
         file = serialized_file()
 
@@ -247,7 +383,7 @@ class FileSerializerTests(TestCase):
 
         self.assertFalse(file_serializer.is_valid())
 
-    def test_is_valid_false_invalid_file_size(self):
+    def test_is_valid_false_invalid_file_size(self) -> None:
         """Test FileSerializer (size must be positive)."""
         file = serialized_file()
 
@@ -261,7 +397,7 @@ class FileSerializerTests(TestCase):
 class FileSerializerResponseTests(TestCase):
     """Tests for FileSerializerResponse."""
 
-    def test_url(self):
+    def test_url(self) -> None:
         """It has the URL of the file."""
         file = serialized_file()
         file["url"] = "https://example.com/some/URL"
@@ -272,13 +408,22 @@ class FileSerializerResponseTests(TestCase):
 class ArtifactSerializerTests(TestCase):
     """Test for ArtifactSerializer class."""
 
-    def test_is_valid_true(self):
+    workspace: ClassVar[Workspace]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Initialize test."""
+        super().setUpTestData()
+        cls.workspace = cls.playground.create_workspace(name="test")
+
+    def test_is_valid_true(self) -> None:
         """Test Artifact serializer (valid data)."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "work_request": 5,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
@@ -287,51 +432,61 @@ class ArtifactSerializerTests(TestCase):
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
         self.assertEqual(
-            artifact_serializer.validated_data, serialized_artifact
+            artifact_serializer.validated_data,
+            {**serialized_artifact, "workspace": self.workspace},
         )
 
-    def test_is_valid_true_no_work_request(self):
+    def test_is_valid_true_no_work_request(self) -> None:
         """Test Artifact serializer (valid data) with no work_request."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
         }
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
-        self.assertNotIn("work_space", artifact_serializer.validated_data)
+        self.assertNotIn("work_request", artifact_serializer.validated_data)
 
-    def test_is_valid_true_work_request_is_none(self):
+    def test_is_valid_true_work_request_is_none(self) -> None:
         """Test Artifact serializer (valid data) with work_request=None."""
+        context.set_scope(self.workspace.scope)
         category = "artifact-test"
 
         serialized_artifact = {
             "category": category,
-            "workspace": "test",
+            "workspace": self.workspace.name,
             "files": {"AUTHORS": serialized_file()},
             "data": {"key1": "value1", "key2": "value2"},
             "work_request": None,
         }
         artifact_serializer = ArtifactSerializer(data=serialized_artifact)
         self.assertTrue(artifact_serializer.is_valid())
-        self.assertNotIn("work_space", artifact_serializer.validated_data)
+        self.assertIsNone(artifact_serializer.validated_data["work_request"])
 
 
-class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
+class ArtifactSerializerResponseTests(TestCase):
     """Tests for ArtifactSerializerResponse class."""
 
-    def setUp(self):
+    files_to_add: list[str]
+    artifact: ClassVar[Artifact]
+    files: ClassVar[dict[str, bytes]]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
         """Set up test."""
-        self.files_to_add = ["Makefile", "README.txt"]
-        self.artifact, self.files = self.create_artifact(
-            self.files_to_add, create_files=True, skip_add_files_in_store=True
+        super().setUpTestData()
+        cls.files_to_add = ["Makefile", "README.txt"]
+        cls.artifact, cls.files = cls.playground.create_artifact(
+            cls.files_to_add, create_files=True, skip_add_files_in_store=True
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_from_artifact(self):
+    def test_from_artifact(self) -> None:
         """from_artifact() return the expected ArtifactSerializerResponse."""
         host = "example.com"
         request = RequestFactory().get("/test", HTTP_HOST=host)
@@ -339,9 +494,7 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
             self.artifact, request
         )
 
-        download_path = reverse(
-            "artifacts:download", kwargs={"artifact_id": self.artifact.id}
-        )
+        download_path = self.artifact.get_absolute_url_download()
         download_url = f"http://{host}{download_path}?archive=tar.gz"
         created_at = utils.date_time_to_isoformat_rest_framework(
             self.artifact.created_at
@@ -356,8 +509,9 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
                 ).hex()
             }
             path = reverse(
-                "artifacts:download-path",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "path": file_name,
                 },
@@ -385,25 +539,23 @@ class ArtifactSerializerResponseTests(TestHelpersMixin, TestCase):
         )
 
     @override_settings(ALLOWED_HOSTS=["*"])
-    def test_build_absolute_download_url(self):
+    def test_build_absolute_download_url(self) -> None:
         """_download_url() return the expected URL."""
-        artifact_id = 11
         host = "example.com"
 
         request = RequestFactory().get("/test", HTTP_HOST=host)
 
         actual = ArtifactSerializerResponse._build_absolute_download_url(
-            artifact_id, request
+            self.artifact, request
         )
-        path = reverse(
-            "artifacts:download", kwargs={"artifact_id": artifact_id}
-        )
+
+        path = self.artifact.get_absolute_url_download()
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
 
 
-class LookupSingleSerializerTests(TestHelpersMixin, TestCase):
+class LookupSingleSerializerTests(TestCase):
     """Tests for LookupSingleSerializer."""
 
     def test_expect_type(self) -> None:
@@ -435,7 +587,7 @@ class LookupSingleSerializerTests(TestHelpersMixin, TestCase):
                 )
 
 
-class LookupMultipleSerializerTests(TestHelpersMixin, TestCase):
+class LookupMultipleSerializerTests(TestCase):
     """Tests for LookupMultipleSerializer."""
 
     def test_expect_type(self) -> None:
@@ -470,8 +622,9 @@ class LookupMultipleSerializerTests(TestHelpersMixin, TestCase):
 class WorkflowTemplateSerializerTests(TestCase):
     """Tests for WorkflowTemplateSerializer."""
 
-    def test_valid_data(self):
+    def test_valid_data(self) -> None:
         """Test valid data."""
+        context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,
@@ -486,8 +639,9 @@ class WorkflowTemplateSerializerTests(TestCase):
             {**data, "workspace": default_workspace()},
         )
 
-    def test_invalid_task_name(self):
+    def test_invalid_task_name(self) -> None:
         """The serializer rejects an invalid task name."""
+        context.set_scope(self.playground.get_default_scope())
         data = {
             "name": "wt",
             "workspace": DEFAULT_WORKSPACE_NAME,
@@ -497,3 +651,34 @@ class WorkflowTemplateSerializerTests(TestCase):
         serializer = WorkflowTemplateSerializer(data=data)
 
         self.assertFalse(serializer.is_valid())
+
+    def test_workspace_name_resolved_in_current_scope(self) -> None:
+        """The given workspace name is resolved in the current scope."""
+        scope1 = self.playground.get_or_create_scope("scope1")
+        scope2 = self.playground.get_or_create_scope("scope2")
+        scope3 = self.playground.get_or_create_scope("scope3")
+        workspace1 = self.playground.create_workspace(
+            scope=scope1, name="common-name", public=True
+        )
+        workspace2 = self.playground.create_workspace(
+            scope=scope2, name="common-name", public=True
+        )
+        data = {
+            "name": "wt",
+            "workspace": "common-name",
+            "task_name": "noop",
+        }
+
+        for workspace in (workspace1, workspace2):
+            with context.local():
+                context.set_scope(workspace.scope)
+                serializer = WorkflowTemplateSerializer(data=data)
+                self.assertTrue(serializer.is_valid())
+                self.assertEqual(
+                    serializer.validated_data["workspace"], workspace
+                )
+
+        with context.local():
+            context.set_scope(scope3)
+            serializer = WorkflowTemplateSerializer(data=data)
+            self.assertFalse(serializer.is_valid())

@@ -1,4 +1,4 @@
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -24,8 +24,8 @@ from collections.abc import Callable, Generator
 from datetime import datetime, timedelta
 from itertools import count
 from pathlib import Path
-from typing import Any, Literal
-from unittest import TestCase, mock
+from typing import Any, Literal, NoReturn
+from unittest import mock
 from unittest.mock import MagicMock
 
 import responses
@@ -50,7 +50,7 @@ from debusine.client.models import (
     WorkflowTemplateRequest,
     model_to_json_serializable_dict,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import (
     create_artifact_response,
     create_file_response,
@@ -60,7 +60,7 @@ from debusine.test.utils import (
 from debusine.utils import calculate_hash
 
 
-class BaseCliTests(TestHelpersMixin, TestCase):
+class BaseCliTests(TestCase):
     """Basic functionality to implement tests for the Cli class."""
 
     def setUp(self) -> None:
@@ -91,7 +91,7 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         signal.signal(signal.SIGINT, self.default_sigint_handler)
         signal.signal(signal.SIGTERM, self.default_sigterm_handler)
 
-    def create_cli(self, argv: list[str], create_config=True) -> Cli:
+    def create_cli(self, argv: list[str], create_config: bool = True) -> Cli:
         """
         Return a Cli object using argv, self.stdout and self.stderr.
 
@@ -183,14 +183,6 @@ class BaseCliTests(TestHelpersMixin, TestCase):
         )
         mocked = patcher.start()
         mocked.return_value = mock.create_autospec(spec=Debusine)
-        self.addCleanup(patcher.stop)
-
-        return mocked
-
-    def patch_api_call_or_fail(self, cli: Cli) -> MagicMock:
-        """Patch cli._api_call_or_fail. Return its mock."""
-        patcher = mock.patch.object(cli, "_api_call_or_fail", autospec=True)
-        mocked = patcher.start()
         self.addCleanup(patcher.stop)
 
         return mocked
@@ -336,13 +328,12 @@ class CliTests(BaseCliTests):
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseNotFound() -> None:
-            raise NotFoundError('Not found')
+        def raiseNotFound() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise NotFoundError("Not found")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseNotFound],
-            assert_system_exit_code=3,
+            raiseNotFound, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Not found\n")
@@ -351,13 +342,12 @@ class CliTests(BaseCliTests):
         """_api_call_or_fail print error message for not found and exit."""
         cli = self.create_cli([], create_config=False)
 
-        def raiseUnexpectedResponseError() -> None:
-            raise exceptions.UnexpectedResponseError('Not available')
+        def raiseUnexpectedResponseError() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise exceptions.UnexpectedResponseError("Not available")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            [raiseUnexpectedResponseError],
-            assert_system_exit_code=3,
+            raiseUnexpectedResponseError, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Not available\n")
@@ -370,13 +360,12 @@ class CliTests(BaseCliTests):
         """
         cli = self.create_cli([], create_config=False)
 
-        def raiseClientForbiddenError() -> None:
-            raise exceptions.ClientForbiddenError('Invalid token')
+        def raiseClientForbiddenError() -> NoReturn:
+            with cli._api_call_or_fail():
+                raise exceptions.ClientForbiddenError("Invalid token")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientForbiddenError],
-            assert_system_exit_code=3,
+            raiseClientForbiddenError, assert_system_exit_code=3
         )
 
         self.assertEqual(stderr, "Server rejected connection: Invalid token\n")
@@ -390,12 +379,11 @@ class CliTests(BaseCliTests):
         cli = self.create_cli([], create_config=False)
 
         def raiseClientConnectionError() -> None:
-            raise exceptions.ClientConnectionError('Connection refused')
+            with cli._api_call_or_fail():
+                raise exceptions.ClientConnectionError("Connection refused")
 
         stderr, stdout = self.capture_output(
-            cli._api_call_or_fail,
-            args=[raiseClientConnectionError],
-            assert_system_exit_code=3,
+            raiseClientConnectionError, assert_system_exit_code=3
         )
 
         self.assertEqual(
@@ -407,11 +395,12 @@ class CliTests(BaseCliTests):
         """
         _api_call_or_fail print error message.
 
-        ClientConnectionError was raised.
+        No exception was raised.
         """
         cli = self.create_cli([], create_config=False)
 
-        data = cli._api_call_or_fail(lambda: 'some data from the server')
+        with cli._api_call_or_fail():
+            data = "some data from the server"
 
         self.assertEqual(data, 'some data from the server')
 
@@ -440,7 +429,7 @@ class CliTests(BaseCliTests):
     def test_exit_raise_system_exit_0(self) -> None:
         """Cli._exit raise SystemExit(0)."""
         with self.assertRaisesSystemExit(0):
-            Cli._exit(None, None)
+            Cli._exit(signal.SIGINT, None)
 
     def test_print_yaml(self) -> None:
         """Cli._print_yaml prints yaml to stdout."""
@@ -477,7 +466,7 @@ class CliCreateArtifactTests(BaseCliTests):
 
     def assert_artifact_is_created(
         self,
-        mocked_create_artifact,
+        mocked_create_artifact: MagicMock,
         expected_workspace: str,
         expected_artifact_id: int,
         expected_files_to_upload_count: int,
@@ -527,7 +516,7 @@ class CliCreateArtifactTests(BaseCliTests):
         self.assertEqual(stderr, "")
 
         local_artifact = mocked_create_artifact.call_args[0][1]
-        self.assertIsInstance(local_artifact, LocalArtifact)
+        assert isinstance(local_artifact, LocalArtifact)
 
         return local_artifact
 
@@ -542,8 +531,8 @@ class CliCreateArtifactTests(BaseCliTests):
         data: bytes | None = None,
         data_file: Path | Literal["-"] | None = None,
         stdin: dict[str, Any] | None = None,
-        create_artifact_return_value=None,
-        create_artifact_side_effect=None,
+        create_artifact_return_value: ArtifactResponse | None = None,
+        create_artifact_side_effect: Any = None,
         assert_system_exit_code: int | None = None,
     ) -> tuple[str, str, MagicMock]:
         """
@@ -991,8 +980,8 @@ class CliImportDebianArtifactTests(BaseCliTests):
         id_counter = count(10)
 
         def upload_artifact(
-            self,
-            local_artifact,  # noqa: U100
+            self: Debusine,
+            local_artifact: LocalArtifact[Any],  # noqa: U100
             *,
             workspace: str | None,  # noqa: U100
             expire_at: datetime | None,  # noqa: U100
@@ -1017,7 +1006,7 @@ class CliImportDebianArtifactTests(BaseCliTests):
 
     def assert_artifacts_are_uploaded(
         self,
-        mocked_upload_artifact,
+        mocked_upload_artifact: MagicMock,
         expected_workspace: str,
         expected_artifacts: int,
         expected_files: int,
@@ -1239,7 +1228,10 @@ class CliImportDebianArtifactTests(BaseCliTests):
         self.assertEqual(set(artifact.files), {f"pkg_{deb_version}_all.deb"})
 
     def assertUpload(
-        self, artifact: LocalArtifact[Any], file_names: set[str], binnmu=False
+        self,
+        artifact: LocalArtifact[Any],
+        file_names: set[str],
+        binnmu: bool = False,
     ) -> None:
         """Assert that artifact is an Upload with expected metadata."""
         self.assertEqual(artifact.category, ArtifactCategory.UPLOAD)
@@ -1839,7 +1831,7 @@ class CliWorkRequestListTests(BaseCliTests):
         work_request_response_2 = create_work_request_response(id=2)
 
         def work_request_iter(
-            self,
+            self: Debusine,
         ) -> Generator[WorkRequestResponse, None, None]:
             yield work_request_response_1
             yield work_request_response_2
@@ -2569,17 +2561,19 @@ class CliShowArtifactTests(BaseCliTests):
         """Test show-artifact shows the information."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.artifact_get.return_value = (
+            create_artifact_response(id=artifact_id)
+        )
         cli = self.create_cli(["show-artifact", str(artifact_id)])
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = create_artifact_response(
-            id=artifact_id
-        )
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        stderr, stdout = self.capture_output(cli.execute)
-
-        api_call_or_fail_mocked.assert_called_with(
-            debusine.return_value.artifact_get, int(artifact_id)
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.artifact_get.assert_called_once_with(
+            int(artifact_id)
         )
 
         self.assertEqual(stderr, "")
@@ -2588,7 +2582,7 @@ class CliShowArtifactTests(BaseCliTests):
             Cli._print_yaml,
             [
                 model_to_json_serializable_dict(
-                    api_call_or_fail_mocked.return_value
+                    debusine.return_value.artifact_get.return_value
                 )
             ],
         )
@@ -2599,7 +2593,7 @@ class CliShowArtifactTests(BaseCliTests):
 class CliShowArtifactRelationsTests(BaseCliTests):
     """Tests for Cli show-artifact-relations."""
 
-    def create_relation_response(self, **kwargs) -> RelationResponse:
+    def create_relation_response(self, **kwargs: Any) -> RelationResponse:
         """Return a RelationResponse. Use defaults for certain fields."""
         defaults: dict[str, Any] = {
             "id": 1,
@@ -2621,21 +2615,26 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         """Test show-artifact-relations shows all relations."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.relation_list.return_value = (
+            self.create_relations_response(
+                self.create_relation_response(
+                    id=1, artifact=artifact_id, target=15
+                ),
+                self.create_relation_response(
+                    id=2, artifact=artifact_id, target=16
+                ),
+            )
+        )
         cli = self.create_cli(["show-artifact-relations", str(artifact_id)])
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = self.create_relations_response(
-            self.create_relation_response(
-                id=1, artifact=artifact_id, target=15
-            ),
-            self.create_relation_response(
-                id=2, artifact=artifact_id, target=16
-            ),
-        )
-        stderr, stdout = self.capture_output(cli.execute)
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        api_call_or_fail_mocked.assert_called_once_with(
-            debusine.return_value.relation_list, artifact_id=int(artifact_id)
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.relation_list.assert_called_once_with(
+            artifact_id=int(artifact_id)
         )
 
         self.assertEqual(stderr, "")
@@ -2666,20 +2665,28 @@ class CliShowArtifactRelationsTests(BaseCliTests):
         """Test show-artifact-relations shows reverse relations."""
         artifact_id = 11
         debusine = self.patch_build_debusine_object()
+        debusine.return_value.relation_list.return_value = (
+            self.create_relations_response(
+                self.create_relation_response(
+                    id=3, artifact=8, target=artifact_id
+                ),
+                self.create_relation_response(
+                    id=4, artifact=9, target=artifact_id
+                ),
+            )
+        )
         cli = self.create_cli(
             ["show-artifact-relations", str(artifact_id), "--reverse"]
         )
 
-        api_call_or_fail_mocked = self.patch_api_call_or_fail(cli)
-        api_call_or_fail_mocked.return_value = self.create_relations_response(
-            self.create_relation_response(id=3, artifact=8, target=artifact_id),
-            self.create_relation_response(id=4, artifact=9, target=artifact_id),
-        )
-        stderr, stdout = self.capture_output(cli.execute)
+        with mock.patch.object(
+            cli, "_api_call_or_fail", side_effect=cli._api_call_or_fail
+        ) as api_call_or_fail_mocked:
+            stderr, stdout = self.capture_output(cli.execute)
 
-        api_call_or_fail_mocked.assert_called_once_with(
-            debusine.return_value.relation_list,
-            target_id=int(artifact_id),
+        api_call_or_fail_mocked.assert_called_once_with()
+        debusine.return_value.relation_list.assert_called_once_with(
+            target_id=int(artifact_id)
         )
 
         self.assertEqual(stderr, "")

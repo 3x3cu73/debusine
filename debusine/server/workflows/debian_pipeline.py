@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,20 +8,24 @@
 # contained in the LICENSE file.
 
 """debian_pipeline workflow."""
-from django.contrib.auth.models import AnonymousUser
 
-from debusine.client.models import LookupChildType
-from debusine.server.collections.lookup import lookup_multiple, lookup_single
-from debusine.server.workflows.base import orchestrate_workflow
+from functools import cached_property
+
+from django.contrib.auth.models import AnonymousUser
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic  # type: ignore
 
-from debusine.artifacts.models import CollectionCategory, KeyPurpose
+from debusine.artifacts import SourcePackage
+from debusine.artifacts.models import DebianSourcePackage, KeyPurpose
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks.models import PackageUploadTarget
 from debusine.server.workflows import Workflow, WorkflowValidationError
+from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     DebianPipelineWorkflowData,
     MakeSignedSourceWorkflowData,
@@ -39,6 +43,7 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class DebianPipelineWorkflow(
@@ -48,29 +53,39 @@ class DebianPipelineWorkflow(
 
     TASK_NAME = "debian_pipeline"
 
+    @cached_property
+    def source_package(self) -> Artifact:
+        """Source package artifact."""
+        artifact = lookup_single(
+            self.data.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        return self.locate_debian_source_package(artifact)
+
+    @cached_property
+    def source_package_data(self) -> DebianSourcePackage:
+        """Parsed source package artifact data."""
+        return SourcePackage.create_data(self.source_package.data)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        source_data = self.source_package_data
+        return BaseDynamicTaskData(
+            parameter_summary=f"{source_data.name}_{source_data.version}"
+        )
+
     def populate(self) -> None:
         """Create work requests."""
         if (data_archs := self.data.architectures) is not None:
             architectures = set(data_archs)
         else:
-            # Check available architectures
-            architectures = set()
-
-            for result in lookup_multiple(
-                LookupMultiple.parse_obj(
-                    {
-                        "collection": self.data.vendor,
-                        "data__codename": self.data.codename,
-                    }
-                ),
-                self.workspace,
-                user=self.work_request.created_by,
-                default_category=CollectionCategory.ENVIRONMENTS,
-                expect_type=LookupChildType.ARTIFACT,
-            ):
-                architectures.add(result.artifact.data.get("architecture"))
-
-            architectures.add("all")
+            architectures = self.get_available_architectures(
+                vendor=self.data.vendor, codename=self.data.codename
+            )
 
         if (
             data_archs_allowlist := self.data.architectures_allowlist
@@ -97,14 +112,16 @@ class DebianPipelineWorkflow(
 
         # sbuild workflow promises the build-{arch} artifacts
         binary_artifacts = LookupMultiple.parse_obj(
-            [
-                f"internal@collections/name:build-{arch}"
-                for arch in effective_architectures
-            ]
+            {
+                "collection": "internal@collections",
+                "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                "name__startswith": "build-",
+            }
         )
 
         if (
             self.data.enable_autopkgtest
+            or self.data.enable_reverse_dependencies_autopkgtest
             or self.data.enable_lintian
             or self.data.enable_piuparts
         ):
@@ -117,6 +134,12 @@ class DebianPipelineWorkflow(
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
                 enable_autopkgtest=self.data.enable_autopkgtest,
                 autopkgtest_backend=self.data.autopkgtest_backend,
+                enable_reverse_dependencies_autopkgtest=(
+                    self.data.enable_reverse_dependencies_autopkgtest
+                ),
+                reverse_dependencies_autopkgtest_suite=(
+                    self.data.reverse_dependencies_autopkgtest_suite
+                ),
                 enable_lintian=self.data.enable_lintian,
                 lintian_backend=self.data.lintian_backend,
                 lintian_fail_on_severity=self.data.lintian_fail_on_severity,
@@ -162,6 +185,7 @@ class DebianPipelineWorkflow(
                 key=self.data.upload_key,
                 require_signature=self.data.upload_require_signature,
                 target=self.data.upload_target,
+                delayed_days=self.data.upload_delayed_days,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
             )
@@ -185,9 +209,11 @@ class DebianPipelineWorkflow(
                 target_distribution=target_distribution,
                 backend=backend,
                 architectures=architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
                 environment_variant=environment_variant,
                 signing_template_names=signing_template_names,
-            ).dict(exclude_unset=True),
+                extra_repositories=self.data.extra_repositories,
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="sbuild",
                 step="sbuild",
@@ -207,6 +233,8 @@ class DebianPipelineWorkflow(
         arch_all_host_architecture: str,
         enable_autopkgtest: bool,
         autopkgtest_backend: BackendType,
+        enable_reverse_dependencies_autopkgtest: bool,
+        reverse_dependencies_autopkgtest_suite: LookupSingle | None,
         enable_lintian: bool,
         lintian_backend: BackendType,
         lintian_fail_on_severity: LintianFailOnSeverity,
@@ -224,14 +252,21 @@ class DebianPipelineWorkflow(
                 codename=codename,
                 architectures=architectures,
                 arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
                 enable_autopkgtest=enable_autopkgtest,
                 autopkgtest_backend=autopkgtest_backend,
+                enable_reverse_dependencies_autopkgtest=(
+                    enable_reverse_dependencies_autopkgtest
+                ),
+                reverse_dependencies_autopkgtest_suite=(
+                    reverse_dependencies_autopkgtest_suite
+                ),
                 enable_lintian=enable_lintian,
                 lintian_backend=lintian_backend,
                 lintian_fail_on_severity=lintian_fail_on_severity,
                 enable_piuparts=enable_piuparts,
                 piuparts_backend=piuparts_backend,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="QA",
                 step="qa",
@@ -287,7 +322,7 @@ class DebianPipelineWorkflow(
                 purpose=purpose,
                 key=key,
                 sbuild_backend=sbuild_backend,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="make signed source", step="make_signed_source"
             ),
@@ -310,6 +345,7 @@ class DebianPipelineWorkflow(
         key: LookupSingle | None,
         require_signature: bool,
         target: str,
+        delayed_days: int | None,
         vendor: str,
         codename: str,
     ) -> None:
@@ -334,9 +370,10 @@ class DebianPipelineWorkflow(
                 key=key,
                 require_signature=require_signature,
                 target=pydantic.parse_obj_as(PackageUploadTarget, target),
+                delayed_days=delayed_days,
                 vendor=vendor,
                 codename=codename,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="package upload", step="package_upload"
             ),

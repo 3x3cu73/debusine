@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,10 +11,12 @@
 
 import hashlib
 from pathlib import Path
-from unittest import TestCase, mock
+from unittest import mock
+
+from requests.structures import CaseInsensitiveDict
 
 from debian import deb822
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import (
     CALCULATE_HASH_CHUNK_SIZE,
     calculate_hash,
@@ -28,10 +30,10 @@ from debusine.utils import (
 )
 
 
-class UtilsTests(TestHelpersMixin, TestCase):
+class UtilsTests(TestCase):
     """Tests for the utils functions."""
 
-    def test_calculate_hash_small_file(self):
+    def test_calculate_hash_small_file(self) -> None:
         """calculate_hash return the correct sha256 for the file."""
         contents = b"debusine"
         sha256_expected = hashlib.sha256(contents).digest()
@@ -43,7 +45,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
             sha256_expected,
         )
 
-    def test_calculate_hash_big_file(self):
+    def test_calculate_hash_big_file(self) -> None:
         """
         calculate_hash return the correct sha256 for a big file.
 
@@ -60,69 +62,53 @@ class UtilsTests(TestHelpersMixin, TestCase):
             hashlib.sha256(contents).digest(),
         )
 
-    def test_parse_range_header_no_header(self):
+    def test_parse_range_header_no_header(self) -> None:
         """parse_range_header return None: no "Range" header."""
-        self.assertIsNone(parse_range_header({}))
+        self.assertIsNone(parse_range_header(CaseInsensitiveDict({})))
 
-    def test_parse_range_header_invalid_header(self):
+    def test_parse_range_header_invalid_header(self) -> None:
         """parse_range_header raise ValueError: invalid header."""
         invalid_header = "invalid-header"
         error = f'Invalid Range header: "{invalid_header}"'
         with self.assertRaisesRegex(ValueError, error):
-            parse_range_header({"Range": invalid_header})
+            parse_range_header(CaseInsensitiveDict({"Range": invalid_header}))
 
-    def test_parse_range_header(self):
+    def test_parse_range_header(self) -> None:
         """parse_range_header return dictionary with start and end."""
         start = 10
         end = 24
         range_header = f"bytes={start}-{end}"
-        headers = {"Range": range_header}
+        headers = CaseInsensitiveDict({"Range": range_header})
 
         self.assertEqual(
             parse_range_header(headers), {"start": start, "end": end}
         )
 
-    def test_parse_content_range_header_no_header(self):
+    def test_parse_content_range_header_no_header(self) -> None:
         """parse_content_range_header return None: no "Content-Range"."""
         self.assertIsNone(parse_content_range_header({}))
 
-    def test_parse_content_range_header_start_end_size(self):
+    def test_parse_content_range_header_start_end_size(self) -> None:
         """parse_content_range_header return dict with integers."""
-        params = [
-            {
-                "header": "bytes 10-20/30",
-                "expected": {"start": 10, "end": 20, "size": 30},
-            },
-            {
-                "header": "bytes 10-20/*",
-                "expected": {"start": 10, "end": 20, "size": "*"},
-            },
-            {
-                "header": "bytes */30",
-                "expected": {"start": "*", "end": None, "size": 30},
-            },
-            {
-                "header": "bytes */*",
-                "expected": {"start": "*", "end": None, "size": "*"},
-            },
-        ]
+        for header, expected in (
+            ("bytes 10-20/30", {"start": 10, "end": 20, "size": 30}),
+            ("bytes 10-20/*", {"start": 10, "end": 20, "size": "*"}),
+            ("bytes */30", {"start": "*", "end": None, "size": 30}),
+            ("bytes */*", {"start": "*", "end": None, "size": "*"}),
+        ):
+            with self.subTest(header=header):
+                headers = {"Content-Range": header}
 
-        for param in params:
-            with self.subTest(param):
-                headers = {"Content-Range": param["header"]}
+                self.assertEqual(parse_content_range_header(headers), expected)
 
-                self.assertEqual(
-                    parse_content_range_header(headers), param["expected"]
-                )
-
-    def test_parse_content_range_header_invalid_header(self):
+    def test_parse_content_range_header_invalid_header(self) -> None:
         """parse_content_range_header raise ValueError: invalid header."""
         invalid_header = "invalid-header"
         error = f'Invalid Content-Range header: "{invalid_header}"'
         with self.assertRaisesRegex(ValueError, error):
             parse_content_range_header({"Content-Range": invalid_header})
 
-    def test_read_dsc_file(self):
+    def test_read_dsc_file(self) -> None:
         """_read_dsc return a deb822.Dsc object: it was a valid Dsc file."""
         dsc_file = self.create_temporary_file()
         self.write_dsc_example_file(dsc_file)
@@ -131,7 +117,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         self.assertIsInstance(dsc, deb822.Dsc)
 
-    def test_read_dsc_file_invalid(self):
+    def test_read_dsc_file_invalid(self) -> None:
         """_read_dsc return None: it was a not a valid Dsc file."""
         dsc_file = self.create_temporary_file(contents=b"invalid dsc file")
 
@@ -139,7 +125,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         self.assertIsNone(dsc)
 
-    def test_read_changes_file(self):
+    def test_read_changes_file(self) -> None:
         """read_changes returns deb822.Changes for a valid .changes file."""
         build_directory = self.create_temporary_directory()
         changes_file = build_directory / "foo.changes"
@@ -149,7 +135,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         self.assertIsInstance(changes, deb822.Changes)
 
-    def test_read_changes_file_missing(self):
+    def test_read_changes_file_missing(self) -> None:
         """read_changes returns None if the directory has no .changes file."""
         build_directory = self.create_temporary_directory()
 
@@ -157,7 +143,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
 
         self.assertIsNone(changes)
 
-    def test_find_file_suffixes_multiple_files(self):
+    def test_find_file_suffixes_multiple_files(self) -> None:
         """find_file_suffixes() return two files with different suffixes."""
         temporary_directory = self.create_temporary_directory()
 
@@ -176,7 +162,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
             sorted([deb, udeb]),
         )
 
-    def test_find_file_suffix_raise_runtime_error(self):
+    def test_find_file_suffix_raise_runtime_error(self) -> None:
         """find_file() raise RuntimeError: two possible log files."""
         temporary_directory = self.create_temporary_directory()
 
@@ -185,17 +171,19 @@ class UtilsTests(TestHelpersMixin, TestCase):
         (file1 := temporary_directory / f"log1.{suffix}").write_text("Log1")
         (file2 := temporary_directory / f"log2.{suffix}").write_text("Log2")
 
-        files = sorted([str(file1), str(file2)])
-
         # assertRaisesRegex must have the chars [] escaped
-        files = str(files).replace("[", "").replace("]", "")
+        files = (
+            str(sorted([str(file1), str(file2)]))
+            .replace("[", "")
+            .replace("]", "")
+        )
 
         with self.assertRaisesRegex(
             RuntimeError, rf"^More than one \['{suffix}'\] file: \[{files}\]$"
         ):
             find_file_suffixes(temporary_directory, [suffix])
 
-    def test_find_files_suffix(self):
+    def test_find_files_suffix(self) -> None:
         """find_files_suffix() return multiple files."""
         temporary_directory = self.create_temporary_directory()
 
@@ -217,7 +205,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
             sorted([deb1_file, deb2_file]),
         )
 
-    def test_find_files_suffix_include_symbolic_links(self):
+    def test_find_files_suffix_include_symbolic_links(self) -> None:
         """
         find_files_suffix() return files including symbolic links.
 
@@ -240,7 +228,7 @@ class UtilsTests(TestHelpersMixin, TestCase):
             [file, symbolic_link],
         )
 
-    def test_find_file_suffixes_one_file(self):
+    def test_find_file_suffixes_one_file(self) -> None:
         """find_file_suffixes() return the expected file."""
         temporary_directory = self.create_temporary_directory()
 
@@ -264,12 +252,12 @@ class UtilsTests(TestHelpersMixin, TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_is_command_available_yes(self):
+    def test_is_command_available_yes(self) -> None:
         """is_command_available returns True if the command exists."""
         self.patch_shutil_which(True)
         self.assertTrue(is_command_available("test"))
 
-    def test_is_command_available_no(self):
+    def test_is_command_available_no(self) -> None:
         """is_command_available returns False if the command does not exist."""
         self.patch_shutil_which(False)
         self.assertFalse(is_command_available("test"))

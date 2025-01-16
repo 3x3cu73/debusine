@@ -30,3 +30,10 @@ INSTALLED_APPS.extend([])
 # Ensure FQDN is an FQDN for use in email addresses
 if "." not in defaults.DEBUSINE_FQDN:
     DEBUSINE_FQDN = f"{defaults.DEBUSINE_FQDN}.example.net"
+
+# InMemoryChannelLayer is faster and more reliable in unit tests, but
+# unsuitable for production use since it can't communicate between
+# processes.
+CHANNEL_LAYERS = {
+    "default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+}

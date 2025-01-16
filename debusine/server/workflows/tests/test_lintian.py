@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,14 +9,26 @@
 
 """Unit tests for the lintian workflow."""
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, ClassVar
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import Artifact, WorkRequest, WorkflowTemplate
+from debusine.db.context import context
+from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BackendType, BaseDynamicTaskData, TaskTypes
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    LintianWorkflowData,
+    SbuildWorkflowData,
+)
+from debusine.tasks.models import (
+    BackendType,
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -25,6 +37,18 @@ from debusine.test.utils import preserve_task_registry
 class LintianWorkflowTests(TestCase):
     """Unit tests for :py:class:`LintianWorkflow`."""
 
+    source_artifact: ClassVar[Artifact]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up common data."""
+        super().setUpTestData()
+        cls.source_artifact = cls.playground.create_source_artifact(
+            name="hello"
+        )
+
+    @context.disable_permission_checks()
     def create_lintian_workflow(
         self,
         *,
@@ -32,7 +56,7 @@ class LintianWorkflowTests(TestCase):
     ) -> LintianWorkflow:
         """Create a lintian workflow."""
         task_data = {
-            "source_artifact": "20@artifacts",
+            "source_artifact": 20,
             "binary_artifacts": [
                 "internal@collections/name:build-amd64",
                 "internal@collections/name:build-i386",
@@ -47,7 +71,7 @@ class LintianWorkflowTests(TestCase):
         return LintianWorkflow(wr)
 
     def orchestrate(
-        self, task_data: dict[str, Any], architectures: Sequence[str]
+        self, task_data: LintianWorkflowData, architectures: Sequence[str]
     ) -> WorkRequest:
         """Create and orchestrate a LintianWorkflow."""
 
@@ -59,13 +83,27 @@ class LintianWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 sbuild = self.work_request.create_child(
-                    task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                    task_type=TaskTypes.WORKFLOW,
+                    task_name="sbuild",
+                    task_data=SbuildWorkflowData(
+                        input=SbuildInput(
+                            source_artifact=task_data.source_artifact
+                        ),
+                        target_distribution="debian:sid",
+                        architectures=list(architectures) or ["all"],
+                    ),
                 )
 
                 for arch in architectures:
                     child = sbuild.create_child(
                         task_name="sbuild",
-                        task_data={"host_architecture": arch},
+                        task_data=SbuildData(
+                            input=SbuildInput(
+                                source_artifact=task_data.source_artifact
+                            ),
+                            host_architecture=arch,
+                            environment="debian/match:codename=sid",
+                        ),
                     )
 
                     self.provides_artifact(
@@ -89,11 +127,12 @@ class LintianWorkflowTests(TestCase):
 
         return root
 
+    @context.disable_permission_checks()
     def create_binary_package(
         self, srcpkg_name: str, srcpkg_version: str, architecture: str
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -105,26 +144,26 @@ class LintianWorkflowTests(TestCase):
         return artifact
 
     @preserve_task_registry()
-    def test_populate(self):
+    def test_populate(self) -> None:
         """Test populate."""
-        architectures = ("amd64", "i386", "all")
-
-        source_artifact = self.playground.create_source_artifact(name="hello")
+        architectures = ["amd64", "i386", "all"]
 
         self.create_binary_package("hello", "1.0.0", "arm64")
 
         root = self.orchestrate(
-            task_data={
-                "architectures": architectures,
-                "source_artifact": f"{source_artifact.id}@artifacts",
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{arch}"
-                    for arch in architectures
-                ],
-                "vendor": "debian",
-                "codename": "trixie",
-                "backend": "schroot",
-            },
+            task_data=LintianWorkflowData(
+                architectures=architectures,
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="trixie",
+                backend=BackendType.SCHROOT,
+            ),
             architectures=architectures,
         )
 
@@ -139,7 +178,7 @@ class LintianWorkflowTests(TestCase):
         # architecture "all" does not have a lintian job
         self.assertEqual(lintians.count(), len(architectures) - 1)
 
-        collection_id = root.internal_collection.id
+        collection_id = root.internal_collection_id
 
         for architecture in architectures:
             if architecture == "all":
@@ -163,7 +202,7 @@ class LintianWorkflowTests(TestCase):
                                 for arch in (architecture, "all")
                             ]
                         ),
-                        "source_artifact": f"{source_artifact.id}@artifacts",
+                        "source_artifact": self.source_artifact.id,
                     },
                     "backend": BackendType.SCHROOT,
                     "output": {},
@@ -181,27 +220,27 @@ class LintianWorkflowTests(TestCase):
 
             self.assertQuerySetEqual(
                 lintian.dependencies.all(),
-                WorkRequest.objects.filter(
-                    task_name="sbuild",
-                    task_data__host_architecture__in=(architecture, "all"),
+                set(
+                    WorkRequest.objects.filter(
+                        task_name="sbuild",
+                        task_data__host_architecture__in=(architecture, "all"),
+                    )
                 ),
                 ordered=False,
             )
 
     @preserve_task_registry()
-    def test_populate_without_architectures(self):
+    def test_populate_without_architectures(self) -> None:
         """Test populate."""
-        source_artifact = self.playground.create_source_artifact(name="hello")
-
         binary_artifact = self.create_binary_package("hello", "1.0.0", "all")
 
         root = self.orchestrate(
-            task_data={
-                "source_artifact": f"{source_artifact.id}@artifacts",
-                "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                "vendor": "debian",
-                "codename": "trixie",
-            },
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
             architectures=("all",),
         )
 
@@ -222,7 +261,7 @@ class LintianWorkflowTests(TestCase):
                 "include_tags": [],
                 "input": {
                     "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                    "source_artifact": f"{source_artifact.id}@artifacts",
+                    "source_artifact": self.source_artifact.id,
                 },
                 "backend": BackendType.UNSHARE,
                 "output": {},
@@ -231,24 +270,18 @@ class LintianWorkflowTests(TestCase):
         )
 
     @preserve_task_registry()
-    def test_orchestrate_idempotent(self):
+    def test_orchestrate_idempotent(self) -> None:
         """Calling orchestrate twice does not create new work requests."""
-        source = self.playground.create_source_artifact(name="hello")
         binary = self.create_binary_package("hello", "1.0.0", "all")
 
-        wr = WorkRequest.objects.create_workflow(
-            template=WorkflowTemplate(
-                name="lintian",
-                workspace=self.playground.get_default_workspace(),
-                task_name="lintian",
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=self.source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary.id]),
+                vendor="debian",
+                codename="trixie",
             ),
-            data={
-                "source_artifact": f"{source.id}@artifacts",
-                "binary_artifacts": [f"{binary.id}@artifacts"],
-                "vendor": "debian",
-                "codename": "trixie",
-            },
-            created_by=self.playground.get_default_user(),
         )
 
         LintianWorkflow(wr).populate()
@@ -259,7 +292,7 @@ class LintianWorkflowTests(TestCase):
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
 
-    def test_get_label(self):
+    def test_get_label(self) -> None:
         """Test get_label."""
         w = self.create_lintian_workflow(extra_task_data={})
         self.assertEqual(w.get_label(), "run lintian")

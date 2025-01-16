@@ -1,4 +1,4 @@
-# Copyright 2022-2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -19,10 +19,11 @@ import os
 import stat
 import tarfile
 import textwrap
+import types
 import urllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from unittest import mock
 from unittest.mock import MagicMock, call
 from urllib.parse import urlencode
@@ -55,6 +56,7 @@ from debusine.client.models import (
     LookupSingleResponse,
     RelationCreateRequest,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     RemoteArtifact,
     StrMaxLength255,
@@ -65,7 +67,7 @@ from debusine.client.models import (
 )
 from debusine.client.tests import server
 from debusine.client.tests.server import DebusineAioHTTPTestCase
-from debusine.tasks.models import LookupMultiple
+from debusine.tasks.models import LookupMultiple, OutputData
 from debusine.test import TestCase
 from debusine.test.utils import (
     create_artifact_response,
@@ -255,7 +257,9 @@ class DebusineTests(TestCase):
             "",
         )
 
-        self.debusine.work_request_completed_update(work_request_id, "success")
+        self.debusine.work_request_completed_update(
+            work_request_id, "success", OutputData()
+        )
 
     @responses.activate
     def test_work_request_create_no_workspace_success(self) -> None:
@@ -677,7 +681,10 @@ class DebusineTests(TestCase):
         url = self.api_url + "/1.0/artifact-relation/"
 
         response_body = RelationResponse(
-            id=7, artifact=artifact_id, target=target_id, type="extends"
+            id=7,
+            artifact=artifact_id,
+            target=target_id,
+            type=RelationType.EXTENDS,
         )
         responses.add(
             responses.POST,
@@ -685,7 +692,9 @@ class DebusineTests(TestCase):
             json=dict(response_body),
         )
 
-        self.debusine.relation_create(artifact_id, target_id, "extends")
+        self.debusine.relation_create(
+            artifact_id, target_id, RelationType.EXTENDS
+        )
 
         responses.assert_call_count(url, 1)
 
@@ -695,7 +704,9 @@ class DebusineTests(TestCase):
         self.assertEqual(
             request_body,
             RelationCreateRequest(
-                artifact=artifact_id, target=target_id, type="extends"
+                artifact=artifact_id,
+                target=target_id,
+                type=RelationType.EXTENDS,
             ),
         )
 
@@ -718,7 +729,7 @@ class DebusineTests(TestCase):
         """relation_list() with an artifact ID makes an HTTP GET."""
         url = self.api_url + "/1.0/artifact-relation/?artifact=1"
         relation_response = RelationResponse(
-            id=7, artifact=1, target=2, type="extends"
+            id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
         responses.add(responses.GET, url, json=[dict(relation_response)])
 
@@ -734,7 +745,7 @@ class DebusineTests(TestCase):
         """relation_list() with a target ID makes an HTTP GET."""
         url = self.api_url + "/1.0/artifact-relation/?target_artifact=2"
         relation_response = RelationResponse(
-            id=7, artifact=1, target=2, type="extends"
+            id=7, artifact=1, target=2, type=RelationType.EXTENDS
         )
         responses.add(responses.GET, url, json=[dict(relation_response)])
 
@@ -992,7 +1003,7 @@ class DebusineTests(TestCase):
         )
 
     def add_get_download_artifact_file_response(
-        self, contents
+        self, contents: bytes
     ) -> ArtifactResponse:
         """
         Call responses.add("GET", "/api/1.0/artifact) with an Artifact.
@@ -1257,7 +1268,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         """A WorkRequest finished and command is executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=1,
         )
         self.assertEqual(self.requests[-1].headers["Token"], self.token)
@@ -1266,7 +1277,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         """Two WorkRequests finished: two commands are executed."""
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=2,
         )
 
@@ -1385,14 +1396,19 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         exc = aiohttp.client_exceptions.ClientError(exc_message)
 
         # Mock ws_connect to raise the ClientError exception
-        def mock_ws_connect(*args, **kwargs):
-            class MockWebSocketResponse:
-                async def __aenter__(self):
-                    raise exc
+        class MockWebSocketResponse:
+            async def __aenter__(self) -> NoReturn:
+                raise exc
 
-                async def __aexit__(self, exc_type, exc_val, exc_tb):
-                    pass  # pragma: no cover
+            async def __aexit__(
+                self,
+                exc_type: type[BaseException] | None,
+                exc_val: BaseException | None,
+                exc_tb: types.TracebackType | None,
+            ) -> None:
+                pass  # pragma: no cover
 
+        def mock_ws_connect(*args: Any, **kwargs: Any) -> MockWebSocketResponse:
             return MockWebSocketResponse()
 
         patcher = mock.patch.object(
@@ -1429,7 +1445,7 @@ class DebusineAsyncTests(server.DebusineAioHTTPTestCase, TestCase):
         self.debusine = Debusine(self.api_url, None, logger=self.logger)
         await self.execute_wait_and_execute(
             command_modifier=lambda cmd: cmd,
-            working_directory=lambda _: Path.cwd(),  # noqa: U101
+            working_directory=lambda _: Path.cwd(),
             on_completed_work_requests=1,
         )
         self.assertNotIn("Token", self.requests[-1].headers)

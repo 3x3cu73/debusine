@@ -1,4 +1,4 @@
-# Copyright 2022-2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,6 +10,7 @@
 """Common test-helper code involving Tasks."""
 import datetime
 import hashlib
+import shlex
 import tarfile
 from collections.abc import Mapping
 from io import BytesIO
@@ -103,7 +104,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         default_category: CollectionCategory | None = None,  # noqa: U100
     ) -> list[int]:
         """Pretend to look up multiple artifacts."""
-        if lookup is None or not lookup.__root__:
+        if not lookup:
             return []
         return self.multiple_lookups[(lookup, default_category)]
 
@@ -181,6 +182,34 @@ class TaskHelperMixin(Generic[TaskClass]):
 
         self.task = self.task_class(task_data)
 
+    def write_os_release(
+        self, filename: Path, codename: str = "bookworm", version: int = 12
+    ) -> dict[str, str]:
+        """
+        Write in directory / self.task._OS_RELEASE_FILE a release file.
+
+        :return: dictionary with keys to values.
+        """
+        data = {
+            "ID": "debian",
+            "NAME": "Debian GNU/Linux",
+            "PRETTY_NAME": f"Debian GNU/Linux {version} ({codename})",
+            "VERSION": f"{version} ({codename})",
+            "VERSION_CODENAME": codename,
+            "VERSION_ID": str(version),
+        }
+
+        if codename == "jessie":
+            del data["VERSION_CODENAME"]
+        if version >= 13:
+            del data["VERSION"]
+            del data["VERSION_ID"]
+
+        filename.write_text(
+            "\n".join(f"{k}={shlex.quote(v)}" for k, v in data.items()) + "\n"
+        )
+        return data
+
 
 class ExternalTaskHelperMixin(
     TaskHelperMixin[ExternalTaskClass], Generic[ExternalTaskClass]
@@ -193,6 +222,7 @@ class ExternalTaskHelperMixin(
     def mock_debusine(self: TaskTestProtocol[ExternalTaskClass]) -> MagicMock:
         """Create a Debusine mock and configure self.task for it. Return it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
+        assert isinstance(debusine_mock, MagicMock)
 
         # Worker would set the server
         self.task.configure_server_access(debusine_mock)
@@ -222,7 +252,7 @@ class ExternalTaskHelperMixin(
             artifact_id: int,  # noqa: U100
             filename: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             with tarfile.open(destination, "w:xz") as f:
                 tarinfo = tarfile.TarInfo("./")
                 tarinfo.type = tarfile.DIRTYPE
@@ -238,7 +268,7 @@ class ExternalTaskHelperMixin(
             artifact_id: int,  # noqa: U100
             filename: str,  # noqa: U100
             destination: Path,
-        ):
+        ) -> None:
             with destination.open("wb") as f:
                 f.write(b"qcow!")
 
@@ -281,9 +311,10 @@ class ExternalTaskHelperMixin(
         )
         mocked = patcher.start()
 
-        def mock_executor_executor_instance():
+        def mock_executor_executor_instance() -> None:
             self.task.executor = MagicMock(spec=ExecutorInterface)
             self.task.executor_instance = MagicMock(spec=UnshareInstance)
+            self.task.executor_instance.run.return_value.returncode = 0
 
         mocked.side_effect = mock_executor_executor_instance
         cast(TestCase, self).addCleanup(patcher.stop)

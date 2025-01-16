@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -19,7 +19,7 @@ from django.conf import settings
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
 from debusine.artifacts.models import KeyPurpose, SigningResult
-from debusine.client.models import FilesResponseType
+from debusine.client.models import FilesResponseType, RelationType
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -45,7 +45,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
@@ -228,12 +228,14 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                 work_request=self.work_request_id,
             )
             self.debusine.relation_create(
-                uploaded_signing_output_artifact.id, unsigned_id, "relates-to"
+                uploaded_signing_output_artifact.id,
+                unsigned_id,
+                RelationType.RELATES_TO,
             )
             self.debusine.relation_create(
                 uploaded_signing_output_artifact.id,
                 self.dynamic_data.key_id,
-                "relates-to",
+                RelationType.RELATES_TO,
             )
 
     def get_label(self) -> str:

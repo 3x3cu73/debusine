@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -31,7 +31,7 @@ from debusine.client.utils import (
     get_url_contents_sha256sum,
     requests_put_or_connection_error,
 )
-from debusine.test import TestCase, TestHelpersMixin
+from debusine.test import TestCase
 
 
 class RequestsPutOrConnectionErrorTests(TestCase):
@@ -56,7 +56,7 @@ class RequestsPutOrConnectionErrorTests(TestCase):
             requests_put_or_connection_error()
 
 
-class DgetDownloadTests(TestHelpersMixin, TestCase):
+class DgetDownloadTests(TestCase):
     """Tests for our dget client."""
 
     def setUp(self) -> None:

@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,14 +10,14 @@
 """Tests for the __main__ (Worker's CLI launcher)."""
 
 import signal
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import AsyncMock
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.worker.__main__ import main
 
 
-class MainTests(TestHelpersMixin, TestCase):
+class MainTests(TestCase):
     """Tests for __main__ (Worker's CLI launcher)."""
 
     DEFAULT_ARGV = ['--log-file', '/dev/null']

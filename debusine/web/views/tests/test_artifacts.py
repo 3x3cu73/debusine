@@ -1,4 +1,4 @@
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,7 +15,7 @@ import os.path
 import tarfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, ClassVar, TYPE_CHECKING
+from typing import Any, ClassVar
 
 import lxml
 import yaml
@@ -24,27 +24,32 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Max
 from django.db.models.functions import Lower
 from django.http.response import HttpResponseBase
+from django.test import Client
 from django.urls import reverse
 from django.utils.http import http_date
 from rest_framework import status
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
     FileInArtifact,
     Token,
     User,
+    Workspace,
     default_workspace,
 )
 from debusine.server.file_backend.local import LocalFileBackend
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    TestResponseType,
+    override_permission,
+)
 from debusine.web.views import ui_shortcuts
-from debusine.web.views.artifacts import DownloadPathView
 from debusine.web.views.tests.utils import ViewTestMixin, date_format
-
-if TYPE_CHECKING:
-    from django.test.client import _MonkeyPatchedWSGIResponse
 
 
 class PermissionTests(TestCase, abc.ABC):
@@ -53,47 +58,61 @@ class PermissionTests(TestCase, abc.ABC):
     # Note: this is deleted at the end of the file, to prevent it from being
     # run as a test case
 
+    user: ClassVar[User]
+
     @abc.abstractmethod
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> TestResponseType:
         """Override to perform a get request to drive permission tests."""
 
-    def test_check_permissions_denied(self):
+    def test_check_denied_private_workspace(self) -> None:
         """Permission denied: no token, logged user or public workspace."""
         response = self.permission_tests_get(include_token=False)
         self.assertContains(
             response,
-            DownloadPathView.permission_denied_message,
-            status_code=status.HTTP_403_FORBIDDEN,
+            "Workspace System not found in scope debusine",
+            status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_check_permissions_valid_token_allowed(self):
+    def test_check_permissions_valid_token_allowed(self) -> None:
         """Permission granted: valid token."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_check_permissions_public_workspace(self):
+    def test_check_permissions_public_workspace(self) -> None:
         """Permission granted: without a token but it is a public workspace."""
         response = self.permission_tests_get(
             include_token=False, public_workspace=True
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_check_permission_logged_user(self):
+    def test_check_permission_logged_user(self) -> None:
         """Permission granted: user is logged in."""
-        user = get_user_model().objects.create_user(
-            username="testuser", password="testpassword"
-        )
-        self.client.force_login(user)
+        self.client.force_login(self.user)
 
         response = self.permission_tests_get(include_token=False)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_check_can_display(self) -> None:
+        """Check that Artifact.can_display is honored."""
+        with override_permission(Artifact, "can_display", AllowAll):
+            response = self.permission_tests_get(
+                include_token=False, public_workspace=True
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        with override_permission(Artifact, "can_display", DenyAll):
+            response = self.permission_tests_get(
+                include_token=False, public_workspace=True
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     """Tests for the ArtifactDetailView class."""
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     path_in_artifact: ClassVar[str]
     file_size: ClassVar[int]
@@ -101,10 +120,12 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
     files_contents: ClassVar[dict[str, bytes]]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
-        cls.token = cls.playground.create_token_enabled()
+        cls.user = cls.playground.get_default_user()
+        cls.token = cls.playground.create_worker_token()
         cls.path_in_artifact = "README.md"
         cls.file_size = 100
         cls.artifact, cls.files_contents = cls.playground.create_artifact(
@@ -113,10 +134,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             expiration_delay=1,
             create_files=True,
         )
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -128,26 +152,30 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail", kwargs={"artifact_id": self.artifact.pk}
-            ),
+            self.artifact.get_absolute_url(),
             **headers,
         )
 
     def _get(
         self,
         pk: int | None = None,
-    ) -> "_MonkeyPatchedWSGIResponse":
+    ) -> TestResponseType:
         """GET request on the ArtifactDetail view."""
         if pk is None:
             pk = self.artifact.pk
         return self.client.get(
-            reverse("artifacts:detail", kwargs={"artifact_id": pk}),
+            reverse(
+                "workspaces:artifacts:detail",
+                kwargs={
+                    "wname": self.playground.get_default_workspace().name,
+                    "artifact_id": pk,
+                },
+            ),
             headers={"token": self.token.key},
         )
 
     def assertArtifactSidebarMatches(
-        self, response: "_MonkeyPatchedWSGIResponse", artifact: Artifact
+        self, response: TestResponseType, artifact: Artifact
     ) -> None:
         """Check the artifact sidebar contents."""
         sidebar = response.context["sidebar_items"]
@@ -158,10 +186,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         if artifact.created_by_work_request:
             self.assertEqual(
                 sidebar[2].url,
-                reverse(
-                    "work_requests:detail",
-                    kwargs={"pk": artifact.created_by_work_request.pk},
-                ),
+                artifact.created_by_work_request.get_absolute_url(),
             )
         else:
             self.assertIsNone(sidebar[2].value)
@@ -184,35 +209,52 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         else:
             self.assertEqual(sidebar[5].value, "never")
 
+    def assertFile(
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
+    ) -> None:
+        """Ensure that the single file in the artifact is shown."""
+        file = artifact.fileinartifact_set.select_related("file").get()
+        file_contents = self.assertHasElement(
+            tree, "//div[@id='file-contents']"
+        )
+
+        if file.complete:
+            self.assertTextContentEqual(file_contents.div[0], file.path)
+            card_body_class = file_contents.div[1].get("class")
+            assert card_body_class is not None
+            self.assertIn("card-body", card_body_class.split())
+        else:
+            self.assertTextContentEqual(
+                file_contents.div[0], f"{file.path} (incomplete)"
+            )
+            self.assertEqual(len(file_contents.div), 1)
+
     def assertFileList(
-        self, tree: lxml.etree._Element, artifact: Artifact
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
     ) -> None:
         """Ensure there is a file list with all files in the artifact."""
         files = artifact.fileinartifact_set.select_related("file").order_by(
             Lower("path")
         )
-        table = tree.xpath("//table[@id='file-list']")[0]
+        table = self.assertHasElement(tree, "//table[@id='file-list']")
 
         for tr, file in zip(table.tbody.tr, files):
             with self.subTest(file.path):
-                self.assertEqual(
-                    tr.td[0].a.get("href"),
-                    reverse(
-                        "artifacts:detail-file",
-                        kwargs={
-                            "artifact_id": artifact.id,
-                            "file_in_artifact_id": file.id,
-                            "path": file.path,
-                        },
-                    ),
-                )
-                self.assertTextContentEqual(
-                    tr.td[0].a, os.path.basename(file.path)
-                )
+                basename = os.path.basename(file.path)
+                if file.complete:
+                    self.assertEqual(
+                        tr.td[0].a.get("href"), file.get_absolute_url()
+                    )
+                    self.assertTextContentEqual(tr.td[0].a, basename)
+                else:
+                    self.assertEqual(tr.td[0].countchildren(), 0)
+                    self.assertTextContentEqual(
+                        tr.td[0], f"{basename} (incomplete)"
+                    )
                 self.assertEqual(tr.td[1].get("title"), str(file.file.size))
 
     def assertRelations(
-        self, tree: lxml.etree._Element, artifact: Artifact
+        self, tree: lxml.objectify.ObjectifiedElement, artifact: Artifact
     ) -> None:
         """Ensure that there is a relation list with all the relations."""
         relations = artifact.relations.all()
@@ -233,12 +275,41 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
                 self.assertEqual(
                     tr.td[1].i.attrib["class"], "bi bi-arrow-right"
                 )
-                self.assertEqual(tr.td[3].a.text, relation.target.get_label())
+                label = relation.target.get_label()
+                self.assertEqual(tr.td[3].a.text, label)
+                if relation.target.fileinartifact_set.filter(
+                    complete=False
+                ).exists():
+                    self.assertTextContentEqual(
+                        tr.td[3], f"{label} (incomplete)"
+                    )
+                else:
+                    self.assertTextContentEqual(tr.td[3], label)
         for tr, relation in zip(table.tbody.tr[len(relations) :], targeted_by):
             with self.subTest(str(tr)):
                 self.assertEqual(tr.td[0].text, relation.type)
                 self.assertEqual(tr.td[1].i.attrib["class"], "bi bi-arrow-left")
-                self.assertEqual(tr.td[3].a.text, relation.artifact.get_label())
+                label = relation.artifact.get_label()
+                self.assertEqual(tr.td[3].a.text, label)
+                if relation.artifact.fileinartifact_set.filter(
+                    complete=False
+                ).exists():
+                    self.assertTextContentEqual(
+                        tr.td[3], f"{label} (incomplete)"
+                    )
+                else:
+                    self.assertTextContentEqual(tr.td[3], label)
+
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        self.assertSetsCurrentWorkspace(
+            self.artifact.workspace, self.artifact.get_absolute_url()
+        )
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            self.artifact.get_absolute_url(),
+            "get_context_data",
+        )
 
     def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
@@ -252,9 +323,10 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_list(self) -> None:
         """View shows a list of files."""
-        work_request = self.playground.create_work_request(task_name="noop")
-        self.artifact.created_by_work_request = work_request
-        self.artifact.save()
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(task_name="noop")
+            self.artifact.created_by_work_request = work_request
+            self.artifact.save()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertArtifactSidebarMatches(response, self.artifact)
@@ -262,42 +334,82 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
         tree = self.assertHTMLValid(response)
         self.assertFileList(tree, self.artifact)
         self.assertRelations(tree, self.artifact)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
 
-    def test_get_success_html_singlefile(self) -> None:
-        """View show the content of the only file in the artifact."""
-        self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
+    def test_get_success_html_list_incomplete(self) -> None:
+        """View shows incomplete files in a list differently."""
+        self.artifact.fileinartifact_set.filter(path="AUTHORS").update(
+            complete=False
+        )
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertArtifactSidebarMatches(response, self.artifact)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(len(tree.xpath("//table[@id='file-list']")), 0)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 1)
+        self.assertFileList(tree, self.artifact)
+        self.assertRelations(tree, self.artifact)
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
+
+    def test_get_success_html_singlefile(self) -> None:
+        """View show the content of the only file in the artifact."""
+        with context.disable_permission_checks():
+            self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertArtifactSidebarMatches(response, self.artifact)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertFile(tree, self.artifact)
+
+    def test_get_success_html_singlefile_incomplete(self) -> None:
+        """View shows a single incomplete file in the artifact differently."""
+        self.artifact.fileinartifact_set.filter(path="AUTHORS").delete()
+        self.artifact.fileinartifact_set.update(complete=False)
+        response = self._get()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertArtifactSidebarMatches(response, self.artifact)
+        tree = self.assertHTMLValid(response)
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertFile(tree, self.artifact)
 
     def test_get_success_html_empty_artifact(self) -> None:
         """Test HTML output if there are no files in the artifact."""
-        artifact, _ = self.create_artifact([])
+        with context.disable_permission_checks():
+            artifact, _ = self.playground.create_artifact([])
         response = self._get(artifact.id)
         tree = self.assertHTMLValid(response)
-        self.assertEqual(len(tree.xpath("//table[@id='file-list']")), 0)
-        self.assertEqual(len(tree.xpath("//div[@id='file-contents']")), 0)
-        no_files = tree.xpath("//p[@id='no-files']")[0]
+        self.assertFalse(tree.xpath("//table[@id='file-list']"))
+        self.assertFalse(tree.xpath("//div[@id='file-contents']"))
+        no_files = self.assertHasElement(tree, "//p[@id='no-files']")
         self.assertTextContentEqual(
             no_files, "The artifact does not have any files."
         )
 
     def test_get_success_html_user_and_no_expiration(self) -> None:
         """Test HTML output with no user and expiration."""
-        self.artifact.created_by = self.playground.get_default_user()
-        self.artifact.expiration_delay = timedelta(0)
-        self.artifact.save()
+        with context.disable_permission_checks():
+            self.artifact.created_by = self.user
+            self.artifact.expiration_delay = timedelta(0)
+            self.artifact.save()
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertArtifactSidebarMatches(response, self.artifact)
 
     def test_get_success_html_fwd_relations(self) -> None:
         """View shows a list of forward relations."""
-        other_artifact = self.playground.create_build_log_artifact()
+        with context.disable_permission_checks():
+            other_artifact = self.playground.create_build_log_artifact()
+            self.playground.create_artifact_relation(
+                self.artifact, other_artifact
+            )
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
+
+    def test_get_success_html_fwd_relations_incomplete(self) -> None:
+        """View shows whether forward-related artifacts are incomplete."""
+        other_artifact = self.playground.create_build_log_artifact(
+            skip_add_files_in_store=True
+        )
         self.playground.create_artifact_relation(self.artifact, other_artifact)
         response = self._get()
         tree = self.assertHTMLValid(response)
@@ -305,7 +417,25 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_get_success_html_rev_relations(self) -> None:
         """View shows a list of reverse relations."""
-        other_artifact = self.playground.create_build_log_artifact()
+        with context.disable_permission_checks():
+            other_artifact = self.playground.create_build_log_artifact()
+            self.playground.create_artifact_relation(
+                other_artifact, self.artifact
+            )
+            self.playground.create_artifact_relation(
+                other_artifact,
+                self.artifact,
+                relation_type=ArtifactRelation.Relations.EXTENDS,
+            )
+        response = self._get()
+        tree = self.assertHTMLValid(response)
+        self.assertRelations(tree, self.artifact)
+
+    def test_get_success_html_rev_relations_incomplete(self) -> None:
+        """View shows whether reverse-related artifacts are incomplete."""
+        other_artifact = self.playground.create_build_log_artifact(
+            skip_add_files_in_store=True
+        )
         self.playground.create_artifact_relation(other_artifact, self.artifact)
         self.playground.create_artifact_relation(
             other_artifact,
@@ -330,10 +460,11 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_source_with_work_request(self) -> None:
         """Check UI shortcuts for artifact with a work request."""
-        work_request = self.playground.create_work_request(task_name="noop")
-        artifact = self.playground.create_source_artifact()
-        artifact.created_by_work_request = work_request
-        artifact.save()
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(task_name="noop")
+            artifact = self.playground.create_source_artifact()
+            artifact.created_by_work_request = work_request
+            artifact.save()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -345,7 +476,8 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
-        artifact = self.playground.create_build_log_artifact()
+        with context.disable_permission_checks():
+            artifact = self.playground.create_build_log_artifact()
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -357,10 +489,11 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_build_log_with_work_request(self) -> None:
         """Check UI shortcuts for build logs part of a work request."""
-        work_request = self.playground.create_work_request(task_name="noop")
-        artifact = self.playground.create_build_log_artifact(
-            work_request=work_request
-        )
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(task_name="noop")
+            artifact = self.playground.create_build_log_artifact(
+                work_request=work_request
+            )
         response = self._get(pk=artifact.pk)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -372,12 +505,13 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_related_build_log(self) -> None:
         """Check UI shortcuts for build logs."""
-        work_request = self.playground.create_work_request(task_name="noop")
-        self.artifact.created_by_work_request = work_request
-        self.artifact.save()
-        build_log = self.playground.create_build_log_artifact(
-            work_request=work_request
-        )
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(task_name="noop")
+            self.artifact.created_by_work_request = work_request
+            self.artifact.save()
+            build_log = self.playground.create_build_log_artifact(
+                work_request=work_request
+            )
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -390,14 +524,17 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 
     def test_ui_shortcuts_multiple_build_log(self) -> None:
         """Check UI shortcuts for a work request with multiple build logs."""
-        work_request = self.playground.create_work_request(task_name="noop")
-        self.artifact.created_by_work_request = work_request
-        self.artifact.save()
-        # This can happen if the work request is retried.
-        build_logs = [
-            self.playground.create_build_log_artifact(work_request=work_request)
-            for _ in range(2)
-        ]
+        with context.disable_permission_checks():
+            work_request = self.playground.create_work_request(task_name="noop")
+            self.artifact.created_by_work_request = work_request
+            self.artifact.save()
+            # This can happen if the work request is retried.
+            build_logs = [
+                self.playground.create_build_log_artifact(
+                    work_request=work_request
+                )
+                for _ in range(2)
+            ]
         response = self._get()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
@@ -412,16 +549,19 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
 class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
     """Test ArtifactDetailFileView."""
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     contents: ClassVar[dict[str, bytes]]
     artifact: ClassVar[Artifact]
     file: ClassVar[FileInArtifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
-        cls.token = cls.playground.create_token_enabled()
+        cls.user = cls.playground.get_default_user()
+        cls.token = cls.playground.create_worker_token()
         cls.contents = {
             "file.md": b"Line 1\nLine 2\n",
         }
@@ -430,10 +570,13 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             create_files=True,
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -445,24 +588,37 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail-file",
-                kwargs={
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
+            self.file.get_absolute_url(),
             **headers,
         )
 
-    def test_invalid_artifact_id(self):
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = reverse(
+            "workspaces:artifacts:detail-file",
+            kwargs={
+                "wname": self.artifact.workspace.name,
+                "artifact_id": self.artifact.id,
+                "file_in_artifact_id": self.file.id,
+                "path": self.file.path,
+            },
+        )
+
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get_context_data",
+        )
+
+    def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
                     "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
@@ -476,15 +632,16 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_invalid_file_in_artifact_id(self):
+    def test_invalid_file_in_artifact_id(self) -> None:
         """Test viewing a file_in_artifact ID that does not exist."""
         file_in_artifact_id = (
             FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
         )
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": file_in_artifact_id,
                     "path": self.file.path,
@@ -498,12 +655,13 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_invalid_file_in_artifact_path(self):
+    def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "artifacts:detail-file",
+                "workspaces:artifacts:detail-file",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
@@ -517,7 +675,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             "No file in artifact found matching the query",
         )
 
-    def test_get(self):
+    def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -530,6 +688,30 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
             ],
         )
         self.assertIn("file", response.context)
+        tree = self.assertHTMLValid(response)
+        title = self.assertHasElement(tree, "head/title")
+        self.assertTextContentEqual(title, f"Debusine - {self.file.path}")
+
+    def test_get_incomplete(self) -> None:
+        """Test a get of an incomplete file."""
+        self.file.complete = False
+        self.file.save()
+        response = self.permission_tests_get(include_token=True)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.context["main_ui_shortcuts"],
+            [
+                ui_shortcuts.create_file_view_raw(self.file),
+                ui_shortcuts.create_file_download(self.file),
+                ui_shortcuts.create_artifact_view(self.artifact),
+            ],
+        )
+        self.assertIn("file", response.context)
+        tree = self.assertHTMLValid(response)
+        title = self.assertHasElement(tree, "head/title")
+        self.assertTextContentEqual(
+            title, f"Debusine - {self.file.path} (incomplete)"
+        )
 
 
 class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
@@ -537,16 +719,19 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
 
     playground_memory_file_store = False
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     contents: ClassVar[dict[str, bytes]]
     artifact: ClassVar[Artifact]
     file: ClassVar[FileInArtifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the common test fixture."""
         super().setUpTestData()
-        cls.token = cls.playground.create_token_enabled()
+        cls.user = cls.playground.get_default_user()
+        cls.token = cls.playground.create_worker_token()
         cls.contents = {
             "file.md": b"Line 1\nLine 2\n",
         }
@@ -555,10 +740,13 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             create_files=True,
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -570,24 +758,28 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         if include_token:
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
-            reverse(
-                "artifacts:detail-file-raw",
-                kwargs={
-                    "artifact_id": self.artifact.id,
-                    "file_in_artifact_id": self.file.id,
-                    "path": self.file.path,
-                },
-            ),
+            self.file.get_absolute_url_raw(),
             **headers,
         )
 
-    def test_invalid_artifact_id(self):
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = self.file.get_absolute_url_raw()
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get",
+        )
+
+    def test_invalid_artifact_id(self) -> None:
         """Test viewing an artifact ID that does not exist."""
         artifact_id = Artifact.objects.aggregate(Max("id"))['id__max'] + 1
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.playground.get_default_workspace().name,
                     "artifact_id": artifact_id,
                     "file_in_artifact_id": self.file.id,
                     "path": self.file.path,
@@ -601,15 +793,16 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_invalid_file_in_artifact_id(self):
+    def test_invalid_file_in_artifact_id(self) -> None:
         """Test viewing a file_in_artifact ID that does not exist."""
         file_in_artifact_id = (
             FileInArtifact.objects.aggregate(Max("id"))['id__max'] + 1
         )
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": file_in_artifact_id,
                     "path": self.file.path,
@@ -623,12 +816,13 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_invalid_file_in_artifact_path(self):
+    def test_invalid_file_in_artifact_path(self) -> None:
         """Test viewing a file_path that does not exist."""
         response = self.client.get(
             reverse(
-                "artifacts:detail-file-raw",
+                "workspaces:artifacts:detail-file-raw",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
                     "file_in_artifact_id": self.file.id,
                     "path": "invalid-path",
@@ -642,7 +836,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
             "No FileInArtifact matches the given query.",
         )
 
-    def test_get(self):
+    def test_get(self) -> None:
         """Test a simple get."""
         response = self.permission_tests_get(include_token=True)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -652,11 +846,12 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         )
 
 
-class DownloadPathViewTests(PermissionTests):
+class DownloadPathViewTests(ViewTestMixin, PermissionTests):
     """Tests for the DownloadPathView class."""
 
     playground_memory_file_store = False
 
+    user: ClassVar[User]
     token: ClassVar[Token]
     path_in_artifact: ClassVar[str]
     file_size: ClassVar[int]
@@ -667,10 +862,12 @@ class DownloadPathViewTests(PermissionTests):
     tree_files_contents: ClassVar[dict[str, bytes]]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up the test fixture."""
         super().setUpTestData()
-        cls.token = cls.playground.create_token_enabled()
+        cls.user = cls.playground.get_default_user()
+        cls.token = cls.playground.create_worker_token()
         cls.path_in_artifact = "README.md"
         cls.file_size = 100
         cls.artifact, cls.files_contents = cls.playground.create_artifact(
@@ -689,10 +886,13 @@ class DownloadPathViewTests(PermissionTests):
         cls.tree, cls.tree_files_contents = cls.playground.create_artifact(
             cls.tree_paths, create_files=True
         )
+        cls.playground.create_group_role(
+            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+        )
 
     def permission_tests_get(
         self, *, include_token: bool, public_workspace: bool = False
-    ):
+    ) -> TestResponseType:
         """Perform a get request to drive permission tests."""
         if public_workspace:
             self.assertTrue(self.artifact.workspace.public)
@@ -705,9 +905,11 @@ class DownloadPathViewTests(PermissionTests):
             headers["HTTP_TOKEN"] = self.token.key
         return self.client.get(
             reverse(
-                "artifacts:detail",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": self.artifact.id,
+                    "path": "/",
                 },
             ),
             **headers,
@@ -716,8 +918,8 @@ class DownloadPathViewTests(PermissionTests):
     def get_file(
         self,
         *,
-        artifact_id=None,
-        path_file=None,
+        artifact_id: int | None = None,
+        path_file: str | None = None,
     ) -> HttpResponseBase:
         """
         Download file specified in the parameters.
@@ -733,8 +935,9 @@ class DownloadPathViewTests(PermissionTests):
 
         return self.client.get(
             reverse(
-                "artifacts:download-path",
+                "workspaces:artifacts:download-path",
                 kwargs={
+                    "wname": self.artifact.workspace.name,
                     "artifact_id": artifact_id,
                     "path": path_file,
                 },
@@ -744,17 +947,19 @@ class DownloadPathViewTests(PermissionTests):
 
     def get_artifact(
         self,
-        artifact_id: int,
+        artifact: Artifact,
         archive: str | None = None,
         subdirectory: str | None = None,
-        **get_kwargs,
-    ) -> HttpResponseBase:
+        **get_kwargs: Any,
+    ) -> TestResponseType:
         """Request to download an artifact_id."""
-        reverse_kwargs: dict[str, Any] = {"artifact_id": artifact_id}
-        viewname = "artifacts:download"
-
+        reverse_kwargs: dict[str, Any] = {
+            "wname": artifact.workspace.name,
+            "artifact_id": artifact.id,
+        }
+        viewname = "workspaces:artifacts:download"
         if subdirectory is not None:
-            viewname = "artifacts:download-path"
+            viewname = "workspaces:artifacts:download-path"
             reverse_kwargs["path"] = subdirectory
 
         if archive is not None:
@@ -766,7 +971,9 @@ class DownloadPathViewTests(PermissionTests):
             headers={"token": self.token.key},
         )
 
-    def assertFileResponse(self, response, status_code):
+    def assertFileResponse(
+        self, response: HttpResponseBase, status_code: int
+    ) -> None:
         """Assert that response has the expected headers and content."""
         self.assertEqual(response.status_code, status_code)
         headers = response.headers
@@ -787,14 +994,16 @@ class DownloadPathViewTests(PermissionTests):
             headers["Content-Disposition"], f'attachment; filename="{filename}"'
         )
 
+        assert hasattr(response, "streaming_content")
         self.assertEqual(
             b"".join(response.streaming_content), response_contents
         )
 
-    def assertResponseDownloadsTree(self, response) -> None:
+    def assertResponseDownloadsTree(self, response: HttpResponseBase) -> None:
         """Ensure response is a tar download of the self.tree artifact."""
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+        assert hasattr(response, "streaming_content")
         response_content = io.BytesIO(b"".join(response.streaming_content))
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")
@@ -818,7 +1027,24 @@ class DownloadPathViewTests(PermissionTests):
             http_date(self.tree.created_at.timestamp()),
         )
 
-    def test_path_url_does_not_end_in_slash(self):
+    def test_permissions(self) -> None:
+        """Test basic permission enforcement."""
+        url = reverse(
+            "workspaces:artifacts:download-path",
+            kwargs={
+                "wname": self.artifact.workspace.name,
+                "artifact_id": self.artifact.id,
+                "path": "README",
+            },
+        )
+        self.assertSetsCurrentWorkspace(self.artifact.workspace, url)
+        self.assertEnforcesPermission(
+            self.artifact.can_display,
+            url,
+            "get",
+        )
+
+    def test_path_url_does_not_end_in_slash(self) -> None:
         """
         URL to download a file does not end in /.
 
@@ -826,12 +1052,12 @@ class DownloadPathViewTests(PermissionTests):
         instead of using Content-Disposition filename.
         """
         url = reverse(
-            "artifacts:download-path",
-            kwargs={"artifact_id": 10, "path": "package.deb"},
+            "workspaces:artifacts:download-path",
+            kwargs={"wname": "test", "artifact_id": 10, "path": "package.deb"},
         )
         self.assertFalse(url.endswith("/"))
 
-    def test_get_file(self):
+    def test_get_file(self) -> None:
         """Get return the file."""
         response = self.get_file()
         self.assertFileResponse(response, status.HTTP_200_OK)
@@ -839,7 +1065,7 @@ class DownloadPathViewTests(PermissionTests):
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_path_artifact_does_not_exist(self):
+    def test_get_path_artifact_does_not_exist(self) -> None:
         """Get return 404: artifact not found."""
         non_existing_artifact_id = 0
 
@@ -851,7 +1077,7 @@ class DownloadPathViewTests(PermissionTests):
             status_code=status.HTTP_404_NOT_FOUND,
         )
 
-    def test_get_file_file_does_not_exist(self):
+    def test_get_file_file_does_not_exist(self) -> None:
         """Get return 404: artifact found but file not found."""
         file_path_no_exist = "does-not-exist"
 
@@ -865,10 +1091,24 @@ class DownloadPathViewTests(PermissionTests):
             html=True,
         )
 
-    def test_get_subdirectory_does_not_exist_404(self):
+    def test_get_file_incomplete(self) -> None:
+        """Get returns 404 for an incomplete file."""
+        self.artifact.fileinartifact_set.update(complete=False)
+
+        response = self.get_file()
+
+        self.assertContains(
+            response,
+            f'Artifact {self.artifact.id} does not have any file or directory '
+            f'for "{self.path_in_artifact}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
+    def test_get_subdirectory_does_not_exist_404(self) -> None:
         """View return HTTP 404 Not Found: no files in the subdirectory."""
         subdirectory = "does-not-exist"
-        response = self.get_artifact(self.artifact.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.artifact, "tar.gz", subdirectory)
 
         self.assertContains(
             response,
@@ -878,16 +1118,35 @@ class DownloadPathViewTests(PermissionTests):
             html=True,
         )
 
-    def test_get_subdirectory_only_tar_gz(self):
+    def test_get_subdirectory_entirely_incomplete(self) -> None:
+        """View returns 404 if all files in the subdirectory are incomplete."""
+        self.tree.fileinartifact_set.filter(path__startswith="src/lib/").update(
+            complete=False
+        )
+
+        subdirectory = "src/lib"
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
+
+        self.assertContains(
+            response,
+            f'Artifact {self.tree.id} does not have any file or '
+            f'directory for "{subdirectory}"',
+            status_code=status.HTTP_404_NOT_FOUND,
+            html=True,
+        )
+
+    def test_get_subdirectory_only_tar_gz(self) -> None:
         """View return tar.gz file with the files from a subdirectory."""
         subdirectory = "src/lib"
-        response = self.get_artifact(self.tree.id, "tar.gz", subdirectory)
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["Content-Disposition"],
             f'attachment; filename="artifact-{self.tree.id}-src_lib.tar.gz"',
         )
-        response_content = io.BytesIO(b"".join(response.streaming_content))
+        response_content = io.BytesIO(
+            b"".join(getattr(response, "streaming_content"))
+        )
 
         tar = tarfile.open(fileobj=response_content, mode="r:gz")
 
@@ -896,42 +1155,236 @@ class DownloadPathViewTests(PermissionTests):
         )
         self.assertEqual(tar.getnames(), expected_files)
 
-    def test_get_unsupported_archive_parameter(self):
+    def test_get_subdirectory_only_excludes_incomplete(self) -> None:
+        """Downloading a subdirectory excludes incomplete files."""
+        excluded_file = self.tree.fileinartifact_set.get(path="src/lib/utils.c")
+        excluded_file.complete = False
+        excluded_file.save()
+
+        subdirectory = "src/lib"
+        response = self.get_artifact(self.tree, "tar.gz", subdirectory)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["Content-Disposition"],
+            f'attachment; filename="artifact-{self.tree.id}-src_lib.tar.gz"',
+        )
+        response_content = io.BytesIO(
+            b"".join(getattr(response, "streaming_content"))
+        )
+
+        tar = tarfile.open(fileobj=response_content, mode="r:gz")
+
+        expected_files = [
+            path
+            for path in self.tree_paths
+            if (
+                path.startswith(subdirectory + "/")
+                and path != excluded_file.path
+            )
+        ]
+        self.assertEqual(tar.getnames(), expected_files)
+
+    def test_get_unsupported_archive_parameter(self) -> None:
         """View return HTTP 400 Bad Request: unsupported archive parameter."""
         archive_format = "tar.xz"
-        response = self.get_artifact(self.artifact.id, archive_format)
+        response = self.get_artifact(self.artifact, archive_format)
         self.assertResponse400(
             response,
             f"Invalid archive parameter: '{archive_format}'. "
             "Supported: auto, tar.gz",
         )
 
-    def test_path_without_archive(self):
+    def test_path_without_archive(self) -> None:
         """Check downloading a path with a missing archive format."""
         response = self.get_artifact(
-            self.tree.id, archive=None, subdirectory="src"
+            self.tree, archive=None, subdirectory="src"
         )
         self.assertResponse400(
             response, "archive argument needed when downloading directories"
         )
 
-    def test_get_artifact_auto_file(self):
+    def test_get_artifact_auto_file(self) -> None:
         """Check downloading whole artifact with auto download format."""
-        response = self.get_artifact(self.artifact.id, archive=None)
+        response = self.get_artifact(self.artifact, archive=None)
         self.assertFileResponse(response, status.HTTP_200_OK)
         self.assertEqual(
             response.headers["content-type"], "text/markdown; charset=utf-8"
         )
 
-    def test_get_artifact_auto_tree(self):
+    def test_get_artifact_auto_only_one_complete_file(self) -> None:
+        """Auto download format returns file if only one file is complete."""
+        FileInArtifact.objects.create(
+            artifact=self.artifact,
+            path="incomplete",
+            file=self.playground.create_file(b"incomplete"),
+            complete=False,
+        )
+        response = self.get_artifact(self.artifact, archive=None)
+        self.assertFileResponse(response, status.HTTP_200_OK)
+        self.assertEqual(
+            response.headers["content-type"], "text/markdown; charset=utf-8"
+        )
+
+    def test_get_artifact_auto_tree(self) -> None:
         """Check downloading whole artifact with auto download format."""
-        response = self.get_artifact(self.tree.id, archive=None)
+        response = self.get_artifact(self.tree, archive=None)
         self.assertResponseDownloadsTree(response)
 
-    def test_get_artifact_tar_gz(self):
+    def test_get_artifact_tar_gz(self) -> None:
         """Download a whole artifact as .tar.gz."""
-        response = self.get_artifact(self.tree.id, "tar.gz")
+        response = self.get_artifact(self.tree, "tar.gz")
         self.assertResponseDownloadsTree(response)
+
+
+class DownloadPathViewAuthTests(TestCase):
+    """Tests for authorization on the DownloadPathView class."""
+
+    playground_memory_file_store = False
+
+    user: ClassVar[User]
+    artifact: ClassVar[Artifact]
+
+    @classmethod
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
+        """Set up the test fixture."""
+        super().setUpTestData()
+        cls.user = cls.playground.get_default_user()
+        cls.artifact, _ = cls.playground.create_artifact(
+            ["README"], files_size=100, create_files=True
+        )
+
+    def make_private(self) -> None:
+        """Make the artifact workspace private."""
+        self.artifact.workspace.public = False
+        self.artifact.workspace.save()
+
+    def make_owner(self) -> None:
+        """Make the user owner of the workspace."""
+        self.playground.create_group_role(
+            self.artifact.workspace, Workspace.Roles.OWNER, self.user
+        )
+
+    def get(
+        self,
+        token: Token | None = None,
+        user: User | None = None,
+        subpath: bool = False,
+    ) -> bool:
+        """Call the whoami API view."""
+        client = Client()
+        if user is not None:
+            client.force_login(user)
+
+        headers = {}
+        if token:
+            headers["token"] = token.key
+
+        reverse_kwargs: dict[str, Any] = {
+            "wname": self.artifact.workspace.name,
+            "artifact_id": self.artifact.id,
+        }
+
+        if subpath:
+            viewname = "workspaces:artifacts:download-path"
+            reverse_kwargs["path"] = "README"
+        else:
+            viewname = "workspaces:artifacts:download"
+
+        response = client.get(
+            reverse(viewname, kwargs=reverse_kwargs),
+            headers=headers,
+        )
+        return response.status_code == status.HTTP_200_OK
+
+    def assertAllowed(
+        self, token: Token | None = None, user: User | None = None
+    ) -> None:
+        """Ensure the given auth credentials pass."""
+        self.assertTrue(self.get(token=token, user=user, subpath=False))
+        self.assertTrue(self.get(token=token, user=user, subpath=True))
+
+    def assertDenied(
+        self, token: Token | None = None, user: User | None = None
+    ) -> None:
+        """Ensure the given auth credentials do not pass."""
+        self.assertFalse(self.get(token=token, user=user, subpath=False))
+        self.assertFalse(self.get(token=token, user=user, subpath=True))
+
+    def test_public_with_bare_token(self) -> None:
+        """Try a bare token on a public workspace."""
+        token = self.playground.create_bare_token()
+        self.assertAllowed(token)
+
+    def test_private_with_bare_token(self) -> None:
+        """Try a bare token on a private workspace."""
+        token = self.playground.create_bare_token()
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_public_with_worker_token(self) -> None:
+        """Try a worker token on a public workspace."""
+        token = self.playground.create_worker_token()
+        self.assertAllowed(token)
+
+    def test_private_with_worker_token(self) -> None:
+        """Try a worker token on a private workspace."""
+        token = self.playground.create_worker_token()
+        self.make_private()
+        self.assertAllowed(token)
+
+    def test_public_with_user_token(self) -> None:
+        """Try a user token on a public workspace."""
+        token = self.playground.create_user_token()
+        self.assertAllowed(token)
+
+    def test_private_with_user_token(self) -> None:
+        """Try a user token on a private workspace."""
+        token = self.playground.create_user_token()
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_private_with_owner_token(self) -> None:
+        """Try a owner user token on a private workspace."""
+        token = self.playground.create_user_token()
+        self.make_private()
+        self.make_owner()
+        self.assertAllowed(token)
+
+    def test_public_with_token_disabled(self) -> None:
+        """Try a disabled Token on a public workspace."""
+        token = self.playground.create_user_token(enabled=False)
+        self.assertAllowed(token)
+
+    def test_private_with_token_disabled(self) -> None:
+        """Try a disabled Token on a public workspace."""
+        token = self.playground.create_user_token(enabled=False)
+        self.make_private()
+        self.assertDenied(token)
+
+    def test_public_with_no_token(self) -> None:
+        """Try without a token on a public workspace."""
+        self.assertAllowed()
+
+    def test_private_with_no_token(self) -> None:
+        """Try without a token on a private workspace."""
+        self.make_private()
+        self.assertDenied()
+
+    def test_public_with_user(self) -> None:
+        """Try session user on a public workspace."""
+        self.assertAllowed(user=self.user)
+
+    def test_private_with_user(self) -> None:
+        """Try session user on a private workspace."""
+        self.make_private()
+        self.assertDenied(user=self.user)
+
+    def test_private_with_owner_user(self) -> None:
+        """Try session user on an owned private workspace."""
+        self.make_private()
+        self.make_owner()
+        self.assertAllowed(user=self.user)
 
 
 class CreateArtifactViewTests(TestCase):
@@ -941,7 +1394,7 @@ class CreateArtifactViewTests(TestCase):
     user: ClassVar[User]
 
     @classmethod
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up test data."""
         super().setUpTestData()
         cls.user = get_user_model().objects.create_user(
@@ -950,7 +1403,7 @@ class CreateArtifactViewTests(TestCase):
 
     def verify_create_artifact_with_files(
         self, files: list[SimpleUploadedFile]
-    ):
+    ) -> None:
         """
         Test CreateArtifactView via POST to downloads_artifact:create.
 
@@ -971,23 +1424,21 @@ class CreateArtifactViewTests(TestCase):
 
         post_data = {
             "category": category,
-            "workspace": workspace.id,
             "files": files_to_upload,
             "data": "",
         }
 
-        response = self.client.post(reverse("artifacts:create"), post_data)
+        response = self.client.post(
+            reverse(
+                "workspaces:artifacts:create", kwargs={"wname": workspace.name}
+            ),
+            post_data,
+        )
         self.assertEqual(response.status_code, 302)
 
         artifact = Artifact.objects.latest("id")
 
-        self.assertRedirects(
-            response,
-            reverse(
-                "artifacts:detail",
-                kwargs={"artifact_id": artifact.id},
-            ),
-        )
+        self.assertRedirects(response, artifact.get_absolute_url())
 
         # Verify artifact
         self.assertEqual(artifact.created_by, self.user)
@@ -1012,12 +1463,12 @@ class CreateArtifactViewTests(TestCase):
 
             self.assertEqual(file_in_artifact.path, file_to_upload.name)
 
-    def test_create_artifact_one_file(self):
+    def test_create_artifact_one_file(self) -> None:
         """Post to "user:artifact-create" to create an artifact: one file."""
         file = SimpleUploadedFile("testfile.txt", b"some_file_content")
         self.verify_create_artifact_with_files([file])
 
-    def test_create_artifact_two_files(self):
+    def test_create_artifact_two_files(self) -> None:
         """Post to "user:artifact-create" to create an artifact: two files."""
         files = [
             SimpleUploadedFile("testfile.txt", b"some_file_content"),
@@ -1025,19 +1476,29 @@ class CreateArtifactViewTests(TestCase):
         ]
         self.verify_create_artifact_with_files(files)
 
-    def test_create_work_request_permission_denied(self):
+    def test_create_work_request_permission_denied(self) -> None:
         """A non-authenticated request cannot get the form (or post)."""
-        for method in [self.client.get, self.client.post]:
+        url = reverse(
+            "workspaces:artifacts:create",
+            kwargs={"wname": default_workspace().name},
+        )
+        for method in ("get", "post"):
             with self.subTest(method):
-                response = method(reverse("artifacts:create"))
-                self.assertContains(
-                    response,
-                    "You need to be authenticated to create an Artifact",
-                    status_code=status.HTTP_403_FORBIDDEN,
+                response = getattr(self.client, method)(url)
+                self.assertEqual(
+                    response.status_code, status.HTTP_403_FORBIDDEN
+                )
+                self.assertEqual(
+                    response.context["exception"],
+                    "User cannot create artifacts on debusine/System",
                 )
 
     def test_invalid_form_data(self) -> None:
         """Invalid form data returns an error."""
+        url = reverse(
+            "workspaces:artifacts:create",
+            kwargs={"wname": default_workspace().name},
+        )
         self.client.force_login(self.user)
         post_data = {
             "category": ArtifactCategory.PACKAGE_BUILD_LOG,
@@ -1055,7 +1516,7 @@ class CreateArtifactViewTests(TestCase):
             ),
         }
 
-        response = self.client.post(reverse("artifacts:create"), post_data)
+        response = self.client.post(url, post_data)
         self.assertContains(
             response,
             "Expected number of files: 1 Actual: 2",

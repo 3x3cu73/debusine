@@ -20,6 +20,7 @@ variables:
   SALSA_CI_DISABLE_CROSSBUILD_ARM64: 1
   SALSA_CI_DISABLE_APTLY: 0
   SALSA_CI_AUTOPKGTEST_ALLOWED_EXIT_STATUS: '0,2'
+  SALSA_CI_IMAGES_LINTIAN: ${SALSA_CI_IMAGES}/lintian:bookworm
 
 ## Traditional upstream tests on top of salsa-ci
 image: 'debian:bookworm-backports'
@@ -121,7 +122,7 @@ unit-tests:
   <<: *unit-tests-coverage
   script:
     - *before-test
-    - apt-get -y install python3-hatchling
+    - apt-get -y install python3-hatch-vcs python3-hatchling
     - *unit-tests-shared-prepare
     - $DROP_PRIVS make coverage VERBOSE=1 TOTAL_COVERAGE=1
     - *unit-tests-shared-cleanup
@@ -132,7 +133,7 @@ unit-tests-pip:
   <<: *unit-tests-shared
   script:
     - *prepare-test
-    - apt-get install -y python3-venv sensible-utils chromium-driver postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev devscripts
+    - apt-get install -y python3-venv sensible-utils postgresql postgresql-client redis-server graphviz make openssl sbsigntool python3-gpg arch-test dpkg-dev devscripts
     - $DROP_PRIVS python3 -m venv venv
     - $DROP_PRIVS sed -i 's/psycopg2/&-binary/' pyproject.toml
     - $DROP_PRIVS venv/bin/pip install -e .[server,signing,tests] coverage
@@ -143,6 +144,19 @@ unit-tests-pip:
     - $DROP_PRIVS sh -c ". venv/bin/activate; make coverage VERBOSE=1 TOTAL_COVERAGE=1"
     - *unit-tests-shared-cleanup
 
+# Pass git-derived version information through to the generated tarball.
+# This requires complete history.
+extract-source:
+  extends: .provisioning-extract-source
+  before_script:
+    - apt-get update
+    - apt-get -y install python3-hatch-vcs python3-hatchling
+    - git fetch --unshallow
+    - git fetch --tags https://salsa.debian.org/freexian-team/debusine
+    - hatchling version >debian/.salsa-ci-hatchling-version
+  variables:
+    SALSA_CI_GBP_BUILDPACKAGE_ARGS: "--git-export=WC"
+
 autopkgtest:
   extends: .test-autopkgtest
   parallel:
@@ -152,6 +166,7 @@ autopkgtest:
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-generic"
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-signing"
           - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
+          - "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
 
 autopkgtest-trixie:
   extends: .test-autopkgtest
@@ -164,29 +179,15 @@ autopkgtest-trixie:
           - "--test-name=integration-tests-generic"
           - "--test-name=integration-tests-task-signing"
           - "--test-name=integration-tests-tasks-mmdebstrap-autopkgtest-sbuild-lintian-piuparts-blhc-debdiff"
-  allow_failure: true
-
-autopkgtest-simplesystemimagebuild:
-  extends: .test-autopkgtest
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule"
-    - changes:
-        - debian/tests/integration-tests-task-simplesystemimagebuild
-        - debian/tests/integration-tests-task-simplesystemimagebuild.py
-        - debusine/tasks/simplesystemimagebuild.py
-        - debusine/tasks/systemimagebuild.py
-  parallel:
-    matrix:
-      - RELEASE: "bookworm-backports"
-        SALSA_CI_AUTOPKGTEST_ARGS: "--setup-commands=ci/pin-django-from-bookworm-backports.sh --test-name=integration-tests-task-simplesystemimagebuild"
-      - RELEASE: "trixie"
-        SALSA_CI_AUTOPKGTEST_ARGS: "--test-name=integration-tests-task-simplesystemimagebuild"
+          - "--test-name=integration-tests-task-simplesystemimagebuild"
   allow_failure: true
 
 piuparts:
   extends: .test-piuparts
   before_script:
     - ci/pin-django-from-bookworm-backports.sh
+  variables:
+    SALSA_CI_PIUPARTS_PRE_INSTALL_SCRIPT: ci/pin-django-from-bookworm-backports.sh
 
 aptly:
   extends: .publish-aptly

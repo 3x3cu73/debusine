@@ -158,7 +158,7 @@ development:
 
      .. code-block:: console
 
-       $ PATH="/usr/sbin:/sbin:$PATH" python3 -m debusine.worker
+       $ PATH="/usr/sbin:/sbin:$PATH" LANG=C.UTF-8 python3 -m debusine.worker
 
   #. Create a local Django superuser on your test instance:
 
@@ -189,7 +189,8 @@ development:
        $ git checkout -b name-of-your-bugfix-or-feature
 
   #. Develop your new feature, ideally following the rules of :ref:`Test-Driven Development <tdd>`.
-     Also consider whether you need to update the :ref:`release-history`.
+     Remember to :ref:`update the release notes <updating-release-notes>` as
+     needed.
 
   #. When you're done, check that all tests are succeeding in all
      supported platforms:

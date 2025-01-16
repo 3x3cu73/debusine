@@ -12,13 +12,12 @@
             {% for workspace in workspace_list %}
                 <tr>
                     <td>
-                        <a href="{% url 'workspaces:detail' wname=workspace.name %}">{{ workspace.name }}</a>
+                        <a href="{{ workspace.get_absolute_url }}">{{ workspace.name }}</a>
                     </td>
                     <td>{% include "web/_check_icon.html" with value=workspace.public only %}</td>
                     <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
                     <td>
-                        <a href="{% url "work-requests:list" %}?workspace={{ workspace.name }}">Work
-                        requests</a>
+                        <a href="{% url "workspaces:work-requests:list" wname=workspace.name %}">Work requests</a>
                     </td>
                 </tr>
             {% endfor %}

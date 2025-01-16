@@ -1,4 +1,4 @@
-# Copyright 2021-2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -20,7 +20,7 @@ from debusine.django.management.tests import call_command
 class CreateTokenCommandTests(TestCase):
     """Tests for the create_token command."""
 
-    def test_create_token(self):
+    def test_create_token(self) -> None:
         """create_token creates a new token and prints the key on stdout."""
         username = "james"
         get_user_model().objects.create_user(username=username, password="1234")
@@ -37,7 +37,7 @@ class CreateTokenCommandTests(TestCase):
         self.assertEqual(exit_code, 0)
         self.assertTrue(token.enabled)
 
-    def test_username_does_not_exist(self):
+    def test_username_does_not_exist(self) -> None:
         """create_token cannot create a token: username does not exist."""
         username = "james"
         expected_error = f'Cannot create token: "{username}" does not exist'

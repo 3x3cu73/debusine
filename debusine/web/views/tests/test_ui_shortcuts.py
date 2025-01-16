@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,10 +12,11 @@
 from typing import ClassVar
 
 from django.template import Context
-from django.urls import reverse
 from django.utils.safestring import SafeString
 
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
+from debusine.db.playground import scenarios
 from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
@@ -28,11 +29,13 @@ from debusine.web.views.base_rightbar import RightbarUIView
 class TestUIShortcuts(TestCase):
     """Tests for UIShortcut."""
 
+    scenario = scenarios.DefaultScopeUser()
     work_request: ClassVar[WorkRequest]
     source: ClassVar[Artifact]
     buildlog: ClassVar[Artifact]
 
     @classmethod
+    @context.disable_permission_checks()
     def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
@@ -64,12 +67,7 @@ class TestUIShortcuts(TestCase):
         action = ui_shortcuts.create_work_request_view(self.work_request)
         self.assertEqual(action.label, "View work request")
         self.assertEqual(action.icon, "hammer")
-        self.assertEqual(
-            action.url,
-            reverse(
-                "work_requests:detail", kwargs={"pk": self.work_request.pk}
-            ),
-        )
+        self.assertEqual(action.url, self.work_request.get_absolute_url())
 
     def test_artifact_view(self) -> None:
         """Test create_artifact_view."""
@@ -88,14 +86,12 @@ class TestUIShortcuts(TestCase):
         self.assertEqual(action.icon, "download")
         self.assertEqual(
             action.url,
-            reverse(
-                "artifacts:download", kwargs={"artifact_id": self.source.pk}
-            )
-            + "?archive=tar.gz",
+            self.source.get_absolute_url_download() + "?archive=tar.gz",
         )
 
     def test_ui_shortcuts_in_context_data(self) -> None:
         """Test that UI shortcuts are added to context."""
+        self.scenario.set_current()
         view = RightbarUIView()
         actions = view.get_context_data()
         self.assertEqual(actions["main_ui_shortcuts"], [])

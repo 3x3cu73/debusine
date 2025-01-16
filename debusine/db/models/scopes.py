@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,7 +10,17 @@
 """Data models for db scopes."""
 
 import re
-from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar, Union, cast
+from collections.abc import Collection
+from typing import (
+    Any,
+    Generic,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    Union,
+    assert_never,
+    cast,
+)
 
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -19,6 +29,7 @@ from django.db.models import QuerySet, UniqueConstraint
 from debusine.db.context import context
 from debusine.db.models import permissions
 from debusine.db.models.permissions import (
+    PartialCheckResult,
     PermissionUser,
     ROLES,
     permission_check,
@@ -29,7 +40,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
     from django_stubs_ext.db.models import TypedModelMeta
 
-    from debusine.db.models.auth import Group, User
+    from debusine.db.models.auth import User
 else:
     TypedModelMeta = object
 
@@ -87,7 +98,7 @@ class ScopeQuerySet(QuerySet["Scope", A], Generic[A]):
 
     @permission_filter
     def can_create_workspace(self, user: PermissionUser) -> "ScopeQuerySet[A]":
-        """Keep only Scopes that can be displayed."""
+        """Keep only Scopes where the user can create workspaces."""
         assert user is not None  # Enforced by decorator
         if not user.is_authenticated:
             return self.none()
@@ -124,42 +135,80 @@ class Scope(models.Model):
     objects = ScopeManager.from_queryset(ScopeQuerySet)()
 
     name = models.CharField(
-        max_length=255, unique=True, validators=[validate_scope_name]
+        max_length=255,
+        unique=True,
+        validators=[validate_scope_name],
+        help_text="internal name for the scope",
+    )
+    label = models.CharField(
+        max_length=255,
+        unique=True,
+        help_text="User-visible name for the scope",
+    )
+    icon = models.CharField(
+        max_length=255,
+        default="",
+        blank=True,
+        help_text=(
+            "Optional user-visible icon,"
+            " resolved via ``{% static %}`` in templates"
+        ),
     )
 
     def __str__(self) -> str:
         """Return basic information of Scope."""
         return self.name
 
-    @permission_check
+    @permission_check("{user} cannot display scope {resource}")
     def can_display(self, user: PermissionUser) -> bool:  # noqa: U100
         """Check if the scope can be displayed."""
         assert user is not None  # enforced by decorator
         return True
 
-    @permission_check
+    @permission_check("{user} cannot create workspaces in {resource}")
     def can_create_workspace(self, user: PermissionUser) -> bool:
-        """Check if the scope can be displayed."""
+        """Check if the user can create workspaces in this scope."""
         assert user is not None  # enforced by decorator
         # Token is not taken into account here
         if not user.is_authenticated:
             return False
-        if self == context.scope:
-            return Scope.Roles.OWNER in context.scope_roles
+        # Shortcut to avoid hitting the database for common cases
+        match self.context_has_role(user, Scope.Roles.OWNER):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
         return (
             Scope.objects.can_create_workspace(user).filter(pk=self.pk).exists()
         )
 
-    def assign_role(
-        self, role: "ScopeRole.Roles", group: "Group"
-    ) -> "ScopeRole":
-        """Assign a role to a group."""
-        if group.scope != self:
-            raise ValueError(f"group {group} is not in scope {self}")
-        scope_role, _ = ScopeRole.objects.get_or_create(
-            resource=self, group=group, role=role
-        )
-        return scope_role
+    def context_has_role(
+        self, user: "User", roles: ScopeRoles | Collection[ScopeRoles]
+    ) -> PartialCheckResult:
+        """
+        Check user roles in the current context.
+
+        :returns:
+          * ALLOW if the context has enough information to determine that the
+            user has at least one of the given roles
+          * DENY if the context has enough information to determine that the
+            user does not have any of the given roles
+          * PASS if the context does not have enough information to decide
+        """
+        if not roles:
+            raise ValueError("context_has_role needs at least one role")
+        if context.user != user or context.scope != self:
+            return PartialCheckResult.PASS
+        if isinstance(roles, ScopeRoles):
+            roles = (roles,)
+        for role in roles:
+            if role in context.scope_roles:
+                return PartialCheckResult.ALLOW
+        return PartialCheckResult.DENY
 
     # See https://github.com/typeddjango/django-stubs/issues/1047 for the typing
     def get_roles(
@@ -185,13 +234,13 @@ class ScopeRole(models.Model):
 
     resource = models.ForeignKey(
         Scope,
-        on_delete=models.PROTECT,
+        on_delete=models.CASCADE,
         related_name="roles",
     )
 
     group = models.ForeignKey(
         "Group",
-        on_delete=models.PROTECT,
+        on_delete=models.CASCADE,
         related_name="scope_roles",
     )
 

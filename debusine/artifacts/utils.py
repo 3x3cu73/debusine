@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -20,7 +20,7 @@ def files_in_meta_file_match_files(
     metafile_extension: str,
     metafile_reader: type[deb822.Deb822],
     files: Mapping[str, Path | FileRequest],
-):
+) -> None:
     """
     Raise ValidationError if files in the metafile do not match files.
 
@@ -64,5 +64,3 @@ def files_in_meta_file_match_files(
             f"Files: {sorted(files.keys())} "
             f"Listed in {metafile_extension}: {sorted(files_in_metafile)}"
         )
-
-    return files

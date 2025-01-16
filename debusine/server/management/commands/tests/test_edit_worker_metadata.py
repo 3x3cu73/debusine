@@ -1,4 +1,4 @@
-# Copyright 2021-2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,30 +12,33 @@
 import io
 import os
 import re
+from typing import ClassVar, NoReturn
 from unittest.mock import patch
 
 from django.core.management import CommandError
-from django.test import TestCase
 
 from debusine.db.models import Token, Worker
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.edit_worker_metadata import (
     WorkerStaticMetadataEditor,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
+class EditWorkerMetadataCommandTests(TestCase):
     """Test for edit_worker_metadata command."""
 
-    def setUp(self):
-        """Create a default Token and Worker."""
-        self.token = Token.objects.create()
-        self.worker = Worker.objects.create_with_fqdn(
-            "worker-01.lan", self.token
-        )
+    token: ClassVar[Token]
+    worker: ClassVar[Worker]
 
-    def test_set_worker_metadata(self):
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Create a default Token and Worker."""
+        super().setUpTestData()
+        cls.token = Token.objects.create()
+        cls.worker = Worker.objects.create_with_fqdn("worker-01.lan", cls.token)
+
+    def test_set_worker_metadata(self) -> None:
         """Set the worker metadata from the YAML file."""
         static_metadata_file = self.create_temporary_file()
         static_metadata_file.write_bytes(
@@ -45,7 +48,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         call_command(
             'edit_worker_metadata',
             '--set',
-            static_metadata_file,
+            str(static_metadata_file),
             self.worker.name,
         )
 
@@ -61,7 +64,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             },
         )
 
-    def test_set_worker_metadata_worker_does_not_exist(self):
+    def test_set_worker_metadata_worker_does_not_exist(self) -> None:
         """Name of the worker does not exist: raise CommandError."""
         worker_name = 'name-of-the-worker-does-not-exist.lan'
         expected_error = (
@@ -80,7 +83,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_set_worker_metadata_file_not_found(self):
+    def test_set_worker_metadata_file_not_found(self) -> None:
         """Error message stderr if the YAML file is not found."""
         file_path = '/tmp/does_not_exist_file.yaml'
 
@@ -94,7 +97,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(exit_code, 3)
 
-    def test_set_worker_metadata_cannot_open_file(self):
+    def test_set_worker_metadata_cannot_open_file(self) -> None:
         """Error message stderr if the YAML file cannot be opened."""
         temp_directory = self.create_temporary_directory()
         stdout, stderr, exit_code = call_command(
@@ -111,7 +114,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(exit_code, 3)
 
-    def test_set_worker_metadata_file_is_invalid(self):
+    def test_set_worker_metadata_file_is_invalid(self) -> None:
         """Error message stderr if the YAML file is not found."""
         static_metadata_file = self.create_temporary_file(suffix=".yml")
         static_metadata_file.write_bytes(b'a\nb:')
@@ -119,7 +122,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         stdout, stderr, exit_code = call_command(
             'edit_worker_metadata',
             '--set',
-            static_metadata_file,
+            str(static_metadata_file),
             self.worker.name,
         )
 
@@ -128,7 +131,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(exit_code, 3)
 
-    def test_edit_interactive_worker_valid_yaml(self):
+    def test_edit_interactive_worker_valid_yaml(self) -> None:
         """Editor changes the contents of Worker's YAML metadata."""
         stdout = io.StringIO()
         stderr = io.StringIO()
@@ -137,7 +140,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_valid_file_contents(file_path):
+        def _set_valid_file_contents(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('distributions:\n - buster\n - bullseye')
 
@@ -158,7 +161,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(stderr.getvalue(), '')
 
-    def test_edit_worker_metadata_not_dictionary(self):
+    def test_edit_worker_metadata_not_dictionary(self) -> None:
         """Return error when the metadata file is a string."""
         static_metadata_file = self.create_temporary_file(
             suffix=".yml", contents=b"bullseye"
@@ -166,7 +169,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         stdout, stderr, exit_code = call_command(
             'edit_worker_metadata',
             '--set',
-            static_metadata_file,
+            str(static_metadata_file),
             self.worker.name,
         )
 
@@ -175,7 +178,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         )
         self.assertEqual(exit_code, 3)
 
-    def test_edit_interactive_worker_invalid_yaml(self):
+    def test_edit_interactive_worker_invalid_yaml(self) -> None:
         """
         Editor changes the contents of Worker's static data to invalid YAML.
 
@@ -191,7 +194,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_invalid_file_contents(file_path):
+        def _set_invalid_file_contents(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('"')
 
@@ -209,19 +212,20 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker.static_metadata, {'distributions': ['potato']}
         )
 
-        stdout = stdout.getvalue()
-        stderr = stderr.getvalue()
+        stdout_text = stdout.getvalue()
+        stderr_text = stderr.getvalue()
 
         self.assertRegex(
-            stdout,
+            stdout_text,
             r'Do you want to retry the same edit\? \(y/n\)\n'
             r'debusine: edits left in (.+?)\.yaml',
         )
 
-        self.assertRegex(stderr, 'Invalid YAML: .*')
+        self.assertRegex(stderr_text, 'Invalid YAML: .*')
 
         # Check contents of the file
-        m = re.search(r'debusine: edits left in (.+?\.yaml)$', stdout)
+        m = re.search(r'debusine: edits left in (.+?\.yaml)$', stdout_text)
+        assert m is not None
         edits_left_file_path = m.group(1)
 
         self.assertTrue(os.path.exists(edits_left_file_path))
@@ -230,7 +234,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
 
         os.remove(edits_left_file_path)
 
-    def test_edit_interactive_worker_empty_yaml(self):
+    def test_edit_interactive_worker_empty_yaml(self) -> None:
         """Editor sets the contents of Worker's YAML to an empty file."""
         stdout = io.StringIO()
         stderr = io.StringIO()
@@ -239,11 +243,11 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _set_empty_yaml(file_path):
+        def _set_empty_yaml(file_path: str) -> None:
             with open(file_path, 'w') as file:
                 file.write('')
 
-        def _assert_not_called():
+        def _assert_not_called() -> NoReturn:
             self.fail("should not have been called")  # pragma: no cover
 
         with (
@@ -255,7 +259,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
         self.worker.refresh_from_db()
         self.assertEqual(self.worker.static_metadata, {})
 
-    def test_edit_interactive_worker_invalid_then_valid_yaml(self):
+    def test_edit_interactive_worker_invalid_then_valid_yaml(self) -> None:
         """
         Editor changes the contents of Worker's static data to invalid YAML.
 
@@ -271,7 +275,7 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker, yaml_file=None, stdout=stdout, stderr=stderr
         )
 
-        def _verify_and_edit(file_path):
+        def _verify_and_edit(file_path: str) -> None:
             """
             Write test YAML into file_path.
 
@@ -310,13 +314,13 @@ class EditWorkerMetadataCommandTests(TestHelpersMixin, TestCase):
             self.worker.static_metadata, {'distributions': ['bookworm']}
         )
 
-        stdout = stdout.getvalue()
-        stderr = stderr.getvalue()
+        stdout_text = stdout.getvalue()
+        stderr_text = stderr.getvalue()
 
-        self.assertRegex(stderr, 'Invalid YAML: .*')
+        self.assertRegex(stderr_text, 'Invalid YAML: .*')
 
         self.assertEqual(
             'Do you want to retry the same edit? (y/n)\n'
             'debusine: metadata set for worker-01-lan',
-            stdout,
+            stdout_text,
         )

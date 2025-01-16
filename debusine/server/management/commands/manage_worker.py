@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,7 +9,9 @@
 
 """debusine-admin command to manage workers."""
 
-from django.core.management.base import CommandError
+from typing import Any
+
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 from django.db.models import Q
 
@@ -23,7 +25,7 @@ class Command(DebusineBaseCommand):
 
     help = 'Enables and disables workers'
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the manage_worker command."""
         parser.add_argument(
             "--worker-type",
@@ -43,7 +45,7 @@ class Command(DebusineBaseCommand):
         )
         parser.add_argument('worker', help='Name of the worker to modify')
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> None:
         """Enable or disable the worker."""
         worker = Worker.objects.get_worker_or_none(options['worker'])
         if worker is None:
@@ -59,6 +61,9 @@ class Command(DebusineBaseCommand):
                 f'not "{options["worker_type"]}"',
                 returncode=4,
             )
+        # By this point the worker cannot be a Celery worker, and a database
+        # constraint ensures that all non-Celery workers have a token.
+        assert worker.token is not None
 
         action = options['action']
 

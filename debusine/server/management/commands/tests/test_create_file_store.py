@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,18 +13,18 @@ import io
 
 import yaml
 from django.core.management import CommandError
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from debusine.db.models import FileStore
 from debusine.django.management.tests import call_command
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
 @override_settings(LANGUAGE_CODE="en-us")
-class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
+class CreateFileStoreCommandTests(TestCase):
     """Tests for the create_file_store command."""
 
-    def test_create_from_file(self):
+    def test_create_from_file(self) -> None:
         """`create_file_store` creates a new file store (config in file)."""
         name = "test"
         backend = FileStore.BackendChoices.LOCAL
@@ -48,7 +48,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
 
-    def test_create_from_stdin(self):
+    def test_create_from_stdin(self) -> None:
         """`create_file_store` creates a new file store (config in stdin)."""
         name = "test"
         backend = FileStore.BackendChoices.LOCAL
@@ -68,7 +68,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
 
-    def test_create_external(self):
+    def test_create_external(self) -> None:
         """`create_file_store` creates a new external file store."""
         name = "test"
         backend = FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE
@@ -92,7 +92,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
 
-    def test_create_invalid_data_yaml(self):
+    def test_create_invalid_data_yaml(self) -> None:
         """`create_file_store` returns error: cannot parse YAML data."""
         with self.assertRaisesRegex(
             CommandError, r"^Error parsing YAML:"
@@ -106,7 +106,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_create_invalid_data(self):
+    def test_create_invalid_data(self) -> None:
         """`create_file_store` returns error: data is invalid."""
         with self.assertRaisesRegex(
             CommandError, r"^Error creating file store:"
@@ -121,7 +121,7 @@ class CreateFileStoreCommandTests(TestHelpersMixin, TestCase):
         self.assertEqual(exc.exception.returncode, 3)
         self.assertFalse(FileStore.objects.filter(name="test").exists())
 
-    def test_create_duplicated_name(self):
+    def test_create_duplicated_name(self) -> None:
         """`create_file_store` returns error: duplicated name."""
         FileStore.objects.create(
             name="test",

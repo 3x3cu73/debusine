@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, File
 from debusine.server.tasks import PackageUpload
 from debusine.server.tasks.models import PackageUploadDynamicData
@@ -46,6 +47,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         if self.task._debug_log_files_directory:
             self.task._debug_log_files_directory.cleanup()
 
+    @context.disable_permission_checks()
     def create_source_upload(self) -> Artifact:
         """Create a minimal source upload."""
         filenames = [
@@ -80,6 +82,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             PackageUploadDynamicData(input_upload_id=10),
         )
 
+    @context.disable_permission_checks()
     def test_fetch_upload_wrong_category(self) -> None:
         """fetch_upload checks the category of the input.upload artifact."""
         self.task.set_work_request(self.playground.create_work_request())
@@ -103,6 +106,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             "debusine:test\n",
         )
 
+    @context.disable_permission_checks()
     def test_fetch_upload_gathers_upload_paths(self) -> None:
         """fetch_upload gathers information from the input.upload artifact."""
         debian_upload_artifact = self.create_source_upload()
@@ -129,6 +133,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         # The .changes file is sorted to the end of upload_paths.
         self.assertTrue(upload_paths[-1].name.endswith(".changes"))
 
+    @context.disable_permission_checks()
     def test_execute_no_upload_paths(self) -> None:
         """execute() returns False if fetch_upload returned no paths."""
         self.task.set_work_request(self.playground.create_work_request())
@@ -141,6 +146,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
         self.assertFalse(self.task.execute())
 
+    @context.disable_permission_checks()
     def test_execute_ftp(self) -> None:
         """execute() can make an upload using FTP."""
         username = "user"
@@ -171,6 +177,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 path.read_bytes(),
             )
 
+    @context.disable_permission_checks()
     def test_execute_ftp_no_path(self) -> None:
         """execute() handles FTP URLs with no path."""
         username = "user"
@@ -200,8 +207,51 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 path.read_bytes(),
             )
 
+    @context.disable_permission_checks()
+    def test_execute_ftp_delayed(self) -> None:
+        """execute() can make a delayed upload using FTP."""
+        username = "user"
+        remote_home_directory = self.create_temporary_directory()
+        (remote_home_directory / "queue" / "DELAYED" / "3-day").mkdir(
+            parents=True
+        )
+        server = FakeFTPServerProcess(username, remote_home_directory)
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.address
+        self.configure_task(
+            override={
+                "target": f"ftp://{username}@{host}:{port}/queue/",
+                "delayed_days": 3,
+            }
+        )
+        self.task.set_work_request(self.playground.create_work_request())
+        directory = self.create_temporary_directory()
+        deb_path = directory / "foo_1.0-1_amd64.deb"
+        changes_path = directory / "foo_1.0-1_amd64.changes"
+        self.write_deb_file(deb_path)
+        self.write_changes_file(changes_path, [deb_path])
+
+        with mock.patch.object(
+            self.task, "fetch_upload", return_value=[deb_path, changes_path]
+        ):
+            self.assertTrue(self.task.execute())
+
+        for path in (deb_path, changes_path):
+            self.assertEqual(
+                (
+                    remote_home_directory
+                    / "queue"
+                    / "DELAYED"
+                    / "3-day"
+                    / path.name
+                ).read_bytes(),
+                path.read_bytes(),
+            )
+
     def test_execute_ftp_retries_timeouts(self) -> None:
         """execute() retries FTP upload timeouts."""
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -233,6 +283,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
         )
 
+    @context.disable_permission_checks()
     def test_execute_sftp(self) -> None:
         """execute() can make an upload using SFTP."""
         queue_directory = self.create_temporary_directory()
@@ -271,11 +322,58 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
                 (queue_directory / path.name).read_bytes(), path.read_bytes()
             )
 
+    @context.disable_permission_checks()
+    def test_execute_sftp_delayed(self) -> None:
+        """execute() can make a delayed upload using SFTP."""
+        queue_directory = self.create_temporary_directory()
+        (queue_directory / "DELAYED" / "3-day").mkdir(parents=True)
+        server = FakeSFTPServerProcess()
+        home_directory = self.create_temporary_directory()
+        (home_directory / ".ssh").mkdir()
+        (id_ed25519 := home_directory / ".ssh" / "id_ed25519").write_text(
+            server.user_key.private_openssh
+        )
+        (home_directory / ".ssh" / "config").write_text(
+            f"IdentityFile {id_ed25519}\n"
+        )
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.address
+        self.configure_task(
+            override={
+                "target": f"sftp://user@{host}:{port}{queue_directory}",
+                "delayed_days": 3,
+            }
+        )
+        self.task.set_work_request(self.playground.create_work_request())
+        directory = self.create_temporary_directory()
+        deb_path = directory / "foo_1.0-1_amd64.deb"
+        changes_path = directory / "foo_1.0-1_amd64.changes"
+        self.write_deb_file(deb_path)
+        self.write_changes_file(changes_path, [deb_path])
+
+        with (
+            mock.patch.object(
+                self.task, "fetch_upload", return_value=[deb_path, changes_path]
+            ),
+            mock.patch.dict(os.environ, {"HOME": str(home_directory)}),
+        ):
+            self.assertTrue(self.task.execute())
+
+        for path in (deb_path, changes_path):
+            self.assertEqual(
+                (
+                    queue_directory / "DELAYED" / "3-day" / path.name
+                ).read_bytes(),
+                path.read_bytes(),
+            )
+
     def test_execute_sftp_retries_timeouts(self) -> None:
         """execute() retries SFTP upload timeouts."""
         self.configure_task(
             override={"target": "sftp://upload.example.org/queue/"}
         )
+        self.task.set_work_request(self.playground.create_work_request())
         directory = self.create_temporary_directory()
         changes_path = directory / "foo_1.0-1_amd64.changes"
         self.write_changes_file(changes_path, [])
@@ -307,6 +405,7 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
             ),
         )
 
+    @context.disable_permission_checks()
     def test_execute_end_to_end(self) -> None:
         """End-to-end execution works."""
         username = "user"
@@ -368,4 +467,13 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
         """Test get_label."""
         self.assertEqual(
             self.task.get_label(), "upload to ftp://upload.example.org/queue/"
+        )
+
+    def test_label_delayed(self) -> None:
+        """Test get_label for a delayed upload."""
+        self.configure_task(override={"delayed_days": 3})
+
+        self.assertEqual(
+            self.task.get_label(),
+            "upload to ftp://upload.example.org/queue/DELAYED/3-day",
         )

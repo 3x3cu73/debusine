@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,22 +13,22 @@ import io
 import tarfile
 from pathlib import Path
 
-from django.test import TestCase
-
+from debusine.db.context import context
 from debusine.server.tar import TarArtifact
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class TarArtifactTests(TestHelpersMixin, TestCase):
+class TarArtifactTests(TestCase):
     """Tests for TarArtifact class."""
 
     playground_memory_file_store = False
 
-    def test_tar_small_chunks(self):
+    @context.disable_permission_checks()
+    def test_tar_small_chunks(self) -> None:
         """Assert that TarArtifact return data in small chunks."""
         file_paths = ["README"]
 
-        artifact, files_contents = self.create_artifact(
+        artifact, files_contents = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -41,11 +41,12 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
-    def test_tar_subdirectory(self):
+    @context.disable_permission_checks()
+    def test_tar_subdirectory(self) -> None:
         """Test creating a tar for an artifact, only files from a subdir."""
         file_paths = ["README", "doc/README", "doc/README2", "src/main.c"]
 
-        artifact, files_contents = self.create_artifact(
+        artifact, files_contents = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -62,11 +63,12 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
-    def test_tar(self):
+    @context.disable_permission_checks()
+    def test_tar(self) -> None:
         """Test creating a tar for an artifact."""
         file_paths = ["README", "README2", "doc/README3"]
 
-        artifact, files_contents = self.create_artifact(
+        artifact, files_contents = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -93,10 +95,9 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         # Assert file's contents are correct
         for path in file_paths:
-            self.assertEqual(
-                tar_file.extractfile(path).read(),
-                files_contents[path],
-            )
+            file = tar_file.extractfile(path)
+            assert file is not None
+            self.assertEqual(file.read(), files_contents[path])
 
         # Assert file names are ordered
         self.assertEqual(
@@ -118,11 +119,35 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
 
         self.assertTrue(tar_artifact._tar_file.closed)
 
-    def test_next_raise_stop_iteration_file_not_found(self):
+    @context.disable_permission_checks()
+    def test_tar_excludes_incomplete(self) -> None:
+        """Creating a tar for an artifact excludes incomplete files."""
+        file_paths = ["README", "README2", "doc/README3"]
+
+        artifact, files_contents = self.playground.create_artifact(
+            file_paths, create_files=True
+        )
+        artifact.fileinartifact_set.filter(path="README").update(complete=False)
+
+        tar_artifact = TarArtifact(artifact=artifact)
+
+        result = io.BytesIO(b"".join(tar_artifact))
+        result.seek(0)
+
+        tar_artifact_result = tarfile.open(fileobj=result, mode="r:gz")
+
+        self.assertCountEqual(
+            tar_artifact_result.getnames(), ["README2", "doc/README3"]
+        )
+
+        self.assertTrue(tar_artifact._tar_file.closed)
+
+    @context.disable_permission_checks()
+    def test_next_raise_stop_iteration_file_not_found(self) -> None:
         """Cannot read a file: exc logged, StopIteration raised."""
         file_paths = ["README"]
 
-        artifact, files_contents = self.create_artifact(
+        artifact, files_contents = self.playground.create_artifact(
             file_paths, create_files=True
         )
 
@@ -130,9 +155,10 @@ class TarArtifactTests(TestHelpersMixin, TestCase):
             artifact.workspace.default_file_store.get_backend_object()
         )
 
-        fileobj = artifact.fileinartifact_set.all().first().file
+        fileobj = artifact.fileinartifact_set.all()[0].file
 
         local_path = file_backend.get_local_path(fileobj)
+        assert local_path is not None
         local_path.unlink()
 
         tar_artifact = TarArtifact(artifact=artifact)

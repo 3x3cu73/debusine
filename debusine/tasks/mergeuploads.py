@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,6 +15,7 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import MergeUploadsData, MergeUploadsDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -128,7 +129,7 @@ class MergeUploads(
 
         return True
 
-    def _cmdline(self):
+    def _cmdline(self) -> list[str]:
         """Build full mergechanges command line."""
         cmdline = ['mergechanges']
 
@@ -167,7 +168,7 @@ class MergeUploads(
             self.debusine.relation_create(
                 changes_uploaded.id,
                 input_upload_id,
-                "extends",
+                RelationType.EXTENDS,
             )
 
     def get_label(self) -> str:

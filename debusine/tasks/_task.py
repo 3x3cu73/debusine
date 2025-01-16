@@ -1,4 +1,4 @@
-# Copyright 2021-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -40,6 +40,7 @@ from typing import (
     ClassVar,
     Generic,
     IO,
+    Literal,
     TYPE_CHECKING,
     TextIO,
     TypeVar,
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse
+from debusine.client.models import ArtifactResponse, RelationType
 from debusine.tasks.executors import (
     ExecutorImageCategory,
     ExecutorInterface,
@@ -66,6 +67,8 @@ from debusine.tasks.models import (
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    BaseTaskDataWithExtraRepositories,
+    EventReaction,
     LookupSingle,
     TaskTypes,
     WorkerType,
@@ -82,7 +85,7 @@ class TaskConfigError(Exception):
     """Exception raised when there is an issue with a task configuration."""
 
     def __init__(
-        self, message: str, original_exception: Exception | None = None
+        self, message: str | None, original_exception: Exception | None = None
     ):
         """
         Initialize the TaskConfigError.
@@ -94,7 +97,7 @@ class TaskConfigError(Exception):
         super().__init__(message)
         self.original_exception = original_exception
 
-    def __str__(self):
+    def __str__(self) -> str:
         """
         Return a string representation.
 
@@ -102,12 +105,15 @@ class TaskConfigError(Exception):
         to the message for additional context.
         """
         if self.original_exception:
-            return (
-                f"{self.args[0]} (Original exception: "
-                f"{self.original_exception})"
-            )
-
-        return self.args[0]
+            if self.args[0] is not None:
+                return (
+                    f"{self.args[0]} (Original exception: "
+                    f"{self.original_exception})"
+                )
+            else:
+                return str(self.original_exception)
+        else:
+            return str(self.args[0])
 
 
 TD = TypeVar("TD", bound=BaseTaskData)
@@ -324,7 +330,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         }
 
     @classmethod
-    def analyze_worker_all_tasks(cls):
+    def analyze_worker_all_tasks(cls) -> dict[str, Any]:
         """
         Return dictionary with metadata for each task in BaseTask._sub_tasks.
 
@@ -351,6 +357,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         """
         task_architecture = getattr(self.data, "host_architecture", None)
         if task_architecture is not None:
+            assert isinstance(task_architecture, str)
             return task_architecture
         return self.worker_host_architecture
 
@@ -442,7 +449,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
                 else self.dynamic_task_data_type(**dynamic_task_data)
             )
         except ValueError as exc:
-            raise TaskConfigError(str(exc), original_exception=exc)
+            raise TaskConfigError(None, original_exception=exc)
 
     def execute_logging_exceptions(self) -> bool:
         """Execute self.execute() logging any raised exceptions."""
@@ -579,6 +586,20 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         :return: None if no label could be computed from task data
         """
+
+    def get_event_reactions(
+        self,
+        event_name: Literal[  # noqa: U100
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+    ) -> list[EventReaction]:
+        """
+        Return event reactions for this task.
+
+        This allows tasks to provide actions that are processed by the
+        server at various points in the lifecycle of the work request.
+        """
+        return []
 
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
@@ -832,7 +853,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
             self.debusine.relation_create(
                 remote_artifact.id,
                 source_artifact_id,
-                "relates-to",
+                RelationType.RELATES_TO,
             )
 
         self._debug_log_files_directory.cleanup()
@@ -1019,6 +1040,29 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
                 group=non_root_user,
             )
 
+    def run_executor_command(
+        self,
+        cmd: list[str],
+        log_filename: str,
+        run_as_root: bool = False,
+        check: bool = True,
+    ) -> None:
+        """Run cmd within the executor, logging the output to log_name."""
+        assert self.executor_instance
+        with self.open_debug_log_file(log_filename, mode="ab") as cmd_log:
+            msg = f"Executing: {shlex.join(cmd)}\n"
+            cmd_log.write(msg.encode())
+            cmd_log.flush()
+            p = self.executor_instance.run(
+                cmd,
+                run_as_root=run_as_root,
+                stdout=cmd_log,
+                stderr=cmd_log,
+                check=check,
+            )
+            msg = f"Execution completed (exit code {p.returncode})\n"
+            cmd_log.write(msg.encode())
+
     def cleanup(self) -> None:
         """
         Clean up after running the task.
@@ -1071,7 +1115,7 @@ class RunCommandTask(
     CMD_LOG_SEPARATOR = "--------------------"
     CMD_LOG_FILENAME = "cmd-output.log"
 
-    def run(self, execute_directory) -> bool:
+    def run(self, execute_directory: Path) -> bool:
         """
         Run a single command via the executor.
 
@@ -1097,7 +1141,7 @@ class RunCommandTask(
         return self.task_succeeded(returncode, execute_directory)
 
     def task_succeeded(
-        self,  # noqa: U100
+        self,
         returncode: int | None,  # noqa: U100
         execute_directory: Path,  # noqa: U100
     ) -> bool:
@@ -1129,7 +1173,9 @@ class RunCommandTask(
     def _write_utf8(file: BinaryIO, text: str) -> None:
         file.write(text.encode("utf-8", errors="replace") + b"\n")
 
-    def _write_popen_result(self, file: BinaryIO, p: subprocess.Popen[AnyStr]):
+    def _write_popen_result(
+        self, file: BinaryIO, p: subprocess.Popen[AnyStr]
+    ) -> None:
         self._write_utf8(file, f"\naborted: {self.aborted}")
         self._write_utf8(file, f"returncode: {p.returncode}")
 
@@ -1340,7 +1386,7 @@ class RunCommandTask(
         return popen.wait(timeout)
 
     @staticmethod
-    def _send_signal_pid(pid, signal) -> bool:
+    def _send_signal_pid(pid: int, signal: signal.Signals) -> bool:
         try:
             os.kill(pid, signal)
         except ProcessLookupError:
@@ -1349,9 +1395,93 @@ class RunCommandTask(
         return True
 
     @staticmethod
-    def _send_signal_group(process_group, signal) -> None:
+    def _send_signal_group(process_group: int, signal: signal.Signals) -> None:
         """Send signal to the process group."""
         try:
             os.killpg(process_group, signal)
         except ProcessLookupError:
             pass
+
+
+TDER = TypeVar("TDER", bound=BaseTaskDataWithExtraRepositories)
+
+
+class ExtraRepositoryMixin(
+    BaseExternalTask[TDER, DTD], Generic[TDER, DTD], metaclass=ABCMeta
+):
+    """Methods for configuring external APT repositories."""
+
+    data: TDER
+
+    # Deb822 style sources:
+    extra_repository_sources: list[Path]
+    # GPG keys (for apt < 2.3.10):
+    extra_repository_keys: list[Path]
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Initialize class variables."""
+        super().__init__(*args, **kwargs)
+        self.extra_repository_sources = []
+        self.extra_repository_keys = []
+
+    def supports_deb822_sources(self, codename: str) -> bool:
+        """Determine if codename supports deb822 sources."""
+        return codename not in ("jessie", "trusty")
+
+    def supports_inline_signed_by(self, codename: str) -> bool:
+        """Determine if codename supports inline signatures."""
+        # apt < 2.3.10 has no support for keys inline in Signed-By
+        return codename not in (
+            "jessie",
+            "stretch",
+            "buster",
+            "bullseye",
+            "trusty",
+            "xenial",
+            "bionic",
+            "focal",
+        )
+
+    def write_extra_repository_config(
+        self, codename: str, destination: Path
+    ) -> None:
+        """
+        Write extra_repositories config to files in destination.
+
+        extra_repository_keys will be populated with keys to install into
+        /etc/apt/keyrings, if needed.
+
+        extra_repository_sources will be populated with deb822 sources files,
+        if supported.
+        """
+        inline_signed_by = self.supports_inline_signed_by(codename)
+        for i, extra_repo in enumerate(self.data.extra_repositories or []):
+            if not inline_signed_by:
+                if extra_repo.signing_key:
+                    path = destination / f"extra_apt_key_{i}.asc"
+                    path.write_text(extra_repo.signing_key + "\n")
+                    self.extra_repository_keys.append(path)
+
+            # apt < 1.1 has no support for deb822 sources
+            if self.supports_deb822_sources(codename):
+                path = destination / f"extra_repository_{i}.sources"
+                signed_by = None
+                if not inline_signed_by:
+                    signed_by = f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
+                path.write_text(
+                    extra_repo.as_deb822_source(signed_by_filename=signed_by)
+                )
+                self.extra_repository_sources.append(path)
+
+    def iter_oneline_sources(self) -> Generator[str]:
+        """
+        Generate apt one-line sources.list entries.
+
+        Use this for releases that don't supports_deb822_sources.
+        """
+        for i, extra_repository in enumerate(
+            self.data.extra_repositories or []
+        ):
+            yield extra_repository.as_oneline_source(
+                signed_by_filename=f"/etc/apt/keyrings/extra_apt_key_{i}.asc"
+            )

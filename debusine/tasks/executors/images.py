@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -73,7 +73,7 @@ class ImageCache:
             )
         return r
 
-    def _image_lock(self, artifact_id: int):
+    def _image_lock(self, artifact_id: int) -> InterProcessLock:
         """Context Manager to hold a RW lock for working on a cached image."""
         cache_path = self.cache_artifact_path(artifact_id)
         cache_path.mkdir(exist_ok=True)

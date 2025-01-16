@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,7 +10,6 @@
 """Unit tests for the debdiff task support on the worker."""
 import itertools
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import call
 
 from debusine.artifacts import DebDiffArtifact
@@ -26,12 +25,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class DebDiffTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[DebDiff], TestCase
-):
+class DebDiffTaskTests(ExternalTaskHelperMixin[DebDiff], TestCase):
     """Test the DebDiff Task class."""
 
     SAMPLE_TASK_DATA = {
@@ -40,19 +37,21 @@ class DebDiffTaskTests(
         "environment": "debian/match:codename=bookworm",
     }
 
-    def setUp(self):  # noqa: D102
+    def setUp(self) -> None:  # noqa: D102
         self.task = DebDiff(self.SAMPLE_TASK_DATA)
 
-    def tearDown(self):
+    def tearDown(self) -> None:
         """Delete directory to avoid ResourceWarning with python -m unittest."""
         if self.task._debug_log_files_directory is not None:
             self.task._debug_log_files_directory.cleanup()
 
-    def test_configure_fails_with_missing_required_data(self):  # noqa: D102
+    def test_configure_fails_with_missing_required_data(  # noqa: D102
+        self,
+    ) -> None:
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"source_artifacts": {}})
 
-    def test_configure_with_extra_flag(self):
+    def test_configure_with_extra_flag(self) -> None:
         """Configuration included "extra_flags". Saved, no exceptions."""
         extra_flags = ["--dirs"]
 
@@ -74,7 +73,7 @@ class DebDiffTaskTests(
 
         self.assertTrue(self.task.configure_for_execution(directory))
 
-    def test_configure_with_invalid_flag(self):
+    def test_configure_with_invalid_flag(self) -> None:
         """Invalid extra flags are rejected."""
         extra_flags = ["--unknown-flag"]
 
@@ -84,7 +83,7 @@ class DebDiffTaskTests(
         with self.assertRaises(TaskConfigError):
             self.configure_task(override={"extra_flags": extra_flags})
 
-    def test_configure_additional_properties_in_input(self):
+    def test_configure_additional_properties_in_input(self) -> None:
         """Assert no additional properties in task_data input."""
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):
@@ -172,7 +171,7 @@ class DebDiffTaskTests(
 
     def test_configure_for_execution_from_artifact_error_no_build_logs_org(
         self,
-    ):
+    ) -> None:
         """configure_for_execution() no .dsc files in original: return False."""
         self.patch_prepare_executor_instance()
         self.task.dynamic_data = DebDiffDynamicData(
@@ -187,6 +186,7 @@ class DebDiffTaskTests(
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
+        assert self.task._debug_log_files_directory is not None
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -196,7 +196,9 @@ class DebDiffTaskTests(
             f"No original *.dsc file to be analyzed. Files: {[str(file)]}\n",
         )
 
-    def test_configure_for_execution_from_artifact_error_no_build_logs(self):
+    def test_configure_for_execution_from_artifact_error_no_build_logs(
+        self,
+    ) -> None:
         """configure_for_execution() no .dsc files in new: return False."""
         self.patch_prepare_executor_instance()
         self.task.dynamic_data = DebDiffDynamicData(
@@ -211,6 +213,7 @@ class DebDiffTaskTests(
 
         self.assertFalse(self.task.configure_for_execution(download_directory))
 
+        assert self.task._debug_log_files_directory is not None
         log_file_contents = (
             Path(self.task._debug_log_files_directory.name)
             / "configure_for_execution.log"
@@ -220,7 +223,7 @@ class DebDiffTaskTests(
             f"No new *.dsc file to be analyzed. Files: {[str(file)]}\n",
         )
 
-    def test_configure_for_execution_binaries(self):
+    def test_configure_for_execution_binaries(self) -> None:
         """configure_for_execution() two .changes files: return True."""
         self.task.dynamic_data = DebDiffDynamicData(
             environment_id=1,
@@ -236,7 +239,7 @@ class DebDiffTaskTests(
 
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
-    def test_cmdline_with_extra_flags(self):
+    def test_cmdline_with_extra_flags(self) -> None:
         """Cmdline add extra_flags."""
         extra_flags = ["--dirs"]
         self.configure_task(override={"extra_flags": extra_flags})
@@ -247,7 +250,7 @@ class DebDiffTaskTests(
         self.assertIn(extra_flags[0], cmdline)
         self.assertEqual(cmdline[-1], str(self.task._original_targets[0]))
 
-    def test_task_succeeded_empty_file_return_true(self):
+    def test_task_succeeded_empty_file_return_true(self) -> None:
         """task_succeeded() for an empty file return True."""
         directory = self.create_temporary_directory()
         (directory / DebDiff.CAPTURE_OUTPUT_FILENAME).write_text("")
@@ -255,7 +258,7 @@ class DebDiffTaskTests(
         self.configure_task()
         self.assertTrue(self.task.task_succeeded(0, directory))
 
-    def test_upload_artifacts(self):
+    def test_upload_artifacts(self) -> None:
         """upload_artifact() and relation_create() is called."""
         exec_dir = self.create_temporary_directory()
 
@@ -315,7 +318,7 @@ class DebDiffTaskTests(
         debusine_mock.upload_artifact.assert_has_calls(upload_artifact_calls)
         debusine_mock.relation_create.assert_has_calls(relation_create_calls)
 
-    def test_execute(self):
+    def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'source_artifacts': [1, 2]}})
         self.task.work_request_id = 2

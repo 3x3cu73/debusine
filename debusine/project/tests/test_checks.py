@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -19,15 +19,15 @@ from unittest.mock import MagicMock
 from django.conf import settings
 from django.core.checks import Error
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from debusine.db.models import FileStore
 from debusine.django import checks as common_checks
 from debusine.project import checks
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class ChecksTests(TestHelpersMixin, TestCase):
+class ChecksTests(TestCase):
     """Tests for functions in checks.py."""
 
     playground_memory_file_store = False
@@ -269,7 +269,9 @@ class ChecksTests(TestHelpersMixin, TestCase):
     def test_all_migrations_applied(self) -> None:
         """all_migrations_applied() do not return any error."""
         self.assertEqual(
-            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            common_checks.all_migrations_applied(
+                "debusine-admin", app_configs=None
+            ),
             [],
         )
 
@@ -314,7 +316,9 @@ class ChecksTests(TestHelpersMixin, TestCase):
         )
 
         self.assertEqual(
-            checks.all_migrations_applied("debusine-admin", app_configs=None),
+            common_checks.all_migrations_applied(
+                "debusine-admin", app_configs=None
+            ),
             [expected_error],
         )
 
@@ -347,7 +351,7 @@ class ChecksTests(TestHelpersMixin, TestCase):
             with self.subTest(command=command):
                 sys.argv[1] = command
                 self.assertEqual(
-                    checks.all_migrations_applied(
+                    common_checks.all_migrations_applied(
                         "debusine-admin", app_configs=None
                     ),
                     [],

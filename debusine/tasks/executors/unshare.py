@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,6 +8,8 @@
 # contained in the LICENSE file.
 
 """The unshare executor backend."""
+
+import os
 import shlex
 import shutil
 import subprocess
@@ -16,12 +18,15 @@ from pathlib import Path, PurePath
 from subprocess import CompletedProcess
 from typing import Any, AnyStr, Literal, overload
 
+import psutil
+
 from debusine import utils
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
     ExecutorInterface,
+    ExecutorStatistics,
     ImageNotDownloadedError,
     InstanceInterface,
     InstanceNotRunning,
@@ -102,6 +107,31 @@ class UnshareExecutor(ExecutorInterface, backend_name="unshare"):
             "--tarball",
             str(self._local_path),
         ]
+
+    @classmethod
+    def get_statistics(
+        cls, instance: InstanceInterface | None
+    ) -> ExecutorStatistics:
+        """Return statistics for this instance."""
+        statistics = ExecutorStatistics()
+
+        if instance is not None and instance.is_started():
+            assert isinstance(instance, UnshareInstance)
+            statvfs = os.statvfs(instance._root)
+            statistics.disk_space = (
+                statvfs.f_blocks - statvfs.f_bfree
+            ) * statvfs.f_frsize
+            statistics.available_disk_space = (
+                statvfs.f_blocks * statvfs.f_frsize
+            )
+
+        memory = psutil.virtual_memory()
+        statistics.memory = memory.used
+        statistics.available_memory = memory.total
+
+        statistics.cpu_count = psutil.cpu_count() or 1
+
+        return statistics
 
 
 class UnshareInstance(InstanceInterface):
@@ -258,7 +288,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[True],
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -267,7 +297,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     def do_run(
@@ -275,7 +305,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         text: Literal[False] | Literal[True] | None = None,
         run_as_root: bool = False,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[AnyStr]:
         """
         Run a command (as root) in the instance.
@@ -318,7 +348,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         *,
         text: Literal[True],
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[str]: ...
 
     @overload
@@ -328,7 +358,7 @@ class UnshareInstance(InstanceInterface):
         args: list[str],
         *,
         text: Literal[False] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> CompletedProcess[bytes]: ...
 
     @classmethod

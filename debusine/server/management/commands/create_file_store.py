@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,9 +11,10 @@
 
 import argparse
 import sys
+from typing import Any, NoReturn
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import FileStore
@@ -25,7 +26,7 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new file store."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_file_store command."""
         parser.add_argument("name", help="Name")
         parser.add_argument(
@@ -43,12 +44,12 @@ class Command(DebusineBaseCommand):
             default="-",
         )
 
-    def cleanup_arguments(self, *args, **options):
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """Clean up objects created by parsing arguments."""
         if options["configuration"] != sys.stdin:
             options["configuration"].close()
 
-    def handle(self, *args, **options):
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the file store."""
         name = options["name"]
         backend = options["backend"]

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,23 +8,24 @@
 # contained in the LICENSE file.
 
 """
-debusine-admin command to manage scopes.
+debusine-admin command to manage groups.
 
 Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
 """
 
 from collections.abc import Callable
-from typing import NoReturn, cast
+from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.core.management.base import OutputWrapper
 from django.db import transaction
 
 from debusine.db.models import Group, Scope, User
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.utils import Groups, Users
 
 
 def print_validation_error(error: ValidationError, file: OutputWrapper) -> None:
@@ -43,18 +44,33 @@ class Command(DebusineBaseCommand):
 
     help = "Manage groups"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
 
-        create = subparsers.add_parser("create")
+        group_list = subparsers.add_parser(
+            "list", help=self.handle_list.__doc__
+        )
+        group_list.add_argument(
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+        group_list.add_argument(
+            "scope",
+            help="list groups for this scope",
+        )
+
+        create = subparsers.add_parser(
+            "create", help=self.handle_create.__doc__
+        )
         create.add_argument(
             "scope_group",
             metavar="scope/name",
             help="scope/name for the new group",
         )
 
-        rename = subparsers.add_parser("rename")
+        rename = subparsers.add_parser(
+            "rename", help=self.handle_rename.__doc__
+        )
         rename.add_argument(
             "scope_group",
             metavar="scope/name",
@@ -62,16 +78,33 @@ class Command(DebusineBaseCommand):
         )
         rename.add_argument("name", help="New name for the group")
 
-        delete = subparsers.add_parser("delete")
+        delete = subparsers.add_parser(
+            "delete", help=self.handle_delete.__doc__
+        )
         delete.add_argument(
             "scope_group",
             metavar="scope/name",
             help="scope/name of the group to delete",
         )
 
-        members = subparsers.add_parser("members")
+        members = subparsers.add_parser(
+            "members",
+            # Override default usage message since there's otherwise no way
+            # to persuade argparse to put the positional argument first:
+            # https://github.com/python/cpython/issues/105947
+            usage="%(prog)s scope/name [options]",
+            help=self.handle_members.__doc__,
+        )
         members.add_argument(
-            "scope_group", metavar="scope/name", help="scope/name for the group"
+            '--yaml', action="store_true", help="Machine readable YAML output"
+        )
+        members.add_argument(
+            "scope_group",
+            metavar="scope/name",
+            help=(
+                "scope/name for the group "
+                "(must come before --add/--remove/--set options)"
+            ),
         )
         members_actions = members.add_mutually_exclusive_group()
         members_actions.add_argument(
@@ -87,19 +120,26 @@ class Command(DebusineBaseCommand):
             help="set members to listed users",
         )
 
-    def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
-        """Lookup a scopename:groupname string."""
-        scope_name, group_name = scope_group.split("/", 1)
-
+    def get_scope(self, scope_name: str) -> Scope:
+        """Lookup a scope by name."""
         try:
-            scope = Scope.objects.get(name=scope_name)
+            return Scope.objects.get(name=scope_name)
         except Scope.DoesNotExist:
             raise CommandError(f"Scope {scope_name!r} not found", returncode=3)
 
-        return scope, group_name
+    def get_scope_and_group_name(self, scope_group: str) -> tuple[Scope, str]:
+        """Lookup a scopename/groupname string."""
+        if "/" not in scope_group:
+            raise CommandError(
+                f"scope_group {scope_group!r} should be in the form"
+                " 'scopename/groupname'",
+                returncode=3,
+            )
+        scope_name, group_name = scope_group.split("/", 1)
+        return self.get_scope(scope_name), group_name
 
     def get_scope_and_group(self, scope_group: str) -> tuple[Scope, Group]:
-        """Lookup a scopename:groupname string."""
+        """Lookup a scopename/groupname string."""
         scope, group_name = self.get_scope_and_group_name(scope_group)
         return scope, self.get_group(scope, group_name)
 
@@ -132,7 +172,7 @@ class Command(DebusineBaseCommand):
             )
         return users
 
-    def handle(self, *args, **options) -> NoReturn:
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
         func = cast(
             Callable[..., NoReturn],
@@ -145,11 +185,18 @@ class Command(DebusineBaseCommand):
 
         func(*args, **options)
 
-    def handle_create(self, *, scope_group: str, **options) -> NoReturn:
+    def handle_list(self, **options: Any) -> NoReturn:
+        """List groups in a scope."""
+        scope = self.get_scope(options["scope"])
+        groups = Group.objects.filter(scope=scope)
+        Groups(options["yaml"]).print(groups, self.stdout)
+        raise SystemExit(0)
+
+    def handle_create(self, *, scope_group: str, **options: Any) -> NoReturn:
         """
         Create a group, specified as scope/name.
 
-        This is idempotent, and it makes sure the named group exists/
+        This is idempotent, and it makes sure the named group exists.
         """
         scope, group_name = self.get_scope_and_group_name(scope_group)
         with transaction.atomic():
@@ -166,7 +213,7 @@ class Command(DebusineBaseCommand):
         raise SystemExit(0)
 
     def handle_rename(
-        self, *, scope_group: str, name: str, **options
+        self, *, scope_group: str, name: str, **options: Any
     ) -> NoReturn:
         """Rename a group."""
         scope, group = self.get_scope_and_group(scope_group)
@@ -186,7 +233,7 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
-    def handle_delete(self, *, scope_group: str, **options) -> NoReturn:
+    def handle_delete(self, *, scope_group: str, **options: Any) -> NoReturn:
         """Delete a group."""
         scope, group_name = self.get_scope_and_group_name(scope_group)
 
@@ -199,18 +246,27 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(0)
 
-    def handle_members(self, *, scope_group: str, **options) -> NoReturn:
-        """Manage group membership."""
+    def handle_members(self, *, scope_group: str, **options: Any) -> NoReturn:
+        """Display or change group membership."""
         scope, group = self.get_scope_and_group(scope_group)
 
+        # Change membership
+        change_requested: bool = False
         with transaction.atomic():
             if (usernames := options["set"]) is not None:
+                change_requested = True
                 group.users.set(self.get_users(usernames))
             if usernames := options["add"]:
+                change_requested = True
                 for user in self.get_users(usernames):
                     group.users.add(user)
             if usernames := options["remove"]:
+                change_requested = True
                 for user in self.get_users(usernames):
                     group.users.remove(user)
 
+        if not change_requested:
+            # List users
+            Users(options["yaml"]).print(group.users.all(), self.stdout)
+            raise SystemExit(0)
         raise SystemExit(0)

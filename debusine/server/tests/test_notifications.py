@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -36,11 +36,11 @@ from debusine.test.django import ChannelsHelpersMixin, TestCase
 class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
     """Tests for notify_worker_token_disabled."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Initialize test."""
         self.token = Token.objects.create()
 
-    async def test_message_is_not_sent(self):
+    async def test_message_is_not_sent(self) -> None:
         """Test Token with an associated worker: message is sent."""
         channel = await self.create_channel(self.token.hash)
 
@@ -48,7 +48,7 @@ class NotifyWorkerTokenDisabledTests(ChannelsHelpersMixin, TestCase):
 
         await self.assert_channel_nothing_received(channel)
 
-    async def test_message_is_sent(self):
+    async def test_message_is_sent(self) -> None:
         """Test Token with an associated worker: message is sent."""
         await sync_to_async(Worker.objects.create_with_fqdn)(
             fqdn="debusine", token=self.token
@@ -68,23 +68,23 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
 
     @classmethod
     @context.disable_permission_checks()
-    def setUpTestData(cls):
+    def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
         workspace = cls.playground.create_workspace(name="Tests")
-        token = cls.playground.create_token_enabled(with_user=True)
+        token = cls.playground.create_user_token()
         cls.work_request = WorkRequest(
             workspace=workspace, created_by=token.user
         )
 
-    def test_message_is_not_sent(self):
+    def test_message_is_not_sent(self) -> None:
         """Test WorkRequest.assign_worker(None) is a no-operation."""
         # Asserts that no exception is raised. notify_work_request_assigned
         # is checking that worker is None and not trying to access the
         # worker's token.
-        self.work_request.assign_worker(None)
+        self.work_request.assign_worker(None)  # type: ignore[arg-type]
 
-    async def test_message_is_sent(self):
+    async def test_message_is_sent(self) -> None:
         """Test WorkRequest.assign_worker(worker) sends msg to the channel."""
         token = await Token.objects.acreate()
         worker = await sync_to_async(Worker.objects.create_with_fqdn)(
@@ -99,7 +99,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
             channel, {"type": "work_request.assigned"}
         )
 
-    def test_celery_worker(self):
+    def test_celery_worker(self) -> None:
         """
         WorkRequest.assign_worker sends no message for Celery workers.
 
@@ -121,10 +121,10 @@ class NotifyWorkRequestCompletedTests(TestCase):
         expected_subject: str,
         *,
         expected_to: list[str] | None = None,
-        event_name='on_failure',
+        event_name: str = 'on_failure',
         notification_data: NotificationDataEmail | None = None,
         expected_cc: list[str] | None = None,
-    ):
+    ) -> None:
         """Assert WorkRequest completed in failure or error."""
         notification_channel_name = "deblts-email"
 
@@ -182,7 +182,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
 
         self.assertEqual(sent_mail.cc, expected_cc)
 
-    def test_send_notification_on_success(self):
+    def test_send_notification_on_success(self) -> None:
         """One notification email is sent."""
         to = ["a@example.com"]
         cc = ["cc@example.com"]
@@ -190,7 +190,9 @@ class NotifyWorkRequestCompletedTests(TestCase):
         self.assert_send_notification(
             WorkRequest.Results.SUCCESS,
             event_name='on_success',
-            notification_data=NotificationDataEmail(to=to, cc=cc),
+            notification_data=NotificationDataEmail.parse_obj(
+                {"to": to, "cc": cc}
+            ),
             expected_to=to,
             expected_cc=cc,
             expected_subject=(
@@ -198,21 +200,21 @@ class NotifyWorkRequestCompletedTests(TestCase):
             ),
         )
 
-    def test_send_notification_no_to(self):
+    def test_send_notification_no_to(self) -> None:
         """One notification email is sent."""
         cc = ["cc@example.com"]
 
         self.assert_send_notification(
             WorkRequest.Results.SUCCESS,
             event_name='on_success',
-            notification_data=NotificationDataEmail(cc=cc),
+            notification_data=NotificationDataEmail.parse_obj({"cc": cc}),
             expected_cc=cc,
             expected_subject=(
                 "WorkRequest {work_request_id} " "completed in success"
             ),
         )
 
-    def test_send_notification_on_failure(self):
+    def test_send_notification_on_failure(self) -> None:
         """
         One notification email is sent.
 
@@ -221,32 +223,36 @@ class NotifyWorkRequestCompletedTests(TestCase):
         to = ["a@example.com"]
         self.assert_send_notification(
             WorkRequest.Results.FAILURE,
-            notification_data=NotificationDataEmail(
-                to=to,
-                subject=(
-                    "Bad news: $work_request_id completed "
-                    "in $work_request_result $invalid_variable"
-                ),
+            notification_data=NotificationDataEmail.parse_obj(
+                {
+                    "to": to,
+                    "subject": (
+                        "Bad news: $work_request_id completed "
+                        "in $work_request_result $invalid_variable"
+                    ),
+                }
             ),
             expected_to=to,
             expected_subject="Bad news: {work_request_id} completed in failure "
             "$invalid_variable",
         )
 
-    def test_send_notification_on_error(self):
+    def test_send_notification_on_error(self) -> None:
         """One notification email is sent."""
         to = ["a@example.com"]
         cc = ["cc@example.com"]
 
         self.assert_send_notification(
             WorkRequest.Results.ERROR,
-            notification_data=NotificationDataEmail(to=to, cc=cc),
+            notification_data=NotificationDataEmail.parse_obj(
+                {"to": to, "cc": cc}
+            ),
             expected_to=to,
             expected_cc=cc,
             expected_subject="WorkRequest {work_request_id} completed in error",
         )
 
-    def test_send_notification_on_error_without_data(self):
+    def test_send_notification_on_error_without_data(self) -> None:
         """Mail is sent, WorkRequest notification's data is not provided."""
         self.assert_send_notification(
             WorkRequest.Results.ERROR,
@@ -284,8 +290,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
             ]
         )
         work_request: WorkRequest = self.playground.create_work_request(
-            status=WorkRequest.Statuses.RUNNING,
-            event_reactions_json=event_reactions.dict(),
+            status=WorkRequest.Statuses.RUNNING, event_reactions=event_reactions
         )
 
         expected_log = (
@@ -298,7 +303,7 @@ class NotifyWorkRequestCompletedTests(TestCase):
         ):
             work_request.mark_completed(WorkRequest.Results.FAILURE)
 
-    def test_send_work_request_completed_fail_logs(self):
+    def test_send_work_request_completed_fail_logs(self) -> None:
         """Send email fails: log failure."""
         work_request = self.playground.create_work_request()
         notification_channel = NotificationChannel.objects.create(

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command rename_scope."""
+"""Tests for the management command scope."""
 from typing import ClassVar
 from unittest import mock
 
@@ -28,6 +28,8 @@ class CreateScopeCommandTests(TestCase):
         name: str = "scope",
         group_name: str | None = None,
         users: list[User] | None = None,
+        label: str | None = None,
+        icon: str | None = None,
     ) -> None:
         """Check that the given scope exists, with its Owners group."""
         if users is None:
@@ -38,6 +40,14 @@ class CreateScopeCommandTests(TestCase):
             self.assertQuerySetEqual(admin_group.users.all(), users)
             role = ScopeRole.objects.get(resource=scope, group=admin_group)
             self.assertEqual(role.role, ScopeRole.Roles.OWNER)
+        if label is None:
+            self.assertEqual(scope.label, scope.name.capitalize())
+        else:
+            self.assertEqual(scope.label, label)
+        if icon is None:
+            self.assertEqual(scope.icon, "")
+        else:
+            self.assertEqual(scope.icon, icon)
 
     def test_create(self) -> None:
         """Test a successful create."""
@@ -48,6 +58,58 @@ class CreateScopeCommandTests(TestCase):
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
         self.assertHasScope(group_name="Owners")
+
+    def test_create_with_label(self) -> None:
+        """Test setting label on create."""
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--label=Scope Name"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(label="Scope Name")
+
+    def test_update_label(self) -> None:
+        """Test updating a label with create."""
+        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(label="Scope")
+
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--label=Changed"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(label="Changed")
+
+    def test_create_with_icon(self) -> None:
+        """Test setting icon on create."""
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--icon=web/icons/scope.svg"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(icon="web/icons/scope.svg")
+
+    def test_update_icon(self) -> None:
+        """Test updating a label with create."""
+        stdout, stderr, exit_code = call_command("scope", "create", "scope")
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope()
+
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--icon=web/icons/scope.svg"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(icon="web/icons/scope.svg")
 
     def test_create_custom_group_name(self) -> None:
         """Test a successful create with specified group name."""
@@ -88,6 +150,20 @@ class CreateScopeCommandTests(TestCase):
         self.assertEqual(exit_code, 0)
         self.assertHasScope()
         self.assertFalse(Group.objects.filter(scope__name="scope").exists())
+
+    def test_new_name_invalid(self) -> None:
+        """Test creating with an invalid name."""
+        stdout, stderr, exit_code = call_command("scope", "create", "a/b")
+        self.assertEqual(stdout, "")
+        self.assertEqual(
+            stderr.splitlines(),
+            [
+                "New scope would be invalid:",
+                "* name: 'a/b' is not a valid scope name",
+            ],
+        )
+        self.assertEqual(exit_code, 3)
+        self.assertFalse(Scope.objects.filter(name="a/b").exists())
 
 
 class RenameScopeCommandTests(TestCase):

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,30 +11,32 @@
 
 import logging
 
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.parsers import JSONParser
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Worker
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     LookupMultipleSerializer,
     LookupResponseSerializer,
     LookupSingleSerializer,
 )
-from debusine.server.views.base import IsWorkerAuthenticated, ProblemResponse
+from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
 from debusine.tasks.models import LookupMultiple
 
 logger = logging.getLogger(__name__)
 
 
-class LookupSingleView(views.APIView):
+class LookupSingleView(BaseAPIView):
     """View used to look up a single collection item."""
 
     permission_classes = [IsWorkerAuthenticated]
     parser_classes = [JSONParser]
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """
         Resolve a lookup for a single collection item.
 
@@ -45,10 +47,12 @@ class LookupSingleView(views.APIView):
         work_request = lookup_deserialized.validated_data["work_request"]
         lookup_user = request.user
 
-        if work_request.worker != getattr(request.token, "worker", None):
-            return ProblemResponse(
-                f"Work request {work_request.id} is not assigned to the "
-                f"authenticated worker",
+        if work_request.worker != getattr(request.auth, "worker", None):
+            raise DebusineAPIException(
+                title=(
+                    f"Work request {work_request.id} is not assigned to the "
+                    f"authenticated worker"
+                ),
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
 
@@ -64,14 +68,14 @@ class LookupSingleView(views.APIView):
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:
-            return ProblemResponse(
-                "No matches",
+            raise DebusineAPIException(
+                title="No matches",
                 detail=str(e),
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         except LookupError as e:
-            return ProblemResponse(
-                "Lookup error",
+            raise DebusineAPIException(
+                title="Lookup error",
                 detail=str(e),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
@@ -81,13 +85,13 @@ class LookupSingleView(views.APIView):
         )
 
 
-class LookupMultipleView(views.APIView):
+class LookupMultipleView(BaseAPIView):
     """View used to look up multiple collection items."""
 
     permission_classes = [IsWorkerAuthenticated]
     parser_classes = [JSONParser]
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """
         Resolve a lookup for a single collection item.
 
@@ -102,9 +106,11 @@ class LookupMultipleView(views.APIView):
         lookup_user = request.user
 
         if work_request.worker != worker:
-            return ProblemResponse(
-                f"Work request {work_request.id} is not assigned to the "
-                f"authenticated worker",
+            raise DebusineAPIException(
+                title=(
+                    f"Work request {work_request.id} is not assigned to the "
+                    f"authenticated worker"
+                ),
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
 
@@ -113,8 +119,8 @@ class LookupMultipleView(views.APIView):
                 lookup_deserialized.validated_data["lookup"]
             )
         except ValueError as e:
-            return ProblemResponse(
-                "Cannot deserialize lookup",
+            raise DebusineAPIException(
+                title="Cannot deserialize lookup",
                 validation_errors={"lookup": str(e)},
             )
 
@@ -130,19 +136,22 @@ class LookupMultipleView(views.APIView):
                 expect_type=lookup_deserialized.validated_data["expect_type"],
             )
         except KeyError as e:
-            return ProblemResponse(
-                "One of the lookups returned no matches",
+            raise DebusineAPIException(
+                title="One of the lookups returned no matches",
                 detail=str(e),
                 status_code=status.HTTP_404_NOT_FOUND,
             )
         except LookupError as e:
-            return ProblemResponse(
-                "Lookup error",
+            raise DebusineAPIException(
+                title="Lookup error",
                 detail=str(e),
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
         return Response(
-            LookupResponseSerializer(result, many=True).data,
+            # https://github.com/typeddjango/djangorestframework-stubs/issues/260
+            LookupResponseSerializer(
+                result, many=True  # type: ignore[arg-type]
+            ).data,
             status=status.HTTP_200_OK,
         )

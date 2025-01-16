@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -28,6 +28,7 @@ from debusine.tasks.models import (
     AutopkgtestTimeout,
     BackendType,
     BaseTaskData,
+    ExtraRepository,
     LintianFailOnSeverity,
     LintianOutput,
     LookupMultiple,
@@ -97,7 +98,16 @@ class WorkRequestWorkflowData(pydantic.BaseModel):
     #: Name of the group within this workflow containing this work request.
     group: str | None = pydantic.Field(default=None, allow_mutation=False)
 
+    #: For workflows created from a workflow template, the name of that
+    #: template, cached here for convenience.
+    workflow_template_name: str | None = pydantic.Field(
+        default=None, allow_mutation=False
+    )
+
     manual_unblock: WorkRequestManualUnblockData | None = None
+
+    #: Whether this task requires user input.  Only relevant for WAIT tasks.
+    needs_input: bool | None = None
 
     retry_count: int = pydantic.Field(default=0)
 
@@ -114,7 +124,9 @@ class SbuildWorkflowData(BaseWorkflowData):
         min_items=1,
         unique_items=True,
     )
+    arch_all_host_architecture: str = "amd64"
     environment_variant: str | None = None
+    extra_repositories: list[ExtraRepository] | None = None
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
     retry_delays: list[str] | None = pydantic.Field(default=None, min_items=1)
@@ -173,6 +185,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     key: LookupSingle | None = None
     require_signature: bool = True
     target: PackageUploadTarget
+    delayed_days: int | None = None
     vendor: str | None = None
     codename: str | None = None
 
@@ -203,6 +216,7 @@ class PiupartsWorkflowData(BaseWorkflowData):
     architectures: list[str] | None = None
     backend: BackendType = BackendType.AUTO
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
 
 class AutopkgtestWorkflowData(BaseWorkflowData):
@@ -220,6 +234,8 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
     codename: str
     backend: BackendType = BackendType.AUTO
     architectures: list[str] = pydantic.Field(default_factory=list)
+    arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     include_tests: list[str] = pydantic.Field(default_factory=list)
     exclude_tests: list[str] = pydantic.Field(default_factory=list)
@@ -230,6 +246,28 @@ class AutopkgtestWorkflowData(BaseWorkflowData):
         default_factory=AutopkgtestFailOn
     )
     timeout: AutopkgtestTimeout | None = None
+
+
+class ReverseDependenciesAutopkgtestWorkflowData(BaseWorkflowData):
+    """`reverse_dependencies_autopkgtest` workflow data."""
+
+    source_artifact: LookupSingle
+    binary_artifacts: LookupMultiple
+    context_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    suite_collection: LookupSingle
+
+    vendor: str
+    codename: str
+    backend: BackendType = BackendType.AUTO
+    architectures: list[str] = []
+    arch_all_host_architecture: str = "amd64"
+    packages_allowlist: list[str] | None = None
+    packages_denylist: list[str] = []
+    extra_repositories: list[ExtraRepository] | None = None
+
+    debug_level: int = pydantic.Field(default=0, ge=0, le=3)
 
 
 class LintianWorkflowData(BaseWorkflowData):
@@ -259,6 +297,7 @@ class QAWorkflowData(BaseWorkflowData):
     vendor: str
     codename: str
     architectures: list[str] | None = None
+    extra_repositories: list[ExtraRepository] | None = None
 
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
@@ -268,12 +307,31 @@ class QAWorkflowData(BaseWorkflowData):
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
 
+    enable_reverse_dependencies_autopkgtest: bool = False
+    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
+
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
     lintian_fail_on_severity: LintianFailOnSeverity = LintianFailOnSeverity.NONE
 
     enable_piuparts: bool = True
     piuparts_backend: BackendType = BackendType.AUTO
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_reverse_dependencies_autopkgtest_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of reverse-dependencies-autopkgtest options."""
+        if (
+            values.get("enable_reverse_dependencies_autopkgtest")
+            and values.get("reverse_dependencies_autopkgtest_suite") is None
+        ):
+            raise ValueError(
+                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
 
 
 class DebianPipelineWorkflowData(BaseWorkflowData):
@@ -288,6 +346,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     architectures_allowlist: list[str] | None = None
     architectures_denylist: list[str] | None = None
     arch_all_host_architecture: str = "amd64"
+    extra_repositories: list[ExtraRepository] | None = None
 
     signing_template_names: dict[str, list[str]] = {}
 
@@ -296,6 +355,9 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_autopkgtest: bool = True
     autopkgtest_backend: BackendType = BackendType.AUTO
+
+    enable_reverse_dependencies_autopkgtest: bool = False
+    reverse_dependencies_autopkgtest_suite: LookupSingle | None = None
 
     enable_lintian: bool = True
     lintian_backend: BackendType = BackendType.AUTO
@@ -310,7 +372,7 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_upload: bool = False
 
-    upload_key: LookupSingle | None
+    upload_key: LookupSingle | None = None
     upload_require_signature: bool = True
     upload_include_source: bool = True
     upload_include_binaries: bool = True
@@ -320,3 +382,48 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
     upload_target: str = (
         "ftp://anonymous@ftp.upload.debian.org/pub/UploadQueue/"
     )
+    upload_delayed_days: int | None = None
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_reverse_dependencies_autopkgtest_consistency(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Check consistency of reverse-dependencies-autopkgtest options."""
+        if (
+            values.get("enable_reverse_dependencies_autopkgtest")
+            and values.get("reverse_dependencies_autopkgtest_suite") is None
+        ):
+            raise ValueError(
+                '"reverse_dependencies_autopkgtest_suite" is required if '
+                '"enable_reverse_dependencies_autopkgtest" is set'
+            )
+        return values
+
+
+class PackagePublishWorkflowData(BaseWorkflowData):
+    """`package_publish` workflow data."""
+
+    source_artifact: LookupSingle | None = None
+    binary_artifacts: LookupMultiple = pydantic.Field(
+        default_factory=empty_lookup_multiple
+    )
+    target_suite: LookupSingle
+    unembargo: bool = False
+    replace: bool = False
+    suite_variables: dict[str, Any] = {}
+
+    @pydantic.root_validator(allow_reuse=True)
+    @classmethod
+    def check_one_of_source_or_binary(
+        cls, values: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Ensure a source or binary artifact is present."""
+        if (
+            values.get("source_artifact") is None
+            and values.get("binary_artifacts") == empty_lookup_multiple()
+        ):
+            raise ValueError(
+                '"source_artifact" or "binary_artifacts" must be set'
+            )
+        return values

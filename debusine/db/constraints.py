@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -28,7 +28,7 @@ class JsonDataUniqueConstraint(BaseConstraint):
         name: str,
         condition: Q | None = None,
         nulls_distinct: bool | None = None,
-    ):
+    ) -> None:
         """
         Create a UniqueConstraint operating on a JsonField.
 
@@ -47,7 +47,7 @@ class JsonDataUniqueConstraint(BaseConstraint):
 
     def _get_condition_sql(
         self, model: type[Model], schema_editor: BaseDatabaseSchemaEditor
-    ):
+    ) -> str | None:
         # Copy-paste of UniqueConstraint._get_condition_sql
         if self._condition is None:
             return None
@@ -61,7 +61,7 @@ class JsonDataUniqueConstraint(BaseConstraint):
         self,
         model: type[Model] | None,
         schema_editor: BaseDatabaseSchemaEditor | None,
-    ):
+    ) -> str:
         """Not currently used."""
         raise NotImplementedError()
 

@@ -1,4 +1,4 @@
-# Copyright 2023-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -17,7 +17,7 @@ app_name = "workspaces"
 
 workspace_urlpatterns: list[URLPattern | URLResolver] = [
     path(
-        "view/",
+        "",
         views.WorkspaceDetailView.as_view(),
         name="detail",
     ),
@@ -28,14 +28,34 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
             namespace="collections",
         ),
     ),
+    path(
+        "workflow/",
+        include(
+            "debusine.web.urls.workflows",
+            namespace="workflows",
+        ),
+    ),
+    path(
+        "workflow-template/",
+        include(
+            "debusine.web.urls.workflow_templates",
+            namespace="workflow_templates",
+        ),
+    ),
+    path(
+        "artifact/",
+        include(
+            "debusine.web.urls.workspace_artifacts",
+            namespace="artifacts",
+        ),
+    ),
+    path(
+        "work-request/",
+        include("debusine.web.urls.work_requests", namespace="work-requests"),
+    ),
 ]
 
 urlpatterns = [
-    path(
-        "workspaces/",
-        views.WorkspaceListView.as_view(),
-        name="list",
-    ),
     path(
         "<str:wname>/",
         include(workspace_urlpatterns),

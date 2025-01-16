@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,6 +12,7 @@
 import base64
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from unittest import mock
 
 from cryptography.x509 import load_pem_x509_certificate
@@ -30,7 +31,7 @@ from debusine.test import TestCase
 class GenerateKeyTests(TestCase, TransactionTestCase):
     """Test the :py:class:`GenerateKey` task."""
 
-    def mock_debusine(self, task: GenerateKey) -> mock.MagicMock:
+    def mock_debusine(self, task: GenerateKey) -> Any:
         """Create a Debusine mock and configure a task for it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
         task.configure_server_access(debusine_mock)

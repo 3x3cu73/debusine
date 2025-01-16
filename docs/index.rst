@@ -66,7 +66,6 @@ If you are new to debusine, you will want to read
 
    Add new reference pages to cover:
 
-   * debusine-client configuration file
    * debusine-server configuration file
    * debusine-worker configuration file
 

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -27,7 +27,13 @@ class CeleryWorkerRequiresServerTask(Exception):
     """Only server tasks can run on Celery workers."""
 
 
-@shared_task
+class WorkRequestNotPending(Exception):
+    """We only run pending work requests."""
+
+
+# mypy complains that celery.shared_task is untyped, which is true, but we
+# can't fix that here.
+@shared_task  # type: ignore[misc]
 def run_server_task(work_request_id: int) -> bool:
     """Run a :class:`BaseTask` via Celery."""
     try:
@@ -35,6 +41,15 @@ def run_server_task(work_request_id: int) -> bool:
     except WorkRequest.DoesNotExist:
         logger.error("Work request %d does not exist", work_request_id)
         raise
+
+    if work_request.status != WorkRequest.Statuses.PENDING:
+        logger.error(
+            "Work request %d is in status %s, not pending",
+            work_request_id,
+            work_request.status,
+        )
+        raise WorkRequestNotPending
+
     task_name = work_request.task_name
     work_request.mark_running()
 

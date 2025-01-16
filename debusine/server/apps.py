@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -20,7 +20,7 @@ class ServerConfig(AppConfig):
 
     name = 'debusine.server'
 
-    def ready(self):
+    def ready(self) -> None:
         """Mark workers as disconnected. Runs on Django startup."""
         # Import the scheduler so that its signal receiver is registered.
         import debusine.server.scheduler  # noqa: F401

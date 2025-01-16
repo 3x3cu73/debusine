@@ -1,4 +1,4 @@
-# Copyright 2019, 2021-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,18 +9,22 @@
 
 """Data models for db work requests."""
 
-import json
 import logging
+import re
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
+from functools import cached_property
+from itertools import chain
 from typing import (
     Any,
+    Generic,
     Literal,
     Optional,
     Self,
     TYPE_CHECKING,
     TypeAlias,
+    TypeVar,
     assert_never,
     overload,
 )
@@ -31,11 +35,25 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import F, JSONField, Q, QuerySet, UniqueConstraint
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 from django.utils import timezone
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
+from debusine.db.context import context
 from debusine.db.models import CollectionItem
+from debusine.db.models.permissions import (
+    PartialCheckResult,
+    PermissionUser,
+    enforce,
+    permission_check,
+    permission_filter,
+)
+from debusine.db.models.scopes import Scope
+from debusine.db.models.workspaces import WORKSPACE_ROLES, Workspace
 from debusine.server import notifications
 from debusine.tasks import BaseTask, TaskConfigError
 from debusine.tasks.models import (
@@ -43,11 +61,13 @@ from debusine.tasks.models import (
     ActionTypes,
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
+    BaseTaskData,
     EventReaction,
     EventReactions,
     LookupMultiple,
     LookupSingle,
     NotificationDataEmail,
+    OutputData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -66,6 +86,8 @@ else:
 
 logger = logging.getLogger(__name__)
 
+A = TypeVar("A")
+
 
 class CannotRetry(Exception):
     """Exception raised if a work request cannot be retried."""
@@ -79,6 +101,34 @@ class InternalTaskError(Exception):
     """Exception raised when trying to instantiate an internal task."""
 
 
+class WorkflowTemplateQuerySet(QuerySet["WorkflowTemplate", A], Generic[A]):
+    """Custom QuerySet for WorkflowTemplate."""
+
+    def in_current_scope(self) -> "WorkflowTemplateQuerySet[A]":
+        """Filter to work requests in the current scope."""
+        return self.filter(workspace__scope=context.require_scope())
+
+    def in_current_workspace(self) -> "WorkflowTemplateQuerySet[A]":
+        """Filter to work requests in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(
+        self, user: PermissionUser
+    ) -> "WorkflowTemplateQuerySet[A]":
+        """Keep only WorkflowTemplates that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+
+class WorkflowTemplateManager(models.Manager["WorkflowTemplate"]):
+    """Manager for WorkflowTemplate model."""
+
+    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkflowTemplateQuerySet(self.model, using=self._db)
+
+
 class WorkflowTemplate(models.Model):
     """
     Database model for Workflow templates.
@@ -86,6 +136,8 @@ class WorkflowTemplate(models.Model):
     Workflow templates contain the information needed to instantiate a
     workflow, with a Workflow orchestrator and mandatory parameters.
     """
+
+    objects = WorkflowTemplateManager.from_queryset(WorkflowTemplateQuerySet)()
 
     class Meta(TypedModelMeta):
         constraints = [
@@ -106,7 +158,7 @@ class WorkflowTemplate(models.Model):
         help_text="Base priority for work requests created from this template",
     )
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that task_name and task data are valid.
 
@@ -132,6 +184,45 @@ class WorkflowTemplate(models.Model):
         ) as exc:
             raise ValidationError({"task_data": str(exc)})
 
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the workflow template can be displayed."""
+        # Delegate to workspace can_display check
+        return self.workspace.can_display(user)
+
+    def completed_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.filter(workspace=context.workspace)
+            .filter(status=WorkRequest.Statuses.COMPLETED)
+            .count()
+        )
+
+    def running_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.in_current_workspace()
+            .filter(status=WorkRequest.Statuses.RUNNING)
+            .count()
+        )
+
+    def needs_input_workflows(self) -> int:
+        """Count completed workflows for this template in context.workspace."""
+        return (
+            self.workrequest_set.filter(workspace=context.workspace)
+            .filter(
+                workflow_runtime_status=WorkRequest.RuntimeStatuses.NEEDS_INPUT
+            )
+            .count()
+        )
+
+    def get_absolute_url(self) -> str:
+        """Return the canonical display URL."""
+        return reverse(
+            "workspaces:workflow_templates:detail",
+            kwargs={"wname": self.workspace.name, "name": self.name},
+        )
+
 
 class _WorkRequestStatuses(models.TextChoices):
     """Choices for WorkRequest.status."""
@@ -143,8 +234,56 @@ class _WorkRequestStatuses(models.TextChoices):
     BLOCKED = "blocked", "Blocked"
 
 
+class WorkRequestQuerySet(QuerySet["WorkRequest", A], Generic[A]):
+    """Custom QuerySet for WorkRequest."""
+
+    def in_current_scope(self) -> "WorkRequestQuerySet[A]":
+        """Filter to work requests in the current scope."""
+        return self.filter(workspace__scope=context.require_scope())
+
+    def in_current_workspace(self) -> "WorkRequestQuerySet[A]":
+        """Filter to work requests in the current workspace."""
+        return self.filter(workspace=context.require_workspace())
+
+    @permission_filter
+    def can_display(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be displayed."""
+        # Delegate to workspace can_display check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter
+    def can_retry(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be retried."""
+        # Delegate to workspace can_display check
+        # TODO: this encodes the status quo, and for now acts as a placeholder
+        # for a later implementation of a more accurate check
+        return self.filter(workspace__in=Workspace.objects.can_display(user))
+
+    @permission_filter
+    def can_unblock(self, user: PermissionUser) -> "WorkRequestQuerySet[A]":
+        """Keep only WorkRequests that can be unblocked."""
+        assert user is not None  # enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return self.none()
+
+        # Delegate to workspace/scope ownership
+        return self.filter(
+            WORKSPACE_ROLES(
+                user,
+                scope=[Scope.Roles.OWNER],
+                workspace=[Workspace.Roles.OWNER],
+                member="workspace",
+            )
+        ).distinct()
+
+
 class WorkRequestManager(models.Manager["WorkRequest"]):
     """Manager for WorkRequest model."""
+
+    def get_queryset(self) -> WorkRequestQuerySet[Any]:
+        """Use the custom QuerySet."""
+        return WorkRequestQuerySet(self.model, using=self._db)
 
     def create_workflow_callback(
         self,
@@ -153,7 +292,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         step: str,
         display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
-    ):
+    ) -> "WorkRequest":
         """
         Create a workflow callback WorkRequest.
 
@@ -187,11 +326,13 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         created_by: "User",
         parent: Optional["WorkRequest"] = None,
         status: _WorkRequestStatuses | None = None,
+        validate: bool = True,
     ) -> "WorkRequest":
         """Create a workflow from a template and user-provided data."""
         # Import here to prevent circular imports
         from debusine.db.models import Collection
-        from debusine.server.workflows import Workflow, WorkflowValidationError
+        from debusine.server.workflows import Workflow
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Lookup the orchestrator
         workflow_cls = Workflow.from_name(template.task_name)
@@ -203,6 +344,10 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         work_request = self.create(
             workspace=template.workspace,
             parent=parent,
+            workflow_template=template,
+            workflow_data_json=WorkRequestWorkflowData(
+                workflow_template_name=template.name
+            ).dict(exclude_unset=True),
             created_by=created_by,
             status=status or WorkRequest.Statuses.PENDING,
             task_type=TaskTypes.WORKFLOW,
@@ -222,22 +367,12 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
             )
             work_request.save()
 
-        try:
+        if validate:
             # Instantiate the orchestrator
             orchestrator = workflow_cls(work_request)
 
             # Thorough input validation
             orchestrator.validate_input()
-        except (
-            KeyError,
-            ValueError,
-            RuntimeError,
-            WorkflowValidationError,
-            TaskConfigError,
-        ):
-            # TODO: How can we store the error so that the user can see it?
-            logger.exception("Cannot create a workflow")
-            work_request.mark_completed(WorkRequest.Results.ERROR)
 
         return work_request
 
@@ -248,7 +383,7 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         step: str,
         display_name: str | None = None,
         status: _WorkRequestStatuses | None = None,
-    ):
+    ) -> "WorkRequest":
         """
         Create a synchronization point WorkRequest.
 
@@ -357,6 +492,16 @@ class WorkRequestManager(models.Manager["WorkRequest"]):
         )
 
 
+class _RuntimeStatuses(models.TextChoices):
+    NEEDS_INPUT = "needs_input", "Needs Input"
+    RUNNING = "running", "Running"
+    WAITING = "waiting", "Waiting"
+    PENDING = "pending", "Pending"
+    ABORTED = "aborted", "Aborted"
+    COMPLETED = "completed", "Completed"
+    BLOCKED = "blocked", "Blocked"
+
+
 class WorkRequest(models.Model):
     """
     Database model of a request to execute a task.
@@ -405,9 +550,10 @@ class WorkRequest(models.Model):
     ``WorkRequest.Statuses.RUNNING`` to ``WorkRequest.Statuses.COMPLETED``.
     """
 
-    objects = WorkRequestManager()
+    objects = WorkRequestManager.from_queryset(WorkRequestQuerySet)()
 
     Statuses: TypeAlias = _WorkRequestStatuses
+    RuntimeStatuses: TypeAlias = _RuntimeStatuses
 
     class Results(models.TextChoices):
         NONE = "", ""
@@ -423,12 +569,38 @@ class WorkRequest(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(blank=True, null=True)
     completed_at = models.DateTimeField(blank=True, null=True)
+    # workflow_last_activity_at was introduced to support UI changes and
+    # could be dropped in the future to have a different way to support
+    # UI (or, if the UI changes and is not needed anymore: this field could
+    # be deleted).
+    #
+    # Use it only in the context of UI, and bear in mind it is a strong
+    # candidate for refactoring.
+    #
+    # See also #656
+    workflow_last_activity_at = models.DateTimeField(blank=True, null=True)
     created_by = models.ForeignKey("User", on_delete=models.PROTECT)
     status = models.CharField(
         max_length=9,
         choices=Statuses.choices,
         default=Statuses.PENDING,
         editable=False,
+    )
+    # workflow_runtime_status was introduced to support UI changes and
+    # could be dropped in the future to have a different way to support
+    # UI (or, if the UI changes and is not needed anymore: this field could
+    # be deleted).
+    #
+    # Use it only in the context of UI, and bear in mind it is a strong
+    # candidate for refactoring.
+    #
+    # See also #656
+    workflow_runtime_status = models.CharField(
+        max_length=11,
+        choices=RuntimeStatuses.choices,
+        editable=False,
+        blank=True,
+        null=True,
     )
     result = models.CharField(
         max_length=7,
@@ -468,6 +640,12 @@ class WorkRequest(models.Model):
             "Administrator adjustment to the priority of this work request"
         ),
     )
+    output_data_json = JSONField(
+        null=True,
+        blank=True,
+        db_column="output_data",
+        encoder=DjangoJSONEncoder,
+    )
 
     # Workflows
     unblock_strategy = models.CharField(
@@ -488,6 +666,9 @@ class WorkRequest(models.Model):
     # order of execution within a workflow hierarchy (optional)
     dependencies = models.ManyToManyField(
         "self", symmetrical=False, related_name="reverse_dependencies"
+    )
+    workflow_template = models.ForeignKey(
+        "WorkflowTemplate", on_delete=models.SET_NULL, null=True, blank=True
     )
     workflow_data_json = JSONField(
         default=dict,
@@ -550,36 +731,98 @@ class WorkRequest(models.Model):
         """Return the id of the WorkRequest."""
         return str(self.id)
 
+    def get_absolute_url(self) -> str:
+        """Return an absolute URL to this work request."""
+        return reverse(
+            "workspaces:work_requests:detail",
+            kwargs={"wname": self.workspace.name, "pk": self.pk},
+        )
+
+    def get_absolute_url_retry(self) -> str:
+        """Return an absolute URL to retry this work request."""
+        return reverse(
+            "workspaces:work_requests:retry",
+            kwargs={"wname": self.workspace.name, "pk": self.pk},
+        )
+
+    def get_absolute_url_unblock(self) -> str:
+        """Return an absolute URL to unblock this work request."""
+        return reverse(
+            "workspaces:work_requests:unblock",
+            kwargs={"wname": self.workspace.name, "pk": self.pk},
+        )
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         """Save the current instance."""
         if self._state.adding:
             self.process_event_reactions("on_creation")
         super().save(*args, **kwargs)
 
+    @permission_check("{user} cannot display {resource}")
+    def can_display(self, user: PermissionUser) -> bool:
+        """Check if the work request can be displayed."""
+        # Delegate to workspace can_display check
+        return self.workspace.can_display(user)
+
+    @permission_check("{user} cannot retry {resource}")
+    def can_retry(self, user: PermissionUser) -> bool:
+        """Check if the work request can be retried."""
+        # Delegate to workspace can_display check
+        # TODO: this encodes the status quo, and for now acts as a placeholder
+        # for a later implementation of a more accurate check
+        return self.workspace.can_display(user)
+
+    @permission_check("{user} cannot unblock {resource}")
+    def can_unblock(self, user: PermissionUser) -> bool:
+        """Check if the work request can be unblocked."""
+        assert user is not None  # enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.workspace.context_has_role(
+            user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
+
     @property
-    def workflow_data(self) -> Optional["WorkRequestWorkflowData"]:
+    def output_data(self) -> OutputData | None:
+        """Access output_data_json as a pydantic structure."""
+        return (
+            None
+            if self.output_data_json is None
+            else OutputData(**self.output_data_json)
+        )
+
+    @output_data.setter
+    def output_data(self, value: OutputData | None) -> None:
+        """Set output_data_json from a pydantic structure."""
+        self.output_data_json = None if value is None else value.dict()
+
+    @property
+    def workflow_data(self) -> "WorkRequestWorkflowData":
         """Access workflow_data_json as a python structure."""
         # Import here to avoid a circular dependency
         from debusine.server.workflows.models import WorkRequestWorkflowData
 
-        if self.workflow_data_json:
-            return WorkRequestWorkflowData(**self.workflow_data_json)
-        else:
-            return None
+        return WorkRequestWorkflowData(**self.workflow_data_json)
 
     @workflow_data.setter
-    def workflow_data(self, value: Optional["WorkRequestWorkflowData"]) -> None:
+    def workflow_data(self, value: "WorkRequestWorkflowData") -> None:
         """Set workflow_data_json from a python structure."""
-        if value is None:
-            self.workflow_data_json = {}
-        else:
-            # TODO: WorkRequestWorkflowData may contain
-            # non-JSON-serializable values (timestamps in the manual unblock
-            # log), and pydantic 1's BaseModel.dict doesn't have a good way
-            # to deal with those, so we have to round-trip via JSON.  Once
-            # we can assume pydantic 2, we should use something like
-            # BaseModel.model_dump(mode="json") here.
-            self.workflow_data_json = json.loads(value.json(exclude_unset=True))
+        self.workflow_data_json = model_to_json_serializable_dict(
+            value, exclude_unset=True
+        )
 
     @property
     def event_reactions(self) -> EventReactions:
@@ -606,21 +849,27 @@ class WorkRequest(models.Model):
         task_name: str,
         status: Statuses = Statuses.BLOCKED,
         task_type: TaskTypes = TaskTypes.WORKER,
-        task_data: dict[str, Any] | None = None,
+        task_data: BaseTaskData | dict[str, Any] | None = None,
         workflow_data: Optional["WorkRequestWorkflowData"] = None,
         event_reactions: EventReactions | None = None,
     ) -> "WorkRequest":
         """Create a child WorkRequest."""
         if self.task_type != TaskTypes.WORKFLOW:
             raise ValueError("Only workflows may have child work requests.")
-        return WorkRequest.objects.create(
+        if isinstance(task_data, BaseTaskData):
+            task_data_json = model_to_json_serializable_dict(
+                task_data, exclude_unset=True
+            )
+        else:
+            task_data_json = task_data or {}
+        child = WorkRequest.objects.create(
             workspace=self.workspace,
             parent=self,
             created_by=self.created_by,
             status=status,
             task_type=task_type,
             task_name=task_name,
-            task_data=task_data or {},
+            task_data=task_data_json,
             workflow_data_json=(
                 workflow_data.dict(exclude_unset=True) if workflow_data else {}
             ),
@@ -628,6 +877,13 @@ class WorkRequest(models.Model):
                 event_reactions.dict() if event_reactions else {}
             ),
         )
+        child.full_clean()
+
+        workflow_status = compute_workflow_runtime_status(self)
+        self.workflow_runtime_status = workflow_status
+        self.save()
+
+        return child
 
     def can_satisfy_dynamic_data(self) -> bool:
         """Check if dynamic data can still be looked up."""
@@ -648,7 +904,7 @@ class WorkRequest(models.Model):
             and self.result == WorkRequest.Results.FAILURE
         )
 
-    def _check_retry(self) -> None:
+    def _verify_retry(self) -> None:
         """
         Check if a work request can be retried.
 
@@ -678,10 +934,12 @@ class WorkRequest(models.Model):
         if not self.can_satisfy_dynamic_data():
             raise CannotRetry("Task dependencies cannot be satisfied")
 
-    def can_retry(self) -> bool:
+    def verify_retry(self) -> bool:
         """Check if this work request can be retried."""
+        if not self.can_retry(context.user):
+            return False
         try:
-            self._check_retry()
+            self._verify_retry()
         except CannotRetry:
             return False
         return True
@@ -690,7 +948,6 @@ class WorkRequest(models.Model):
         """Retry logic for workflows."""
         # Import here to prevent circular imports
         from debusine.server.workflows.base import orchestrate_workflow
-        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         # Set the workflow back to running, so that further actions execute in
         # a running workflow
@@ -698,8 +955,7 @@ class WorkRequest(models.Model):
         self.mark_running()
 
         # Increment the retry count
-        if (workflow_data := self.workflow_data) is None:
-            workflow_data = WorkRequestWorkflowData()
+        workflow_data = self.workflow_data
         workflow_data.retry_count += 1
         self.workflow_data = workflow_data
         self.save()
@@ -729,9 +985,6 @@ class WorkRequest(models.Model):
 
     def _retry_supersede(self) -> "WorkRequest":
         """Retry logic superseding work requests."""
-        # Import here to prevent circular imports
-        from debusine.server.workflows.models import WorkRequestWorkflowData
-
         work_request = WorkRequest.objects.create(
             workspace=self.workspace,
             created_by=self.created_by,
@@ -743,6 +996,7 @@ class WorkRequest(models.Model):
             priority_adjustment=self.priority_adjustment,
             unblock_strategy=self.unblock_strategy,
             parent=self.parent,
+            workflow_template=self.workflow_template,
             workflow_data_json=self.workflow_data_json,
             event_reactions_json=self.event_reactions_json,
             expiration_delay=self.expiration_delay,
@@ -769,8 +1023,7 @@ class WorkRequest(models.Model):
             workflow.save()
 
         # Increment the retry count
-        if (workflow_data := work_request.workflow_data) is None:
-            workflow_data = WorkRequestWorkflowData()
+        workflow_data = work_request.workflow_data
         workflow_data.retry_count += 1
         work_request.workflow_data = workflow_data
         work_request.save()
@@ -793,18 +1046,22 @@ class WorkRequest(models.Model):
                 )
                 debusine_promise.save()
 
+        if self.parent is not None:
+            self._workflow_update_runtime_status(self.parent)
+
         return work_request
 
     def retry(self) -> "WorkRequest":
         """Create a WorkRequest that supersedes this one."""
-        self._check_retry()
+        enforce(self.can_retry)
+        self._verify_retry()
 
         if self.task_type == TaskTypes.WORKFLOW:
             return self._retry_workflow()
         else:
             return self._retry_supersede()
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that task data is valid for this task name.
 
@@ -882,6 +1139,14 @@ class WorkRequest(models.Model):
                 raise NotImplementedError(
                     f"task type {self.task_type} not yet supported"
                 )
+
+        match self.task_type:
+            case TaskTypes.WAIT:
+                if self.workflow_data.needs_input is None:
+                    raise ValidationError("WAIT tasks must specify needs_input")
+                # Without this pass, python coverage is currently unable to
+                # detect that code does flow through here
+                pass
 
     def get_task(self, worker: "Worker | None" = None) -> BaseTask[Any, Any]:
         """
@@ -986,10 +1251,19 @@ class WorkRequest(models.Model):
         self.started_at = timezone.now()
         self.status = self.Statuses.RUNNING
         self.save()
+
+        if self.parent is not None:
+            self._workflow_propagate_last_activity(self.parent, self.started_at)
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as running", self.pk)
         return True
 
-    def mark_completed(self, result: "WorkRequest.Results") -> bool:
+    def mark_completed(
+        self,
+        result: "WorkRequest.Results",
+        output_data: OutputData | None = None,
+    ) -> bool:
         """Worker has finished executing the task."""
         if self.status not in (self.Statuses.PENDING, self.Statuses.RUNNING):
             logger.debug(
@@ -1000,10 +1274,19 @@ class WorkRequest(models.Model):
             return False
         if result == self.Results.NONE:
             raise AssertionError("result cannot be NONE")
+
         self.result = result
         self.completed_at = timezone.now()
         self.status = self.Statuses.COMPLETED
+        self.output_data = output_data
         self.save()
+
+        if self.parent is not None:
+            self._workflow_propagate_last_activity(
+                self.parent, self.completed_at
+            )
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as completed", self.pk)
         # mark dependencies ready before sending notification
         self.unblock_reverse_dependencies()
@@ -1052,7 +1335,15 @@ class WorkRequest(models.Model):
         actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
-        for action in getattr(self.event_reactions, event_name):
+        try:
+            task = self.get_task()
+        except Exception:
+            task_event_reactions = []
+        else:
+            task_event_reactions = task.get_event_reactions(event_name)
+        for action in chain(
+            task_event_reactions, getattr(self.event_reactions, event_name)
+        ):
             action_type = action.action
             actions[action_type].append(action)
         return actions
@@ -1193,10 +1484,12 @@ class WorkRequest(models.Model):
                     self.pk,
                 )
 
+    @context.disable_permission_checks()
     def process_retry_with_delays(self, actions: list[EventReaction]) -> None:
         """Retry a work request with delays."""
         # Import here to prevent circular imports
         from debusine.server.tasks.wait.models import DelayData
+        from debusine.server.workflows.models import WorkRequestWorkflowData
 
         for action in actions:
             assert isinstance(action, ActionRetryWithDelays)
@@ -1204,11 +1497,7 @@ class WorkRequest(models.Model):
                 raise CannotRetry(
                     "retry-with-delays action may only be used in a workflow"
                 )
-            retry_count = (
-                0
-                if self.workflow_data is None
-                else self.workflow_data.retry_count
-            )
+            retry_count = self.workflow_data.retry_count
             if retry_count >= len(action.delays):
                 continue
             m = ActionRetryWithDelays._delay_re.match(
@@ -1232,8 +1521,9 @@ class WorkRequest(models.Model):
             wr_delay = self.parent.create_child(
                 task_type=TaskTypes.WAIT,
                 task_name="delay",
-                task_data=DelayData(delay_until=timezone.now() + delay).dict(),
+                task_data=DelayData(delay_until=timezone.now() + delay),
                 status=self.Statuses.PENDING,
+                workflow_data=WorkRequestWorkflowData(needs_input=False),
             )
             wr_retried = self.retry()
             wr_retried.add_dependency(wr_delay)
@@ -1249,6 +1539,10 @@ class WorkRequest(models.Model):
             return False
         self.status = self.Statuses.PENDING
         self.save()
+
+        if self.parent:
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug("Marked WorkRequest %s as pending", self.pk)
         self.process_event_reactions("on_unblock")
         return True
@@ -1341,7 +1635,7 @@ class WorkRequest(models.Model):
             # We don't know how to unblock this work request automatically.
             return False
 
-    def unblock_reverse_dependencies(self):
+    def unblock_reverse_dependencies(self) -> None:
         """Unblock reverse dependencies."""
         # Shortcuts to keep line length sane
         r = WorkRequest.Results
@@ -1379,6 +1673,8 @@ class WorkRequest(models.Model):
             WorkRequestManualUnblockData,
             WorkRequestManualUnblockLog,
         )
+
+        enforce(self.can_unblock)
 
         if self.unblock_strategy != WorkRequest.UnblockStrategy.MANUAL:
             raise CannotUnblock(
@@ -1430,7 +1726,7 @@ class WorkRequest(models.Model):
         return (
             self.task_type == TaskTypes.WAIT
             and self.task_name == "externaldebsign"
-            and self.status == self.Statuses.BLOCKED
+            and self.status == self.Statuses.RUNNING
         )
 
     def mark_aborted(self) -> bool:
@@ -1445,6 +1741,11 @@ class WorkRequest(models.Model):
         self.unblock_reverse_dependencies()
         if self.parent is not None:
             self.parent.maybe_finish_workflow()
+            self._workflow_propagate_last_activity(
+                self.parent, self.completed_at
+            )
+            self._workflow_update_runtime_status(self.parent)
+
         logger.debug(
             "Marked WorkRequest %s as aborted (from status %s)",
             self.pk,
@@ -1530,6 +1831,94 @@ class WorkRequest(models.Model):
             return self.task_name
 
     @property
+    def workflow_display_name_parameters(self) -> str | None:
+        """Return this workflow template name with useful information."""
+        assert self.is_workflow
+
+        if (template_name := self.workflow_data.workflow_template_name) is None:
+            return None
+
+        if (
+            self.dynamic_task_data
+            and (
+                parameter_summary := self.dynamic_task_data.get(
+                    "parameter_summary"
+                )
+            )
+            is not None
+        ):
+            return f"{template_name}({parameter_summary})"
+        else:
+            return template_name
+
+    def _workflow_propagate_last_activity(
+        self, workflow: "WorkRequest", timestamp: datetime
+    ) -> None:
+        """
+        Propagate the last activity timestamp through the workflow hierarchy.
+
+        Updates the `workflow_last_activity_at` field of the given workflow and
+        recursively propagates the same timestamp to its parent workflows,
+        if any.
+        """
+        assert workflow.task_type == TaskTypes.WORKFLOW
+
+        workflow.workflow_last_activity_at = timestamp
+        workflow.save()
+
+        if workflow.parent is not None:
+            self._workflow_propagate_last_activity(workflow.parent, timestamp)
+
+    @classmethod
+    def _workflow_update_runtime_status(cls, workflow: "WorkRequest") -> None:
+        """Update runtime status of `workflow` and its parent."""
+        assert workflow.task_type == TaskTypes.WORKFLOW
+
+        workflow.workflow_runtime_status = compute_workflow_runtime_status(
+            workflow
+        )
+        workflow.save()
+
+        if workflow.parent:
+            cls._workflow_update_runtime_status(workflow.parent)
+
+    @cached_property
+    def _workflow_flattened(self) -> list["WorkRequest"]:
+        return workflow_flattened(self)
+
+    @cached_property
+    def workflow_work_requests_success(self) -> int:
+        """Return number of successful work requests."""
+        return sum(
+            child.result == WorkRequest.Results.SUCCESS
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_failure(self) -> int:
+        """Return number of failed work requests."""
+        return sum(
+            child.result == WorkRequest.Results.FAILURE
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_pending(self) -> int:
+        """Return number of pending work requests."""
+        return sum(
+            child.result == WorkRequest.Statuses.PENDING
+            for child in self._workflow_flattened
+        )
+
+    @cached_property
+    def workflow_work_requests_blocked(self) -> int:
+        """Return number of blocked work requests."""
+        return sum(
+            child.result == WorkRequest.Statuses.BLOCKED
+            for child in self._workflow_flattened
+        )
+
+    @property
     def has_children_in_progress(self) -> bool:
         """Return whether child work requests are still in progress."""
         return self.children.exclude(
@@ -1539,11 +1928,12 @@ class WorkRequest(models.Model):
             }
         ).exists()
 
-    def effective_expiration_delay(self):
+    def effective_expiration_delay(self) -> timedelta:
         """Return expiration_delay, inherited if None."""
         expiration_delay = self.expiration_delay
         if self.expiration_delay is None:  # inherit
             expiration_delay = self.workspace.default_expiration_delay
+        assert expiration_delay is not None
         return expiration_delay
 
     @property
@@ -1564,9 +1954,9 @@ class WorkRequest(models.Model):
             if task is None:
                 task = self.get_task()
         except TaskConfigError:
-            if settings.DEBUG:
-                raise
-            logger.warning("task %s has invalid data", self, exc_info=True)
+            # This task has invalid data, so we can't render a proper label
+            # for it; but we don't need to log the validation error here,
+            # since it should be displayed elsewhere.
             return self.workflow_display_name
         except InternalTaskError:
             # Internal tasks can't be instantiated, but it's still useful to
@@ -1686,6 +2076,24 @@ class TaskDatabase(TaskDatabaseInterface):
         return value
 
 
+#: Regexp matching the structure of notification channel names
+notification_channel_name_regex = re.compile(r"^[A-Za-z][A-Za-z0-9+._-]*$")
+
+
+def is_valid_notification_channel_name(value: str) -> bool:
+    """Check if value is a valid scope name."""
+    return bool(notification_channel_name_regex.match(value))
+
+
+def validate_notification_channel_name(value: str) -> None:
+    """Validate notification channel names."""
+    if not is_valid_notification_channel_name(value):
+        raise ValidationError(
+            "%(value)r is not a valid notification channel name",
+            params={"value": value},
+        )
+
+
 class NotificationChannel(models.Model):
     """Model to store notification configuration."""
 
@@ -1697,18 +2105,19 @@ class NotificationChannel(models.Model):
     name = models.CharField(
         max_length=20,
         unique=True,
+        validators=[validate_notification_channel_name],
     )
     method = models.CharField(max_length=10, choices=Methods.choices)
     data = models.JSONField(default=dict, blank=True)
 
-    def clean(self):
+    def clean(self) -> None:
         """
         Ensure that data is valid for the specific method.
 
         :raise ValidationError: for invalid data.
         """
         try:
-            self.data_validators[self.method](**self.data)
+            self.data_validators[self.Methods(self.method)](**self.data)
         except (TypeError, ValueError) as exc:
             raise ValidationError(
                 f"NotificationChannel data is not valid: {exc}"
@@ -1716,11 +2125,86 @@ class NotificationChannel(models.Model):
 
         return super().clean()
 
-    def save(self, *args, **kwargs):
+    def save(self, *args: Any, **kwargs: Any) -> None:
         """Run validators and save the instance."""
         self.full_clean()
         return super().save(*args, **kwargs)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return name."""
         return self.name
+
+
+def workflow_flattened(workflow: WorkRequest) -> list["WorkRequest"]:
+    """
+    Return list of all the work requests part of the workflow.
+
+    Does not include work requests of type workflow.
+    """
+    assert workflow.task_type == TaskTypes.WORKFLOW
+
+    work_requests = []
+
+    for child in workflow.children.all():
+        if child.task_type == TaskTypes.WORKFLOW:
+            work_requests.extend(workflow_flattened(child))
+        else:
+            work_requests.append(child)
+
+    return work_requests
+
+
+def compute_workflow_runtime_status(
+    workflow: WorkRequest,
+) -> WorkRequest.RuntimeStatuses:
+    """
+    Compute the runtime status of the workflow.
+
+    This is recursively computed based on the status of all
+    the work requests in the workflow and its sub-workflows's work requests.
+    """
+    assert workflow.task_type == TaskTypes.WORKFLOW
+
+    flattened = workflow_flattened(workflow)
+
+    if any(
+        child.task_type == TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        and child.workflow_data_json.get("needs_input")
+        for child in flattened
+    ):
+        return _RuntimeStatuses.NEEDS_INPUT
+
+    if any(
+        child.task_type != TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        for child in flattened
+    ):
+        return _RuntimeStatuses.RUNNING
+
+    if any(
+        child.task_type == TaskTypes.WAIT
+        and child.status == _WorkRequestStatuses.RUNNING
+        and child.workflow_data_json["needs_input"] is False
+        for child in flattened
+    ):
+        return _RuntimeStatuses.WAITING
+
+    if any(child.status == _WorkRequestStatuses.PENDING for child in flattened):
+        return _RuntimeStatuses.PENDING
+
+    if any(child.status == _WorkRequestStatuses.BLOCKED for child in flattened):
+        return _RuntimeStatuses.BLOCKED
+
+    if any(child.status == _WorkRequestStatuses.ABORTED for child in flattened):
+        return _RuntimeStatuses.ABORTED
+
+    if all(
+        child.status == _WorkRequestStatuses.COMPLETED for child in flattened
+    ):
+        return _RuntimeStatuses.COMPLETED
+
+    # Any possibility should have been dealt with
+    raise AssertionError(
+        f"Could not compute runtime status for workflow {workflow}"
+    )

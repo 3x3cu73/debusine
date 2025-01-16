@@ -1,4 +1,4 @@
-#  Copyright 2022 The Debusine Developers
+#  Copyright © The Debusine Developers
 #  See the AUTHORS file at the top-level directory of this distribution
 #
 #  This file is part of Debusine. It is subject to the license terms
@@ -14,13 +14,12 @@ import io
 from unittest import mock
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
 
 from debusine.__main__ import main
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class DefaultSettingsTests(TestHelpersMixin, TestCase):
+class DefaultSettingsTests(TestCase):
     """Tests for manage.py. Named debusine-admin when packaged."""
 
     def patch_execute_from_command_line(self, exception: BaseException) -> None:

@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,6 +9,8 @@
 
 """Mixin to validate a sbuild build."""
 from pathlib import Path
+
+from debian.deb822 import Deb822
 
 import debusine.utils
 from debusine.utils import calculate_hash, read_dsc
@@ -104,7 +106,7 @@ class SbuildValidatorMixin:
 
     @staticmethod
     def _validate_deb822_file(
-        contents,
+        contents: Deb822,
         build_directory: Path,
         errors: list[str],
         files_in_directory: set[Path],

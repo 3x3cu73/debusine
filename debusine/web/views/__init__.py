@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,13 +9,12 @@
 
 """Views for debusine."""
 
-from debusine.web.views.autopkgtest import AutopkgtestView  # noqa: F401
-from debusine.web.views.lintian import LintianView  # noqa: F401
-from debusine.web.views.views import (  # noqa: F401
-    HomepageView,
-    LogoutView,
-    UserTokenCreateView,
-    UserTokenDeleteView,
-    UserTokenListView,
-    UserTokenUpdateView,
-)
+from debusine.web.views.autopkgtest import AutopkgtestView
+from debusine.web.views.lintian import LintianView
+from debusine.web.views.views import HomepageView
+
+__all__ = [
+    "AutopkgtestView",
+    "HomepageView",
+    "LintianView",
+]

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,13 +12,13 @@
 import stat
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase as DjangoTestCase
 from nacl.public import PrivateKey
 
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class GenerateServiceKeyCommandTests(TestHelpersMixin, TestCase):
+class GenerateServiceKeyCommandTests(TestCase, DjangoTestCase):
     """Tests for the generate_service_key command."""
 
     def test_generate(self) -> None:

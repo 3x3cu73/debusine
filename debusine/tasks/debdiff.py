@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,6 +15,7 @@ from typing import Any
 from debusine import utils
 from debusine.artifacts import DebDiffArtifact
 from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import DebDiffData, DebDiffDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -186,7 +187,7 @@ class DebDiff(
 
     def upload_artifacts(
         self, exec_directory: Path, *, execution_success: bool  # noqa: U100
-    ):
+    ) -> None:
         """Upload the DebDiffArtifact with the files and relationships."""
         if not self.debusine:
             raise AssertionError("self.debusine not set")
@@ -207,7 +208,7 @@ class DebDiff(
 
         for source_artifact_id in self._source_artifacts_ids:
             self.debusine.relation_create(
-                uploaded.id, source_artifact_id, "relates-to"
+                uploaded.id, source_artifact_id, RelationType.RELATES_TO
             )
 
     def task_succeeded(

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -18,7 +18,8 @@ from typing import Any
 from unittest import mock, skipUnless
 
 import gpg
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase as DjangoTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from nacl.public import PrivateKey
 
@@ -38,6 +39,7 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     DebusineSigningOutput,
     EmptyArtifactData,
+    KeyPurpose,
     SigningResult,
 )
 from debusine.client.debusine import Debusine
@@ -46,15 +48,16 @@ from debusine.client.models import (
     FileResponse,
     FilesResponseType,
     RemoteArtifact,
+    StrMaxLength255,
 )
 from debusine.signing.db.models import Key
 from debusine.signing.gnupg import gpg_ephemeral_context
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask, Sign
-from debusine.signing.tasks.models import KeyPurpose, SignDynamicData
+from debusine.signing.tasks.models import SignDynamicData
 from debusine.tasks.models import LookupMultiple, WorkerType
 from debusine.tasks.tests.helper_mixin import FakeTaskDatabase
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.utils import calculate_hash, is_command_available
 
 # Bare minimum that sbsigntool will recognize as a valid PE/COFF image.
@@ -110,7 +113,7 @@ example_url = pydantic.parse_obj_as(pydantic.AnyUrl, "http://example.org/")
 class SignTestMixin:
     """Helpers for signing tests."""
 
-    def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> mock.MagicMock:
+    def mock_debusine(self, task: BaseSigningTask[Any, Any]) -> Any:
         """Create a Debusine mock and configure a task for it."""
         debusine_mock = mock.create_autospec(spec=Debusine)
         task.configure_server_access(debusine_mock)
@@ -122,7 +125,12 @@ class SignTestMixin:
             {
                 name: FileResponse(
                     size=path.stat().st_size,
-                    checksums={"sha256": calculate_hash(path, "sha256").hex()},
+                    checksums={
+                        "sha256": pydantic.parse_obj_as(
+                            StrMaxLength255,
+                            calculate_hash(path, "sha256").hex(),
+                        )
+                    },
                     type="file",
                     url=example_url,
                 )
@@ -146,7 +154,7 @@ class SignTestMixin:
         )
 
 
-class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
+class SignTests(SignTestMixin, TestCase, DjangoTestCase):
     """Unit tests for the :py:class:`Sign` task."""
 
     def test_analyze_worker(self) -> None:
@@ -643,9 +651,7 @@ class SignTests(SignTestMixin, TestHelpersMixin, TestCase):
         )
 
 
-class SignIntegrationTests(
-    SignTestMixin, TestHelpersMixin, TransactionTestCase
-):
+class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
     """Integration tests for the :py:class:`Sign` task."""
 
     @skipUnless(is_command_available("sbsign"), "requires sbsign")

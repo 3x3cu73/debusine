@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,6 +10,7 @@
 """Common code for Debusine checks."""
 
 import sys
+from typing import Any
 
 from django.core.checks import Error
 from django.db import connections
@@ -24,12 +25,12 @@ _migration_commands = (
 )
 
 
-def is_migration_command():
+def is_migration_command() -> bool:
     """Return True if a migration-related command is being run."""
     return sys.argv[1] in _migration_commands
 
 
-def all_migrations_applied(admin_command, app_configs, **kwargs):  # noqa: U100
+def all_migrations_applied(admin_command: str, **kwargs: Any) -> list[Error]:
     """
     Check that all migrations have been applied.
 

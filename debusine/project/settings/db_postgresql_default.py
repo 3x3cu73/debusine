@@ -15,5 +15,6 @@ DATABASES = {
         'HOST': '',
         'PORT': '',
         'TEST': {'NAME': 'debusine-test'},
+        'ATOMIC_REQUESTS': True,
     }
 }

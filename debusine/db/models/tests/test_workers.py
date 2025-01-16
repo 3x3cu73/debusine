@@ -1,4 +1,4 @@
-# Copyright 2019, 2021-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,11 +16,10 @@ from django.utils import timezone
 from debusine.db.models import Token, WorkRequest, Worker
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
-from debusine.test import TestHelpersMixin
 from debusine.test.django import TestCase
 
 
-class WorkerManagerTests(TestHelpersMixin, TestCase):
+class WorkerManagerTests(TestCase):
     """Tests for the WorkerManager."""
 
     def test_connected(self) -> None:
@@ -211,7 +210,7 @@ class WorkerManagerTests(TestHelpersMixin, TestCase):
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
 
 
-class WorkerTests(TestHelpersMixin, TestCase):
+class WorkerTests(TestCase):
     """Tests for the Worker model."""
 
     worker: ClassVar[Worker]
@@ -293,7 +292,7 @@ class WorkerTests(TestHelpersMixin, TestCase):
         work_request.mark_aborted()
         self.assertFalse(worker.is_busy())
 
-    def test_running_work_requests(self):
+    def test_running_work_requests(self) -> None:
         """The running_work_requests return expected work requests."""
         worker_1 = self.playground.create_worker()
         worker_1.concurrency = 3

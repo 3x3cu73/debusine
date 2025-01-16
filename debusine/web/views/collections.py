@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,40 +12,25 @@
 from functools import cached_property
 from typing import Any
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, QuerySet
 from django.http import Http404
-from django.views.generic.base import View
 
-from debusine.db.models import Collection, CollectionItem, Workspace
+from debusine.db.context import context
+from debusine.db.models import Collection, CollectionItem
 from debusine.web.forms import CollectionSearchForm
 from debusine.web.utils import ui_prototype
 from debusine.web.views import sidebar, ui_shortcuts
 from debusine.web.views.base import (
-    BaseUIView,
     DetailViewBase,
     FormMixinBase,
     ListViewBase,
+    WorkspaceView,
 )
 from debusine.web.views.base_rightbar import RightbarUIView
 from debusine.web.views.utils import PaginationMixin, format_yaml
 
 
-class WorkspaceViewMixin(BaseUIView, View):
-    """Common functions for workspace-specific views."""
-
-    def get_workspace(self) -> Workspace:
-        """Workspace for this request."""
-        if self.request.user.is_authenticated:
-            workspaces = Workspace.objects.all()
-        else:
-            workspaces = Workspace.objects.filter(public=True)
-        try:
-            return workspaces.get(name=self.kwargs["wname"])
-        except Workspace.DoesNotExist:
-            raise Http404(f"Workspace {self.kwargs['wname']} not found")
-
-
-class CollectionListView(WorkspaceViewMixin, ListViewBase[Collection]):
+class CollectionListView(WorkspaceView, ListViewBase[Collection]):
     """List collections."""
 
     model = Collection
@@ -53,16 +38,16 @@ class CollectionListView(WorkspaceViewMixin, ListViewBase[Collection]):
     context_object_name = "collection_list"
     ordering = ["category", "name"]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
-        return queryset.filter(workspace=self.workspace).exclude(
+        return queryset.filter(workspace=context.workspace).exclude(
             category="debusine:workflow-internal"
         )
 
 
 @ui_prototype
-class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
+class CollectionCategoryListView(WorkspaceView, ListViewBase[Collection]):
     """List collections with a given category."""
 
     model = Collection
@@ -70,31 +55,31 @@ class CollectionCategoryListView(WorkspaceViewMixin, ListViewBase[Collection]):
     context_object_name = "collection_list"
     ordering = ["name"]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Collection]:
         """Filter collection by accessible workspace."""
         queryset = super().get_queryset()
         return (
-            queryset.filter(workspace=self.workspace)
+            queryset.filter(workspace=context.workspace)
             .exclude(category="debusine:workflow-internal")
             .filter(category=self.kwargs["ccat"])
         )
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with category."""
         context = super().get_context_data(**kwargs)
         context["category"] = self.kwargs["ccat"]
         return context
 
 
-class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
+class CollectionViewMixin(WorkspaceView, RightbarUIView):
     """Common functions for collection-specific views."""
 
     @cached_property
-    def collection(self):
-        """Workspace for this request."""
+    def collection(self) -> Collection:
+        """Collection for this request."""
         try:
             return Collection.objects.get(
-                workspace=self.workspace,
+                workspace=context.workspace,
                 name=self.kwargs["cname"],
                 category=self.kwargs["ccat"],
             )
@@ -108,11 +93,11 @@ class CollectionViewMixin(WorkspaceViewMixin, RightbarUIView):
         """Return a list of sidebar items."""
         items = super().get_sidebar_items()
         items.append(sidebar.create_collection(self.collection))
-        assert self.workspace is not None
-        items.append(sidebar.create_workspace(self.workspace))
+        assert context.workspace is not None
+        items.append(sidebar.create_workspace(context.workspace))
         return items
 
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with collection."""
         context = super().get_context_data(**kwargs)
         context["collection"] = self.collection
@@ -126,12 +111,14 @@ class CollectionDetailView(CollectionViewMixin, DetailViewBase[Collection]):
     template_name = "web/collection-detail.html"
     context_object_name = "collection"
 
-    def get_object(self, queryset=None) -> Collection:  # noqa: U100
+    def get_object(
+        self, queryset: QuerySet[Collection] | None = None  # noqa: U100
+    ) -> Collection:
         """Return the collection object to show."""
         return self.collection
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         if self.object.data:
@@ -179,7 +166,7 @@ class CollectionSearchView(
     form_class = CollectionSearchForm
 
     @ui_prototype
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[CollectionItem]:
         """All items belonging to the current collection."""
         queryset = (
             super().get_queryset().filter(parent_collection=self.collection)
@@ -213,7 +200,7 @@ class CollectionSearchView(
         return kwargs
 
     @ui_prototype
-    def get_ordering(self):
+    def get_ordering(self) -> str:
         """Return field used for sorting."""
         order = self.request.GET.get("order")
         if order in ("name", "category", "created_at"):
@@ -224,7 +211,7 @@ class CollectionSearchView(
         return "category"
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
         context = super().get_context_data(**kwargs)
         context["collection"] = self.collection
@@ -274,7 +261,9 @@ class CollectionItemDetailView(
         items.append(sidebar.create_created_at(self.object.created_at))
         return items
 
-    def get_object(self, queryset=None) -> CollectionItem:
+    def get_object(
+        self, queryset: QuerySet[CollectionItem] | None = None
+    ) -> CollectionItem:
         """Return the collection object to show."""
         if queryset is None:
             queryset = self.get_queryset()  # pragma: no cover
@@ -290,7 +279,7 @@ class CollectionItemDetailView(
             )
 
     @ui_prototype
-    def get_context_data(self, *args, **kwargs):
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Return context_data."""
         context = super().get_context_data(**kwargs)
         if self.object.data:

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,6 +14,7 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import Upload
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     MakeSourcePackageUploadData,
@@ -133,25 +134,18 @@ ls -lh "$2"
         self._prepare_executor_instance()
         return True
 
-    def _cmdline(self):
+    def _cmdline(self) -> list[str]:
         """Build full makesourcepackageupload.sh command line."""
-        cmdline = []
-
-        cmdline += (
+        return [
             "bash",
             "-x",  # trace commands for debug log
             "-e",  # safely stop on error
             str(self._shell_script),
-        )
-
-        cmdline += (
             str(self._dsc_path),
             str(self._changes_path),
             self.data.since_version or "",
             self.data.target_distribution or "",
-        )
-
-        return cmdline
+        ]
 
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
@@ -176,12 +170,12 @@ ls -lh "$2"
         self.debusine.relation_create(
             changes_uploaded.id,
             self.dynamic_data.input_source_artifact_id,
-            "extends",
+            RelationType.EXTENDS,
         )
         self.debusine.relation_create(
             changes_uploaded.id,
             self.dynamic_data.input_source_artifact_id,
-            "relates-to",
+            RelationType.RELATES_TO,
         )
 
     def get_label(self) -> str:

@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,13 +12,12 @@
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
 
 from debusine.project import utils
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class UtilsTests(TestHelpersMixin, TestCase):
+class UtilsTests(TestCase):
     """Tests for functions in defaults.py."""
 
     SECRET_KEY = "this-is-a-secret-key"

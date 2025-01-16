@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,9 +10,9 @@
 
 import hashlib
 import logging
-import re
 
 import requests
+import yaml
 
 from utils import common
 from utils.common import Configuration, RunResult
@@ -25,16 +25,16 @@ class DebusineServer:
     """Interacts with the debusine-server: execute debusine-admin commands."""
 
     @staticmethod
-    def wait_for_server_ready():
+    def wait_for_server_ready() -> bool:
         """
         Wait up to 30 seconds for the server to be ready.
 
         Return True/False depending on if the server is ready or not.
         """
 
-        def is_ready():
-            """Return True if {self._api_url}/admin/ is available."""
-            response = requests.get(f"{Configuration.get_base_url()}/admin/")
+        def is_ready() -> bool:
+            """Return True if {self._api_url}/ is available."""
+            response = requests.get(f"{Configuration.get_base_url()}/")
             return response.status_code < 400
 
         return Waiter.wait_for_success(30, is_ready)
@@ -46,7 +46,10 @@ class DebusineServer:
 
     @staticmethod
     def execute_command(
-        command, *args, user=Configuration.DEBUSINE_SERVER_USER, stdin=None
+        command: str,
+        *args: str,
+        user: str = Configuration.DEBUSINE_SERVER_USER,
+        stdin: str | None = None,
     ) -> RunResult:
         """Execute a debusine server management command."""
         cmd = ["debusine-admin"] + [command] + [*args]
@@ -56,7 +59,11 @@ class DebusineServer:
 
     @classmethod
     def verify_worker(
-        cls, token: str, connected: bool, enabled: bool, list_workers=None
+        cls,
+        token: str,
+        connected: bool,
+        enabled: bool,
+        list_workers: str | None = None,
     ) -> bool:
         """
         Return True if list_workers has token with the specified state.
@@ -78,27 +85,22 @@ class DebusineServer:
         Connected is a date and time with a timezone or "-"
         """
         if list_workers is None:
-            list_workers = cls.execute_command('list_workers').stdout
-
-        regexp = ''
-        if connected:
-            regexp += '[0-9]{2}:[0-9]{2} +'
-        else:
-            regexp += '- +'
+            list_workers_output = cls.execute_command(
+                'list_workers', '--yaml'
+            ).stdout
 
         token_hash = hashlib.sha256(token.encode()).hexdigest()
+        for worker in yaml.safe_load(list_workers_output):
+            if worker["hash"] == token_hash:
+                return (
+                    bool(worker["connected"]) == connected
+                    and worker["enabled"] == enabled
+                )
 
-        regexp += token_hash + ' +'
-
-        if enabled:
-            regexp += 'True'
-        else:
-            regexp += 'False'
-
-        return re.search(regexp, list_workers) is not None
+        return False
 
     @classmethod
-    def wait_for_worker_connected(cls, token):
+    def wait_for_worker_connected(cls, token: str) -> bool:
         """Wait up to 30 seconds for the worker to be connected."""
 
         def token_is_connected() -> bool:

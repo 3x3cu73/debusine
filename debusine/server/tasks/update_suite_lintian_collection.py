@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,6 +16,7 @@ from typing import Any
 from django.db.models import QuerySet
 
 from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import Artifact, CollectionItem, WorkRequest
 from debusine.server.tasks.models import UpdateSuiteLintianCollectionData
 from debusine.server.tasks.update_derived_collection import (
@@ -131,7 +132,9 @@ class UpdateSuiteLintianCollection(
 
         params: dict[str, Any] = {
             "task_name": "lintian",
-            "task_data": LintianData(**task_data).dict(exclude_unset=True),
+            "task_data": model_to_json_serializable_dict(
+                LintianData(**task_data), exclude_unset=True
+            ),
             "workspace": self.workspace,
             "created_by": self.work_request.created_by,
             "parent": self.work_request,

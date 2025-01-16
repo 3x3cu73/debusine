@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,6 +8,14 @@
 # contained in the LICENSE file.
 
 """qa workflow."""
+
+from functools import cached_property
+
+from debusine.artifacts import SourcePackage
+from debusine.artifacts.models import DebianSourcePackage
+from debusine.client.models import LookupChildType
+from debusine.db.models import Artifact
+from debusine.server.collections.lookup import lookup_single
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -15,6 +23,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     PiupartsWorkflowData,
     QAWorkflowData,
+    ReverseDependenciesAutopkgtestWorkflowData,
     WorkRequestWorkflowData,
 )
 from debusine.tasks.models import (
@@ -25,6 +34,7 @@ from debusine.tasks.models import (
     LookupSingle,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
@@ -32,12 +42,39 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
 
     TASK_NAME = "qa"
 
+    @cached_property
+    def source_package(self) -> Artifact:
+        """Source package artifact."""
+        artifact = lookup_single(
+            self.data.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        return self.locate_debian_source_package(artifact)
+
+    @cached_property
+    def source_package_data(self) -> DebianSourcePackage:
+        """Parsed source package artifact data."""
+        return SourcePackage.create_data(self.source_package.data)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        source_data = self.source_package_data
+        return BaseDynamicTaskData(
+            parameter_summary=f"{source_data.name}_{source_data.version}"
+        )
+
     def populate(self) -> None:
         """Create work requests."""
-        architectures = set(self.get_architectures(self.data.binary_artifacts))
-
         if (data_archs := self.data.architectures) is not None:
-            architectures.intersection_update(data_archs)
+            architectures = set(data_archs)
+        else:
+            architectures = self.get_available_architectures(
+                vendor=self.data.vendor, codename=self.data.codename
+            )
 
         if (
             data_archs_allowlist := self.data.architectures_allowlist
@@ -49,7 +86,9 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         ) is not None:
             architectures.difference_update(data_archs_denylist)
 
-        filtered_binary_artifacts = self.filter_artifact_lookup(
+        effective_architectures = sorted(architectures)
+
+        filtered_binary_artifacts = self.filter_artifact_lookup_by_arch(
             self.data.binary_artifacts, architectures
         )
 
@@ -60,7 +99,25 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.autopkgtest_backend,
-                architectures=list(architectures),
+                architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
+            )
+
+        if self.data.enable_reverse_dependencies_autopkgtest:
+            # Checked by
+            # QAWorkflowData.check_reverse_dependencies_autopkgtest_consistency.
+            assert self.data.reverse_dependencies_autopkgtest_suite is not None
+            self._populate_reverse_dependencies_autopkgtest(
+                source_artifact=self.data.source_artifact,
+                binary_artifacts=filtered_binary_artifacts,
+                suite_collection=(
+                    self.data.reverse_dependencies_autopkgtest_suite
+                ),
+                vendor=self.data.vendor,
+                codename=self.data.codename,
+                backend=self.data.autopkgtest_backend,
+                architectures=effective_architectures,
+                arch_all_host_architecture=self.data.arch_all_host_architecture,
             )
 
         if self.data.enable_lintian:
@@ -70,7 +127,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 vendor=self.data.vendor,
                 codename=self.data.codename,
                 backend=self.data.lintian_backend,
-                architectures=list(architectures),
+                architectures=effective_architectures,
                 fail_on_severity=self.data.lintian_fail_on_severity,
             )
 
@@ -79,7 +136,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 binary_artifacts=filtered_binary_artifacts,
                 vendor=self.data.vendor,
                 codename=self.data.codename,
-                architectures=list(architectures),
+                architectures=effective_architectures,
                 backend=self.data.piuparts_backend,
                 arch_all_host_architecture=self.data.arch_all_host_architecture,
             )
@@ -93,6 +150,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         codename: str,
         backend: BackendType,
         architectures: list[str],
+        arch_all_host_architecture: str,
     ) -> None:
         """Create work request for autopkgtest workflow."""
         wr = self.work_request_ensure_child(
@@ -105,10 +163,49 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 codename=codename,
                 backend=backend,
                 architectures=architectures,
-            ).dict(exclude_unset=True),
+                arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="autopkgtest",
                 step="autopkgtest",
+            ),
+        )
+        self.requires_artifact(wr, source_artifact)
+        self.requires_artifact(wr, binary_artifacts)
+
+        orchestrate_workflow(wr)
+
+    def _populate_reverse_dependencies_autopkgtest(
+        self,
+        *,
+        source_artifact: LookupSingle,
+        binary_artifacts: LookupMultiple,
+        suite_collection: LookupSingle,
+        vendor: str,
+        codename: str,
+        backend: BackendType,
+        architectures: list[str],
+        arch_all_host_architecture: str,
+    ) -> None:
+        """Create work request for reverse_dependencies_autopkgtest workflow."""
+        wr = self.work_request_ensure_child(
+            task_name="reverse_dependencies_autopkgtest",
+            task_type=TaskTypes.WORKFLOW,
+            task_data=ReverseDependenciesAutopkgtestWorkflowData(
+                source_artifact=source_artifact,
+                binary_artifacts=binary_artifacts,
+                suite_collection=suite_collection,
+                vendor=vendor,
+                codename=codename,
+                backend=backend,
+                architectures=architectures,
+                arch_all_host_architecture=arch_all_host_architecture,
+                extra_repositories=self.data.extra_repositories,
+            ),
+            workflow_data=WorkRequestWorkflowData(
+                display_name="autopkgtests of reverse-dependencies",
+                step="reverse-dependencies-autopkgtest",
             ),
         )
         self.requires_artifact(wr, source_artifact)
@@ -139,7 +236,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 backend=backend,
                 architectures=architectures,
                 fail_on_severity=fail_on_severity,
-            ).dict(exclude_unset=True),
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="lintian",
                 step="lintian",
@@ -170,7 +267,8 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 architectures=architectures,
                 backend=backend,
                 arch_all_host_architecture=arch_all_host_architecture,
-            ).dict(exclude_unset=True),
+                extra_repositories=self.data.extra_repositories,
+            ),
             workflow_data=WorkRequestWorkflowData(
                 display_name="piuparts",
                 step="piuparts",

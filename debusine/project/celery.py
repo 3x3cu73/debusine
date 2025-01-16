@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -23,13 +23,16 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 
-@worker_init.connect
+# mypy complains that worker_init.connect is untyped, which is true, but we
+# can't fix that here.
+@worker_init.connect  # type: ignore[misc]
 def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     """Set up and connect an appropriate :class:`Worker` when Celery starts."""
     from debusine.db.models import Worker
     from debusine.tasks import BaseTask
     from debusine.tasks.executors import analyze_worker_all_executors
-    from debusine.worker.system_information import WorkerType, system_metadata
+    from debusine.tasks.models import WorkerType
+    from debusine.worker.system_information import system_metadata
 
     worker = Worker.objects.get_or_create_celery()
     worker.concurrency = sender.concurrency
@@ -45,7 +48,9 @@ def connect_worker(*, sender: WorkController, **kwargs: Any) -> None:
     worker.mark_connected()
 
 
-@worker_shutdown.connect
+# mypy complains that worker_shutdown.connect is untyped, which is true, but
+# we can't fix that here.
+@worker_shutdown.connect  # type: ignore[misc]
 def disconnect_worker(**kwargs: Any) -> None:
     """Disconnect the appropriate :class:`Worker` when Celery exits."""
     from debusine.db.models import Worker

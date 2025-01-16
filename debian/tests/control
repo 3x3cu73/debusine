@@ -57,13 +57,18 @@ Tests: integration-tests-task-simplesystemimagebuild
 Architecture: amd64
 Depends:
  ca-certificates,
- debos,
+ binutils-for-host | binutils-multiarch,
  debusine-client,
  debusine-server,
  debusine-worker,
+ debvm,
  dosfstools,
+ e2fsprogs,
  fdisk,
  linux-image-generic,
+ mmdebstrap,
+ mount,
+ mtools,
  nginx,
  parted,
  postgresql,
@@ -71,6 +76,9 @@ Depends:
  redis-server,
  ssl-cert,
  sudo,
+ systemd,
+ systemd-ukify | systemd (<< 255.1-1),
+ uidmap,
  xz-utils,
 Restrictions: allow-stderr, needs-root, isolation-container, skippable, needs-internet
 
@@ -106,11 +114,3 @@ Depends:
  ssl-cert,
  sudo,
 Restrictions: allow-stderr, needs-root, isolation-container
-
-Features: test-name=hint-testsuite-triggers
-Test-Command: false
-Depends:
- libslirp-helper,
- systemd-resolved,
- user-mode-linux,
-Restrictions: hint-testsuite-triggers

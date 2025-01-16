@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -158,7 +158,10 @@ class FakeSFTPServerProcess(Process):
     @property
     def address(self) -> tuple[str, int]:
         """Return the (host, port) to be used by clients."""
-        return self.socket.getsockname()
+        host, port = self.socket.getsockname()
+        assert isinstance(host, str)
+        assert isinstance(port, int)
+        return host, port
 
     def run(self) -> NoReturn:  # pragma: no cover
         """Run the server."""

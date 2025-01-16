@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -90,12 +90,12 @@ class TestAppContext(TestContextBase, TestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
+        cls.scope = cls.playground.get_default_scope()
         cls.workspace = cls.playground.get_default_workspace()
         cls.user = cls.playground.get_default_user()
-        cls.worker_token = cls.playground.create_token_enabled()
+        cls.worker_token = cls.playground.create_worker_token()
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Ensure context is not left dirty by a bug in a previous test."""
         super().setUp()
         context.reset()
@@ -108,10 +108,10 @@ class TestAppContext(TestContextBase, TestCase):
     ) -> Any:
         """Run a callable in an asyncio task."""
 
-        async def _task_main():
+        async def _task_main() -> Any:
             return func(*args, **kwargs)
 
-        async def _async_main():
+        async def _async_main() -> asyncio.Task[Any]:
             return await asyncio.create_task(_task_main())
 
         return asyncio.run(_async_main())
@@ -169,7 +169,7 @@ class TestAppContext(TestContextBase, TestCase):
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
-        def _test():
+        def _test() -> None:
             # Application context is preserved when entering a Task
             self.assert_context_all_set()
             context.reset()
@@ -304,7 +304,7 @@ class TestAppContext(TestContextBase, TestCase):
 
     def test_cannot_change_worker_token(self) -> None:
         """Changing user is not allowed."""
-        token1 = self.playground.create_token_enabled()
+        token1 = self.playground.create_worker_token()
 
         context.set_worker_token(self.worker_token)
         with self.assertRaisesRegex(
@@ -327,10 +327,10 @@ class TestThread(TestContextBase, TransactionTestCase):
     def setUp(self) -> None:
         """Set up common test data."""
         super().setUp()
-        self.scope = self.playground.default_scope
+        self.scope = self.playground.get_default_scope()
         self.workspace = self.playground.get_default_workspace()
         self.user = self.playground.get_default_user()
-        self.worker_token = self.playground.create_token_enabled()
+        self.worker_token = self.playground.create_worker_token()
 
     def run_in_thread(
         self, func: Callable[..., Any], *args: Any, **kwargs: Any
@@ -359,7 +359,7 @@ class TestThread(TestContextBase, TransactionTestCase):
                 scope=scope1, name="test1", public=True
             )
             user1 = self.playground.create_user("test1")
-            token1 = self.playground.create_token_enabled()
+            token1 = self.playground.create_worker_token()
 
         self.assert_context_initial()
         context.set_scope(self.scope)
@@ -368,7 +368,7 @@ class TestThread(TestContextBase, TransactionTestCase):
         self.workspace.set_current()
         context._permission_checks_disabled.set(True)
 
-        def _test():
+        def _test() -> None:
             # Application context is cleared when changing Thread
             self.assert_context_initial()
 

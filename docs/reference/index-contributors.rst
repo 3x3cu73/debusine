@@ -10,6 +10,7 @@ Reference for debusine contributors
    Team organization <development-team-organization>
    design-practices
    coding-practices
+   release-note-practices
    documentation-practices
    internal-api/index
 

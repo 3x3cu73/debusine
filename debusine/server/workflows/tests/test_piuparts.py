@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,6 +10,7 @@
 """Unit tests for the piuparts workflow."""
 from typing import Any
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.tasks.models import TaskTypes
@@ -40,32 +41,44 @@ class PiupartsWorkflowTests(TestCase):
     @preserve_task_registry()
     def test_populate(self) -> None:
         """Test populate."""
-        # Expected architectures as per intersection of architectures
-        # of binary_artifacts and requested architectures
-        binaries_all = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "all"
-        )
-        binaries_amd64 = (
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0.0", "1.0.0", "amd64"
+        with context.disable_permission_checks():
+            # Expected architectures as per intersection of architectures
+            # of binary_artifacts and requested architectures
+            binaries_all = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "all"
+                )
             )
-        )
-        binaries_i386 = self.playground.create_minimal_binary_packages_artifact(
-            "hello", "1.0.0", "1.0.0", "i386"
-        )
+            binaries_amd64 = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "amd64"
+                )
+            )
+            binaries_i386 = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "i386"
+                )
+            )
 
-        o = self.playground.create_workflow(
-            task_name="piuparts",
-            task_data={
-                "binary_artifacts": [
-                    binaries_all.id,
-                    binaries_amd64.id,
-                    binaries_i386.id,
-                ],
-                "vendor": "debian",
-                "codename": "bookworm",
-            },
-        )
+            o = self.playground.create_workflow(
+                task_name="piuparts",
+                task_data={
+                    "binary_artifacts": [
+                        binaries_all.id,
+                        binaries_amd64.id,
+                        binaries_i386.id,
+                    ],
+                    "vendor": "debian",
+                    "codename": "bookworm",
+                    "extra_repositories": [
+                        {
+                            "url": "http://example.com/",
+                            "suite": "bookworm",
+                            "components": ["main"],
+                        }
+                    ],
+                },
+            )
         PiupartsWorkflow(o).populate()
 
         piuparts_wrs = WorkRequest.objects.filter(
@@ -93,6 +106,13 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
 
@@ -116,6 +136,13 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "i386",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": [
+                    {
+                        "url": "http://example.com/",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                    }
+                ],
             },
         )
 
@@ -164,9 +191,11 @@ class PiupartsWorkflowTests(TestCase):
                 "host_architecture": "amd64",
                 "base_tgz": "debian/match:codename=bookworm",
                 "environment": "debian/match:codename=bookworm",
+                "extra_repositories": None,
             },
         )
 
+    @context.disable_permission_checks()
     def test_get_label(self) -> None:
         """Test get_label()."""
         w = self.create_piuparts_workflow(extra_task_data={})

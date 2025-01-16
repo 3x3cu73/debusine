@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -17,6 +17,7 @@ from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import CollectionCategory, DebianLintianSummary
+from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     LintianData,
@@ -411,11 +412,15 @@ class Lintian(
         if self.executor_instance is None:
             raise AssertionError("self.executor_instance cannot be None")
 
-        self.executor_instance.run(
-            ["apt-get", "update"], run_as_root=True, check=True
+        self.run_executor_command(
+            ["apt-get", "update"],
+            log_filename="install.log",
+            run_as_root=True,
+            check=True,
         )
-        self.executor_instance.run(
+        self.run_executor_command(
             ["apt-get", "--yes", "install", "lintian"],
+            log_filename="install.log",
             run_as_root=True,
             check=True,
         )
@@ -499,7 +504,7 @@ class Lintian(
 
             for source_artifact_id in self._source_artifacts_ids:
                 self.debusine.relation_create(
-                    uploaded.id, source_artifact_id, "relates-to"
+                    uploaded.id, source_artifact_id, RelationType.RELATES_TO
                 )
 
     def _create_package_type_to_analysis(

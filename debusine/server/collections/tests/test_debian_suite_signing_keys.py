@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -20,6 +20,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     KeyPurpose,
 )
+from debusine.db.context import context
 from debusine.db.models import Artifact, Collection, CollectionItem
 from debusine.server.collections import (
     DebianSuiteSigningKeysManager,
@@ -50,7 +51,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         self, purpose: KeyPurpose, fingerprint: str
     ) -> Artifact:
         """Create a minimal `debusine:signing-key` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SIGNING_KEY,
             data={
                 "purpose": purpose,
@@ -77,6 +78,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         with self.assertRaisesRegex(ValueError, msg):
             DebianSuiteSigningKeysManager(collection)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact(self) -> None:
         """`do_add_artifact` adds the artifact."""
         signing_key_artifact = self.create_signing_key(
@@ -91,6 +93,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         self.assertEqual(collection_item.name, "uefi")
         self.assertEqual(collection_item.data, {"purpose": "uefi"})
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_with_source_package_name(self) -> None:
         """`do_add_artifact` adds an artifact with a source package name."""
         signing_key_artifact = self.create_signing_key(
@@ -110,6 +113,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
             {"purpose": "uefi", "source_package_name": "grub2"},
         )
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_raise_item_addition_error(self) -> None:
         """`do_add_artifact` raises error: duplicated CollectionItem data."""
         signing_key_artifact_1 = self.create_signing_key(
@@ -126,6 +130,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         ):
             self.manager.add_artifact(signing_key_artifact_2, user=self.user)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace(self) -> None:
         """`do_add_artifact` can replace an existing artifact."""
         workflow = self.playground.create_workflow()
@@ -155,6 +160,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         self.assertEqual(collection_item_2.artifact, signing_key_artifact_2)
         self.assertIsNone(collection_item_2.removed_at)
 
+    @context.disable_permission_checks()
     def test_do_add_artifact_replace_nonexistent(self) -> None:
         """Replacing a nonexistent artifact is allowed."""
         signing_key_artifact = self.create_signing_key(
@@ -168,6 +174,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         self.assertEqual(collection_item.name, "uefi")
         self.assertEqual(collection_item.artifact, signing_key_artifact)
 
+    @context.disable_permission_checks()
     def test_do_remove_artifact(self) -> None:
         """`do_remove_artifact` removes the artifact."""
         signing_key_artifact = self.create_signing_key(
@@ -239,6 +246,7 @@ class DebianSuiteSigningKeysManagerTests(TestCase):
         """`lookup` returns None if there are no matches."""
         self.assertIsNone(self.manager.lookup("key:uefi"))
 
+    @context.disable_permission_checks()
     def test_lookup_return_matching_collection_item(self) -> None:
         """`lookup` returns a matching collection item."""
         items: list[CollectionItem] = []

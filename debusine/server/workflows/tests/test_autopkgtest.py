@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from debusine.artifacts.models import ArtifactCategory, BareDataCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
@@ -20,12 +21,19 @@ from debusine.server.workflows import (
     WorkflowValidationError,
 )
 from debusine.server.workflows.base import orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.models import (
+    AutopkgtestWorkflowData,
+    BaseWorkflowData,
+    SbuildWorkflowData,
+)
 from debusine.tasks.models import (
     AutopkgtestNeedsInternet,
     BackendType,
     BaseDynamicTaskData,
+    ExtraRepository,
     LookupMultiple,
+    SbuildData,
+    SbuildInput,
     TaskTypes,
 )
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
@@ -51,7 +59,10 @@ class AutopkgtestWorkflowTests(TestCase):
         if extra_task_data is not None:
             task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
-            task_name="autopkgtest", task_data=task_data, parent=parent
+            task_name="autopkgtest",
+            task_data=task_data,
+            parent=parent,
+            validate=False,
         )
         return AutopkgtestWorkflow(wr)
 
@@ -59,7 +70,7 @@ class AutopkgtestWorkflowTests(TestCase):
         self, architecture: str, filenames: list[str]
     ) -> Artifact:
         """Create a minimal `debian:upload` artifact with binaries."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.UPLOAD,
             data={
                 "type": "dpkg",
@@ -71,6 +82,7 @@ class AutopkgtestWorkflowTests(TestCase):
         )
         return artifact
 
+    @context.disable_permission_checks()
     def add_uploads(
         self, work_request: WorkRequest, architectures: Iterable[str]
     ) -> None:
@@ -161,6 +173,20 @@ class AutopkgtestWorkflowTests(TestCase):
 
         self.assertEqual(w.architectures, {"amd64"})
 
+    def test_architectures_arch_indep_only_arch_all_host_architecture(
+        self,
+    ) -> None:
+        """Workflow honours `arch_all_host_architecture`."""
+        w = self.create_autopkgtest_workflow(
+            extra_task_data={
+                "binary_artifacts": ["internal@collections/name:build-all"],
+                "arch_all_host_architecture": "s390x",
+            }
+        )
+        self.add_uploads(w.work_request, ["all"])
+
+        self.assertEqual(w.architectures, {"s390x"})
+
     def test_architectures_intersect_task_data(self) -> None:
         """Setting architectures in task data constrains the set."""
         architectures = ("amd64", "arm64", "i386")
@@ -215,12 +241,22 @@ class AutopkgtestWorkflowTests(TestCase):
                 def populate(self) -> None:
                     """Populate the pipeline."""
                     sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(source_artifact=1),
+                            target_distribution="debian:sid",
+                            architectures=["all", *architectures],
+                        ),
                     )
                     for architecture in ("all", *architectures):
                         child = sbuild.create_child(
                             task_name="sbuild",
-                            task_data={"host_architecture": architecture},
+                            task_data=SbuildData(
+                                input=SbuildInput(source_artifact=1),
+                                host_architecture=architecture,
+                                environment="debian/match:codename=sid",
+                            ),
                         )
                         self.provides_artifact(
                             child,
@@ -232,16 +268,27 @@ class AutopkgtestWorkflowTests(TestCase):
                     autopkgtest = self.work_request.create_child(
                         task_type=TaskTypes.WORKFLOW,
                         task_name="autopkgtest",
-                        task_data={
-                            "source_artifact": 1,
-                            "binary_artifacts": [
-                                f"internal@collections/"
-                                f"name:build-{architecture}"
-                                for architecture in ("all", *architectures)
+                        task_data=AutopkgtestWorkflowData(
+                            source_artifact=1,
+                            binary_artifacts=LookupMultiple.parse_obj(
+                                [
+                                    f"internal@collections/"
+                                    f"name:build-{architecture}"
+                                    for architecture in ("all", *architectures)
+                                ]
+                            ),
+                            vendor="debian",
+                            codename="sid",
+                            extra_repositories=[
+                                ExtraRepository.parse_obj(
+                                    {
+                                        "url": "http://example.com/",
+                                        "suite": "bookworm",
+                                        "components": ["main"],
+                                    }
+                                )
                             ],
-                            "vendor": "debian",
-                            "codename": "sid",
-                        },
+                        ),
                     )
                     AutopkgtestWorkflow(autopkgtest).populate()
 
@@ -285,6 +332,13 @@ class AutopkgtestWorkflowTests(TestCase):
                         },
                         "host_architecture": architecture,
                         "environment": "debian/match:codename=sid",
+                        "extra_repositories": [
+                            {
+                                "url": "http://example.com/",
+                                "suite": "bookworm",
+                                "components": ["main"],
+                            }
+                        ],
                         "backend": "unshare",
                         "include_tests": [],
                         "exclude_tests": [],

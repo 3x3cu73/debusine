@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -31,7 +31,11 @@ class URLScopeTests(unittest.TestCase):
         # Non-scoped URL
         self.assertEqual(reverse("homepage:homepage"), "/")
         # Scoped URL
-        self.assertEqual(reverse("workspaces:list"), f"/{scope}/workspaces/")
+        self.assertEqual(
+            reverse("workspaces:detail", kwargs={"wname": "test"}),
+            f"/{scope}/test/",
+        )
+        # API URL
         self.assertEqual(reverse('api:register'), "/api/1.0/worker/register/")
 
     def test_url_reverse_default(self) -> None:

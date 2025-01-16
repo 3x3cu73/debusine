@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -52,8 +52,8 @@ from debusine.client.models import (
     LookupSingleResponseCollection,
     OnWorkRequestCompleted,
     RelationCreateRequest,
-    RelationCreateRequestType,
     RelationResponse,
+    RelationType,
     RelationsResponse,
     RemoteArtifact,
     WorkRequestExternalDebsignRequest,
@@ -61,10 +61,11 @@ from debusine.client.models import (
     WorkRequestResponse,
     WorkflowTemplateRequest,
     WorkflowTemplateResponse,
+    model_to_json_serializable_dict,
 )
 
 if TYPE_CHECKING:
-    from debusine.tasks.models import LookupMultiple, LookupSingle
+    from debusine.tasks.models import LookupMultiple, LookupSingle, OutputData
 
 
 class _MessageProcessor(Protocol):
@@ -159,11 +160,18 @@ class Debusine:
         """Return path to update the completed result for work_request_id."""
         return f"/work-request/{work_request_id}/completed/"
 
-    def work_request_completed_update(self, work_request_id: int, result: str):
+    def work_request_completed_update(
+        self, work_request_id: int, result: str, output_data: "OutputData"
+    ) -> None:
         """Update work_request_id as completed with result."""
         return self._debusine_http_client.put(
             path=self.work_request_completed_path(work_request_id),
-            data={"result": result},
+            data={
+                "result": result,
+                "output_data": model_to_json_serializable_dict(
+                    output_data, exclude_unset=True
+                ),
+            },
             expected_class=None,
         )
 
@@ -317,6 +325,11 @@ class Debusine:
         :param base_directory: base directory for relative path's files
          to upload.
         """
+        # The file uploader won't work as an anonymous user.  If this
+        # assertion is optimized out then the file upload will fail
+        # harmlessly; this just helps with type-checking.
+        assert self.token is not None
+
         file_uploader = FileUploader(self.token)
 
         for artifact_path, local_path in upload_files.items():
@@ -368,7 +381,7 @@ class Debusine:
         self,
         artifact_id: int,
         target_id: int,
-        relation_type: RelationCreateRequestType,
+        relation_type: RelationType,
     ) -> RelationResponse:
         """
         Create a new relation between artifacts.
@@ -516,8 +529,7 @@ class Debusine:
             )
 
             assert proc.stdin is not None
-            # https://github.com/python/mypy/issues/14943
-            shutil.copyfileobj(raw_response, proc.stdin)  # type: ignore
+            shutil.copyfileobj(raw_response, proc.stdin)
 
             proc.stdin.close()
 
@@ -660,7 +672,9 @@ class Debusine:
             "/lookup/multiple/", LookupMultipleResponse, data=request.dict()
         )
 
-    def _log_tenacity_exception(self, retry_state: tenacity.RetryCallState):
+    def _log_tenacity_exception(
+        self, retry_state: tenacity.RetryCallState
+    ) -> None:
         # outcome is always non-None in an "after" hook.
         assert retry_state.outcome is not None
 
@@ -673,8 +687,8 @@ class Debusine:
         command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
-        msg_content,
-    ):
+        msg_content: dict[str, Any],
+    ) -> None:
         on_work_request_completed = OnWorkRequestCompleted.parse_obj(
             msg_content
         )
@@ -701,7 +715,7 @@ class Debusine:
         command: str | os.PathLike[str],
         working_directory: Path,
         last_completed_at: Path | None,
-    ):
+    ) -> None:
         """
         Connect using websockets to URL and wait for msg. Execute command.
 
@@ -717,7 +731,7 @@ class Debusine:
             ),
             after=self._log_tenacity_exception,
         )
-        async def do_wait_for_messages(session: aiohttp.ClientSession):
+        async def do_wait_for_messages(session: aiohttp.ClientSession) -> None:
             headers = {}
             if self.token is not None:
                 headers["Token"] = self.token
@@ -778,7 +792,9 @@ class Debusine:
             return None
 
         last_completed_at_json = json.loads(last_completed_at.read_bytes())
-        return last_completed_at_json.get("last_completed_at")
+        completed_at = last_completed_at_json.get("last_completed_at")
+        assert completed_at is None or isinstance(completed_at, str)
+        return completed_at
 
     def on_work_request_completed(
         self,
@@ -787,7 +803,7 @@ class Debusine:
         last_completed_at: Path | None = None,
         command: str,
         working_directory: Path,
-    ):
+    ) -> None:
         """Execute command when a work request is completed."""
         debusine_ws_url = self.base_api_url.replace("http", "ws", 1)
         url_work_request_completed = (
@@ -816,7 +832,7 @@ class Debusine:
             )
         )
 
-    async def _tenacity_sleep(self, delay: float):
+    async def _tenacity_sleep(self, delay: float) -> None:
         # Used for the unit tests
         await asyncio.sleep(delay)
 

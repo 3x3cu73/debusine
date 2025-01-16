@@ -1,4 +1,4 @@
-# Copyright 2021-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -23,7 +23,7 @@ import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
-from unittest import TestCase, mock
+from unittest import mock
 from unittest.mock import MagicMock
 
 import psutil
@@ -41,6 +41,7 @@ from debusine.tasks import (
     BaseExternalTask,
     BaseTask,
     BaseTaskWithExecutor,
+    ExtraRepositoryMixin,
     RunCommandTask,
     Sbuild,
     TaskConfigError,
@@ -56,6 +57,8 @@ from debusine.tasks.models import (
     BaseDynamicTaskDataWithExecutor,
     BaseTaskData,
     BaseTaskDataWithExecutor,
+    BaseTaskDataWithExtraRepositories,
+    ExtraRepository,
     TaskTypes,
     WorkerType,
 )
@@ -64,7 +67,7 @@ from debusine.tasks.tests.helper_mixin import (
     FakeTaskDatabase,
     TestTaskMixin,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 from debusine.test.utils import preserve_task_registry
 
 
@@ -147,7 +150,20 @@ class TestBaseTaskWithExecutorAndArchitecture(
         raise NotImplementedError()
 
 
-class BaseTaskTests(TestHelpersMixin, TestCase):
+class TestExtraRepositoryMixin(
+    TestTaskMixin,
+    ExtraRepositoryMixin[
+        BaseTaskDataWithExtraRepositories, BaseDynamicTaskData
+    ],
+):
+    """Test ExtraRepositoryMixin."""
+
+    def run(self, execute_directory: Path) -> bool:
+        """Unused abstract method from BaseExternalTask."""
+        raise NotImplementedError()
+
+
+class BaseTaskTests(TestCase):
     """Unit tests for BaseTask class."""
 
     worker_metadata = {"system:worker_type": WorkerType.EXTERNAL}
@@ -438,7 +454,7 @@ class BaseTaskTests(TestHelpersMixin, TestCase):
                 def _upload_work_request_debug_logs(self) -> None:
                     raise NotImplementedError()
 
-    def test_init_subclass_no_register_abstract_class(self):
+    def test_init_subclass_no_register_abstract_class(self) -> None:
         """BaseTask.__init_subclass__ does not register abstract classes."""
 
         class Abstract(BaseTask[BaseTaskData, BaseDynamicTaskData], abc.ABC):
@@ -669,7 +685,7 @@ class TestBaseExternalTask2(
         raise NotImplementedError()
 
 
-class BaseExternalTaskTests(TestHelpersMixin, TestCase):
+class BaseExternalTaskTests(TestCase):
     """Unit tests for :class:`BaseExternalTask`."""
 
     def setUp(self) -> None:
@@ -1071,7 +1087,7 @@ class TestsTaskConfigError(TestCase):
     """Tests for TaskConfigError."""
 
     def test_without_original_exception(self) -> None:
-        """Test TaskConfigError (init and str) without original exception."""
+        """No original exception: pass through message."""
         msg = "This is an error message"
 
         error = TaskConfigError(msg)
@@ -1080,7 +1096,7 @@ class TestsTaskConfigError(TestCase):
         self.assertIsNone(error.original_exception)
 
     def test_str_with_original_exception(self) -> None:
-        """Test TaskConfigError (init and str) with original exception."""
+        """Message and original exception: combine both."""
         msg = "This is an error message"
         original_exc = Exception("something")
 
@@ -1089,6 +1105,15 @@ class TestsTaskConfigError(TestCase):
         self.assertEqual(
             str(error), f"{msg} (Original exception: {original_exc})"
         )
+        self.assertIs(error.original_exception, original_exc)
+
+    def test_None_with_original_exception(self) -> None:
+        """Original exception and no message: stringify exception."""
+        original_exc = Exception("something")
+
+        error = TaskConfigError(None, original_exception=original_exc)
+
+        self.assertEqual(str(error), str(original_exc))
         self.assertIs(error.original_exception, original_exc)
 
 
@@ -1229,9 +1254,7 @@ class RunCommandTaskForTesting(
 
 
 class RunCommandTaskTests(
-    TestHelpersMixin,
-    ExternalTaskHelperMixin[RunCommandTaskForTesting],
-    TestCase,
+    ExternalTaskHelperMixin[RunCommandTaskForTesting], TestCase
 ):
     """Tests for RunCommandTask methods in isolation."""
 
@@ -1315,7 +1338,7 @@ class RunCommandTaskTests(
         return mocked
 
     def run_signal_logger(
-        self, task: RunCommandTaskForTesting, options
+        self, task: RunCommandTaskForTesting, options: list[str]
     ) -> int | None:
         """Run signal logger in task with options."""
         # Block SIGUSR1 signal in case that it is delivered before
@@ -1357,7 +1380,7 @@ class RunCommandTaskTests(
         )
 
     @staticmethod
-    def pid_exist_not_zombie(pid) -> bool:
+    def pid_exist_not_zombie(pid: int) -> bool:
         """Return True if the pid exist and is not a zombie process."""
         try:
             status = psutil.Process(pid).status()
@@ -1782,12 +1805,17 @@ class RunCommandTaskTests(
         self.assertEqual(log_file.read_text(), expected_log)
 
 
-class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
+class BaseTaskWithExecutorTests(TestCase):
     """Unit tests for BaseTaskWithExecutor class."""
 
     def setUp(self) -> None:
         """Create the shared attributes."""
         self.task = TestBaseTaskWithExecutor({})
+
+    def tearDown(self) -> None:
+        """Delete directory to avoid ResourceWarning."""
+        if self.task._debug_log_files_directory:
+            self.task._debug_log_files_directory.cleanup()
 
     def patch_executor(
         self, backend: BackendType, image_category: ExecutorImageCategory
@@ -2018,6 +2046,31 @@ class BaseTaskWithExecutorTests(TestHelpersMixin, TestCase):
 
         self.task.executor_instance.stop.assert_called_once()
 
+    def test_run_executor_command(self) -> None:
+        """run_executor_command() runs the command."""
+        self.task.executor_instance = MagicMock(spec=InstanceInterface)
+        self.task.executor_instance.run.return_value.returncode = 0
+        self.task.executor_instance.is_started.return_value = True
+
+        self.task.run_executor_command(["true"], "prepare.log", check=True)
+
+        self.task.executor_instance.run.assert_called_once_with(
+            ["true"],
+            run_as_root=False,
+            stdout=mock.ANY,
+            stderr=mock.ANY,
+            check=True,
+        )
+
+        expected_log = "Executing: true\nExecution completed (exit code 0)\n"
+
+        assert self.task._debug_log_files_directory
+        log_file = (
+            Path(self.task._debug_log_files_directory.name) / "prepare.log"
+        )
+
+        self.assertEqual(log_file.read_text(), expected_log)
+
 
 class TestTestTaskMixin(TestCase):
     """Test TestTaskMixin."""
@@ -2026,3 +2079,207 @@ class TestTestTaskMixin(TestCase):
         """Test get_label."""
         task = TestTaskMixin()
         self.assertEqual(task.get_label(), "test")
+
+
+class ExtraRepositoryMixinTests(TestCase):
+    """Unit tests for BaseTaskWithExecutor class."""
+
+    def setUp(self) -> None:
+        """Create the shared attributes."""
+        super().setUp()
+        self.task = TestExtraRepositoryMixin({})
+        self.directory = self.create_temporary_directory()
+
+    def configure_extra_repositories(
+        self, *extra_repositories: dict[str, Any]
+    ) -> None:
+        """Parse a list of dictionaries into ExtraRepository objects."""
+        self.task.data.extra_repositories = []
+        for repo in extra_repositories:
+            self.task.data.extra_repositories.append(
+                ExtraRepository.parse_obj(repo)
+            )
+
+    def test_supports_deb822_sources(self) -> None:
+        """Test supports_deb822_sources with 4 sample distributions."""
+        self.assertFalse(self.task.supports_deb822_sources("jessie"))
+        self.assertFalse(self.task.supports_deb822_sources("trusty"))
+        self.assertTrue(self.task.supports_deb822_sources("stretch"))
+        self.assertTrue(self.task.supports_deb822_sources("xenial"))
+
+    def test_supports_inline_signed_by(self) -> None:
+        """Test supports_inline_signed_by with 4 sample distributions."""
+        self.assertFalse(self.task.supports_deb822_sources("jessie"))
+        self.assertFalse(self.task.supports_deb822_sources("trusty"))
+        self.assertTrue(self.task.supports_deb822_sources("bookworm"))
+        self.assertTrue(self.task.supports_deb822_sources("jammy"))
+
+    def test_write_extra_repository_config_jessie_no_keys(self) -> None:
+        """Test repositories without deb822 or keys."""
+        self.configure_extra_repositories(
+            {
+                "url": "http://example.net",
+                "suite": "bookworm",
+                "components": ["main"],
+            },
+        )
+
+        self.task.write_extra_repository_config("jessie", self.directory)
+
+        self.assertEqual(self.task.extra_repository_keys, [])
+        self.assertEqual(self.task.extra_repository_sources, [])
+
+    def test_write_extra_repository_config_two_keys(self) -> None:
+        """Test repositories with two keys."""
+        self.configure_extra_repositories(
+            {
+                "url": "http://example.net/",
+                "suite": "a",
+                "components": ["a"],
+                "signing_key": "KEY A",
+            },
+            {
+                "url": "http://example.net/",
+                "suite": "b/",
+                "signing_key": "KEY B",
+            },
+        )
+
+        self.task.write_extra_repository_config("jessie", self.directory)
+
+        self.assertEqual(len(self.task.extra_repository_keys), 2)
+        expected_keys = ["KEY A\n", "KEY B\n"]
+        for key_file, expected_key in zip(
+            self.task.extra_repository_keys, expected_keys
+        ):
+            self.assertEqual(key_file.read_text(), expected_key)
+
+        self.assertEqual(self.task.extra_repository_sources, [])
+
+    def test_write_extra_repository_config_deb822_signed_keyring(self) -> None:
+        """Test repositories in deb822 format with keys in apt < 2.3.10."""
+        self.configure_extra_repositories(
+            {
+                "url": "http://example.net",
+                "suite": "bullseye",
+                "components": ["main", "non-free"],
+                "signing_key": "\n".join(
+                    (
+                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                        "",
+                        "ABCDEFGHI",
+                        "-----END PGP PUBLIC KEY BLOCK-----",
+                    )
+                ),
+            },
+        )
+
+        self.task.write_extra_repository_config("bullseye", self.directory)
+
+        self.assertEqual(len(self.task.extra_repository_keys), 1)
+        self.assertEqual(
+            self.task.extra_repository_keys[0].read_text(),
+            textwrap.dedent(
+                """\
+                -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+                ABCDEFGHI
+                -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+        self.assertEqual(
+            self.task.extra_repository_keys[0].name,
+            "extra_apt_key_0.asc",
+        )
+        self.assertEqual(len(self.task.extra_repository_sources), 1)
+        self.assertEqual(
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bullseye
+                Components: main non-free
+                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
+                """
+            ),
+        )
+
+    def test_write_extra_repository_config_deb822_signed_inline(self) -> None:
+        """Test repositories in deb822 format with keys inline."""
+        self.configure_extra_repositories(
+            {
+                "url": "http://example.net",
+                "suite": "bookworm",
+                "components": ["main", "non-free"],
+                "signing_key": "\n".join(
+                    (
+                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                        "",
+                        "ABCDEFGHI",
+                        "-----END PGP PUBLIC KEY BLOCK-----",
+                    )
+                ),
+            },
+        )
+
+        self.task.write_extra_repository_config("bookworm", self.directory)
+
+        self.assertEqual(self.task.extra_repository_keys, [])
+        self.assertEqual(len(self.task.extra_repository_sources), 1)
+        self.assertEqual(
+            self.task.extra_repository_sources[0].read_text(),
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bookworm
+                Components: main non-free
+                Signed-By:
+                 -----BEGIN PGP PUBLIC KEY BLOCK-----
+                 .
+                 ABCDEFGHI
+                 -----END PGP PUBLIC KEY BLOCK-----
+                """
+            ),
+        )
+
+    def test_iter_oneline_sources(self) -> None:
+        """Test iter_oneline_sources with a variety of sources."""
+        self.configure_extra_repositories(
+            {
+                "url": "http://example.net",
+                "suite": "flat/",
+            },
+            {
+                "url": "http://example.com",
+                "suite": "bookworm",
+                "components": ["main", "non-free"],
+            },
+            {
+                "url": "http://example.org",
+                "suite": "buster",
+                "components": ["main", "non-free"],
+                "signing_key": "\n".join(
+                    (
+                        "-----BEGIN PGP PUBLIC KEY BLOCK-----",
+                        "",
+                        "ABCDEFGHI",
+                        "-----END PGP PUBLIC KEY BLOCK-----",
+                    )
+                ),
+            },
+        )
+        sources = list(self.task.iter_oneline_sources())
+        self.assertEqual(
+            sources,
+            [
+                "deb http://example.net flat/",
+                "deb http://example.com bookworm main non-free",
+                (
+                    "deb [signed-by=/etc/apt/keyrings/extra_apt_key_2.asc] "
+                    "http://example.org buster main non-free"
+                ),
+            ],
+        )

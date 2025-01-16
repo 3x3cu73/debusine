@@ -25,7 +25,7 @@
                 <tr>
                     <th>Workflow</th>
                     <td>
-                        <a href="{% url 'work_requests:detail' pk=collection.workflow.pk %}">{{ collection.workflow }}</a>
+                        <a href="{{ collection.workflow.get_absolute_url }}">{{ collection.workflow }}</a>
                     </td>
                 </tr>
             {% endif %}

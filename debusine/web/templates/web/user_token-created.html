@@ -15,5 +15,6 @@
         <li>Created at: {{ token.created_at }}</li>
     </ul>
     <p>Save the token key. If you lose it, you can generate a new one.</p>
-    <a class="btn btn-primary btn-sm" href="{% url "user:token-list" %}">Token list</a>
+    <a class="btn btn-primary btn-sm"
+       href="{% url "user:token-list" username=person.username %}">Token list</a>
 {% endblock %}

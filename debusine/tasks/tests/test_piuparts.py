@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,10 +10,14 @@
 """Unit tests for the piuparts task support on the worker."""
 import datetime
 import lzma
+import os
+import shlex
 import tarfile
+import textwrap
 from io import BytesIO
 from pathlib import Path
-from unittest import TestCase, mock
+from typing import BinaryIO
+from unittest import mock
 from unittest.mock import MagicMock, call
 
 try:
@@ -21,7 +25,11 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianSystemTarball,
+)
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -34,12 +42,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class PiupartsTaskTests(
-    TestHelpersMixin, ExternalTaskHelperMixin[Piuparts], TestCase
-):
+class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
     """Test the Piuparts Task class."""
 
     SAMPLE_TASK_DATA = {
@@ -149,6 +155,24 @@ class PiupartsTaskTests(
             ),
         )
 
+    def test_cmdline_without_usr_sbin(self) -> None:
+        """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
+            self.assertEqual(
+                self.task._cmdline()[:3],
+                ["env", "PATH=/usr/sbin:/usr/bin:/bin", "piuparts"],
+            )
+
+    def test_cmdline_with_usr_sbin(self) -> None:
+        """_cmdline doesn't add `/usr/sbin` to `PATH` if it's already there."""
+        with mock.patch.dict(
+            os.environ, {"PATH": "/usr/sbin:/sbin:/usr/bin:/bin"}
+        ):
+            self.assertEqual(
+                self.task._cmdline()[:3],
+                ["env", "PATH=/usr/sbin:/sbin:/usr/bin:/bin", "piuparts"],
+            )
+
     def test_cmdline_as_root(self) -> None:
         """_cmdline_as_root() return True."""
         self.assertTrue(self.task._cmdline_as_root())
@@ -183,11 +207,21 @@ class PiupartsTaskTests(
                     tarinfo.linkname = "../run/systemd/resolve/stub-resolv.conf"
                     tar.addfile(tarinfo)
 
-            data = {
-                "with_dev": with_dev,
-                "codename": codename,
-                "filename": filename,
-            }
+            fake_url = pydantic.parse_obj_as(
+                pydantic.AnyUrl, "https://not-used"
+            )
+
+            data = DebianSystemTarball(
+                filename=filename,
+                vendor="debian",
+                codename=codename,
+                mirror=fake_url,
+                variant=None,
+                pkglist={},
+                architecture="amd64",
+                with_dev=with_dev,
+                with_init=False,
+            )
 
             file_model = FileResponse(
                 size=100,
@@ -195,7 +229,7 @@ class PiupartsTaskTests(
                     "sha256": pydantic.parse_obj_as(StrMaxLength255, "not-used")
                 },
                 type="file",
-                url=pydantic.parse_obj_as(pydantic.AnyUrl, "https://not-used"),
+                url=fake_url,
             )
 
             files = FilesResponseType({"system.tar.xz": file_model})
@@ -205,7 +239,7 @@ class PiupartsTaskTests(
                 workspace="System",
                 category=ArtifactCategory.SYSTEM_TARBALL,
                 created_at=datetime.datetime.now(),
-                data=data,
+                data=data.dict(),
                 download_tar_gz_url=pydantic.parse_obj_as(
                     pydantic.AnyUrl,
                     f"http://localhost/artifact/{artifact_id}?archive=tar.gz",
@@ -257,11 +291,19 @@ class PiupartsTaskTests(
             )
 
         run_called_with = [
-            call(["apt-get", "update"], run_as_root=True, check=True),
+            call(
+                ["apt-get", "update"],
+                run_as_root=True,
+                check=True,
+                stdout=mock.ANY,
+                stderr=mock.ANY,
+            ),
             call(
                 ["apt-get", "--yes", "install", "piuparts", "mmdebstrap"],
                 run_as_root=True,
                 check=True,
+                stdout=mock.ANY,
+                stderr=mock.ANY,
             ),
         ]
         assert isinstance(self.task.executor_instance, MagicMock)
@@ -320,7 +362,7 @@ class PiupartsTaskTests(
             with_dev=True
         )
 
-        system_tar = destination_dir / "system.tar"
+        system_tar = destination_dir / "system.tar.gz"
 
         self.task._prepare_base_tgz(download_directory)
 
@@ -328,7 +370,8 @@ class PiupartsTaskTests(
             self.task.data.base_tgz, destination_dir
         )
 
-        # Downloaded system.tar.xz, then processed it and renamed to system.tar
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
         self.assertEqual(self.task._base_tar, system_tar)
 
         assert isinstance(self.task.executor_instance, MagicMock)
@@ -356,7 +399,7 @@ class PiupartsTaskTests(
         )
 
         self.assertEqual(
-            list(destination_dir.iterdir()), [destination_dir / "system.tar"]
+            list(destination_dir.iterdir()), [destination_dir / "system.tar.gz"]
         )
 
     def test_prepare_base_tgz_download_base_tgz_resolveconf(self) -> None:
@@ -372,7 +415,9 @@ class PiupartsTaskTests(
             with_dev=False, with_resolvconf_symlink=True
         )
 
-        def fake_mmtarfilter(args, stdin, stdout):  # noqa: U100
+        def fake_mmtarfilter(
+            args: list[str], stdin: BinaryIO, stdout: BinaryIO  # noqa: U100
+        ) -> None:
             """Fake for run() that decompresses the tar."""
             stdout.write(lzma.decompress(stdin.read()))
 
@@ -393,55 +438,176 @@ class PiupartsTaskTests(
             ],
         )
 
-        # Downloaded system.tar.xz, then processed it and renamed to system.tar
-        system_tar = destination_dir / "system.tar"
+        # Downloaded system.tar.xz, then processed it and wrote the result
+        # to system.tar.gz
+        system_tar = destination_dir / "system.tar.gz"
         self.assertEqual(self.task._base_tar, system_tar)
 
-        with tarfile.open(system_tar, "r") as tar:
+        with tarfile.open(system_tar, "r:gz") as tar:
             self.assertTrue(tar.getmember("./etc/resolv.conf").isreg())
+
+    def prepare_scripts(self, codename: str) -> str:
+        """Build and read the post_chroot_unpack_debusine script."""
+        directory = self.create_temporary_directory()
+        with mock.patch.object(self.task, "_base_tar_data", autospec=True):
+            assert self.task._base_tar_data
+            self.task._base_tar_data.codename = codename
+            self.task._prepare_scripts(directory)
+        script = directory / "post_chroot_unpack_debusine"
+        self.assertTrue(script.exists())
+        return script.read_text()
+
+    def test_prepare_scripts_jessie(self) -> None:
+        """_prepare_scripts with oneline apt sources."""
+        self.configure_task(
+            override={
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                        "signing_key": "KEY A",
+                    },
+                ]
+            }
+        )
+        script = self.prepare_scripts("jessie")
+        self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
+        key = shlex.quote("KEY A\n")
+        self.assertIn(
+            f"printf %s {key} > /etc/apt/keyrings/extra_apt_key_0.asc\n",
+            script,
+        )
+        source = shlex.quote(
+            "deb [signed-by=/etc/apt/keyrings/extra_apt_key_0.asc] "
+            "http://example.net bookworm main\n"
+        )
+        self.assertIn(
+            (
+                f"printf %s {source} > "
+                f"/etc/apt/sources.list.d/extra_repository_0.list\n"
+            ),
+            script,
+        )
+
+    def test_prepare_scripts_buster(self) -> None:
+        """_prepare_scripts with deb822 signed-by apt sources."""
+        self.configure_task(
+            override={
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                        "signing_key": "KEY A",
+                    },
+                ]
+            }
+        )
+        script = self.prepare_scripts("buster")
+        self.assertIn("mkdir -p /etc/apt/keyrings\n", script)
+        key = shlex.quote("KEY A\n")
+        self.assertIn(
+            f"printf %s {key} > /etc/apt/keyrings/extra_apt_key_0.asc\n",
+            script,
+        )
+        source = shlex.quote(
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bookworm
+                Components: main
+                Signed-By: /etc/apt/keyrings/extra_apt_key_0.asc
+                """
+            )
+        )
+        self.assertIn(
+            (
+                f"printf %s {source} > "
+                f"/etc/apt/sources.list.d/extra_repository_0.sources\n"
+            ),
+            script,
+        )
+
+    def test_prepare_scripts_bookworm(self) -> None:
+        """_prepare_scripts with deb822 signed-by apt sources."""
+        self.configure_task(
+            override={
+                "extra_repositories": [
+                    {
+                        "url": "http://example.net",
+                        "suite": "bookworm",
+                        "components": ["main"],
+                        "signing_key": "KEY A",
+                    },
+                ]
+            }
+        )
+        script = self.prepare_scripts("bookworm")
+        self.assertNotIn("/etc/apt/keyrings", script)
+        source = shlex.quote(
+            textwrap.dedent(
+                """\
+                Types: deb
+                URIs: http://example.net
+                Suites: bookworm
+                Components: main
+                Signed-By:
+                 KEY A
+                """
+            )
+        )
+        self.assertIn(
+            (
+                f"printf %s {source} > "
+                f"/etc/apt/sources.list.d/extra_repository_0.sources\n"
+            ),
+            script,
+        )
 
     def test_execute(self) -> None:
         """Test full (mocked) execution."""
         self.configure_task(override={"input": {'binary_artifacts': [1, 2]}})
         self.task.dynamic_data = PiupartsDynamicData(
-            environment_id=1, input_binary_artifacts_ids=[1, 2], base_tgz_id=44
+            environment_id=7, input_binary_artifacts_ids=[1, 2], base_tgz_id=42
         )
         self.patch_prepare_executor_instance()
         download_directory = self.create_temporary_directory()
 
-        with mock.patch.object(
-            self.task,
-            "fetch_artifact",
-            autospec=True,
-            return_value=True,
-        ) as mocked:
-            self.assertTrue(self.task.fetch_input(download_directory))
-            mocked.assert_any_call(1, download_directory)
-            mocked.assert_any_call(2, download_directory)
+        fetch_artifact_mocked = self.patch_fetch_artifact_for_basetgz(
+            with_dev=True, codename="trixie"
+        )
+        self.assertTrue(self.task.fetch_input(download_directory))
+        fetch_artifact_mocked.assert_any_call(1, download_directory)
+        fetch_artifact_mocked.assert_any_call(2, download_directory)
 
         (file2 := download_directory / "file2.deb").write_text("")
         (file1 := download_directory / "file1.deb").write_text("")
         (file3 := download_directory / "makedev_2.3.1-97_all.deb").write_text(
             ""
         )
-        self.patch_fetch_artifact_for_basetgz(with_dev=True, codename="trixie")
 
         self.assertTrue(self.task.configure_for_execution(download_directory))
 
         self.assertEqual(self.task._deb_files, [file1, file2, file3])
-        self.assertEqual(
-            self.task._cmdline(),
-            [
-                "/usr/sbin/piuparts",
-                "--keep-sources-list",
-                "--allow-database",
-                "--warn-on-leftovers-after-purge",
-                f"--basetgz={self.task._base_tar}",
-                str(file1),
-                str(file2),
-                str(file3),
-            ],
-        )
+        with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):
+            self.assertEqual(
+                self.task._cmdline(),
+                [
+                    "env",
+                    "PATH=/usr/sbin:/usr/bin:/bin",
+                    "piuparts",
+                    "--keep-sources-list",
+                    "--allow-database",
+                    "--warn-on-leftovers-after-purge",
+                    f"--basetgz={self.task._base_tar}",
+                    f"--scriptsdir={self.task._scripts_dir}",
+                    str(file1),
+                    str(file2),
+                    str(file3),
+                ],
+            )
 
         self.task.upload_artifacts(download_directory, execution_success=True)
 

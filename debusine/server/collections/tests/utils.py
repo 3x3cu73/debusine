@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -17,17 +17,17 @@ from debusine.server.collections import (
     DebianSuiteLintianManager,
     DebianSuiteManager,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 
 
-class CollectionTestMixin(TestHelpersMixin):
+class CollectionTestMixin(TestCase):
     """Utility functions to create test collections."""
 
     def create_source_package(
         self, name: str, version: str, dsc_fields: dict[str, Any] | None = None
     ) -> Artifact:
         """Create a minimal `debian:source-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.SOURCE_PACKAGE,
             data={
                 "name": name,
@@ -62,7 +62,7 @@ class CollectionTestMixin(TestHelpersMixin):
         architecture: str,
     ) -> Artifact:
         """Create a minimal `debian:binary-package` artifact."""
-        artifact, _ = self.create_artifact(
+        artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.BINARY_PACKAGE,
             data={
                 "srcpkg_name": srcpkg_name,
@@ -114,10 +114,12 @@ class CollectionTestMixin(TestHelpersMixin):
                 for fileinartifact in related_artifact.fileinartifact_set.all()
             },
         }
-        lintian_artifact, _ = self.create_artifact(
+        lintian_artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.LINTIAN, data={"summary": summary}
         )
-        self.create_artifact_relation(lintian_artifact, related_artifact)
+        self.playground.create_artifact_relation(
+            lintian_artifact, related_artifact
+        )
         return lintian_artifact
 
     def create_lintian_item(

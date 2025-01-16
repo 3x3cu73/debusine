@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,12 +9,13 @@
 
 """Tests for the file backend interface."""
 
-from django.test import TestCase
+from pathlib import Path
+from typing import ClassVar
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.interface import FileBackendInterface
 from debusine.server.file_backend.models import FileBackendConfiguration
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.utils import NotSupportedError
 
 
@@ -30,7 +31,7 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         )
         self.remove_file_calls: list[File] = []
 
-    def add_file(self, local_path, fileobj: File | None = None) -> File:
+    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
         """Add file in the store."""
         fileobj = File.from_local_path(local_path)
         FileInStore.objects.get_or_create(
@@ -62,12 +63,16 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         self.remove_file_calls.append(fileobj)
 
 
-class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
+class FileBackendInterfaceTests(TestCase):
     """Tests for code of FileBackendInterface."""
 
-    def setUp(self) -> None:
+    file_backend: ClassVar[FakeFileBackend]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
         """Initialize file backend to be tested."""
-        self.file_backend = FakeFileBackend()
+        super().setUpTestData()
+        cls.file_backend = FakeFileBackend()
 
     def test_remove_file_not_in_file_backend(self) -> None:
         """
@@ -78,7 +83,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
         orphaned files in disk (not referenced by the DB) but must not have
         files in DB that don't exist in disk.
         """
-        fileobj = self.create_file()
+        fileobj = self.playground.create_file()
 
         self.file_backend.remove_file(fileobj)
 
@@ -86,7 +91,7 @@ class FileBackendInterfaceTests(TestHelpersMixin, TestCase):
 
     def test_remove_file_in_file_backend(self) -> None:
         """remove_file() call _remove_file, delete file from FileInStore()."""
-        fileobj = self.create_file_in_backend(self.file_backend)
+        fileobj = self.playground.create_file_in_backend(self.file_backend)
 
         self.assertTrue(
             FileInStore.objects.filter(

@@ -1,4 +1,4 @@
-# Copyright 2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,7 +10,7 @@
 """Models used by debusine client."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -71,7 +71,7 @@ class WorkRequestResponse(StrictBaseModel):
     artifacts: list[int]
     workspace: str
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return representation of the object."""
         return f'WorkRequest: {self.id}'
 
@@ -143,7 +143,11 @@ class FileRequest(StrictBaseModel):
         """Return a FileRequest for the file path."""
         return FileRequest(
             size=path.stat().st_size,
-            checksums={"sha256": calculate_hash(path, "sha256").hex()},
+            checksums={
+                "sha256": pydantic.parse_obj_as(
+                    StrMaxLength255, calculate_hash(path, "sha256").hex()
+                )
+            },
             type="file",
         )
 
@@ -193,7 +197,12 @@ class RemoteArtifact(StrictBaseModel):
     workspace: str
 
 
-RelationCreateRequestType = Literal["extends", "relates-to", "built-using"]
+class RelationType(StrEnum):
+    """Possible values for `RelationCreateRequest.type`."""
+
+    EXTENDS = "extends"
+    RELATES_TO = "relates-to"
+    BUILT_USING = "built-using"
 
 
 class RelationCreateRequest(StrictBaseModel):
@@ -201,7 +210,7 @@ class RelationCreateRequest(StrictBaseModel):
 
     artifact: int
     target: int
-    type: RelationCreateRequestType
+    type: RelationType
 
 
 class RelationResponse(RelationCreateRequest):
@@ -216,7 +225,7 @@ class RelationsResponse(StrictBaseModel):
     # This model parses a list, not an object/dict.
     __root__: Sequence[RelationResponse]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[RelationResponse]:  # type: ignore[override]
         """Iterate over individual relation responses."""
         return iter(self.__root__)
 
@@ -297,13 +306,13 @@ class LookupMultipleResponse(StrictBaseModel, Generic[LSR]):
     # This model parses a list, not an object/dict.
     __root__: Sequence[LSR]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[LSR]:  # type: ignore[override]
         """Iterate over individual results."""
         return iter(self.__root__)
 
 
 def model_to_json_serializable_dict(
-    model: pydantic.BaseModel,
+    model: pydantic.BaseModel, exclude_unset: bool = False
 ) -> dict[Any, Any]:
     """
     Similar to model.dict() but the returned dictionary is JSON serializable.
@@ -313,4 +322,6 @@ def model_to_json_serializable_dict(
 
     Replace with model_dump() in Pydantic 2.
     """
-    return json.loads(model.json())
+    serializable = json.loads(model.json(exclude_unset=exclude_unset))
+    assert isinstance(serializable, dict)
+    return serializable

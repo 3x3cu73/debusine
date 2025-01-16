@@ -1,4 +1,4 @@
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -176,7 +176,9 @@ class TestCase(unittest.TestCase):
         return Path(temp_dir.name)
 
     @contextlib.contextmanager
-    def assertRaisesSystemExit(self, exit_code) -> Generator[None, None, None]:
+    def assertRaisesSystemExit(
+        self, exit_code: int
+    ) -> Generator[None, None, None]:
         """Assert that raises SystemExit with the specific exit_code."""
         with self.assertRaisesRegex(
             SystemExit,
@@ -297,6 +299,7 @@ class TestCase(unittest.TestCase):
         cls,
         path: Path,
         files: list[Path],
+        binaries: list[str] | None = None,
         version: str = "2.10-5",
         binnmu: bool = False,
     ) -> dict[str, Any]:
@@ -305,7 +308,7 @@ class TestCase(unittest.TestCase):
             deb822.Changes,
             path,
             files,
-            format_version="1.8",
+            binaries=binaries,
             version=version,
             binnmu=binnmu,
         )
@@ -371,6 +374,26 @@ class TestCase(unittest.TestCase):
             {"name": name, "md5sum": csum("md5", name), "size": str(len(name))}
             for name in files
         ]
+        package_list = source.dsc_fields.pop("Package-List")
+        if isinstance(package_list, str):  # pragma: no cover
+            # python-debian < 0.1.50
+            self.assertEqual(
+                package_list, f"\n {name} deb devel optional arch=any"
+            )
+        else:  # pragma: no cover
+            # python-debian >= 0.1.50
+            self.assertEqual(
+                package_list,
+                [
+                    {
+                        "package": name,
+                        "package-type": "deb",
+                        "section": "devel",
+                        "priority": "optional",
+                        "_other": "arch=any",
+                    }
+                ],
+            )
         self.assertEqual(
             source.dsc_fields,
             {
@@ -382,7 +405,6 @@ class TestCase(unittest.TestCase):
                 'Format': '3.0 (quilt)',
                 'Homepage': f'http://www.gnu.org/software/{name}/',
                 'Maintainer': 'Example Maintainer <example@example.org>',
-                "Package-List": f"\n {name} deb devel optional arch=any",
                 'Source': name,
                 'Standards-Version': '4.3.0',
                 'Version': version,

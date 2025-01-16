@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -20,9 +20,13 @@ from debusine.server.workflows.make_signed_source import (
     MakeSignedSourceWorkflow,
 )
 from debusine.server.workflows.noop import NoopWorkflow
+from debusine.server.workflows.package_publish import PackagePublishWorkflow
 from debusine.server.workflows.package_upload import PackageUploadWorkflow
 from debusine.server.workflows.piuparts import PiupartsWorkflow
 from debusine.server.workflows.qa import QAWorkflow
+from debusine.server.workflows.reverse_dependencies_autopkgtest import (
+    ReverseDependenciesAutopkgtestWorkflow,
+)
 from debusine.server.workflows.sbuild import SbuildWorkflow
 from debusine.server.workflows.update_environments import (
     UpdateEnvironmentsWorkflow,
@@ -37,9 +41,11 @@ __all__ = [
     "LintianWorkflow",
     "MakeSignedSourceWorkflow",
     "NoopWorkflow",
+    "PackagePublishWorkflow",
     "PackageUploadWorkflow",
     "PiupartsWorkflow",
     "QAWorkflow",
+    "ReverseDependenciesAutopkgtestWorkflow",
     "SbuildWorkflow",
     "UpdateEnvironmentsWorkflow",
     "Workflow",

@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,14 +12,13 @@
 from typing import ClassVar
 from unittest import mock
 
-from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 
 from debusine.artifacts.models import BareDataCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import Collection, CollectionItem, Workspace
-from debusine.test import TestHelpersMixin
+from debusine.test.django import TestCase
 from debusine.web.templatetags.debusine import (
     ui_shortcuts as template_ui_shortcuts,
 )
@@ -27,7 +26,7 @@ from debusine.web.views import ui_shortcuts
 from debusine.web.views.tests.utils import ViewTestMixin
 
 
-class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
+class CollectionViewsTests(ViewTestMixin, TestCase):
     """Tests for Collection views."""
 
     workspace_public: ClassVar[Workspace]
@@ -67,7 +66,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 )
             )
 
-    def test_list_permissions(self):
+    def test_list_permissions(self) -> None:
         """Test permissions on the collection list view."""
         response = self.client.get(
             reverse("workspaces:collections:list", kwargs={"wname": "Public"})
@@ -91,9 +90,18 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         response = self.client.get(
             reverse("workspaces:collections:list", kwargs={"wname": "Private"})
         )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.playground.create_group_role(
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            self.playground.get_default_user(),
+        )
+        response = self.client.get(
+            reverse("workspaces:collections:list", kwargs={"wname": "Private"})
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_list(self):
+    def test_list(self) -> None:
         """Test collection list view."""
         response = self.client.get(
             reverse("workspaces:collections:list", kwargs={"wname": "Public"})
@@ -176,15 +184,32 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
                 },
             )
         )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.playground.create_group_role(
+            self.workspace_private,
+            Workspace.Roles.OWNER,
+            self.playground.get_default_user(),
+        )
+        response = self.client.get(
+            reverse(
+                url_name,
+                kwargs={
+                    "wname": "Private",
+                    "ccat": CollectionCategory.WORKFLOW_INTERNAL,
+                    "cname": "private",
+                },
+            )
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_detail_permissions(self):
+    def test_detail_permissions(self) -> None:
         """Test permissions on the collection details view."""
         self.assertCollectionDetailViewPermissions(
             "workspaces:collections:detail"
         )
 
-    def test_detail(self):
+    def test_detail(self) -> None:
         """Test collection detail view."""
         response = self.client.get(
             reverse(
@@ -199,13 +224,13 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertHTMLValid(response)
 
-    def test_search_permissions(self):
+    def test_search_permissions(self) -> None:
         """Test permissions on the collection search view."""
         self.assertCollectionDetailViewPermissions(
             "workspaces:collections:search"
         )
 
-    def test_search_defaults(self):
+    def test_search_defaults(self) -> None:
         """Test collection search view."""
         response = self.client.get(
             reverse(
@@ -242,7 +267,7 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(paginator.count, 10)
         self.assertEqual(paginator.num_pages, 1)
 
-    def test_search_pagination(self):
+    def test_search_pagination(self) -> None:
         """Test collection search view pagination."""
         with mock.patch(
             "debusine.web.views.collections"
@@ -274,9 +299,9 @@ class CollectionViewsTests(ViewTestMixin, TestHelpersMixin, TestCase):
         self.assertEqual(paginator.count, 10)
         self.assertEqual(paginator.num_pages, 4)
 
-    def test_search_query_count(self):
+    def test_search_query_count(self) -> None:
         """Test that collection search makes a reasonable amount of queries."""
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(13):
             self.client.get(
                 reverse(
                     "workspaces:collections:search",

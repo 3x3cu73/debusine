@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,6 +12,7 @@ from datetime import timedelta
 from typing import ClassVar
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.utils import IntegrityError
 from django.urls import reverse
@@ -22,7 +23,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
 )
-from debusine.db.context import context
+from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
     Collection,
     CollectionItem,
@@ -30,33 +31,33 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.server.collections import DebianSuiteManager
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 
 class CollectionManagerTests(TestCase):
     """Tests for CollectionManager class."""
 
-    workspace: ClassVar[Workspace]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        super().setUpTestData()
-        with context.disable_permission_checks():
-            cls.workspace = cls.playground.create_workspace(name="test")
+    scenario = scenarios.DefaultContext()
 
     def test_create_singleton(self) -> None:
         """Create a singleton collection."""
-        collection = Collection.objects.create_singleton(
+        workspace = self.playground.create_workspace(name="test")
+        collection, _ = Collection.objects.get_or_create_singleton(
             category=CollectionCategory.PACKAGE_BUILD_LOGS,
-            workspace=self.workspace,
+            workspace=workspace,
         )
         self.assertEqual(collection.name, "_")
         self.assertEqual(
             collection.category, CollectionCategory.PACKAGE_BUILD_LOGS
         )
-        self.assertEqual(collection.workspace, self.workspace)
+        self.assertEqual(collection.workspace, workspace)
         self.assertEqual(collection.data, {})
 
     def test_create_singleton_bad_category(self) -> None:
@@ -66,35 +67,99 @@ class CollectionManagerTests(TestCase):
             f"'{CollectionCategory.TEST}' is not a singleton collection "
             f"category",
         ):
-            Collection.objects.create_singleton(
-                category=CollectionCategory.TEST, workspace=self.workspace
+            Collection.objects.get_or_create_singleton(
+                category=CollectionCategory.TEST,
+                workspace=self.scenario.workspace,
             )
+
+    def test_in_current_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter."""
+        standard_collections = list(
+            Collection.objects.filter(workspace=self.scenario.workspace)
+        )
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+
+        with context.local():
+            context.set_scope(self.scenario.scope)
+            self.assertQuerySetEqual(
+                Collection.objects.in_current_scope(),
+                [collection] + standard_collections,
+                ordered=False,
+            )
+
+        scope1 = self.playground.get_or_create_scope(name="Scope1")
+        with context.local():
+            context.set_scope(scope1)
+            self.assertQuerySetEqual(
+                Collection.objects.in_current_scope(),
+                [],
+            )
+
+    def test_in_current_scope_no_context_scope(self) -> None:
+        """Test the in_current_scope() QuerySet filter without scope set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "scope is not set"
+        ):
+            Collection.objects.in_current_scope()
+
+    def test_in_current_workspace(self) -> None:
+        """Test the in_current_workspace() QuerySet filter."""
+        standard_collections = list(
+            Collection.objects.filter(workspace=self.scenario.workspace)
+        )
+
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        context.set_scope(self.scenario.scope)
+        context.set_user(self.scenario.user)
+
+        with context.local():
+            self.scenario.workspace.set_current()
+            self.assertQuerySetEqual(
+                Collection.objects.in_current_workspace(),
+                [collection] + standard_collections,
+                ordered=False,
+            )
+
+        workspace1 = self.playground.create_workspace(name="other", public=True)
+        with context.local():
+            workspace1.set_current()
+            self.assertQuerySetEqual(
+                Collection.objects.in_current_workspace(),
+                [],
+            )
+
+    def test_in_current_workspace_no_context_workspace(self) -> None:
+        """Test in_current_workspace() without workspace set."""
+        with self.assertRaisesRegex(
+            ContextConsistencyError, "workspace is not set"
+        ):
+            Collection.objects.in_current_workspace()
 
 
 class CollectionTests(TestCase):
     """Tests for Collection class."""
 
-    user: ClassVar[User]
-    workspace: ClassVar[Workspace]
-
-    @classmethod
-    def setUpTestData(cls) -> None:
-        """Set up common test data."""
-        super().setUpTestData()
-        with context.disable_permission_checks():
-            cls.user = cls.playground.create_user(username="John")
-            cls.workspace = cls.playground.create_workspace(name="System")
+    scenario = scenarios.DefaultContext()
 
     def test_str(self) -> None:
-        """Stringification should return Id, Name and Category."""
+        """Test stringification."""
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
         collection = Collection.objects.create(
-            name=name, category=category, workspace=self.workspace
+            name=name, category=category, workspace=self.scenario.workspace
+        )
+        self.assertEqual(str(collection), f"{name}@{category}")
+
+        singleton = Collection.objects.get(
+            category=CollectionCategory.PACKAGE_BUILD_LOGS,
+            workspace=self.scenario.workspace,
         )
         self.assertEqual(
-            str(collection),
-            f"Id: {collection.id} Name: {name} Category: {category}",
+            str(singleton), f"_@{CollectionCategory.PACKAGE_BUILD_LOGS}"
         )
 
     def test_get_absolute_url(self) -> None:
@@ -102,7 +167,7 @@ class CollectionTests(TestCase):
         name = "Environments"
         category = CollectionCategory.ENVIRONMENTS
         collection = Collection.objects.create(
-            name=name, category=category, workspace=self.workspace
+            name=name, category=category, workspace=self.scenario.workspace
         )
 
         self.assertEqual(
@@ -110,7 +175,7 @@ class CollectionTests(TestCase):
             reverse(
                 "workspaces:collections:detail",
                 kwargs={
-                    "wname": self.workspace.name,
+                    "wname": self.scenario.workspace.name,
                     "ccat": category,
                     "cname": name,
                 },
@@ -123,7 +188,7 @@ class CollectionTests(TestCase):
         category = CollectionCategory.ENVIRONMENTS
 
         Collection.objects.create(
-            name=name, category=category, workspace=self.workspace
+            name=name, category=category, workspace=self.scenario.workspace
         )
 
         with (
@@ -133,7 +198,7 @@ class CollectionTests(TestCase):
             ),
         ):
             Collection.objects.create(
-                name=name, category=category, workspace=self.workspace
+                name=name, category=category, workspace=self.scenario.workspace
             )
 
         with context.disable_permission_checks():
@@ -150,7 +215,7 @@ class CollectionTests(TestCase):
             Collection.objects.create(
                 name="",
                 category=CollectionCategory.ENVIRONMENTS,
-                workspace=self.workspace,
+                workspace=self.scenario.workspace,
             )
 
     def test_category_not_empty(self) -> None:
@@ -159,7 +224,7 @@ class CollectionTests(TestCase):
             IntegrityError, "db_collection_category_not_empty"
         ):
             Collection.objects.create(
-                name="name", category="", workspace=self.workspace
+                name="name", category="", workspace=self.scenario.workspace
             )
 
     def test_retains_artifacts(self) -> None:
@@ -167,7 +232,7 @@ class CollectionTests(TestCase):
         collection = Collection.objects.create(
             name="Environments",
             category=CollectionCategory.ENVIRONMENTS,
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
         )
         self.assertEqual(
             collection.retains_artifacts, Collection.RetainsArtifacts.ALWAYS
@@ -178,27 +243,28 @@ class CollectionTests(TestCase):
         collection = Collection.objects.create(
             name="Testing",
             category=CollectionCategory.SUITE,
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
         )
         self.assertEqual(type(collection.manager), DebianSuiteManager)
 
+    @context.disable_permission_checks()
     def test_child_items_artifacts_collections(self) -> None:
         """Child items returns expected CollectionItems, artifacts, etc."""
         collection_parent_1 = Collection.objects.create(
             name="collection-1",
             category="collection-1",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
         )
         collection_parent_2 = Collection.objects.create(
             name="collection-2",
             category="collection-2",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
         )
 
         collection = Collection.objects.create(
             name="collection-3",
             category="collection-3",
-            workspace=self.workspace,
+            workspace=self.scenario.workspace,
         )
         collection_item_collection_1 = CollectionItem.objects.create(
             name="test",
@@ -206,17 +272,17 @@ class CollectionTests(TestCase):
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.COLLECTION,
             collection=collection,
-            created_by_user=self.user,
+            created_by_user=self.scenario.user,
         )
 
-        artifact, _ = self.create_artifact()
+        artifact, _ = self.playground.create_artifact()
         artifact_item_collection_1 = CollectionItem.objects.create(
             name="test-2",
             category="test-2",
             parent_collection=collection_parent_1,
             child_type=CollectionItem.Types.ARTIFACT,
             artifact=artifact,
-            created_by_user=self.user,
+            created_by_user=self.scenario.user,
         )
 
         # Used to see that is not returned when querying
@@ -229,9 +295,9 @@ class CollectionTests(TestCase):
             collection=Collection.objects.create(
                 name="collection-4",
                 category="collection-3",
-                workspace=self.workspace,
+                workspace=self.scenario.workspace,
             ),
-            created_by_user=self.user,
+            created_by_user=self.scenario.user,
         )
 
         # Collection.child_items returns all CollectionItems
@@ -278,6 +344,27 @@ class CollectionTests(TestCase):
             collection.collection_items.all(),
             [collection_item_collection_1],
         )
+
+    def test_can_display_delegate_to_workspace(self) -> None:
+        """Test the can_display predicate on public workspaces."""
+        standard_collections = list(
+            Collection.objects.filter(workspace=self.scenario.workspace)
+        )
+        collection = self.playground.create_collection(
+            name="test", category=CollectionCategory.TEST
+        )
+        with override_permission(Workspace, "can_display", AllowAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                allowed=[collection] + standard_collections,
+            )
+        with override_permission(Workspace, "can_display", DenyAll):
+            self.assertPermission(
+                "can_display",
+                users=(AnonymousUser(), self.scenario.user),
+                denied=[collection] + standard_collections,
+            )
 
 
 class CollectionItemManagerTests(TestCase):
@@ -378,10 +465,11 @@ class CollectionItemManagerTests(TestCase):
                 created_by_workflow=self.workflow,
             )
 
+    @context.disable_permission_checks()
     def test_create_from_artifact(self) -> None:
         """Verify create_from_artifact method."""
         data = {"a": "b"}
-        artifact, _ = self.create_artifact(data=data)
+        artifact, _ = self.playground.create_artifact(data=data)
 
         name = "some-name"
         collection_item = CollectionItem.objects.create_from_artifact(
@@ -411,7 +499,9 @@ class CollectionItemManagerTests(TestCase):
         data = {"a": "b"}
 
         collection = Collection.objects.create(
-            name="collection", category=category, workspace=self.workspace
+            name="collection",
+            category=category,
+            workspace=self.workspace,
         )
 
         collection_item = CollectionItem.objects.create_from_collection(
@@ -432,10 +522,11 @@ class CollectionItemManagerTests(TestCase):
         self.assertEqual(collection_item.data, data)
         self.assertEqual(collection_item.created_by_user, self.user)
 
+    @context.disable_permission_checks()
     def test_drop_full_history(self) -> None:
         """Verify drop_full_history method."""
         data = {"a": "b"}
-        artifact, _ = self.create_artifact(data=data)
+        artifact, _ = self.playground.create_artifact(data=data)
 
         self.collection.full_history_retention_period = timedelta(days=2)
         self.collection.save()
@@ -483,10 +574,11 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
+    @context.disable_permission_checks()
     def test_drop_full_history_no_retention_period(self) -> None:
         """Verify drop_full_history method without retention_period."""
         data = {"a": "b"}
-        artifact, _ = self.create_artifact(data=data)
+        artifact, _ = self.playground.create_artifact(data=data)
 
         collection_item_removed = CollectionItem.objects.create(
             parent_collection=self.collection,
@@ -531,10 +623,11 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep.artifact)
 
+    @context.disable_permission_checks()
     def test_drop_metadata(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
-        artifact, _ = self.create_artifact(data=data)
+        artifact, _ = self.playground.create_artifact(data=data)
 
         self.collection.full_history_retention_period = timedelta(days=1)
         self.collection.metadata_only_retention_period = timedelta(days=1)
@@ -583,10 +676,11 @@ class CollectionItemManagerTests(TestCase):
         collection_item_keep.refresh_from_db()
         self.assertIsNotNone(collection_item_keep)
 
+    @context.disable_permission_checks()
     def test_drop_metadata_no_retention_period(self) -> None:
         """Verify drop_metadata method."""
         data = {"a": "b"}
-        artifact, _ = self.create_artifact(data=data)
+        artifact, _ = self.playground.create_artifact(data=data)
 
         collection_item_removed = CollectionItem.objects.create(
             parent_collection=self.collection,
@@ -635,9 +729,10 @@ class CollectionItemManagerTests(TestCase):
 class CollectionItemTests(TestCase):
     """Tests for CollectionItem class."""
 
+    @context.disable_permission_checks()
     def setUp(self) -> None:
         """Create objects for the tests."""
-        self.artifact, _ = self.create_artifact()
+        self.artifact, _ = self.playground.create_artifact()
 
         self.workspace = self.playground.create_workspace(name="System")
         self.collection = Collection.objects.create(
@@ -900,6 +995,7 @@ class CollectionItemTests(TestCase):
                 created_by_user=self.user,
             )
 
+    @context.disable_permission_checks()
     def test_debian_environments_no_more_than_one_codename_architecture(
         self,
     ) -> None:
@@ -912,7 +1008,7 @@ class CollectionItemTests(TestCase):
         category = ArtifactCategory.SYSTEM_TARBALL
         data = {"codename": "bookworm", "architecture": "amd64"}
 
-        artifact_1, _ = self.create_artifact(category=category)
+        artifact_1, _ = self.playground.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64",
             category=category,
@@ -925,7 +1021,7 @@ class CollectionItemTests(TestCase):
         )
 
         # Can be created because the previous one is removed
-        artifact_2, _ = self.create_artifact(category=category)
+        artifact_2, _ = self.playground.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64-2",
             category=category,
@@ -937,7 +1033,7 @@ class CollectionItemTests(TestCase):
         )
 
         # Can be created because it's different variant
-        artifact_3, _ = self.create_artifact(category=category)
+        artifact_3, _ = self.playground.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64-3",
             category=category,
@@ -949,7 +1045,7 @@ class CollectionItemTests(TestCase):
         )
 
         # Can be created because it's different backend
-        artifact_4, _ = self.create_artifact(category=category)
+        artifact_4, _ = self.playground.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64-4",
             category=category,
@@ -961,7 +1057,7 @@ class CollectionItemTests(TestCase):
         )
 
         # Can be created: duplicated but in a different collection
-        artifact_5, _ = self.create_artifact(category=category)
+        artifact_5, _ = self.playground.create_artifact(category=category)
         CollectionItem.objects.create(
             name="bookworm-amd64-5",
             category=category,
@@ -978,7 +1074,7 @@ class CollectionItemTests(TestCase):
 
         # Cannot be created because already one active artifact
         # with the same data in the same collection (from artifact_3).
-        artifact_6, _ = self.create_artifact(category=category)
+        artifact_6, _ = self.playground.create_artifact(category=category)
         msg = "db_collectionitem_unique_debian_environment"
         with self.assertRaisesRegex(IntegrityError, msg):
             CollectionItem.objects.create(

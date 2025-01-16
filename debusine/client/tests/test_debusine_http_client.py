@@ -1,4 +1,4 @@
-# Copyright 2023-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,7 +14,7 @@ from collections import deque
 from importlib.metadata import version
 from itertools import count
 from typing import Any
-from unittest import TestCase, mock, skipIf
+from unittest import mock, skipIf
 
 import requests
 import responses
@@ -22,7 +22,7 @@ import responses
 from debusine.client import exceptions
 from debusine.client.debusine_http_client import DebusineHttpClient
 from debusine.client.models import StrictBaseModel
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 try:  # pragma: no cover
     from responses.registries import OrderedRegistry
@@ -39,7 +39,7 @@ class TestResponse(StrictBaseModel):
     page: int | None = None
 
 
-class DebusineHttpClientTests(TestHelpersMixin, TestCase):
+class DebusineHttpClientTests(TestCase):
     """Tests for the DebusineHttpClient."""
 
     def setUp(self) -> None:
@@ -113,7 +113,7 @@ class DebusineHttpClientTests(TestHelpersMixin, TestCase):
             if pageno > 1:
                 body["previous"] = base_url + f"?page={pageno - 1}"
 
-            from responses.matchers import query_string_matcher  # type: ignore
+            from responses.matchers import query_string_matcher
 
             url_without_query_string, _, query_string = url.partition("?")
 

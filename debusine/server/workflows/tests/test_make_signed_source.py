@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,13 +12,24 @@ from collections.abc import Sequence
 from itertools import chain
 from typing import Any
 
-from debusine.artifacts.models import ArtifactCategory
+from debusine.artifacts.models import ArtifactCategory, KeyPurpose
 from debusine.client.models import LookupChildType
+from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
-from debusine.server.workflows.models import BaseWorkflowData
-from debusine.tasks.models import BaseDynamicTaskData, LookupMultiple, TaskTypes
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    MakeSignedSourceWorkflowData,
+    SbuildWorkflowData,
+)
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
@@ -74,7 +85,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
     def orchestrate(
         self,
-        task_data: dict[str, Any],
+        task_data: MakeSignedSourceWorkflowData,
         architectures: Sequence[str],
         create_sbuild_promises: bool,
         extra_sbuild_architectures: Sequence[str] | None = None,
@@ -101,14 +112,27 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 """Populate the pipeline."""
                 if create_sbuild_promises:
                     sbuild = self.work_request.create_child(
-                        task_type=TaskTypes.WORKFLOW, task_name="sbuild"
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(source_artifact=1),
+                            target_distribution="debian:bookworm",
+                            architectures=[
+                                *architectures,
+                                *(extra_sbuild_architectures or []),
+                            ],
+                        ),
                     )
                     for arch in chain(
                         architectures, extra_sbuild_architectures or []
                     ):
                         child = sbuild.create_child(
                             task_name="sbuild",
-                            task_data={"host_architecture": arch},
+                            task_data=SbuildData(
+                                input=SbuildInput(source_artifact=1),
+                                host_architecture=arch,
+                                environment="debian/match:codename=bookworm",
+                            ),
                         )
 
                         self.provides_artifact(
@@ -143,24 +167,28 @@ class MakeSignedSourceWorkflowTests(TestCase):
         """Test populate."""
         # Expected architectures as per intersection of architectures
         # of signing_template_artifacts and binary_artifacts
-        architectures = ("amd64", "i386")
+        architectures = ["amd64", "i386"]
 
         root = self.orchestrate(
-            task_data={
-                "architectures": architectures,
-                "binary_artifacts": [
-                    f"internal@collections/name:build-{arch}"
-                    for arch in (*architectures, "arm64")
-                ],
-                "signing_template_artifacts": [
-                    f"internal@collections/name:signing-{arch}"
-                    for arch in architectures
-                ],
-                "vendor": "debian",
-                "codename": "bookworm",
-                "purpose": "uefi",
-                "key": 80,
-            },
+            task_data=MakeSignedSourceWorkflowData(
+                architectures=architectures,
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:build-{arch}"
+                        for arch in (*architectures, "arm64")
+                    ]
+                ),
+                signing_template_artifacts=LookupMultiple.parse_obj(
+                    [
+                        f"internal@collections/name:signing-{arch}"
+                        for arch in architectures
+                    ]
+                ),
+                vendor="debian",
+                codename="bookworm",
+                purpose=KeyPurpose.UEFI,
+                key=80,
+            ),
             architectures=architectures,
             create_sbuild_promises=True,
             extra_sbuild_architectures=("arm64",),
@@ -177,7 +205,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
         )
         self.assertEqual(extract_for_signings.count(), len(architectures))
 
-        signs = make_signed_source.children.filter(task_name="sign")
+        signs = make_signed_source.children.filter(
+            task_type=TaskTypes.SIGNING, task_name="sign"
+        )
         self.assertEqual(signs.count(), len(architectures))
 
         assemble_sign_sources = make_signed_source.children.filter(
@@ -186,7 +216,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
         self.assertEqual(assemble_sign_sources.count(), len(architectures))
 
         sbuild_workflows = make_signed_source.children.filter(
-            task_name="sbuildworkflow"
+            task_type=TaskTypes.WORKFLOW, task_name="sbuild"
         )
         self.assertEqual(sbuild_workflows.count(), len(architectures))
 
@@ -362,32 +392,33 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
         task_data["architectures"] specifies only one architecture.
         """
-        architectures = ("amd64",)
+        with context.disable_permission_checks():
+            architectures = ["amd64"]
 
-        binary_artifact = (
-            self.playground.create_minimal_binary_packages_artifact(
-                "hello", "1.0.0", "1.0.0", "amd64"
+            binary_artifact = (
+                self.playground.create_minimal_binary_packages_artifact(
+                    "hello", "1.0.0", "1.0.0", "amd64"
+                )
             )
-        )
-        signing_artifact = self.create_signing_template_artifact("amd64")
+            signing_artifact = self.create_signing_template_artifact("amd64")
 
-        self.playground.create_minimal_binary_packages_artifact(
-            "hello2", "1.0.0", "1.0.0", "i386"
-        )
-        self.create_signing_template_artifact("i386")
+            self.playground.create_minimal_binary_packages_artifact(
+                "hello2", "1.0.0", "1.0.0", "i386"
+            )
+            self.create_signing_template_artifact("i386")
 
         root = self.orchestrate(
-            task_data={
-                "binary_artifacts": [f"{binary_artifact.id}@artifacts"],
-                "signing_template_artifacts": [
-                    f"{signing_artifact.id}@artifacts"
-                ],
-                "vendor": "debian",
-                "codename": "bookworm",
-                "purpose": "uefi",
-                "key": 80,
-                "architectures": architectures,
-            },
+            task_data=MakeSignedSourceWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                signing_template_artifacts=LookupMultiple.parse_obj(
+                    [signing_artifact.id]
+                ),
+                vendor="debian",
+                codename="bookworm",
+                purpose=KeyPurpose.UEFI,
+                key=80,
+                architectures=architectures,
+            ),
             architectures=architectures,
             create_sbuild_promises=False,
         )

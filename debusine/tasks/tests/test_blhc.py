@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,7 +10,6 @@
 """Unit tests for the blhc task support on the worker."""
 import itertools
 from pathlib import Path
-from unittest import TestCase
 from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
@@ -25,10 +24,10 @@ from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class BlhcTaskTests(TestHelpersMixin, ExternalTaskHelperMixin[Blhc], TestCase):
+class BlhcTaskTests(ExternalTaskHelperMixin[Blhc], TestCase):
     """Test the Blhc Task class."""
 
     SAMPLE_TASK_DATA = {

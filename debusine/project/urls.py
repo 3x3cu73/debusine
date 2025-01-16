@@ -1,4 +1,4 @@
-# Copyright 2019, 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,36 +11,71 @@
 debusine URL Configuration.
 
 Debusine supports multi-tenancy by setting the current scope using the
-`/{scope}/` prefix at the beginning of most URLs.
+``/{scope}/`` prefix at the beginning of most URLs.
 
 This is implemented in Django by using a middleware to detect the scope from
 URL, and then setting `request.urlconf` to point to the urlconf to use to
 resolve URLs for that scope.
 
-To ease transition from legacy unscoped URLs, generated urlconfs contain
-unscoped versions of URL paths that redirect to their scoped versions.
-
-API calls use the unscoped `/api/` prefix in URLs. Scope for API calls is
+API calls use the unscoped ``/api/`` prefix in URLs. Scope for API calls is
 provided using the `X-Debusine-Scope: name` HTTP header. If the header is
 missing, Debusine will use the `DEBUSINE_DEFAULT_SCOPE` setting.
 
-`/admin/` and `/api-auth/` do not need a default scope to work, and are thus
-left unscoped.
+Unscoped service views are placed in ``/-/``
 
-To prevent ambiguity, scope names are validated against a list of reserved
-keywords, which contains prefixes used for non-scoped URLs.
+To ease transition from legacy unscoped URLs, generated urlconfs contain
+best-effort redirects from the old versions of URLs to the new ones. To prevent
+ambiguity, scope names are validated against a list of reserved keywords, which
+contains prefixes used for non-scoped URLs.
 """
 from typing import Any
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, re_path
+from django.contrib.auth import views as auth_views
+from django.urls import URLPattern, URLResolver, include, path, re_path
 from django.views.generic import RedirectView
+
+from debusine.web.views.auth import LogoutView
+from debusine.web.views.task_status import TaskStatusView
 
 # from django.conf import settings
 
 # if settings.DEBUG:
 #     import debug_toolbar
+
+service_urlpatterns: list[URLPattern | URLResolver] = [
+    path("admin/", admin.site.urls),
+    path("status/queue/", TaskStatusView.as_view(), name="task-status"),
+    path(
+        "status/workers/",
+        include("debusine.web.urls.workers", namespace="workers"),
+    ),
+    path(
+        "user/",
+        include("debusine.web.urls.user", namespace="user"),
+    ),
+    path(
+        "login/",
+        auth_views.LoginView.as_view(
+            template_name="account/login.html",
+            extra_context={"is_login_view": True},
+        ),
+        name="login",
+    ),
+    path(
+        "logout/",
+        LogoutView.as_view(
+            template_name="account/logged_out.html",
+            extra_context={"is_logout_view": True},
+        ),
+        name="logout",
+    ),
+    path(
+        "signon/",
+        include("debusine.web.urls.signon", namespace="signon"),
+    ),
+]
 
 
 def make_urlpatterns(scope: str) -> list[Any]:
@@ -52,6 +87,7 @@ def make_urlpatterns(scope: str) -> list[Any]:
     """
     return [
         path('api/', include('debusine.server.urls', namespace='api')),
+        path("-/", include(service_urlpatterns)),
         path("", include("debusine.web.urls.homepage", namespace="homepage")),
         re_path(
             fr"^{scope}/(?:workspace)/(?P<path>.+)",
@@ -62,16 +98,54 @@ def make_urlpatterns(scope: str) -> list[Any]:
             ),
         ),
         path(f"{scope}/", include('debusine.web.urls')),
-        path("admin/", admin.site.urls),
         path(
-            'api-auth/',
-            include('rest_framework.urls', namespace='rest_framework'),
+            'api-auth/<path:path>',
+            RedirectView.as_view(
+                url="/api/auth/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "accounts/oidc_callback/<name>/",
+            RedirectView.as_view(
+                pattern_name="signon:oidc_callback", permanent=True
+            ),
+        ),
+        path(
+            "accounts/bind_identity/<name>/",
+            RedirectView.as_view(
+                pattern_name="signon:bind_identity", permanent=True
+            ),
         ),
         re_path(
-            r"^(?P<path>(?:accounts|work-request|workers|workspace|"
-            r"artifact|user|task-status)/.+)",
+            r"^(?P<path>(?:accounts|workspace|artifact)/.+)",
             RedirectView.as_view(
                 url=f"/{settings.DEBUSINE_DEFAULT_SCOPE}/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "task-status/<path:path>",
+            RedirectView.as_view(
+                url="/-/status/queue/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "workers/<path:path>",
+            RedirectView.as_view(
+                url="/-/status/workers/%(path)s",
+                permanent=True,
+                query_string=True,
+            ),
+        ),
+        path(
+            "user/<path:path>",
+            RedirectView.as_view(
+                url="/-/user/%(path)s",
                 permanent=True,
                 query_string=True,
             ),

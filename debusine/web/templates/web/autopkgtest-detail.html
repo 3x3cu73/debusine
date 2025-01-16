@@ -3,7 +3,7 @@
 {% block content %}
     <h1>Autopkgtest run for {{ request_data.task_description }}</h1>
     <p>
-        <a href="{% url "work_requests:detail" pk=work_request.pk %}?view=generic">Generic view</a>
+        <a href="{{ work_request.get_absolute_url }}?view=generic">Generic view</a>
     </p>
     <ul>
         <li>
@@ -28,11 +28,11 @@
         {% if request_data.include_tests %}<li>Include tests: {{ request_data.include_tests|join:", " }}</li>{% endif %}
         {% if request_data.exclude_tests %}<li>Exclude tests: {{ request_data.exclude_tests|join:", " }}</li>{% endif %}
         <li>Debug level: {{ request_data.debug_level }}</li>
-        {% if request_data.extra_apt_sources %}
+        {% if request_data.extra_repositories %}
             <li>
                 Extra APT sources:
                 <ul>
-                    {% for source in request_data.extra_apt_sources %}
+                    {% for source in request_data.extra_repositories %}
                         <li>
                             <code>{{ source }}</code>
                         </li>
@@ -77,8 +77,8 @@
                 </li>
             {% endfor %}
             <li>
-                Output: <a href="{% url "artifacts:detail" artifact_id=result_artifact.id %}">{{ result_artifact.id }}</a>
-                (<a href="{% url "artifacts:download" artifact_id=result_artifact.id %}?archive=tar.gz">download</a>)
+                Output: <a href="{{ result_artifact.get_absolute_url }}">{{ result_artifact.id }}</a>
+                (<a href="{{ result_artifact.get_absolute_url_download }}?archive=tar.gz">download</a>)
             </li>
         </ul>
     {% endif %}

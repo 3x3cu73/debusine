@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,14 +10,17 @@
 """debusine-admin command to create workspaces."""
 
 from datetime import timedelta
+from typing import Any, NoReturn
 
 from django.core.exceptions import ValidationError
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Collection, FileStore, Scope, Workspace
+from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
+
+# TODO: this is deprecated in favor of the 'workspace' command
 
 
 class Command(DebusineBaseCommand):
@@ -25,7 +28,7 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new workspace"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workspace command."""
         parser.add_argument(
             "scope_workspace",
@@ -59,14 +62,24 @@ class Command(DebusineBaseCommand):
                 "workspace (default: create singleton collections)"
             ),
         )
+        parser.add_argument(
+            "--with-owners-group",
+            type=str,
+            nargs="?",
+            metavar="name",
+            help="Name of the owners groups for the workspace"
+            " (optional name defaults to Owners-workspacename)",
+        )
 
     @context.disable_permission_checks()
-    def handle(self, scope_workspace: str, *args, **options):
+    def handle(
+        self, scope_workspace: str, *args: Any, **options: Any
+    ) -> NoReturn:
         """Create the workspace."""
         scope_name, workspace_name = scope_workspace.split("/", 1)
         try:
             scope = Scope.objects.get(name=scope_name)
-            workspace = Workspace(
+            workspace, _ = Workspace.objects.get_or_create(
                 name=workspace_name,
                 default_file_store=FileStore.default(),
                 scope=scope,
@@ -85,7 +98,18 @@ class Command(DebusineBaseCommand):
             workspace.save()
             if options["singleton_collections"]:
                 for category in SINGLETON_COLLECTION_CATEGORIES:
-                    Collection.objects.create_singleton(category, workspace)
+                    Collection.objects.get_or_create_singleton(
+                        category, workspace
+                    )
+
+            # Make sure the workspace has an Owners group
+            if options["with_owners_group"] is None:
+                options["with_owners_group"] = "Owners-" + workspace_name
+            admin_group = Group.objects.get(
+                scope=scope, name=options["with_owners_group"]
+            )
+
+            admin_group.assign_role(workspace, "owner")
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),
@@ -99,6 +123,11 @@ class Command(DebusineBaseCommand):
         except Scope.DoesNotExist:
             raise CommandError(
                 f'Scope "{scope_name}" not found',
+                returncode=3,
+            )
+        except Group.DoesNotExist:
+            raise CommandError(
+                f'Group "{options["with_owners_group"]}" not found',
                 returncode=3,
             )
 

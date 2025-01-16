@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -15,7 +15,8 @@ from pathlib import Path
 from shutil import rmtree
 from subprocess import CalledProcessError, CompletedProcess, DEVNULL, PIPE
 from tempfile import NamedTemporaryFile, mkdtemp
-from typing import cast
+from textwrap import dedent
+from typing import Any, cast
 from unittest.mock import ANY, MagicMock, call, create_autospec, patch
 
 import yaml
@@ -26,6 +27,7 @@ from debusine.tasks import Noop
 from debusine.tasks.executors.base import (
     ExecutorImageCategory,
     ExecutorInterface,
+    ExecutorStatistics,
     ImageImportError,
     InstanceNotRunning,
     executor_class,
@@ -38,6 +40,7 @@ from debusine.tasks.executors.incus import (
     IncusLXCImageCache,
     IncusVMExecutor,
     IncusVMImageCache,
+    log,
     run_incus_cmd,
 )
 from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
@@ -48,23 +51,29 @@ class RunIncusCmdTest(TestCase):
     """Unit tests for run_incus_cmd."""
 
     @patch("debusine.tasks.executors.incus.check_output")
-    def test_run_incus_cmd(self, check_output) -> None:
+    def test_run_incus_cmd(self, check_output: MagicMock) -> None:
         """Test that run_incus_cmd is a thin wrapper around check_output."""
         check_output.return_value = "output"
         output = run_incus_cmd("testing", "123")
         self.assertEqual(output, "output")
         check_output.assert_called_with(
-            ["incus", "testing", "123"], encoding="utf-8"
+            ["incus", "testing", "123"],
+            text=True,
+            encoding="utf-8",
+            stderr=None,
         )
 
     @patch("debusine.tasks.executors.incus.check_output")
-    def test_run_incus_cmd_suppress_stderr(self, check_output) -> None:
+    def test_run_incus_cmd_suppress_stderr(
+        self, check_output: MagicMock
+    ) -> None:
         """Test that run_incus_cmd can suppress stderr."""
         check_output.return_value = "output"
         output = run_incus_cmd("testing", "123", suppress_stderr=True)
         self.assertEqual(output, "output")
         check_output.assert_called_with(
             ["incus", "testing", "123"],
+            text=True,
             encoding="utf-8",
             stderr=DEVNULL,
         )
@@ -154,7 +163,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         return path
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_image_in_cache_uncached(self, run_incus_cmd) -> None:
+    def test_image_in_cache_uncached(self, run_incus_cmd: MagicMock) -> None:
         """Test that image_in_cache fails to find a cached image."""
         run_incus_cmd.side_effect = CalledProcessError(
             cmd=["incus"], returncode=1
@@ -165,7 +174,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_image_in_cache_cached(self, run_incus_cmd) -> None:
+    def test_image_in_cache_cached(self, run_incus_cmd: MagicMock) -> None:
         """Test that image_in_cache finds cached image."""
         run_incus_cmd.return_value = "Fingerprint: abc123\n"
         self.assertTrue(self.image_cache.image_in_cache(self.artifact))
@@ -174,7 +183,7 @@ class IncusImageCacheCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         )
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_process_downloaded_image(self, run_incus_cmd) -> None:
+    def test_process_downloaded_image(self, run_incus_cmd: MagicMock) -> None:
         """
         Test that process_downloaded_image calls build_incus_image and uploads.
 
@@ -450,7 +459,7 @@ class IncusVMImageCacheTests(IncusImageCacheCommonTests):
         self.assertEqual(image, b"qcow!")
 
     @patch("debusine.tasks.executors.incus.check_call")
-    def test_prepare_raw_incus_image(self, check_call) -> None:
+    def test_prepare_raw_incus_image(self, check_call: MagicMock) -> None:
         """Test that prepare converts raw images."""
         self.artifact.data["image_format"] = "raw"
         self.artifact.data["filename"] = "image.tar.xz"
@@ -599,7 +608,7 @@ class IncusExecutorCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
             self.debusine_api, create_image=True, system_image=self.uses_images
         )
 
-        def fake_run_incus_cmd(*args: str, **kwargs) -> str:
+        def fake_run_incus_cmd(*args: str, **kwargs: Any) -> str:
             """Fake for run_incus_cmd."""
             if args == ("image", "info", "artifact/42"):
                 raise CalledProcessError(cmd=("incus",) + args, returncode=1)
@@ -637,11 +646,102 @@ class IncusExecutorCommonTests(ExternalTaskHelperMixin[Noop], TestCase):
         self.assertIsInstance(incus_instance, IncusInstance)
 
     @patch("debusine.tasks.executors.incus.run_incus_cmd")
-    def test_clean_up_image(self, run_incus_cmd) -> None:
+    def test_clean_up_image(self, run_incus_cmd: MagicMock) -> None:
         """Test that IncusImageCache.clean_up_image removes incus images."""
         assert issubclass(self.executor_cls, IncusExecutorMixin)
         self.executor_cls.clean_up_image(42)
         run_incus_cmd.assert_called_once_with("image", "rm", "artifact/42")
+
+    def test_get_statistics_without_instance(self) -> None:
+        """`get_statistics` returns empty statistics without an instance."""
+        self.assertEqual(
+            self.executor_cls.get_statistics(None), ExecutorStatistics()
+        )
+
+    def test_get_statistics_with_instance(self) -> None:
+        """`get_statistics` returns all statistics with an instance."""
+        instance = IncusInstance("image-name")
+        instance._instance = "instance"
+        run_result = MagicMock()
+        run_result.returncode = 0
+        run_result.stdout = dedent(
+            """\
+            # HELP incus_cpu_effective_total The total number of effective CPUs.
+            # TYPE incus_cpu_effective_total gauge
+            incus_cpu_effective_total{name="instance"} 2
+            incus_cpu_effective_total{name="other-instance"} 4
+            # HELP incus_filesystem_avail_bytes The number of available space in bytes.
+            # TYPE incus_filesystem_avail_bytes gauge
+            incus_filesystem_avail_bytes{mountpoint="/",name="instance"} 1e+10
+            incus_filesystem_avail_bytes{mountpoint="/build",name="instance"} 6.7e+10
+            incus_filesystem_avail_bytes{mountpoint="/",name="other-instance"} 1e+10
+            # HELP incus_filesystem_size_bytes The size of the filesystem in bytes.
+            # TYPE incus_filesystem_size_bytes gauge
+            incus_filesystem_size_bytes{mountpoint="/",name="instance"} 2e+10
+            incus_filesystem_size_bytes{mountpoint="/build",name="instance"} 7.4e+10
+            incus_filesystem_size_bytes{mountpoint="/",name="other-instance"} 2e+10
+            # HELP incus_memory_MemFree_bytes The amount of free memory.
+            # TYPE incus_memory_MemFree_bytes gauge
+            incus_memory_MemFree_bytes{name="instance"} 2.0e+9
+            incus_memory_MemFree_bytes{name="other-instance"} 3.1e+9
+            # HELP incus_memory_MemTotal_bytes The amount of used memory.
+            # TYPE incus_memory_MemTotal_bytes gauge
+            incus_memory_MemTotal_bytes{name="instance"} 2.1e+9
+            incus_memory_MemTotal_bytes{name="other-instance"} 3.2e+9
+            # HELP incus_warnings_total The number of active warnings.
+            # TYPE incus_warnings_total counter
+            incus_warnings_total 0
+            """  # noqa: E501
+        )
+
+        with patch(
+            "subprocess.run", autospec=True, return_value=run_result
+        ) as mock_run:
+            statistics = self.executor_cls.get_statistics(instance)
+
+        mock_run.assert_called_once_with(
+            ["incus", "query", "/1.0/metrics"],
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        self.assertEqual(
+            statistics,
+            ExecutorStatistics(
+                memory=100_000_000,
+                disk_space=17_000_000_000,
+                available_memory=2_100_000_000,
+                available_disk_space=94_000_000_000,
+                cpu_count=2,
+            ),
+        )
+
+    def test_get_statistics_with_instance_limited_details(self) -> None:
+        """`get_statistics` only returns statistics that are available."""
+        instance = IncusInstance("image-name")
+        instance._instance = "instance"
+        run_result = MagicMock()
+        run_result.returncode = 0
+        run_result.stdout = dedent(
+            """\
+            # HELP incus_cpu_effective_total The total number of effective CPUs.
+            # TYPE incus_cpu_effective_total gauge
+            incus_cpu_effective_total{name="instance"} 2
+            """  # noqa: E501
+        )
+
+        with patch(
+            "subprocess.run", autospec=True, return_value=run_result
+        ) as mock_run:
+            statistics = self.executor_cls.get_statistics(instance)
+
+        mock_run.assert_called_once_with(
+            ["incus", "query", "/1.0/metrics"],
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        self.assertEqual(statistics, ExecutorStatistics(cpu_count=2))
 
 
 class IncusLXCExecutorTests(IncusExecutorCommonTests):
@@ -812,27 +912,42 @@ class IncusInstanceTests(TestCase):
         self._spin_until_started_mock.assert_called_once_with()
 
     @patch("subprocess.run")
-    def test_spin_until_started(self, run) -> None:
-        """Test that spin_until_started() run true until it succeeds."""
+    def test_spin_until_started(self, run: MagicMock) -> None:
+        """Test that spin_until_started() spins until it succeeds."""
         count = 0
 
-        def fake_run(args: list[str], **kwargs) -> CompletedProcess[str]:
+        def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
             """
             Fake for subprocess.run().
 
             Pretend to spin once.
             """
             nonlocal count
-            if count == 2:
-                returncode = 0
-                stderr = ""
-            else:
-                count += 1
+            returncode = 0
+            stdout = ""
+            stderr = ""
+            if count == 0:
                 returncode = 1
                 stderr = "Error: VM agent isn't currently running\n"
+            elif count == 1:
+                returncode = 1
+                stderr = (
+                    "Failed to connect to system scope bus via local "
+                    "transport: No such file or directory\n"
+                )
+            elif count == 2:
+                returncode = 1
+                stdout = "initializing\n"
+            elif count == 3:
+                returncode = 1
+                stdout = "starting\n"
+            else:
+                stdout = "running\n"
+            count += 1
             return CompletedProcess(
                 args=args,
                 returncode=returncode,
+                stdout=stdout,
                 stderr=stderr,
             )
 
@@ -842,25 +957,58 @@ class IncusInstanceTests(TestCase):
         self.instance._spin_until_started(sleep_time=0, timeout=2)
 
         run.assert_called_with(
-            ["incus", "exec", self.instance._instance, "true"],
-            stderr=PIPE,
+            [
+                "incus",
+                "exec",
+                self.instance._instance,
+                "systemctl",
+                "is-system-running",
+            ],
+            capture_output=True,
             text=True,
         )
 
     @patch("subprocess.run")
-    def test_spin_until_started_unexpected_failure(self, run) -> None:
+    def test_spin_until_started_unexpected_failure(
+        self, run: MagicMock
+    ) -> None:
         """Test that spin_until_started() may raise InstanceNotRunning."""
-        run.return_value = CompletedProcess(
-            args=("...",), returncode=1, stderr="Something weird"
-        )
+        count = 0
+
+        def fake_run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
+            """
+            Fake for subprocess.run().
+
+            Pretend to spin once.
+            """
+            nonlocal count
+            returncode = 0
+            stdout = ""
+            stderr = ""
+            if count == 0:
+                returncode = 1
+                stderr = "Something weird"
+            else:
+                returncode = 0
+                stdout = "running\n"
+            count += 1
+            return CompletedProcess(
+                args=args,
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr,
+            )
+
+        run.side_effect = fake_run
 
         self.instance._instance = "fake-instance"
 
-        with self.assertRaisesRegex(
-            InstanceNotRunning,
-            r"Unexpected response from exec true: 1: Something weird",
+        with self.assertLogsContains(
+            "Unexpected response from exec systemctl is-system-running: "
+            "returncode: 1, stdout: , stderr: Something weird",
+            logger=log,
         ):
-            self.instance._spin_until_started(timeout=5)
+            self.instance._spin_until_started(sleep_time=0, timeout=5)
 
     def test_spin_until_started_times_out(self) -> None:
         """Test that spin_until_started() times out."""
@@ -963,7 +1111,7 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
-    def test_run(self, run) -> None:
+    def test_run(self, run: MagicMock) -> None:
         """Test that run() executes commands as root."""
         self.patch_spin_until_started()
         self.instance.start()
@@ -982,7 +1130,7 @@ class IncusInstanceTests(TestCase):
         )
 
     @patch("subprocess.run")
-    def test_run_as_root(self, run) -> None:
+    def test_run_as_root(self, run: MagicMock) -> None:
         """Test that run() executes commands as non-root."""
         self.patch_spin_until_started()
         self.instance.start()

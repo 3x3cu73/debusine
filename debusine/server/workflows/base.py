@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -13,6 +13,7 @@ See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
 import logging
+import typing
 from abc import ABCMeta, abstractmethod
 from collections.abc import Iterable
 from typing import Any, TypeVar, TypedDict, cast
@@ -22,12 +23,19 @@ from django.contrib.auth.models import AnonymousUser
 from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
+    CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
     DebianUpload,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.models import (
+    Artifact,
+    ArtifactRelation,
+    Collection,
     CollectionItem,
     TaskDatabase,
     User,
@@ -51,6 +59,7 @@ from debusine.tasks.models import (
     ActionUpdateCollectionWithArtifacts,
     ActionUpdateCollectionWithData,
     BaseDynamicTaskData,
+    BaseTaskData,
     LookupMultiple,
     LookupSingle,
     TaskTypes,
@@ -155,7 +164,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 return False
 
             if dynamic_task_data is not None:
-                self.work_request.dynamic_task_data = dynamic_task_data.dict()
+                self.work_request.dynamic_task_data = (
+                    model_to_json_serializable_dict(
+                        dynamic_task_data, exclude_unset=True
+                    )
+                )
                 self.work_request.save()
                 self.dynamic_data = self.dynamic_task_data_type(
                     **self.work_request.dynamic_task_data
@@ -281,11 +294,13 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             workspace: Workspace
             user: User | AnonymousUser
             workflow_root: WorkRequest | None
+            expect_type: LookupChildType
 
         lookup_kwargs: LookupKwargs = {
             "workspace": work_request.workspace,
             "user": work_request.created_by or AnonymousUser(),
             "workflow_root": work_request.get_workflow_root(),
+            "expect_type": LookupChildType.ARTIFACT_OR_PROMISE,
         }
 
         if isinstance(lookup, LookupMultiple):
@@ -309,7 +324,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def work_request_ensure_child(
         self,
         task_name: str,
-        task_data: dict[str, Any],
+        task_data: BaseTaskData,
         workflow_data: WorkRequestWorkflowData,
         task_type: TaskTypes = TaskTypes.WORKER,
     ) -> WorkRequest:
@@ -321,12 +336,10 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         try:
             return self.work_request.children.get(
                 task_name=task_name,
-                task_data=task_data,
-                workflow_data_json=(
-                    workflow_data.dict(exclude_unset=True)
-                    if workflow_data
-                    else {}
+                task_data=model_to_json_serializable_dict(
+                    task_data, exclude_unset=True
                 ),
+                workflow_data_json=workflow_data.dict(exclude_unset=True),
                 task_type=task_type,
             )
         except WorkRequest.DoesNotExist:
@@ -335,16 +348,44 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_data=task_data,
                 workflow_data=workflow_data,
                 task_type=task_type,
+                # If we're creating a sub-workflow, then the parent must
+                # already be running and therefore the child should be
+                # running too.  Any dependencies will be handled at the
+                # level of individual non-workflow work requests.
+                status=(
+                    WorkRequest.Statuses.RUNNING
+                    if task_type == TaskTypes.WORKFLOW
+                    else WorkRequest.Statuses.BLOCKED
+                ),
             )
+
+    def get_available_architectures(
+        self, *, vendor: str, codename: str
+    ) -> set[str]:
+        """Get architectures available for use with this vendor/codename."""
+        architectures = set()
+
+        for result in lookup_multiple(
+            LookupMultiple.parse_obj(
+                {"collection": vendor, "data__codename": codename}
+            ),
+            self.workspace,
+            user=self.work_request.created_by,
+            default_category=CollectionCategory.ENVIRONMENTS,
+            expect_type=LookupChildType.ARTIFACT,
+        ):
+            architectures.add(result.artifact.data.get("architecture"))
+
+        architectures.add("all")
+
+        return architectures
 
     @staticmethod
     def lookup_result_architecture(result: LookupResult) -> str:
         """Get architecture from result of looking up an artifact."""
-        if result.collection_item is not None:
-            architecture = result.collection_item.data.get("architecture")
-            if isinstance(architecture, str):
-                return architecture
-        elif result.artifact is not None:
+        architecture: str | None
+
+        if result.artifact is not None:
             artifact_data = result.artifact.create_data()
             match artifact_data:
                 case DebianBinaryPackages():
@@ -361,6 +402,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             assert isinstance(architecture, str)
             return architecture
 
+        elif result.collection_item is not None:
+            architecture = result.collection_item.data.get("architecture")
+            if isinstance(architecture, str):
+                return architecture
+
         else:
             raise ValueError(
                 "Unexpected result: must have collection_item or artifact"
@@ -370,7 +416,7 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             f"Cannot determine architecture for lookup result: {result}"
         )
 
-    def filter_artifact_lookup(
+    def filter_artifact_lookup_by_arch(
         self, lookup: LookupMultiple, architectures: Iterable[str]
     ) -> LookupMultiple:
         """Filter an artifact lookup by architecture."""
@@ -406,9 +452,109 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
 
         return {self.lookup_result_architecture(result) for result in results}
 
+    def lookup_singleton_collection(
+        self,
+        category: CollectionCategory,
+        *,
+        workspace: Workspace | None = None,
+    ) -> Collection:
+        """Look up a singleton collection related to this workflow."""
+        return lookup_single(
+            f"_@{category}",
+            workspace=workspace or self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        ).collection
+
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
+
+    @staticmethod
+    def ensure_artifact_categories(
+        artifact: Artifact, categories: typing.Collection[ArtifactCategory]
+    ) -> None:
+        """Ensure that artifact has a category in categories."""
+        if artifact.category not in categories:
+            raise TaskConfigError(
+                f'Category of "{artifact}" is not one of '
+                f"{[category.value for category in categories]}"
+            )
+
+    @staticmethod
+    def follow_artifact_relation(
+        artifact: Artifact,
+        relation_type: ArtifactRelation.Relations,
+        category: ArtifactCategory,
+    ) -> Artifact:
+        """Follow relations from artifact to find an artifact of category."""
+        try:
+            relation = artifact.relations.get(
+                type=relation_type, target__category=category
+            )
+        except ArtifactRelation.DoesNotExist:
+            raise TaskConfigError(
+                f"Unable to find an artifact of category {category.value} with "
+                f'a relationship of type {relation_type} from "{artifact}"'
+            )
+        except ArtifactRelation.MultipleObjectsReturned:
+            raise TaskConfigError(
+                f"Multiple artifacts of category {category.value} with "
+                f'a relationship of type {relation_type} from "{artifact}" '
+                f"found"
+            )
+        return relation.target
+
+    @classmethod
+    def locate_debian_source_package(cls, artifact: Artifact) -> Artifact:
+        """
+        Accept a debian:upload or debian:source-package in a workflow.
+
+        Resolve to the debian:source-package.
+        """
+        cls.ensure_artifact_categories(
+            artifact,
+            [ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+        )
+        match artifact.category:
+            case ArtifactCategory.SOURCE_PACKAGE:
+                return artifact
+            case ArtifactCategory.UPLOAD:
+                return cls.follow_artifact_relation(
+                    artifact,
+                    ArtifactRelation.Relations.EXTENDS,
+                    ArtifactCategory.SOURCE_PACKAGE,
+                )
+            case _ as unreachable:  # pragma: no cover
+                raise AssertionError(
+                    f"Unexpected artifact category: {unreachable}"
+                )
+
+    def locate_debian_source_package_lookup(
+        self, lookup: LookupSingle
+    ) -> LookupSingle:
+        """
+        Return a lookup to a debian:source-packge.
+
+        If the specified lookup returns a debian:source-package, return it.
+        If it returns a debian:upload, find the related debian:source-package
+        and return a lookup to it.
+        """
+        artifact = lookup_single(
+            lookup,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        if artifact.category == ArtifactCategory.UPLOAD:
+            source_package = self.locate_debian_source_package(artifact)
+            return f"{source_package.id}@artifacts"
+        self.ensure_artifact_categories(
+            artifact, [ArtifactCategory.SOURCE_PACKAGE]
+        )
+        return lookup
 
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:
@@ -458,6 +604,20 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                 work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
             case (TaskTypes.WORKFLOW, _):
+                match work_request.status:
+                    case (
+                        WorkRequest.Statuses.RUNNING
+                        | WorkRequest.Statuses.COMPLETED
+                        | WorkRequest.Statuses.ABORTED
+                    ):
+                        pass
+                    case _:
+                        raise WorkflowRunError(
+                            work_request,
+                            f"work request is in status {work_request.status}, "
+                            f"not running",
+                        )
+
                 try:
                     orchestrator.populate()
                 except Exception as exc:
@@ -465,7 +625,10 @@ def orchestrate_workflow(work_request: WorkRequest) -> None:
                         work_request, f"orchestrator failed: {exc}"
                     ) from exc
 
-                orchestrator.work_request.unblock_workflow_children()
+                if work_request.children.exists():
+                    orchestrator.work_request.unblock_workflow_children()
+                else:
+                    work_request.mark_completed(WorkRequest.Results.SUCCESS)
 
                 # The workflow is left running until all its children have
                 # finished.

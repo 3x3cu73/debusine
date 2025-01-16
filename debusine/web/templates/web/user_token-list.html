@@ -11,25 +11,28 @@
     <p>
         Here is an example <tt>~/.config/debusine/client/config.ini</tt> file you can use:
     </p>
-    <pre>
+    <pre id="example-config">
     [General]
     default-server = {{DEBUSINE_FQDN}}
 
     [server:{{DEBUSINE_FQDN}}]
     api-url = https://{{DEBUSINE_FQDN}}/api
-    scope = one-of-the-scopes-listed-below (or pass --scope on the command line)
+    scope = {% if only_one_scope %}{{scopes.0}}{% else %}one-of-the-scopes-listed-below{% endif %}
     token = generated-token-goes-here
     </pre>
-    <h2>Scopes</h2>
-    <ul id="scope-list">
-        {% for scope in scopes %}
-            <li>
-                {% withscope scope %}
-                    <a href="{% url 'workspaces:list' %}">{{ scope }}</a>
-                {% endwithscope %}
-            </li>
-        {% endfor %}
-    </ul>
+    {% if not only_one_scope %}
+        <h2>Scopes</h2>
+        <ul id="scope-list">
+            {% for scope in scopes %}
+                <li>
+                    {% withscope scope %}
+                        <a href="{% url 'scopes:detail' %}">{{ scope }}</a>
+                    {% endwithscope %}
+                </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    <h2>Tokens</h2>
     {% if token_list %}
         <table class="table table-sm">
             <thead>
@@ -47,7 +50,7 @@
                         <td>{{ token.created_at }}</td>
                         <td>{{ token.comment }}</td>
                         <td>
-                            <a href="{% url "user:token-delete" pk=token.pk %}">Delete</a>&nbsp;|&nbsp;<a href="{% url "user:token-edit" pk=token.pk %}">Edit</a>
+                            <a href="{% url "user:token-delete" pk=token.pk username=person.username %}">Delete</a>&nbsp;|&nbsp;<a href="{% url "user:token-edit" pk=token.pk username=person.username %}">Edit</a>
                         </td>
                     </tr>
                 {% endfor %}
@@ -57,7 +60,7 @@
                     <td colspan="5">
                         <a class="btn btn-primary btn-sm"
                            type="button"
-                           href="{% url "user:token-create" %}">Create another token</a>
+                           href="{% url "user:token-create" username=person.username %}">Create another token</a>
                     </td>
                 </tr>
             </tfoot>
@@ -65,12 +68,8 @@
     {% else %}
         <p>
             You do not currently have any tokens:
-            {% if user.is_authenticated %}
-                <a href="{% url "user:token-create" %}">create a new token</a>
-                to be able to use debusine-client.
-            {% else %}
-                you can authenticate to create one.
-            {% endif %}
+            <a href="{% url "user:token-create" username=person.username %}">create a new token</a>
+            to be able to use debusine-client.
         </p>
     {% endif %}
 {% endblock %}

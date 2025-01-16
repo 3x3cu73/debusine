@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,49 +8,36 @@
 # contained in the LICENSE file.
 """Django pages URL's for Debusine."""
 from django.urls import include, path
-
-from debusine.web.views.task_status import TaskStatusView
+from django.views.generic import RedirectView
 
 # Scoped URLs
 urlpatterns = [
-    # TODO: move to unscoped
+    # TODO Preserved for compatibility redirects only
     path(
-        "accounts/",
-        include("debusine.web.urls.accounts", namespace="accounts"),
-    ),
-    # TODO: move to unscoped, or filter by scope?
-    path(
-        "work-request/",
-        include("debusine.web.urls.work_requests", namespace="work-requests"),
-    ),
-    # TODO: move to unscoped
-    path(
-        "workers/",
-        include("debusine.web.urls.workers", namespace="workers"),
-    ),
-    path(
-        "artifact/",
-        include(
-            "debusine.web.urls.artifacts",
-            namespace="artifacts",
+        "accounts/oidc_callback/<name>/",
+        RedirectView.as_view(
+            pattern_name="signon:oidc_callback", permanent=True
         ),
     ),
-    # TODO: move to unscoped
     path(
-        "user/",
-        include(
-            "debusine.web.urls.user",
-            namespace="user",
+        "accounts/bind_identity/<name>/",
+        RedirectView.as_view(
+            pattern_name="signon:bind_identity", permanent=True
         ),
     ),
-    # TODO: move to unscoped, or filter by scope?
     path(
-        "task-status/",
-        TaskStatusView.as_view(),
-        name="task-status",
+        "",
+        include("debusine.web.urls.scopes", namespace="scopes"),
     ),
     path(
         "",
         include("debusine.web.urls.workspaces", namespace="workspaces"),
+    ),
+    path(
+        "",
+        include(
+            "debusine.web.urls.workflow_templates",
+            namespace="workflow-templates",
+        ),
     ),
 ]

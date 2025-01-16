@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -90,6 +90,7 @@ def gpg_fingerprint(public_key: bytes) -> str:
         result = ctx.key_import(public_key)
         if not getattr(result, "imported", 0):
             raise GnuPGError(f"Failed to get fingerprint of new key: {result}")
+        assert isinstance(result.imports[0].fpr, str)
         return result.imports[0].fpr
 
 

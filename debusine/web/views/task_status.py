@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -14,9 +14,10 @@ from django.views.generic import TemplateView
 
 from debusine.server.status import TaskQueueSummary, WorkerStatus
 from debusine.tasks.models import WorkerType
+from debusine.web.views.base import BaseUIView
 
 
-class TaskStatusView(TemplateView):
+class TaskStatusView(BaseUIView, TemplateView):
     """View to display task status."""
 
     template_name = "web/task_status.html"

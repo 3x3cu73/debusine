@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,7 +11,7 @@
 Task to build Debian packages with sbuild.
 
 This task implements the PackageBuild generic task for its task_data:
-https://freexian-team.pages.debian.net/debusine/reference/tasks.html#task-packagebuild
+https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic-tasks.html#task-packagebuild
 """
 
 import email.utils
@@ -41,8 +41,13 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DoseDistCheck,
 )
-from debusine.client.models import RemoteArtifact
-from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
+from debusine.client.models import RelationType, RemoteArtifact
+from debusine.tasks import (
+    BaseTaskWithExecutor,
+    ExtraRepositoryMixin,
+    RunCommandTask,
+    TaskConfigError,
+)
 from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
 from debusine.tasks.server import TaskDatabaseInterface
@@ -51,6 +56,7 @@ from debusine.utils import read_dsc
 
 class Sbuild(
     SbuildValidatorMixin,
+    ExtraRepositoryMixin[SbuildData, SbuildDynamicData],
     RunCommandTask[SbuildData, SbuildDynamicData],
     BaseTaskWithExecutor[SbuildData, SbuildDynamicData],
 ):
@@ -65,10 +71,10 @@ class Sbuild(
     ) -> None:
         """Initialize the sbuild task."""
         super().__init__(task_data, dynamic_task_data)
-        self.chroots = None
+        self.chroots: list[str] | None = None
         self.builder = "sbuild"
 
-        # dsc_file Path. Set by self.configure_for_execution()
+        # dsc_file Path. Set by self.fetch_input()
         self._dsc_file: Path | None = None
         self._extra_packages: list[Path] = []
 
@@ -123,7 +129,7 @@ class Sbuild(
         )
 
     @staticmethod
-    def _call_dpkg_architecture():  # pragma: no cover
+    def _call_dpkg_architecture() -> str:  # pragma: no cover
         return (
             subprocess.check_output(["dpkg", "--print-architecture"])
             .decode("utf-8")
@@ -131,7 +137,7 @@ class Sbuild(
         )
 
     @classmethod
-    def analyze_worker(cls):
+    def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
         metadata = super().analyze_worker()
 
@@ -168,7 +174,7 @@ class Sbuild(
         return True
 
     @staticmethod
-    def _call_schroot_list():  # pragma: no cover
+    def _call_schroot_list() -> str:  # pragma: no cover
         return (
             subprocess.check_output(["schroot", "--list"])
             .decode("utf-8")
@@ -192,7 +198,7 @@ class Sbuild(
                 chroots.append(line[7:-7])
         return chroots
 
-    def _update_chroots_list(self):
+    def _update_chroots_list(self) -> None:
         """
         Populate the self.chroots list, if the list is empty.
 
@@ -202,7 +208,7 @@ class Sbuild(
             return
         self.chroots = self._list_chroots()
 
-    def _verify_schroot(self):
+    def _verify_schroot(self) -> bool:
         """Verify a suitable schroot exists."""
         self._update_chroots_list()
 
@@ -263,7 +269,30 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
+        if self.backend != "schroot":
+            self._prepare_executor()
+
+        self.write_extra_repository_config(
+            codename=self._environment_codename(), destination=destination
+        )
+
         return True
+
+    def _environment_codename(self) -> str:
+        """Return the codename of the environment we're building in."""
+        if self.backend == "schroot":
+            if self.data.distribution is None:
+                raise AssertionError(
+                    "distribution must be set if schroot is in use"
+                )
+            return self.data.distribution
+
+        if self.executor is None:
+            raise ValueError(
+                "self.executor not set, call _prepare_executor() first"
+            )
+
+        return cast(str, self.executor.system_image.data["codename"])
 
     def _cmdline(self) -> list[str]:
         """
@@ -273,8 +302,10 @@ class Sbuild(
         """
         cmd = [
             self.builder,
-            "--no-clean",
             "--purge-deps=never",
+            # Use a higher-level workflow instead to run both sbuild and
+            # lintian, such as debian_pipeline.
+            "--no-run-lintian",
         ]
         if "any" in self.data.build_components:
             cmd.append("--arch-any")
@@ -290,52 +321,9 @@ class Sbuild(
             cmd.append("--no-source")
 
         cmd.append("--arch=" + self.data.host_architecture)
-
-        if self.backend == "schroot":
-            # Using cast because SbuildTaskData validators enforce that
-            # distribution is not None if backend is schroot
-            cmd.append("--dist=" + cast(str, self.data.distribution))
-        else:
-            # set in configure_for_execution
-            if self.executor is None:
-                raise AssertionError("self.executor not set")
-            distribution = self.executor.system_image.data["codename"]
-            cmd.append(f"--dist={distribution}")
-            if self.backend == "unshare":
-                cmd += [
-                    "--chroot-mode=unshare",
-                    f"--chroot={self.executor.image_name()}",
-                    # Remove any dangling resolv.conf symlink (from
-                    # systemd-resolved installed in the environment, #1071736)
-                    "--chroot-setup-commands=rm -f /etc/resolv.conf",
-                ]
-            else:
-                virt_server = self.executor.autopkgtest_virt_server()
-                cmd += [
-                    "--chroot-mode=autopkgtest",
-                    f"--autopkgtest-virt-server={virt_server}",
-                ] + [
-                    f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
-                    for opt in self.executor.autopkgtest_virt_args()
-                ]
-
-        # binNMU
-        if self.data.binnmu is not None:
-            cmd.append(f"--make-binNMU={self.data.binnmu.changelog}")
-            cmd.append(f"--append-to-version={self.data.binnmu.suffix}")
-            cmd.append("--binNMU=0")
-            if self.data.binnmu.timestamp is not None:
-                rfc5322date = email.utils.format_datetime(
-                    self.data.binnmu.timestamp
-                )
-                cmd.append(f"--binNMU-timestamp={rfc5322date}")
-            maintainer: str | None
-            if self.data.binnmu.maintainer is not None:
-                maintainer = str(self.data.binnmu.maintainer)
-            else:
-                assert self.dynamic_data
-                maintainer = self.dynamic_data.binnmu_maintainer
-            cmd.append(f"--maintainer={maintainer}")
+        cmd += self._cmdline_backend()
+        cmd += self._cmdline_extra_repository()
+        cmd += self._cmdline_binnmu()
 
         if self.data.build_profiles:
             cmd.append(f"--profiles={','.join(self.data.build_profiles)}")
@@ -349,6 +337,83 @@ class Sbuild(
         cmd.append(str(self._dsc_file))
 
         return cmd
+
+    def _cmdline_backend(self) -> list[str]:
+        """Generate command line arguments for the backend and environment."""
+        distribution = self._environment_codename()
+        args: list[str] = [f"--dist={distribution}"]
+        if self.backend == "schroot":
+            return args
+
+        assert self.executor
+        if self.backend == "unshare":
+            args += [
+                "--chroot-mode=unshare",
+                f"--chroot={self.executor.image_name()}",
+                # Remove any dangling resolv.conf symlink (from
+                # systemd-resolved installed in the environment, #1071736)
+                "--chroot-setup-commands=rm -f /etc/resolv.conf",
+            ]
+        else:
+            virt_server = self.executor.autopkgtest_virt_server()
+            args += [
+                "--chroot-mode=autopkgtest",
+                f"--autopkgtest-virt-server={virt_server}",
+            ] + [
+                f"--autopkgtest-virt-server-opt={opt.replace('%', '%%')}"
+                for opt in self.executor.autopkgtest_virt_args()
+            ]
+        return args
+
+    def _cmdline_extra_repository(self) -> list[str]:
+        """Generate the command line arguments for extra_repositories."""
+        args: list[str] = []
+
+        if self.supports_deb822_sources(self._environment_codename()):
+            # sbuild has no native deb822 support, yet: #1089735
+            for path in self.extra_repository_sources:
+                args.append(
+                    f"--pre-build-commands=cat {path} | "
+                    f"%SBUILD_CHROOT_EXEC sh -c 'cat > "
+                    f"/etc/apt/sources.list.d/{path.name}'"
+                )
+        else:
+            for source in self.iter_oneline_sources():
+                args.append(f"--extra-repository={source}")
+
+        # apt < 2.3.10 has no support for keys embedded in Signed-By
+        for path in self.extra_repository_keys:
+            args.append(
+                f"--pre-build-commands=cat {path} | "
+                f"%SBUILD_CHROOT_EXEC sh -c 'mkdir -p /etc/apt/keyrings && "
+                f"cat > /etc/apt/keyrings/{path.name}'"
+            )
+
+        return args
+
+    def _cmdline_binnmu(self) -> list[str]:
+        """Generate the command line arguments for binnmu."""
+        if self.data.binnmu is None:
+            return []
+
+        args: list[str] = [
+            f"--make-binNMU={self.data.binnmu.changelog}",
+            f"--append-to-version={self.data.binnmu.suffix}",
+            "--binNMU=0",
+        ]
+        if self.data.binnmu.timestamp is not None:
+            rfc5322date = email.utils.format_datetime(
+                self.data.binnmu.timestamp
+            )
+            args.append(f"--binNMU-timestamp={rfc5322date}")
+        maintainer: str | None
+        if self.data.binnmu.maintainer is not None:
+            maintainer = str(self.data.binnmu.maintainer)
+        else:
+            assert self.dynamic_data
+            maintainer = self.dynamic_data.binnmu_maintainer
+        args.append(f"--maintainer={maintainer}")
+        return args
 
     def _cmd_env(self) -> dict[str, str] | None:
         """Set DEB_BUILD_OPTIONS for build profiles."""
@@ -378,6 +443,35 @@ class Sbuild(
             )
 
         return super().execute()
+
+    def task_succeeded(
+        self,
+        returncode: int | None,  # noqa: U100
+        execute_directory: Path,  # noqa: U100
+    ) -> bool:
+        """
+        Check whether the task succeeded.
+
+        `sbuild` returns 0 for "Status: skipped" (i.e. host architecture not
+        supported by source package); we consider that a failure.
+        """
+        if not super().task_succeeded(returncode, execute_directory):
+            return False
+
+        build_log_path = debusine.utils.find_file_suffixes(
+            execute_directory, [".build"]
+        )
+        if build_log_path is None:
+            return False
+
+        status = ""
+        # Reading the whole build log is inefficient, but shouldn't usually
+        # be too bad in practice.
+        with open(build_log_path, errors="replace") as f:
+            for line in f:
+                if line.startswith("Status: "):
+                    status = line[len("Status: ") :].rstrip("\n")
+        return status == "successful"
 
     @staticmethod
     def _extract_dose3_explanation(
@@ -565,7 +659,7 @@ class Sbuild(
         remote_binary_upload: RemoteArtifact | None,
         remote_binary_packages: list[RemoteArtifact],
         remote_signing_input: RemoteArtifact | None,
-    ):
+    ) -> None:
         if not self.debusine:
             raise AssertionError("self.debusine not set")
 
@@ -574,24 +668,26 @@ class Sbuild(
                 self.debusine.relation_create(
                     remote_binary_package.id,
                     source_artifact_id,
-                    "built-using",
+                    RelationType.BUILT_USING,
                 )
 
             if remote_build_log is not None:
                 self.debusine.relation_create(
-                    remote_build_log.id, remote_binary_package.id, "relates-to"
+                    remote_build_log.id,
+                    remote_binary_package.id,
+                    RelationType.RELATES_TO,
                 )
 
             if remote_binary_upload is not None:
                 self.debusine.relation_create(
                     remote_binary_upload.id,
                     remote_binary_package.id,
-                    "extends",
+                    RelationType.EXTENDS,
                 )
                 self.debusine.relation_create(
                     remote_binary_upload.id,
                     remote_binary_package.id,
-                    "relates-to",
+                    RelationType.RELATES_TO,
                 )
 
         if (
@@ -599,7 +695,9 @@ class Sbuild(
             and remote_signing_input is not None
         ):
             self.debusine.relation_create(
-                remote_signing_input.id, remote_binary_upload.id, "relates-to"
+                remote_signing_input.id,
+                remote_binary_upload.id,
+                RelationType.RELATES_TO,
             )
 
     def configure_for_execution(
@@ -616,9 +714,6 @@ class Sbuild(
                 ["Input source package not found."],
             )
             return False
-
-        if self.backend != "schroot":
-            self._prepare_executor()
 
         return True
 
@@ -649,7 +744,7 @@ class Sbuild(
                     self.debusine.relation_create(
                         remote_build_log.id,
                         source_artifact_id,
-                        "relates-to",
+                        RelationType.RELATES_TO,
                     )
 
             if execution_success:

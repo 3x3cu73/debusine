@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,6 +10,8 @@
 """Ontology definition of SystemBootstrap."""
 import abc
 import re
+import shlex
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Generic, TypeVar, cast
@@ -23,25 +25,35 @@ from debusine.client.utils import get_url_contents_sha256sum
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import (
     BaseDynamicTaskData,
-    BaseTaskData,
+    SystemBootstrapData,
     SystemBootstrapRepository,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
 
-TD = TypeVar("TD", bound=BaseTaskData)
+SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
 
-# TODO: this should be generic over SystemBootstrapData instead of
-# BaseTaskData, but we can't currently do that because
-# MmDebstrapVariant can't inherit from
-# SystemBootstrapOptionsVariant
 class SystemBootstrap(
-    abc.ABC, RunCommandTask[TD, BaseDynamicTaskData], Generic[TD]
+    abc.ABC, RunCommandTask[SBD, BaseDynamicTaskData], Generic[SBD]
 ):
     """Implement ontology SystemBootstrap."""
 
     TASK_VERSION = 1
+
+    _OS_RELEASE_FILE = "os-release"
+
+    # keyrings that will be uploaded into the chroot
+    _upload_keyrings: list[Path] = []
+
+    # all the keyrings that have been downloaded
+    _keyrings: list[Path] = []
+
+    _host_sources_file: Path | None = None
+    _chroot_sources_file: Path | None = None
+
+    # customization_script file
+    _customization_script: Path | None = None
 
     @staticmethod
     def _download_key(
@@ -125,7 +137,7 @@ class SystemBootstrap(
         return deb822
 
     @classmethod
-    def _write_deb822s(cls, deb822s: list[Deb822], destination: Path):
+    def _write_deb822s(cls, deb822s: list[Deb822], destination: Path) -> None:
         with destination.open("wb") as f:
             for deb822 in deb822s:
                 deb822.dump(f)
@@ -174,6 +186,7 @@ class SystemBootstrap(
         except KeyError:
             raise ValueError(f"Cannot find components in {release_url}")
 
+        assert isinstance(components, list)
         for component in components:
             if re.search("^[A-Za-z][-/A-Za-z]*$", component) is None:
                 raise ValueError(
@@ -184,6 +197,120 @@ class SystemBootstrap(
 
         return components
 
+    def configure_for_execution(self, download_dir: Path) -> bool:
+        """Create file.sources and add it into the log."""
+        # Create file.sources (keyrings are downloaded, if needed)
+        keyrings_dir = download_dir / "keyrings"
+
+        # mmdebstrap uses the subuid for using the keyring files. The directory
+        # where the keyring files are saved must be accessible for the
+        # mmdebstrap subuid user (and not only by the debusine-worker user).
+        download_dir.chmod(0o755)
+        keyrings_dir.mkdir(mode=0o755)
+
+        host_sources = self._generate_deb822_sources(
+            self.data.bootstrap_repositories,
+            keyrings_dir=keyrings_dir,
+            use_signed_by=self.data.bootstrap_options.use_signed_by,
+        )
+
+        # Make the files readable by any user (same reason as
+        # above for the directory) and add them in self._keyrings
+        # so cmdline use them
+        for keyring in keyrings_dir.iterdir():
+            keyring.chmod(0o644)
+            self._keyrings.append(keyring)
+
+        chroot_sources = [host_source.copy() for host_source in host_sources]
+
+        # Change the path of the keyrings from the host paths to the
+        # chroot path
+        for chroot_source, task_repository in zip(
+            chroot_sources, self.data.bootstrap_repositories
+        ):
+            if (signed_by := chroot_source.get("Signed-By")) is None:
+                # Nothing needs to be done
+                continue
+
+            # If Signed-By has been set by _generate_deb822_sources, it means
+            # that the repository specified a keyring
+            assert task_repository.keyring is not None
+
+            if task_repository.keyring.install:
+                signed_by_path = Path(signed_by)
+                filename = signed_by_path.name
+                chroot_source["Signed-By"] = (
+                    "/etc/apt/keyrings-debusine/" + filename
+                )
+                self._upload_keyrings.append(signed_by_path)
+            else:
+                # The key is not installed in the chroot, no "Signed-By"
+                del chroot_source["Signed-By"]
+
+        self._host_sources_file = download_dir / "host.sources"
+        self._chroot_sources_file = download_dir / "chroot.sources"
+
+        self._write_deb822s(host_sources, self._host_sources_file)
+        self._write_deb822s(chroot_sources, self._chroot_sources_file)
+
+        # Add the host and chroot source files for debugging purposes
+        self.append_to_log_file(
+            self._host_sources_file.name,
+            self._host_sources_file.read_text().splitlines(),
+        )
+
+        self.append_to_log_file(
+            self._chroot_sources_file.name,
+            self._chroot_sources_file.read_text().splitlines(),
+        )
+
+        if script := self.data.customization_script:
+            self._customization_script = download_dir / "customization_script"
+            self._customization_script.write_text(script)
+
+        return True
+
     def get_label(self) -> str:
         """Return the task label."""
         return "bootstrap a system tarball"
+
+    @staticmethod
+    def _get_value_os_release(os_release: Path, key: str) -> str:
+        """Parse file with the format /etc/os-release, return value for key."""
+        # In https://www.freedesktop.org/software/systemd/man/latest/os-release.html  # noqa: E501
+        # it specifies that the file is a "newline-separated list of
+        # environment-like shell-compatible variable assignments".
+        # Thus, shlex.split() is used it removes the quotes if they are in
+        # any value
+
+        for key_value in shlex.split(os_release.read_text()):
+            k, v = key_value.split("=", 1)
+
+            if key == k:
+                return v
+
+        raise KeyError(key)
+
+    @staticmethod
+    def _get_pkglist(var_lib_dpkg: Path) -> dict[str, str]:
+        """
+        Execute dpkg-query --admindir=var_lib_dpkg/dpkg --show.
+
+        :return: dictionary with package names and versions.
+        """
+        cmd = [
+            "dpkg-query",
+            f"--admindir={var_lib_dpkg}/dpkg",
+            "--show",
+        ]
+
+        process = subprocess.run(
+            cmd, check=True, text=True, capture_output=True
+        )
+
+        result = {}
+        for line in process.stdout.splitlines():
+            name, version = line.split("\t")
+            result[name] = version
+
+        return result

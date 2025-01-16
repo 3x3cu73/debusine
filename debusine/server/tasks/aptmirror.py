@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -311,7 +311,7 @@ class APTMirror(BaseServerTask[APTMirrorData, BaseDynamicTaskData]):
         name: str,
         binary: Packages,
         component: str,
-    ):
+    ) -> None:
         """Download a binary package and add it to the collection."""
         assert self.work_request is not None
         assert self.workspace is not None

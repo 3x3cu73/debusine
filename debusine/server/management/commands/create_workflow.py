@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -16,14 +16,17 @@ easier to use in simple automation.
 
 import argparse
 import sys
+from typing import Any, NoReturn
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management import CommandError
+from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
 from debusine.db.models import (
     DEFAULT_WORKSPACE_NAME,
     SYSTEM_USER_NAME,
+    Scope,
     User,
     WorkRequest,
     WorkflowTemplate,
@@ -37,7 +40,7 @@ class Command(DebusineBaseCommand):
 
     help = "Create a new workflow"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_workflow command."""
         parser.add_argument("template_name", help="Template name")
         parser.add_argument(
@@ -58,30 +61,42 @@ class Command(DebusineBaseCommand):
             default="-",
         )
 
-    def cleanup_arguments(self, *args, **options):
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """Clean up objects created by parsing arguments."""
         if options["data"] != sys.stdin:
             options["data"].close()
 
-    def handle(self, *args, **options):
+    def get_workspace(self, name: str) -> Workspace:
+        """Get a workspace from the user-provided name."""
+        if "/" in name:
+            scope_name, workspace_name = name.split("/", 1)
+        else:
+            scope_name = settings.DEBUSINE_DEFAULT_SCOPE
+            workspace_name = name
+
+        try:
+            scope = Scope.objects.get(name=scope_name)
+        except Scope.DoesNotExist:
+            raise CommandError(f'Scope {scope_name!r} not found', returncode=3)
+
+        try:
+            return Workspace.objects.get(name=workspace_name, scope=scope)
+        except Workspace.DoesNotExist:
+            raise CommandError(f'Workspace {name!r} not found', returncode=3)
+
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Create the workflow."""
         template_name = options["template_name"]
         created_by_name = options["created_by"]
-        workspace_name = options["workspace"]
         data = self.parse_yaml_data(options["data"].read()) or {}
+
+        workspace = self.get_workspace(options["workspace"])
 
         try:
             created_by = get_user_model().objects.get(username=created_by_name)
         except User.DoesNotExist:
             raise CommandError(
                 f'User "{created_by_name}" not found', returncode=3
-            )
-
-        try:
-            workspace = Workspace.objects.get(name=workspace_name)
-        except Workspace.DoesNotExist:
-            raise CommandError(
-                f'Workspace "{workspace_name}" not found', returncode=3
             )
 
         try:

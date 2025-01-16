@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -211,7 +211,9 @@ class WorkerStatus:
     def _task_host_architecture(work_request: WorkRequest) -> str | None:
         """Determine the host_architecture of work_request."""
         if "host_architecture" in work_request.task_data:
-            return work_request.task_data["host_architecture"]
+            host_architecture = work_request.task_data["host_architecture"]
+            assert isinstance(host_architecture, str)
+            return host_architecture
         try:
             task = work_request.get_task()
         except TaskConfigError:

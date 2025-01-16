@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -38,7 +38,7 @@ from debusine.test.utils import create_artifact_response, create_file_response
 
 
 def _mock_run(
-    args: list[str], run_as_root: bool = False, **kwargs  # noqa: U100
+    args: list[str], run_as_root: bool = False, **kwargs: Any  # noqa: U100
 ) -> subprocess.CompletedProcess[AnyStr]:
     """Mock InstanceInterface.run using subprocess.run."""
     kwargs.setdefault("stdout", subprocess.PIPE)

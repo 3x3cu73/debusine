@@ -1,4 +1,4 @@
-# Copyright 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -9,13 +9,14 @@
 
 """URLs for the server application - API."""
 
-from django.urls import path
+from django.urls import include, path
 
 from debusine.server.views.artifacts import (
     ArtifactRelationsView,
     ArtifactView,
     UploadFileView,
 )
+from debusine.server.views.base import Whoami
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
 from debusine.server.views.service_status import ServiceStatusView
 from debusine.server.views.work_requests import (
@@ -36,6 +37,15 @@ app_name = 'server'
 
 
 urlpatterns = [
+    path(
+        'auth/',
+        include('rest_framework.urls', namespace='rest_framework'),
+    ),
+    path(
+        '1.0/whoami/',
+        Whoami.as_view(),
+        name='whoami',
+    ),
     path(
         '1.0/work-request/get-next-for-worker/',
         GetNextWorkRequestView.as_view(),

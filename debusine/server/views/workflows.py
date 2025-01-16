@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,10 +10,10 @@
 """Views for the server application: workflows."""
 
 import logging
+from typing import Any
 
-from django.db.models import QuerySet
 from django.http import Http404
-from rest_framework import status, views
+from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.parsers import JSONParser
@@ -21,22 +21,21 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
-from debusine.db.models import (
-    DEFAULT_WORKSPACE_NAME,
-    WorkRequest,
-    WorkflowTemplate,
-)
+from debusine.db.models import WorkRequest, WorkflowTemplate
+from debusine.db.models.work_requests import WorkflowTemplateQuerySet
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     CreateWorkflowRequestSerializer,
     WorkRequestSerializer,
     WorkflowTemplateSerializer,
 )
 from debusine.server.views.base import (
+    BaseAPIView,
+    CanDisplayFilterBackend,
     CreateAPIViewBase,
     DestroyAPIViewBase,
     IsTokenUserAuthenticated,
     IsTokenUserAuthenticatedDjangoModelPermissions,
-    ProblemResponse,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
 )
@@ -49,29 +48,28 @@ class WorkflowTemplateView(
     RetrieveAPIViewBase[WorkflowTemplate],
     UpdateAPIViewBase[WorkflowTemplate],
     DestroyAPIViewBase[WorkflowTemplate],
+    BaseAPIView,
 ):
     """Return, create and delete workflow templates."""
 
+    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsTokenUserAuthenticatedDjangoModelPermissions]
     serializer_class = WorkflowTemplateSerializer
+    filter_backends = [CanDisplayFilterBackend]
     parser_classes = [JSONParser]
     pagination_class = None
 
-    def get_queryset(self) -> QuerySet[WorkflowTemplate]:
+    def get_queryset(self) -> WorkflowTemplateQuerySet[Any]:
         """Get the query set for this view."""
-        # TODO: We should check permissions on the workspace somewhere, but
-        # there's no infrastructure for that yet:
-        # https://salsa.debian.org/freexian-team/debusine/-/issues/80
         if self.request.method == "GET":
-            workspace_name = self.request.GET.get(
-                "workspace", DEFAULT_WORKSPACE_NAME
-            )
+            workspace_name = self.request.GET.get("workspace")
         else:
-            workspace_name = self.request.data.get(
-                "workspace", DEFAULT_WORKSPACE_NAME
-            )
+            workspace_name = self.request.data.get("workspace")
 
-        return WorkflowTemplate.objects.filter(workspace__name=workspace_name)
+        queryset = WorkflowTemplate.objects.in_current_scope()
+        if workspace_name is not None:
+            queryset = queryset.filter(workspace__name=workspace_name)
+        return queryset
 
     def get_object(self) -> WorkflowTemplate:
         """Override to return more API-friendly errors."""
@@ -80,11 +78,13 @@ class WorkflowTemplateView(
         except Http404 as exc:
             raise NotFound(str(exc))
 
-    def _check_permissions(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def _check_permissions(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Only users with appropriate permissions may set priorities."""
         priority = serializer.validated_data.get("priority")
         if priority is not None and priority > 0:
-            token = self.request.token
+            token = self.request.auth
             # permission_classes is declared such that we won't get this far
             # unless the request has an enabled token with an associated
             # user.
@@ -95,49 +95,67 @@ class WorkflowTemplateView(
                     "You are not permitted to set positive priorities"
                 )
 
-    def perform_create(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def perform_create(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Create a workflow template."""
+        workspace = serializer.validated_data["workspace"]
+        self.set_current_workspace(workspace)
+        # TODO: This should be replaced by self.enforce with some
+        # appropriate debusine permission.
         self._check_permissions(serializer)
         super().perform_create(serializer)
 
-    def perform_update(self, serializer: BaseSerializer[WorkflowTemplate]):
+    def perform_update(
+        self, serializer: BaseSerializer[WorkflowTemplate]
+    ) -> None:
         """Update a workflow template."""
         self._check_permissions(serializer)
         super().perform_update(serializer)
 
 
-class WorkflowView(views.APIView):
+class WorkflowView(BaseAPIView):
     """Create workflows from a template."""
 
+    # TODO: This should be replaced by appropriate debusine permissions.
     permission_classes = [IsTokenUserAuthenticated]
+    filter_backends = [CanDisplayFilterBackend]
 
-    def post(self, request: Request):
+    def post(self, request: Request) -> Response:
         """Create a new workflow from a template."""
         serializer = CreateWorkflowRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        workspace = serializer.validated_data["workspace"]
+        self.set_current_workspace(workspace)
 
         try:
             template = WorkflowTemplate.objects.get(
                 name=serializer.validated_data["template_name"],
-                workspace=serializer.validated_data["workspace"],
+                workspace=workspace,
             )
         except WorkflowTemplate.DoesNotExist:
-            return ProblemResponse(
-                "Workflow template not found",
+            raise DebusineAPIException(
+                title="Workflow template not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
-        token = request.token
+        token = request.auth
         # permission_classes is declared such that we won't get this far
         # unless the request has an enabled token with an associated user.
         assert token is not None
         assert token.user is not None
 
-        workflow = WorkRequest.objects.create_workflow(
-            template=template,
-            data=serializer.validated_data["task_data"],
-            created_by=token.user,
-        )
+        try:
+            workflow = WorkRequest.objects.create_workflow(
+                template=template,
+                data=serializer.validated_data.get("task_data", {}),
+                created_by=token.user,
+            )
+        except Exception as e:
+            raise DebusineAPIException(
+                title="Cannot create workflow", detail=str(e)
+            )
+
         return Response(
             WorkRequestSerializer(workflow).data, status=status.HTTP_201_CREATED
         )

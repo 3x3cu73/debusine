@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -8,20 +8,32 @@
 # contained in the LICENSE file.
 
 """Unit tests for model permissions."""
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import PermissionDenied
 from django.db import models
 
 from debusine.db.context import ContextConsistencyError, context
-from debusine.db.models import Group, Scope, Token, User, system_user
+from debusine.db.models import Group, Scope, Token, User, Workspace, system_user
 from debusine.db.models.permissions import (
     PermissionUser,
     ROLES,
+    enforce,
+    format_permission_check_error,
+    get_resource_scope,
+    get_resource_workspace,
     permission_check,
     permission_filter,
+    resolve_role,
+    resolve_roles_list,
 )
-from debusine.test.django import TestCase
+from debusine.test.django import (
+    AllowAll,
+    DenyAll,
+    TestCase,
+    override_permission,
+)
 
 
 @permission_filter
@@ -43,12 +55,12 @@ class MockResource(models.Model):
     class Meta:
         managed = False
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Make space to store last user set."""
         super().__init__(*args, **kwargs)
         self.last_user: PermissionUser = None
 
-    @permission_check
+    @permission_check("{user} cannot pred {resource}")
     def _pred(self, user: PermissionUser) -> bool:  # noqa: U100
         self.last_user = user
         return False
@@ -62,20 +74,71 @@ class PermissionsTests(TestCase):
     user: ClassVar[User]
     user1: ClassVar[User]
     group: ClassVar[Group]
-    token: ClassVar[Token]
+    worker_token: ClassVar[Token]
 
     @classmethod
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.scope = cls.playground.default_scope
+        cls.scope = cls.playground.get_default_scope()
         cls.scope1 = cls.playground.get_or_create_scope("scope")
         cls.user = cls.playground.get_default_user()
         cls.user1 = cls.playground.create_user("user1")
         cls.group = cls.playground.create_group_role(
             cls.scope, Scope.Roles.OWNER
         )
-        cls.token = cls.playground.create_token_enabled()
+        cls.worker_token = cls.playground.create_worker_token()
+
+    def test_resolve_role(self) -> None:
+        """Test passing a valid role type."""
+        for val, result in (
+            ("owner", Workspace.Roles.OWNER),
+            (Workspace.Roles.OWNER, Workspace.Roles.OWNER),
+        ):
+            with self.subTest(val=val):
+                self.assertEqual(resolve_role(Workspace.Roles, val), result)
+
+    def test_resolve_role_invalid_type(self) -> None:
+        """Test passing an invalid role type."""
+        with self.assertRaisesRegex(
+            TypeError, r"42 cannot be converted to <enum 'ScopeRoles'>"
+        ):
+            resolve_role(Scope.Roles, 42)  # type: ignore[arg-type]
+
+    def test_resolve_role_invalid_enum(self) -> None:
+        """Test passing an invalid role enum."""
+        with self.assertRaisesRegex(
+            TypeError,
+            r"WorkspaceRoles.OWNER cannot be converted to <enum 'ScopeRoles'>",
+        ):
+            resolve_role(Scope.Roles, Workspace.Roles.OWNER)
+
+    def test_resolve_role_invalid_name(self) -> None:
+        """Test passing an invalid role name."""
+        with self.assertRaisesRegex(
+            ValueError, r"'does_not_exist' is not a valid ScopeRoles"
+        ):
+            resolve_role(Scope.Roles, "does_not_exist")
+
+    def test_resolve_roles_list(self) -> None:
+        """Test resolve_roles_list function."""
+        for roles_cls, arg, expected in (
+            (Scope, "owner", [Scope.Roles.OWNER]),
+            (Scope, Scope.Roles.OWNER, [Scope.Roles.OWNER]),
+            (
+                Workspace,
+                ["owner", Workspace.Roles.OWNER],
+                [Workspace.Roles.OWNER, Workspace.Roles.OWNER],
+            ),
+        ):
+            with self.subTest(roles_cls=roles_cls, arg=arg):
+                self.assertEqual(
+                    resolve_roles_list(roles_cls.Roles, arg), expected
+                )
+
+    def test_resolve_roles_list_None(self) -> None:
+        """resolve_roles_list returns the empty list if roles_class is None."""
+        self.assertEqual(resolve_roles_list(None, "owner"), [])
 
     def test_ROLES(self) -> None:
         """Test the ROLES Q object."""
@@ -87,6 +150,55 @@ class PermissionsTests(TestCase):
             Scope.objects.filter(ROLES(self.user, Scope.Roles.OWNER)),
             [self.scope],
         )
+
+    def test_ROLES_member(self) -> None:
+        """Test the ROLES Q object with member argument."""
+        workspace = self.playground.get_default_workspace()
+        self.assertQuerySetEqual(
+            Workspace.objects.filter(
+                ROLES(self.user, Scope.Roles.OWNER, member="scope")
+            ),
+            [],
+        )
+        self.group.users.add(self.user)
+        self.assertQuerySetEqual(
+            Workspace.objects.filter(
+                ROLES(self.user, Scope.Roles.OWNER, member="scope")
+            ),
+            [workspace],
+        )
+
+    def test_permission_error_template(self) -> None:
+        """Test accessing the permission error template."""
+        self.assertEqual(
+            getattr(MockResource._pred, "error_template"),
+            "{user} cannot pred {resource}",
+        )
+
+        res = MockResource()
+        self.assertEqual(
+            getattr(res._pred, "error_template"),
+            "{user} cannot pred {resource}",
+        )
+
+    def test_format_permission_check_error(self) -> None:
+        """Test format_permission_check_error."""
+        self.assertEqual(
+            format_permission_check_error(self.scope.can_display, self.user),
+            "playground cannot display scope debusine",
+        )
+
+    def test_enforce(self) -> None:
+        """Test the enforce method."""
+        with override_permission(Scope, "can_display", AllowAll):
+            enforce(self.scope.can_display)
+        with (
+            override_permission(Scope, "can_display", DenyAll),
+            self.assertRaisesRegex(
+                PermissionDenied, "None cannot display scope debusine"
+            ),
+        ):
+            enforce(self.scope.can_display)
 
     def test_permission_check_user_unset(self) -> None:
         """Test the permission_check decorator with no user in context."""
@@ -102,7 +214,7 @@ class PermissionsTests(TestCase):
 
     def test_permission_check_user_unset_with_token(self) -> None:
         """Test the permission_check decorator with no user but a token."""
-        context.set_worker_token(self.token)
+        context.set_worker_token(self.worker_token)
 
         res = MockResource()
         self.assertFalse(res._pred(None))
@@ -151,7 +263,7 @@ class PermissionsTests(TestCase):
 
     def test_permission_filter_user_unset_with_token(self) -> None:
         """Test permission_filter with the no user in context but a token."""
-        context.set_worker_token(self.token)
+        context.set_worker_token(self.worker_token)
 
         # User unset defaults to AnonymousUser()
         self.assertQuerySetEqual(perm_filter(User.objects.all(), None), [])
@@ -192,3 +304,31 @@ class PermissionsTests(TestCase):
                     expected,
                     ordered=False,
                 )
+
+    def test_get_resource_scope(self) -> None:
+        """Test get_resource_scope."""
+        with context.disable_permission_checks():
+            workspace = self.playground.get_default_workspace()
+            artifact, _ = self.playground.create_artifact(create_files=False)
+
+        self.assertIsNone(get_resource_scope(self.user))
+        self.assertIsNone(get_resource_scope(self.group))
+
+        self.assertEqual(get_resource_scope(self.scope), self.scope)
+        self.assertEqual(get_resource_scope(self.scope1), self.scope1)
+
+        self.assertEqual(get_resource_scope(workspace), self.scope)
+        self.assertEqual(get_resource_scope(artifact), self.scope)
+
+    def test_get_resource_workspace(self) -> None:
+        """Test get_resource_workspace."""
+        with context.disable_permission_checks():
+            workspace = self.playground.get_default_workspace()
+            artifact, _ = self.playground.create_artifact(create_files=False)
+
+        self.assertIsNone(get_resource_workspace(self.user))
+        self.assertIsNone(get_resource_workspace(self.group))
+        self.assertIsNone(get_resource_workspace(self.scope))
+
+        self.assertEqual(get_resource_workspace(workspace), workspace)
+        self.assertEqual(get_resource_workspace(artifact), workspace)

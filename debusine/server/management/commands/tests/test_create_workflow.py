@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -10,7 +10,7 @@
 """Tests for the management command create_workflow."""
 
 import io
-from typing import ClassVar
+from typing import ClassVar, assert_never
 
 import yaml
 from django.core.management import CommandError
@@ -20,10 +20,12 @@ from debusine.db.models import (
     Artifact,
     WorkRequest,
     WorkflowTemplate,
+    Workspace,
     default_workspace,
     system_user,
 )
 from debusine.django.management.tests import call_command
+from debusine.server.management.commands.create_workflow import Command
 from debusine.tasks.models import TaskTypes
 from debusine.test.django import TestCase
 
@@ -35,21 +37,57 @@ class CreateWorkflowCommandTests(TestCase):
     template: ClassVar[WorkflowTemplate]
 
     @classmethod
-    def setUpTestData(cls):
+    @context.disable_permission_checks()
+    def setUpTestData(cls) -> None:
         """Set up test fixture."""
         super().setUpTestData()
-        cls.artifact, _ = cls.playground.create_artifact()
+        cls.artifact = cls.playground.create_source_artifact()
+        architectures = ["amd64", "arm64"]
+        for architecture in architectures:
+            cls.playground.create_debian_environment(
+                codename="bookworm", architecture=architecture
+            )
         cls.template = WorkflowTemplate.objects.create(
             name="test",
             workspace=cls.playground.get_default_workspace(),
             task_name="sbuild",
             task_data={
                 "input": {"source_artifact": cls.artifact.id},
-                "architectures": ["amd64", "arm64"],
+                "architectures": architectures,
             },
         )
 
-    def test_data_from_file(self):
+    def test_get_workspace(self) -> None:
+        """Test get_workspace."""
+        with context.disable_permission_checks():
+            command = Command()
+            default_workspace = self.playground.get_default_workspace()
+            scope = self.playground.get_or_create_scope("scope")
+            workspace = self.playground.create_workspace(
+                name="workspace", scope=scope
+            )
+        for name, expected in (
+            ("System", default_workspace),
+            ("workspace", "Workspace 'workspace' not found"),
+            ("debusine/System", default_workspace),
+            ("scope/workspace", workspace),
+            ("does-not-exist/workspace", "Scope 'does-not-exist' not found"),
+            ("debusine/workspace", "Workspace 'debusine/workspace' not found"),
+        ):
+            with self.subTest(name=name):
+                match expected:
+                    case Workspace():
+                        self.assertEqual(command.get_workspace(name), expected)
+                    case str():
+                        with self.assertRaisesRegex(
+                            CommandError, expected
+                        ) as exc:
+                            command.get_workspace(name)
+                        self.assertEqual(exc.exception.returncode, 3)
+                    case _ as unreachable:
+                        assert_never(unreachable)
+
+    def test_data_from_file(self) -> None:
         """`create_workflow` accepts data from a file."""
         data = {"target_distribution": "debian:bookworm"}
         data_file = self.create_temporary_file(
@@ -72,7 +110,7 @@ class CreateWorkflowCommandTests(TestCase):
             workflow.task_data, {**data, **self.template.task_data}
         )
 
-    def test_data_from_stdin(self):
+    def test_data_from_stdin(self) -> None:
         """`create_workflow` accepts data from stdin."""
         data = {"target_distribution": "debian:bookworm"}
         stdout, stderr, exit_code = call_command(
@@ -92,7 +130,7 @@ class CreateWorkflowCommandTests(TestCase):
             workflow.task_data, {**data, **self.template.task_data}
         )
 
-    def test_empty_data(self):
+    def test_empty_data(self) -> None:
         """`create_workflow` defaults data to {}."""
         WorkflowTemplate.objects.create(
             name="noop", workspace=default_workspace(), task_name="noop"
@@ -110,7 +148,7 @@ class CreateWorkflowCommandTests(TestCase):
         )
         self.assertEqual(workflow.task_data, {})
 
-    def test_different_created_by(self):
+    def test_different_created_by(self) -> None:
         """`create_workflow` can use a different created-by user."""
         user = self.playground.get_default_user()
         stdout, stderr, exit_code = call_command(
@@ -132,13 +170,13 @@ class CreateWorkflowCommandTests(TestCase):
         )
         self.assertEqual(workflow.created_by, user)
 
-    def test_different_workspace(self):
+    def test_different_workspace(self) -> None:
         """`create_workflow` can use a non-default workspace."""
         workspace_name = "test-workspace"
-        with context.disable_permission_checks():
-            workspace = self.playground.create_workspace(name=workspace_name)
-        self.artifact.workspace = workspace
-        self.artifact.save()
+        workspace = self.playground.create_workspace(
+            name=workspace_name, public=True
+        )
+        workspace.set_inheritance([self.playground.get_default_workspace()])
         self.template.workspace = workspace
         self.template.save()
         stdout, stderr, exit_code = call_command(
@@ -160,7 +198,7 @@ class CreateWorkflowCommandTests(TestCase):
         )
         self.assertEqual(workflow.workspace.name, workspace_name)
 
-    def test_invalid_data_yaml(self):
+    def test_invalid_data_yaml(self) -> None:
         """`create_workflow` returns error: cannot parse data."""
         with self.assertRaisesRegex(
             CommandError, r"^Error parsing YAML:"
@@ -169,7 +207,7 @@ class CreateWorkflowCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_user_not_found(self):
+    def test_user_not_found(self) -> None:
         """`create_workflow` returns error: user not found."""
         with self.assertRaisesRegex(
             CommandError, r'^User "nonexistent" not found'
@@ -184,10 +222,10 @@ class CreateWorkflowCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_workspace_not_found(self):
+    def test_workspace_not_found(self) -> None:
         """`create_workflow` returns error: workspace not found."""
         with self.assertRaisesRegex(
-            CommandError, r'^Workspace "nonexistent" not found'
+            CommandError, r"Workspace 'nonexistent' not found"
         ) as exc:
             call_command(
                 "create_workflow",
@@ -199,7 +237,7 @@ class CreateWorkflowCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_template_name_not_found(self):
+    def test_template_name_not_found(self) -> None:
         """`create_workflow` returns error: template name not found."""
         with self.assertRaisesRegex(
             CommandError, r'^Workflow template "nonexistent" not found'
@@ -208,10 +246,11 @@ class CreateWorkflowCommandTests(TestCase):
 
         self.assertEqual(exc.exception.returncode, 3)
 
-    def test_bad_workflow_data(self):
+    def test_bad_workflow_data(self) -> None:
         """`create_workflow` returns error: bad workflow data."""
         with self.assertRaisesRegex(
-            CommandError, r"invalid workflow data"
+            CommandError,
+            r"foo\s+extra fields not permitted \(type=value_error\.extra\)",
         ) as exc:
             call_command(
                 "create_workflow", "test", stdin=io.StringIO("foo: bar\n")

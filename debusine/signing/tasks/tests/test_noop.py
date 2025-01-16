@@ -1,4 +1,4 @@
-# Copyright 2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -18,17 +18,17 @@ from debusine.tasks import TaskConfigError
 class SigningNoopTaskTests(TestCase):
     """Test the noop task."""
 
-    def test_execute_result_true(self):
+    def test_execute_result_true(self) -> None:
         """If result=True, the task returns True."""
         noop = SigningNoop({"result": True})
         self.assertTrue(noop.execute())
 
-    def test_execute_result_false(self):
+    def test_execute_result_false(self) -> None:
         """If result=False, the task returns False."""
         noop = SigningNoop({"result": False})
         self.assertFalse(noop.execute())
 
-    def test_no_additional_properties(self):
+    def test_no_additional_properties(self) -> None:
         """Assert no additional properties."""
         error_msg = "extra fields not permitted"
         with self.assertRaisesRegex(TaskConfigError, error_msg):

@@ -1,4 +1,4 @@
-# Copyright 2021 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -67,7 +67,7 @@ class ConfigHandler(ConfigParser):
             self._fail(f'Cannot read {config_filename}')
 
     @staticmethod
-    def _fail(message) -> NoReturn:
+    def _fail(message: str) -> NoReturn:
         """
         Print message and fail (exits) the execution of the Worker.
 

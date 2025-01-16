@@ -1,4 +1,4 @@
-# Copyright 2019, 2021-2022 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -110,6 +110,12 @@ DEBUG = False
 BASE_DIR = dirname(dirname(dirname(dirname(__file__))))
 DEBUSINE_DATA_PATH = os.path.join(BASE_DIR, 'data')
 
+DEBUSINE_CACHE_DIRECTORY: str
+DEBUSINE_TEMPLATE_DIRECTORY: str
+DEBUSINE_LOG_DIRECTORY: str
+DEBUSINE_UPLOAD_DIRECTORY: str
+DEBUSINE_STORE_DIRECTORY: str
+
 # Local time zone for this installation. Choices can be found here:
 # http://en.wikipedia.org/wiki/List_of_tz_zones_by_name
 # although not all choices may be available on all operating systems.
@@ -144,6 +150,12 @@ STATICFILES_FINDERS = [
     'django.contrib.staticfiles.finders.FileSystemFinder',
     'django.contrib.staticfiles.finders.AppDirectoriesFinder',
     # 'django.contrib.staticfiles.finders.DefaultStorageFinder',
+]
+
+
+STATICFILES_DIRS = [
+    ("vendor/select2.js", "/usr/share/javascript/select2.js"),
+    ("vendor/jquery", "/usr/share/javascript/jquery"),
 ]
 
 # Overridden in production.py by content of /var/lib/debusine/server/key
@@ -183,7 +195,6 @@ MIDDLEWARE: list[str] = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     # Needs to stay right after AuthenticationMiddleware
     'debusine.server.signon.middleware.SignonMiddleware',
-    'debusine.server.middlewares.token_last_seen_at.TokenLastSeenAtMiddleware',  # noqa: E501
     'debusine.server.middlewares.scopes.AuthorizationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     # Disabled to allow rendering in iframes
@@ -237,6 +248,10 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 10,
     "EXCEPTION_HANDLER": "debusine.server.exceptions."
     "debusine_exception_handler",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "debusine.server.views.auth.DebusineTokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ],
 }
 
 # Password validation
@@ -401,7 +416,7 @@ EMAIL_TIMEOUT = 5
 DEBUSINE_FQDN: str = socket.getfqdn()
 
 # Default CHANNEL_LAYERS pointing at a Redis local configuration
-CHANNEL_LAYERS = {
+CHANNEL_LAYERS: dict[str, dict[str, Any]] = {
     "default": {
         "BACKEND": "channels_redis.pubsub.RedisPubSubChannelLayer",
         "CONFIG": {"hosts": ["redis://localhost:6379"]},

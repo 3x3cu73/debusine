@@ -1,4 +1,4 @@
-# Copyright 2021-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -11,30 +11,34 @@
 
 import logging
 
-from rest_framework import status, views
+from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models.work_requests import CannotRetry
+from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
     WorkRequestSerializer,
     WorkerRegisterSerializer,
 )
-from debusine.server.views.base import IsWorkerAuthenticated, ProblemResponse
+from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
+from debusine.tasks.models import OutputData
 
 logger = logging.getLogger(__name__)
 
 
-class RegisterView(views.APIView):
+class RegisterView(BaseAPIView):
     """View used by workers to register to debusine."""
 
-    def post(self, request):
+    def post(self, request: Request) -> Response:
         """Worker registers (sends token and fqdn)."""
         worker_register = WorkerRegisterSerializer(data=request.data)
 
         if not worker_register.is_valid():
-            return ProblemResponse(
-                "Cannot deserialize worker",
+            raise DebusineAPIException(
+                title="Cannot deserialize worker",
                 validation_errors=worker_register.errors,
             )
 
@@ -52,21 +56,32 @@ class RegisterView(views.APIView):
         return Response(status=status.HTTP_201_CREATED)
 
 
-class GetNextWorkRequestView(views.APIView):
+class GetNextWorkRequestView(BaseAPIView):
     """View used by workers to request a task."""
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def get(self, request):
+    def get(self, request: Request) -> Response:
         """Return the task to build."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
 
-        work_request = WorkRequest.objects.running(worker=worker).first()
+        # This view is normally only called when a worker is idle, but if
+        # the worker was restarted then the server may still think it has a
+        # running work request.  In that case, retry the work request since
+        # it may be in an unclear intermediate state.
+        for running in WorkRequest.objects.running(worker=worker):
+            running.mark_aborted()
+            try:
+                running.retry()
+            except CannotRetry as e:
+                logger.debug(  # noqa: G200
+                    "Cannot retry previously-running work request: %s", e
+                )
 
-        if work_request is None:
-            work_request = WorkRequest.objects.pending(worker=worker).first()
+        work_request = WorkRequest.objects.pending(worker=worker).first()
 
+        status_code: int
         if work_request:
             content = WorkRequestSerializer(work_request).data
             work_request.mark_running()
@@ -79,12 +94,12 @@ class GetNextWorkRequestView(views.APIView):
         return Response(content, status=status_code)
 
 
-class UpdateWorkRequestAsCompletedView(views.APIView):
+class UpdateWorkRequestAsCompletedView(BaseAPIView):
     """View used by the workers to mark a task as completed."""
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def put(self, request, work_request_id: int):
+    def put(self, request: Request, work_request_id: int) -> Response:
         """Mark a work request as completed."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
@@ -92,8 +107,8 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
         try:
             work_request = WorkRequest.objects.get(pk=work_request_id)
         except WorkRequest.DoesNotExist:
-            return ProblemResponse(
-                "Work request not found",
+            raise DebusineAPIException(
+                title="Work request not found",
                 status_code=status.HTTP_404_NOT_FOUND,
             )
 
@@ -103,34 +118,39 @@ class UpdateWorkRequestAsCompletedView(views.APIView):
             )
 
             if work_request_completed_serializer.is_valid():
-                work_request.mark_completed(
-                    work_request_completed_serializer.validated_data['result']
-                )
+                data = work_request_completed_serializer.validated_data
+                if "output_data" in data:
+                    output_data = OutputData.parse_obj(data["output_data"])
+                else:
+                    output_data = None
+                work_request.mark_completed(data["result"], output_data)
                 content = None
                 status_code = status.HTTP_200_OK
             else:
-                return ProblemResponse(
-                    "Cannot change work request as completed",
+                raise DebusineAPIException(
+                    title="Cannot change work request as completed",
                     validation_errors=work_request_completed_serializer.errors,
                 )
         else:
-            return ProblemResponse(
-                "Invalid worker to update the work request",
+            raise DebusineAPIException(
+                title="Invalid worker to update the work request",
                 status_code=status.HTTP_401_UNAUTHORIZED,
             )
 
         return Response(content, status=status_code)
 
 
-class UpdateWorkerDynamicMetadataView(views.APIView):
+class UpdateWorkerDynamicMetadataView(BaseAPIView):
     """View used by the workers to post dynamic metadata."""
 
     permission_classes = [IsWorkerAuthenticated]
 
-    def put(self, request):
+    def put(self, request: Request) -> Response:
         """Update Worker dynamic metadata."""
         token_key = request.headers['token']
         worker = Worker.objects.get_worker_by_token_key_or_none(token_key)
+        # Checked by IsWorkerAuthenticated.
+        assert worker is not None
 
         worker.set_dynamic_metadata(request.data)
 

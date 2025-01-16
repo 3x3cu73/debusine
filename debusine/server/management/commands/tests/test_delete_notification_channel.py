@@ -1,4 +1,4 @@
-# Copyright 2023 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -19,14 +19,14 @@ from debusine.django.management.tests import call_command
 class DeleteNotificationChannelTests(TestCase):
     """Tests for the delete_notification_channel command."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         """Set up test."""
         self.email_data = {
             "from": "debusine@debusine.com",
             "to": ["user@example.com"],
         }
 
-    def test_delete_notification_channel(self):
+    def test_delete_notification_channel(self) -> None:
         """Delete notification channel."""
         name = "lts"
         NotificationChannel.objects.create(
@@ -45,7 +45,7 @@ class DeleteNotificationChannelTests(TestCase):
 
         self.assertEqual(NotificationChannel.objects.count(), 0)
 
-    def test_delete_notification_channel_name_does_not_exist(self):
+    def test_delete_notification_channel_name_does_not_exist(self) -> None:
         """Delete notification channel fails: name does not exist."""
         name = "does-not-exist"
         expected_error = f'NotificationChannel "{name}" does not exist'

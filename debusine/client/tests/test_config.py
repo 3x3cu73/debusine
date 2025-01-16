@@ -1,4 +1,4 @@
-# Copyright 2022-2024 The Debusine Developers
+# Copyright © The Debusine Developers
 # See the AUTHORS file at the top-level directory of this distribution
 #
 # This file is part of Debusine. It is subject to the license terms
@@ -12,13 +12,13 @@
 import io
 from configparser import ConfigParser
 from pathlib import Path
-from unittest import TestCase
+from typing import Any
 
 from debusine.client.config import ConfigHandler
-from debusine.test import TestHelpersMixin
+from debusine.test import TestCase
 
 
-class ConfigHandlerTests(TestHelpersMixin, TestCase):
+class ConfigHandlerTests(TestCase):
     """Tests for ConfigHandler class."""
 
     def setUp(self) -> None:
@@ -53,7 +53,7 @@ class ConfigHandlerTests(TestHelpersMixin, TestCase):
         return temp_file
 
     def build_config_handler(
-        self, config_parser, **config_kwargs
+        self, config_parser: ConfigParser, **config_kwargs: Any
     ) -> ConfigHandler:
         """Return ConfigHandler for config_parser."""
         temporary_config = self.write_configuration(config_parser)

@@ -2,7 +2,7 @@
 {% load debusine %}
 {% block content %}
     <h1>
-        <span class="bi bi-hammer" title="Work request"></span>
+        <span class="bi {% icon "work_request" %}" title="Work request"></span>
         {{ title }}
     </h1>
     {% if specialized_view_path %}
@@ -16,13 +16,13 @@
             {% with work_request_root=work_request.get_workflow_root %}
                 {% if work_request_root != work_request %}
                     <li>
-                        Root: <a href="{% url "work_requests:detail" pk=work_request_root.id %}">{{ work_request_root.workflow_display_name }}</a>
+                        Root: <a href="{{ work_request_root.get_absolute_url }}">{{ work_request_root.workflow_display_name }}</a>
                     </li>
                 {% endif %}
             {% endwith %}
             {% if work_request.parent %}
                 <li>
-                    Parent: <a href="{% url "work_requests:detail" pk=work_request.parent.id %}">{{ work_request.parent.workflow_display_name }}</a>
+                    Parent: <a href="{{ work_request.parent.get_absolute_url }}">{{ work_request.parent.workflow_display_name }}</a>
                 </li>
             {% endif %}
             {% if work_request.children.all %}
@@ -38,7 +38,7 @@
                     {% endif %}
                     <form id="manual-unblock-form"
                           method="post"
-                          action="{% url "work_requests:unblock" pk=work_request.id %}">
+                          action="{{ work_request.get_absolute_url_unblock }}">
                         {% csrf_token %}
                         {{ manual_unblock_form.as_p }}
                         <input class="btn btn-success btn-sm"
@@ -87,7 +87,7 @@
             <tr>
                 <th title="Input artifacts"
                     rowspan="{{ source_artifacts|length|add:"1" }}">
-                    <span class="bi bi-box-arrow-in-down-right"></span>
+                    <span class="bi {% icon 'artifacts_input' %}"></span>
                 </th>
             </tr>
             {% if source_artifacts %}
@@ -106,7 +106,7 @@
             <tr>
                 <th title="Output artifacts"
                     rowspan="{{ built_artifacts|length|add:"1" }}">
-                    <span class="bi bi-box-arrow-down-right"></span>
+                    <span class="bi {% icon 'artifacts_output' %}"></span>
                 </th>
             </tr>
             {% if built_artifacts %}
