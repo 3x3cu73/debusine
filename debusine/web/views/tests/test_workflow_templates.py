@@ -66,3 +66,16 @@ class WorkflowTemplateDetailViewTests(ViewTestMixin, TestCase):
             f"(type {self.template.task_name}, "
             f"priority {self.template.priority})",
         )
+
+    def test_namespaced_by_workspace(self) -> None:
+        # Create another workflow template with the same name, in a
+        # neighbouring workspace
+        self.playground.create_workflow_template(
+            self.template.name,
+            "noop",
+            workspace=self.playground.create_workspace(name="another"),
+            task_data={"succeeds": "True"},
+        )
+        response = self.client.get(self.template.get_absolute_url())
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
