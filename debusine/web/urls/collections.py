@@ -37,7 +37,7 @@ urlpatterns = [
         name="search",
     ),
     path(
-        "<str:ccat>/<str:cname>/item/<str:iid>/<str:iname>/",
+        "<str:ccat>/<str:cname>/item/<str:iid>/<path:iname>/",
         views.CollectionItemDetailView.as_view(),
         name="item_detail",
     ),
