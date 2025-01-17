@@ -1,3 +1,9 @@
+debusine (0.8.1~bpo12+2) bookworm-backports; urgency=medium
+
+  * Fix version handling for backports.
+
+ -- Colin Watson <cjwatson@debian.org>  Fri, 17 Jan 2025 13:32:05 +0000
+
 debusine (0.8.1~bpo12+1) bookworm-backports; urgency=medium
 
   * Rebuild for bookworm-backports.
