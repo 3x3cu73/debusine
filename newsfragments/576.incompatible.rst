@@ -1,1 +1,2 @@
 Add a new primitive, :ref:`assets`, to represent objects that need permissions, like :ref:`asset-signing-key`.
+Existing work requests and workflows are migrated to refer to signing keys by fingerprint.
