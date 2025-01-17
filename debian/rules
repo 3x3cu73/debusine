@@ -2,14 +2,7 @@
 
 include /usr/share/dpkg/default.mk
 
-ifneq (,$(findstring +salsaci+,$(DEB_VERSION)))
-ifneq (,$(wildcard debian/.salsa-ci-hatchling-version))
-# When building in CI, we get git-derived version information passed through
-# to us, since we don't have access to git metadata when building the
-# package.
-export SETUPTOOLS_SCM_PRETEND_VERSION := $(file <debian/.salsa-ci-hatchling-version)
-endif
-endif
+export SETUPTOOLS_SCM_PRETEND_VERSION := $(shell debian/get-version '$(DEB_VERSION_UPSTREAM)')
 
 %:
 	dh $@ --buildsystem=pybuild
