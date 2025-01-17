@@ -601,7 +601,7 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: the task is executed, for the purpose of recording statistics.  It is
     #: meant to represent some of the task parameters that can significantly
     #: alter the runtime behaviour of the task.
-    context: str | None = None
+    configuration_context: str | None = None
 
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):

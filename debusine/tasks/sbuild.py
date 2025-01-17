@@ -123,7 +123,7 @@ class Sbuild(
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=package_name,
-            context=context,
+            configuration_context=context,
         )
 
     def get_source_artifacts_ids(self) -> list[int]:
