@@ -9,9 +9,14 @@
 
 """debusine workflow templates views."""
 
+from typing import cast
+
 from django.db.models import QuerySet
 
-from debusine.db.models.work_requests import WorkflowTemplate
+from debusine.db.models.work_requests import (
+    WorkflowTemplate,
+    WorkflowTemplateQuerySet,
+)
 from debusine.web.views.base import DetailViewBase, WorkspaceView
 
 
@@ -23,6 +28,12 @@ class WorkflowTemplateDetailView(
     model = WorkflowTemplate
     template_name = "web/workflow-template-detail.html"
     context_object_name = "workflow_template"
+
+    def get_queryset(self) -> QuerySet[WorkflowTemplate]:
+        """Filter workflow templates to the current workspace."""
+        return cast(
+            WorkflowTemplateQuerySet[WorkflowTemplate], super().get_queryset()
+        ).in_current_workspace()
 
     def get_object(
         self,
