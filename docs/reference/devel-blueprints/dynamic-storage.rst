@@ -88,6 +88,11 @@ Expected changes
   A file store with no files has either never been populated or has been
   drained, and can safely be removed.
 
+* Add a ``debusine-admin delete_file_store`` command, mirroring the existing
+  ``debusine-admin create_file_store``.  It must refuse to delete a file
+  store that still contains files (unless ``--force`` is used), and suggest
+  that the store be drained first.
+
 * Implement an Amazon S3 file store, with configuration holding the
   necessary API keys.  ``get_url`` should be implemented using a `presigned
   URL
