@@ -21,6 +21,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianUpload,
 )
+from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -413,6 +414,69 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         )
         self.assertEqual(buildlog.created_by, user)
         self.assertEqual(buildlog.created_by_work_request, work_request)
+
+    def test_create_signing_key_asset_defaults(self) -> None:
+        """Test create_signing_key_asset with defaults."""
+        playground = Playground()
+        asset = playground.create_signing_key_asset()
+        self.assertEqual(asset.category, AssetCategory.SIGNING_KEY)
+        self.assertEqual(asset.workspace, playground.get_default_workspace())
+        self.assertEqual(asset.created_by, playground.get_default_user())
+        self.assertIsNone(asset.created_by_work_request)
+        data_model = asset.data_model
+        assert isinstance(data_model, SigningKeyData)
+        self.assertEqual(data_model.purpose, KeyPurpose.OPENPGP)
+        self.assertTrue(len(data_model.fingerprint) > 8)
+        self.assertTrue(
+            data_model.public_key.startswith(
+                "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+            )
+        )
+        self.assertEqual(data_model.description, "Test Key")
+
+    def test_create_signing_key_asset_custom(self) -> None:
+        """Test create_signing_key_asset with specified features."""
+        playground = Playground()
+        workspace = playground.create_workspace()
+        user = playground.create_user(username="test")
+        asset = playground.create_signing_key_asset(
+            purpose=KeyPurpose.UEFI,
+            fingerprint="ABCDEF",
+            public_key="PUBLIC KEY",
+            description="Custom Asset",
+            workspace=workspace,
+            created_by=user,
+        )
+        self.assertEqual(asset.workspace, workspace)
+        self.assertEqual(asset.created_by, user)
+        self.assertIsNone(asset.created_by_work_request)
+        data_model = asset.data_model
+        assert isinstance(data_model, SigningKeyData)
+        self.assertEqual(data_model.purpose, KeyPurpose.UEFI)
+        self.assertEqual(data_model.fingerprint, "ABCDEF")
+        self.assertEqual(data_model.public_key, "PUBLIC KEY")
+        self.assertEqual(data_model.description, "Custom Asset")
+
+    def test_create_asset_usage_defaults(self) -> None:
+        """Test create_asset_usage with default workspace."""
+        playground = Playground()
+        asset = playground.create_signing_key_asset()
+        asset_usage = playground.create_asset_usage(resource=asset)
+        self.assertEqual(asset_usage.asset, asset)
+        self.assertEqual(
+            asset_usage.workspace, playground.get_default_workspace()
+        )
+
+    def test_create_asset_usage_custom(self) -> None:
+        """Test create_asset_usage with specified workspace."""
+        playground = Playground()
+        asset = playground.create_signing_key_asset()
+        workspace = playground.create_workspace()
+        asset_usage = playground.create_asset_usage(
+            resource=asset, workspace=workspace
+        )
+        self.assertEqual(asset_usage.asset, asset)
+        self.assertEqual(asset_usage.workspace, workspace)
 
     def test_create_debian_env_collection_defaults(self) -> None:
         """Test create_debian_environments_collection."""

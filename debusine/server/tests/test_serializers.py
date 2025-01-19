@@ -17,6 +17,7 @@ from django.urls import reverse
 from rest_framework.exceptions import ErrorDetail
 
 from debusine.artifacts.models import RuntimeStatistics
+from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
@@ -36,6 +37,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.serializers import (
     ArtifactSerializer,
     ArtifactSerializerResponse,
+    AssetSerializer,
     FileSerializer,
     LookupMultipleSerializer,
     LookupSingleSerializer,
@@ -549,6 +551,93 @@ class ArtifactSerializerResponseTests(TestCase):
         expected = f"{request.scheme}://{host}{path}"
 
         self.assertEqual(actual, expected)
+
+
+class AssetSerializerTests(TestCase):
+    """Tests for AssetSerializer."""
+
+    def setUp(self) -> None:
+        """Configure a context, required by the context."""
+        super().setUp()
+        self.scope = self.playground.get_default_scope()
+        self.user = self.playground.get_default_user()
+        self.workspace = self.playground.get_default_workspace()
+        context.set_scope(self.scope)
+
+    def test_unknown_asset_category(self) -> None:
+        """Deserialize an asset of an unknown category."""
+        serializer = AssetSerializer(
+            data={
+                "category": "unknown",
+                "workspace": self.workspace.name,
+                "data": {},
+                "work_request": 12,
+            },
+        )
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("category", serializer.errors)
+        self.assertEqual(
+            serializer.errors["category"][0], "unknown is not a known category."
+        )
+
+    def test_invalid_data(self) -> None:
+        """Deserialize an asset with invalid data."""
+        serializer = AssetSerializer(
+            data={
+                "category": AssetCategory.SIGNING_KEY,
+                "workspace": self.workspace.name,
+                "data": {},
+                "work_request": 12,
+            },
+        )
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("data", serializer.errors)
+        self.assertTrue(
+            serializer.errors["data"][0].startswith("invalid asset data:")
+        )
+
+    def test_valid_data_work_request(self) -> None:
+        """Deserialize an asset with valid data, created by a work request."""
+        work_request = self.playground.create_work_request()
+        serializer = AssetSerializer(
+            data={
+                "category": AssetCategory.SIGNING_KEY,
+                "workspace": self.workspace.name,
+                "data": SigningKeyData(
+                    description="A Test Key",
+                    fingerprint="ABC123",
+                    public_key="PUBLIC KEY",
+                    purpose=KeyPurpose.OPENPGP,
+                ).dict(),
+                "work_request": work_request.id,
+            },
+        )
+        self.assertTrue(serializer.is_valid())
+        with context.disable_permission_checks():
+            asset = serializer.create(serializer.validated_data)
+        self.assertEqual(asset.created_by_work_request, work_request)
+        self.assertIsNone(asset.created_by)
+
+    def test_valid_data_user(self) -> None:
+        """Deserialize an asset with valid data, created by a user."""
+        context.set_user(self.user)
+        serializer = AssetSerializer(
+            data={
+                "category": AssetCategory.SIGNING_KEY,
+                "workspace": self.workspace.name,
+                "data": SigningKeyData(
+                    description="A Test Key",
+                    fingerprint="ABC123",
+                    public_key="PUBLIC KEY",
+                    purpose=KeyPurpose.OPENPGP,
+                ).dict(),
+            },
+        )
+        self.assertTrue(serializer.is_valid())
+        with context.disable_permission_checks():
+            asset = serializer.create(serializer.validated_data)
+        self.assertIsNone(asset.created_by_work_request)
+        self.assertEqual(asset.created_by, self.user)
 
 
 class LookupSingleSerializerTests(TestCase):

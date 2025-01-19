@@ -10,6 +10,7 @@
 """Mapping database models to REST Api support."""
 
 from collections.abc import Callable
+from copy import copy
 from typing import Any, Never, TYPE_CHECKING, TypeAlias
 
 from django.db.models import QuerySet
@@ -24,13 +25,16 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import ArtifactCategory
+from debusine.assets.models import asset_class_from_category
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
 )
+from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Asset,
     Collection,
     CollectionItem,
     DEFAULT_WORKSPACE_NAME,
@@ -495,6 +499,46 @@ class ArtifactRelationResponseSerializer(
         # REST framework hasn't returned 400 first due to a validation
         # failure.
         validators: list[Callable[[ArtifactRelation], None]] = []
+
+
+class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
+    """Serializer to deserialize the client request to create an asset."""
+
+    validation_error_title = "Cannot deserialize asset"
+
+    id = serializers.IntegerField(required=False, read_only=True)
+    created_at = serializers.DateTimeField(read_only=True)
+    category = serializers.CharField(max_length=255)
+    workspace = WorkspaceInCurrentScopeField(slug_field="name")
+    # Deliberately incompatible with Serializer.data.
+    data = serializers.DictField()  # type: ignore[assignment]
+    work_request = serializers.IntegerField(
+        allow_null=True, required=False, source="created_by_work_request_id"
+    )
+
+    def validate(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Validate category and data."""
+        try:
+            asset_cls = asset_class_from_category(data["category"])
+        except ValueError as e:
+            raise serializers.ValidationError(
+                {"category": f"{data['category']} is not a known category."}
+            ) from e
+
+        try:
+            asset_cls.parse_obj(data["data"])
+        except ValueError as e:
+            raise serializers.ValidationError(
+                {"data": f"invalid asset data: {e}"}
+            ) from e
+        return data
+
+    def create(self, validated_data: dict[str, Any]) -> Asset:
+        """Create an Asset model from deserialized data."""
+        data = copy(validated_data)
+        if not data.get("created_by_work_request_id"):
+            data["created_by"] = context.require_user()
+        return Asset.objects.create(**data)
 
 
 class LookupExpectTypeChoiceField(serializers.ChoiceField):

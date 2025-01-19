@@ -79,7 +79,6 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             unsigned_ids=task_database.lookup_multiple_artifacts(
                 self.data.unsigned
             ).get_ids(),
-            key_id=task_database.lookup_single_artifact(self.data.key).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:
@@ -101,28 +100,17 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     return False
             self._files[unsigned_id] = unsigned.files
 
-        key_artifact = self.fetch_artifact(
-            self.dynamic_data.key_id, destination
-        )
-        purpose = key_artifact.data["purpose"]
-        if purpose != self.data.purpose:
-            self.append_to_log_file(
-                "fetch_input.log",
-                [
-                    f"Signing key has purpose {purpose}; expected "
-                    f"{self.data.purpose}"
-                ],
-            )
-            return False
-        fingerprint = key_artifact.data["fingerprint"]
         try:
             self._key = Key.objects.get(
-                purpose=purpose, fingerprint=fingerprint
+                purpose=self.data.purpose, fingerprint=self.data.key
             )
         except Key.DoesNotExist:
             self.append_to_log_file(
                 "fetch_input.log",
-                [f"Signing key {purpose}:{fingerprint} does not exist"],
+                [
+                    f"Signing key {self.data.purpose}:{self.data.key} "
+                    f"does not exist"
+                ],
             )
             return False
 
@@ -230,11 +218,6 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             self.debusine.relation_create(
                 uploaded_signing_output_artifact.id,
                 unsigned_id,
-                RelationType.RELATES_TO,
-            )
-            self.debusine.relation_create(
-                uploaded_signing_output_artifact.id,
-                self.dynamic_data.key_id,
                 RelationType.RELATES_TO,
             )
 

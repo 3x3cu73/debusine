@@ -25,7 +25,8 @@ import requests
 import yaml
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.client.models import ArtifactResponse, FileResponse
+from debusine.assets.models import SigningKeyData
+from debusine.client.models import FileResponse
 from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
@@ -78,16 +79,14 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
     @classmethod
     def verify_uefi_signature(
         cls,
-        signing_key_artifact: ArtifactResponse,
+        signing_key_data: SigningKeyData,
         image_data: bytes,
         signed_file: FileResponse,
     ) -> None:
         """Verify a signed file against its UEFI signing key."""
         with cls._temporary_directory() as temp_path:
             (certificate := temp_path / "uefi.crt").write_bytes(
-                base64.b64decode(
-                    signing_key_artifact["data"]["public_key"].encode()
-                )
+                base64.b64decode(signing_key_data.public_key)
             )
             (image := temp_path / "image").write_bytes(image_data)
             (signature := temp_path / "image.sig").write_bytes(
@@ -126,18 +125,12 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             self.print_work_request_debug_logs(work_request_id)
         self.assertTrue(status)
 
-        work_request = Client.execute_command(
-            "show-work-request", work_request_id
+        # Find the signing asset
+        result = Client.execute_command(
+            "list-assets", "--work-request", str(work_request_id)
         )
-
-        [signing_key_artifact] = [
-            artifact
-            for artifact in work_request["artifacts"]
-            if artifact["category"] == ArtifactCategory.SIGNING_KEY
-        ]
-        self.assertEqual(signing_key_artifact["data"]["purpose"], "uefi")
-        self.assertIn("fingerprint", signing_key_artifact["data"])
-        self.assertIn("public_key", signing_key_artifact["data"])
+        signing_asset = yaml.safe_load(result.stdout)[0]
+        signing_key_data = SigningKeyData.parse_obj(signing_asset["data"])
 
         # Sign something real, if we know how to find it.
         if (
@@ -187,7 +180,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                     {
                         "purpose": "uefi",
                         "unsigned": [signing_input_id],
-                        "key": signing_key_artifact["id"],
+                        "key": signing_asset["data"]["fingerprint"],
                     }
                 ),
             )
@@ -214,7 +207,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             self.assertEqual(signing_output_artifact["data"]["purpose"], "uefi")
             self.assertEqual(
                 signing_output_artifact["data"]["fingerprint"],
-                signing_key_artifact["data"]["fingerprint"],
+                signing_asset["data"]["fingerprint"],
             )
             self.assertCountEqual(
                 signing_output_artifact["data"]["results"],
@@ -233,7 +226,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             )
             for name in signing_input_files:
                 self.verify_uefi_signature(
-                    signing_key_artifact,
+                    signing_key_data,
                     signing_input_files[name],
                     signing_output_artifact["files"][f"{name}.sig"],
                 )

@@ -127,7 +127,7 @@ Stage 1: Implement Assets
   * ``description`` optional string description.
 
 * Put a constraint on assets that ensures all ``debusine:signing-key``
-  assets are unique by purpose and fingerprint.
+  assets are unique by fingerprint.
 
 * Create the ``AssetRole`` DB model with the following fields:
 

@@ -170,7 +170,7 @@ class MakeSignedSourceWorkflow(
         *,
         purpose: KeyPurpose,
         unsigned: LookupMultiple,
-        key: LookupSingle,
+        key: str,
         extracted: WorkRequest,
         architecture: str,
     ) -> LookupSingle:

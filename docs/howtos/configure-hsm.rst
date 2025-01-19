@@ -171,12 +171,12 @@ Register a UEFI signing key stored in the HSM
           uefi KEY-URI /etc/debusine/signing/certificates/KEY-NAME.crt \
           'some description of the new key'
 
-#. Create a :ref:`debusine:signing-key artifact <artifact-signing-key>`
+#. Create a :ref:`debusine:signing-key asset <asset-signing-key>`
    corresponding to the new key:
 
    .. code-block:: console
 
-      $ debusine create-artifact --workspace System --data - <<END
+      $ debusine create-asset --workspace System --data - <<END
       purpose: uefi
       fingerprint: KEY-FINGERPRINT
       public_key: BASE64-ENCODED-CERTIFICATE

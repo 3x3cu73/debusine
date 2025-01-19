@@ -1957,3 +1957,319 @@ class MigrationTests(TestCase):
             ).workflow_runtime_status,
             "Needs Input",
         )
+
+    def test_workrequest_fingerprint_migration(self) -> None:
+        migrate_from = [("db", "0116_assets")]
+        migrate_to = [("db", "0117_signing_work_request_fingerprints")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        default_workspace = old_apps.get_model("db", "Workspace").objects.get(
+            name=DEFAULT_WORKSPACE_NAME
+        )
+        OldArtifact = old_apps.get_model("db", "Artifact")
+        OldWorkRequest = old_apps.get_model("db", "WorkRequest")
+
+        artifacts = [
+            OldArtifact.objects.create(
+                category="debusine:signing-key",
+                workspace=default_workspace,
+                data={
+                    "fingerprint": fingerprint,
+                },
+            )
+            for fingerprint in ["ABC123", "DEF456"]
+        ]
+
+        old_work_requests = [
+            # (type, name, data, dynamic_data, parent_index)
+            (  # 0:
+                TaskTypes.WORKFLOW,
+                "debian_pipeline",
+                {
+                    "upload_key": artifacts[0].id,
+                    "make_signed_source_key": f"{artifacts[1].id}@artifacts",
+                },
+                {},
+                None,
+            ),
+            (  # 1:
+                TaskTypes.WORKFLOW,
+                "make_signed_source",
+                {
+                    "key": "something-complex",
+                },
+                {},
+                None,
+            ),
+            (  # 2:
+                TaskTypes.SIGNING,
+                "sign",
+                {
+                    "key": "something-complex",
+                },
+                {
+                    "key_id": artifacts[0].id,
+                },
+                1,
+            ),
+            (  # 3:
+                TaskTypes.WORKFLOW,
+                "package_upload",
+                {
+                    "key": "something-complex",
+                },
+                {},
+                None,
+            ),
+            (  # 4:
+                TaskTypes.SIGNING,
+                "debsign",
+                {
+                    "key": str(artifacts[1].id),
+                },
+                {
+                    "key_id": artifacts[1].id,
+                },
+                3,
+            ),
+            # error cases:
+            (  # 5: (invalid key)
+                TaskTypes.SIGNING,
+                "sign",
+                {
+                    "key": "something-complex",
+                },
+                {
+                    "key_id": -1,
+                },
+                None,
+            ),
+            (  # 6: (no key)
+                TaskTypes.SIGNING,
+                "sign",
+                {
+                    "key": "something-complex",
+                },
+                {},
+                None,
+            ),
+            (  # 7: (childless workflow)
+                TaskTypes.WORKFLOW,
+                "package_upload",
+                {
+                    "key": "something-complex",
+                },
+                {},
+                None,
+            ),
+        ]
+        old_work_request_ids: list[int] = []
+
+        for i, (
+            task_type,
+            task_name,
+            task_data,
+            dynamic_task_data,
+            parent_index,
+        ) in enumerate(old_work_requests):
+            parent_id: int | None = None
+            if parent_index:
+                parent_id = old_work_request_ids[parent_index]
+            work_request = OldWorkRequest.objects.create(
+                created_by_id=self.get_test_user_for_apps(old_apps).id,
+                task_type=task_type,
+                task_name=task_name,
+                workspace=default_workspace,
+                task_data=task_data,
+                dynamic_task_data=dynamic_task_data,
+                parent_id=parent_id,
+            )
+            old_work_request_ids.append(work_request.id)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        NewWorkRequest = new_apps.get_model("db", "WorkRequest")
+
+        new_work_requests = list(NewWorkRequest.objects.all().order_by("id"))
+        self.assertEqual(
+            new_work_requests[0].task_data,
+            {
+                "upload_key": "ABC123",
+                "make_signed_source_key": "DEF456",
+            },
+        )
+        self.assertEqual(
+            new_work_requests[1].task_data,
+            {"key": "ABC123"},
+        )
+        self.assertEqual(
+            new_work_requests[2].task_data,
+            {"key": "ABC123"},
+        )
+        self.assertNotIn(
+            "key_id",
+            new_work_requests[2].dynamic_task_data,
+        )
+        self.assertEqual(
+            new_work_requests[3].task_data,
+            {"key": "DEF456"},
+        )
+        self.assertEqual(
+            new_work_requests[4].task_data,
+            {"key": "DEF456"},
+        )
+        self.assertNotIn(
+            "key_id",
+            new_work_requests[4].dynamic_task_data,
+        )
+        # error cases:
+        self.assertEqual(
+            new_work_requests[5].task_data,
+            {"key": "something-complex"},
+        )
+        self.assertEqual(
+            new_work_requests[6].task_data,
+            {"key": "something-complex"},
+        )
+        self.assertEqual(
+            new_work_requests[7].task_data,
+            {"key": "something-complex"},
+        )
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+
+        new_old_work_requests = list(
+            OldWorkRequest.objects.all().order_by("id")
+        )
+
+        self.assertEqual(
+            new_old_work_requests[0].task_data,
+            {
+                "upload_key": f"{artifacts[0].id}@artifacts",
+                "make_signed_source_key": f"{artifacts[1].id}@artifacts",
+            },
+        )
+        self.assertEqual(
+            new_old_work_requests[1].task_data,
+            {"key": f"{artifacts[0].id}@artifacts"},
+        )
+        self.assertEqual(
+            new_old_work_requests[2].task_data,
+            {"key": f"{artifacts[0].id}@artifacts"},
+        )
+        self.assertEqual(
+            new_old_work_requests[2].dynamic_task_data,
+            {"key_id": artifacts[0].id},
+        )
+        self.assertEqual(
+            new_old_work_requests[3].task_data,
+            {"key": f"{artifacts[1].id}@artifacts"},
+        )
+        self.assertEqual(
+            new_old_work_requests[4].task_data,
+            {"key": f"{artifacts[1].id}@artifacts"},
+        )
+        self.assertEqual(
+            new_old_work_requests[4].dynamic_task_data,
+            {"key_id": artifacts[1].id},
+        )
+
+    def test_signing_key_asset_migration(self) -> None:
+        """`debusine:signing-key` artifacts are migrated to assets."""
+        migrate_from = [("db", "0117_signing_work_request_fingerprints")]
+        migrate_to = [("db", "0118_signing_key_assets")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        workspace = old_apps.get_model("db", "Workspace").objects.get(
+            scope__name=settings.DEBUSINE_DEFAULT_SCOPE,
+            name=DEFAULT_WORKSPACE_NAME,
+        )
+
+        old_artifacts = [
+            (
+                {
+                    "purpose": KeyPurpose.UEFI,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123456",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+            # Duplicate fingerprint, will be ignored
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                },
+            ),
+        ]
+        # The duplicate remains undeleted. The others are re-created
+        new_old_artifacts = old_artifacts[2:] + old_artifacts[:2]
+        new_assets = [
+            (
+                {
+                    "purpose": KeyPurpose.UEFI,
+                    "fingerprint": "ABC123",
+                    "public_key": "PUBLIC_KEY",
+                    "description": None,
+                },
+            ),
+            (
+                {
+                    "purpose": KeyPurpose.OPENPGP,
+                    "fingerprint": "ABC123456",
+                    "public_key": "PUBLIC_KEY",
+                    "description": None,
+                },
+            ),
+        ]
+
+        self.maxDiff = None
+        for (data,) in old_artifacts:
+            old_apps.get_model("db", "Artifact").objects.create(
+                workspace=workspace,
+                category="debusine:signing-key",
+                data=data,
+            )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+
+        self.assertQuerySetEqual(
+            new_apps.get_model("db", "Asset")
+            .objects.order_by("id")
+            .values_list("data"),
+            new_assets,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+
+        self.assertQuerySetEqual(
+            old_apps.get_model("db", "Artifact")
+            .objects.order_by("id")
+            .values_list("data"),
+            new_old_artifacts,
+        )

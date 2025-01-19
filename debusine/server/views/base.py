@@ -8,10 +8,12 @@
 # contained in the LICENSE file.
 
 """Views for the server application: base infrastructure."""
+import copy
 import logging
 from collections.abc import Callable, Iterable
 from typing import (
     Any,
+    Generic,
     Protocol,
     Self,
     TYPE_CHECKING,
@@ -19,8 +21,9 @@ from typing import (
     runtime_checkable,
 )
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, QuerySet
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied as DRFPermissionDenied
 from rest_framework.filters import BaseFilterBackend
@@ -35,6 +38,7 @@ from rest_framework.generics import (
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 
 from debusine.db.context import ContextConsistencyError, context
@@ -245,6 +249,59 @@ class BaseAPIView(APIView):
 
 
 _M = TypeVar("_M", bound=Model, covariant=True)
+
+
+class GetOrCreateAPIView(CreateAPIViewBase[_M], BaseAPIView, Generic[_M]):
+    """Class to create a new object (return 201 created) or return 200."""
+
+    def get_object(self) -> _M:
+        """Override to return more API-friendly errors."""
+        try:
+            return super().get_object()
+        except Http404 as exc:
+            raise DebusineAPIException(
+                title=str(exc), status_code=status.HTTP_404_NOT_FOUND
+            )
+
+    def get_existing_object(self, serializer: BaseSerializer[_M]) -> _M:
+        """
+        If there is an existing object matching Serializer, return it.
+
+        If not, raise ObjectDoesNotExist.
+        """
+        return self.get_queryset().get(**serializer.validated_data)
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """
+        Return the object with HTTP 201 (created) or HTTP 200 (already existed).
+
+        It is a modification of CreateAPIView.create().
+
+        The default behaviour in rest_framework when an object cannot be
+        inserted because it already exists is to return HTTP 400. In
+        GetOrCreateApiView it returns HTTP 200 and the client knows that
+        the object that wanted to create was already in the database.
+        """
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        response_status: int
+        try:
+            obj = self.get_existing_object(serializer)
+            response_status = status.HTTP_200_OK
+            pk = obj.pk
+        except ObjectDoesNotExist:
+            self.perform_create(serializer)
+            response_status = status.HTTP_201_CREATED
+            assert serializer.instance is not None
+            pk = serializer.instance.pk
+
+        headers = self.get_success_headers(serializer.data)
+
+        response_data = copy.deepcopy(serializer.data)
+        response_data["id"] = pk
+
+        return Response(response_data, status=response_status, headers=headers)
 
 
 @runtime_checkable

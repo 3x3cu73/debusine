@@ -14,10 +14,7 @@ The ``task_data`` for this task may contain the following keys:
   description of the new key's intended purpose.
 
 The output will be provided as a :ref:`debusine:signing-key
-<artifact-signing-key>` artifact.  The task should typically be configured
-with an :ref:`action-update-collection-with-artifacts` event reaction to
-attach the new signing key to the collection where it will be used, such as
-:ref:`debian:suite-signing-keys <collection-suite-signing-keys>`.
+<asset-signing-key>` asset.
 
 .. todo::
 

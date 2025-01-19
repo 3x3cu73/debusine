@@ -25,8 +25,8 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianSourcePackage,
     EmptyArtifactData,
-    KeyPurpose,
 )
+from debusine.assets import KeyPurpose
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,

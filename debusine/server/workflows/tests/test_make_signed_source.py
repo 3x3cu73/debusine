@@ -54,7 +54,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
             "vendor": "debian",
             "codename": "bookworm",
             "purpose": "uefi",
-            "key": 80,
+            "key": "ABC123",
         }
         task_data.update(extra_task_data)
         wr = self.playground.create_workflow(
@@ -187,7 +187,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 vendor="debian",
                 codename="bookworm",
                 purpose=KeyPurpose.UEFI,
-                key=80,
+                key="ABC123",
             ),
             architectures=architectures,
             create_sbuild_promises=True,
@@ -291,7 +291,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     for key, value in sign.task_data.items()
                     if key != "unsigned"
                 },
-                {"key": 80, "purpose": "uefi"},
+                {"key": "ABC123", "purpose": "uefi"},
             )
             self.assertEqual(
                 sign.workflow_data_json,
@@ -416,7 +416,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 vendor="debian",
                 codename="bookworm",
                 purpose=KeyPurpose.UEFI,
-                key=80,
+                key="ABC123",
                 architectures=architectures,
             ),
             architectures=architectures,

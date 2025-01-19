@@ -18,7 +18,6 @@ workspaces.
    description: Some description of the new key
    END
 
-This generates a new key and stores it as an artifact, which will have no
-expiry of its own (although it will expire if the workspace has a non-zero
-default expiration delay).  You can find the fingerprint of the new key by
-looking up the work request in the web interface.
+This generates a new key and stores it as an asset. You can find the
+fingerprint of the new key by looking up the work request in the web
+interface.

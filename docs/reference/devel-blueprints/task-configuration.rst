@@ -158,13 +158,13 @@ Example::
       use_templates:
         - uefi-sign
       default_values:
-        make_signed_source_key: sid@debian:suite-signing-keys/fingerprint:AEC1234
+        make_signed_source_key: AEC1234
 
     template:uefi-sign-with-grub-key:
       use_templates:
         - uefi-sign
       default_values:
-        make_signed_source_key: sid@debian:suite-signing-keys/fingerprint:CBD3214
+        make_signed_source_key: CBD3214
 
     Workflow:debian-pipeline:fwupd-efi::
       use_templates:

@@ -453,19 +453,6 @@ class DebianAutopkgtestTest(TestCase):
         self.assertEqual(data.get_label(), "hello")
 
 
-class DebusineSigningKeyTest(TestCase):
-    """Test the DebusineSigningKey model."""
-
-    def test_get_label(self) -> None:
-        """get_label returns fingerprint."""
-        data = data_models.DebusineSigningKey(
-            purpose=data_models.KeyPurpose.UEFI,
-            fingerprint="123456ABCD",
-            public_key="",
-        )
-        self.assertEqual(data.get_label(), "123456ABCD")
-
-
 class DebusineSigningInputTest(TestCase):
     """Test the DebusineSigningInput model."""
 

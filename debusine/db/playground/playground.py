@@ -10,9 +10,11 @@
 """Infrastructure to create test scenarios in the database."""
 
 import tempfile
+import textwrap
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from secrets import token_hex
 from typing import Any, Literal, TYPE_CHECKING, assert_never, overload
 
 from django.conf import settings
@@ -33,11 +35,19 @@ from debusine.artifacts.models import (
     DebianPackageBuildLog,
 )
 from debusine.artifacts.playground import ArtifactPlayground
+from debusine.assets import (
+    AssetCategory,
+    BaseAssetDataModel,
+    KeyPurpose,
+    SigningKeyData,
+)
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Asset,
+    AssetUsage,
     Collection,
     CollectionItem,
     DEFAULT_FILE_STORE_NAME,
@@ -268,8 +278,8 @@ class Playground(ArtifactPlayground):
 
         if worker is None:
             worker = self.create_worker()
-            worker.token = token
-            worker.save()
+        worker.token = token
+        worker.save()
 
         if enabled:
             token.enable()
@@ -924,6 +934,79 @@ class Playground(ArtifactPlayground):
             skip_add_files_in_store=skip_add_files_in_store,
         )
         return artifact
+
+    @context.disable_permission_checks()
+    def create_asset(
+        self,
+        category: AssetCategory,
+        data: BaseAssetDataModel | dict[str, Any],
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create an Asset."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        if created_by is None:
+            created_by = self.get_default_user()
+        return Asset.objects.create(
+            category=category,
+            workspace=workspace,
+            data=data.dict() if isinstance(data, BaseAssetDataModel) else data,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
+    def create_signing_key_asset(
+        self,
+        purpose: KeyPurpose = KeyPurpose.OPENPGP,
+        fingerprint: str | None = None,
+        public_key: str | None = None,
+        description: str | None = "Test Key",
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create a debusine:signing-key asset."""
+        if fingerprint is None:
+            fingerprint = token_hex()
+        if public_key is None:
+            public_key = textwrap.dedent(
+                f"""\
+            -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+            Comment: This isn't a valid key.
+
+            {token_hex()}
+            {token_hex()}
+            {token_hex()}
+
+            -----END PGP PUBLIC KEY BLOCK-----
+            """
+            )
+        return self.create_asset(
+            category=AssetCategory.SIGNING_KEY,
+            data=SigningKeyData(
+                purpose=purpose,
+                fingerprint=fingerprint,
+                public_key=public_key,
+                description=description,
+            ),
+            workspace=workspace,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
+    @context.disable_permission_checks()
+    def create_asset_usage(
+        self,
+        resource: Asset,
+        workspace: Workspace | None = None,
+    ) -> AssetUsage:
+        """Create an AssetUsage model."""
+        if workspace is None:
+            workspace = self.get_default_workspace()
+        return AssetUsage.objects.create(asset=resource, workspace=workspace)
 
     @context.disable_permission_checks()
     def create_debian_environments_collection(

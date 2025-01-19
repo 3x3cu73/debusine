@@ -24,8 +24,8 @@ queue.  It is normally expected to be used as a sub-workflow.
   * ``target_distribution`` (string, optional): passed to
     :ref:`task-make-source-package-upload` if ``source_artifact`` is a
     ``debian:source-package``
-  * ``key`` (:ref:`lookup-single`, optional): the ``debusine:signing-key``
-    artifact to sign the upload with, which must have purpose ``openpgp``
+  * ``key`` (string, optional): the fingerprint to sign the upload with,
+    which must have purpose ``openpgp``
   * ``require_signature`` (boolean, defaults to True): whether the upload
     must be signed
   * ``target`` (required): the upload queue, as an ``ftp://`` or ``sftp://``

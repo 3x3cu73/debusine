@@ -179,7 +179,7 @@ class PackageUploadWorkflow(
         self,
         signer_identifier: str,
         unsigned_artifact: LookupSingle,
-        key: LookupSingle | None,
+        key: str | None,
     ) -> LookupSingle:
         """
         Create a signer: Debsign or ExternalDebsign depending on self.data.
