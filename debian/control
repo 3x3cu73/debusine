@@ -118,6 +118,7 @@ Depends:
  arch-test,
  daphne,
  dbconfig-pgsql | dbconfig-no-thanks,
+ libjs-select2.js,
  python3-debusine-server (= ${source:Version}),
  ${misc:Depends},
  ${python3:Depends},
