@@ -100,12 +100,14 @@ class Sbuild(
 
         if isinstance(environment := self.data.environment, str):
             suite_name = environment.split("=")[-1]
-            context = (
+            runtime_context = (
                 f"{suite_name}:{self.data.backend}:"
                 f"{self.data.host_architecture}"
             )
         else:
-            context = f"{self.data.backend}:{self.data.host_architecture}"
+            runtime_context = (
+                f"{self.data.backend}:{self.data.host_architecture}"
+            )
 
         return SbuildDynamicData(
             environment_id=(
@@ -125,7 +127,7 @@ class Sbuild(
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=package_name,
-            configuration_context=context,
+            runtime_context=runtime_context,
         )
 
     def get_source_artifacts_ids(self) -> list[int]:
