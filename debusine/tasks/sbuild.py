@@ -90,7 +90,7 @@ class Sbuild(
         )
 
         if isinstance(input_source_artifact.data, DebianSourcePackage):
-            package_name = input_source_artifact.data.name
+            package_name = input_source_artifact.data.get_source_package_name()
         else:
             package_name = None
 

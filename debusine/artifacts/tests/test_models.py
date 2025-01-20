@@ -120,6 +120,16 @@ class DebianSourcePackageTests(TestCase):
                 name="test-name", version="test-version", type="dpkg"
             )
 
+    def test_get_source_package_name(self) -> None:
+        data = data_models.DebianSourcePackage(
+            name="test-name",
+            version="test-version",
+            type="dpkg",
+            dsc_fields={"key": "val"},
+        )
+
+        self.assertEqual(data.get_source_package_name(), "test-name")
+
 
 class DebianUploadTests(TestCase):
     """Test the DebianUpload model."""
