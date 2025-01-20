@@ -147,7 +147,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         If build_profiles are included then the runtime_context is None.
         """
         self.configure_task(
-            override={"build_profiles": ["nocheck"]},
+            override={"build_profiles": ["nodoc", "nocheck"]},
         )
 
         task_db = FakeTaskDatabase(
