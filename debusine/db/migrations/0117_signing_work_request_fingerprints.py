@@ -112,7 +112,9 @@ def migrate_to_fingerprints(
             task_name=step.task_name,
             task_data__has_key=step.data_key,
         ).order_by("id"):
-            lookup: int | str = work_request.task_data[step.data_key]
+            lookup: int | str | None = work_request.task_data[step.data_key]
+            if lookup is None:
+                continue
             artifact_id: int | None = None
             if isinstance(lookup, int):
                 artifact_id = lookup
