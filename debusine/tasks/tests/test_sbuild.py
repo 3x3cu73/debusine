@@ -108,7 +108,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                runtime_context="bookworm:unshare:amd64",
+                runtime_context="all-any:amd64:amd64",
             ),
         )
 
@@ -136,8 +136,38 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                runtime_context="schroot:amd64",
+                runtime_context="any:amd64:amd64",
             ),
+        )
+
+    def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
+        """
+        Dynamic data includes build_profiles.
+
+        If build_profiles are included then the runtime_context is None.
+        """
+        self.configure_task(
+            override={"build_profiles": ["nocheck"]},
+        )
+
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                )
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
+        )
+
+        self.assertIsNone(
+            self.task.compute_dynamic_data(task_db).runtime_context
         )
 
     def setUp(self) -> None:

@@ -98,15 +98,20 @@ class Sbuild(
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
-        if isinstance(environment := self.data.environment, str):
-            suite_name = environment.split("=")[-1]
-            runtime_context = (
-                f"{suite_name}:{self.data.backend}:"
-                f"{self.data.host_architecture}"
-            )
+        if self._build_options():
+            # Do not record stats for non-standard builds
+            runtime_context = None
         else:
+            build_components = "-".join(sorted(self.data.build_components))
+
+            # Currently defining build_architecture for Sbuild is not
+            # supported. It defaults to the host_architecture
+            build_architecture = self.data.host_architecture
+
             runtime_context = (
-                f"{self.data.backend}:{self.data.host_architecture}"
+                f"{build_components}:"
+                f"{self.data.host_architecture}:"
+                f"{build_architecture}"
             )
 
         return SbuildDynamicData(
@@ -441,14 +446,16 @@ class Sbuild(
         args.append(f"--maintainer={maintainer}")
         return args
 
-    def _cmd_env(self) -> dict[str, str] | None:
-        """Set DEB_BUILD_OPTIONS for build profiles."""
-        build_options = [
+    def _build_options(self) -> list[str]:
+        return [
             profile
             for profile in self.data.build_profiles or []
             if profile in ("nocheck", "nodoc")
         ]
-        if build_options:
+
+    def _cmd_env(self) -> dict[str, str] | None:
+        """Set DEB_BUILD_OPTIONS for build profiles."""
+        if build_options := self._build_options():
             env = dict(os.environ)
             env["DEB_BUILD_OPTIONS"] = " ".join(
                 os.environ.get("DEB_BUILD_OPTIONS", "").split() + build_options
