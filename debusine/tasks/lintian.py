@@ -120,6 +120,20 @@ class Lintian(
             elif isinstance(data, DebianUpload):
                 subject = data.changes_fields.get("Source")
 
+        what = {"source", "binary-all", "binary-any"}
+        if output := self.data.output:
+            if not output.source_analysis:
+                what.remove("source")
+            if not output.binary_all_analysis:
+                what.remove("binary-all")
+            if not output.binary_any_analysis:
+                what.remove("binary-any")
+
+        what_str = "+".join(sorted(what))
+        codename = self.data.target_distribution.split(":")[-1]
+
+        runtime_context = f"{what_str}:{codename}"
+
         return LintianDynamicData(
             environment_id=(
                 None
@@ -137,6 +151,7 @@ class Lintian(
             ),
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             subject=subject,
+            runtime_context=runtime_context,
         )
 
     @classmethod

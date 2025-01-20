@@ -691,6 +691,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 environment_id=1,
                 input_source_artifact_id=5,
                 subject="hello",
+                runtime_context="binary-all+binary-any+source:unstable",
             ),
         )
 
@@ -727,7 +728,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             self.task.compute_dynamic_data(task_db).subject, "hello"
         )
 
-    def test_compute_dynamic_data_source_subject_is_none(self) -> None:
+    def test_compute_dynamic_data_source_subject_runtime_context(self) -> None:
         task_db = FakeTaskDatabase(
             single_lookups={
                 # environment
@@ -761,7 +762,19 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             }
         )
 
-        self.assertIsNone(self.task.compute_dynamic_data(task_db).subject)
+        task_data = self.SAMPLE_TASK_DATA.copy()
+        task_data["output"] = {
+            "source_analysis": True,
+            "binary_all_analysis": False,
+            "binary_any_analysis": False,
+        }
+
+        self.task = Lintian(task_data)
+
+        computed_data = self.task.compute_dynamic_data(task_db)
+
+        self.assertIsNone(computed_data.subject)
+        self.assertEqual(computed_data.runtime_context, "source:unstable")
 
     def test_compute_dynamic_data_debian_binary_package(self) -> None:
         binary_artifacts_lookup = LookupMultiple.parse_obj([6])
@@ -801,15 +814,19 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
 
         task_data = self.SAMPLE_TASK_DATA.copy()
         task_data["input"] = {"binary_artifacts": [6]}
+        task_data["output"] = {
+            "source_analysis": False,
+        }
 
         self.task = Lintian(task_data)
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
             LintianDynamicData(
-                subject="hello",
                 environment_id=1,
                 input_binary_artifacts_ids=[6],
+                subject="hello",
+                runtime_context="binary-all+binary-any:unstable",
             ),
         )
 
