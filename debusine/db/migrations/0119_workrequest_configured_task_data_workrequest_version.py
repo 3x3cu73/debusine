@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('db', '0115_workrequest_workflow_runtime_status_use_value'),
+        ('db', '0118_signing_key_assets'),
     ]
 
     operations = [
