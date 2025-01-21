@@ -584,7 +584,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 'mirror': 'https://deb.debian.org',
                 'pkglist': [],
                 "variant": "apt",
-                'variant': 'apt',
                 'vendor': 'Debian',
                 "with_dev": True,
                 'with_init': True,
