@@ -33,15 +33,54 @@ periodic job.
 Expected changes
 ================
 
-* Move ``Workspace.default_file_store``, ``Workspace.other_file_stores``,
-  and ``Workspace.file_stores`` to ``Scope``.  The data migration fails if
-  there are workspaces in a scope with different file stores; the
-  administrator will have to resolve that manually.  Move the
-  ``--default-file-store`` option from ``debusine-admin manage_workspace``
-  to a new ``debusine-admin scope manage`` command.
+* Move ``Workspace.default_file_store`` and ``Workspace.other_file_stores``
+  to ``Scope.file_stores``, and ``Workspace.file_stores`` to
+  ``Scope.upload_file_stores`` and ``Scope.download_file_stores`` (ordered
+  according to the corresponding priorities; see below).
 
-* Add options to ``debusine-admin scope manage`` to allow modifying the set
-  of other file stores for a scope.
+  * The default file store is given an upload priority of 100.  Other file
+    stores are left with unset priorities.
+
+  * The data migration fails if there are workspaces in a scope with
+    different file stores; the administrator will have to resolve that
+    manually.
+
+  * Move the ``--default-file-store`` option from ``debusine-admin
+    manage_workspace`` to a new ``debusine-admin scope manage`` command.
+
+* Add the following extra data on the relationship between ``Scope`` and
+  ``FileStore``, and extend ``debusine-admin scope manage`` to be able to
+  change it:
+
+  * ``upload_priority`` (integer, optional): The priority of this store for
+    the purpose of storing new files.  When adding a new file, debusine
+    tries stores whose policies allow adding new files in descending order
+    of upload priority, counting null as the lowest.
+
+  * ``download_priority`` (integer, optional): The priority of this store
+    for the purpose of serving files to clients.  When downloading a file,
+    debusine tries stores in descending order of download priority, counting
+    null as the lowest; it breaks ties in descending order of upload
+    priority, again counting null as the lowest.  If there is still a tie,
+    it picks one of the possibilities arbitrarily.
+
+  * ``policy`` (JSON): A Pydantic-modelled object as follows:
+
+    * ``populate``: If True, the storage maintenance job ensures that this
+      store has a copy of all files in the scope.
+
+    * ``drain``: If True, the storage maintenance job ensures that some
+      other store in the same scope has a copy of all files in this scope,
+      copying to the default file store as needed.
+
+    * ``read_only``: If True, debusine will not add new files to this store.
+      Use this in combination with ``drain: True`` to prepare for removing
+      the file store.
+
+    * ``write_only``: If True, debusine will not read files from this store.
+      This is suitable for provider storage classes that are designed for
+      long-term archival rather than routine retrieval, such as S3 Glacier
+      Deep Archive.
 
 * In non-test code that reads file contents
   (``debusine.server.tar.TarArtifact``,
@@ -49,8 +88,17 @@ Expected changes
   ``debusine.web.views.files.FileDownloadMixin``,
   ``debusine.web.views.files.FileWidget``,
   ``debusine.web.views.lintian.LintianView``), use
-  ``Scope.file_stores(file).first()`` or equivalent rather than
+  ``Scope.download_file_stores(file).first()`` or equivalent rather than
   ``Scope.default_file_store``.
+
+* Add a new ``instance_wide`` boolean field to ``FileStore``.  If True, this
+  store can be used by any scope on this debusine instance.  If False, it
+  may only be used by a single scope (i.e. there is a unique constraint on
+  ``Scope``/``FileStore`` relations where ``FileStore.instance_wide`` is
+  False).
+
+* Add options to ``debusine-admin scope manage`` to allow modifying the set
+  of file stores for a scope.
 
 * In ``debusine-admin monthly_cleanup``, handle files that do not have a
   local path.
@@ -58,36 +106,6 @@ Expected changes
 * Rename ``debusine-admin delete_expired`` to ``debusine-admin
   maintain_storage``, in preparation for it becoming a more general storage
   maintenance job.
-
-* Add ``Scope.file_store_policies`` as a Pydantic-modelled JSON object, and
-  extend ``debusine-admin scope manage`` to be able to change it.  The
-  top-level keys are file store names.  Under those, it initially has the
-  following items:
-
-  * ``priority``: An integer specifying the priority of this store for the
-    purpose of serving files to clients; stores with a higher priority will
-    be selected in preference to stores with a lower priority.  If none of
-    the stores containing a given file have a priority set, then the scope's
-    default file store is used if possible, and otherwise any of the scope's
-    other file stores will do.
-
-  * ``populate``: If True, the storage maintenance job ensures that this
-    store has a copy of all files in the scope.
-
-  * ``drain``: If True, the storage maintenance job ensures that some other
-    store in the same scope has a copy of all files in this scope, copying
-    to the default file store as needed.
-
-  * ``read_only``: If True, debusine will not add new files to this store.
-    Use this in combination with ``drain: True`` to prepare for removing the
-    file store.
-
-  * ``write_only``: If True, debusine will not read files from this store.
-    This is suitable for provider storage classes that are designed for
-    long-term archival rather than routine retrieval, such as S3 Glacier
-    Deep Archive.
-
-* Implement the ``priority`` policy in ``Scope.file_stores``.
 
 * Update ``debusine-admin maintain_storage`` to copy files in a scope to
   stores as needed to satisfy the ``populate`` and ``drain`` policies.
