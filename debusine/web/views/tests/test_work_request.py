@@ -91,7 +91,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         )
         cls.work_request = cls.playground.create_sbuild_work_request(
             source=cls.source,
-            architecture="all",
+            architecture="amd64",
             environment=environment,
             workspace=cls.scenario.workspace,
         )

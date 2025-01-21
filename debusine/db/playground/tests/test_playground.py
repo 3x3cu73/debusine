@@ -169,6 +169,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         wr = playground.create_sbuild_work_request(
             source=source,
             environment=environment,
+            architecture="amd64",
         )
         playground.compute_dynamic_data(wr)
         self.assertEqual(
@@ -181,7 +182,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                     "Debusine <noreply@debusine-playground.net>"
                 ),
                 "subject": "hello",
-                "runtime_context": "all:all:all",
+                "runtime_context": "any:amd64:amd64",
             },
         )
 
@@ -653,7 +654,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             environment_item = playground.create_debian_environment()
             assert environment_item.artifact is not None
             wr = playground.create_sbuild_work_request(
-                source=source, environment=environment_item.artifact
+                source=source,
+                environment=environment_item.artifact,
+                architecture="amd64",
             )
 
         self.assertEqual(wr.workspace, playground.get_default_workspace())
@@ -667,9 +670,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ALL],
+                'build_components': [SbuildBuildComponent.ANY],
                 'environment': environment_item.artifact.pk,
-                'host_architecture': 'all',
+                'host_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )
@@ -681,7 +684,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         playground = Playground()
         with context.disable_permission_checks():
             source = playground.create_source_artifact()
-            wr = playground.simulate_package_build(source)
+            wr = playground.simulate_package_build(source, architecture="amd64")
 
         binaries: list[Artifact] = []
         buildlogs: list[Artifact] = []
@@ -716,9 +719,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ALL],
+                'build_components': [SbuildBuildComponent.ANY],
                 'environment': environment.pk,
-                'host_architecture': 'all',
+                'host_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )
@@ -729,7 +732,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
                 subject="hello",
-                runtime_context="all:all:all",
+                runtime_context="any:amd64:amd64",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -764,7 +767,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 'deb_control_files': ['control'],
                 'deb_fields': {
-                    'Architecture': 'all',
+                    'Architecture': 'amd64',
                     'Description': 'Example description',
                     'Maintainer': 'Example Maintainer <example@example.org>',
                     'Package': 'hello',
@@ -809,6 +812,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             source,
             environment=environment,
             worker=worker,
+            architecture="amd64",
         )
 
         binaries: list[Artifact] = []
@@ -847,9 +851,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             wr.task_data,
             {
                 'backend': BackendType.UNSHARE,
-                'build_components': [SbuildBuildComponent.ALL],
+                'build_components': [SbuildBuildComponent.ANY],
                 'environment': environment.pk,
-                'host_architecture': 'all',
+                'host_architecture': 'amd64',
                 'input': {'source_artifact': source.pk},
             },
         )
@@ -860,7 +864,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 input_source_artifact_id=source.pk,
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
                 subject="test",
-                runtime_context="all:all:all",
+                runtime_context="any:amd64:amd64",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -889,7 +893,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             {
                 'deb_control_files': ['control'],
                 'deb_fields': {
-                    'Architecture': 'all',
+                    'Architecture': 'amd64',
                     'Description': 'Example description',
                     'Maintainer': 'Example Maintainer <example@example.org>',
                     'Package': 'test',
