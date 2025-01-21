@@ -206,7 +206,7 @@ task next to the configuration for the debian-pipeline workflow::
 
     Worker:sbuild::jessie:
       override_values:
-        backend: schroot
+        backend: incus-lxc
 
 This specific example shows how the ``sbuild_backend`` parameter might no
 longer be needed on the ``debian-pipeline`` workflow. We might still want

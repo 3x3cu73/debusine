@@ -86,7 +86,6 @@ class BackendType(StrEnum):
 
     AUTO = "auto"
     UNSHARE = "unshare"
-    SCHROOT = "schroot"
     INCUS_LXC = "incus-lxc"
     INCUS_VM = "incus-vm"
     QEMU = "qemu"
@@ -1078,40 +1077,14 @@ class SbuildData(BaseTaskDataWithExecutor, BaseTaskDataWithExtraRepositories):
 
     input: SbuildInput
     host_architecture: str
-    distribution: str | None = None
     build_components: list[SbuildBuildComponent] = pydantic.Field(
         default_factory=lambda: [SbuildBuildComponent.ANY],
     )
     binnmu: SbuildBinNMU | None = None
     build_profiles: list[str] | None = None
-
-    @pydantic.root_validator
-    @classmethod
-    def check_one_of_backend_or_environment(
-        cls, values: dict[str, Any]
-    ) -> dict[str, Any]:
-        """Make sure that backends have the arguments they need."""
-        if values.get("backend") == BackendType.SCHROOT:
-            if values.get("distribution") is None:
-                raise ValueError(
-                    'The backend "schroot" requires "distribution" to be set'
-                )
-            if values.get("environment") is not None:
-                raise ValueError(
-                    'The backend "schroot" requires "environment" to be unset'
-                )
-        else:
-            if values.get("environment") is None:
-                raise ValueError(
-                    f'''The backend "{values.get('backend')}"'''
-                    ' requires "environment" to be set'
-                )
-            if values.get("distribution") is not None:
-                raise ValueError(
-                    f'''The backend "{values.get('backend')}"'''
-                    ' requires "distribution" to be unset'
-                )
-        return values
+    # BaseTaskDataWithExecutor declares this as optional, but it's required
+    # here.
+    environment: LookupSingle
 
     @pydantic.root_validator
     @classmethod

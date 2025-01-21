@@ -462,8 +462,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
                     'source_artifact': input_artifact_id or self.artifact.id
                 },
                 'host_architecture': 'amd64',
-                'backend': 'schroot',
-                'distribution': 'bookworm',
+                'environment': 'debian/match:codename=bookworm',
             },
         }
 
@@ -511,6 +510,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
             self.playground.create_group_role(
                 workspace, Workspace.Roles.OWNER, self.scenario.user
             )
+            self.playground.create_debian_environment(
+                codename="bookworm", workspace=workspace
+            )
 
             artifact, _ = self.playground.create_artifact(workspace=workspace)
         self.verify_post_success(
@@ -521,6 +523,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def test_post_success_workspace_default(self) -> None:
         """Client POST a WorkRequest without specifying a workspace."""
         self.scenario.workspace_owners.users.add(self.scenario.user)
+        self.playground.create_debian_environment(codename="bookworm")
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -529,6 +532,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         self.token = self.create_superuser_token()
         assert self.token.user is not None
         self.scenario.workspace_owners.users.add(self.token.user)
+        self.playground.create_debian_environment(codename="bookworm")
         self.verify_post_success()
 
     @override_settings(DISABLE_AUTOMATIC_SCHEDULING=False)
@@ -547,6 +551,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
         for workspace in (workspace1, workspace2):
             self.playground.create_group_role(
                 workspace, Workspace.Roles.OWNER, self.scenario.user
+            )
+            self.playground.create_debian_environment(
+                codename="bookworm", workspace=workspace
             )
             self.verify_post_success(workspace=workspace)
 

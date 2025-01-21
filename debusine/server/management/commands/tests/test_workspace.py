@@ -395,6 +395,12 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
         """Create a test workspace."""
         scope = self.playground.get_or_create_scope("scope")
         workspace = self.playground.create_workspace(name="Test", scope=scope)
+        for architecture in ("amd64", "s390x"):
+            self.playground.create_debian_environment(
+                codename="bookworm",
+                architecture=architecture,
+                workspace=workspace,
+            )
         work_request = self.playground.create_work_request(
             workspace=workspace, task_name="noop"
         )
@@ -477,7 +483,6 @@ class WorkspaceCommandsTests(TabularOutputTests, TestCase):
                 "input": {
                     "source_artifact": udev.pk,
                 },
-                "backend": "schroot",
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },

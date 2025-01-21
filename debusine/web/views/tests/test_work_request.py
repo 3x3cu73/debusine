@@ -1130,6 +1130,7 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
 
     def test_create_work_request(self) -> None:
         """Post to "work_requests:create" to create a work request."""
+        self.playground.create_debian_environment(codename="bookworm")
         source_artifact, _ = self.playground.create_artifact()
         self.client.force_login(self.scenario.user)
         workspace = self.scenario.workspace
@@ -1140,8 +1141,7 @@ class WorkRequestCreateViewTests(ViewTestMixin, TestCase):
         build_components:
         - any
         - all
-        backend: schroot
-        distribution: stable
+        environment: debian/match:codename=bookworm
         host_architecture: amd64
         input:
           source_artifact: {source_artifact.id}

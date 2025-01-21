@@ -308,7 +308,7 @@ class UIPlayground(DefaultContext):
                 "input": {
                     "source_artifact": source.pk,
                 },
-                "backend": "schroot",
+                "backend": "unshare",
                 "target_distribution": "debian:bookworm",
                 "architectures": ["all", "amd64", "s390x"],
             },

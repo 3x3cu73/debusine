@@ -42,12 +42,6 @@ the steps below to finalize the set-up.
      ignore the rest of ``sbuild-adduser`` messages regarding how to setup
      tasks for sudo users)
 
-  #. Create the sbuild chroot, for example:
-
-     .. code-block:: console
-
-       $ sudo sbuild-createchroot stable /srv/chroot/stable
-
   #. Restart ``debusine-worker`` with the new configuration and group:
 
      .. code-block:: console

@@ -176,7 +176,6 @@ Recommends:
 Suggests:
  incus,
  qemu-kvm,
- schroot,
 Description: Standalone daemon handling work requests for a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.

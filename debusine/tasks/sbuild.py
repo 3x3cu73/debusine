@@ -16,7 +16,6 @@ https://freexian-team.pages.debian.net/debusine/reference/tasks/ontology-generic
 
 import email.utils
 import os
-import subprocess
 from pathlib import Path
 from typing import Any, cast
 
@@ -46,7 +45,6 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
-    TaskConfigError,
 )
 from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
@@ -121,22 +119,6 @@ class Sbuild(
         result.extend(self.dynamic_data.input_extra_binary_artifacts_ids)
         return result
 
-    @property
-    def chroot_name(self) -> str:
-        """Build name of required chroot."""
-        return "{}-{}".format(
-            self.data.distribution,
-            self.data.host_architecture,
-        )
-
-    @staticmethod
-    def _call_dpkg_architecture() -> str:  # pragma: no cover
-        return (
-            subprocess.check_output(["dpkg", "--print-architecture"])
-            .decode("utf-8")
-            .strip()
-        )
-
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
@@ -144,10 +126,6 @@ class Sbuild(
 
         available_key = cls.prefix_with_task_name("available")
         metadata[available_key] = debusine.utils.is_command_available("sbuild")
-
-        if debusine.utils.is_command_available("schroot"):
-            chroots_key = cls.prefix_with_task_name("chroots")
-            metadata[chroots_key] = cls._list_chroots()
 
         return metadata
 
@@ -160,68 +138,14 @@ class Sbuild(
         if not worker_metadata.get(available_key, False):
             return False
 
-        if self.backend == "schroot":
-            chroot_key = self.prefix_with_task_name("chroots")
-            if self.chroot_name not in worker_metadata.get(chroot_key, []):
+        executor_available_key = f"executor:{self.backend}:available"
+        if not worker_metadata.get(executor_available_key, False):
+            return False
+        if self.backend != "unshare":
+            if not worker_metadata.get("autopkgtest:available", False):
                 return False
-        else:
-            executor_available_key = f"executor:{self.backend}:available"
-            if not worker_metadata.get(executor_available_key, False):
-                return False
-            if self.backend != "unshare":
-                if not worker_metadata.get("autopkgtest:available", False):
-                    return False
 
         return True
-
-    @staticmethod
-    def _call_schroot_list() -> str:  # pragma: no cover
-        return (
-            subprocess.check_output(["schroot", "--list"])
-            .decode("utf-8")
-            .strip()
-        )
-
-    @classmethod
-    def _list_chroots(cls) -> list[str]:
-        """
-        Provide support for finding available chroots.
-
-        Ensure that aliases are supported as the DSC may explicitly refer to
-        <codename>-security (or -backports) etc.
-
-        Return the list of detected chroots.
-        """
-        chroots = []
-        output = cls._call_schroot_list()
-        for line in output.split("\n"):
-            if line.startswith("chroot:") and line.endswith("-sbuild"):
-                chroots.append(line[7:-7])
-        return chroots
-
-    def _update_chroots_list(self) -> None:
-        """
-        Populate the self.chroots list, if the list is empty.
-
-        No return value, this is a find, not a get.
-        """
-        if self.chroots is not None:
-            return
-        self.chroots = self._list_chroots()
-
-    def _verify_schroot(self) -> bool:
-        """Verify a suitable schroot exists."""
-        self._update_chroots_list()
-
-        if not self.chroots:
-            self.logger.error("No sbuild chroots found")
-            return False
-
-        if self.chroot_name in self.chroots:
-            return True
-
-        self.logger.error("No suitable chroot found for %s", self.chroot_name)
-        return False
 
     def fetch_input(self, destination: Path) -> bool:
         """Download the source artifact."""
@@ -270,8 +194,7 @@ class Sbuild(
                 return False
             self.fetch_artifact(artifact_id, destination)
 
-        if self.backend != "schroot":
-            self._prepare_executor()
+        self._prepare_executor()
 
         self.write_extra_repository_config(
             codename=self._environment_codename(), destination=destination
@@ -281,13 +204,6 @@ class Sbuild(
 
     def _environment_codename(self) -> str:
         """Return the codename of the environment we're building in."""
-        if self.backend == "schroot":
-            if self.data.distribution is None:
-                raise AssertionError(
-                    "distribution must be set if schroot is in use"
-                )
-            return self.data.distribution
-
         if self.executor is None:
             raise ValueError(
                 "self.executor not set, call _prepare_executor() first"
@@ -343,8 +259,6 @@ class Sbuild(
         """Generate command line arguments for the backend and environment."""
         distribution = self._environment_codename()
         args: list[str] = [f"--dist={distribution}"]
-        if self.backend == "schroot":
-            return args
 
         assert self.executor
         if self.backend == "unshare":
@@ -430,20 +344,6 @@ class Sbuild(
             )
             return env
         return None
-
-    def execute(self) -> bool:
-        """
-        Verify task can be executed and super().execute().
-
-        :raises: TaskConfigError.
-        """  # noqa: D402
-        if self.backend == "schroot" and not self._verify_schroot():
-            raise TaskConfigError(
-                "No suitable schroot for"
-                f" {self.data.distribution}-{self.data.host_architecture}"
-            )
-
-        return super().execute()
 
     def task_succeeded(
         self,

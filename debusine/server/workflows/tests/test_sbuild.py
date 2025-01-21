@@ -228,136 +228,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         ):
                             o.architectures
 
-    def test_create_work_request_schroot(self) -> None:
-        """Test creating a Sbuild workflow workrequest with schroot."""
-        with context.disable_permission_checks():
-            default_workspace().collections.filter(
-                category=CollectionCategory.PACKAGE_BUILD_LOGS
-            ).delete()
-
-            # Create a source package
-            source = self.create_source_package(
-                "hello",
-                "1.0",
-                dsc_fields={
-                    "Binary": "hello, hello-dev",
-                    "Architecture": "all amd64 s390x",
-                },
-            )
-
-            template = self.create_sbuild_template()
-            wr = WorkRequest.objects.create_workflow(
-                template=template,
-                data={
-                    "prefix": "signed-source/",
-                    "input": {
-                        "source_artifact": source.pk,
-                    },
-                    "backend": "schroot",
-                    "target_distribution": "debian:bookworm",
-                    "architectures": ["all", "amd64", "s390x"],
-                },
-                created_by=self.playground.get_default_user(),
-            )
-            self.assertEqual(wr.status, WorkRequest.Statuses.PENDING)
-            wr.mark_running()
-        orchestrate_workflow(wr)
-
-        expected_children = [
-            (
-                "all",
-                {
-                    "build_components": ["all"],
-                    "build_profiles": None,
-                    "host_architecture": "amd64",
-                },
-            ),
-            (
-                "amd64",
-                {
-                    "build_components": ["any"],
-                    "build_profiles": None,
-                    "host_architecture": "amd64",
-                },
-            ),
-            (
-                "s390x",
-                {
-                    "build_components": ["any"],
-                    "build_profiles": None,
-                    "host_architecture": "s390x",
-                },
-            ),
-        ]
-
-        children = list(WorkRequest.objects.filter(parent=wr).order_by("id"))
-        self.assertEqual(len(children), len(expected_children))
-
-        for child, expected_child in zip(children, expected_children):
-            expected_arch, expected_data = expected_child
-            self.assertEqual(child.status, WorkRequest.Statuses.PENDING)
-            self.assertEqual(child.task_type, TaskTypes.WORKER)
-            self.assertEqual(child.task_name, "sbuild")
-            self.assertEqual(
-                child.task_data,
-                {
-                    'backend': 'schroot',
-                    'distribution': "bookworm",
-                    'environment': None,
-                    'input': {'source_artifact': source.pk},
-                    'binnmu': None,
-                    'extra_repositories': None,
-                    **expected_data,
-                },
-            )
-            promise = CollectionItem.objects.get(
-                parent_collection=wr.internal_collection,
-                child_type=CollectionItem.Types.BARE,
-                category=BareDataCategory.PROMISE,
-                name=f"signed-source/build-{expected_arch}",
-            )
-            self.assertEqual(
-                promise.data,
-                {
-                    "promise_work_request_id": child.id,
-                    "promise_workflow_id": wr.id,
-                    "promise_category": ArtifactCategory.UPLOAD,
-                    "binary_names": ["hello", "hello-dev"],
-                    "architecture": expected_arch,
-                },
-            )
-            self.assert_work_request_event_reactions(
-                child,
-                on_success=[
-                    {
-                        "action": ActionTypes.UPDATE_COLLECTION_WITH_ARTIFACTS,
-                        "artifact_filters": {
-                            "category": ArtifactCategory.UPLOAD
-                        },
-                        "collection": "internal@collections",
-                        "name_template": f"signed-source/build-{expected_arch}",
-                        "variables": {
-                            "binary_names": ["hello", "hello-dev"],
-                            "architecture": expected_arch,
-                        },
-                    },
-                ],
-            )
-            self.assertQuerySetEqual(child.dependencies.all(), [])
-            self.assertEqual(
-                child.workflow_data_json,
-                {
-                    "display_name": f"Build {expected_arch}",
-                    "step": f"build-{expected_arch}",
-                },
-            )
-
-        # populate() idempotence
-        orchestrator = SbuildWorkflow(wr)
-        orchestrator.populate()
-        children = list(WorkRequest.objects.filter(parent=wr))
-        self.assertEqual(len(children), len(expected_children))
-
     def test_create_work_request_unshare(self) -> None:
         """Test creating a Sbuild workflow workrequest with unshare."""
         with context.disable_permission_checks():
@@ -450,7 +320,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 {
                     'backend': 'unshare',
                     'environment': 'debian/match:codename=bookworm',
-                    'distribution': None,
                     'input': {'source_artifact': source.pk},
                     'binnmu': None,
                     'extra_repositories': None,
@@ -633,7 +502,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             {
                 "input": {"source_artifact": source.pk},
                 "host_architecture": "amd64",
-                "distribution": None,
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,
@@ -763,7 +631,6 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
             {
                 "input": {"source_artifact": source.pk},
                 "host_architecture": "amd64",
-                "distribution": None,
                 "build_components": ["any"],
                 "build_profiles": None,
                 "binnmu": None,

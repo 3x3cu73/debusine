@@ -79,8 +79,7 @@ class HelperMixin:
         "input": {
             "source_artifact": 10,
         },
-        "distribution": "unstable",
-        "backend": "schroot",
+        "environment": "debian/match:codename=sid",
         "host_architecture": "amd64",
         "build_components": [
             "any",
@@ -88,27 +87,33 @@ class HelperMixin:
         ],
     }
 
+    single_lookups: dict[
+        tuple[LookupSingle, CollectionCategory | None], ArtifactInfo
+    ] = {
+        (10, None): ArtifactInfo(
+            id=10,
+            category=ArtifactCategory.TEST,
+            data=EmptyArtifactData(),
+        ),
+        (
+            "debian/match:codename=sid:architecture=amd64:format=tarball:"
+            "backend=unshare",
+            CollectionCategory.ENVIRONMENTS,
+        ): ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        ),
+    }
+
     playground: "Playground"
 
-    def patch_task_database(
-        self,
-        single_lookups: (
-            dict[tuple[LookupSingle, CollectionCategory | None], ArtifactInfo]
-            | None
-        ) = None,
-    ) -> None:
+    def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
             side_effect=lambda _: FakeTaskDatabase(
-                single_lookups=single_lookups
-                or {
-                    (10, None): ArtifactInfo(
-                        id=10,
-                        category=ArtifactCategory.TEST,
-                        data=EmptyArtifactData(),
-                    )
-                },
+                single_lookups=self.single_lookups,
                 settings={"DEBUSINE_FQDN": "debusine.example.net"},
             ),
         )
@@ -123,17 +128,13 @@ class HelperMixin:
         token = Token.objects.create(enabled=enabled)
         worker = Worker.objects.create_with_fqdn('worker.lan', token)
 
-        sbuild_chroots = "{}-{}".format(
-            cls.SAMPLE_TASK_DATA['distribution'],
-            cls.SAMPLE_TASK_DATA['host_architecture'],
-        )
         worker.dynamic_metadata = {
             "system:worker_type": worker_type,
             "system:host_architecture": "amd64",
             "system:architectures": ["amd64"],
             "sbuild:version": Sbuild.TASK_VERSION,
             "sbuild:available": True,
-            "sbuild:chroots": [sbuild_chroots],
+            "executor:unshare:available": True,
         }
 
         worker.mark_connected()
@@ -571,8 +572,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.create_sample_sbuild_work_request()
         # The request is for unstable-amd64, so can_run_on will return False
         self.worker.dynamic_metadata = {
-            "system.worker_type": WorkerType.EXTERNAL,
-            "sbuild:chroots": ["stable-amd64"],
+            "system.worker_type": WorkerType.EXTERNAL
         }
         self.worker.save()
 
@@ -621,7 +621,6 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         """schedule_for_worker() handles failure to compute dynamic data."""
         work_request = self.create_sample_sbuild_work_request()
         work_request.task_data["backend"] = "unshare"
-        del work_request.task_data["distribution"]
         work_request.task_data["environment"] = "bad-lookup"
         work_request.save()
         self.worker.dynamic_metadata["executor:unshare:available"] = True
@@ -662,26 +661,24 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
                 environment="debian/match:codename=bookworm",
             ),
         )
-        self.patch_task_database(
-            single_lookups={
-                (1, None): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
-                    data=DebianSourcePackage(
-                        name="hello", version="1.0", type="dpkg", dsc_fields={}
-                    ),
+        self.single_lookups = {
+            (1, None): ArtifactInfo(
+                id=1,
+                category=ArtifactCategory.SOURCE_PACKAGE,
+                data=DebianSourcePackage(
+                    name="hello", version="1.0", type="dpkg", dsc_fields={}
                 ),
-                (
-                    "debian/match:codename=bookworm:architecture=i386:"
-                    "format=tarball:backend=unshare",
-                    CollectionCategory.ENVIRONMENTS,
-                ): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                ),
-            }
-        )
+            ),
+            (
+                "debian/match:codename=bookworm:architecture=i386:"
+                "format=tarball:backend=unshare",
+                CollectionCategory.ENVIRONMENTS,
+            ): ArtifactInfo(
+                id=2,
+                category=ArtifactCategory.SYSTEM_TARBALL,
+                data=create_system_tarball_data(),
+            ),
+        }
 
         result = schedule_for_worker(self.worker)
 

@@ -509,11 +509,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
     async def test_process_message_dynamic_metadata_request(self) -> None:
         """Worker receives a request to send the dynamic metadata."""
         executors_metadata = {"executor:unshare:available": True}
-        tasks_metadata = {
-            "sbuild:version": 1,
-            "sbuild:available": True,
-            "sbuild:chroots": 'chroot:unstable-amd64-sbuild',
-        }
+        tasks_metadata = {"sbuild:version": 1, "sbuild:available": True}
 
         analyze_executors_patcher = mock.patch(
             "debusine.worker._worker.analyze_worker_all_executors",
@@ -1285,11 +1281,11 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
         """Sbuild.execute raises TaskConfigError, Worker submits error."""
         patcher_execute = mock.patch.object(Sbuild, 'execute', autospec=True)
         mocked_execute = patcher_execute.start()
-        mocked_execute.side_effect = TaskConfigError('No suitable schroot')
+        mocked_execute.side_effect = TaskConfigError('Broken')
         self.addCleanup(patcher_execute.stop)
 
         await self.assert_execute_work_request_send_and_log_error(
-            'Task: sbuild Error execute: No suitable schroot', "execute-failed"
+            'Task: sbuild Error execute: Broken', "execute-failed"
         )
 
     async def test_process_message_invalid_msg(self) -> None:

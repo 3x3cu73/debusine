@@ -36,12 +36,7 @@ from debusine.server.middlewares.token_last_seen_at import (
     TokenLastSeenAtMiddlewareChannels,
 )
 from debusine.server.routing import websocket_urlpatterns
-from debusine.tasks.models import (
-    BackendType,
-    SbuildBuildComponent,
-    SbuildData,
-    SbuildInput,
-)
+from debusine.tasks.models import SbuildBuildComponent, SbuildData, SbuildInput
 from debusine.test.django import (
     BaseDjangoTestCase,
     TestCase,
@@ -94,7 +89,6 @@ class WorkerConsumerMixin(BaseDjangoTestCase):
                 "cpu_cores": 4,
                 "sbuild:version": 1,
                 "sbuild:available": True,
-                "sbuild:chroots": "bullseye-amd64",
             }
         )
         return worker
@@ -835,8 +829,7 @@ class WorkRequestCompletedConsumerTests(TransactionTestCase):
             result=WorkRequest.Results.SUCCESS,
             task_data=SbuildData(
                 input=SbuildInput(source_artifact=5),
-                distribution="stable",
-                backend=BackendType.SCHROOT,
+                environment="debian/match:codename=bookworm",
                 host_architecture="amd64",
                 build_components=[
                     SbuildBuildComponent.ANY,

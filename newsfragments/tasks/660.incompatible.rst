@@ -1,0 +1,1 @@
+:ref:`Sbuild <task-sbuild>`: Remove ``schroot`` support.

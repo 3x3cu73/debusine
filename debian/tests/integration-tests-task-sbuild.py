@@ -14,10 +14,8 @@ Debusine integration tests.
 Test Sbuild task.
 """
 
-import glob
 import logging
 import subprocess
-import time
 import unittest
 from pathlib import Path
 from typing import Any
@@ -26,7 +24,6 @@ import yaml
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.tasks.models import LookupSingle
-from utils import common
 from utils.client import Client
 from utils.common import Configuration, launch_tests
 from utils.integration_test_helpers_mixin import IntegrationTestHelpersMixin
@@ -47,7 +44,6 @@ class IntegrationTaskSbuildTests(
     - debusine-worker is running (connected to the server)
     - debusine-client is correctly configured
     - "sudo -u debusine-server debusine-admin commands" works
-    - schroot "chroot:stable-{architecture}-sbuild" is set up
     - there is one artifact of category "debian:system-tarball" for "bookworm"
     - environment variable AUTOPKGTEST_TMP is set
 
@@ -76,25 +72,7 @@ class IntegrationTaskSbuildTests(
             ["dpkg", "--print-architecture"], text=True
         ).strip()
 
-        self.assertTrue(
-            self.schroot_available(self.distribution, self.architecture)
-        )
-
         self._worker = Worker()
-
-    def test_work_request_sbuild_schroot(self) -> None:
-        """Create an sbuild job: use "schroot" backend."""
-        with self.apt_indexes("bookworm") as apt_path:
-            artifact_id = self.create_artifact_source(apt_path, "hello")
-
-        task_data = self.create_task_data_from_artifact(
-            architecture=self.architecture,
-            source_artifact_id=artifact_id,
-            backend="schroot",
-            distribution=self.distribution,
-        )
-
-        self.submit_verify_work_request(task_data)
 
     def test_work_request_sbuild_unshare(self) -> None:
         """Create an sbuild job: use "unshare" backend."""
@@ -166,85 +144,6 @@ class IntegrationTaskSbuildTests(
 
         self.assertEqual(debian_binary_packages_artifacts, 1)
         self.assertEqual(debian_upload_artifacts, 1)
-
-    def test_create_sbuild_schroot_not_found(self) -> None:
-        """Create a sbuild job, schroot does not exist. Status is pending."""
-        distribution = 'does-not-exist'
-        self.assertFalse(
-            self.schroot_available(distribution, self.architecture)
-        )
-
-        with self.apt_indexes("bookworm") as apt_path:
-            artifact_id = self.create_artifact_source(apt_path, "hello")
-
-        task_data = self.create_task_data_from_artifact(
-            architecture=self.architecture,
-            source_artifact_id=artifact_id,
-            backend="schroot",
-            distribution=distribution,
-        )
-
-        # Client submits a work-request
-        work_request_id = Client.execute_command(
-            'create-work-request', self.TASK_NAME, stdin=task_data
-        )['work_request_id']
-
-        # Currently a work request for which there is no an available worker
-        # stays in the pending status. Let's wait 5 seconds and check that
-        # it is still in pending
-        time.sleep(5)
-
-        status = Client.execute_command('show-work-request', work_request_id)
-
-        self.assertEqual(status['status'], 'pending')
-
-        # The file was not created
-        self.assertFalse(self.sbuild_changes_file_name().exists())
-
-    @staticmethod
-    def schroot_available(distribution: str, architecture: str) -> bool:
-        """
-        Assert that a specific chroot is available.
-
-        Looks for chroot:{distribution}-{architecture}-sbuild in the output
-        of schroot --list
-
-        The integration test does not set up any sbuild but use
-        an available one.
-        """
-        # To set them up see debian/tests/integration-tests-sbuild
-        # For example:
-        # adduser debusine-worker sbuild
-        # sbuild-createchroot stable /srv/chroot/stable)
-        output = common.run(['schroot', '--list']).stdout
-
-        expected_line = f'chroot:{distribution}-{architecture}-sbuild'
-
-        return expected_line in output
-
-    def sbuild_changes_file_name(self) -> Path:
-        """
-        Return path to a non-existing temporary file in /tmp.
-
-        Return the same path for each test. Add cleanup to delete the file.
-        """
-        if self._sbuild_changes_file_path:
-            return self._sbuild_changes_file_path
-
-        self._sbuild_changes_file_path = self.create_temporary_file(
-            prefix="sbuild.changes-", directory="/tmp"
-        )
-        self._sbuild_changes_file_path.unlink()
-        return self._sbuild_changes_file_path
-
-    @staticmethod
-    def search_file_in_tmp(file_name: str) -> str | None:
-        """Return the absolute file path for file_name in /tmp or None."""
-        for file in glob.glob('/tmp/**', recursive=True):
-            if file.endswith(file_name):
-                return file
-
-        return None
 
     @staticmethod
     def create_task_data_from_artifact(

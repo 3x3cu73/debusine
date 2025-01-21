@@ -47,7 +47,6 @@ Depends:
  postgresql,
  redis-server,
  sbuild,
- schroot,
  ssl-cert,
  sudo,
  uidmap,
