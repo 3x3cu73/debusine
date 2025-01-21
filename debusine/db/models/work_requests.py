@@ -633,14 +633,6 @@ class WorkRequest(models.Model):
         max_length=100, verbose_name='Name of the task to execute'
     )
     task_data = JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
-    configured_task_data = JSONField(
-        default=dict, blank=True, encoder=DjangoJSONEncoder
-    )
-    version = models.IntegerField(
-        default=0,
-        help_text="Version of the task code used to compute "
-        "the dynamic_task_data",
-    )
     dynamic_task_data = JSONField(
         null=True, blank=True, encoder=DjangoJSONEncoder
     )
