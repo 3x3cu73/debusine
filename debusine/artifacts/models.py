@@ -184,10 +184,6 @@ class ArtifactData(BaseArtifactDataModel, abc.ABC):
         :return: None if no label could be computed from artifact data
         """
 
-    def get_source_package_name(self) -> str | None:
-        """Return the name of the source package."""
-        return None
-
 
 class EmptyArtifactData(ArtifactData):
     """Placeholder type for artifacts that have empty data."""
@@ -426,10 +422,6 @@ class DebianSourcePackage(ArtifactData):
         """Return a short human-readable label for the artifact."""
         return f"{self.name}_{self.version}"
 
-    def get_source_package_name(self) -> str:
-        """Return name of the source package."""
-        return self.name
-
 
 class DebianBinaryPackage(ArtifactData):
     """Data for debian:binary-package artifacts."""
@@ -626,3 +618,11 @@ class DebDiff(ArtifactData):
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
         return f"debdiff {self.original} {self.new}"
+
+
+def get_source_package_name(artifact_data: DebianSourcePackage) -> str:
+    """Retrieve the source name of a package."""
+    if isinstance(artifact_data, DebianSourcePackage):
+        return artifact_data.name
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")

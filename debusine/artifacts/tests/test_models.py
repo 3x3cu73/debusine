@@ -43,18 +43,6 @@ class FakeArtifactData(data_models.ArtifactData):
         raise NotImplementedError()
 
 
-class ArtifactDataTests(TestCase):
-    """Test the ArtifactData class."""
-
-    def setUp(self) -> None:
-        """Set up tests."""
-        self.artifact_data = FakeArtifactData()
-
-    def test_get_source_package_name(self) -> None:
-        """Return None (default behaviour)."""
-        self.assertIsNone(self.artifact_data.get_source_package_name())
-
-
 class DebusineHistoricalTaskRunTests(TestCase):
     """Test the DebusineHistoricalTaskRun model."""
 
@@ -139,16 +127,6 @@ class DebianSourcePackageTests(TestCase):
             data_models.DebianSourcePackage(  # type: ignore[call-arg]
                 name="test-name", version="test-version", type="dpkg"
             )
-
-    def test_get_source_package_name(self) -> None:
-        data = data_models.DebianSourcePackage(
-            name="test-name",
-            version="test-version",
-            type="dpkg",
-            dsc_fields={"key": "val"},
-        )
-
-        self.assertEqual(data.get_source_package_name(), "test-name")
 
 
 class DebianUploadTests(TestCase):
@@ -589,3 +567,27 @@ class DebDiffTest(TestCase):
         self.assertEqual(
             data.get_label(), "debdiff original-package new-package"
         )
+
+
+class GetSourcePackageNameTests(TestCase):
+    """Tests for function get_source_package_name."""
+
+    def test_DebianSourcePackage(self) -> None:
+        """Test artifact_data is a DebianSourcePackage."""
+        artifact_data = data_models.DebianSourcePackage(
+            name="hello", version="1.0", type="dpkg", dsc_fields={}
+        )
+        self.assertEqual(
+            data_models.get_source_package_name(artifact_data), "hello"
+        )
+
+    def test_invalid_type(self) -> None:
+        """Test artifact_data is not supported."""
+        artifact_data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData"
+        ):
+            data_models.get_source_package_name(
+                artifact_data  # type: ignore[arg-type]
+            )
