@@ -78,6 +78,15 @@ Expected changes
     store in the same scope has a copy of all files in this scope, copying
     to the default file store as needed.
 
+  * ``read_only``: If True, debusine will not add new files to this store.
+    Use this in combination with ``drain: True`` to prepare for removing the
+    file store.
+
+  * ``write_only``: If True, debusine will not read files from this store.
+    This is suitable for provider storage classes that are designed for
+    long-term archival rather than routine retrieval, such as S3 Glacier
+    Deep Archive.
+
 * Implement the ``priority`` policy in ``Scope.file_stores``.
 
 * Update ``debusine-admin maintain_storage`` to copy files in a scope to
