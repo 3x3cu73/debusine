@@ -55,6 +55,8 @@ def migrate_to_signing_key_assets(
             created_by=artifact.created_by,
             created_by_work_request=artifact.created_by_work_request,
         )
+        artifact.relations.all().delete()
+        artifact.targeted_by.all().delete()
         artifact.delete()
 
 

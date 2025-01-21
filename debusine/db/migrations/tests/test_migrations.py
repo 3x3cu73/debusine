@@ -2225,8 +2225,10 @@ class MigrationTests(TestCase):
             name=DEFAULT_WORKSPACE_NAME,
         )
 
+        # list of (category, data)
         old_artifacts = [
             (
+                "debusine:signing-key",
                 {
                     "purpose": KeyPurpose.UEFI,
                     "fingerprint": "ABC123",
@@ -2234,6 +2236,7 @@ class MigrationTests(TestCase):
                 },
             ),
             (
+                "debusine:signing-key",
                 {
                     "purpose": KeyPurpose.OPENPGP,
                     "fingerprint": "ABC123456",
@@ -2242,14 +2245,21 @@ class MigrationTests(TestCase):
             ),
             # Duplicate fingerprint, will be ignored
             (
+                "debusine:signing-key",
                 {
                     "purpose": KeyPurpose.OPENPGP,
                     "fingerprint": "ABC123",
                     "public_key": "PUBLIC_KEY",
                 },
             ),
+            # Random other artifact
+            (
+                "debusine:test",
+                {},
+            ),
         ]
-        # The duplicate remains undeleted. The others are re-created
+        # The duplicate and test remain undeleted
+        # The others keys are re-created
         new_old_artifacts = old_artifacts[2:] + old_artifacts[:2]
         new_assets = [
             (
@@ -2270,13 +2280,21 @@ class MigrationTests(TestCase):
             ),
         ]
 
+        old_artifact_instances = []
         self.maxDiff = None
-        for (data,) in old_artifacts:
-            old_apps.get_model("db", "Artifact").objects.create(
+        for category, data in old_artifacts:
+            artifact = old_apps.get_model("db", "Artifact").objects.create(
                 workspace=workspace,
-                category="debusine:signing-key",
+                category=category,
                 data=data,
             )
+            old_artifact_instances.append(artifact)
+
+        old_apps.get_model("db", "ArtifactRelation").objects.create(
+            artifact=old_artifact_instances[0],
+            target=old_artifact_instances[3],  # debusine:test
+            type="relates-to",
+        )
 
         executor.loader.build_graph()
         executor.migrate(migrate_to)
@@ -2296,6 +2314,6 @@ class MigrationTests(TestCase):
         self.assertQuerySetEqual(
             old_apps.get_model("db", "Artifact")
             .objects.order_by("id")
-            .values_list("data"),
+            .values_list("category", "data"),
             new_old_artifacts,
         )
