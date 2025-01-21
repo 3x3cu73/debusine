@@ -150,7 +150,7 @@ def migrate_to_fingerprints(
                 work_request.task_data[step.data_key] = artifact.data[
                     "fingerprint"
                 ]
-                if step.dynamic_data_key:
+                if step.dynamic_data_key and work_request.dynamic_task_data:
                     work_request.dynamic_task_data.pop(step.dynamic_data_key)
                 work_request.save()
                 continue
