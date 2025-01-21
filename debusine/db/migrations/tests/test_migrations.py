@@ -2076,6 +2076,15 @@ class MigrationTests(TestCase):
                 {},
                 None,
             ),
+            (  # 9: (null dynamic data)
+                TaskTypes.WORKFLOW,
+                "package_upload",
+                {
+                    "key": "something-complex",
+                },
+                None,
+                None,
+            ),
         ]
         old_work_request_ids: list[int] = []
 
@@ -2154,6 +2163,10 @@ class MigrationTests(TestCase):
         self.assertEqual(
             new_work_requests[8].task_data,
             {"key": None},
+        )
+        self.assertEqual(
+            new_work_requests[9].task_data,
+            {"key": "something-complex"},
         )
 
         executor = MigrationExecutor(
