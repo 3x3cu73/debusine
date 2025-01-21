@@ -103,11 +103,11 @@ Expected changes
 * In ``debusine-admin monthly_cleanup``, handle files that do not have a
   local path.
 
-* Rename ``debusine-admin delete_expired`` to ``debusine-admin
-  maintain_storage``, in preparation for it becoming a more general storage
-  maintenance job.
+* Rename ``debusine-admin monthly_cleanup`` to ``debusine-admin
+  vacuum_file_store``, in preparation for it becoming a more general storage
+  maintenance job.  Run it daily rather than monthly.
 
-* Update ``debusine-admin maintain_storage`` to copy files in a scope to
+* Update ``debusine-admin vacuum_file_store`` to copy files in a scope to
   stores as needed to satisfy the ``populate`` and ``drain`` policies.
 
 * Add a ``debusine-admin scope show`` command, showing data including a
