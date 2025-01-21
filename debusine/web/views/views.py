@@ -23,6 +23,7 @@ class HomepageView(BaseUIView, TemplateView):
     """Class for the homepage view."""
 
     template_name = "web/homepage.html"
+    title = "Homepage"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Return context_data with work_request_list and workspace_list."""
@@ -39,5 +40,4 @@ class HomepageView(BaseUIView, TemplateView):
             )
 
         ctx["scopes"] = Scope.objects.can_display(context.user).order_by("name")
-
         return ctx
