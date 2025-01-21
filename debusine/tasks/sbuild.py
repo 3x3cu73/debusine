@@ -81,11 +81,7 @@ class Sbuild(
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SbuildDynamicData:
-        """
-        Resolve artifact lookups for this task.
-
-        Update self._package_name.
-        """
+        """Resolve artifact lookups for this task."""
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
@@ -101,7 +97,7 @@ class Sbuild(
             # Do not record stats for non-standard builds
             runtime_context = None
         else:
-            build_components = "-".join(sorted(self.data.build_components))
+            build_components = ",".join(sorted(self.data.build_components))
 
             # Currently defining build_architecture for Sbuild is not
             # supported. It defaults to the host_architecture
