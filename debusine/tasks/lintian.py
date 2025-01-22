@@ -23,6 +23,7 @@ from debusine.artifacts.models import (
     DebianLintianSummary,
     DebianSourcePackage,
     DebianUpload,
+    get_source_package_name,
 )
 from debusine.client.models import RelationType
 from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
@@ -105,20 +106,20 @@ class Lintian(
         )
         subject = None
 
-        if input_source_artifact is not None:
-            data = input_source_artifact.data
-            if isinstance(data, DebianSourcePackage):
-                subject = data.name
-            elif isinstance(data, DebianUpload):
-                subject = data.changes_fields.get("Source")
+        if input_source_artifact is not None and isinstance(
+            input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+        ):
+            subject = get_source_package_name(input_source_artifact.data)
 
-        if subject is None and len(input_binary_artifacts) > 0:
-            data = input_binary_artifacts[0].data
-
-            if isinstance(data, (DebianBinaryPackage, DebianBinaryPackages)):
-                subject = data.srcpkg_name
-            elif isinstance(data, DebianUpload):
-                subject = data.changes_fields.get("Source")
+        if (
+            subject is None
+            and len(input_binary_artifacts) > 0
+            and isinstance(
+                input_binary_artifacts[0].data,
+                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+            )
+        ):
+            subject = get_source_package_name(input_binary_artifacts[0].data)
 
         what = {"source", "binary-all", "binary-any"}
         if output := self.data.output:

@@ -692,6 +692,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
                 "input_binary_artifacts_ids": [],
                 "environment_id": 2,
                 "subject": "hello",
+                "runtime_context": "binary-all+binary-any+source:unstable",
             },
         )
 
