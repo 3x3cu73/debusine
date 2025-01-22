@@ -77,6 +77,9 @@ class HomepageViewTests(ViewTestMixin, TestCase):
         h1 = self.assertHasElement(tree, "//h1")
         self.assertTextContentEqual(h1, "Welcome to debusine!")
 
+        title = self.assertHasElement(tree, "//title")
+        self.assertTextContentEqual(title, "Debusine - Homepage")
+
         self.assertNavCommonElements(tree, is_homepage=True)
         self.assertNavNoUser(tree)
 
