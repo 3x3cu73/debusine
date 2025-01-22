@@ -27,6 +27,9 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResult,
     DebianAutopkgtestResultStatus,
     DebianAutopkgtestSource,
+    DebianSourcePackage,
+    DebianUpload,
+    get_source_package_name,
 )
 from debusine.tasks import (
     BaseTaskWithExecutor,
@@ -95,21 +98,32 @@ class Autopkgtest(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
         """Resolve artifact lookups for this task."""
+        input_source_artifact = task_database.lookup_single_artifact(
+            self.data.input.source_artifact
+        )
+
+        if isinstance(
+            input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+        ):
+            package_name = get_source_package_name(input_source_artifact.data)
+        else:
+            package_name = None
+
         return AutopkgtestDynamicData(
             environment_id=self.get_environment(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
             ).id,
-            input_source_artifact_id=task_database.lookup_single_artifact(
-                self.data.input.source_artifact
-            ).id,
+            input_source_artifact_id=input_source_artifact.id,
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ).get_ids(),
             input_context_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.context_artifacts
             ).get_ids(),
+            subject=package_name,
+            runtime_context=f"{self.host_architecture()}:{self.data.backend}",
         )
 
     def check_directory_for_consistency_errors(
