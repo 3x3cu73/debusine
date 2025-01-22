@@ -143,7 +143,7 @@ class Lintian(
                     task_database,
                     self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
-                )
+                ).id
             ),
             input_source_artifact_id=(
                 None

@@ -100,7 +100,7 @@ class AssembleSignedSource(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            ).id,
             template_id=task_database.lookup_single_artifact(
                 self.data.template
             ).id,

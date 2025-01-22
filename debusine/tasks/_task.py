@@ -77,7 +77,7 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -867,7 +867,7 @@ def get_environment(
     backend: str | None,
     default_category: CollectionCategory | None = None,
     image_category: ExecutorImageCategory | None = None,
-) -> int:
+) -> ArtifactInfo:
     """
     Get an environment.
 
@@ -884,7 +884,7 @@ def get_environment(
     :param image_category: try to use an environment with this image
       category; defaults to the image category needed by the executor for
       `self.backend`
-    :return: the ID of a suitable environment artifact
+    :return: the ArtifactInfo of a suitable environment artifact
     """
     if (
         isinstance(lookup, str)
@@ -925,7 +925,7 @@ def get_environment(
 
     return task_database.lookup_single_artifact(
         lookup, default_category=default_category
-    ).id
+    )
 
 
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
@@ -952,7 +952,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         default_category: CollectionCategory | None = None,
         image_category: ExecutorImageCategory | None = None,
         set_backend: bool = True,
-    ) -> int:
+    ) -> ArtifactInfo:
         """
         Get an environment for an executor-capable task.
 
@@ -969,7 +969,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
           for `self.backend`
         :param set_backend: if True (default), try to use an environment
           matching `self.backend`
-        :return: the ID of a suitable environment artifact
+        :return: the ArtifactInfo of a suitable environment artifact
         """
         return get_environment(
             task_database=task_database,

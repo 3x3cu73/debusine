@@ -176,7 +176,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                     else self.data.backend
                 ),
                 default_category=CollectionCategory.ENVIRONMENTS,
-            )
+            ).id
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"

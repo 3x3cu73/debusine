@@ -69,7 +69,7 @@ class Piuparts(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            ).id,
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
             ).get_ids(),
@@ -79,7 +79,7 @@ class Piuparts(
                 default_category=CollectionCategory.ENVIRONMENTS,
                 image_category=ExecutorImageCategory.TARBALL,
                 set_backend=False,
-            ),
+            ).id,
         )
 
     def fetch_input(self, destination: Path) -> bool:

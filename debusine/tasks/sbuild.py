@@ -117,7 +117,7 @@ class Sbuild(
                     task_database,
                     self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
-                )
+                ).id
             ),
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(

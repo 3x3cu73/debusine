@@ -58,7 +58,7 @@ class MergeUploads(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            ).id,
             input_uploads_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.uploads
             ).get_ids(),
