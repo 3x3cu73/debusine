@@ -115,7 +115,8 @@ Expected changes
   exceeded even temporarily during uploads.
 
 * Add options to ``debusine-admin scope manage`` to allow modifying the set
-  of file stores for a scope.
+  of file stores for a scope.  (Note that this potentially includes enabling
+  or disabling the shared local storage, which is a store.)
 
 * In ``debusine-admin monthly_cleanup``, handle files that do not have a
   local path.
