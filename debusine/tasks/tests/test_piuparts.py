@@ -30,6 +30,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianSystemTarball,
     DebianUpload,
+    EmptyArtifactData,
 )
 from debusine.client.models import (
     ArtifactResponse,
@@ -63,6 +64,7 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         changes_fields={
             "Architecture": "amd64",
             "Files": [{"name": "hello_1.0_amd64.deb"}],
+            "Source": "hello",
         },
     )
 
@@ -138,6 +140,8 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
+                subject="hello",
+                runtime_context="sid:amd64",
             ),
         )
 
@@ -191,6 +195,52 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
+                subject="hello",
+                runtime_context="sid:amd64",
+            ),
+        )
+
+    def test_compute_dynamic_data_no_subject_no_runtime_context(self) -> None:
+        """Test compute_dynamic_data does not set subject neither context."""
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=EmptyArtifactData(),
+                ),
+                # base_tgz
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=EmptyArtifactData(),
+                    )
+                ]
+            },
+        )
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            PiupartsDynamicData(
+                environment_id=1,
+                input_binary_artifacts_ids=[421],
+                base_tgz_id=44,
+                subject=None,
+                runtime_context=None,
             ),
         )
 

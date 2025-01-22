@@ -24,7 +24,13 @@ from pathlib import Path
 from typing import Any
 
 import debusine.utils
-from debusine.artifacts.models import CollectionCategory, DebianSystemTarball
+from debusine.artifacts import BinaryPackages
+from debusine.artifacts.models import (
+    CollectionCategory,
+    DebianSystemTarball,
+    DebianUpload,
+    get_source_package_name,
+)
 from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
@@ -64,15 +70,34 @@ class Piuparts(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
         """Resolve artifact lookups for this task."""
+        input_binary_artifacts = task_database.lookup_multiple_artifacts(
+            self.data.input.binary_artifacts
+        )
+        environment = self.get_environment(
+            task_database,
+            self.data.environment,
+            default_category=CollectionCategory.ENVIRONMENTS,
+        )
+
+        if isinstance(environment.data, DebianSystemTarball):
+            runtime_context = (
+                f"{environment.data.codename}:{self.host_architecture()}"
+            )
+        else:
+            runtime_context = None
+
+        if isinstance(
+            input_binary_artifacts[0].data, (BinaryPackages, DebianUpload)
+        ):
+            package_name = get_source_package_name(
+                input_binary_artifacts[0].data
+            )
+        else:
+            package_name = None
+
         return PiupartsDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
-            input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
-                self.data.input.binary_artifacts
-            ).get_ids(),
+            environment_id=environment.id,
+            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=self.get_environment(
                 task_database,
                 self.data.base_tgz,
@@ -80,6 +105,8 @@ class Piuparts(
                 image_category=ExecutorImageCategory.TARBALL,
                 set_backend=False,
             ).id,
+            subject=package_name,
+            runtime_context=runtime_context,
         )
 
     def fetch_input(self, destination: Path) -> bool:
