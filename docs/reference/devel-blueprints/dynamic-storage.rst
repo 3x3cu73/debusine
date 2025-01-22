@@ -150,3 +150,21 @@ Expected changes
   <https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html>`__
   with a short expiration time, e.g. using `boto3
   <https://boto3.amazonaws.com/v1/documentation/api/latest/guide/s3-presigned-urls.html>`__.
+
+Storage policy recommendations
+==============================
+
+The shared local storage should normally have the highest
+``upload_priority`` of any store, in order not to block uploads of new files
+on slow data transfers.  Its store-level ``soft_max_size`` field should be
+set somewhat below the available file system size, with clearance for at
+least a week's worth of uploads if possible.  That will give the daily
+storage maintenance job time to move least-recently-used files to other file
+stores.
+
+To guard against data loss, files may be in multiple stores: for example, a
+backup store might use the ``populate`` policy to ensure that it has a copy
+of all files, and perhaps ``write_only`` to ensure that debusine does not
+try to serve files directly from it.  Alternatively, an administrator might
+use lower-level tools such as `rclone <https://rclone.org/>`__ to handle
+backups.
