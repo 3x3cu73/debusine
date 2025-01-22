@@ -337,12 +337,10 @@ class WorkerTests(TestCase):
 
     def test_metadata_is_deep_copy(self) -> None:
         """Test metadata does a deep copy."""
-        self.worker.dynamic_metadata['schroots'] = ['buster', 'bullseye']
-        self.worker.metadata()['schroots'].append('bookworm')
+        self.worker.dynamic_metadata['list'] = ['foo', 'bar']
+        self.worker.metadata()['list'].append('baz')
 
-        self.assertEqual(
-            self.worker.dynamic_metadata['schroots'], ['buster', 'bullseye']
-        )
+        self.assertEqual(self.worker.dynamic_metadata['list'], ['foo', 'bar'])
 
     def test_set_dynamic_metadata(self) -> None:
         """Worker.set_dynamic_metadata sets the dynamic metadata."""

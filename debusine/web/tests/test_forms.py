@@ -244,9 +244,8 @@ class WorkRequestFormTests(TestCase):
         build_components:
         - any
         - all
-        distribution: stable
+        environment: debian/match:codename=bookworm
         host_architecture: amd64
-        backend: schroot
         input:
             source_artifact: 5
         """  # noqa: E501
@@ -353,7 +352,7 @@ class WorkRequestFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertRegex(
             str(form.errors["task_data"][0]),
-            'The backend "auto" requires "environment" to be set',
+            r'environment\s+field required \(type=value_error\.missing\)',
         )
 
     def test_clean_data_yaml_return_dictionary(self) -> None:

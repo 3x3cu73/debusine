@@ -21,6 +21,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
 )
+from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -162,7 +163,6 @@ class LintianWorkflowTests(TestCase):
                 ),
                 vendor="debian",
                 codename="trixie",
-                backend=BackendType.SCHROOT,
             ),
             architectures=architectures,
         )
@@ -191,6 +191,7 @@ class LintianWorkflowTests(TestCase):
             self.assertEqual(
                 lintian.task_data,
                 {
+                    "backend": Lintian.DEFAULT_BACKEND,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": "none",
@@ -204,7 +205,6 @@ class LintianWorkflowTests(TestCase):
                         ),
                         "source_artifact": self.source_artifact.id,
                     },
-                    "backend": BackendType.SCHROOT,
                     "output": {},
                     "target_distribution": "debian:trixie",
                 },

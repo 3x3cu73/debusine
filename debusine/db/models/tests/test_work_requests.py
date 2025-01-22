@@ -890,7 +890,7 @@ class WorkRequestTests(TestCase):
         del wr.task_data["environment"]
         with self.assertRaisesRegex(
             ValidationError,
-            'The backend "auto" requires "environment" to be set',
+            r'environment\\n\s+field required \(type=value_error\.missing\)',
         ):
             wr.full_clean()
 

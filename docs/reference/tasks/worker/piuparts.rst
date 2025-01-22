@@ -17,7 +17,7 @@ The ``task_data`` associated to this task can contain the following keys:
 
 * ``backend`` (optional, defaults to ``unshare``).
   If ``auto``, the task uses the default.
-  Supported backends: ``incus-lxc``, ``incus-vm``, ``schroot``, and ``unshare``.
+  Supported backends: ``incus-lxc``, ``incus-vm``, and ``unshare``.
 * ``environment`` (:ref:`lookup-single` with default category
   ``debian:environments``, required): artifact of category
   ``debian:system-tarball`` that will be used to run piuparts itself.

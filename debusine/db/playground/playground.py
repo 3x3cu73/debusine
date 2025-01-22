@@ -504,7 +504,6 @@ class Playground(ArtifactPlayground):
             "system:cpu_cores": 4,
             "system:worker_type": worker_type,
             "sbuild:version": 1,
-            "sbuild:chroots": "bullseye-amd64",
         }
 
         if extra_dynamic_metadata:

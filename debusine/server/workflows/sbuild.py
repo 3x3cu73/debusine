@@ -199,19 +199,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         vendor, codename = self.data.target_distribution.split(":", 1)
 
-        match self.data.backend:
-            case BackendType.SCHROOT:
-                # TODO: validate that this is using valid architecture names
-                # (if #310 is accepted).
-
-                # 'distribution' is validated later through the
-                # schroot list on the Worker
-                pass
-            case _:
-                # Make sure we have environments for all architectures we need
-                for arch in self.architectures:
-                    # Attempt to get the environment to validate its lookup
-                    self._get_environment(arch)
+        # Make sure we have environments for all architectures we need
+        for arch in self.architectures:
+            # Attempt to get the environment to validate its lookup
+            self._get_environment(arch)
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
@@ -235,32 +226,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         assert not existing_arches - self.architectures
 
         if arches := self.architectures - existing_arches:
-            match self.data.backend:
-                case BackendType.SCHROOT:
-                    self._populate_schroot(arches)
-                case _:
-                    self._populate_any(arches)
+            for architecture in sorted(arches):
+                self._populate_single(
+                    architecture, environment=self._get_environment_lookup()
+                )
 
-    def _populate_schroot(self, architectures: set[str]) -> None:
-        """Create WorkRequests using the schroot backend."""
-        vendor, codename = self.data.target_distribution.split(":", 1)
-        for architecture in sorted(architectures):
-            self._populate_single(architecture, distribution=codename)
-
-    def _populate_any(self, architectures: set[str]) -> None:
-        """Create WorkRequests using non-schroot backends."""
-        for architecture in sorted(architectures):
-            self._populate_single(
-                architecture, environment=self._get_environment_lookup()
-            )
-
-    def _populate_single(
-        self,
-        architecture: str,
-        *,
-        environment: str | None = None,
-        distribution: str | None = None,
-    ) -> None:
+    def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         host_architecture = self._get_host_architecture(architecture)
@@ -273,7 +244,6 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             host_architecture=host_architecture,
             environment=environment,
             backend=self.data.backend,
-            distribution=distribution,
             build_components=[
                 (
                     SbuildBuildComponent.ALL

@@ -1858,7 +1858,7 @@ class BaseTaskWithExecutorTests(TestCase):
 
     def test_backend_return_backend(self) -> None:
         """BaseTask.backend return the backend."""
-        backend = BackendType.SCHROOT
+        backend = BackendType.INCUS_LXC
         self.task.data.backend = backend
 
         self.assertEqual(self.task.backend, backend)
