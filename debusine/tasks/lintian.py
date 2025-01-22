@@ -122,13 +122,14 @@ class Lintian(
             subject = get_source_package_name(input_binary_artifacts[0].data)
 
         what = {"source", "binary-all", "binary-any"}
-        if output := self.data.output:
-            if not output.source_analysis:
-                what.remove("source")
-            if not output.binary_all_analysis:
-                what.remove("binary-all")
-            if not output.binary_any_analysis:
-                what.remove("binary-any")
+
+        output = self.data.output
+        if not output.source_analysis:
+            what.remove("source")
+        if not output.binary_all_analysis:
+            what.remove("binary-all")
+        if not output.binary_any_analysis:
+            what.remove("binary-any")
 
         what_str = "+".join(sorted(what))
         codename = self.data.target_distribution.split(":")[-1]
