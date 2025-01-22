@@ -112,8 +112,24 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
     def test_compute_dynamic_data_environment(self) -> None:
         """Dynamic data includes environment ID if relevant."""
+        self.configure_task(
+            override={
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
                 (5, None): ArtifactInfo(
                     id=5,
@@ -121,7 +137,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                     data=DebianSourcePackage(
                         name="hello", version="1.0", type="dpkg", dsc_fields={}
                     ),
-                )
+                ),
             },
             settings={
                 "DEBUSINE_FQDN": "debusine.example.com",
@@ -134,7 +150,8 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
-                runtime_context="any:amd64:amd64",
+                runtime_context="all,any:amd64:amd64",
+                environment_id=1,
             ),
         )
 
@@ -145,11 +162,25 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         If build_profiles are included then the runtime_context is None.
         """
         self.configure_task(
-            override={"build_profiles": ["nodoc", "nocheck"]},
+            override={
+                "build_profiles": ["nodoc", "nocheck"],
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
         )
 
         task_db = FakeTaskDatabase(
             single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
                 (5, None): ArtifactInfo(
                     id=5,
@@ -157,7 +188,7 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                     data=DebianSourcePackage(
                         name="hello", version="1.0", type="dpkg", dsc_fields={}
                     ),
-                )
+                ),
             },
             settings={
                 "DEBUSINE_FQDN": "debusine.example.com",
