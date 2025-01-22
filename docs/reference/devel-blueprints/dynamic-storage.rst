@@ -76,8 +76,9 @@ Expected changes
       for uploads of new files.  If a string, the storage maintenance job
       moves all files in this scope into the store with that name in this
       scope.  In either case, it does not move into a store if that would
-      take its total size over ``soft_max_size``, and it logs an error if it
-      cannot find any eligible target store.
+      take its total size over ``soft_max_size`` (either for the scope or
+      the file store), and it logs an error if it cannot find any eligible
+      target store.
 
     * ``read_only`` (boolean, defaults to False): If True, debusine will not
       add new files to this store.  Use this in combination with ``drain:
@@ -110,9 +111,13 @@ Expected changes
   ``Scope``/``FileStore`` relations where ``FileStore.instance_wide`` is
   False).
 
-* Add a new ``max_size`` integer field to ``FileStore``, specifying a hard
-  limit in bytes for the total capacity of the store.  This limit may not be
-  exceeded even temporarily during uploads.
+* Add new ``soft_max_size`` and ``max_size`` integer fields to
+  ``FileStore``, specifying soft and hard limits respectively in bytes for
+  the total capacity of the store.  The soft limit may be exceeded
+  temporarily during uploads; the storage maintenance job will move the
+  least-recently-used files to another file store to get back below the
+  limit.  The hard limit may not be exceeded even temporarily during
+  uploads.
 
 * Add options to ``debusine-admin scope manage`` to allow modifying the set
   of file stores for a scope.  (Note that this potentially includes enabling
