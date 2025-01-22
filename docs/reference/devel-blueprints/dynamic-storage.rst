@@ -66,21 +66,34 @@ Expected changes
 
   * ``policy`` (JSON): A Pydantic-modelled object as follows:
 
-    * ``populate``: If True, the storage maintenance job ensures that this
-      store has a copy of all files in the scope.
+    * ``populate`` (boolean, defaults to False): If True, the storage
+      maintenance job ensures that this store has a copy of all files in the
+      scope.
 
-    * ``drain``: If True, the storage maintenance job ensures that some
-      other store in the same scope has a copy of all files in this scope,
-      copying to the default file store as needed.
+    * ``drain`` (boolean or string, defaults to False): If True, the storage
+      maintenance job moves all files in this scope to some other store in
+      the same scope, following the same rules for finding a target store as
+      for uploads of new files.  If a string, the storage maintenance job
+      moves all files in this scope into the store with that name in this
+      scope.  In either case, it does not move into a store if that would
+      take its total size over ``soft_max_size``, and it logs an error if it
+      cannot find any eligible target store.
 
-    * ``read_only``: If True, debusine will not add new files to this store.
-      Use this in combination with ``drain: True`` to prepare for removing
-      the file store.
+    * ``read_only`` (boolean, defaults to False): If True, debusine will not
+      add new files to this store.  Use this in combination with ``drain:
+      True`` to prepare for removing the file store.
 
-    * ``write_only``: If True, debusine will not read files from this store.
-      This is suitable for provider storage classes that are designed for
-      long-term archival rather than routine retrieval, such as S3 Glacier
-      Deep Archive.
+    * ``write_only`` (boolean, defaults to False): If True, debusine will
+      not read files from this store.  This is suitable for provider storage
+      classes that are designed for long-term archival rather than routine
+      retrieval, such as S3 Glacier Deep Archive.
+
+    * ``soft_max_size`` (integer, optional): An integer specifying the
+      number of bytes that the file store can hold for this scope
+      (accounting files that are in multiple scopes to all of the scopes in
+      question).  This limit may be exceeded temporarily during uploads; the
+      storage maintenance job will move the least-recently-used files to
+      another file store to get back below the limit.
 
 * In non-test code that reads file contents
   (``debusine.server.tar.TarArtifact``,
@@ -97,6 +110,10 @@ Expected changes
   ``Scope``/``FileStore`` relations where ``FileStore.instance_wide`` is
   False).
 
+* Add a new ``max_size`` integer field to ``FileStore``, specifying a hard
+  limit in bytes for the total capacity of the store.  This limit may not be
+  exceeded even temporarily during uploads.
+
 * Add options to ``debusine-admin scope manage`` to allow modifying the set
   of file stores for a scope.
 
@@ -107,8 +124,9 @@ Expected changes
   vacuum_file_store``, in preparation for it becoming a more general storage
   maintenance job.  Run it daily rather than monthly.
 
-* Update ``debusine-admin vacuum_file_store`` to copy files in a scope to
-  stores as needed to satisfy the ``populate`` and ``drain`` policies.
+* Update ``debusine-admin vacuum_file_store`` to copy or move files in a
+  scope to other stores as needed to satisfy the ``populate``, ``drain``,
+  and ``soft_max_size`` policies.
 
 * Add a ``debusine-admin scope show`` command, showing data including a
   brief tabular representation of the contents of the scope's file stores.
