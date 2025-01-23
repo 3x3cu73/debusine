@@ -97,7 +97,7 @@ class Sbuild(
             # Do not record stats for non-standard builds
             runtime_context = None
         else:
-            build_components = ",".join(sorted(self.data.build_components))
+            build_components = "+".join(sorted(self.data.build_components))
 
             # Currently defining build_architecture for Sbuild is not
             # supported. It defaults to the host_architecture
