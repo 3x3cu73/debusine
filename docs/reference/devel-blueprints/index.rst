@@ -18,3 +18,4 @@ Development blueprints
     debian-pipeline
     url-redesign
     url-user-redesign
+    dynamic-storage
