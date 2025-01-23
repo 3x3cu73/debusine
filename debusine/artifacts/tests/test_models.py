@@ -35,14 +35,6 @@ class EnumTests(TestCase):
                         self.assertEqual(str(el), el.value)
 
 
-class FakeArtifactData(data_models.ArtifactData):
-    """FakeArtifactData for the tests."""
-
-    def get_label(self) -> str | None:
-        """Return label."""
-        raise NotImplementedError()
-
-
 class DebusineHistoricalTaskRunTests(TestCase):
     """Test the DebusineHistoricalTaskRun model."""
 
