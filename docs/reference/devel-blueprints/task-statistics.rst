@@ -80,7 +80,7 @@ the bare data item always has the following fields:
   which we want to keep statistics
 * ``task_name`` (required): the ``task_name`` of the work request for
   which we want to keep statistics
-* ``subject`` (required): an abstract string value representing the
+* ``subject`` (optional): an abstract string value representing the
   *subject* of the task. It is meant to group possible inputs into
   groups that we expect to behave similarly.
 * ``context`` (optional): an abstract string value representing the

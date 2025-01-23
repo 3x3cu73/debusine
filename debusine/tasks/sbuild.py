@@ -38,7 +38,9 @@ from debusine.artifacts import (
 from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
+    DebianSourcePackage,
     DoseDistCheck,
+    get_source_package_name,
 )
 from debusine.client.models import RelationType, RemoteArtifact
 from debusine.tasks import (
@@ -83,7 +85,30 @@ class Sbuild(
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
+
+        if isinstance(input_source_artifact.data, DebianSourcePackage):
+            package_name = get_source_package_name(input_source_artifact.data)
+        else:
+            package_name = None
+
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
+
+        if self._build_options():
+            # Do not record stats for non-standard builds
+            runtime_context = None
+        else:
+            build_components = "+".join(sorted(self.data.build_components))
+
+            # Currently defining build_architecture for Sbuild is not
+            # supported. It defaults to the host_architecture
+            build_architecture = self.data.host_architecture
+
+            runtime_context = (
+                f"{build_components}:"
+                f"{self.data.host_architecture}:"
+                f"{build_architecture}"
+            )
+
         return SbuildDynamicData(
             environment_id=(
                 None
@@ -101,6 +126,8 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
+            subject=package_name,
+            runtime_context=runtime_context,
         )
 
     def get_source_artifacts_ids(self) -> list[int]:
@@ -330,14 +357,16 @@ class Sbuild(
         args.append(f"--maintainer={maintainer}")
         return args
 
-    def _cmd_env(self) -> dict[str, str] | None:
-        """Set DEB_BUILD_OPTIONS for build profiles."""
-        build_options = [
+    def _build_options(self) -> list[str]:
+        return [
             profile
             for profile in self.data.build_profiles or []
             if profile in ("nocheck", "nodoc")
         ]
-        if build_options:
+
+    def _cmd_env(self) -> dict[str, str] | None:
+        """Set DEB_BUILD_OPTIONS for build profiles."""
+        if build_options := self._build_options():
             env = dict(os.environ)
             env["DEB_BUILD_OPTIONS"] = " ".join(
                 os.environ.get("DEB_BUILD_OPTIONS", "").split() + build_options
@@ -670,6 +699,10 @@ class Sbuild(
 
     def get_label(self) -> str:
         """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "build a package"
+        if (
+            self.dynamic_data is not None
+            and self.dynamic_data.subject is not None
+        ):
+            return f"build {self.dynamic_data.subject}"
+        else:
+            return "build a package"

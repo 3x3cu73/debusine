@@ -105,7 +105,53 @@ class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 input_source_artifact_id=5,
                 input_extra_binary_artifacts_ids=[],
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+                subject="hello",
+                runtime_context="all+any:amd64:amd64",
             ),
+        )
+
+    def test_compute_dynamic_data_build_profiles_runtime_context(self) -> None:
+        """
+        Dynamic data includes build_profiles.
+
+        If build_profiles are included then the runtime_context is None.
+        """
+        self.configure_task(
+            override={
+                "build_profiles": ["nodoc", "nocheck"],
+                "backend": "unshare",
+                "environment": "debian/match:codename=bookworm",
+            },
+        )
+
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
+        )
+
+        self.assertIsNone(
+            self.task.compute_dynamic_data(task_db).runtime_context
         )
 
     def setUp(self) -> None:
@@ -2372,6 +2418,18 @@ broken-packages: 4
         )
         self.assertEqual(self.task.get_source_artifacts_ids(), [2, 1, 3, 4])
 
-    def test_label(self) -> None:
-        """Test get_label."""
+    def test_label_subject_is_none(self) -> None:
+        """Test get_label if dynamic_data.subject is None."""
         self.assertEqual(self.task.get_label(), "build a package")
+
+    def test_label_dynamic_data_is_none(self) -> None:
+        """Test get_label if dynamic_data is None."""
+        self.task.dynamic_data = None
+        self.assertEqual(self.task.get_label(), "build a package")
+
+    def test_label_package_subject(self) -> None:
+        """Test get_label if dynamic_data.subject is set."""
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=1, environment_id=2, subject="hello"
+        )
+        self.assertEqual(self.task.get_label(), "build hello")

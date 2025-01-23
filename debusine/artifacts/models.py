@@ -618,3 +618,11 @@ class DebDiff(ArtifactData):
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
         return f"debdiff {self.original} {self.new}"
+
+
+def get_source_package_name(artifact_data: DebianSourcePackage) -> str:
+    """Retrieve the source name of a package."""
+    if isinstance(artifact_data, DebianSourcePackage):
+        return artifact_data.name
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")

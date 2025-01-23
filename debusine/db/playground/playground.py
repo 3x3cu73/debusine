@@ -1142,6 +1142,10 @@ class Playground(ArtifactPlayground):
                 ),
             )
         else:
+            assert task_data.host_architecture != "all", (
+                "For an Sbuild task (not workflow): host_architecture must "
+                "be a real architecture (e.g. amd64)"
+            )
             return self.create_work_request(
                 task_name="sbuild",
                 task_data=task_data,

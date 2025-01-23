@@ -559,3 +559,27 @@ class DebDiffTest(TestCase):
         self.assertEqual(
             data.get_label(), "debdiff original-package new-package"
         )
+
+
+class GetSourcePackageNameTests(TestCase):
+    """Tests for function get_source_package_name."""
+
+    def test_DebianSourcePackage(self) -> None:
+        """Test artifact_data is a DebianSourcePackage."""
+        artifact_data = data_models.DebianSourcePackage(
+            name="hello", version="1.0", type="dpkg", dsc_fields={}
+        )
+        self.assertEqual(
+            data_models.get_source_package_name(artifact_data), "hello"
+        )
+
+    def test_invalid_type(self) -> None:
+        """Test artifact_data is not supported."""
+        artifact_data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData"
+        ):
+            data_models.get_source_package_name(
+                artifact_data  # type: ignore[arg-type]
+            )
