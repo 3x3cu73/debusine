@@ -422,6 +422,10 @@ class Autopkgtest(
 
     def get_label(self) -> str:
         """Return the task label."""
-        # TODO: copy the source package information in dynamic task data and
-        # use them here if available
-        return "autopkgtest"
+        if (
+            self.dynamic_data is not None
+            and self.dynamic_data.subject is not None
+        ):
+            return f"autopkgtest {self.dynamic_data.subject}"
+        else:
+            return "autopkgtest"

@@ -700,6 +700,23 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         self.task.upload_artifacts(download_directory, execution_success=True)
 
-    def test_label(self) -> None:
-        """Test get_label."""
+    def test_get_label_dynamic_data_is_none(self) -> None:
+        """Test get_label if dynamic_data.subject is None."""
         self.assertEqual(self.task.get_label(), "piuparts")
+
+    def test_get_label_dynamic_data_subject_is_none(self) -> None:
+        """Test get_label if dynamic_data is None."""
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1, input_binary_artifacts_ids=[], base_tgz_id=2
+        )
+        self.assertEqual(self.task.get_label(), "piuparts")
+
+    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
+        """Test get_label if dynamic_data.subject is set."""
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1,
+            input_binary_artifacts_ids=[],
+            base_tgz_id=2,
+            subject="hello",
+        )
+        self.assertEqual(self.task.get_label(), "piuparts hello")

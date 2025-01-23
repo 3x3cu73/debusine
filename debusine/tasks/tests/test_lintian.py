@@ -1622,15 +1622,15 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         self.assertEqual(log_file_contents, f"{dsc} is not a valid .dsc file\n")
 
     def test_label_dynamic_data_is_none(self) -> None:
-        """Test get_label."""
+        """Test get_label if dynamic_data.subject is None."""
         self.assertEqual(self.task.get_label(), "lintian")
 
     def test_label_dynamic_data_subject_is_none(self) -> None:
-        """Test get_label."""
+        """Test get_label if dynamic_data is None."""
         self.task.dynamic_data = LintianDynamicData()
         self.assertEqual(self.task.get_label(), "lintian")
 
     def test_label_dynamic_data_subject_is_hello(self) -> None:
-        """Test get_label."""
+        """Test get_label if dynamic_data.subject is set."""
         self.task.dynamic_data = LintianDynamicData(subject="hello")
         self.assertEqual(self.task.get_label(), "lintian hello")
