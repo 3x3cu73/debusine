@@ -2317,3 +2317,158 @@ class MigrationTests(TestCase):
             .values_list("category", "data"),
             new_old_artifacts,
         )
+
+    def test_scope_file_stores_migration(self) -> None:
+        """File stores are migrated from `Workspace` to `Scope`."""
+        migrate_from = [("db", "0119_scope_file_stores_initial")]
+        migrate_to = [("db", "0120_scope_file_stores_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldFileStore = old_apps.get_model("db", "FileStore")
+        OldScope = old_apps.get_model("db", "Scope")
+        OldWorkspace = old_apps.get_model("db", "Workspace")
+
+        scopes = [
+            OldScope.objects.create(name=f"scope{i}", label=f"Scope {i}")
+            for i in range(3)
+        ]
+        file_stores = [
+            OldFileStore.objects.create(
+                name=f"filestore{i}",
+                backend=FileStore.BackendChoices.MEMORY,
+                configuration={"name": f"filestore{i}"},
+            )
+            for i in range(3)
+        ]
+        for scope, workspace_name, default, others in (
+            (scopes[0], "workspace0", file_stores[0], file_stores[1:]),
+            (scopes[0], "workspace1", file_stores[0], file_stores[1:]),
+            (scopes[0], "workspace2", file_stores[0], file_stores[1:]),
+            (scopes[1], "workspace0", file_stores[1], [file_stores[0]]),
+            (scopes[1], "workspace1", file_stores[1], [file_stores[0]]),
+            (scopes[2], "workspace0", file_stores[2], []),
+        ):
+            workspace = OldWorkspace.objects.create(
+                scope=scope,
+                name=workspace_name,
+                default_file_store=default,
+            )
+            workspace.other_file_stores.set(others)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewFileStore = new_apps.get_model("db", "FileStore")
+        NewScope = new_apps.get_model("db", "Scope")
+        NewWorkspace = new_apps.get_model("db", "Workspace")
+
+        self.assertQuerySetEqual(
+            NewScope.objects.filter(name__startswith="scope").values_list(
+                "name",
+                "file_stores__name",
+                "filestoreinscope__upload_priority",
+                "filestoreinscope__download_priority",
+            ),
+            [
+                ("scope0", "filestore0", 100, 100),
+                ("scope0", "filestore1", None, None),
+                ("scope0", "filestore2", None, None),
+                ("scope1", "filestore1", 100, 100),
+                ("scope1", "filestore0", None, None),
+                ("scope2", "filestore2", 100, 100),
+            ],
+            ordered=False,
+        )
+
+        # Manually overwrite the old workspace file store relations so that
+        # we can check that the reverse migration puts them back.
+        for workspace in NewWorkspace.objects.all():
+            workspace.default_file_store = NewFileStore.objects.get(
+                name=DEFAULT_FILE_STORE_NAME
+            )
+            workspace.other_file_stores.clear()
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertQuerySetEqual(
+            OldScope.objects.filter(name__startswith="scope").values_list(
+                "name",
+                "workspaces__name",
+                "workspaces__default_file_store__name",
+                "workspaces__other_file_stores__name",
+            ),
+            [
+                ("scope0", "workspace0", "filestore0", "filestore1"),
+                ("scope0", "workspace0", "filestore0", "filestore2"),
+                ("scope0", "workspace1", "filestore0", "filestore1"),
+                ("scope0", "workspace1", "filestore0", "filestore2"),
+                ("scope0", "workspace2", "filestore0", "filestore1"),
+                ("scope0", "workspace2", "filestore0", "filestore2"),
+                ("scope1", "workspace0", "filestore1", "filestore0"),
+                ("scope1", "workspace1", "filestore1", "filestore0"),
+                ("scope2", "workspace0", "filestore2", None),
+            ],
+            ordered=False,
+        )
+
+    def test_scope_file_stores_migration_mismatched_file_stores(self) -> None:
+        """File store migration needs all workspaces in a scope to agree."""
+        migrate_from = [("db", "0119_scope_file_stores_initial")]
+        migrate_to = [("db", "0120_scope_file_stores_data")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldFileStore = old_apps.get_model("db", "FileStore")
+        OldScope = old_apps.get_model("db", "Scope")
+        OldWorkspace = old_apps.get_model("db", "Workspace")
+
+        scope = OldScope.objects.create(name="scope0", label="Scope 0")
+        file_stores = [
+            OldFileStore.objects.create(
+                name=f"filestore{i}",
+                backend=FileStore.BackendChoices.MEMORY,
+                configuration={"name": f"filestore{i}"},
+            )
+            for i in range(3)
+        ]
+        for workspace_name, default in (
+            ("workspace0", file_stores[0]),
+            ("workspace1", file_stores[1]),
+        ):
+            OldWorkspace.objects.create(
+                scope=scope, name=workspace_name, default_file_store=default
+            )
+
+        executor.loader.build_graph()
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"^Scope 'scope0' has workspaces with different "
+            r"default file stores; make them agree first$",
+        ):
+            executor.migrate(migrate_to)
+
+        OldWorkspace.objects.filter(scope=scope).delete()
+        for workspace_name, default, others in (
+            ("workspace0", file_stores[0], [file_stores[1]]),
+            ("workspace1", file_stores[0], file_stores[1:]),
+        ):
+            workspace = OldWorkspace.objects.create(
+                scope=scope, name=workspace_name, default_file_store=default
+            )
+            workspace.other_file_stores.set(others)
+
+        executor.loader.build_graph()
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"^Scope 'scope0' has workspaces with different "
+            r"other file stores; make them agree first$",
+        ):
+            executor.migrate(migrate_to)

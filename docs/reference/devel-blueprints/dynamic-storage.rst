@@ -38,8 +38,8 @@ Expected changes
   ``Scope.upload_file_stores`` and ``Scope.download_file_stores`` (ordered
   according to the corresponding priorities; see below).
 
-  * The default file store is given an upload priority of 100.  Other file
-    stores are left with unset priorities.
+  * The default file store is given upload and download priorities of 100.
+    Other file stores are left with unset priorities.
 
   * The data migration fails if there are workspaces in a scope with
     different file stores; the administrator will have to resolve that
@@ -64,37 +64,35 @@ Expected changes
     priority, again counting null as the lowest.  If there is still a tie,
     it picks one of the possibilities arbitrarily.
 
-  * ``policy`` (JSON): A Pydantic-modelled object as follows:
+  * ``populate`` (boolean, defaults to False): If True, the storage
+    maintenance job ensures that this store has a copy of all files in the
+    scope.
 
-    * ``populate`` (boolean, defaults to False): If True, the storage
-      maintenance job ensures that this store has a copy of all files in the
-      scope.
+  * ``drain`` (boolean, defaults to False): If True, the storage maintenance
+    job moves all files in this scope to some other store in the same scope,
+    following the same rules for finding a target store as for uploads of
+    new files.  It does not move into a store if that would take its total
+    size over ``soft_max_size`` (either for the scope or the file store),
+    and it logs an error if it cannot find any eligible target store.
 
-    * ``drain`` (boolean or string, defaults to False): If True, the storage
-      maintenance job moves all files in this scope to some other store in
-      the same scope, following the same rules for finding a target store as
-      for uploads of new files.  If a string, the storage maintenance job
-      moves all files in this scope into the store with that name in this
-      scope.  In either case, it does not move into a store if that would
-      take its total size over ``soft_max_size`` (either for the scope or
-      the file store), and it logs an error if it cannot find any eligible
-      target store.
+  * ``drain_to`` (string, optional): If this field is set, then constrain
+    ``drain`` to use the store with the given name in this scope.
 
-    * ``read_only`` (boolean, defaults to False): If True, debusine will not
-      add new files to this store.  Use this in combination with ``drain:
-      True`` to prepare for removing the file store.
+  * ``read_only`` (boolean, defaults to False): If True, debusine will not
+    add new files to this store.  Use this in combination with ``drain`` to
+    prepare for removing the file store.
 
-    * ``write_only`` (boolean, defaults to False): If True, debusine will
-      not read files from this store.  This is suitable for provider storage
-      classes that are designed for long-term archival rather than routine
-      retrieval, such as S3 Glacier Deep Archive.
+  * ``write_only`` (boolean, defaults to False): If True, debusine will not
+    read files from this store.  This is suitable for provider storage
+    classes that are designed for long-term archival rather than routine
+    retrieval, such as S3 Glacier Deep Archive.
 
-    * ``soft_max_size`` (integer, optional): An integer specifying the
-      number of bytes that the file store can hold for this scope
-      (accounting files that are in multiple scopes to all of the scopes in
-      question).  This limit may be exceeded temporarily during uploads; the
-      storage maintenance job will move the least-recently-used files to
-      another file store to get back below the limit.
+  * ``soft_max_size`` (integer, optional): An integer specifying the number
+    of bytes that the file store can hold for this scope (accounting files
+    that are in multiple scopes to all of the scopes in question).  This
+    limit may be exceeded temporarily during uploads; the storage
+    maintenance job will move the least-recently-used files to another file
+    store to get back below the limit.
 
 * In non-test code that reads file contents
   (``debusine.server.tar.TarArtifact``,

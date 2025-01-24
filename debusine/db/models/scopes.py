@@ -24,10 +24,11 @@ from typing import (
 
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import QuerySet, UniqueConstraint
+from django.db.models import F, QuerySet, UniqueConstraint
 
 from debusine.db.context import context
 from debusine.db.models import permissions
+from debusine.db.models.files import File, FileStore
 from debusine.db.models.permissions import (
     PartialCheckResult,
     PermissionUser,
@@ -154,6 +155,9 @@ class Scope(models.Model):
             " resolved via ``{% static %}`` in templates"
         ),
     )
+    file_stores = models.ManyToManyField(
+        FileStore, related_name="scopes", through="db.FileStoreInScope"
+    )
 
     def __str__(self) -> str:
         """Return basic information of Scope."""
@@ -226,6 +230,36 @@ class Scope(models.Model):
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
+    # `fileobj` is not used here yet, but it will be used once we start
+    # honouring Scope/FileStore policies.
+    def upload_file_stores(
+        self, fileobj: File  # noqa: U100
+    ) -> QuerySet[FileStore]:
+        """
+        Find the file stores in this scope where `fileobj` can be uploaded.
+
+        The returned query set is in descending order of upload priority.
+        """
+        return self.file_stores.exclude(
+            filestoreinscope__read_only=True
+        ).order_by(F("filestoreinscope__upload_priority").desc(nulls_last=True))
+
+    def download_file_stores(self, fileobj: File) -> QuerySet[FileStore]:
+        """
+        Find the file stores in this scope that have `fileobj`, if any.
+
+        The returned query set is in descending order of download priority,
+        breaking ties in descending order of upload priority.
+        """
+        return (
+            self.file_stores.exclude(filestoreinscope__write_only=True)
+            .filter(files=fileobj)
+            .order_by(
+                F("filestoreinscope__download_priority").desc(nulls_last=True),
+                F("filestoreinscope__upload_priority").desc(nulls_last=True),
+            )
+        )
+
 
 class ScopeRole(models.Model):
     """Role assignments for scopes."""
@@ -257,3 +291,70 @@ class ScopeRole(models.Model):
     def __str__(self) -> str:
         """Return a description of the role assignment."""
         return f"{self.group}─{self.role}⟶{self.resource}"
+
+
+class FileStoreInScope(models.Model):
+    """Database model used for extra data on Scope/FileStore relations."""
+
+    scope = models.ForeignKey(Scope, on_delete=models.PROTECT)
+    file_store = models.ForeignKey(FileStore, on_delete=models.PROTECT)
+
+    #: The priority of this store for the purpose of storing new files.
+    #: When adding a new file, debusine tries stores whose policies allow
+    #: adding new files in descending order of upload priority, counting
+    #: null as the lowest.
+    upload_priority = models.IntegerField(blank=True, null=True)
+
+    #: The priority of this store for the purpose of serving files to
+    #: clients.  When downloading a file, debusine tries stores in
+    #: descending order of download priority, counting null as the lowest;
+    #: it breaks ties in descending order of upload priority, again counting
+    #: null as the lowest.  If there is still a tie, it picks one of the
+    #: possibilities arbitrarily.
+    download_priority = models.IntegerField(blank=True, null=True)
+
+    #: If True, the storage maintenance job ensures that this store has a
+    #: copy of all files in the scope.
+    populate = models.BooleanField(default=False)
+
+    #: If True, the storage maintenance job moves all files in this scope to
+    #: some other store in the same scope, following the same rules for
+    #: finding a target store as for uploads of new files.  It does not move
+    #: into a store if that would take its total size over `soft_max_size`
+    #: (either for the scope or the file store), and it logs an error if it
+    #: cannot find any eligible target store.
+    drain = models.BooleanField(default=False)
+
+    #: If this field is set, then constrain `drain` to use the store with
+    #: the given name in this scope.
+    drain_to = models.TextField(blank=True, null=True)
+
+    #: If True, debusine will not add new files to this store.  Use this in
+    #: combination with `drain` to prepare for removing the file store.
+    read_only = models.BooleanField(default=False)
+
+    #: If True, debusine will not read files from this store.  This is
+    #: suitable for provider storage classes that are designed for long-term
+    #: archival rather than routine retrieval, such as S3 Glacier Deep
+    #: Archive.
+    write_only = models.BooleanField(default=False)
+
+    #: An integer specifying the number of bytes that the file store can
+    #: hold for this scope (accounting files that are in multiple scopes to
+    #: all of the scopes in question).  This limit may be exceeded
+    #: temporarily during uploads; the storage maintenance job will move the
+    #: least-recently-used files to another file store to get back below the
+    #: limit.
+    soft_max_size = models.IntegerField(blank=True, null=True)
+
+    class Meta(TypedModelMeta):
+        constraints = [
+            UniqueConstraint(
+                fields=["scope", "file_store"],
+                name="%(app_label)s_%(class)s_unique_scope_file_store",
+            )
+        ]
+
+    def __str__(self) -> str:
+        """Return basic information of FileStoreInScope."""
+        return f"{self.scope}/{self.file_store.name}"

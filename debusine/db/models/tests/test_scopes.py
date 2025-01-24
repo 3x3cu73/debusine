@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 
 from debusine.db.context import context
-from debusine.db.models import Group, Scope
+from debusine.db.models import FileInStore, FileStore, Group, Scope
 from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.db.playground import scenarios
@@ -214,6 +214,111 @@ class ScopeTests(TestCase):
             self.assertAllow(scope.context_has_role(user, Scope.Roles.OWNER))
             self.assertAllow(scope.context_has_role(user, [Scope.Roles.OWNER]))
 
+    def test_upload_file_stores(self) -> None:
+        """`upload_file_stores` returns stores in the correct order."""
+        fileobj = self.playground.create_file()
+        scope = self.scenario.scope
+        first_store = scope.file_stores.get()
+        read_only_store = FileStore.objects.create(
+            name="read_only",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "read_only"},
+        )
+        scope.file_stores.add(
+            read_only_store, through_defaults={"read_only": True}
+        )
+        other_store = FileStore.objects.create(
+            name="other",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "other"},
+        )
+        scope.file_stores.add(other_store)
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [first_store, other_store]
+        )
+
+        # The default store has an upload priority of 100.  Test ordering
+        # relative to that.
+        other_store_extra = scope.filestoreinscope_set.get(
+            file_store=other_store
+        )
+        other_store_extra.upload_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [other_store, first_store]
+        )
+
+        other_store_extra.upload_priority = 90
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [first_store, other_store]
+        )
+
+    def test_download_file_stores(self) -> None:
+        """`download_file_stores` returns stores in the correct order."""
+        fileobj = self.playground.create_file()
+        scope = self.scenario.scope
+        first_store = scope.file_stores.get()
+        write_only_store = FileStore.objects.create(
+            name="write_only",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "write_only"},
+        )
+        scope.file_stores.add(
+            write_only_store, through_defaults={"write_only": True}
+        )
+        other_store = FileStore.objects.create(
+            name="other",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "other"},
+        )
+        scope.file_stores.add(other_store)
+
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
+
+        FileInStore.objects.create(file=fileobj, store=first_store)
+        FileInStore.objects.create(file=fileobj, store=write_only_store)
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store]
+        )
+
+        FileInStore.objects.create(file=fileobj, store=other_store)
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+
+        # The default store has upload and download priorities of 100.  Test
+        # ordering relative to that.
+        other_store_extra = scope.filestoreinscope_set.get(
+            file_store=other_store
+        )
+        other_store_extra.download_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [other_store, first_store]
+        )
+
+        other_store_extra.download_priority = 100
+        other_store_extra.upload_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [other_store, first_store]
+        )
+
+        other_store_extra.upload_priority = 90
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
         scope = self.scenario.scope
@@ -330,3 +435,19 @@ class ScopeRoleTests(TestCase):
         # )
         # self.scope2.delete()
         # self.assertFalse(ScopeRole.objects.filter(pk=assignment.pk).exists())
+
+
+class FileStoreInScopeTests(TestCase):
+    """Tests for the FileStoreInScope class."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_str(self) -> None:
+        """`FileStoreInScope.__str__` returns basic information."""
+        scope = self.scenario.scope
+        file_store = scope.file_stores.get()
+        file_store_extra = scope.filestoreinscope_set.get()
+
+        self.assertEqual(
+            file_store_extra.__str__(), f"{scope}/{file_store.name}"
+        )
