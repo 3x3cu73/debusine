@@ -22,6 +22,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianLintianSummary,
     DebianSourcePackage,
+    DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
 )
@@ -132,20 +133,22 @@ class Lintian(
             what.remove("binary-any")
 
         what_str = "+".join(sorted(what))
-        codename = self.data.target_distribution.split(":")[-1]
 
-        runtime_context = f"{what_str}:{codename}"
+        runtime_context = None
+        environment_id = None
+        if self.data.environment is not None:
+            environment = self.get_environment(
+                task_database,
+                self.data.environment,
+                default_category=CollectionCategory.ENVIRONMENTS,
+            )
+            environment_id = environment.id
+
+            if isinstance(environment.data, DebianSystemTarball):
+                runtime_context = f"{what_str}:{environment.data.codename}"
 
         return LintianDynamicData(
-            environment_id=(
-                None
-                if self.data.environment is None
-                else self.get_environment(
-                    task_database,
-                    self.data.environment,
-                    default_category=CollectionCategory.ENVIRONMENTS,
-                ).id
-            ),
+            environment_id=environment_id,
             input_source_artifact_id=(
                 None
                 if input_source_artifact is None

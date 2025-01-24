@@ -33,6 +33,7 @@ from debusine.artifacts.models import (
     DebianSourcePackage,
     DebianSystemTarball,
     DebianUpload,
+    EmptyArtifactData,
 )
 from debusine.client.models import (
     ArtifactResponse,
@@ -691,7 +692,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 environment_id=1,
                 input_source_artifact_id=5,
                 subject="hello",
-                runtime_context="binary-all+binary-any+source:unstable",
+                runtime_context="binary-all+binary-any+source:sid",
             ),
         )
 
@@ -762,19 +763,20 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             }
         )
 
-        task_data = self.SAMPLE_TASK_DATA.copy()
-        task_data["output"] = {
-            "source_analysis": True,
-            "binary_all_analysis": False,
-            "binary_any_analysis": False,
-        }
-
-        self.task = Lintian(task_data)
+        self.configure_task(
+            override={
+                "output": {
+                    "source_analysis": True,
+                    "binary_all_analysis": False,
+                    "binary_any_analysis": False,
+                }
+            }
+        )
 
         computed_data = self.task.compute_dynamic_data(task_db)
 
         self.assertIsNone(computed_data.subject)
-        self.assertEqual(computed_data.runtime_context, "source:unstable")
+        self.assertEqual(computed_data.runtime_context, "source:sid")
 
     def test_compute_dynamic_data_debian_binary_package(self) -> None:
         binary_artifacts_lookup = LookupMultiple.parse_obj([6])
@@ -812,13 +814,12 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             },
         )
 
-        task_data = self.SAMPLE_TASK_DATA.copy()
-        task_data["input"] = {"binary_artifacts": [6]}
-        task_data["output"] = {
-            "source_analysis": False,
-        }
-
-        self.task = Lintian(task_data)
+        self.configure_task(
+            override={
+                "input": {"binary_artifacts": [6]},
+                "output": {"source_analysis": False},
+            }
+        )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
@@ -826,7 +827,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 environment_id=1,
                 input_binary_artifacts_ids=[6],
                 subject="hello",
-                runtime_context="binary-all+binary-any:unstable",
+                runtime_context="binary-all+binary-any:sid",
             ),
         )
 
@@ -863,10 +864,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             },
         )
 
-        task_data = self.SAMPLE_TASK_DATA.copy()
-        task_data["input"] = {"binary_artifacts": [6]}
-
-        self.task = Lintian(task_data)
+        self.configure_task(override={"input": {"binary_artifacts": [6]}})
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db).subject, "hello"
@@ -906,16 +904,23 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             },
         )
 
-        task_data = self.SAMPLE_TASK_DATA.copy()
-        task_data["input"] = {"binary_artifacts": [6]}
-
-        self.task = Lintian(task_data)
+        self.configure_task(override={"input": {"binary_artifacts": [6]}})
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db).subject, "hello"
         )
 
-    def test_compute_dynamic_data_binary_subject_is_none(self) -> None:
+    def test_compute_dynamic_data_binary_subject_runtime_context_are_none(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data set subject and runtime_context to None.
+
+        subject: because get_source_package_name() could not
+          get the package name
+        runtime_context: because environment is not an instance of
+          DebianSystemTarball
+        """
         binary_artifacts_lookup = LookupMultiple.parse_obj([6])
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -927,7 +932,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 ): ArtifactInfo(
                     id=1,
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+                    data=EmptyArtifactData(),
                 ),
             },
             multiple_lookups={
@@ -954,12 +959,55 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
             },
         )
 
-        task_data = self.SAMPLE_TASK_DATA.copy()
-        task_data["input"] = {"binary_artifacts": [6]}
+        self.configure_task(override={"input": {"binary_artifacts": [6]}})
 
-        self.task = Lintian(task_data)
+        dynamic_data = self.task.compute_dynamic_data(task_db)
 
-        self.assertIsNone(self.task.compute_dynamic_data(task_db).subject)
+        self.assertIsNone(dynamic_data.subject)
+        self.assertIsNone(dynamic_data.runtime_context)
+
+    def test_compute_dynamic_data_binary_runtime_is_none(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data set subject and runtime_context to None.
+
+        environment is None.
+        """
+        binary_artifacts_lookup = LookupMultiple.parse_obj([6])
+        task_db = FakeTaskDatabase(
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=6,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=DebianSystemTarball(
+                            filename="test.tar",
+                            vendor="debian",
+                            codename="bookworm",
+                            mirror=pydantic.parse_obj_as(
+                                pydantic.AnyUrl, "https://deb.debian.org"
+                            ),
+                            variant=None,
+                            pkglist={},
+                            architecture="amd64",
+                            with_dev=True,
+                            with_init=False,
+                        ),
+                    )
+                ],
+            },
+        )
+
+        self.configure_task(
+            override={"input": {"binary_artifacts": [6]}},
+            remove=["environment"],
+        )
+
+        self.assertIsNone(
+            self.task.compute_dynamic_data(task_db).runtime_context
+        )
 
     def test_cmdline_minimum_options(self) -> None:
         """Test Lintian._cmdline minimum options."""
