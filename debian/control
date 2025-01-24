@@ -128,6 +128,8 @@ Recommends:
  postgresql,
  redis-server,
  sensible-utils,
+Suggests:
+ munin-node,
 Description: Services to run a debusine server
  Debusine is a general purpose software factory tailored to the needs of a
  Debian-based distribution.
