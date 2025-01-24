@@ -34,8 +34,8 @@ from debusine.test import TestCase
 from debusine.test.utils import create_system_tarball_data
 
 
-class DebDiffTaskTests(ExternalTaskHelperMixin[DebDiff], TestCase):
-    """Test the DebDiff Task class."""
+class DebDiffTests(ExternalTaskHelperMixin[DebDiff], TestCase):
+    """Test the DebDiff class."""
 
     SAMPLE_TASK_DATA = {
         "input": {"source_artifacts": [421, 123]},

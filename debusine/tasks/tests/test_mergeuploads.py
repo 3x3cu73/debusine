@@ -37,8 +37,8 @@ from debusine.test.utils import (
 )
 
 
-class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
-    """Test the MergeUploads Task class."""
+class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
+    """Test the MergeUploads class."""
 
     SAMPLE_TASK_DATA = {
         "environment": "debian/match:codename=bookworm",

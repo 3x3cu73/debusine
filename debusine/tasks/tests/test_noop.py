@@ -14,8 +14,8 @@ from unittest import TestCase
 from debusine.tasks import Noop, TaskConfigError
 
 
-class NoopTaskTests(TestCase):
-    """Test the noop task."""
+class NoopTests(TestCase):
+    """Test the Noop class."""
 
     def test_execute_true(self) -> None:
         """Assert execute() return True (result is True)."""
