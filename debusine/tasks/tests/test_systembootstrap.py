@@ -747,8 +747,8 @@ class SystemBootstrapTests(
                 # Expect two: one from chroot, one from host sources
                 self.assertEqual(count, 2)
 
-        self.assertEqual(len(self.task._keyrings), 3)
-        self.assertEqual(len(self.task._upload_keyrings), 1)
+        self.assertEqual(len(self.task._keyrings), 1)
+        self.assertEqual(len(self.task._upload_keyrings), 0)
 
     def test_configure_for_execution_customization_script(self) -> None:
         """Test configure_for_execution() write customization_script."""

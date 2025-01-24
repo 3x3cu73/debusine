@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Generic, TypeVar, cast
+from typing import Any, Generic, TypeVar, cast
 from urllib.parse import urljoin
 
 import requests
@@ -43,17 +43,24 @@ class SystemBootstrap(
 
     _OS_RELEASE_FILE = "os-release"
 
-    # keyrings that will be uploaded into the chroot
-    _upload_keyrings: list[Path] = []
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Initialize SystemBootstrap."""
+        super().__init__(task_data, dynamic_task_data)
+        # keyrings that will be uploaded into the chroot
+        self._upload_keyrings: list[Path] = []
 
-    # all the keyrings that have been downloaded
-    _keyrings: list[Path] = []
+        # all the keyrings that have been downloaded
+        self._keyrings: list[Path] = []
 
-    _host_sources_file: Path | None = None
-    _chroot_sources_file: Path | None = None
+        self._host_sources_file: Path | None = None
+        self._chroot_sources_file: Path | None = None
 
-    # customization_script file
-    _customization_script: Path | None = None
+        # customization_script file
+        self._customization_script: Path | None = None
 
     @staticmethod
     def _download_key(
