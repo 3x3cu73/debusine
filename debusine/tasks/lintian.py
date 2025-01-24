@@ -655,10 +655,8 @@ class Lintian(
 
     def get_label(self) -> str:
         """Return the task label."""
-        if (
-            self.dynamic_data is not None
-            and self.dynamic_data.subject is not None
-        ):
-            return f"lintian {self.dynamic_data.subject}"
-        else:
-            return "lintian"
+        return (
+            f"lintian {subject}"
+            if (subject := self.get_subject())
+            else "lintian"
+        )

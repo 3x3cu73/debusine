@@ -587,6 +587,13 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         :return: None if no label could be computed from task data
         """
 
+    def get_subject(self) -> str | None:
+        """Return the subject if known or None."""
+        if self.dynamic_data is not None:
+            return self.dynamic_data.subject
+
+        return None
+
     def get_event_reactions(
         self,
         event_name: Literal[  # noqa: U100

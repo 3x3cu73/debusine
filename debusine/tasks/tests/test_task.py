@@ -274,6 +274,18 @@ class BaseTaskTests(TestCase):
             TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
         )
 
+    def test_get_subject(self) -> None:
+        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
+            subject="hello"
+        )
+
+        self.assertEqual(self.task.get_subject(), "hello")
+
+    def test_get_subject_dynamic_task_data_is_none(self) -> None:
+        self.task.dynamic_data = None
+
+        self.assertIsNone(self.task.get_subject())
+
     def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
         task_data = {
