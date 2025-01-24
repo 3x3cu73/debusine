@@ -73,15 +73,17 @@ class Piuparts(
         input_binary_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.binary_artifacts
         )
-        environment = self.get_environment(
+        base_tgz = self.get_environment(
             task_database,
-            self.data.environment,
+            self.data.base_tgz,
             default_category=CollectionCategory.ENVIRONMENTS,
+            image_category=ExecutorImageCategory.TARBALL,
+            set_backend=False,
         )
 
-        if isinstance(environment.data, DebianSystemTarball):
+        if isinstance(base_tgz.data, DebianSystemTarball):
             runtime_context = (
-                f"{environment.data.codename}:{self.host_architecture()}"
+                f"{base_tgz.data.codename}:{self.host_architecture()}"
             )
         else:
             runtime_context = None
@@ -96,15 +98,13 @@ class Piuparts(
             package_name = None
 
         return PiupartsDynamicData(
-            environment_id=environment.id,
-            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
-            base_tgz_id=self.get_environment(
+            environment_id=self.get_environment(
                 task_database,
-                self.data.base_tgz,
+                self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-                image_category=ExecutorImageCategory.TARBALL,
-                set_backend=False,
             ).id,
+            input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
+            base_tgz_id=base_tgz.id,
             subject=package_name,
             runtime_context=runtime_context,
         )

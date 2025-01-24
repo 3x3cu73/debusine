@@ -174,7 +174,7 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ): ArtifactInfo(
                     id=44,
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+                    data=create_system_tarball_data(codename="bookworm"),
                 ),
             },
             multiple_lookups={
@@ -196,7 +196,7 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
                 subject="hello",
-                runtime_context="sid:amd64",
+                runtime_context="bookworm:amd64",
             ),
         )
 
@@ -213,13 +213,13 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ): ArtifactInfo(
                     id=1,
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=EmptyArtifactData(),
+                    data=create_system_tarball_data(),
                 ),
                 # base_tgz
                 (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
                     id=44,
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+                    data=EmptyArtifactData(),
                 ),
             },
             multiple_lookups={
