@@ -13,7 +13,13 @@ from unittest import mock
 
 from django.core.management import CommandError
 
-from debusine.db.models import Group, Scope, User
+from debusine.db.models import (
+    DEFAULT_FILE_STORE_NAME,
+    FileStore,
+    Group,
+    Scope,
+    User,
+)
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.scope import Command
@@ -30,6 +36,7 @@ class CreateScopeCommandTests(TestCase):
         users: list[User] | None = None,
         label: str | None = None,
         icon: str | None = None,
+        file_store_name: str = DEFAULT_FILE_STORE_NAME,
     ) -> None:
         """Check that the given scope exists, with its Owners group."""
         if users is None:
@@ -48,6 +55,14 @@ class CreateScopeCommandTests(TestCase):
             self.assertEqual(scope.icon, "")
         else:
             self.assertEqual(scope.icon, icon)
+        self.assertQuerySetEqual(
+            scope.file_stores.values_list(
+                "name",
+                "filestoreinscope__upload_priority",
+                "filestoreinscope__download_priority",
+            ),
+            [(file_store_name, 100, 100)],
+        )
 
     def test_create(self) -> None:
         """Test a successful create."""
@@ -121,6 +136,22 @@ class CreateScopeCommandTests(TestCase):
         self.assertEqual(exit_code, 0)
         self.assertHasScope(group_name="Admin")
 
+    def test_create_custom_file_store_name(self) -> None:
+        """Test a successful create with specified file store name."""
+        FileStore.objects.create(
+            name="custom",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "custom"},
+        )
+
+        stdout, stderr, exit_code = call_command(
+            "scope", "create", "scope", "--file-store=custom"
+        )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        self.assertHasScope(file_store_name="custom")
+
     def test_idempotent(self) -> None:
         """Test idempotence in creating twice."""
         stdout, stderr, exit_code = call_command(
@@ -164,6 +195,15 @@ class CreateScopeCommandTests(TestCase):
         )
         self.assertEqual(exit_code, 3)
         self.assertFalse(Scope.objects.filter(name="a/b").exists())
+
+    def test_file_store_does_not_exist(self) -> None:
+        """Passing a nonexistent file store name results in an error."""
+        with self.assertRaisesRegex(
+            CommandError, r"File store 'nonexistent' not found"
+        ) as exc:
+            call_command("scope", "create", "scope", "--file-store=nonexistent")
+
+        self.assertEqual(getattr(exc.exception, "returncode"), 3)
 
 
 class RenameScopeCommandTests(TestCase):

@@ -21,7 +21,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
-from debusine.db.models import Group, Scope
+from debusine.db.models import DEFAULT_FILE_STORE_NAME, FileStore, Group, Scope
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -56,6 +56,16 @@ class Command(DebusineBaseCommand):
             help="Optional scope icon, as a path resolved"
             " by the static tag in templates",
         )
+        create.add_argument(
+            "--file-store",
+            dest="file_store_name",
+            metavar="NAME",
+            default=DEFAULT_FILE_STORE_NAME,
+            help=(
+                "Name of the initial file store to use for this scope"
+                f" (default: {DEFAULT_FILE_STORE_NAME})"
+            ),
+        )
 
         rename = subparsers.add_parser("rename", help="Rename a scope")
         rename.add_argument("scope", help="Scope to rename")
@@ -67,6 +77,13 @@ class Command(DebusineBaseCommand):
             return Scope.objects.get(name=name)
         except Scope.DoesNotExist:
             raise CommandError(f"Scope {name!r} not found", returncode=3)
+
+    def get_file_store(self, name: str) -> FileStore:
+        """Look up a file store by name."""
+        try:
+            return FileStore.objects.get(name=name)
+        except FileStore.DoesNotExist:
+            raise CommandError(f"File store {name!r} not found", returncode=3)
 
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
@@ -88,13 +105,16 @@ class Command(DebusineBaseCommand):
         with_owners_group: str | None = None,
         label: str | None,
         icon: str | None,
+        file_store_name: str,
         **options: Any,
     ) -> NoReturn:
         """
         Create a scope, initialized with an Owners group.
 
         This is idempotent, and it makes sure the named scope exists, it has an
-        "Owners" group, and that group has the ADMIN role on the scope.
+        "Owners" group, and that group has the ADMIN role on the scope.  It
+        also makes sure that the named scope uses the given file store,
+        defaulting to upload and download priorities of 100.
         """
         label = label or name.capitalize()
         icon = icon or ""
@@ -113,6 +133,15 @@ class Command(DebusineBaseCommand):
                 scope.label = label
             if scope.icon != icon:
                 scope.icon = icon
+
+            file_store = self.get_file_store(file_store_name)
+            scope.file_stores.add(
+                file_store,
+                through_defaults={
+                    "upload_priority": 100,
+                    "download_priority": 100,
+                },
+            )
 
             try:
                 scope.full_clean()
