@@ -29,8 +29,8 @@ from debusine.tasks.tests.helper_mixin import (
 from debusine.test import TestCase
 
 
-class BlhcTaskTests(ExternalTaskHelperMixin[Blhc], TestCase):
-    """Test the Blhc Task class."""
+class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
+    """Test the Blhc class."""
 
     SAMPLE_TASK_DATA = {
         "input": {"artifact": 421},

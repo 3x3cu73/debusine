@@ -15,8 +15,8 @@ from debusine.signing.tasks import SigningNoop
 from debusine.tasks import TaskConfigError
 
 
-class SigningNoopTaskTests(TestCase):
-    """Test the noop task."""
+class SigningNoopTests(TestCase):
+    """Test the SigningNoop task."""
 
     def test_execute_result_true(self) -> None:
         """If result=True, the task returns True."""

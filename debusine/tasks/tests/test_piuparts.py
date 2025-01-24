@@ -48,8 +48,8 @@ from debusine.test import TestCase
 from debusine.test.utils import create_system_tarball_data
 
 
-class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
-    """Test the Piuparts Task class."""
+class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
+    """Test the Piuparts class."""
 
     SAMPLE_TASK_DATA = {
         "input": {"binary_artifacts": [421]},

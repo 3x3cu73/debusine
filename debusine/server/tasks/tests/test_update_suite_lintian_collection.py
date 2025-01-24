@@ -36,7 +36,7 @@ from debusine.test.django import TestCase
 
 
 class UpdateSuiteLintianCollectionTests(CollectionTestMixin, TestCase):
-    """Test the `updatesuitelintiancollection` task."""
+    """Test the `UpdateSuiteLintianCollection` task."""
 
     user: ClassVar[User]
     workspace: ClassVar[Workspace]

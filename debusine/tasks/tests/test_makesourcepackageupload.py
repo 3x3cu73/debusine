@@ -37,10 +37,10 @@ from debusine.test.utils import (
 )
 
 
-class MakeSourcePackageUploadTaskTests(
+class MakeSourcePackageUploadTests(
     ExternalTaskHelperMixin[MakeSourcePackageUpload], TestCase
 ):
-    """Test the MakeSourcePackageUpload Task class."""
+    """Test the MakeSourcePackageUpload class."""
 
     SAMPLE_TASK_DATA = {
         "environment": "debian/match:codename=bookworm",
