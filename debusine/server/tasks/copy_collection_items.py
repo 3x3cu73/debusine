@@ -65,9 +65,6 @@ class CopyCollectionItems(
             created_by_work_request=artifact.created_by_work_request,
             original_artifact=artifact,
         )
-        target_file_backend = (
-            target_workspace.default_file_store.get_backend_object()
-        )
         for file_in_artifact in artifact.fileinartifact_set.select_related(
             "file"
         ):
@@ -76,21 +73,23 @@ class CopyCollectionItems(
                     f"Cannot copy incomplete {file_in_artifact.path!r} from "
                     f"artifact ID {artifact.id}"
                 )
-            if not target_workspace.file_stores(file_in_artifact.file).exists():
+            file = file_in_artifact.file
+            if not target_workspace.scope.download_file_stores(file).exists():
                 # We must copy the file contents.
-                source_file_store = artifact.workspace.file_stores(
-                    file_in_artifact.file
-                ).first()
-                if source_file_store is None:
+                try:
+                    source_file_backend = (
+                        artifact.workspace.scope.download_file_backend(file)
+                    )
+                except IndexError:
                     raise CannotCopy(
                         f"Cannot copy {file_in_artifact.path!r} from artifact "
                         f"ID {artifact.id}: not in any available file store"
                     )
-                source_file_backend = source_file_store.get_backend_object()
+                target_file_backend = (
+                    target_workspace.scope.upload_file_backend(file)
+                )
                 with (
-                    source_file_backend.get_stream(
-                        file_in_artifact.file
-                    ) as source_file,
+                    source_file_backend.get_stream(file) as source_file,
                     tempfile.NamedTemporaryFile(
                         prefix="file-copying-",
                         dir=settings.DEBUSINE_UPLOAD_DIRECTORY,
@@ -101,13 +100,11 @@ class CopyCollectionItems(
                         source_file, temp_file
                     )  # type: ignore[misc]
                     temp_file.flush()
-                    target_file_backend.add_file(
-                        Path(temp_file.name), file_in_artifact.file
-                    )
+                    target_file_backend.add_file(Path(temp_file.name), file)
             FileInArtifact.objects.create(
                 artifact=new_artifact,
                 path=file_in_artifact.path,
-                file=file_in_artifact.file,
+                file=file,
                 complete=True,
             )
         return new_artifact

@@ -28,7 +28,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Case, Q, QuerySet, UniqueConstraint, Value, When
+from django.db.models import Q, QuerySet, UniqueConstraint, Value
 from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
@@ -505,19 +505,6 @@ class Workspace(models.Model):
             )
         return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
 
-    def file_stores(self, fileobj: File) -> QuerySet[FileStore]:
-        """
-        Find the file stores in this workspace that have fileobj, if any.
-
-        The returned query set is ordered so that the workspace's default
-        file store comes first if it has the file, followed by any of the
-        workspace's other file stores that have it.
-        """
-        return FileStore.objects.filter(
-            Q(default_workspaces=self) | Q(other_workspaces=self),
-            files=fileobj,
-        ).order_by(Case(When(default_workspaces=self, then=0), default=1).asc())
-
     def is_file_in_workspace(self, fileobj: File) -> bool:
         """
         Return True if fileobj is part of this workspace.
@@ -527,7 +514,7 @@ class Workspace(models.Model):
         """
         from debusine.db.models import FileInArtifact
 
-        if not self.file_stores(fileobj).exists():
+        if not self.scope.download_file_stores(fileobj).exists():
             return False
 
         if not FileInArtifact.objects.filter(

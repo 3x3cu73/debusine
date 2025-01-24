@@ -464,8 +464,8 @@ class UploadFileView(BaseAPIView):
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        workspace = file_in_artifact.artifact.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
+        scope = file_in_artifact.artifact.workspace.scope
+        file_backend = scope.upload_file_backend(file_in_artifact.file)
 
         file_backend.add_file(file_path, fileobj=file_in_artifact.file)
         file_in_artifact.complete = True

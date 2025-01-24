@@ -568,24 +568,23 @@ class WorkspaceTests(TestCase):
             )
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_default_file_store(self) -> None:
+    def test_is_file_in_workspace_initial_file_store(self) -> None:
         """
-        Test file_stores and is_file_in_workspace return the correct values.
+        Test is_file_in_workspace returns the correct values.
 
-        The file is added in the default FileStore.
+        The file is added in the scope's initial FileStore.
         """
         fileobj = self.playground.create_file()
         workspace = default_workspace()
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
+        scope = workspace.scope
+        initial_file_store = scope.file_stores.get()
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in store
-        FileInStore.objects.create(
-            file=fileobj, store=workspace.default_file_store
-        )
+        FileInStore.objects.create(file=fileobj, store=initial_file_store)
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
@@ -599,7 +598,7 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
@@ -613,7 +612,7 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
@@ -623,7 +622,7 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
@@ -632,36 +631,37 @@ class WorkspaceTests(TestCase):
         file_in_artifact.save()
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_other_file_stores(self) -> None:
+    def test_is_file_in_workspace_other_file_store(self) -> None:
         """
         Test file_stores and is_file_in_workspace return the correct values.
 
-        The file is added in a FileStore that is the non-default.
+        The file is added in a FileStore other than the scope's initial one.
         """
         fileobj = self.playground.create_file()
         workspace = default_workspace()
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
+        scope = workspace.scope
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
-        # Add file in a store which is not the default one
+        # Add file in a store which is not the initial one
         store = FileStore.objects.create(
             name="nas-01", backend=FileStore.BackendChoices.LOCAL
         )
-        workspace.other_file_stores.add(store)
+        scope.file_stores.add(store)
         workspace.refresh_from_db()
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
         self.assertFalse(workspace.is_file_in_workspace(fileobj))
 
         # Add file to an artifact in this workspace
@@ -670,17 +670,17 @@ class WorkspaceTests(TestCase):
             artifact=artifact, path="test", file=fileobj, complete=True
         )
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 
-        # Add file to the default store as well
+        # Add file to the initial store as well
         FileInStore.objects.create(
-            file=fileobj, store=workspace.default_file_store
+            file=fileobj, store=scope.file_stores.earliest("id")
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj),
-            [workspace.default_file_store, store],
+            scope.download_file_stores(fileobj),
+            [scope.file_stores.earliest("id"), store],
         )
         self.assertTrue(workspace.is_file_in_workspace(fileobj))
 

@@ -363,8 +363,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         file = buildlog.files.first()
         assert file is not None
-        backend = buildlog.workspace.default_file_store.get_backend_object()
-        with backend.get_stream(file) as fd:
+        file_backend = buildlog.workspace.scope.download_file_backend(file)
+        with file_backend.get_stream(file) as fd:
             self.assertEqual(
                 fd.read().splitlines(keepends=True)[3].decode(),
                 "Line 4 of hello_1.0-1_amd64.buildlog\n",
@@ -399,8 +399,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
         file = buildlog.files.first()
         assert file is not None
-        backend = buildlog.workspace.default_file_store.get_backend_object()
-        with backend.get_stream(file) as fd:
+        file_backend = buildlog.workspace.scope.download_file_backend(file)
+        with file_backend.get_stream(file) as fd:
             self.assertEqual(fd.read(), test_contents)
 
     @context.disable_permission_checks()

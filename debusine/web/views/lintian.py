@@ -158,10 +158,11 @@ class LintianView(WorkRequestPlugin):
             except FileInArtifact.DoesNotExist:
                 continue
 
-            workspace = artifact.workspace
-            file_backend = workspace.default_file_store.get_backend_object()
+            scope = artifact.workspace.scope
+            fileobj = analysis_in_artifact.file
+            file_backend = scope.download_file_backend(fileobj)
 
-            with file_backend.get_stream(analysis_in_artifact.file) as file:
+            with file_backend.get_stream(fileobj) as file:
                 analysis = json.loads(file.read())
 
             analyses.append(analysis)

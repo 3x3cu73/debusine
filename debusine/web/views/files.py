@@ -161,8 +161,8 @@ class FileWidget(Widget):
     @contextlib.contextmanager
     def _open_file(self) -> Generator["SupportsRead[bytes]"]:
         assert self.file_in_artifact is not None
-        workspace = self.file_in_artifact.artifact.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
+        scope = self.file_in_artifact.artifact.workspace.scope
+        file_backend = scope.download_file_backend(self.file_in_artifact.file)
         with file_backend.get_stream(self.file_in_artifact.file) as stream:
             yield stream
 
@@ -264,8 +264,8 @@ class FileDownloadMixin(View):
             # by end users directly
             return ProblemResponse(str(exc))
 
-        workspace = file_in_artifact.artifact.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
+        scope = file_in_artifact.artifact.workspace.scope
+        file_backend = scope.download_file_backend(file_in_artifact.file)
 
         url = file_backend.get_url(file_in_artifact.file)
         if url is not None:

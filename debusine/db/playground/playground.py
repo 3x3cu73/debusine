@@ -20,7 +20,7 @@ from typing import Any, Literal, TYPE_CHECKING, assert_never, overload
 from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Model
+from django.db.models import F, Model
 from django.test import override_settings
 from django.utils import timezone
 
@@ -210,7 +210,10 @@ class Playground(ArtifactPlayground):
     def get_or_create_scope(self, name: str, **kwargs: Any) -> Scope:
         """Create a scope, or return an existing scope."""
         kwargs.setdefault("label", name.capitalize())
-        return Scope.objects.get_or_create(name=name, defaults=kwargs)[0]
+        scope, created = Scope.objects.get_or_create(name=name, defaults=kwargs)
+        if created:
+            scope.file_stores.add(self.get_default_file_store())
+        return scope
 
     @context.disable_permission_checks()
     def create_user(
@@ -660,7 +663,9 @@ class Playground(ArtifactPlayground):
                 files_contents[path] = next(data_gen)
 
         if create_files:
-            file_backend = workspace.default_file_store.get_backend_object()
+            file_backend = workspace.scope.file_stores.order_by(
+                F("filestoreinscope__upload_priority").desc(nulls_last=True)
+            )[0].get_backend_object()
 
             for path, contents in files_contents.items():
                 if skip_add_files_in_store:

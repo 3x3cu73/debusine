@@ -237,6 +237,10 @@ class ScopeTests(TestCase):
         self.assertQuerySetEqual(
             scope.upload_file_stores(fileobj), [first_store, other_store]
         )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
 
         # The default store has an upload priority of 100.  Test ordering
         # relative to that.
@@ -249,12 +253,20 @@ class ScopeTests(TestCase):
         self.assertQuerySetEqual(
             scope.upload_file_stores(fileobj), [other_store, first_store]
         )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
 
         other_store_extra.upload_priority = 90
         other_store_extra.save()
 
         self.assertQuerySetEqual(
             scope.upload_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
         )
 
     def test_download_file_stores(self) -> None:
@@ -278,6 +290,7 @@ class ScopeTests(TestCase):
         scope.file_stores.add(other_store)
 
         self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
+        self.assertRaises(IndexError, scope.download_file_backend, fileobj)
 
         FileInStore.objects.create(file=fileobj, store=first_store)
         FileInStore.objects.create(file=fileobj, store=write_only_store)
@@ -285,11 +298,19 @@ class ScopeTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [first_store]
         )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
 
         FileInStore.objects.create(file=fileobj, store=other_store)
 
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
         )
 
         # The default store has upload and download priorities of 100.  Test
@@ -303,6 +324,10 @@ class ScopeTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [other_store, first_store]
         )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
 
         other_store_extra.download_priority = 100
         other_store_extra.upload_priority = 200
@@ -311,12 +336,20 @@ class ScopeTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [other_store, first_store]
         )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
 
         other_store_extra.upload_priority = 90
         other_store_extra.save()
 
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
         )
 
     def test_can_display(self) -> None:

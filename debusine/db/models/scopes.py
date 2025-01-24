@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
+    from debusine.server.file_backend.interface import FileBackendInterface
 else:
     TypedModelMeta = object
 
@@ -244,6 +245,14 @@ class Scope(models.Model):
             filestoreinscope__read_only=True
         ).order_by(F("filestoreinscope__upload_priority").desc(nulls_last=True))
 
+    def upload_file_backend(self, fileobj: File) -> "FileBackendInterface[Any]":
+        """
+        Find the best file backend for uploading `fileobj`.
+
+        :raises IndexError: if there is no such file backend.
+        """
+        return self.upload_file_stores(fileobj)[0].get_backend_object()
+
     def download_file_stores(self, fileobj: File) -> QuerySet[FileStore]:
         """
         Find the file stores in this scope that have `fileobj`, if any.
@@ -259,6 +268,16 @@ class Scope(models.Model):
                 F("filestoreinscope__upload_priority").desc(nulls_last=True),
             )
         )
+
+    def download_file_backend(
+        self, fileobj: File
+    ) -> "FileBackendInterface[Any]":
+        """
+        Find the best file backend for downloading `fileobj`.
+
+        :raises IndexError: if there is no such file backend.
+        """
+        return self.download_file_stores(fileobj)[0].get_backend_object()
 
 
 class ScopeRole(models.Model):

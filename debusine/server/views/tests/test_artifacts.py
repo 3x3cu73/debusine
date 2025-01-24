@@ -1595,24 +1595,26 @@ class UploadFileViewTests(TestCase):
         """Test create_file_in_storage() creates in correct FileStore."""
         file_upload = self.create_file_uploaded()
         file_id = file_upload.file_in_artifact.file.id
-        workspace = file_upload.file_in_artifact.artifact.workspace
+        scope = file_upload.file_in_artifact.artifact.workspace.scope
 
         # Create the file in the storage
         UploadFileView.create_file_in_storage(file_upload)
 
-        file_store_expected = workspace.default_file_store
+        file_store_expected = scope.file_stores.get()
 
-        # The file got created in the workspace.default_file_store
+        # The file got created in the scope's only file store
         self.assertTrue(file_store_expected.files.filter(id=file_id).exists())
 
-        # Create a new FileStore and change workspace.default_file_store
+        # Create a new FileStore and add it as the scope's preferred upload
+        # file store
         new_file_store = FileStore.objects.create(
             name="nas-01",
             backend=FileStore.BackendChoices.LOCAL,
             configuration={"base_directory": settings.DEBUSINE_STORE_DIRECTORY},
         )
-        workspace.default_file_store = new_file_store
-        workspace.save()
+        scope.file_stores.add(
+            new_file_store, through_defaults={"upload_priority": 200}
+        )
 
         # Create the file in the storage
         UploadFileView.create_file_in_storage(file_upload)
