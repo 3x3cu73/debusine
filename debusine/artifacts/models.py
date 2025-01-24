@@ -11,7 +11,7 @@
 
 import abc
 import enum
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -627,13 +627,13 @@ def get_source_package_name(
         | DebianBinaryPackage
         | DebianBinaryPackages
     ),
-) -> str | None:
+) -> str:
     """Retrieve the source name of a package."""
     match artifact_data:
         case DebianSourcePackage():
             return artifact_data.name
         case DebianUpload():
-            return artifact_data.changes_fields.get("Source")
+            return cast(str, artifact_data.changes_fields["Source"])
         case DebianBinaryPackage() | DebianBinaryPackages():
             return artifact_data.srcpkg_name
 
