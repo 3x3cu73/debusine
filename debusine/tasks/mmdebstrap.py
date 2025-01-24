@@ -25,14 +25,6 @@ class MmDebstrap(SystemBootstrap[MmDebstrapData]):
     _VAR_LIB_DPKG = "var_lib_dpkg"
     _TEST_SBIN_INIT_RETURN_CODE_FILE = "test-sbin-init"
 
-    def __init__(
-        self,
-        task_data: dict[str, Any],
-        dynamic_task_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Initialize MmDebstrap."""
-        super().__init__(task_data, dynamic_task_data)
-
     @classmethod
     def analyze_worker(cls) -> dict[str, Any]:
         """Report metadata for this task on this worker."""
