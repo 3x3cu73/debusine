@@ -123,7 +123,7 @@ class Autopkgtest(
                 self.data.input.context_artifacts
             ).get_ids(),
             subject=package_name,
-            runtime_context=f"{self.host_architecture()}:{self.data.backend}",
+            runtime_context=f"{self.host_architecture()}:{self.backend}",
         )
 
     def check_directory_for_consistency_errors(

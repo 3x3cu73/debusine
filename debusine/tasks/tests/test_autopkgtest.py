@@ -588,7 +588,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_binary_artifacts_ids=[10, 11],
                 input_context_artifacts_ids=[],
                 subject="hello",
-                runtime_context="amd64:auto",
+                runtime_context="amd64:unshare",
             ),
         )
 
@@ -657,7 +657,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_binary_artifacts_ids=[10, 11],
                 input_context_artifacts_ids=[2, 3],
                 subject="hello",
-                runtime_context="amd64:auto",
+                runtime_context="amd64:unshare",
             ),
         )
 
