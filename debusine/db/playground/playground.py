@@ -38,6 +38,8 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
+    CloudProviderAccountData,
+    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
 )
@@ -1037,6 +1039,26 @@ class Playground(ArtifactPlayground):
                 fingerprint=fingerprint,
                 public_key=public_key,
                 description=description,
+            ),
+            workspace=workspace,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
+    @context.disable_permission_checks()
+    def create_cloud_provider_account_asset(
+        self,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create a debusine:cloud-provider-account asset."""
+        return self.create_asset(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            data=CloudProviderAccountData(
+                name="test",
+                provider_type=CloudProvidersType.AWS,
+                credentials={},
             ),
             workspace=workspace,
             created_by=created_by,

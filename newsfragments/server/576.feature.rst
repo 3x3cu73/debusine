@@ -1,2 +1,3 @@
 Add API: ``1.0/asset/`` to create and list :ref:`assets`.
 Add API: ``1.0/asset/<str:asset_category>/<str:asset_slug>/<str:permission_name>`` to check permissions on :ref:`assets`.
+Add ``debusine-admin asset`` management command to manage asset permissions.
