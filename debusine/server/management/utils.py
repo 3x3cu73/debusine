@@ -188,8 +188,8 @@ class Workspaces(Printer):
             ]
 
 
-class WorkspaceRoles(Printer):
-    """Display a queryset of workspace roles."""
+class ResourceRoles(Printer):
+    """Display a queryset of resource roles."""
 
     columns = [
         Column("group", 'Group'),
