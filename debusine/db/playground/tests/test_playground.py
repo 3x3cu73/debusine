@@ -1027,6 +1027,22 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
 
+    def test_create_group(self) -> None:
+        playground = Playground()
+        scope = playground.get_default_scope()
+        user1 = playground.create_user("user1")
+        group = playground.create_group("testgroup", users=[user1], scope=scope)
+        self.assertEqual(group.name, "testgroup")
+        self.assertQuerySetEqual(group.users.all(), [user1])
+        self.assertEqual(group.scope, scope)
+
+    def test_create_group_defaults(self) -> None:
+        playground = Playground()
+        group = playground.create_group("testgroup")
+        self.assertEqual(group.name, "testgroup")
+        self.assertQuerySetEqual(group.users.all(), [])
+        self.assertEqual(group.scope, playground.get_default_scope())
+
     def test_create_group_role(self) -> None:
         """Test create_group_role."""
         playground = Playground()

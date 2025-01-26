@@ -226,6 +226,22 @@ class Playground(ArtifactPlayground):
         return user
 
     @context.disable_permission_checks()
+    def create_group(
+        self,
+        name: str,
+        users: list[User] | None = None,
+        scope: Scope | None = None,
+    ) -> Group:
+        """Create a group, setting membership to users."""
+        if scope is None:
+            scope = self.get_default_scope()
+        if users is None:
+            users = []
+        group, created = Group.objects.get_or_create(scope=scope, name=name)
+        group.users.set(users)
+        return group
+
+    @context.disable_permission_checks()
     def create_group_role(
         self,
         resource: Model,
@@ -241,16 +257,10 @@ class Playground(ArtifactPlayground):
 
         role = resolve_role(getattr(resource, "Roles"), role)
         group_scope = get_resource_scope(resource)
-        group, created = Group.objects.get_or_create(
-            scope=group_scope, name=name
-        )
-        if not created:
-            roles_model = getattr(
-                resource.__class__, "objects"
-            ).get_roles_model()
-            roles_model.objects.filter(group=group).delete()
+        group = self.create_group(name, users, scope=group_scope)
+        roles_model = getattr(resource.__class__, "objects").get_roles_model()
+        roles_model.objects.filter(group=group).delete()
         group.assign_role(resource, role)
-        group.users.set(users)
         return group
 
     @context.disable_permission_checks()
