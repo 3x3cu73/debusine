@@ -50,8 +50,8 @@ from debusine.test.utils import (
 )
 
 
-class SbuildTaskTests(ExternalTaskHelperMixin[Sbuild], TestCase):
-    """Test the SbuildTask class."""
+class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
+    """Test the Sbuild class."""
 
     SAMPLE_TASK_DATA = {
         "input": {
