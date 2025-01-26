@@ -35,6 +35,7 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
+    TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
@@ -81,21 +82,32 @@ class Piuparts(
             set_backend=False,
         )
 
-        if isinstance(base_tgz.data, DebianSystemTarball):
-            runtime_context = (
-                f"{base_tgz.data.codename}:{self.host_architecture()}"
-            )
-        else:
-            runtime_context = None
-
-        if isinstance(
-            input_binary_artifacts[0].data, (BinaryPackages, DebianUpload)
+        if not isinstance(
+            base_tgz.data, expected_base_tgz := (DebianSystemTarball,)
         ):
-            package_name = get_source_package_name(
-                input_binary_artifacts[0].data
+            raise TaskConfigError(
+                self.error_message_unexpected_artifact_type(
+                    "base_tgz",
+                    base_tgz.data,
+                    expected_base_tgz,
+                )
             )
-        else:
-            package_name = None
+
+        for binary_artifact in input_binary_artifacts:
+            if not isinstance(
+                binary_artifact.data,
+                expected_binary := (BinaryPackages, DebianUpload),
+            ):
+                raise TaskConfigError(
+                    self.error_message_unexpected_artifact_type(
+                        "binary_artifact",
+                        binary_artifact.data,
+                        expected_binary,
+                    )
+                )
+            package_name = get_source_package_name(binary_artifact.data)
+
+        runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(

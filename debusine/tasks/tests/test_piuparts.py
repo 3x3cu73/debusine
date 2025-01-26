@@ -200,8 +200,14 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_no_subject_no_runtime_context(self) -> None:
-        """Test compute_dynamic_data does not set subject neither context."""
+    def test_compute_dynamic_raise_config_task_error_wrong_environment(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        environment's artifact's data is the wrong type.
+        """
         binary_artifacts_lookup = LookupMultiple.parse_obj([421])
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -233,16 +239,56 @@ class PiupartsTaskTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ]
             },
         )
-        self.assertEqual(
+
+        with self.assertRaisesRegex(
+            TaskConfigError, "environment type is EmptyArtifactData"
+        ):
             self.task.compute_dynamic_data(task_db),
-            PiupartsDynamicData(
-                environment_id=1,
-                input_binary_artifacts_ids=[421],
-                base_tgz_id=44,
-                subject=None,
-                runtime_context=None,
-            ),
+
+    def test_compute_dynamic_raise_config_task_error_wrong_binary_artifact(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        binary_artifact's data is the wrong type.
+        """
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # base_tgz
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=EmptyArtifactData(),
+                    )
+                ]
+            },
         )
+
+        with self.assertRaisesRegex(
+            TaskConfigError, "binary_artifact type is EmptyArtifactData"
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_cmdline_without_usr_sbin(self) -> None:
         """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
