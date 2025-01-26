@@ -221,7 +221,7 @@ class WorkflowTemplateViewTests(TestCase):
         """Workflow templates in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         template = WorkflowTemplate.objects.create(
             name="test",
@@ -410,7 +410,7 @@ class WorkflowTemplateViewTests(TestCase):
         )
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
         response = self.post_workflow_template(
@@ -620,7 +620,7 @@ class WorkflowTemplateViewTests(TestCase):
         """Workflow templates in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         template = WorkflowTemplate.objects.create(
             name="test",
@@ -727,7 +727,7 @@ class WorkflowTemplateViewTests(TestCase):
         """Workflow templates in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         template = WorkflowTemplate.objects.create(
             name="test", workspace=private_workspace, task_name="noop"
@@ -1024,7 +1024,7 @@ class WorkflowViewTests(TestCase):
         """POST to private workspaces succeeds for the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.playground.create_workflow_template(
             name="test", task_name="noop", workspace=private_workspace

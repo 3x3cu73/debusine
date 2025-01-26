@@ -230,12 +230,14 @@ class Playground(ArtifactPlayground):
         self,
         resource: Model,
         role: Roles | str,
-        *users: User,
+        users: list[User] | None = None,
         name: str | None = None,
     ) -> Group:
         """Create a group with the given role on a resource."""
         if name is None:
             name = f"{str(resource).replace('/', '-')}-{role}"
+        if users is None:
+            users = []
 
         role = resolve_role(getattr(resource, "Roles"), role)
         group_scope = get_resource_scope(resource)

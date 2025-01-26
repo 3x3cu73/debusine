@@ -107,7 +107,7 @@ class AssetViewTests(TestCase):
         workspace = self.playground.get_default_workspace()
         user = self.playground.get_default_user()
         self.playground.create_group_role(
-            workspace.scope, ScopeRoles.OWNER, user
+            workspace.scope, ScopeRoles.OWNER, users=[user]
         )
         response = self.post_asset_create(
             token_key=self.scenario.user_token.key,
@@ -135,7 +135,7 @@ class AssetViewTests(TestCase):
         workspace = self.playground.get_default_workspace()
         user = self.playground.get_default_user()
         self.playground.create_group_role(
-            workspace.scope, ScopeRoles.OWNER, user
+            workspace.scope, ScopeRoles.OWNER, users=[user]
         )
         asset = self.playground.create_signing_key_asset()
         data = asset.data_model

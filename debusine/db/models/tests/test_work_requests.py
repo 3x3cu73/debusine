@@ -1938,12 +1938,14 @@ class WorkRequestTests(TestCase):
         """Test the can_unblock predicate."""
         scope_owner = self.playground.create_user("scope_owner")
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
         )
 
         workspace_owner = self.playground.create_user("workspace_owner")
         self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, workspace_owner
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
         )
 
         # Anonymous and not-owners not allowed

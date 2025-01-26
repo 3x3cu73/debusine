@@ -245,11 +245,11 @@ class PackagePublishWorkflowTests(TestCase):
         with context.disable_permission_checks():
             source_workspace = self.playground.create_workspace(name="source")
             self.playground.create_group_role(
-                source_workspace, Workspace.Roles.OWNER, self.user
+                source_workspace, Workspace.Roles.OWNER, users=[self.user]
             )
             target_workspace = self.playground.create_workspace(name="target")
             self.playground.create_group_role(
-                target_workspace, Workspace.Roles.OWNER, self.user
+                target_workspace, Workspace.Roles.OWNER, users=[self.user]
             )
         source_workspace.set_inheritance([target_workspace])
         target_suite = self.create_suite_collection(

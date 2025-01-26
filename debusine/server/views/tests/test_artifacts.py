@@ -74,7 +74,7 @@ class ArtifactViewTests(TestCase):
             name=cls.default_workspace_name, public=True
         )
         cls.playground.create_group_role(
-            cls.workspace, Workspace.Roles.OWNER, cls.scenario.user
+            cls.workspace, Workspace.Roles.OWNER, users=[cls.scenario.user]
         )
 
     @staticmethod
@@ -712,7 +712,7 @@ class ArtifactViewTests(TestCase):
         """Artifacts in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         artifact_serialized = {
             "workspace": private_workspace.name,
@@ -850,7 +850,7 @@ class ArtifactViewTests(TestCase):
         """Artifacts in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         artifact, _ = self.playground.create_artifact(
             workspace=private_workspace
@@ -1458,7 +1458,7 @@ class UploadFileViewTests(TestCase):
         token = self.playground.create_user_token()
         assert token.user is not None
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, token.user
+            private_workspace, Workspace.Roles.OWNER, users=[token.user]
         )
         self.assertEqual(FileInStore.objects.count(), 0)
 
@@ -1919,7 +1919,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Artifacts in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.artifact.workspace = private_workspace
         self.artifact.save()
@@ -2103,7 +2103,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Creating relations in private workspaces 200s to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.artifact.workspace = private_workspace
         self.artifact.save()
@@ -2217,7 +2217,7 @@ class ArtifactRelationsViewTests(TestCase):
         """Deleting relations in private workspaces 200s to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.artifact.workspace = private_workspace
         self.artifact.save()

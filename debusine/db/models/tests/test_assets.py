@@ -63,7 +63,7 @@ class AssetManagerTests(TestCase):
         asset = self.playground.create_signing_key_asset()
         self.assertFalse(Asset.objects.can_manage_permissions(user).exists())
 
-        self.playground.create_group_role(asset, AssetRoles.OWNER, user)
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
         self.assertEqual(
             Asset.objects.can_manage_permissions(user).first(), asset
         )
@@ -114,7 +114,7 @@ class AssetTests(TestCase):
         user = self.playground.get_default_user()
         self.assertFalse(asset.can_edit(user))
 
-        self.playground.create_group_role(asset, AssetRoles.OWNER, user)
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
         self.assertTrue(asset.can_edit(user))
 
     def test_can_create(self) -> None:
@@ -126,7 +126,7 @@ class AssetTests(TestCase):
         self.assertFalse(asset.can_create(user))
 
         self.playground.create_group_role(
-            asset.workspace.scope, ScopeRoles.OWNER, user
+            asset.workspace.scope, ScopeRoles.OWNER, users=[user]
         )
         self.assertTrue(asset.can_create(user))
 
@@ -178,7 +178,7 @@ class AssetTests(TestCase):
         user = self.playground.get_default_user()
         asset = self.create_asset()
         self.playground.create_group_role(
-            asset.workspace.scope, ScopeRoles.OWNER, user
+            asset.workspace.scope, ScopeRoles.OWNER, users=[user]
         )
         with context.local():
             context.set_scope(asset.workspace.scope)
@@ -192,7 +192,7 @@ class AssetTests(TestCase):
         """Test that save requires can_edit permission for modification."""
         user = self.playground.get_default_user()
         asset = self.playground.create_signing_key_asset()
-        self.playground.create_group_role(asset, AssetRoles.OWNER, user)
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
         with context.local():
             context.set_scope(asset.workspace.scope)
             context.set_user(user)

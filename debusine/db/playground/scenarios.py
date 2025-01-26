@@ -175,7 +175,7 @@ class UIPlayground(DefaultContext):
 
         # Make them owners of the playground workspace
         self.playground.create_group_role(
-            self.workspace, Workspace.Roles.OWNER, self.user
+            self.workspace, Workspace.Roles.OWNER, users=[self.user]
         )
 
         # Create a Debian scope, to test multi-scope UI elements
