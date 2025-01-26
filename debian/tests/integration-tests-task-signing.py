@@ -135,6 +135,10 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         match dpkg_architecture:
             case "amd64":
                 return "grub-efi-amd64-signed"
+            case "i386":
+                return "grub-efi-ia32-signed"
+            case "arm64":
+                return "grub-efi-arm64-signed"
             case _:
                 return None
 
