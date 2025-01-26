@@ -27,7 +27,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import RelationType
-from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
 from debusine.tasks.models import (
     LintianData,
     LintianDynamicData,
@@ -107,20 +107,42 @@ class Lintian(
         )
         subject = None
 
-        if input_source_artifact is not None and isinstance(
-            input_source_artifact.data, (DebianSourcePackage, DebianUpload)
-        ):
+        # Validate and get subject if possible of input_source_artifact
+        if input_source_artifact is not None:
+            if not isinstance(
+                input_source_artifact.data,
+                expected_source := (DebianSourcePackage, DebianUpload),
+            ):
+                raise TaskConfigError(
+                    self.error_message_unexpected_artifact_type(
+                        "input__source_artifact",
+                        input_source_artifact.data,
+                        expected_source,
+                    )
+                )
             subject = get_source_package_name(input_source_artifact.data)
 
-        if (
-            subject is None
-            and len(input_binary_artifacts) > 0
-            and isinstance(
-                input_binary_artifacts[0].data,
-                (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
-            )
-        ):
-            subject = get_source_package_name(input_binary_artifacts[0].data)
+        # Validate input_binary_artifacts and get subject
+        if input_binary_artifacts:
+            for binary_artifact in input_binary_artifacts:
+                if not isinstance(
+                    binary_artifact.data,
+                    expected_binary := (
+                        DebianBinaryPackage,
+                        DebianBinaryPackages,
+                        DebianUpload,
+                    ),
+                ):
+                    raise TaskConfigError(
+                        self.error_message_unexpected_artifact_type(
+                            "input__binary_artifact",
+                            binary_artifact.data,
+                            expected_binary,
+                        )
+                    )
+
+                if subject is None:
+                    subject = get_source_package_name(binary_artifact.data)
 
         what = {"source", "binary-all", "binary-any"}
 
@@ -144,8 +166,18 @@ class Lintian(
             )
             environment_id = environment.id
 
-            if isinstance(environment.data, DebianSystemTarball):
-                runtime_context = f"{what_str}:{environment.data.codename}"
+            if not isinstance(
+                environment.data, expected_environment := (DebianSystemTarball,)
+            ):
+                raise TaskConfigError(
+                    self.error_message_unexpected_artifact_type(
+                        "environment",
+                        environment.data,
+                        expected_environment,
+                    )
+                )
+
+            runtime_context = f"{what_str}:{environment.data.codename}"
 
         return LintianDynamicData(
             environment_id=environment_id,

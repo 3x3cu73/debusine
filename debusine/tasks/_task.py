@@ -263,8 +263,8 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
 
+    @staticmethod
     def error_message_unexpected_artifact_type(
-        self,
         configuration_key: str,
         artifact_info: ArtifactData,
         expected_types: tuple[type, ...],
