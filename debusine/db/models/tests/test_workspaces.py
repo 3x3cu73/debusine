@@ -1263,12 +1263,8 @@ class WorkspaceRoleTests(TestCase):
         with context.disable_permission_checks():
             cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
             cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
-            cls.group1 = Group.objects.create(
-                name="Group1", scope=cls.playground.get_default_scope()
-            )
-            cls.group2 = Group.objects.create(
-                name="Group2", scope=cls.playground.get_default_scope()
-            )
+            cls.group1 = cls.playground.create_group("Group1")
+            cls.group2 = cls.playground.create_group("Group2")
 
     def test_str(self) -> None:
         """Test stringification."""
