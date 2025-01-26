@@ -19,6 +19,7 @@ import base64
 import json
 import subprocess
 from pathlib import Path
+from typing import Any
 from unittest import TestCase
 
 import requests
@@ -54,6 +55,7 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             f"{Configuration.get_base_url()}) before the integration tests "
             f"are run",
         )
+        self.signing_input_files: dict[str, bytes] = {}
 
     @classmethod
     def download_and_extract_binary(
@@ -104,8 +106,8 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
                 cwd=temp_path,
             )
 
-    def test_generate_and_sign(self) -> None:
-        """Generate a key and sign something with it."""
+    def generate_signing_key(self) -> int:
+        """Generate a signing key. Return the task ID."""
         result = DebusineServer.execute_command(
             "create_work_request",
             "signing",
@@ -116,8 +118,80 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
         )
         self.assertEqual(result.returncode, 0)
         work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
+        return work_request_id
 
-        # The worker should get the new work request and start executing it
+    def find_created_asset(self, work_request_id: int) -> dict[str, Any]:
+        """Return a dict describing the asset created by work_request_id."""
+        result = Client.execute_command(
+            "list-assets", "--work-request", str(work_request_id)
+        )
+        return yaml.safe_load(result.stdout)[0]
+
+    def grub_signed_package_name(self) -> str | None:
+        """Return the name of a signed grub-efi binary package."""
+        dpkg_architecture = subprocess.check_output(
+            ["dpkg", "--print-architecture"], text=True
+        ).strip()
+        match dpkg_architecture:
+            case "amd64":
+                return "grub-efi-amd64-signed"
+            case _:
+                return None
+
+    def sign_template_package(
+        self, template_package_name: str, fingerprint: str
+    ) -> int:
+        """Sign a template package. Return the task id."""
+        self.signing_input_files = {}
+        with (
+            self._temporary_directory() as temp_path,
+            self.apt_indexes("bookworm") as apt_path,
+        ):
+            extracted_template = self.download_and_extract_binary(
+                apt_path, template_package_name, temp_path
+            )
+            packages = json.loads(
+                (
+                    extracted_template
+                    / "usr/share/code-signing"
+                    / template_package_name
+                    / "files.json"
+                ).read_text()
+            )["packages"]
+
+            for package_name, metadata in packages.items():
+                extracted_package = self.download_and_extract_binary(
+                    apt_path, package_name, temp_path
+                )
+                for file in metadata["files"]:
+                    self.assertEqual(file["sig_type"], "efi")
+                    self.assertFalse(file["file"].startswith("/"))
+                    self.signing_input_files[
+                        f"{package_name}/{file['file']}"
+                    ] = (extracted_package / file["file"]).read_bytes()
+
+            signing_input_id = self.create_artifact_signing_input(
+                self.signing_input_files
+            )
+
+        result = DebusineServer.execute_command(
+            "create_work_request",
+            "signing",
+            "sign",
+            stdin=yaml.safe_dump(
+                {
+                    "purpose": "uefi",
+                    "unsigned": [signing_input_id],
+                    "key": fingerprint,
+                }
+            ),
+        )
+        self.assertEqual(result.returncode, 0)
+        work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
+        return work_request_id
+
+    def wait_and_assert_success(self, work_request_id: int) -> None:
+        """Wait for a task to complete, assert success."""
         status = Client.wait_for_work_request_completed(
             work_request_id, "success"
         )
@@ -125,179 +199,142 @@ class IntegrationSigningTests(IntegrationTestHelpersMixin, TestCase):
             self.print_work_request_debug_logs(work_request_id)
         self.assertTrue(status)
 
-        # Find the signing asset
-        result = Client.execute_command(
-            "list-assets", "--work-request", str(work_request_id)
+    def assert_successful_sign(
+        self, work_request_id: int, signing_key_data: SigningKeyData
+    ) -> int:
+        """Wait for sign work request, assert success, return output id."""
+        work_request = Client.execute_command(
+            "show-work-request", work_request_id
         )
-        signing_asset = yaml.safe_load(result.stdout)[0]
-        signing_key_data = SigningKeyData.parse_obj(signing_asset["data"])
 
-        # Sign something real, if we know how to find it.
-        if (
-            subprocess.check_output(
-                ["dpkg", "--print-architecture"], text=True
-            ).strip()
-            == "amd64"
-        ):
-            template_package_name = "grub-efi-amd64-signed-template"
-            signing_input_files: dict[str, bytes] = {}
-            with (
-                self._temporary_directory() as temp_path,
-                self.apt_indexes("bookworm") as apt_path,
-            ):
-                extracted_template = self.download_and_extract_binary(
-                    apt_path, template_package_name, temp_path
-                )
-                packages = json.loads(
-                    (
-                        extracted_template
-                        / "usr/share/code-signing"
-                        / template_package_name
-                        / "files.json"
-                    ).read_text()
-                )["packages"]
-
-                for package_name, metadata in packages.items():
-                    extracted_package = self.download_and_extract_binary(
-                        apt_path, package_name, temp_path
-                    )
-                    for file in metadata["files"]:
-                        self.assertEqual(file["sig_type"], "efi")
-                        self.assertFalse(file["file"].startswith("/"))
-                        signing_input_files[
-                            f"{package_name}/{file['file']}"
-                        ] = (extracted_package / file["file"]).read_bytes()
-
-                signing_input_id = self.create_artifact_signing_input(
-                    signing_input_files
-                )
-
-            result = DebusineServer.execute_command(
-                "create_work_request",
-                "signing",
-                "sign",
-                stdin=yaml.safe_dump(
-                    {
-                        "purpose": "uefi",
-                        "unsigned": [signing_input_id],
-                        "key": signing_asset["data"]["fingerprint"],
-                    }
-                ),
+        # The requested files were signed.
+        [signing_output_artifact] = [
+            artifact
+            for artifact in work_request["artifacts"]
+            if artifact["category"] == ArtifactCategory.SIGNING_OUTPUT
+        ]
+        self.assertEqual(signing_output_artifact["data"]["purpose"], "uefi")
+        self.assertEqual(
+            signing_output_artifact["data"]["fingerprint"],
+            signing_key_data.fingerprint,
+        )
+        self.assertCountEqual(
+            signing_output_artifact["data"]["results"],
+            [
+                {
+                    "file": name,
+                    "output_file": f"{name}.sig",
+                    "error_message": None,
+                }
+                for name in self.signing_input_files
+            ],
+        )
+        self.assertCountEqual(
+            list(signing_output_artifact["files"]),
+            [f"{name}.sig" for name in self.signing_input_files],
+        )
+        for name in self.signing_input_files:
+            self.verify_uefi_signature(
+                signing_key_data,
+                self.signing_input_files[name],
+                signing_output_artifact["files"][f"{name}.sig"],
             )
-            self.assertEqual(result.returncode, 0)
-            work_request_id = yaml.safe_load(result.stdout)["work_request_id"]
+        return signing_output_artifact["id"]
 
-            status = Client.wait_for_work_request_completed(
-                work_request_id, "success"
-            )
-            if not status:
-                self.print_work_request_debug_logs(work_request_id)
-            self.assertTrue(status)
-
-            work_request = Client.execute_command(
-                "show-work-request", work_request_id
+    def assemble_signed_source(
+        self, template_package_name: str, signing_output_artifact_id: int
+    ) -> None:
+        """Assemble a signed source package, return the task."""
+        # We need an environment for this.
+        self.create_system_images_mmdebstrap(["bookworm"])
+        with self.apt_indexes("bookworm") as apt_path:
+            template_artifact_id = self.create_artifact_binary(
+                apt_path, template_package_name
             )
 
-            # The requested files were signed.
-            [signing_output_artifact] = [
-                artifact
-                for artifact in work_request["artifacts"]
-                if artifact["category"] == ArtifactCategory.SIGNING_OUTPUT
-            ]
-            self.assertEqual(signing_output_artifact["data"]["purpose"], "uefi")
-            self.assertEqual(
-                signing_output_artifact["data"]["fingerprint"],
-                signing_asset["data"]["fingerprint"],
+        work_request_id = Client.execute_command(
+            "create-work-request",
+            "assemblesignedsource",
+            stdin=yaml.safe_dump(
+                {
+                    "environment": "debian/match:codename=bookworm",
+                    "template": template_artifact_id,
+                    "signed": [signing_output_artifact_id],
+                }
+            ),
+        )["work_request_id"]
+        return work_request_id
+
+    def assert_successful_assembly(
+        self, work_request_id: int, signed_package_name: str
+    ) -> None:
+        """Examine the results of a sign work request, assert signatures."""
+        work_request = Client.execute_command(
+            "show-work-request", work_request_id
+        )
+
+        # The resulting source package contains all the signed files.
+        [source_package_artifact] = [
+            artifact
+            for artifact in work_request["artifacts"]
+            if artifact["category"] == ArtifactCategory.SOURCE_PACKAGE
+        ]
+        self.assertEqual(
+            source_package_artifact["data"]["name"], signed_package_name
+        )
+        with self._temporary_directory() as temp_path:
+            Client.execute_command(
+                "download-artifact",
+                "--target-directory",
+                temp_path,
+                source_package_artifact["id"],
             )
-            self.assertCountEqual(
-                signing_output_artifact["data"]["results"],
+            subprocess.check_call(
                 [
-                    {
-                        "file": name,
-                        "output_file": f"{name}.sig",
-                        "error_message": None,
-                    }
-                    for name in signing_input_files
+                    "dpkg-source",
+                    "-x",
+                    next(temp_path.glob("*.dsc")).name,
+                    "unpacked",
                 ],
+                cwd=temp_path,
             )
-            self.assertCountEqual(
-                list(signing_output_artifact["files"]),
-                [f"{name}.sig" for name in signing_input_files],
-            )
-            for name in signing_input_files:
-                self.verify_uefi_signature(
-                    signing_key_data,
-                    signing_input_files[name],
-                    signing_output_artifact["files"][f"{name}.sig"],
+            for name in self.signing_input_files:
+                self.assertTrue(
+                    (
+                        temp_path
+                        / "unpacked"
+                        / "debian"
+                        / "signatures"
+                        / f"{name}.sig"
+                    ).exists(),
+                    f"Assembled source package lacks signature of {name}",
                 )
 
-            # Assemble a signed source package.  We need an environment for
-            # this.
-            self.create_system_images_mmdebstrap(["bookworm"])
-            with self.apt_indexes("bookworm") as apt_path:
-                template_artifact_id = self.create_artifact_binary(
-                    apt_path, "grub-efi-amd64-signed-template"
-                )
-
-            work_request_id = Client.execute_command(
-                "create-work-request",
-                "assemblesignedsource",
-                stdin=yaml.safe_dump(
-                    {
-                        "environment": "debian/match:codename=bookworm",
-                        "template": template_artifact_id,
-                        "signed": [signing_output_artifact["id"]],
-                    }
-                ),
-            )["work_request_id"]
-
-            status = Client.wait_for_work_request_completed(
-                work_request_id, "success"
-            )
-            if not status:
-                self.print_work_request_debug_logs(work_request_id)
-            self.assertTrue(status)
-
-            work_request = Client.execute_command(
-                "show-work-request", work_request_id
-            )
-
-            # The resulting source package contains all the signed files.
-            [source_package_artifact] = [
-                artifact
-                for artifact in work_request["artifacts"]
-                if artifact["category"] == ArtifactCategory.SOURCE_PACKAGE
-            ]
-            self.assertEqual(
-                source_package_artifact["data"]["name"], "grub-efi-amd64-signed"
-            )
-            with self._temporary_directory() as temp_path:
-                Client.execute_command(
-                    "download-artifact",
-                    "--target-directory",
-                    temp_path,
-                    source_package_artifact["id"],
-                )
-                subprocess.check_call(
-                    [
-                        "dpkg-source",
-                        "-x",
-                        next(temp_path.glob("*.dsc")).name,
-                        "unpacked",
-                    ],
-                    cwd=temp_path,
-                )
-                for name in signing_input_files:
-                    self.assertTrue(
-                        (
-                            temp_path
-                            / "unpacked"
-                            / "debian"
-                            / "signatures"
-                            / f"{name}.sig"
-                        ).exists(),
-                        f"Assembled source package lacks signature of {name}",
-                    )
+    def test_generate_and_sign(self) -> None:
+        """Generate a key and sign something with it."""
+        generate_task_id = self.generate_signing_key()
+        self.wait_and_assert_success(generate_task_id)
+        signing_asset = self.find_created_asset(generate_task_id)
+        signing_key_data = SigningKeyData.parse_obj(signing_asset["data"])
+        signed_package_name = self.grub_signed_package_name()
+        if signed_package_name is None:
+            # Not all architectures have signed grub, just stop here
+            return
+        template_package_name = f"{signed_package_name}-template"
+        signing_task_id = self.sign_template_package(
+            template_package_name, signing_key_data.fingerprint
+        )
+        self.wait_and_assert_success(signing_task_id)
+        signing_output_artifact_id = self.assert_successful_sign(
+            signing_task_id, signing_key_data
+        )
+        assemble_signed_source_task_id = self.assemble_signed_source(
+            template_package_name, signing_output_artifact_id
+        )
+        self.wait_and_assert_success(assemble_signed_source_task_id)
+        self.assert_successful_assembly(
+            assemble_signed_source_task_id, signed_package_name
+        )
 
 
 if __name__ == "__main__":
