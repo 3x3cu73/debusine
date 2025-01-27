@@ -14,6 +14,7 @@ Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
 """
 
+from argparse import BooleanOptionalAction
 from collections.abc import Callable
 from typing import Any, NoReturn, cast
 
@@ -21,7 +22,14 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
 
-from debusine.db.models import DEFAULT_FILE_STORE_NAME, FileStore, Group, Scope
+from debusine.db.models import (
+    DEFAULT_FILE_STORE_NAME,
+    File,
+    FileStore,
+    FileStoreInScope,
+    Group,
+    Scope,
+)
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -70,6 +78,84 @@ class Command(DebusineBaseCommand):
         rename = subparsers.add_parser("rename", help="Rename a scope")
         rename.add_argument("scope", help="Scope to rename")
         rename.add_argument("name", help="New name for the scope")
+
+        add_file_store = subparsers.add_parser(
+            "add_file_store", help="Add a file store to a scope"
+        )
+        add_file_store.add_argument("scope_name", help="Scope to manage")
+        add_file_store.add_argument("file_store_name", help="File store to add")
+
+        edit_file_store = subparsers.add_parser(
+            "edit_file_store", help="Edit a file store in a scope"
+        )
+        edit_file_store.add_argument("scope_name", help="Scope to manage")
+        edit_file_store.add_argument(
+            "file_store_name", help="File store to edit"
+        )
+
+        remove_file_store = subparsers.add_parser(
+            "remove_file_store", help="Remove a file store from a scope"
+        )
+        remove_file_store.add_argument("scope_name", help="Scope to manage")
+        remove_file_store.add_argument(
+            "file_store_name", help="File store to remove"
+        )
+
+        for subparser in (add_file_store, edit_file_store):
+            subparser.add_argument(
+                "--upload-priority",
+                help=(
+                    "Upload priority for the selected file store (use the "
+                    "empty string to unset)"
+                ),
+            )
+            subparser.add_argument(
+                "--download-priority",
+                help=(
+                    "Download priority for the selected file store (use the "
+                    "empty string to unset)"
+                ),
+            )
+            subparser.add_argument(
+                "--populate",
+                action=BooleanOptionalAction,
+                help=(
+                    "Ensure that this store has a copy of all files in the "
+                    "scope"
+                ),
+            )
+            subparser.add_argument(
+                "--drain",
+                action=BooleanOptionalAction,
+                help=(
+                    "Schedule all files in this scope to be moved to some "
+                    "other store in the same scope"
+                ),
+            )
+            subparser.add_argument(
+                "--drain-to",
+                help=(
+                    "Constrain --drain to use the store with this name in the "
+                    "scope"
+                ),
+            )
+            subparser.add_argument(
+                "--read-only",
+                action=BooleanOptionalAction,
+                help="Do not add new files to this store",
+            )
+            subparser.add_argument(
+                "--write-only",
+                action=BooleanOptionalAction,
+                help="Do not read files from this store",
+            )
+            subparser.add_argument(
+                "--soft-max-size",
+                help=(
+                    "The number of bytes that the file store can hold for this "
+                    "scope (use the empty string to unset)"
+                ),
+            )
 
     def get_scope(self, name: str) -> Scope:
         """Lookup a scope by name."""
@@ -175,5 +261,114 @@ class Command(DebusineBaseCommand):
             raise SystemExit(3)
 
         s.save()
+
+        raise SystemExit(0)
+
+    def handle_add_file_store(
+        self,
+        *,
+        scope_name: str,
+        file_store_name: str,
+        upload_priority: str | None = None,
+        download_priority: str | None = None,
+        populate: bool | None = None,
+        drain: bool | None = None,
+        drain_to: str | None = None,
+        read_only: bool | None = None,
+        write_only: bool | None = None,
+        soft_max_size: str | None = None,
+        **options: Any,
+    ) -> NoReturn:
+        """Add a file store to a scope."""
+        scope = self.get_scope(scope_name)
+        file_store = self.get_file_store(file_store_name)
+        through_defaults = {
+            "upload_priority": upload_priority or None,
+            "download_priority": download_priority or None,
+            "populate": populate or False,
+            "drain": drain or False,
+            "drain_to": drain_to or None,
+            "read_only": read_only or False,
+            "write_only": write_only or False,
+            "soft_max_size": soft_max_size or None,
+        }
+        scope.file_stores.add(file_store, through_defaults=through_defaults)
+
+        raise SystemExit(0)
+
+    def handle_edit_file_store(
+        self,
+        *,
+        scope_name: str,
+        file_store_name: str,
+        upload_priority: str | None = None,
+        download_priority: str | None = None,
+        populate: bool | None = None,
+        drain: bool | None = None,
+        drain_to: str | None = None,
+        read_only: bool | None = None,
+        write_only: bool | None = None,
+        soft_max_size: str | None = None,
+        **options: Any,
+    ) -> NoReturn:
+        """Edit properties of a file store in a scope."""
+        scope = self.get_scope(scope_name)
+        try:
+            file_store_extra = scope.filestoreinscope_set.get(
+                file_store__name=file_store_name
+            )
+        except FileStoreInScope.DoesNotExist:
+            raise CommandError(
+                f"Scope {scope.name!r} has no file store named "
+                f"{file_store_name!r}",
+                returncode=3,
+            )
+        if upload_priority is not None:
+            file_store_extra.upload_priority = upload_priority or None
+        if download_priority is not None:
+            file_store_extra.download_priority = download_priority or None
+        if populate is not None:
+            file_store_extra.populate = populate
+        if drain is not None:
+            file_store_extra.drain = drain
+        if drain_to is not None:
+            file_store_extra.drain_to = drain_to or None
+        if read_only is not None:
+            file_store_extra.read_only = read_only
+        if write_only is not None:
+            file_store_extra.write_only = write_only
+        if soft_max_size is not None:
+            file_store_extra.soft_max_size = soft_max_size or None
+        file_store_extra.save()
+
+        raise SystemExit(0)
+
+    def handle_remove_file_store(
+        self, scope_name: str, file_store_name: str, **options: Any
+    ) -> NoReturn:
+        """Remove a file store from a scope."""
+        scope = self.get_scope(scope_name)
+        try:
+            file_store = scope.file_stores.get(name=file_store_name)
+        except FileStore.DoesNotExist:
+            raise CommandError(
+                f"Scope {scope.name!r} has no file store named "
+                f"{file_store_name!r}",
+                returncode=3,
+            )
+        files_in_this_store = File.objects.filter(
+            artifact__workspace__scope=scope, filestore=file_store
+        )
+        files_in_other_stores = File.objects.filter(
+            artifact__workspace__scope=scope,
+            filestore__in=scope.file_stores.exclude(pk=file_store.pk),
+        )
+        if files_in_this_store.exclude(pk__in=files_in_other_stores).exists():
+            raise CommandError(
+                f"Scope {scope.name!r} contains some files that are only in "
+                f"file store {file_store_name!r}; drain it first",
+                returncode=3,
+            )
+        scope.file_stores.remove(file_store)
 
         raise SystemExit(0)

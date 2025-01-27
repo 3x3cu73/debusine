@@ -199,6 +199,11 @@ class Command(DebusineBaseCommand):
 
         for store in FileStore.objects.all():
             store_backend = store.get_backend_object()
+            # TODO: This should probably also filter to files that are in
+            # any of the scopes configured to use this store.  After
+            # `debusine-admin scope manage --remove-file-store`, it's
+            # possible for the store to contain files that are no longer in
+            # any of its scopes, and those should be cleaned up.
             for file_in_store in FileInStore.objects.filter(store=store):
                 path = store_backend.get_local_path(file_in_store.file)
                 assert path is not None

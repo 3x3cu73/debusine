@@ -45,12 +45,18 @@ Expected changes
     different file stores; the administrator will have to resolve that
     manually.
 
-  * Move the ``--default-file-store`` option from ``debusine-admin
-    manage_workspace`` to a new ``debusine-admin scope manage`` command.
+  * Add ``debusine-admin scope add_file_store``, ``debusine-admin scope
+    edit_file_store``, and ``debusine-admin scope remove_file_store`` commands
+    to allow modifying the set of file stores for a scope.  (Note that this
+    potentially includes enabling or disabling the shared local storage, which
+    is a store.)
+
+  * Remove the ``--default-file-store`` option from ``debusine-admin
+    manage_workspace``.
 
 * Add the following extra data on the relationship between ``Scope`` and
-  ``FileStore``, and extend ``debusine-admin scope manage`` to be able to
-  change it:
+  ``FileStore``, and extend ``debusine-admin scope add_file_store`` and
+  ``debusine-admin scope edit_file_store`` to be able to change it:
 
   * ``upload_priority`` (integer, optional): The priority of this store for
     the purpose of storing new files.  When adding a new file, debusine
@@ -116,10 +122,6 @@ Expected changes
   least-recently-used files to another file store to get back below the
   limit.  The hard limit may not be exceeded even temporarily during
   uploads.
-
-* Add options to ``debusine-admin scope manage`` to allow modifying the set
-  of file stores for a scope.  (Note that this potentially includes enabling
-  or disabling the shared local storage, which is a store.)
 
 * In ``debusine-admin monthly_cleanup``, handle files that do not have a
   local path.
