@@ -206,7 +206,7 @@ class ScopeTests(TestCase):
             self.assertDeny(scope.context_has_role(user, [Scope.Roles.OWNER]))
 
         self.playground.create_group_role(
-            scope, Scope.Roles.OWNER, self.scenario.user
+            scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
 
         with context.local():
@@ -250,7 +250,9 @@ class ScopeTests(TestCase):
         """Test can_create_workspace with user owner of the scope."""
         scope = self.scenario.scope
         user = self.scenario.user
-        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user]
+        )
         with self.assertNumQueries(1):
             self.assertTrue(scope.can_create_workspace(user))
         self.assertQuerySetEqual(
@@ -261,7 +263,9 @@ class ScopeTests(TestCase):
         """Test can_create_workspace with current user owner of the scope."""
         scope = self.scenario.scope
         user = self.scenario.user
-        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user]
+        )
         self.scenario.set_current()
         # Testing the current user can shortcut checking the current roles
         with self.assertNumQueries(0):

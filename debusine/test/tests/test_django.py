@@ -611,7 +611,9 @@ class TestCaseTests(TestCase):
         """Test assertPermissionWhenRole when permission was already there."""
         scope = self.playground.get_default_scope()
         user = self.playground.get_default_user()
-        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user]
+        )
         with self.assertRaisesRegex(
             self.failureException, r"is true even without owner"
         ):

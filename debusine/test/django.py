@@ -581,7 +581,10 @@ class PlaygroundMixin(BaseDjangoTestCase):
                 # Ignoring type until we find a way to type self.playground to
                 # accept either a member or a classvar, depending on subclasses
                 self.playground.create_group_role(  # type: ignore[attr-defined]
-                    assignee, role, user, name="assertNoPermissionWhenRole"
+                    assignee,
+                    role,
+                    users=[user],
+                    name="assertNoPermissionWhenRole",
                 )
 
                 if predicate(user):
@@ -646,7 +649,10 @@ class PlaygroundMixin(BaseDjangoTestCase):
                 # Ignoring type until we find a way to type self.playground to
                 # accept either a member or a classvar, depending on subclasses
                 self.playground.create_group_role(  # type: ignore[attr-defined]
-                    assignee, role, user, name="assertPermissionWhenRole"
+                    assignee,
+                    role,
+                    users=[user],
+                    name="assertPermissionWhenRole",
                 )
 
                 if not predicate(user):

@@ -59,10 +59,9 @@ class LookupMixin(TestCase):
         """Set up common data for tests."""
         super().setUpTestData()
         cls.user = cls.playground.get_default_user()
-        cls.owners = Group.objects.create(
-            scope=cls.playground.get_default_scope(), name="Owners"
+        cls.owners = cls.playground.create_group(
+            name="Owners", users=[cls.user]
         )
-        cls.owners.users.add(cls.user)
 
     def create_artifact_item(
         self,

@@ -19,7 +19,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Group, Token, User
+from debusine.db.models import Token, User
 from debusine.db.models.auth import Identity
 from debusine.db.playground import scenarios
 from debusine.server.signon.providers import Provider
@@ -107,14 +107,14 @@ class UserDetailViewTests(ViewTestMixin, TestCase):
         another_groups = ("wobble", "wibble", "wabble")
 
         for name in debusine_groups:
-            Group.objects.create(
-                scope=self.scenario.scope, name=name
-            ).users.add(self.scenario.user)
+            self.playground.create_group(
+                name=name, scope=self.scenario.scope, users=[self.scenario.user]
+            )
 
         scope = self.playground.get_or_create_scope("another")
         for name in another_groups:
-            Group.objects.create(scope=scope, name=name).users.add(
-                self.scenario.user
+            self.playground.create_group(
+                name=name, scope=scope, users=[self.scenario.user]
             )
 
         response = self.client.get(self.scenario.user.get_absolute_url())
