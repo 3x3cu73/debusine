@@ -24,7 +24,6 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
-    EmptyArtifactData,
 )
 from debusine.assets import KeyPurpose
 from debusine.db.context import context
@@ -90,11 +89,18 @@ class HelperMixin:
     single_lookups: dict[
         tuple[LookupSingle, CollectionCategory | None], ArtifactInfo
     ] = {
+        # source_artifact
         (10, None): ArtifactInfo(
             id=10,
-            category=ArtifactCategory.TEST,
-            data=EmptyArtifactData(),
+            category=ArtifactCategory.SOURCE_PACKAGE,
+            data=DebianSourcePackage(
+                name="hello",
+                version="1.0-1",
+                type="dpkg",
+                dsc_fields={"Package": "hello", "Version": "1.0-1"},
+            ),
         ),
+        # environment
         (
             "debian/match:codename=sid:architecture=amd64:format=tarball:"
             "backend=unshare",
@@ -666,7 +672,10 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
                 id=1,
                 category=ArtifactCategory.SOURCE_PACKAGE,
                 data=DebianSourcePackage(
-                    name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    name="hello",
+                    version="1.0-1",
+                    type="dpkg",
+                    dsc_fields={"Package": "hello", "Version": "1.0-1"},
                 ),
             ),
             (
