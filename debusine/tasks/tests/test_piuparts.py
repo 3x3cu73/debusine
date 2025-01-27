@@ -241,7 +241,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "environment type is EmptyArtifactData"
+            TaskConfigError, "base_tgz type is EmptyArtifactData"
         ):
             self.task.compute_dynamic_data(task_db),
 
