@@ -1411,17 +1411,15 @@ class WorkRequest(models.Model):
                     item_name = CollectionItem.expand_name(
                         update.name_template, expanded_variables
                     )
-                    item_variables = None
                 else:
                     item_name = None
-                    item_variables = expanded_variables
 
                 try:
                     manager.add_artifact(
                         artifact,
                         user=self.created_by,
                         workflow=self.parent,
-                        variables=item_variables,
+                        variables=expanded_variables,
                         name=item_name,
                         replace=True,
                     )
