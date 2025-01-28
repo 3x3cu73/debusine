@@ -23,6 +23,7 @@ from debusine.db.models import (
 from debusine.db.models.scopes import ScopeRole
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.scope import Command
+from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
 
 
@@ -716,3 +717,63 @@ class RemoveFileStoreScopeCommandTests(TestCase):
             )
 
         self.assertEqual(getattr(exc.exception, "returncode"), 3)
+
+
+class ShowScopeCommandTests(TabularOutputTests, TestCase):
+    """Tests for `scope show` management command."""
+
+    file_stores: ClassVar[list[FileStore]]
+    scope: ClassVar[Scope]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.file_stores = [
+            FileStore.objects.create(
+                name=name, backend=backend, configuration=configuration
+            )
+            for name, backend, configuration in (
+                (
+                    "default",
+                    FileStore.BackendChoices.MEMORY,
+                    {"name": "default"},
+                ),
+                ("backup", FileStore.BackendChoices.MEMORY, {"name": "backup"}),
+                ("fast_download", FileStore.BackendChoices.LOCAL, {}),
+            )
+        ]
+        cls.scope = cls.playground.get_or_create_scope(
+            name="scope", label="Label"
+        )
+        cls.scope.file_stores.clear()
+        cls.scope.file_stores.add(
+            cls.file_stores[0], through_defaults={"upload_priority": 100}
+        )
+        cls.scope.file_stores.add(cls.file_stores[1])
+        cls.scope.file_stores.add(
+            cls.file_stores[2], through_defaults={"download_priority": 200}
+        )
+
+    def test_show(self) -> None:
+        """Show a scope."""
+        workspace = self.playground.create_workspace(scope=self.scope)
+        artifacts = [
+            self.playground.create_artifact(
+                paths=["test"], workspace=workspace, create_files=True
+            )[0]
+            for _ in range(5)
+        ]
+        for artifact in artifacts[:2]:
+            self.file_stores[1].files.add(artifact.files.get())
+
+        with self.assertPrintsTable() as output:
+            stdout, stderr, _ = call_command("scope", "show", self.scope.name)
+
+        self.assertEqual(output.col(0), ["scope", "", ""])
+        self.assertEqual(output.col(1), ["Label", "", ""])
+        self.assertEqual(output.col(2), ["default", "fast_download", "backup"])
+        self.assertEqual(output.col(3), ["Memory", "Local", "Memory"])
+        self.assertEqual(output.col(4), ["100", "", ""])
+        self.assertEqual(output.col(5), ["", "200", ""])
+        self.assertEqual(output.col(6), ["5", "0", "2"])

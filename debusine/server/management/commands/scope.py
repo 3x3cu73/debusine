@@ -18,9 +18,12 @@ from argparse import BooleanOptionalAction
 from collections.abc import Callable
 from typing import Any, NoReturn, cast
 
+import rich
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
+from django.db.models import F
+from rich.table import Table
 
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
@@ -156,6 +159,9 @@ class Command(DebusineBaseCommand):
                     "scope (use the empty string to unset)"
                 ),
             )
+
+        show = subparsers.add_parser("show", help="Show a scope")
+        show.add_argument("scope", help="Scope to show")
 
     def get_scope(self, name: str) -> Scope:
         """Lookup a scope by name."""
@@ -370,5 +376,52 @@ class Command(DebusineBaseCommand):
                 returncode=3,
             )
         scope.file_stores.remove(file_store)
+
+        raise SystemExit(0)
+
+    def handle_show(self, scope: str, **options: Any) -> NoReturn:
+        """Show a scope."""
+        s = self.get_scope(scope)
+
+        # TODO: This layout is a bit odd: we're trying to fit everything
+        # into a single table despite the true structure being nested.  It
+        # does the job for now and is compatible with TabularOutputTests.
+        # TODO: Add an option for YAML output.
+        table = Table(box=rich.box.MINIMAL_DOUBLE_HEAD)
+        table.add_column("Name")
+        table.add_column("Label")
+        table.add_column("File store name")
+        table.add_column("Backend")
+        table.add_column("Upload priority")
+        table.add_column("Download priority")
+        table.add_column("# Files")
+        for i, file_store_extra in enumerate(
+            s.filestoreinscope_set.order_by(
+                F("upload_priority").desc(nulls_last=True),
+                F("download_priority").desc(nulls_last=True),
+            )
+        ):
+            file_store = file_store_extra.file_store
+            files_in_this_store = File.objects.filter(
+                artifact__workspace__scope=s, filestore=file_store
+            )
+            table.add_row(
+                s.name if i == 0 else None,
+                s.label if i == 0 else None,
+                file_store.name,
+                file_store.backend,
+                (
+                    None
+                    if file_store_extra.upload_priority is None
+                    else str(file_store_extra.upload_priority)
+                ),
+                (
+                    None
+                    if file_store_extra.download_priority is None
+                    else str(file_store_extra.download_priority)
+                ),
+                str(files_in_this_store.count()),
+            )
+        rich.print(table)
 
         raise SystemExit(0)
