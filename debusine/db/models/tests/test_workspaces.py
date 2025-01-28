@@ -302,10 +302,7 @@ class WorkspaceTests(TestCase):
 
     def test_workspace_name_validation(self) -> None:
         """Test validation for workspace names."""
-        kwargs = {
-            "scope": self.scenario.scope,
-            "default_file_store": self.playground.get_default_file_store(),
-        }
+        kwargs = {"scope": self.scenario.scope}
         Workspace(name="foo", **kwargs).full_clean()
         Workspace(name="foo_", **kwargs).full_clean()
         with self.assertRaises(ValidationError) as exc:
@@ -319,11 +316,7 @@ class WorkspaceTests(TestCase):
     def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
-        workspace = Workspace(
-            name=name,
-            default_file_store=FileStore.default(),
-            scope=self.scenario.scope,
-        )
+        workspace = Workspace(name=name, scope=self.scenario.scope)
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
@@ -334,13 +327,10 @@ class WorkspaceTests(TestCase):
     @context.disable_permission_checks()
     def test_scoping(self) -> None:
         """Test scoping."""
-        kwargs = {
-            "default_file_store": self.playground.get_default_file_store()
-        }
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
-        Workspace.objects.create(name="test", scope=scope1, **kwargs)
-        Workspace.objects.create(name="test", scope=scope2, **kwargs)
+        Workspace.objects.create(name="test", scope=scope1)
+        Workspace.objects.create(name="test", scope=scope2)
         with (
             transaction.atomic(),
             self.assertRaisesRegex(
@@ -350,7 +340,7 @@ class WorkspaceTests(TestCase):
                 "db_workspace_unique_scope_name",
             ),
         ):
-            Workspace.objects.create(name="test", scope=scope1, **kwargs)
+            Workspace.objects.create(name="test", scope=scope1)
 
     def test_workspace_roles_empty(self) -> None:
         """Test the WORKSPACE_ROLES query filter with no args."""
@@ -1048,20 +1038,18 @@ class WorkspaceTests(TestCase):
 
     def test_create_checks(self) -> None:
         """Test can_create_workspace hook in save."""
-        kwargs = {"default_file_store": FileStore.default()}
-
         with mock.patch(
             "debusine.db.models.Scope.can_create_workspace"
         ) as pred:
             test1 = Workspace.objects.create(
-                name="test1", scope=self.scenario.scope, **kwargs
+                name="test1", scope=self.scenario.scope
             )
         pred.assert_called_once_with(None)
         self.assertIsNotNone(test1.pk)
 
         with override_permission(Scope, "can_create_workspace", AllowAll):
             test2 = Workspace.objects.create(
-                name="test2", scope=self.scenario.scope, **kwargs
+                name="test2", scope=self.scenario.scope
             )
         self.assertIsNotNone(test2.pk)
 
@@ -1070,7 +1058,7 @@ class WorkspaceTests(TestCase):
                 PermissionDenied, r"None cannot create workspaces in debusine"
             ):
                 Workspace.objects.create(
-                    name="test3", scope=self.scenario.scope, **kwargs
+                    name="test3", scope=self.scenario.scope
                 )
         self.assertQuerySetEqual(Workspace.objects.filter(name="test3"), [])
 

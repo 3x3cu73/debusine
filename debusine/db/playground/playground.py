@@ -324,22 +324,14 @@ class Playground(ArtifactPlayground):
 
     @context.disable_permission_checks()
     def create_workspace(
-        self,
-        *,
-        file_store: FileStore | None = None,
-        scope: Scope | None = None,
-        **kwargs: Any,
+        self, *, scope: Scope | None = None, **kwargs: Any
     ) -> Workspace:
         """Create a Workspace and return it."""
-        if file_store is None:
-            file_store = self.get_default_file_store()
         if scope is None:
             scope = self.get_default_scope()
         workspace_name = kwargs.pop("name", self.default_workspace_name)
         workspace, _ = Workspace.objects.select_related("scope").get_or_create(
-            scope=scope,
-            name=workspace_name,
-            defaults={**{"default_file_store": file_store, **kwargs}},
+            scope=scope, name=workspace_name, defaults=kwargs
         )
 
         return workspace

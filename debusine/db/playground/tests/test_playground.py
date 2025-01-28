@@ -77,7 +77,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(file_store.backend, FileStore.BackendChoices.MEMORY)
 
         workspace = playground.get_default_workspace()
-        self.assertEqual(workspace.default_file_store, file_store)
+        self.assertEqual(workspace.scope.file_stores.get(), file_store)
         self.assertEqual(workspace.name, DEFAULT_WORKSPACE_NAME)
 
     def test_user_password(self) -> None:
@@ -111,30 +111,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         ws2 = playground.create_workspace(scope=testscope)
         self.assertEqual(playground.create_workspace(scope=testscope), ws2)
         self.assertNotEqual(ws1, ws2)
-
-    @context.disable_permission_checks()
-    def test_create_workspace_file_store(self) -> None:
-        """Test setting file store on created workspaces."""
-        playground = Playground()
-        ws1 = playground.create_workspace()
-        self.assertEqual(
-            ws1.default_file_store, playground.get_default_file_store()
-        )
-
-        custom_store = FileStore.objects.create(
-            name="external",
-            backend=FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE,
-            configuration={
-                "archive_root_url": "https://deb.debian.org/debian",
-                "suite": "bookworm",
-                "components": ["main"],
-            },
-        )
-
-        ws2 = playground.create_workspace(
-            name="custom", file_store=custom_store
-        )
-        self.assertEqual(ws2.default_file_store, custom_store)
 
     def test_create_file_in_backend(self) -> None:
         """create_file_in_backend() returns a File and writes contents to it."""

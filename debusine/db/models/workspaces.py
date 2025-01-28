@@ -33,7 +33,7 @@ from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
-from debusine.db.models.files import File, FileStore
+from debusine.db.models.files import File
 from debusine.db.models.permissions import (
     PartialCheckResult,
     PermissionUser,
@@ -254,12 +254,6 @@ class Workspace(models.Model):
 
     name = models.CharField(
         max_length=255, validators=[validate_workspace_name]
-    )
-    default_file_store = models.ForeignKey(
-        FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
-    )
-    other_file_stores = models.ManyToManyField(
-        FileStore, related_name="other_workspaces"
     )
     public = models.BooleanField(default=False)
     default_expiration_delay = models.DurationField(

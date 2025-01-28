@@ -100,7 +100,9 @@ class MigrationTests(TestCase):
     def test_system_workspace_created(self) -> None:
         """Assert System Workspace has been created."""
         workspace = default_workspace()
-        self.assertEqual(workspace.default_file_store, default_file_store())
+        self.assertQuerySetEqual(
+            workspace.scope.file_stores.all(), [default_file_store()]
+        )
 
     def test_artifact_underscore_names(self) -> None:
         """Artifacts have their data migrated to new names."""
