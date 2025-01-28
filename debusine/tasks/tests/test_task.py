@@ -980,8 +980,12 @@ class BaseExternalTaskTests(TestCase):
         traceback_str = "".join(traceback.format_exception(exc))
         self.assertIn(traceback_str, log)
 
-    def test_execute_logs_progress(self) -> None:
-        """_execute() logs each of its main steps."""
+    def test_execute_logs_progress_success(self) -> None:
+        """
+        _execute() logs each of its main steps: success.
+
+        For a success, there is no stages.log file.
+        """
         self.task.work_request_id = 1
 
         with (
@@ -1006,6 +1010,67 @@ class BaseExternalTaskTests(TestCase):
                 "INFO:debusine.tasks:Work request 1: Checking output",
                 "INFO:debusine.tasks:Work request 1: Uploading artifacts",
                 "INFO:debusine.tasks:Work request 1: Cleaning up",
+            ],
+        )
+        assert self.task._debug_log_files_directory
+        stages_log = (
+            Path(self.task._debug_log_files_directory.name) / "stages.log"
+        )
+        self.assertFalse(stages_log.exists())
+
+    def test_execute_logs_progress_failure(self) -> None:
+        """
+        _execute() logs each of its main steps: failure.
+
+        For a failure, there is an additional stages.log file.
+        """
+        self.task.work_request_id = 1
+
+        with (
+            mock.patch.object(self.task, "fetch_input", autospec=True),
+            mock.patch.object(
+                self.task, "configure_for_execution", autospec=True
+            ),
+            mock.patch.object(
+                self.task, "run", autospec=True, return_value=False
+            ),
+            mock.patch.object(self.task, "upload_artifacts", autospec=True),
+            mock.patch.object(self.task, "cleanup", autospec=True),
+            self.assertLogs(self.task.logger) as log,
+        ):
+            self.assertFalse(self.task._execute())
+
+        self.assertEqual(
+            log.output,
+            [
+                "INFO:debusine.tasks:Work request 1: Fetching input",
+                "INFO:debusine.tasks:Work request 1: Configuring for execution",
+                "INFO:debusine.tasks:Work request 1: Preparing to run",
+                "INFO:debusine.tasks:Work request 1: Running",
+                "INFO:debusine.tasks:Work request 1: Checking output",
+                "INFO:debusine.tasks:Work request 1: Uploading artifacts",
+                "INFO:debusine.tasks:Work request 1: Cleaning up",
+            ],
+        )
+        assert self.task._debug_log_files_directory
+        stages_log = (
+            Path(self.task._debug_log_files_directory.name) / "stages.log"
+        )
+        stages_log_lines = []
+        for line in stages_log.read_text().splitlines():
+            dt, message = line.split(maxsplit=1)
+            datetime.datetime.fromisoformat(dt)
+            stages_log_lines.append(message)
+        self.assertEqual(
+            stages_log_lines,
+            [
+                "Fetching input",
+                "Configuring for execution",
+                "Preparing to run",
+                "Running",
+                "Checking output",
+                "Uploading artifacts",
+                "Cleaning up",
             ],
         )
 
