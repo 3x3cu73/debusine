@@ -38,6 +38,25 @@ class EnumTests(TestCase):
 class DebusineHistoricalTaskRunTests(TestCase):
     """Test the DebusineHistoricalTaskRun model."""
 
+    def test_task_type_validation(self) -> None:
+        """task_type must be a valid task type."""
+        kwargs: dict[str, Any] = {
+            "task_name": "noop",
+            "subject": "subject",
+            "context": "sid/amd64",
+            "timestamp": 0,
+            "work_request_id": 1,
+            "result": "success",
+            "runtime_statistics": data_models.RuntimeStatistics(duration=1),
+        }
+        data_models.DebusineHistoricalTaskRun(
+            task_type=TaskTypes.WORKER, **kwargs
+        )
+        with self.assertRaisesRegex(ValueError, "is not a valid task type"):
+            data_models.DebusineHistoricalTaskRun(
+                task_type="does-not-exist", **kwargs
+            )
+
     def test_context_valid(self) -> None:
         """Context fields without colons are allowed."""
         for context in ("sid/amd64", None):
@@ -57,9 +76,7 @@ class DebusineHistoricalTaskRunTests(TestCase):
 
     def test_context_invalid(self) -> None:
         """Context fields with colons are forbidden."""
-        with self.assertRaisesRegex(
-            ValueError, r"Context may not contain ':'; got 'sid:amd64'"
-        ):
+        with self.assertRaisesRegex(ValueError, r"may not contain ':'"):
             data_models.DebusineHistoricalTaskRun(
                 task_type=TaskTypes.WORKER,
                 task_name="noop",
@@ -70,6 +87,100 @@ class DebusineHistoricalTaskRunTests(TestCase):
                 result="success",
                 runtime_statistics=data_models.RuntimeStatistics(duration=1),
             )
+
+
+class DebusineTaskConfigurationTests(TestCase):
+    """Test the DebusineTaskConfiguration model."""
+
+    def test_name(self) -> None:
+        """Test name generation."""
+        data = data_models.DebusineTaskConfiguration(template="test")
+        self.assertEqual(data.name(), "template:test")
+
+        data = data_models.DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            subject="subject",
+            context="sid/amd64",
+        )
+        self.assertEqual(data.name(), "Worker:noop:subject:sid/amd64")
+
+    def test_task_type_validation(self) -> None:
+        """task_type must be a valid task type."""
+        kwargs: dict[str, Any] = {
+            "task_name": "noop",
+            "subject": "subject",
+            "context": "sid/amd64",
+        }
+        data_models.DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER, **kwargs
+        )
+        with self.assertRaisesRegex(ValueError, "is not a valid task type"):
+            data_models.DebusineTaskConfiguration(
+                task_type="does-not-exist", **kwargs
+            )
+        with self.assertRaisesRegex(ValueError, "should be set"):
+            data_models.DebusineTaskConfiguration(task_type=None, **kwargs)
+        with self.assertRaisesRegex(ValueError, "should be set"):
+            data_models.DebusineTaskConfiguration(**kwargs)
+
+    def test_task_name_validation(self) -> None:
+        """Task names must not contain colons."""
+        kwargs: dict[str, Any] = {
+            "task_type": TaskTypes.WORKER,
+            "subject": "subject",
+            "context": "sid/amd64",
+        }
+        data_models.DebusineTaskConfiguration(task_name="noop", **kwargs)
+        with self.assertRaisesRegex(ValueError, "may not contain ':'"):
+            data_models.DebusineTaskConfiguration(task_name="no:op", **kwargs)
+        with self.assertRaisesRegex(ValueError, "should be set"):
+            data_models.DebusineTaskConfiguration(task_name=None, **kwargs)
+        with self.assertRaisesRegex(ValueError, "should be set"):
+            data_models.DebusineTaskConfiguration(**kwargs)
+
+    def test_subject_validation(self) -> None:
+        """Subject must not contain colons."""
+        kwargs: dict[str, Any] = {
+            "task_type": TaskTypes.WORKER,
+            "task_name": "noop",
+            "context": "sid/amd64",
+        }
+        data_models.DebusineTaskConfiguration(subject="subject", **kwargs)
+        data_models.DebusineTaskConfiguration(subject=None, **kwargs)
+        data_models.DebusineTaskConfiguration(**kwargs)
+        with self.assertRaisesRegex(ValueError, "may not contain ':'"):
+            data_models.DebusineTaskConfiguration(subject="sub:ject", **kwargs)
+
+    def test_context_validation(self) -> None:
+        """Context must not contain colons."""
+        kwargs: dict[str, Any] = {
+            "task_type": TaskTypes.WORKER,
+            "task_name": "noop",
+            "subject": "subject",
+        }
+        data_models.DebusineTaskConfiguration(context="sid/amd64", **kwargs)
+        data_models.DebusineTaskConfiguration(context=None, **kwargs)
+        data_models.DebusineTaskConfiguration(**kwargs)
+        with self.assertRaisesRegex(ValueError, "may not contain ':'"):
+            data_models.DebusineTaskConfiguration(context="sid:amd64", **kwargs)
+
+    def test_template_excludes_task_match(self) -> None:
+        """Template excludes the use of task match fields."""
+        for name, value in (
+            ("task_type", TaskTypes.WORKER),
+            ("task_name", "noop"),
+            ("subject", "subject"),
+            ("context", "sid/amd64"),
+        ):
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(
+                    ValueError, "should be empty if template is set"
+                ),
+            ):
+                kwargs: dict[str, Any] = {name: value}
+                data_models.DebusineTaskConfiguration(template="test", **kwargs)
 
 
 class EmptyArtifactDataTest(TestCase):
