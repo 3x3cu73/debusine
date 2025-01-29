@@ -3089,9 +3089,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         item = cm.lookup("name:actiontest_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_replacement)
+        self.assertEqual(item.data, {"name": "actiontest", "type": "rebuild"})
         item = cm.lookup("name:actiontest2_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_added)
+        self.assertEqual(item.data, {"name": "actiontest2", "type": "rebuild"})
 
     @context.disable_permission_checks()
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
