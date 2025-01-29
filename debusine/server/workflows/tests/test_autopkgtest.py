@@ -239,6 +239,7 @@ class AutopkgtestWorkflowTests(TestCase):
     def test_populate(self) -> None:
         """The workflow populates child work requests."""
         architectures = ("amd64", "i386")
+        source_artifact = self.playground.create_source_artifact()
 
         with preserve_task_registry():
 
@@ -253,7 +254,9 @@ class AutopkgtestWorkflowTests(TestCase):
                         task_type=TaskTypes.WORKFLOW,
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
-                            input=SbuildInput(source_artifact=1),
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
                             target_distribution="debian:sid",
                             architectures=["all", *architectures],
                         ),
@@ -262,7 +265,9 @@ class AutopkgtestWorkflowTests(TestCase):
                         child = sbuild.create_child(
                             task_name="sbuild",
                             task_data=SbuildData(
-                                input=SbuildInput(source_artifact=1),
+                                input=SbuildInput(
+                                    source_artifact=source_artifact.id
+                                ),
                                 host_architecture=architecture,
                                 environment="debian/match:codename=sid",
                             ),
@@ -278,7 +283,7 @@ class AutopkgtestWorkflowTests(TestCase):
                         task_type=TaskTypes.WORKFLOW,
                         task_name="autopkgtest",
                         task_data=AutopkgtestWorkflowData(
-                            source_artifact=1,
+                            source_artifact=source_artifact.id,
                             binary_artifacts=LookupMultiple.parse_obj(
                                 [
                                     f"internal@collections/"

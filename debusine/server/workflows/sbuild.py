@@ -59,6 +59,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             self.data.input.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         return self.locate_debian_source_package(artifact)

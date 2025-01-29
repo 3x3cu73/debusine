@@ -134,6 +134,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             display_name="sbuild", step="sbuild"
                         ),
                     )
+                    sbuild.mark_running()
                     for arch in chain(
                         architectures, extra_sbuild_architectures or []
                     ):
@@ -169,6 +170,7 @@ class MakeSignedSourceWorkflowTests(TestCase):
                         step="make_signed_source",
                     ),
                 )
+                make_signed_source.mark_running()
                 orchestrate_workflow(make_signed_source)
 
         root = self.playground.create_workflow(task_name="examplepipeline")
@@ -385,6 +387,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     f"internal@collections/name:signed-source-{arch}"
                 )
             )
+            self.assertEqual(
+                sbuild_workflow.status, WorkRequest.Statuses.BLOCKED
+            )
 
             self.assertEqual(
                 sbuild_workflow.task_data,
@@ -482,6 +487,13 @@ class MakeSignedSourceWorkflowTests(TestCase):
                     expect_type=LookupChildType.ARTIFACT,
                 ).artifact,
                 source_package,
+            )
+
+            # The sbuild sub-workflow is now marked pending, and will be
+            # picked up by the scheduler.
+            sbuild_workflow.refresh_from_db()
+            self.assertEqual(
+                sbuild_workflow.status, WorkRequest.Statuses.PENDING
             )
 
     @preserve_task_registry()

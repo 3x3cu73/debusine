@@ -49,3 +49,12 @@ ready.  (For example, a workflow that creates a source package and
 then builds it may not know which work requests it needs to create
 until it has created the source package and can look at its
 ``Architecture`` field.)
+
+Workflows should not normally have dependencies, since that means that their
+orchestrators cannot run and populate the work request graph in advance.
+The exception is where the workflow orchestrator itself needs some
+information from some of its input artifacts in order to work out which
+child work requests to create; in such cases the workflow itself should have
+dependencies that mean the orchestrator does not run until that information
+is available.  Otherwise, it is better for workflows to create child work
+requests that have whatever dependencies are needed.
