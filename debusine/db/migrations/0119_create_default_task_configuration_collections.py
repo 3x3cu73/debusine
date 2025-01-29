@@ -9,13 +9,12 @@
 
 """Data migration to create singleton collections in the default workspace."""
 
+from debusine.artifacts.models import CollectionCategory
+from debusine.db.models import DEFAULT_WORKSPACE_NAME
 from django.conf import settings
 from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
-
-from debusine.artifacts.models import CollectionCategory
-from debusine.db.models import DEFAULT_WORKSPACE_NAME
 
 
 def create_default_task_configuration_collection(
@@ -40,6 +39,21 @@ def remove_default_task_configuration_collection(
     """Remove the default taks_configuration collection."""
     Workspace = apps.get_model("db", "Workspace")
     Collection = apps.get_model("db", "Collection")
+    CollectionItemMatchConstraint = apps.get_model(
+        'db', 'CollectionItemMatchConstraint'
+    )
+
+    # print(
+    #     f"Good collection: {Collection._meta.concrete_model=} {id(Collection)=}"
+    # )
+    # print(
+    #     f"Bad collection: {CollectionItemMatchConstraint._meta.fields[-1].related_model=} {id(CollectionItemMatchConstraint._meta.fields[-1].related_model)=}"
+    # )
+    if id(Collection) != id(
+        CollectionItemMatchConstraint._meta.fields[-1].related_model
+    ):
+        breakpoint()
+        raise AssertionError("Inconsistent Django migration state")
     default_workspace = Workspace.objects.get(
         scope__name=settings.DEBUSINE_DEFAULT_SCOPE, name=DEFAULT_WORKSPACE_NAME
     )
@@ -52,6 +66,7 @@ def remove_default_task_configuration_collection(
 
 class Migration(migrations.Migration):
     dependencies = [
+        # ("db", "0103_cascade_deletion_on_role_assignments"),
         ("db", "0118_signing_key_assets"),
     ]
 
