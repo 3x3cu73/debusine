@@ -73,7 +73,7 @@ from debusine.tasks.models import (
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    TaskDatabaseInterface,
+    ServerSideTaskDatabaseInterface,
 )
 
 if TYPE_CHECKING:
@@ -1968,7 +1968,7 @@ class WorkRequest(models.Model):
         return task.get_label()
 
 
-class TaskDatabase(TaskDatabaseInterface):
+class TaskDatabase(ServerSideTaskDatabaseInterface):
     """Implementation of database interaction in worker tasks."""
 
     def __init__(self, work_request: WorkRequest) -> None:
