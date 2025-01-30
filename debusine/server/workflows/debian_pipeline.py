@@ -219,7 +219,7 @@ class DebianPipelineWorkflow(
                 step="sbuild",
             ),
         )
-
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_qa(
@@ -272,9 +272,10 @@ class DebianPipelineWorkflow(
                 step="qa",
             ),
         )
-
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The qa workflow's children will have dependencies on the work
+        # requests creating binary_artifacts, but the qa workflow itself
+        # doesn't need that in order to populate itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_make_signed_source(
@@ -308,14 +309,13 @@ class DebianPipelineWorkflow(
 
                 signing_artifacts.append(signing_artifact)
 
+        signing_template_artifacts = LookupMultiple.parse_obj(signing_artifacts)
         wr = self.work_request_ensure_child(
             task_name="make_signed_source",
             task_type=TaskTypes.WORKFLOW,
             task_data=MakeSignedSourceWorkflowData(
                 binary_artifacts=binary_artifacts,
-                signing_template_artifacts=LookupMultiple.parse_obj(
-                    signing_artifacts
-                ),
+                signing_template_artifacts=signing_template_artifacts,
                 vendor=vendor,
                 codename=codename,
                 architectures=architectures,
@@ -327,10 +327,11 @@ class DebianPipelineWorkflow(
                 display_name="make signed source", step="make_signed_source"
             ),
         )
-
-        self.requires_artifact(wr, binary_artifacts)
-        self.requires_artifact(wr, LookupMultiple.parse_obj(signing_artifacts))
-
+        # The make_signed_source workflow's children will have dependencies
+        # on the work requests creating binary_artifacts and
+        # signing_artifacts, but the make_signed_source workflow itself
+        # doesn't need that in order to populate itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_package_upload(
@@ -378,9 +379,11 @@ class DebianPipelineWorkflow(
                 display_name="package upload", step="package_upload"
             ),
         )
-
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The package_upload workflow's children will have dependencies on
+        # the work requests creating binary_artifacts, but the
+        # package_upload workflow itself doesn't need that in order to
+        # populate itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def get_label(self) -> str:

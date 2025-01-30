@@ -107,6 +107,7 @@ class AutopkgtestWorkflow(
                 step=f"autopkgtest-{architecture}",
             ),
         )
+        self.requires_artifact(wr, self.data.source_artifact)
         self.requires_artifact(wr, filtered_binary_artifacts)
         self.requires_artifact(wr, filtered_context_artifacts)
         self.provides_artifact(
