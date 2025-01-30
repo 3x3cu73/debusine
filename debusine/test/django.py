@@ -467,7 +467,7 @@ class BaseDjangoTestCase(django.test.SimpleTestCase, BaseTestCase):
                 self.fail(buf.getvalue())
 
 
-class PlaygroundMixin(BaseDjangoTestCase):
+class PlaygroundTestCase(BaseDjangoTestCase):
     """
     Playground-specific test case setup.
 
@@ -679,8 +679,7 @@ class PlaygroundMixin(BaseDjangoTestCase):
 
 
 class TransactionTestCase(
-    PlaygroundMixin,
-    BaseDjangoTestCase,
+    PlaygroundTestCase,
     django.test.TransactionTestCase,
 ):
     """Debusine-specific extensions to django's TransactionTestCase."""
@@ -706,8 +705,7 @@ class TransactionTestCase(
 
 
 class TestCase(
-    PlaygroundMixin,
-    BaseDjangoTestCase,
+    PlaygroundTestCase,
     django.test.TestCase,
 ):
     """Debusine-specific extensions to django's TestCase."""
