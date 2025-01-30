@@ -333,23 +333,40 @@ class MakeSignedSourceWorkflowTests(TestCase):
                                 "category": "debusine:signing-output"
                             },
                             "collection": "internal@collections",
-                            "name_template": f"signed-{arch}",
-                            "variables": None,
+                            "name_template": (
+                                "signed-{architecture}-{binary_package_name}"
+                            ),
+                            "variables": {
+                                "$binary_package_name": "binary_package_name",
+                                "architecture": arch,
+                            },
                         }
                     ],
                     "on_unblock": [],
                 },
             )
 
+            signed = LookupMultiple.parse_obj(
+                {
+                    "collection": "internal@collections",
+                    "child_type": LookupChildType.ARTIFACT,
+                    "category": ArtifactCategory.SIGNING_OUTPUT,
+                    "name__startswith": "signed-",
+                    "data__architecture": arch,
+                }
+            )
             assemble_sign_source = assemble_sign_sources.get(
-                task_data__signed=[f"internal@collections/name:signed-{arch}"]
+                task_data__signed=signed.dict(exclude_unset=True)["__root__"]
             )
 
             self.assertEqual(
-                assemble_sign_source.task_data,
+                {
+                    key: value
+                    for key, value in assemble_sign_source.task_data.items()
+                    if key != "signed"
+                },
                 {
                     "environment": "debian/match:codename=bookworm",
-                    "signed": [f"internal@collections/name:signed-{arch}"],
                     "template": (
                         f"{collection_id}@collections/name:signing-{arch}"
                     ),

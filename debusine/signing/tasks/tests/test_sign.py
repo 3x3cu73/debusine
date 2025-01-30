@@ -259,7 +259,38 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         self.assertEqual(
             task.compute_dynamic_data(task_db),
-            SignDynamicData(unsigned_ids=[2]),
+            SignDynamicData(
+                unsigned_ids=[2], unsigned_binary_package_names=[None]
+            ),
+        )
+
+    def test_compute_dynamic_data_copies_binary_package_name(self) -> None:
+        """Dynamic data copies `binary_package_name` from `unsigned`."""
+        task_db = FakeTaskDatabase(
+            multiple_lookups={
+                # unsigned
+                (LookupMultiple.parse_obj([2]), None): [
+                    ArtifactInfo(
+                        id=2,
+                        category=ArtifactCategory.SIGNING_INPUT,
+                        data=DebusineSigningInput(binary_package_name="hello"),
+                    )
+                ]
+            },
+        )
+
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertEqual(
+            task.compute_dynamic_data(task_db),
+            SignDynamicData(
+                unsigned_ids=[2], unsigned_binary_package_names=["hello"]
+            ),
         )
 
     def test_fetch_input_missing_trusted_cert(self) -> None:
