@@ -11,6 +11,7 @@
 
 import abc
 import enum
+import urllib.parse
 from typing import Any, Literal
 
 try:
@@ -173,9 +174,10 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
         if self.template is not None:
             return f"template:{self.template}"
         else:
+            context = urllib.parse.quote(self.context) if self.context else ''
             return (
                 f"{self.task_type}:{self.task_name}"
-                f":{self.subject or ''}:{self.context or ''}"
+                f":{self.subject or ''}:{context}"
             )
 
     _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
@@ -185,9 +187,6 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
         _validate_no_colons
     )
     _validate_subject = pydantic.validator("subject", allow_reuse=True)(
-        _validate_no_colons
-    )
-    _validate_context = pydantic.validator("context", allow_reuse=True)(
         _validate_no_colons
     )
     _validate_template = pydantic.validator("template", allow_reuse=True)(

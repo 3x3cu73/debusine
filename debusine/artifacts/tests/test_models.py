@@ -105,6 +105,14 @@ class DebusineTaskConfigurationTests(TestCase):
         )
         self.assertEqual(data.name(), "Worker:noop:subject:sid/amd64")
 
+        data = data_models.DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            subject="subject",
+            context="source:debusine",
+        )
+        self.assertEqual(data.name(), "Worker:noop:subject:source%3Adebusine")
+
     def test_task_type_validation(self) -> None:
         """task_type must be a valid task type."""
         kwargs: dict[str, Any] = {
@@ -159,11 +167,13 @@ class DebusineTaskConfigurationTests(TestCase):
             "task_name": "noop",
             "subject": "subject",
         }
+        data_models.DebusineTaskConfiguration(
+            context="source:debusine", **kwargs
+        )
         data_models.DebusineTaskConfiguration(context="sid/amd64", **kwargs)
+        data_models.DebusineTaskConfiguration(context="a b c", **kwargs)
         data_models.DebusineTaskConfiguration(context=None, **kwargs)
         data_models.DebusineTaskConfiguration(**kwargs)
-        with self.assertRaisesRegex(ValueError, "may not contain ':'"):
-            data_models.DebusineTaskConfiguration(context="sid:amd64", **kwargs)
 
     def test_template_excludes_task_match(self) -> None:
         """Template excludes the use of task match fields."""
