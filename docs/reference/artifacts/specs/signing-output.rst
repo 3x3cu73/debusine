@@ -18,6 +18,10 @@ This artifact contains the output of a :ref:`Sign task <task-sign>`.
     * ``error_message``: error message resulting from attempting to sign
       the file
 
+  * ``binary_package_name``: the name of the binary package that this
+    artifact was extracted from, if any (copied from the corresponding
+    :ref:`debusine:signing-input <artifact-signing-input>` artifact)
+
 * Files:
 
   * zero or more files containing signatures

@@ -44,6 +44,7 @@ class SignDynamicData(BaseDynamicTaskData):
     """Dynamic data for the Sign task."""
 
     unsigned_ids: list[int]
+    unsigned_binary_package_names: list[str | None] = []
 
 
 class DebsignData(BaseTaskData):

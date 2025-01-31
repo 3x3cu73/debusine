@@ -1571,6 +1571,38 @@ class SigningOutputArtifactTests(TestCase):
                 "purpose": data_models.KeyPurpose.UEFI,
                 "fingerprint": "0" * 64,
                 "results": [result],
+                "binary_package_name": None,
+            },
+        )
+        self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
+
+    def test_create_binary_package_name(self) -> None:
+        """Create a valid SigningOutputArtifact with a binary package name."""
+        base_dir = self.create_temporary_directory()
+        output_file = base_dir / "package" / "dir" / "file.sig"
+        output_file.parent.mkdir(parents=True)
+        output_file.write_text("signature")
+        result = data_models.SigningResult(
+            file="package/dir/file", output_file="package/dir/file.sig"
+        )
+
+        artifact = SigningOutputArtifact.create(
+            data_models.KeyPurpose.UEFI,
+            "0" * 64,
+            [result],
+            [output_file],
+            base_dir,
+            binary_package_name="hello",
+        )
+
+        artifact.validate_model()
+        self.assertEqual(
+            artifact.data,
+            {
+                "purpose": data_models.KeyPurpose.UEFI,
+                "fingerprint": "0" * 64,
+                "results": [result],
+                "binary_package_name": "hello",
             },
         )
         self.assertEqual(artifact.files, {"package/dir/file.sig": output_file})
