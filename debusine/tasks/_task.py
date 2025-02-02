@@ -54,7 +54,11 @@ if TYPE_CHECKING:
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
-from debusine.client.models import ArtifactResponse, RelationType
+from debusine.client.models import (
+    ArtifactResponse,
+    RelationType,
+    model_to_json_serializable_dict,
+)
 from debusine.tasks.executors import (
     ExecutorImageCategory,
     ExecutorInterface,
@@ -77,7 +81,10 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.tasks.server import TaskDatabaseInterface
+from debusine.tasks.server import (
+    ServerSideTaskDatabaseInterface,
+    TaskDatabaseInterface,
+)
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -414,6 +421,22 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             return False
 
         return True
+
+    def configure_on_server(
+        self, task_database: ServerSideTaskDatabaseInterface
+    ) -> None:
+        """Perform the server-side configuration for this task."""
+        # TODO: replace with TaskDatabaseInterface API calls
+        work_request = task_database.work_request
+        dynamic_task_data = self.compute_dynamic_data(task_database)
+        work_request.dynamic_task_data = (
+            None
+            if dynamic_task_data is None
+            else model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
+        )
+        work_request.save()
 
     def compute_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100

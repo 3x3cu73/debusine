@@ -13,7 +13,7 @@ import inspect
 import logging
 from collections.abc import Callable
 from datetime import timedelta
-from typing import Any, ClassVar, TYPE_CHECKING, cast
+from typing import Any, ClassVar, TYPE_CHECKING
 from unittest import mock
 
 from channels.db import database_sync_to_async
@@ -61,8 +61,15 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
-from debusine.test.django import TestCase, TransactionTestCase
+from debusine.tasks.tests.helper_mixin import (
+    FakeServerSideTaskDatabase,
+    TestTaskMixin,
+)
+from debusine.test.django import (
+    PlaygroundTestCase,
+    TestCase,
+    TransactionTestCase,
+)
 from debusine.test.utils import (
     create_system_tarball_data,
     preserve_task_registry,
@@ -72,7 +79,7 @@ if TYPE_CHECKING:
     from debusine.test.playground import Playground
 
 
-class HelperMixin:
+class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 
     SAMPLE_TASK_DATA = {
@@ -112,13 +119,14 @@ class HelperMixin:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
-            side_effect=lambda _: FakeTaskDatabase(
+            side_effect=lambda work_request: FakeServerSideTaskDatabase(
+                work_request,
                 single_lookups=self.single_lookups,
                 settings={"DEBUSINE_FQDN": "debusine.example.net"},
             ),
         )
         task_database_patcher.start()
-        cast(TestCase, self).addCleanup(task_database_patcher.stop)
+        self.addCleanup(task_database_patcher.stop)
 
     @classmethod
     def _create_worker(
@@ -327,7 +335,7 @@ class TaskDatabaseTests(TestCase):
         )
 
 
-class SchedulerTests(HelperMixin, TestCase):
+class SchedulerTests(SchedulerTestCase, TestCase):
     """Test schedule() function."""
 
     def setUp(self) -> None:
@@ -522,7 +530,7 @@ class SchedulerTests(HelperMixin, TestCase):
         self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
 
-class ScheduleForWorkerTests(HelperMixin, TestCase):
+class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
     """Test schedule_for_worker()."""
 
     def setUp(self) -> None:
@@ -843,7 +851,7 @@ class ScheduleForWorkerTests(HelperMixin, TestCase):
         self.assertTrue(_method_has_kwargs(_worker_changed))
 
 
-class ScheduleForWorkerTransactionTests(HelperMixin, TransactionTestCase):
+class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
     """Test schedule_for_worker()."""
 
     def setUp(self) -> None:

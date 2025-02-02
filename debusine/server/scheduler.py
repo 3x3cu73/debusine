@@ -24,7 +24,6 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.models import TaskDatabase, WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
@@ -100,30 +99,19 @@ def _assign_work_request_to_worker(
         # initial qs but has one now - nothing to do
         return None
 
-    try:
-        dynamic_task_data = task.compute_dynamic_data(
-            TaskDatabase(work_request)
-        )
-    except Exception as exc:
-        logger.warning(  # noqa: G200
-            "WorkRequest %s failed to pre-process task data, aborting it. "
-            "Task data: %s Error: %s",
-            work_request.id,
-            work_request.task_data,
-            exc,
-        )
-        work_request.mark_completed(WorkRequest.Results.ERROR)
-        return None
-
     with work_request.scheduling_disabled():
-        work_request.dynamic_task_data = (
-            None
-            if dynamic_task_data is None
-            else model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
+        try:
+            task.configure_on_server(TaskDatabase(work_request))
+        except Exception as exc:
+            logger.warning(  # noqa: G200
+                "WorkRequest %s failed to pre-process task data, aborting it. "
+                "Task data: %s Error: %s",
+                work_request.id,
+                work_request.task_data,
+                exc,
             )
-        )
-        work_request.save()
+            work_request.mark_completed(WorkRequest.Results.ERROR)
+            return None
 
         work_request.assign_worker(worker)
 
