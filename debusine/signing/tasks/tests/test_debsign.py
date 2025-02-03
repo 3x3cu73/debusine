@@ -434,6 +434,9 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
                 category=WorkRequestDebugLogs._category,
                 data=EmptyArtifactData(),
                 files={
+                    "stages.log": (
+                        Path(debug_log_files_directory.name) / "stages.log"
+                    ),
                     "cmd-output.log": (
                         Path(debug_log_files_directory.name) / "cmd-output.log"
                     ),

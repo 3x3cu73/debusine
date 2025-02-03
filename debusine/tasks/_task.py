@@ -32,6 +32,7 @@ from abc import ABCMeta, abstractmethod
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import (
     Any,
@@ -758,7 +759,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         """Clean up after running the task."""
         # Do nothing by default.
 
-    def _execute(self) -> bool:
+    def _execute(self) -> bool:  # noqa: C901
         """
         Fetch the required input, execute the command and upload artifacts.
 
@@ -779,18 +780,25 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
         with (
             self._temporary_directory() as execute_directory,
             self._temporary_directory() as download_directory,
+            self.open_debug_log_file("stages.log") as stages_log,
         ):
-            self.logger.info(
-                "Work request %s: Fetching input", self.work_request_id
-            )
+
+            def log_stage(message: str) -> None:
+                """Log a stage, both to the worker log and to a WR debug log."""
+                self.logger.info(
+                    "Work request %s: %s", self.work_request_id, message
+                )
+                print(
+                    f"{datetime.now(timezone.utc).isoformat()} {message}",
+                    file=stages_log,
+                )
+
+            log_stage("Fetching input")
             if not self.fetch_input(download_directory):
                 return False
 
             try:
-                self.logger.info(
-                    "Work request %s: Configuring for execution",
-                    self.work_request_id,
-                )
+                log_stage("Configuring for execution")
                 if not self.configure_for_execution(download_directory):
                     return False
             except Exception as exc:
@@ -799,15 +807,10 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
 
             try:
                 try:
-                    self.logger.info(
-                        "Work request %s: Preparing to run",
-                        self.work_request_id,
-                    )
+                    log_stage("Preparing to run")
                     self.prepare_to_run(download_directory, execute_directory)
 
-                    self.logger.info(
-                        "Work request %s: Running", self.work_request_id
-                    )
+                    log_stage("Running")
 
                     execution_succeeded = self.run(execute_directory)
                 except Exception as exc:
@@ -815,9 +818,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
 
                 try:
-                    self.logger.info(
-                        "Work request %s: Checking output", self.work_request_id
-                    )
+                    log_stage("Checking output")
                     if errors := self.check_directory_for_consistency_errors(
                         execute_directory
                     ):
@@ -826,10 +827,7 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                         )
                         return False
 
-                    self.logger.info(
-                        "Work request %s: Uploading artifacts",
-                        self.work_request_id,
-                    )
+                    log_stage("Uploading artifacts")
                     self.upload_artifacts(
                         execute_directory, execution_success=execution_succeeded
                     )
@@ -838,15 +836,19 @@ class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
                     return False
             finally:
                 try:
-                    self.logger.info(
-                        "Work request %s: Cleaning up", self.work_request_id
-                    )
+                    log_stage("Cleaning up")
                     self.cleanup()
                 except Exception as exc:
                     self._log_exception(exc, stage="post_execution")
                     return False
 
-            return execution_succeeded
+        if execution_succeeded:
+            # We mainly care about stages.log for failures.  It's rather
+            # boring for successes.
+            assert self._debug_log_files_directory is not None
+            (Path(self._debug_log_files_directory.name) / "stages.log").unlink()
+
+        return execution_succeeded
 
     def _upload_work_request_debug_logs(self) -> None:
         """
