@@ -28,12 +28,12 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Case, Q, QuerySet, UniqueConstraint, Value, When
+from django.db.models import Q, QuerySet, UniqueConstraint, Value
 from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import permissions
-from debusine.db.models.files import File, FileStore
+from debusine.db.models.files import File
 from debusine.db.models.permissions import (
     PartialCheckResult,
     PermissionUser,
@@ -254,12 +254,6 @@ class Workspace(models.Model):
 
     name = models.CharField(
         max_length=255, validators=[validate_workspace_name]
-    )
-    default_file_store = models.ForeignKey(
-        FileStore, on_delete=models.PROTECT, related_name="default_workspaces"
-    )
-    other_file_stores = models.ManyToManyField(
-        FileStore, related_name="other_workspaces"
     )
     public = models.BooleanField(default=False)
     default_expiration_delay = models.DurationField(
@@ -505,37 +499,28 @@ class Workspace(models.Model):
             )
         return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
 
-    def file_stores(self, fileobj: File) -> QuerySet[FileStore]:
+    def file_needs_upload(self, fileobj: File) -> bool:
         """
-        Find the file stores in this workspace that have fileobj, if any.
+        Return True if fileobj needs to be uploaded to this workspace.
 
-        The returned query set is ordered so that the workspace's default
-        file store comes first if it has the file, followed by any of the
-        workspace's other file stores that have it.
-        """
-        return FileStore.objects.filter(
-            Q(default_workspaces=self) | Q(other_workspaces=self),
-            files=fileobj,
-        ).order_by(Case(When(default_workspaces=self, then=0), default=1).asc())
-
-    def is_file_in_workspace(self, fileobj: File) -> bool:
-        """
-        Return True if fileobj is part of this workspace.
-
-        To be considered part of a workspace, a file must be in one of its
-        stores, and must also be in an artifact which is in the workspace.
+        Before an artifact can be considered complete, all its files must be
+        part of the artifact's workspace.  This requires each file to be in
+        one of its stores, and also to be in some artifact in the workspace.
+        Otherwise, the file must be uploaded, even if it already exists
+        somewhere else in debusine; this prevents users obtaining
+        unauthorized access to existing file contents.
         """
         from debusine.db.models import FileInArtifact
 
-        if not self.file_stores(fileobj).exists():
-            return False
+        if not self.scope.download_file_stores(fileobj).exists():
+            return True
 
         if not FileInArtifact.objects.filter(
             artifact__workspace=self, file=fileobj, complete=True
         ).exists():
-            return False
+            return True
 
-        return True
+        return False
 
     def set_inheritance(self, chain: Sequence["Workspace"]) -> None:
         """Set the inheritance chain for this workspace."""

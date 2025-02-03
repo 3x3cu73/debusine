@@ -452,16 +452,15 @@ class PackageUploadTests(TaskHelperMixin[PackageUpload], TestCase):
 
         self.assertTrue(self.task.execute())
 
-        file_backend = (
-            self.task.workspace.default_file_store.get_backend_object()
-        )
         debug_logs_artifact = Artifact.objects.get(
             category=ArtifactCategory.WORK_REQUEST_DEBUG_LOGS,
             created_by_work_request=self.task.work_request,
         )
         package_upload_log = debug_logs_artifact.fileinartifact_set.get()
         self.assertEqual(package_upload_log.path, "package-upload.log")
-        with file_backend.get_stream(package_upload_log.file) as file:
+        fileobj = package_upload_log.file
+        file_backend = self.task.workspace.scope.download_file_backend(fileobj)
+        with file_backend.get_stream(fileobj) as file:
             self.assertEqual(
                 file.read().decode(),
                 "".join(

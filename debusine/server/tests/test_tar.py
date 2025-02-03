@@ -151,11 +151,8 @@ class TarArtifactTests(TestCase):
             file_paths, create_files=True
         )
 
-        file_backend = (
-            artifact.workspace.default_file_store.get_backend_object()
-        )
-
         fileobj = artifact.fileinartifact_set.all()[0].file
+        file_backend = artifact.workspace.scope.download_file_backend(fileobj)
 
         local_path = file_backend.get_local_path(fileobj)
         assert local_path is not None

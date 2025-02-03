@@ -48,10 +48,6 @@ class TarArtifact:
         self._block_size = os.stat(tar_file).st_blksize
         self._bytes_deleted = 0
 
-        self._file_backend = (
-            self._artifact.workspace.default_file_store.get_backend_object()
-        )
-
     @staticmethod
     def _get_file_list(
         artifact: Artifact, subdirectory: str | None
@@ -108,7 +104,10 @@ class TarArtifact:
             # No data read and there are new files to add
             path, fileobj = self._files.popitem()
 
-            with self._file_backend.get_stream(fileobj) as file:
+            file_backend = self._artifact.workspace.scope.download_file_backend(
+                fileobj
+            )
+            with file_backend.get_stream(fileobj) as file:
                 tarinfo = tarfile.TarInfo(path)
                 tarinfo.size = fileobj.size
                 mtime = self._artifact.created_at.timestamp()

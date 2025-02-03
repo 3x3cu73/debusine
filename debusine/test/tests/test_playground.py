@@ -236,7 +236,7 @@ class PlaygroundTransactionalTestMixin(TestCase):
         self.assertEqual(len(files1), 1)
         self.assertEqual(len(files2), 2)
         self.assertEqual(Artifact.objects.count(), 2)
-        backend = self.workspace.default_file_store.get_backend_object()
+        backend = self.workspace.scope.download_file_backend(files1[0])
         with backend.get_stream(files1[0]) as fd:
             self.assertEqual(fd.read(), b"testdeb")
         with backend.get_stream(files2[0]) as fd:

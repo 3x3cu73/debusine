@@ -210,7 +210,6 @@ The ``define`` (alias: ``create``) sub-command has the options:
   * ``--private``: Make the workspace private (only authenticated users can see the resources in it) (default)
   * ``--public``: Public permissions (non-logged users can see the resources of the workspace)
   * ``--default-expiration-delay``: Minimal time (in days) that a new artifact is kept in the workspace before being expired (default: 30)
-  * ``--default-file-store NAME``: Name of the default file store to use for this workspace
   * ``--no-singleton-collections``: Don't create the usual singleton collections for this workspace (default: create singleton collections)
   * ``--with-owners-group name``: Name of the owners groups for the workspace (required when creating a workspace)
 
@@ -308,7 +307,6 @@ Artifacts belong to workspaces. The command has the options:
 
   * ``--public``: Public permissions (default: private)
   * ``--default-expiration-delay``: Minimal time (in days) that a new artifact is kept in the workspace before being expired (default: 0)
-  * ``--default-file-store NAME``: Name of the default file store to use for this workspace
   * ``--no-singleton-collections``: Don't create the usual singleton collections for this workspace (default: create singleton collections)
   * ``--with-owners-group [name]``: Name of the owners groups for the workspace (optional name defaults to Owners-workspacename)
 

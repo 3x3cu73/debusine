@@ -30,9 +30,7 @@ from debusine.db.models import (
     ArtifactRelation,
     Collection,
     CollectionItem,
-    DEFAULT_FILE_STORE_NAME,
     FileInArtifact,
-    FileStore,
     Group,
     Scope,
     WorkRequest,
@@ -89,12 +87,6 @@ class Command(DebusineBaseCommand):
             help="Minimal time (in days) that a new artifact is kept in the"
             " workspace before being expired, 0 means no expiration"
             " (default: 30)",
-        )
-        define.add_argument(
-            "--default-file-store",
-            metavar="NAME",
-            help="Name of the default file store to use for this workspace"
-            f" (default: {DEFAULT_FILE_STORE_NAME})",
         )
         define.add_argument(
             "--no-singleton-collections",
@@ -225,17 +217,6 @@ class Command(DebusineBaseCommand):
             )
         return group
 
-    def get_file_store(self, file_store_name: str) -> FileStore:
-        """Lookup a file store."""
-        try:
-            file_store = FileStore.objects.get(name=file_store_name)
-        except FileStore.DoesNotExist:
-            raise CommandError(
-                f'File store "{file_store_name}" not found',
-                returncode=3,
-            )
-        return file_store
-
     @context.disable_permission_checks()
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
@@ -278,17 +259,12 @@ class Command(DebusineBaseCommand):
                         # defaults:
                         public=False,
                         default_expiration_delay=timedelta(30),
-                        default_file_store=FileStore.default(),
                     )
                 if options["public"] is not None:
                     workspace.public = options["public"]
                 if options["default_expiration_delay"] is not None:
                     workspace.default_expiration_delay = timedelta(
                         days=options["default_expiration_delay"]
-                    )
-                if options["default_file_store"] is not None:
-                    workspace.default_file_store = self.get_file_store(
-                        options["default_file_store"]
                     )
                 workspace.full_clean()
                 workspace.save()

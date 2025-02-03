@@ -370,8 +370,8 @@ class ArtifactForm(BootstrapMixin, YamlMixin, ModelFormBase[Artifact]):
                 # Add file to the store
                 file_obj = File.from_local_path(local_file_path)
 
-                file_backend = (
-                    instance.workspace.default_file_store.get_backend_object()
+                file_backend = instance.workspace.scope.upload_file_backend(
+                    file_obj
                 )
                 file_backend.add_file(local_file_path, fileobj=file_obj)
 

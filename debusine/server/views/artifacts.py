@@ -108,7 +108,7 @@ class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
             artifact=artifact, file=fileobj, path=path, complete=False
         )
 
-        if created or not artifact.workspace.is_file_in_workspace(fileobj):
+        if created or artifact.workspace.file_needs_upload(fileobj):
             if file_size == 0:
                 # Create the file upload and add the file in the store
                 temp_empty_file = tempfile.NamedTemporaryFile(
@@ -464,8 +464,8 @@ class UploadFileView(BaseAPIView):
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        workspace = file_in_artifact.artifact.workspace
-        file_backend = workspace.default_file_store.get_backend_object()
+        scope = file_in_artifact.artifact.workspace.scope
+        file_backend = scope.upload_file_backend(file_in_artifact.file)
 
         file_backend.add_file(file_path, fileobj=file_in_artifact.file)
         file_in_artifact.complete = True
