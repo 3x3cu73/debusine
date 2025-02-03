@@ -128,10 +128,6 @@ TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
 
 
-class ConfigurationError(Exception):
-    """Raised when there is a configuration error."""
-
-
 class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
     """
     Base class for tasks.
