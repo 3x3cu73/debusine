@@ -144,6 +144,11 @@ Expected changes
   store that still contains files (unless ``--force`` is used), and suggest
   that the store be drained first.
 
+* Add an optional ``provider_account`` (foreign key to ``Asset``) column to
+  ``FileStore``, pointing to a :ref:`debusine:cloud-provider-account asset
+  <asset-cloud-provider-account>` with details of the provider account to
+  use for this store, for backend choices where that is relevant.
+
 * Implement an Amazon S3 file store, with configuration holding the
   necessary API keys.  ``get_url`` should be implemented using a `presigned
   URL

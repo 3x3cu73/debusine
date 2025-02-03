@@ -41,6 +41,8 @@ standardized values:
     `#227 <https://salsa.debian.org/freexian-team/debusine/-/issues/227>`__
     for related issues that we could fix with this new possibility.
 
+.. _runtime-statistics:
+
 RuntimeStatistics model
 -----------------------
 
