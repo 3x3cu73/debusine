@@ -129,6 +129,7 @@ class SimpleSystemImageBuildTests(
                         {'size': 2, 'filesystem': 'ext4', 'mountpoint': 'none'}
                     ],
                 },
+                'task_configuration': None,
             },
         )
 
