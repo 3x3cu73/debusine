@@ -13,6 +13,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.constraints import CheckConstraint
 
 from debusine.assets import (
     AssetCategory,
@@ -101,7 +102,9 @@ class Asset(models.Model):
     """Asset model."""
 
     category = models.CharField(max_length=255, choices=AssetCategory.choices())
-    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.PROTECT, blank=True, null=True
+    )
     data = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
@@ -132,6 +135,13 @@ class Asset(models.Model):
                 condition=models.Q(category=AssetCategory.SIGNING_KEY),
                 nulls_distinct=False,
                 name="%(app_label)s_%(class)s_unique_signing_key_fingerprints",
+            ),
+            # Some categories of asset can have null workspaces, but not
+            # signing keys
+            CheckConstraint(
+                check=~models.Q(category=AssetCategory.SIGNING_KEY)
+                | models.Q(workspace__isnull=False),
+                name="%(app_label)s_%(class)s_workspace_not_null",
             ),
         ]
 
@@ -165,6 +175,8 @@ class Asset(models.Model):
             if context.worker_token.worker.worker_type == WorkerType.SIGNING:
                 return True
         if user is None or not user.is_authenticated:
+            return False
+        if not self.workspace:
             return False
         return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
 
@@ -205,7 +217,7 @@ class Asset(models.Model):
         return (
             f"Id: {self.id} "
             f"Category: {self.category} "
-            f"Workspace: {self.workspace.id}"
+            f"Workspace: {self.workspace}"
         )
 
 
