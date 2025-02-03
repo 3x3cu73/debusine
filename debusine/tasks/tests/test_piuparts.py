@@ -206,7 +206,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """
         Test compute_dynamic_data raise TaskConfigError.
 
-        environment's artifact's data is the wrong type.
+        environment artifact category is unexpected.
         """
         binary_artifacts_lookup = LookupMultiple.parse_obj([421])
         task_db = FakeTaskDatabase(
@@ -224,7 +224,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 # base_tgz
                 (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
                     id=44,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
                     data=EmptyArtifactData(),
                 ),
             },
@@ -241,7 +241,8 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "base_tgz type is EmptyArtifactData"
+            TaskConfigError,
+            "base_tgz: unexpected artifact category: debian:source-package",
         ):
             self.task.compute_dynamic_data(task_db),
 
@@ -251,7 +252,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         """
         Test compute_dynamic_data raise TaskConfigError.
 
-        binary_artifact's data is the wrong type.
+        binary_artifact artifact category is unexpected.
         """
         binary_artifacts_lookup = LookupMultiple.parse_obj([421])
         task_db = FakeTaskDatabase(
@@ -278,7 +279,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 (binary_artifacts_lookup, None): [
                     ArtifactInfo(
                         id=421,
-                        category=ArtifactCategory.UPLOAD,
+                        category=ArtifactCategory.SYSTEM_TARBALL,
                         data=EmptyArtifactData(),
                     )
                 ]
@@ -286,7 +287,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "binary_artifact type is EmptyArtifactData"
+            TaskConfigError,
+            "binary_artifact: unexpected artifact category: "
+            "debian:system-tarball",
         ):
             self.task.compute_dynamic_data(task_db)
 

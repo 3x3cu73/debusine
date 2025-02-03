@@ -282,6 +282,17 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             f"expected one of {expected_type_names}"
         )
 
+    @staticmethod
+    def error_message_unexpected_artifact_category(
+        configuration_key: str,
+        artifact_category: str,
+    ) -> str:
+        """Generate an error message for unexpected artifact categories."""
+        return (
+            f"{configuration_key}: unexpected artifact category: "
+            f"{artifact_category}"
+        )
+
     @overload
     def open_debug_log_file(
         self, filename: str, *, mode: "OpenTextModeWriting" = "a"

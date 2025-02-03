@@ -661,8 +661,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             ),
         )
 
-    def test_compute_dynamic_data_context_no_subject(self) -> None:
-        """Cannot extract source package name from input artifact."""
+    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        binary_artifact's category is unexpected.
+        """
         binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
         self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
             {"collection": "bookworm@debian:suite"}
@@ -721,7 +725,12 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             },
         )
 
-        self.assertIsNone(self.task.compute_dynamic_data(task_db).subject)
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "binary_artifact: unexpected artifact category: "
+            "debian:source-package",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_cmdline_executor_not_set(self) -> None:
         """Raise AssertionError: self.executor is not set."""

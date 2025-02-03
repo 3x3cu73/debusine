@@ -82,27 +82,23 @@ class Piuparts(
             set_backend=False,
         )
 
-        if not isinstance(
-            base_tgz.data, expected_base_tgz := (DebianSystemTarball,)
-        ):
+        if not isinstance(base_tgz.data, DebianSystemTarball):
             raise TaskConfigError(
-                self.error_message_unexpected_artifact_type(
+                self.error_message_unexpected_artifact_category(
                     "base_tgz",
-                    base_tgz.data,
-                    expected_base_tgz,
+                    base_tgz.category,
                 )
             )
 
         for binary_artifact in input_binary_artifacts:
             if not isinstance(
                 binary_artifact.data,
-                expected_binary := (BinaryPackages, DebianUpload),
+                (BinaryPackages, DebianUpload),
             ):
                 raise TaskConfigError(
-                    self.error_message_unexpected_artifact_type(
+                    self.error_message_unexpected_artifact_category(
                         "binary_artifact",
-                        binary_artifact.data,
-                        expected_binary,
+                        binary_artifact.category,
                     )
                 )
             package_name = get_source_package_name(binary_artifact.data)

@@ -919,7 +919,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """
         Test compute_dynamic_data raise TaskConfigError.
 
-        environment's artifact's data is the wrong type.
+        environment artifact category is unexpected.
         """
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -930,7 +930,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                     CollectionCategory.ENVIRONMENTS,
                 ): ArtifactInfo(
                     id=1,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
                     data=EmptyArtifactData(),
                 ),
                 # input.source_artifact
@@ -950,7 +950,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "environment type is EmptyArtifactData"
+            TaskConfigError,
+            "environment: unexpected artifact category: debian:source-package",
         ):
             self.task.compute_dynamic_data(task_db)
 
@@ -960,7 +961,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         """
         Test compute_dynamic_data raise TaskConfigError.
 
-        source artifact's data is the wrong type.
+        source artifact category is unexpected.
         """
         task_db = FakeTaskDatabase(
             single_lookups={
@@ -977,14 +978,16 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 # input.source_artifact
                 (5, None): ArtifactInfo(
                     id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    category=ArtifactCategory.BINARY_PACKAGES,
                     data=EmptyArtifactData(),
                 ),
             },
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "input__source_artifact type is EmptyArtifactData"
+            TaskConfigError,
+            "input__source_artifact: unexpected artifact category: "
+            "debian:binary-packages",
         ):
             self.task.compute_dynamic_data(task_db)
 
@@ -1003,7 +1006,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 (binary_artifacts_lookup, None): [
                     ArtifactInfo(
                         id=6,
-                        category=ArtifactCategory.BINARY_PACKAGES,
+                        category=ArtifactCategory.SOURCE_PACKAGE,
                         data=EmptyArtifactData(),
                     )
                 ],
@@ -1016,7 +1019,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         )
 
         with self.assertRaisesRegex(
-            TaskConfigError, "^input__binary_artifact type is EmptyArtifactData"
+            TaskConfigError,
+            "input__binary_artifact: unexpected artifact category: "
+            "debian:source-package",
         ):
             self.task.compute_dynamic_data(task_db)
 

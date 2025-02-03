@@ -172,7 +172,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 # input.source_artifact
                 (5, None): ArtifactInfo(
                     id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    category=ArtifactCategory.BINARY_PACKAGES,
                     data=EmptyArtifactData(),
                 ),
             },
@@ -183,8 +183,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "input_source_artifact type is EmptyArtifactData, "
-            "expected one of DebianSourcePackage$",
+            "input_source_artifact: unexpected artifact category: "
+            "debian:binary-packages",
         ):
             self.task.compute_dynamic_data(task_db)
 

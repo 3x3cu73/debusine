@@ -87,14 +87,11 @@ class Sbuild(
             self.data.input.source_artifact
         )
 
-        if not isinstance(
-            input_source_artifact.data, expected := (DebianSourcePackage,)
-        ):
+        if not isinstance(input_source_artifact.data, DebianSourcePackage):
             raise TaskConfigError(
-                self.error_message_unexpected_artifact_type(
+                self.error_message_unexpected_artifact_category(
                     "input_source_artifact",
-                    input_source_artifact.data,
-                    expected,
+                    input_source_artifact.category,
                 )
             )
 

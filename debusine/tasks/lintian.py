@@ -111,13 +111,12 @@ class Lintian(
         if input_source_artifact is not None:
             if not isinstance(
                 input_source_artifact.data,
-                expected_source := (DebianSourcePackage, DebianUpload),
+                (DebianSourcePackage, DebianUpload),
             ):
                 raise TaskConfigError(
-                    self.error_message_unexpected_artifact_type(
+                    self.error_message_unexpected_artifact_category(
                         "input__source_artifact",
-                        input_source_artifact.data,
-                        expected_source,
+                        input_source_artifact.category,
                     )
                 )
             subject = get_source_package_name(input_source_artifact.data)
@@ -127,17 +126,16 @@ class Lintian(
             for binary_artifact in input_binary_artifacts:
                 if not isinstance(
                     binary_artifact.data,
-                    expected_binary := (
+                    (
                         DebianBinaryPackage,
                         DebianBinaryPackages,
                         DebianUpload,
                     ),
                 ):
                     raise TaskConfigError(
-                        self.error_message_unexpected_artifact_type(
+                        self.error_message_unexpected_artifact_category(
                             "input__binary_artifact",
-                            binary_artifact.data,
-                            expected_binary,
+                            binary_artifact.category,
                         )
                     )
 
@@ -166,14 +164,11 @@ class Lintian(
             )
             environment_id = environment.id
 
-            if not isinstance(
-                environment.data, expected_environment := (DebianSystemTarball,)
-            ):
+            if not isinstance(environment.data, DebianSystemTarball):
                 raise TaskConfigError(
-                    self.error_message_unexpected_artifact_type(
+                    self.error_message_unexpected_artifact_category(
                         "environment",
-                        environment.data,
-                        expected_environment,
+                        environment.category,
                     )
                 )
 

@@ -35,6 +35,7 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
+    TaskConfigError,
 )
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -102,12 +103,17 @@ class Autopkgtest(
             self.data.input.source_artifact
         )
 
-        if isinstance(
+        if not isinstance(
             input_source_artifact.data, (DebianSourcePackage, DebianUpload)
         ):
-            package_name = get_source_package_name(input_source_artifact.data)
-        else:
-            package_name = None
+            raise TaskConfigError(
+                self.error_message_unexpected_artifact_category(
+                    "binary_artifact",
+                    input_source_artifact.category,
+                )
+            )
+
+        package_name = get_source_package_name(input_source_artifact.data)
 
         return AutopkgtestDynamicData(
             environment_id=self.get_environment(
