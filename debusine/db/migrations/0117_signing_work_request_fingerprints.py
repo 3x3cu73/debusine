@@ -136,7 +136,7 @@ def migrate_to_fingerprints(
                         id=artifact_id, category="debusine:signing-key"
                     )
                 except Artifact.DoesNotExist:
-                    log.warn(
+                    log.warning(
                         (
                             "Unable to migrate '%s' to fingerprints in "
                             "work request %i, debusine:signing-key "
@@ -166,7 +166,7 @@ def migrate_to_fingerprints(
                     .first()
                 )
                 if child is None:
-                    log.warn(
+                    log.warning(
                         (
                             "Unable to migrate '%s' to fingerprints in "
                             "work request %i, child work request with "
@@ -187,7 +187,7 @@ def migrate_to_fingerprints(
                 work_request.save()
                 continue
 
-            log.warn(
+            log.warning(
                 "Unable to migrate '%s' to fingerprints in work request %i.",
                 step.data_key,
                 work_request.id,
@@ -217,7 +217,7 @@ def migrate_to_signing_key_artifacts(
                 .first()
             )
             if artifact is None:
-                log.warn(
+                log.warning(
                     (
                         "Unable to migrate '%s' to artifact lookups in work "
                         "request %i, artifact not found"
