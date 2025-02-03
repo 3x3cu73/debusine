@@ -117,6 +117,14 @@ class Asset(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             JsonDataUniqueConstraint(
+                fields=["data->>'name'"],
+                condition=models.Q(
+                    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT
+                ),
+                nulls_distinct=False,
+                name="%(app_label)s_%(class)s_unique_cloud_provider_acct_name",
+            ),
+            JsonDataUniqueConstraint(
                 fields=[
                     "category",
                     "data->>'fingerprint'",
