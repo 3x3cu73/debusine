@@ -424,9 +424,7 @@ class ArtifactSerializerResponse(serializers.ModelSerializer[Artifact]):
         for file_in_artifact in artifact.fileinartifact_set.all().order_by(
             "path"
         ):
-            if not artifact.workspace.is_file_in_workspace(
-                file_in_artifact.file
-            ):
+            if artifact.workspace.file_needs_upload(file_in_artifact.file):
                 files_to_upload.append(file_in_artifact.path)
 
         return files_to_upload

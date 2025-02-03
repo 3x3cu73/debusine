@@ -558,9 +558,9 @@ class WorkspaceTests(TestCase):
             )
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_initial_file_store(self) -> None:
+    def test_file_needs_upload_initial_file_store(self) -> None:
         """
-        Test is_file_in_workspace returns the correct values.
+        Test file_needs_upload returns the correct values.
 
         The file is added in the scope's initial FileStore.
         """
@@ -568,7 +568,7 @@ class WorkspaceTests(TestCase):
         workspace = default_workspace()
         scope = workspace.scope
         initial_file_store = scope.file_stores.get()
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file in store
         FileInStore.objects.create(file=fileobj, store=initial_file_store)
@@ -576,7 +576,7 @@ class WorkspaceTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file to an artifact in another workspace
         other_workspace = self.playground.create_workspace(name="other")
@@ -590,7 +590,7 @@ class WorkspaceTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add different but complete file to an artifact in this workspace
         artifact, _ = self.playground.create_artifact(workspace=workspace)
@@ -604,7 +604,7 @@ class WorkspaceTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add incomplete file to an artifact in this workspace
         file_in_artifact = FileInArtifact.objects.create(
@@ -614,7 +614,7 @@ class WorkspaceTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Mark the previous file as complete
         file_in_artifact.complete = True
@@ -623,12 +623,12 @@ class WorkspaceTests(TestCase):
         self.assertQuerySetEqual(
             scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_other_file_store(self) -> None:
+    def test_file_needs_upload_other_file_store(self) -> None:
         """
-        Test file_stores and is_file_in_workspace return the correct values.
+        Test file_stores and file_needs_upload return the correct values.
 
         The file is added in a FileStore other than the scope's initial one.
         """
@@ -636,7 +636,7 @@ class WorkspaceTests(TestCase):
         workspace = default_workspace()
         scope = workspace.scope
         self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file in a store which is not the initial one
         store = FileStore.objects.create(
@@ -646,13 +646,13 @@ class WorkspaceTests(TestCase):
         workspace.refresh_from_db()
 
         self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
 
         self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file to an artifact in this workspace
         artifact, _ = self.playground.create_artifact(workspace=workspace)
@@ -661,7 +661,7 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
         # Add file to the initial store as well
         FileInStore.objects.create(
@@ -672,7 +672,7 @@ class WorkspaceTests(TestCase):
             scope.download_file_stores(fileobj),
             [scope.file_stores.earliest("id"), store],
         )
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
     def test_str(self) -> None:
         """Test __str__ method."""

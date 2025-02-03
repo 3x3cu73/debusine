@@ -108,7 +108,7 @@ class ArtifactView(GenericAPIViewBase[Artifact], BaseAPIView):
             artifact=artifact, file=fileobj, path=path, complete=False
         )
 
-        if created or not artifact.workspace.is_file_in_workspace(fileobj):
+        if created or artifact.workspace.file_needs_upload(fileobj):
             if file_size == 0:
                 # Create the file upload and add the file in the store
                 temp_empty_file = tempfile.NamedTemporaryFile(

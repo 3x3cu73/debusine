@@ -499,24 +499,28 @@ class Workspace(models.Model):
             )
         return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
 
-    def is_file_in_workspace(self, fileobj: File) -> bool:
+    def file_needs_upload(self, fileobj: File) -> bool:
         """
-        Return True if fileobj is part of this workspace.
+        Return True if fileobj needs to be uploaded to this workspace.
 
-        To be considered part of a workspace, a file must be in one of its
-        stores, and must also be in an artifact which is in the workspace.
+        Before an artifact can be considered complete, all its files must be
+        part of the artifact's workspace.  This requires each file to be in
+        one of its stores, and also to be in some artifact in the workspace.
+        Otherwise, the file must be uploaded, even if it already exists
+        somewhere else in debusine; this prevents users obtaining
+        unauthorized access to existing file contents.
         """
         from debusine.db.models import FileInArtifact
 
         if not self.scope.download_file_stores(fileobj).exists():
-            return False
+            return True
 
         if not FileInArtifact.objects.filter(
             artifact__workspace=self, file=fileobj, complete=True
         ).exists():
-            return False
+            return True
 
-        return True
+        return False
 
     def set_inheritance(self, chain: Sequence["Workspace"]) -> None:
         """Set the inheritance chain for this workspace."""
