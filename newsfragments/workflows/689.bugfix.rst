@@ -1,0 +1,1 @@
+:ref:`make_signed_source <workflow-make-signed-source>`: Fix passing of ``debusine:signing-input`` artifacts between workflow steps.

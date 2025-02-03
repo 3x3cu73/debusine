@@ -1027,6 +1027,22 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNone(token.user)
         self.assertIsNotNone(token.worker)
 
+    def test_create_group(self) -> None:
+        playground = Playground()
+        scope = playground.get_default_scope()
+        user1 = playground.create_user("user1")
+        group = playground.create_group("testgroup", users=[user1], scope=scope)
+        self.assertEqual(group.name, "testgroup")
+        self.assertQuerySetEqual(group.users.all(), [user1])
+        self.assertEqual(group.scope, scope)
+
+    def test_create_group_defaults(self) -> None:
+        playground = Playground()
+        group = playground.create_group("testgroup")
+        self.assertEqual(group.name, "testgroup")
+        self.assertQuerySetEqual(group.users.all(), [])
+        self.assertEqual(group.scope, playground.get_default_scope())
+
     def test_create_group_role(self) -> None:
         """Test create_group_role."""
         playground = Playground()
@@ -1056,7 +1072,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user1 = playground.get_default_user()
         user2 = playground.create_user("user2")
         group = playground.create_group_role(
-            scope, Scope.Roles.OWNER, user1, user2
+            scope, Scope.Roles.OWNER, users=[user1, user2]
         )
         self.assertQuerySetEqual(
             group.users.all(), [user1, user2], ordered=False
@@ -1071,12 +1087,16 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         user1 = playground.get_default_user()
         user2 = playground.create_user("user2")
 
-        group = playground.create_group_role(scope, Scope.Roles.OWNER, user1)
+        group = playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user1]
+        )
         assignment = ScopeRole.objects.get(resource=scope, group=group)
         self.assertEqual(assignment.role, Scope.Roles.OWNER)
         self.assertQuerySetEqual(group.users.all(), [user1])
 
-        group2 = playground.create_group_role(scope, Scope.Roles.OWNER, user2)
+        group2 = playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user2]
+        )
         self.assertEqual(group.pk, group2.pk)
         self.assertQuerySetEqual(group2.users.all(), [user2])
 

@@ -411,7 +411,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
         )
         # The sub-workflow adds appropriate dependencies, and provides
         # results in the internal collection.
-
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def populate(self) -> None:

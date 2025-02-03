@@ -113,7 +113,7 @@ class ScopeDetailViewTests(ViewTestMixin, TestCase):
         self.playground.create_group_role(
             self.private_workspace,
             Workspace.Roles.CONTRIBUTOR,
-            self.scenario.user,
+            users=[self.scenario.user],
         )
         self.client.force_login(self.scenario.user)
         response = self.client.get(reverse("scopes:detail"))

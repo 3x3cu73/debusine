@@ -11,6 +11,7 @@
 
 import shutil
 from collections import defaultdict
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, assert_never
 
@@ -75,10 +76,13 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self, task_database: TaskDatabaseInterface
     ) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
+        unsigned = task_database.lookup_multiple_artifacts(self.data.unsigned)
         return SignDynamicData(
-            unsigned_ids=task_database.lookup_multiple_artifacts(
-                self.data.unsigned
-            ).get_ids(),
+            unsigned_ids=unsigned.get_ids(),
+            unsigned_binary_package_names=[
+                getattr(item.data, "binary_package_name", None)
+                for item in unsigned
+            ],
         )
 
     def fetch_input(self, destination: Path) -> bool:
@@ -198,7 +202,10 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self.debusine is not None
         assert self._key is not None
 
-        for unsigned_id in self.dynamic_data.unsigned_ids:
+        for unsigned_id, unsigned_binary_package_name in zip_longest(
+            self.dynamic_data.unsigned_ids,
+            self.dynamic_data.unsigned_binary_package_names,
+        ):
             signing_output_artifact = SigningOutputArtifact.create(
                 KeyPurpose(self._key.purpose),
                 self._key.fingerprint,
@@ -209,6 +216,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     if result.output_file is not None
                 ],
                 execute_directory / "output",
+                binary_package_name=unsigned_binary_package_name,
             )
             uploaded_signing_output_artifact = self.debusine.upload_artifact(
                 signing_output_artifact,

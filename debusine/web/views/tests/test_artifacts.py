@@ -135,7 +135,7 @@ class ArtifactDetailViewTests(ViewTestMixin, PermissionTests):
             create_files=True,
         )
         cls.playground.create_group_role(
-            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+            cls.artifact.workspace, Workspace.Roles.OWNER, users=[cls.user]
         )
 
     def permission_tests_get(
@@ -571,7 +571,7 @@ class ArtifactDetailFileViewTests(ViewTestMixin, PermissionTests):
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
         cls.playground.create_group_role(
-            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+            cls.artifact.workspace, Workspace.Roles.OWNER, users=[cls.user]
         )
 
     def permission_tests_get(
@@ -741,7 +741,7 @@ class ArtifactDetailFileViewRawTests(ViewTestMixin, PermissionTests):
         )
         cls.file = cls.artifact.fileinartifact_set.get(path="file.md")
         cls.playground.create_group_role(
-            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+            cls.artifact.workspace, Workspace.Roles.OWNER, users=[cls.user]
         )
 
     def permission_tests_get(
@@ -887,7 +887,7 @@ class DownloadPathViewTests(ViewTestMixin, PermissionTests):
             cls.tree_paths, create_files=True
         )
         cls.playground.create_group_role(
-            cls.artifact.workspace, Workspace.Roles.OWNER, cls.user
+            cls.artifact.workspace, Workspace.Roles.OWNER, users=[cls.user]
         )
 
     def permission_tests_get(
@@ -1262,7 +1262,7 @@ class DownloadPathViewAuthTests(TestCase):
     def make_owner(self) -> None:
         """Make the user owner of the workspace."""
         self.playground.create_group_role(
-            self.artifact.workspace, Workspace.Roles.OWNER, self.user
+            self.artifact.workspace, Workspace.Roles.OWNER, users=[self.user]
         )
 
     def get(

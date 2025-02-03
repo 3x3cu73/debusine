@@ -131,7 +131,9 @@ class WorkspaceManagerTests(TestCase):
 
         # Roles via one group
         self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, self.scenario.user
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[self.scenario.user],
         )
         workspace = Workspace.objects.get_for_context(
             self.scenario.workspace.name
@@ -144,7 +146,7 @@ class WorkspaceManagerTests(TestCase):
         self.playground.create_group_role(
             self.scenario.workspace,
             Workspace.Roles.OWNER,
-            self.scenario.user,
+            users=[self.scenario.user],
             name="more owners",
         )
         workspace = Workspace.objects.get_for_context(
@@ -361,14 +363,13 @@ class WorkspaceTests(TestCase):
         """Test the WORKSPACE_ROLES query filter."""
         scope_owner = self.playground.create_user("scope_owner")
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
         )
         workspace_owner = self.playground.create_user("workspace_owner")
         self.playground.create_group_role(
             self.scenario.workspace,
             Workspace.Roles.OWNER,
-            scope_owner,
-            workspace_owner,
+            users=[scope_owner, workspace_owner],
         )
 
         owns_scope = dict(scope=[Scope.Roles.OWNER])
@@ -408,14 +409,13 @@ class WorkspaceTests(TestCase):
         """Test the WORKSPACE_ROLES query filter member argument."""
         scope_owner = self.playground.create_user("scope_owner")
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
         )
         workspace_owner = self.playground.create_user("workspace_owner")
         self.playground.create_group_role(
             self.scenario.workspace,
             Workspace.Roles.OWNER,
-            scope_owner,
-            workspace_owner,
+            users=[scope_owner, workspace_owner],
         )
         artifact, _ = self.playground.create_artifact()
 
@@ -477,7 +477,7 @@ class WorkspaceTests(TestCase):
         """Test context_has_role with a different workspace than in context."""
         # User is owner of the scope, not of the workspace
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
 
         self.scenario.set_current()
@@ -522,7 +522,7 @@ class WorkspaceTests(TestCase):
 
         # User becomes scope owner
         scope_group = self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
         with context.local():
             self.scenario.set_current()
@@ -539,7 +539,7 @@ class WorkspaceTests(TestCase):
 
         # User becomes workspace owner
         self.playground.create_group_role(
-            workspace, Workspace.Roles.OWNER, self.scenario.user
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         with context.local():
             self.scenario.set_current()
@@ -796,7 +796,7 @@ class WorkspaceTests(TestCase):
             wstart = self.playground.create_workspace(name="start", public=True)
 
             self.playground.create_group_role(
-                wpriv, Workspace.Roles.OWNER, user
+                wpriv, Workspace.Roles.OWNER, users=[user]
             )
 
             other_user = User.objects.create_user(
@@ -997,7 +997,7 @@ class WorkspaceTests(TestCase):
         for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
             with self.subTest(role=role), context.local():
                 self.playground.create_group_role(
-                    self.a, role, self.scenario.user, user1
+                    self.a, role, users=[self.scenario.user, user1]
                 )
 
                 context.set_scope(self.scenario.scope)
@@ -1095,7 +1095,7 @@ class WorkspaceTests(TestCase):
         for role in Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR:
             with self.subTest(role=role), context.local():
                 self.playground.create_group_role(
-                    self.a, role, self.scenario.user, user1
+                    self.a, role, users=[self.scenario.user, user1]
                 )
 
                 context.set_scope(self.scenario.scope)
@@ -1165,8 +1165,7 @@ class WorkspaceTests(TestCase):
         self.playground.create_group_role(
             self.scenario.workspace,
             Workspace.Roles.OWNER,
-            self.scenario.user,
-            user1,
+            users=[self.scenario.user, user1],
         )
 
         self.scenario.set_current()
@@ -1190,8 +1189,7 @@ class WorkspaceTests(TestCase):
         self.playground.create_group_role(
             self.scenario.workspace,
             Workspace.Roles.CONTRIBUTOR,
-            self.scenario.user,
-            user1,
+            users=[self.scenario.user, user1],
         )
 
         self.scenario.set_current()
@@ -1224,7 +1222,7 @@ class WorkspaceTests(TestCase):
     def test_can_create_work_requests_with_token(self) -> None:
         """Test can_create_work_requests with a worker token."""
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, self.scenario.user
+            self.scenario.scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
 
         # Anonymous cannot
@@ -1265,12 +1263,8 @@ class WorkspaceRoleTests(TestCase):
         with context.disable_permission_checks():
             cls.workspace1 = cls.playground.create_workspace(name="Workspace1")
             cls.workspace2 = cls.playground.create_workspace(name="Workspace2")
-            cls.group1 = Group.objects.create(
-                name="Group1", scope=cls.playground.get_default_scope()
-            )
-            cls.group2 = Group.objects.create(
-                name="Group2", scope=cls.playground.get_default_scope()
-            )
+            cls.group1 = cls.playground.create_group("Group1")
+            cls.group2 = cls.playground.create_group("Group2")
 
     def test_str(self) -> None:
         """Test stringification."""

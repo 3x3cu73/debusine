@@ -6,6 +6,7 @@ from django.db import migrations, models
 
 import debusine.assets
 import debusine.db.constraints
+from debusine.db.migrations._utils import ReloadModel
 
 
 class Migration(migrations.Migration):
@@ -181,4 +182,5 @@ class Migration(migrations.Migration):
                 nulls_distinct=False,
             ),
         ),
+        ReloadModel(("db", "collectionitemmatchconstraint")),
     ]

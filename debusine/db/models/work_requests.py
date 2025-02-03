@@ -73,7 +73,7 @@ from debusine.tasks.models import (
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    TaskDatabaseInterface,
+    ServerSideTaskDatabaseInterface,
 )
 
 if TYPE_CHECKING:
@@ -1411,17 +1411,15 @@ class WorkRequest(models.Model):
                     item_name = CollectionItem.expand_name(
                         update.name_template, expanded_variables
                     )
-                    item_variables = None
                 else:
                     item_name = None
-                    item_variables = expanded_variables
 
                 try:
                     manager.add_artifact(
                         artifact,
                         user=self.created_by,
                         workflow=self.parent,
-                        variables=item_variables,
+                        variables=expanded_variables,
                         name=item_name,
                         replace=True,
                     )
@@ -1970,7 +1968,7 @@ class WorkRequest(models.Model):
         return task.get_label()
 
 
-class TaskDatabase(TaskDatabaseInterface):
+class TaskDatabase(ServerSideTaskDatabaseInterface):
     """Implementation of database interaction in worker tasks."""
 
     def __init__(self, work_request: WorkRequest) -> None:

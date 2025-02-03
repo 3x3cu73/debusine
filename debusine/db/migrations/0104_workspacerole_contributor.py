@@ -2,6 +2,8 @@
 
 from django.db import migrations, models
 
+from debusine.db.migrations._utils import ReloadModel
+
 
 class Migration(migrations.Migration):
     dependencies = [
@@ -17,4 +19,5 @@ class Migration(migrations.Migration):
                 max_length=16,
             ),
         ),
+        ReloadModel(("db", "collectionitemmatchconstraint")),
     ]

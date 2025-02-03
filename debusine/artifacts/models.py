@@ -603,6 +603,7 @@ class DebusineSigningOutput(ArtifactData):
     purpose: KeyPurpose
     fingerprint: str
     results: list[SigningResult]
+    binary_package_name: str | None = None
 
     def get_label(self) -> None:
         """Return a short human-readable label for the artifact."""

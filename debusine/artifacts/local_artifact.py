@@ -894,10 +894,14 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
         results: Iterable[data_models.SigningResult],
         files: Iterable[Path],
         base_dir: Path,
+        binary_package_name: str | None = None,
     ) -> Self:
         """Return a new SigningOutputArtifact."""
         data = data_models.DebusineSigningOutput(
-            purpose=purpose, fingerprint=fingerprint, results=list(results)
+            purpose=purpose,
+            fingerprint=fingerprint,
+            results=list(results),
+            binary_package_name=binary_package_name,
         )
         artifact = cls(category=cls._category, data=data)
         for file in files:

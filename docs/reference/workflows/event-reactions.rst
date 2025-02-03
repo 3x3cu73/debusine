@@ -69,10 +69,13 @@ by the current work request.
    When the ``name_template`` key is not provided, it is expected that
    the collection will compute the name for the new artifact-based
    collection item.  Some collection categories might not even allow you to
-   override the name.  In this case, after any JSON path expansion, the
-   ``variables`` field is passed to the collection manager's
-   ``add_artifact``, so it may use those expanded variables to compute its
-   own item names or per-item data.
+   override the name.
+
+.. note::
+
+   After any JSON path expansion, the ``variables`` field is passed to the
+   collection manager's ``add_artifact``, so it may use those expanded
+   variables to compute its own item names or per-item data.
 
 As an example, you could register all the binary packages having
 ``Section: python`` and a dependency on libpython3.12 out of a ``sbuild``

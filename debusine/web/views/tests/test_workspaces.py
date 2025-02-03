@@ -108,7 +108,7 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
         self.playground.create_group_role(
             self.workspace_private,
             Workspace.Roles.OWNER,
-            self.playground.get_default_user(),
+            users=[self.playground.get_default_user()],
         )
         response = self.client.get(self.workspace_private.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)

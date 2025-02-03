@@ -350,10 +350,16 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 task_type=task_type,
                 # If we're creating a sub-workflow, then the parent must
                 # already be running and therefore the child should be
-                # running too.  Any dependencies will be handled at the
-                # level of individual non-workflow work requests.
+                # unblocked.  In most cases dependencies will be handled at
+                # the level of individual non-workflow work requests;
+                # however, in some cases the sub-workflow itself needs a
+                # dependency because it needs more information before being
+                # able to create its own child work requests, so we leave
+                # the sub-workflow pending to give the parent orchestrator a
+                # chance to add those dependencies before marking the
+                # sub-workflow running.
                 status=(
-                    WorkRequest.Statuses.RUNNING
+                    WorkRequest.Statuses.PENDING
                     if task_type == TaskTypes.WORKFLOW
                     else WorkRequest.Statuses.BLOCKED
                 ),

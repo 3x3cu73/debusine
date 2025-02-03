@@ -1938,12 +1938,14 @@ class WorkRequestTests(TestCase):
         """Test the can_unblock predicate."""
         scope_owner = self.playground.create_user("scope_owner")
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
         )
 
         workspace_owner = self.playground.create_user("workspace_owner")
         self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, workspace_owner
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
         )
 
         # Anonymous and not-owners not allowed
@@ -3087,9 +3089,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         item = cm.lookup("name:actiontest_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_replacement)
+        self.assertEqual(item.data, {"name": "actiontest", "type": "rebuild"})
         item = cm.lookup("name:actiontest2_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_added)
+        self.assertEqual(item.data, {"name": "actiontest2", "type": "rebuild"})
 
     @context.disable_permission_checks()
     def test_update_collection_with_artifacts_no_name_template(self) -> None:

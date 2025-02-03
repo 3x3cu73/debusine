@@ -253,8 +253,9 @@ class TestAppContext(TestContextBase, TestCase):
 
     def test_scope_roles(self) -> None:
         """Test scope_roles accessor."""
-        group = self.playground.create_group_role(self.scope, Scope.Roles.OWNER)
-        group.users.add(self.user)
+        self.playground.create_group_role(
+            self.scope, Scope.Roles.OWNER, users=[self.user]
+        )
 
         context.set_scope(self.scope)
         context.set_user(self.user)
@@ -276,10 +277,9 @@ class TestAppContext(TestContextBase, TestCase):
 
     def test_workspace_roles(self) -> None:
         """Test workspace_roles accessor."""
-        group = self.playground.create_group_role(
-            self.workspace, Workspace.Roles.OWNER
+        self.playground.create_group_role(
+            self.workspace, Workspace.Roles.OWNER, users=[self.user]
         )
-        group.users.add(self.user)
 
         context.set_scope(self.scope)
         context.set_user(self.user)

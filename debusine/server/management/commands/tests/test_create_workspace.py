@@ -33,7 +33,7 @@ class CreateWorkspaceCommandTests(TestCase):
         """Set up common test data."""
         super().setUpTestData()
         cls.scope = cls.playground.get_or_create_scope(name="scope")
-        cls.admin_group, _ = Group.objects.get_or_create(
+        cls.admin_group = cls.playground.create_group(
             scope=cls.scope, name="Owners-test"
         )
 
@@ -146,7 +146,7 @@ class CreateWorkspaceCommandTests(TestCase):
         )
 
         scope = Scope.objects.create(name="different")
-        admin_group, _ = Group.objects.get_or_create(
+        admin_group = self.playground.create_group(
             scope=scope, name="Owners-test"
         )
         stdout, stderr, exit_code = call_command(
@@ -191,7 +191,7 @@ class CreateWorkspaceCommandTests(TestCase):
     def test_create_workspace_with_specific_owners_group(self) -> None:
         """Create a workspace with a specific owners group."""
         name = "test"
-        admin_group, _ = Group.objects.get_or_create(
+        admin_group = self.playground.create_group(
             scope=self.scope, name="MyOwners"
         )
         stdout, stderr, exit_code = call_command(

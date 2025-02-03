@@ -215,7 +215,7 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         """Work requests in private workspaces 200 to the authenticated."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.work_request.workspace = private_workspace
         self.work_request.save()
@@ -804,7 +804,7 @@ class WorkRequestListViewTests(ViewTestMixin, TestCase):
         )
 
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
         self.client.force_login(self.scenario.user)

@@ -428,7 +428,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Work requests in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         work_request = self.create_test_work_request(
             workspace=private_workspace
@@ -508,7 +508,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
             workspace.name = "Testing"
             workspace.save()
             self.playground.create_group_role(
-                workspace, Workspace.Roles.OWNER, self.scenario.user
+                workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
             )
             self.playground.create_debian_environment(
                 codename="bookworm", workspace=workspace
@@ -552,7 +552,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
 
         for workspace in (workspace1, workspace2):
             self.playground.create_group_role(
-                workspace, Workspace.Roles.OWNER, self.scenario.user
+                workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
             )
             self.playground.create_debian_environment(
                 codename="bookworm", workspace=workspace
@@ -874,7 +874,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         # A user with permission to see the private workspace sees its work
         # requests.
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         response = self.client.get(
             reverse("api:work-requests"),
@@ -1049,7 +1049,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
         """Work requests in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         work_request = self.create_test_work_request(
             workspace=private_workspace
@@ -1319,7 +1319,7 @@ class WorkRequestRetryViewTests(TestCase):
         """Retrying in a private workspace succeeds with `can_display`."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.work_request.workspace = private_workspace
         self.work_request.status = WorkRequest.Statuses.ABORTED
@@ -1621,7 +1621,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         self.work_request.workspace = workspace
         self.work_request.save()
         self.playground.create_group_role(
-            workspace, Workspace.Roles.OWNER, self.scenario.user
+            workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
 
         response = self.post(
@@ -1666,7 +1666,7 @@ class WorkRequestUnblockViewTests(WorkRequestTestCase):
         """Unblocking in a private workspace succeeds with `can_display`."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.work_request.workspace = private_workspace
         self.work_request.save()
@@ -1978,7 +1978,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         """Work requests in private workspaces 200 to the authorized."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.work_request.workspace = private_workspace
         self.work_request.save()
@@ -2269,7 +2269,7 @@ class WorkRequestExternalDebsignViewTests(WorkRequestTestCase):
         """`POST` in a private workspace succeeds with `can_display`."""
         private_workspace = self.playground.create_workspace(name="Private")
         self.playground.create_group_role(
-            private_workspace, Workspace.Roles.OWNER, self.scenario.user
+            private_workspace, Workspace.Roles.OWNER, users=[self.scenario.user]
         )
         self.work_request.workspace = private_workspace
         self.work_request.save()

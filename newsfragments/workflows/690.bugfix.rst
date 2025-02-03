@@ -1,0 +1,1 @@
+Fix handling of dependencies between workflows.  In most cases workflows themselves shouldn't have dependencies, but the :ref:`sbuild <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source <workflow-make-signed-source>` is an exception.
