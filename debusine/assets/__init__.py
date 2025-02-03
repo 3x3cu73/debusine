@@ -12,6 +12,8 @@
 from debusine.assets.models import (
     AssetCategory,
     BaseAssetDataModel,
+    CloudProviderAccountData,
+    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
     asset_class_from_category,
@@ -20,6 +22,8 @@ from debusine.assets.models import (
 __all__ = [
     "AssetCategory",
     "BaseAssetDataModel",
+    "CloudProviderAccountData",
+    "CloudProvidersType",
     "KeyPurpose",
     "SigningKeyData",
     "asset_class_from_category",
