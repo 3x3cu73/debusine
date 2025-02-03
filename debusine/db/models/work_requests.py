@@ -702,6 +702,16 @@ class WorkRequest(models.Model):
         null=True,
         blank=True,
     )
+    configured_task_data = JSONField(
+        null=True,
+        blank=True,
+        encoder=DjangoJSONEncoder,
+        help_text="task_data with task configuration applied",
+    )
+    version = models.IntegerField(
+        default=0,
+        help_text="version of the code that computed the dynamic task data",
+    )
 
     class Meta(TypedModelMeta):
         indexes = [

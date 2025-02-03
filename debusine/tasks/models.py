@@ -564,7 +564,8 @@ class BaseTaskData(BaseTaskDataModel):
     validation.
     """
 
-    pass
+    #: debusine:task-configuration collection to use to configure the task
+    task_configuration: LookupSingle | None = None
 
 
 class BaseTaskDataWithExecutor(BaseTaskData):
@@ -602,6 +603,12 @@ class BaseDynamicTaskData(BaseTaskDataModel):
     #: meant to represent some of the task parameters that can significantly
     #: alter the runtime behaviour of the task.
     runtime_context: str | None = None
+
+    #: Result of the collection lookup of the task_configuration field
+    task_configuration_id: int | None = None
+
+    #: Name of the configuration context
+    configuration_context: str | None = None
 
 
 class BaseDynamicTaskDataWithExecutor(BaseDynamicTaskData):
