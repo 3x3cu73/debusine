@@ -279,6 +279,17 @@ class ConfigureOnServerTests(TaskConfigTestCase):
             },
         )
         self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        self.assertEqual(
             self.work_request.dynamic_task_data,
             {
                 "binnmu_maintainer": (
@@ -321,7 +332,20 @@ class ConfigureOnServerTests(TaskConfigTestCase):
                 "task_configuration": "test@debusine:task-configuration",
             },
         )
-        # It does however affect dynamic_task_data
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "build_profiles": ["nodoc"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It also affects dynamic_task_data
         self.assertEqual(
             self.work_request.dynamic_task_data,
             {

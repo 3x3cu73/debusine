@@ -450,6 +450,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             raise TaskConfigError(
                 "Configured task data is invalid", original_exception=exc
             )
+        work_request.configured_task_data = configured_task_data
 
         dynamic_task_data = self.compute_dynamic_data(task_database)
         if dynamic_task_data is not None:
