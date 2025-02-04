@@ -42,13 +42,13 @@ from debusine.client.models import (
     FilesResponseType,
     StrMaxLength255,
 )
+from debusine.db.models.task_database import ServerSideTaskDatabaseInterface
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    ServerSideTaskDatabaseInterface,
     TaskDatabaseInterface,
 )
 from debusine.utils import extract_generic_type_arguments

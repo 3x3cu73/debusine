@@ -18,13 +18,10 @@ interface that is implemented by server code.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, TYPE_CHECKING, overload
+from typing import overload
 
 from debusine.artifacts.models import ArtifactData, CollectionCategory
 from debusine.tasks.models import LookupMultiple, LookupSingle
-
-if TYPE_CHECKING:
-    from debusine.db.models import Collection, WorkRequest
 
 
 @dataclass
@@ -115,40 +112,3 @@ class TaskDatabaseInterface(ABC):
     @abstractmethod
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
-
-
-class ServerSideTaskDatabaseInterface(TaskDatabaseInterface, ABC):
-    """TaskDatabaseInterface with server-side database access."""
-
-    work_request: "WorkRequest"
-
-    def apply_configuration(
-        self, task_data: dict[str, Any], config_collection: "Collection"
-    ) -> dict[str, Any]:
-        """
-        Apply task configuration from config_collection.
-
-        :param task_data: the original task data
-        :param config_collection: the Collection with configuration data
-        :return: the new task data with configuration applied
-        """
-        # TODO: look up matching collection items
-        # TODO: look up referenced templates
-        # TODO: build the configuration stack
-        # TODO: flatten the configuration stack into a configuration entry
-        new_task_data = task_data.copy()
-        # TODO: default_values, override_values = get_merged_task_configuration()
-        default_values: dict[str, Any] = {}
-        override_values: dict[str, Any] = {}
-
-        # Apply default values (add missing values, but also replace explicit
-        # None values)
-        for k, v in default_values.items():
-            # TODO: is this intentionally checking for existing values set to
-            # None, or can it be new_task_data.setdefault(k, v)?
-            if new_task_data.get(k) is None:
-                new_task_data[k] = v
-
-        # Apply overrides
-        new_task_data.update(override_values)
-        return new_task_data

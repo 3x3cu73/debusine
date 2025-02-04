@@ -52,6 +52,7 @@ from typing import (
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
     from debusine.db.models import Collection
+    from debusine.db.models.task_database import ServerSideTaskDatabaseInterface
 
 from debusine.artifacts import WorkRequestDebugLogs
 from debusine.artifacts.models import CollectionCategory
@@ -84,10 +85,7 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.tasks.server import (
-    ServerSideTaskDatabaseInterface,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.server import TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -426,7 +424,7 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         return True
 
     def configure_on_server(
-        self, task_database: ServerSideTaskDatabaseInterface
+        self, task_database: "ServerSideTaskDatabaseInterface"
     ) -> None:
         """Perform the server-side configuration for this task."""
         # Import here to avoid requiring django for the other methods
