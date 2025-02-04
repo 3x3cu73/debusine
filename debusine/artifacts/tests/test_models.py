@@ -192,6 +192,22 @@ class DebusineTaskConfigurationTests(TestCase):
                 kwargs: dict[str, Any] = {name: value}
                 data_models.DebusineTaskConfiguration(template="test", **kwargs)
 
+    def test_get_lookup_names(self) -> None:
+        """Test get_lookup_names."""
+        f = data_models.DebusineTaskConfiguration.get_lookup_names
+        for args, expected in (
+            (("t", "n", None, None), ["t:n::"]),
+            (("t", "n", "s", None), ["t:n::", "t:n:s:"]),
+            (("t", "n", None, "c"), ["t:n::", "t:n::c"]),
+            (("t", "n", "s", "c"), ["t:n::", "t:n::c", "t:n:s:", "t:n:s:c"]),
+            (
+                ("t", "n", "s", ":"),
+                ["t:n::", "t:n::%3A", "t:n:s:", "t:n:s:%3A"],
+            ),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(f(*args), expected)
+
 
 class EmptyArtifactDataTest(TestCase):
     """Test the EmptyArtifactData model."""
