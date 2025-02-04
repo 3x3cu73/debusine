@@ -26,6 +26,7 @@ from typing import Any
 import debusine.utils
 from debusine.artifacts import BinaryPackages
 from debusine.artifacts.models import (
+    ArtifactCategory,
     CollectionCategory,
     DebianSystemTarball,
     DebianUpload,
@@ -35,7 +36,6 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
-    TaskConfigError,
 )
 from debusine.tasks.executors import ExecutorImageCategory
 from debusine.tasks.models import PiupartsData, PiupartsDynamicData
@@ -82,25 +82,20 @@ class Piuparts(
             set_backend=False,
         )
 
-        if not isinstance(base_tgz.data, DebianSystemTarball):
-            raise TaskConfigError(
-                self.error_message_unexpected_artifact_category(
-                    "base_tgz",
-                    base_tgz.category,
-                )
-            )
+        self.ensure_artifact_category(
+            "base_tgz", base_tgz.category, (ArtifactCategory.SYSTEM_TARBALL,)
+        )
+        assert isinstance(base_tgz.data, DebianSystemTarball)
 
         for binary_artifact in input_binary_artifacts:
-            if not isinstance(
-                binary_artifact.data,
-                (BinaryPackages, DebianUpload),
-            ):
-                raise TaskConfigError(
-                    self.error_message_unexpected_artifact_category(
-                        "binary_artifact",
-                        binary_artifact.category,
-                    )
-                )
+            self.ensure_artifact_category(
+                "binary_artifact",
+                binary_artifact.category,
+                (ArtifactCategory.BINARY_PACKAGES, ArtifactCategory.UPLOAD),
+            )
+            assert isinstance(
+                binary_artifact.data, (BinaryPackages, DebianUpload)
+            )
             package_name = get_source_package_name(binary_artifact.data)
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"

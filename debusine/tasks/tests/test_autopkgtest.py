@@ -665,7 +665,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
         """
         Test compute_dynamic_data raise TaskConfigError.
 
-        binary_artifact's category is unexpected.
+        source_artifact's category is unexpected.
         """
         binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
         self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
@@ -686,7 +686,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 # input.source_artifact
                 (5, None): ArtifactInfo(
                     id=5,
-                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    category=ArtifactCategory.BINARY_PACKAGE,
                     data=DebianBinaryPackage(
                         srcpkg_name="hello",
                         srcpkg_version="1.0",
@@ -727,8 +727,9 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "binary_artifact: unexpected artifact category: "
-            "debian:source-package",
+            "^input__source_artifact: unexpected artifact "
+            "category: debian:binary-package. Valid categories: "
+            "debian:source-package, debian:upload$",
         ):
             self.task.compute_dynamic_data(task_db)
 

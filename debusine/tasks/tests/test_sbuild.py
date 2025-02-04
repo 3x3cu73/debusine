@@ -183,8 +183,8 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "input_source_artifact: unexpected artifact category: "
-            "debian:binary-packages",
+            "^input_source_artifact: unexpected artifact category: "
+            "debian:binary-packages. Valid categories: debian:source-package$",
         ):
             self.task.compute_dynamic_data(task_db)
 

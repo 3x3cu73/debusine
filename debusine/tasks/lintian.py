@@ -17,6 +17,7 @@ from debian import debfile
 from debusine import utils
 from debusine.artifacts import LintianArtifact
 from debusine.artifacts.models import (
+    ArtifactCategory,
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
@@ -27,7 +28,7 @@ from debusine.artifacts.models import (
     get_source_package_name,
 )
 from debusine.client.models import RelationType
-from debusine.tasks import BaseTaskWithExecutor, RunCommandTask, TaskConfigError
+from debusine.tasks import BaseTaskWithExecutor, RunCommandTask
 from debusine.tasks.models import (
     LintianData,
     LintianDynamicData,
@@ -105,39 +106,38 @@ class Lintian(
         input_binary_artifacts = task_database.lookup_multiple_artifacts(
             self.data.input.binary_artifacts
         )
-        subject = None
 
-        # Validate and get subject if possible of input_source_artifact
+        subject = None
         if input_source_artifact is not None:
-            if not isinstance(
-                input_source_artifact.data,
-                (DebianSourcePackage, DebianUpload),
-            ):
-                raise TaskConfigError(
-                    self.error_message_unexpected_artifact_category(
-                        "input__source_artifact",
-                        input_source_artifact.category,
-                    )
-                )
+            self.ensure_artifact_category(
+                "input__source_artifact",
+                input_source_artifact.category,
+                (
+                    ArtifactCategory.SOURCE_PACKAGE,
+                    ArtifactCategory.UPLOAD,
+                ),
+            )
+            assert isinstance(
+                input_source_artifact.data, (DebianSourcePackage, DebianUpload)
+            )
             subject = get_source_package_name(input_source_artifact.data)
 
         # Validate input_binary_artifacts and get subject
         if input_binary_artifacts:
             for binary_artifact in input_binary_artifacts:
-                if not isinstance(
-                    binary_artifact.data,
+                self.ensure_artifact_category(
+                    "input__binary_artifact",
+                    binary_artifact.category,
                     (
-                        DebianBinaryPackage,
-                        DebianBinaryPackages,
-                        DebianUpload,
+                        ArtifactCategory.BINARY_PACKAGE,
+                        ArtifactCategory.BINARY_PACKAGES,
+                        ArtifactCategory.UPLOAD,
                     ),
-                ):
-                    raise TaskConfigError(
-                        self.error_message_unexpected_artifact_category(
-                            "input__binary_artifact",
-                            binary_artifact.category,
-                        )
-                    )
+                )
+                assert isinstance(
+                    binary_artifact.data,
+                    (DebianBinaryPackage, DebianBinaryPackages, DebianUpload),
+                )
 
                 if subject is None:
                     subject = get_source_package_name(binary_artifact.data)
@@ -164,13 +164,12 @@ class Lintian(
             )
             environment_id = environment.id
 
-            if not isinstance(environment.data, DebianSystemTarball):
-                raise TaskConfigError(
-                    self.error_message_unexpected_artifact_category(
-                        "environment",
-                        environment.category,
-                    )
-                )
+            self.ensure_artifact_category(
+                "environment",
+                environment.category,
+                (ArtifactCategory.SYSTEM_TARBALL,),
+            )
+            assert isinstance(environment.data, DebianSystemTarball)
 
             runtime_context = f"{what_str}:{environment.data.codename}"
 

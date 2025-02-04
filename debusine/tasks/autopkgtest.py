@@ -22,6 +22,7 @@ except ImportError:
 from debusine import utils
 from debusine.artifacts.local_artifact import AutopkgtestArtifact
 from debusine.artifacts.models import (
+    ArtifactCategory,
     CollectionCategory,
     DebianAutopkgtest,
     DebianAutopkgtestResult,
@@ -35,7 +36,6 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
-    TaskConfigError,
 )
 from debusine.tasks.models import AutopkgtestData, AutopkgtestDynamicData
 from debusine.tasks.server import TaskDatabaseInterface
@@ -103,15 +103,14 @@ class Autopkgtest(
             self.data.input.source_artifact
         )
 
-        if not isinstance(
+        self.ensure_artifact_category(
+            "input__source_artifact",
+            input_source_artifact.category,
+            (ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD),
+        )
+        assert isinstance(
             input_source_artifact.data, (DebianSourcePackage, DebianUpload)
-        ):
-            raise TaskConfigError(
-                self.error_message_unexpected_artifact_category(
-                    "binary_artifact",
-                    input_source_artifact.category,
-                )
-            )
+        )
 
         package_name = get_source_package_name(input_source_artifact.data)
 

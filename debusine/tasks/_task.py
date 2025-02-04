@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -278,6 +278,20 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             f"{configuration_key}: unexpected artifact category: "
             f"{artifact_category}"
         )
+
+    @staticmethod
+    def ensure_artifact_category(
+        configuration_key: str,
+        artifact_category: str,
+        expected_categories: tuple[ArtifactCategory, ...],
+    ) -> None:
+        """Raise TaskConfigError if artifact_category is not expected."""
+        if artifact_category not in expected_categories:
+            valid_categories = ", ".join(sorted(expected_categories))
+            raise TaskConfigError(
+                f"{configuration_key}: unexpected artifact category: "
+                f"{artifact_category}. Valid categories: {valid_categories}"
+            )
 
     @overload
     def open_debug_log_file(

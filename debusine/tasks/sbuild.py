@@ -47,7 +47,6 @@ from debusine.tasks import (
     BaseTaskWithExecutor,
     ExtraRepositoryMixin,
     RunCommandTask,
-    TaskConfigError,
 )
 from debusine.tasks.models import SbuildData, SbuildDynamicData
 from debusine.tasks.sbuild_validator_mixin import SbuildValidatorMixin
@@ -87,13 +86,12 @@ class Sbuild(
             self.data.input.source_artifact
         )
 
-        if not isinstance(input_source_artifact.data, DebianSourcePackage):
-            raise TaskConfigError(
-                self.error_message_unexpected_artifact_category(
-                    "input_source_artifact",
-                    input_source_artifact.category,
-                )
-            )
+        self.ensure_artifact_category(
+            "input_source_artifact",
+            input_source_artifact.category,
+            (ArtifactCategory.SOURCE_PACKAGE,),
+        )
+        assert isinstance(input_source_artifact.data, DebianSourcePackage)
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 

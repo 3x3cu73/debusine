@@ -242,7 +242,8 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "base_tgz: unexpected artifact category: debian:source-package",
+            "^base_tgz: unexpected artifact category: debian:source-package. "
+            "Valid categories: debian:system-tarball$",
         ):
             self.task.compute_dynamic_data(task_db),
 
@@ -288,8 +289,9 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "binary_artifact: unexpected artifact category: "
-            "debian:system-tarball",
+            "^binary_artifact: unexpected artifact category: "
+            "debian:system-tarball. Valid categories: debian:binary-packages, "
+            "debian:upload$",
         ):
             self.task.compute_dynamic_data(task_db)
 
