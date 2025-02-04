@@ -269,17 +269,6 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             file.writelines([line + "\n" for line in lines])
 
     @staticmethod
-    def error_message_unexpected_artifact_category(
-        configuration_key: str,
-        artifact_category: str,
-    ) -> str:
-        """Generate an error message for unexpected artifact categories."""
-        return (
-            f"{configuration_key}: unexpected artifact category: "
-            f"{artifact_category}"
-        )
-
-    @staticmethod
     def ensure_artifact_category(
         configuration_key: str,
         artifact_category: str,
