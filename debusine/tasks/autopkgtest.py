@@ -104,7 +104,7 @@ class Autopkgtest(
         )
 
         self.ensure_artifact_category(
-            "input__source_artifact",
+            "input.source_artifact",
             input_source_artifact.category,
             (ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD),
         )

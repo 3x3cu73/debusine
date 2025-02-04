@@ -87,7 +87,7 @@ class Sbuild(
         )
 
         self.ensure_artifact_category(
-            "input_source_artifact",
+            "input.source_artifact",
             input_source_artifact.category,
             (ArtifactCategory.SOURCE_PACKAGE,),
         )

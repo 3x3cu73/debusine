@@ -727,7 +727,7 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            "^input__source_artifact: unexpected artifact "
+            "^input.source_artifact: unexpected artifact "
             "category: debian:binary-package. Valid categories: "
             "debian:source-package, debian:upload$",
         ):

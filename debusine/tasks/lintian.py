@@ -110,7 +110,7 @@ class Lintian(
         subject = None
         if input_source_artifact is not None:
             self.ensure_artifact_category(
-                "input__source_artifact",
+                "input.source_artifact",
                 input_source_artifact.category,
                 (
                     ArtifactCategory.SOURCE_PACKAGE,
@@ -126,7 +126,7 @@ class Lintian(
         if input_binary_artifacts:
             for binary_artifact in input_binary_artifacts:
                 self.ensure_artifact_category(
-                    "input__binary_artifact",
+                    "input.binary_artifact",
                     binary_artifact.category,
                     (
                         ArtifactCategory.BINARY_PACKAGE,
