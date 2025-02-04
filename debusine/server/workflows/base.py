@@ -259,21 +259,16 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             ]
         )
 
-        event_reactions = work_request.event_reactions
-
         artifact_filters = artifact_filters or {}
-
-        event_reactions.on_success.append(
+        work_request.add_event_reaction(
+            "on_success",
             ActionUpdateCollectionWithArtifacts(
                 collection="internal@collections",
                 name_template=name,
                 variables=data,
                 artifact_filters={**artifact_filters, "category": category},
-            )
+            ),
         )
-
-        work_request.event_reactions = event_reactions
-        work_request.save()
 
     @staticmethod
     def requires_artifact(

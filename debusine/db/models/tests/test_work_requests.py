@@ -2916,6 +2916,45 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
+    def test_add_event_reaction(self) -> None:
+        """`add_event_reaction` is idempotent."""
+        update_collection_with_artifacts = ActionUpdateCollectionWithArtifacts(
+            collection="internal@collections",
+            name_template="test",
+            artifact_filters={"category": ArtifactCategory.TEST},
+        )
+        self.work_request.add_event_reaction(
+            "on_success", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(on_success=[update_collection_with_artifacts]),
+        )
+
+        self.work_request.add_event_reaction(
+            "on_success", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(on_success=[update_collection_with_artifacts]),
+        )
+
+        send_notification = ActionSendNotification(channel="test")
+        self.work_request.add_event_reaction("on_success", send_notification)
+        self.work_request.add_event_reaction(
+            "on_failure", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(
+                on_success=[
+                    update_collection_with_artifacts,
+                    send_notification,
+                ],
+                on_failure=[update_collection_with_artifacts],
+            ),
+        )
+
     def test_create_child_non_workflow(self) -> None:
         """Non-WORKFLOW work requests may not have children."""
         with self.assertRaisesRegex(

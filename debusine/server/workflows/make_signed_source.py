@@ -137,8 +137,8 @@ class MakeSignedSourceWorkflow(
         self.requires_artifact(wr, template_artifact)
         self.requires_artifact(wr, binary_artifacts)
 
-        event_reactions = wr.event_reactions
-        event_reactions.on_success.append(
+        wr.add_event_reaction(
+            "on_success",
             ActionUpdateCollectionWithArtifacts(
                 collection="internal@collections",
                 name_template=(
@@ -151,10 +151,8 @@ class MakeSignedSourceWorkflow(
                     "architecture": architecture,
                 },
                 artifact_filters={"category": ArtifactCategory.SIGNING_INPUT},
-            )
+            ),
         )
-        wr.event_reactions = event_reactions
-        wr.save()
         lookup = LookupMultiple.parse_obj(
             {
                 "collection": "internal@collections",
@@ -193,8 +191,8 @@ class MakeSignedSourceWorkflow(
 
         wr.add_dependency(extract_for_signing_wr)
 
-        event_reactions = wr.event_reactions
-        event_reactions.on_success.append(
+        wr.add_event_reaction(
+            "on_success",
             ActionUpdateCollectionWithArtifacts(
                 collection="internal@collections",
                 name_template="signed-{architecture}-{binary_package_name}",
@@ -205,10 +203,8 @@ class MakeSignedSourceWorkflow(
                     "architecture": architecture,
                 },
                 artifact_filters={"category": ArtifactCategory.SIGNING_OUTPUT},
-            )
+            ),
         )
-        wr.event_reactions = event_reactions
-        wr.save()
         lookup = LookupMultiple.parse_obj(
             {
                 "collection": "internal@collections",
