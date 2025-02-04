@@ -281,6 +281,27 @@ class GetNextWorkRequestViewTests(WorkRequestTestCase):
 
         self.assertEqual(work_request.status, WorkRequest.Statuses.RUNNING)
 
+    def test_get_work_request_configured_task_data(self) -> None:
+        """Get a WorkRequest shows configured task data."""
+        work_request = self.create_work_request(
+            WorkRequest.Statuses.PENDING,
+            datetime(2022, 1, 5, 10, 13, 20, 204242, tz.utc),
+        )
+        work_request.task_data = {"test": 1}
+        work_request.configured_task_data = {"test": 2}
+        work_request.save()
+
+        # Request
+        response = self.client.get(
+            reverse('api:work-request-get-next'),
+            headers={"token": self.token.key},
+        )
+
+        # Assert that we got the WorkRequest running
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.check_response_for_work_request(response, work_request)
+        self.assertEqual(response.json()["task_data"], {"test": 2})
+
     def test_get_older_pending(self) -> None:
         """View return the older pending work request."""
         # Create WorkRequest pending
