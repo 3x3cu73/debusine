@@ -21,7 +21,7 @@ from debusine.assets import (
     SigningKeyData,
 )
 from debusine.db.context import context
-from debusine.db.models import Asset
+from debusine.db.models import Asset, Workspace
 from debusine.db.models.assets import AssetRoles, AssetUsage, AssetUsageRole
 from debusine.db.models.scopes import ScopeRoles
 from debusine.tasks.models import WorkerType
@@ -63,6 +63,27 @@ class AssetManagerTests(TestCase):
             self.assertEqual(Asset.objects.can_display(user).count(), 1)
             self.assertEqual(Asset.objects.can_display(user).first(), asset)
 
+    def test_can_display_cloud_provider_accounts(self) -> None:
+        default_workspace = self.playground.get_default_workspace()
+        user = self.playground.get_default_user()
+        asset = self.playground.create_asset(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            workspace=default_workspace,
+            data=CloudProviderAccountData(
+                provider_type=CloudProvidersType.AWS,
+                name="test",
+                credentials={},
+                entry_points=None,
+            ).dict(),
+            created_by=user,
+        )
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
+
+        with context.local():
+            context.set_scope(default_workspace.scope)
+            context.set_user(user)
+            self.assertQuerySetEqual(Asset.objects.can_display(user), [])
+
     def test_can_manage_permissions(self) -> None:
         """Test can_manage_permissions()."""
         user = self.playground.get_default_user()
@@ -99,11 +120,13 @@ class AssetTests(TestCase):
             created_by=self.playground.get_default_user(),
         )
 
-    def create_cloud_provider_account_asset(self) -> Asset:
+    def create_cloud_provider_account_asset(
+        self, workspace: Workspace | None
+    ) -> Asset:
         """Create an unsaved cloud-provider-account Asset."""
         return Asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
-            workspace=None,
+            workspace=workspace,
             data=CloudProviderAccountData(
                 provider_type=CloudProvidersType.AWS,
                 name="test",
@@ -172,8 +195,19 @@ class AssetTests(TestCase):
             self.assertTrue(asset.can_create(AnonymousUser()))
 
     def test_can_create_no_workspace(self) -> None:
-        asset = self.create_cloud_provider_account_asset()
+        asset = self.create_cloud_provider_account_asset(workspace=None)
         user = self.playground.get_default_user()
+        self.assertFalse(asset.can_create(user))
+
+    def test_can_create_cloud_provider_account(self) -> None:
+        asset = self.create_cloud_provider_account_asset(
+            workspace=self.playground.get_default_workspace()
+        )
+        user = self.playground.get_default_user()
+        assert asset.workspace
+        self.playground.create_group_role(
+            asset.workspace.scope, ScopeRoles.OWNER, users=[user]
+        )
         self.assertFalse(asset.can_create(user))
 
     def test_data_model(self) -> None:

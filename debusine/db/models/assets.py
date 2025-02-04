@@ -54,7 +54,9 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
     def can_display(self, user: PermissionUser) -> "AssetQuerySet[A]":
         """Keep only Assets that can be displayed."""
         # Delegate to workspace can_display check
-        return self.filter(workspace__in=Workspace.objects.can_display(user))
+        return self.filter(
+            workspace__in=Workspace.objects.can_display(user)
+        ).exclude(category=AssetCategory.CLOUD_PROVIDER_ACCOUNT)
 
     @permission_filter
     def can_manage_permissions(
@@ -177,6 +179,9 @@ class Asset(models.Model):
         if user is None or not user.is_authenticated:
             return False
         if not self.workspace:
+            return False
+        if self.category == AssetCategory.CLOUD_PROVIDER_ACCOUNT:
+            # Not currently creatable through the API
             return False
         return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
 
