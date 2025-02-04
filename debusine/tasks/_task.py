@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import ArtifactData, CollectionCategory
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -267,21 +267,6 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         """
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
-
-    @staticmethod
-    def error_message_unexpected_artifact_type(
-        configuration_key: str,
-        artifact_info: ArtifactData,
-        expected_types: tuple[type, ...],
-    ) -> str:
-        """Generate an error message for unexpected artifact types."""
-        expected_type_names = ", ".join(
-            sorted(t.__name__ for t in expected_types)
-        )
-        return (
-            f"{configuration_key} type is {type(artifact_info).__name__}, "
-            f"expected one of {expected_type_names}"
-        )
 
     @staticmethod
     def error_message_unexpected_artifact_category(
