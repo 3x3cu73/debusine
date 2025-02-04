@@ -19,3 +19,4 @@ Development blueprints
     url-redesign
     url-user-redesign
     dynamic-storage
+    dynamic-compute

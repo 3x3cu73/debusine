@@ -176,23 +176,15 @@ class Workspaces(Printer):
         Column("name", 'Name'),
         Column("public", 'Public'),
         Column("expiration", 'Default Expiration Delay (days)'),
-        Column("default_file_store", 'Default File Store'),
-        Column("other_file_store", '# Other File Stores'),
     ]
 
     def rows(self, qs: QuerySet[Any]) -> Generator[list[Any], None, None]:
         """Generate rows to display."""
         for workspace in qs.order_by('id'):
-            store_desc = (
-                f"{workspace.default_file_store.name}"
-                f" ({workspace.default_file_store.backend})"
-            )
             yield [
                 str(workspace),
                 workspace.public,
                 workspace.default_expiration_delay.days or "Never",
-                store_desc,
-                workspace.other_file_stores.count(),
             ]
 
 

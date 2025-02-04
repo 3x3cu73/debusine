@@ -37,7 +37,7 @@ from debusine.db.models.files import (
     FileStore,
     default_file_store,
 )
-from debusine.db.models.scopes import Scope
+from debusine.db.models.scopes import FileStoreInScope, Scope
 from debusine.db.models.work_requests import (
     NotificationChannel,
     TaskDatabase,
@@ -65,6 +65,7 @@ __all__ = [
     "FileInArtifact",
     "FileInStore",
     "FileStore",
+    "FileStoreInScope",
     "FileUpload",
     "Group",
     "Identity",

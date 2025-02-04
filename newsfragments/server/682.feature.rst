@@ -1,0 +1,1 @@
+Add ``debusine-admin scope add_file_store``, ``debusine-admin scope edit_file_store``, and ``debusine-admin scope remove_file_store`` commands.

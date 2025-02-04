@@ -222,14 +222,12 @@ class TestCaseTests(TestCase):
 
         self.assertEqual(artifact.fileinartifact_set.all().count(), len(paths))
 
-        file_backend = (
-            artifact.workspace.default_file_store.get_backend_object()
-        )
-
         files_in_artifact = artifact.fileinartifact_set.all().order_by("path")
 
         for file_in_artifact in files_in_artifact:
-            local_path = file_backend.get_local_path(file_in_artifact.file)
+            file = file_in_artifact.file
+            file_backend = artifact.workspace.scope.download_file_backend(file)
+            local_path = file_backend.get_local_path(file)
             assert local_path is not None
             self.assertEqual(
                 local_path.read_bytes(), files_contents[file_in_artifact.path]

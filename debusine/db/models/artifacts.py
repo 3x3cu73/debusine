@@ -124,8 +124,6 @@ class ArtifactManager(models.Manager["Artifact"]):
         created_by_work_request: Optional["WorkRequest"] = None,
     ) -> "Artifact":
         """Return a new Artifact based on a :class:`LocalArtifact`."""
-        file_store = workspace.default_file_store.get_backend_object()
-
         artifact = Artifact.objects.create(
             category=local_artifact.category,
             workspace=workspace,
@@ -135,7 +133,8 @@ class ArtifactManager(models.Manager["Artifact"]):
 
         for artifact_path, local_path in local_artifact.files.items():
             file = File.from_local_path(local_path)
-            file_store.add_file(local_path, fileobj=file)
+            file_backend = workspace.scope.upload_file_backend(file)
+            file_backend.add_file(local_path, fileobj=file)
             FileInArtifact.objects.create(
                 artifact=artifact, path=artifact_path, file=file, complete=True
             )

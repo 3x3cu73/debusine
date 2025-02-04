@@ -15,7 +15,7 @@ from typing import ClassVar
 import yaml
 
 from debusine.db.context import context
-from debusine.db.models import FileStore, Workspace
+from debusine.db.models import Workspace
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
 from debusine.test.django import TestCase
@@ -43,12 +43,6 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
         ws3 = cls.playground.create_workspace(
             scope=scope2, name="TestWorkspace3WithOtherWorkspaces"
         )
-        filestore = FileStore.objects.create(
-            name="secondary",
-            backend=FileStore.BackendChoices.LOCAL,
-            configuration={},
-        )
-        ws3.other_file_stores.add(filestore)
 
         ws4 = cls.playground.create_workspace(
             scope=scope2, name="TestWorkspace4WithExpiration"
@@ -76,10 +70,6 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
             output.col(2),
             [_format_expiration(ws) for ws in self.workspaces],
         )
-        self.assertEqual(
-            output.col(4),
-            [str(ws.other_file_stores.count()) for ws in self.workspaces],
-        )
 
     def test_list_workspaces_yaml(self) -> None:
         """List workspace command prints yaml workspace information."""
@@ -89,31 +79,23 @@ class ListWorkspacesCommandTests(TabularOutputTests, TestCase):
             data,
             [
                 {
-                    'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'debusine/System',
-                    'other_file_store': 0,
                     'public': True,
                 },
                 {
-                    'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'scope2/TestWorkspace2Public',
-                    'other_file_store': 0,
                     'public': True,
                 },
                 {
-                    'default_file_store': 'Default (Memory)',
                     'expiration': 'Never',
                     'name': 'scope2/TestWorkspace3WithOtherWorkspaces',
-                    'other_file_store': 1,
                     'public': False,
                 },
                 {
-                    'default_file_store': 'Default (Memory)',
                     'expiration': 400,
                     'name': 'scope2/TestWorkspace4WithExpiration',
-                    'other_file_store': 0,
                     'public': False,
                 },
             ],

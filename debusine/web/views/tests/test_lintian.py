@@ -13,6 +13,7 @@ import uuid
 from pathlib import Path
 from typing import ClassVar
 
+from django.db.models import F
 from django.http import HttpResponseBase
 from django.template.loader import get_template
 
@@ -143,9 +144,9 @@ class LintianViewTests(TestCase):
         :param contents: contents written into the file that is added in the
           artifact
         """
-        file_backend = (
-            artifact.workspace.default_file_store.get_backend_object()
-        )
+        file_backend = artifact.workspace.scope.file_stores.order_by(
+            F("filestoreinscope__upload_priority").desc(nulls_last=True)
+        )[0].get_backend_object()
         if complete:
             fileobj = self.playground.create_file_in_backend(
                 file_backend, contents

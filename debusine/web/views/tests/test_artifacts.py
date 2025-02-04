@@ -40,7 +40,6 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
-from debusine.server.file_backend.local import LocalFileBackend
 from debusine.test.django import (
     AllowAll,
     DenyAll,
@@ -1449,12 +1448,13 @@ class CreateArtifactViewTests(TestCase):
         # Verify uploaded files
         self.assertEqual(artifact.fileinartifact_set.count(), len(files))
 
-        local_file_backend = LocalFileBackend(workspace.default_file_store)
-
         for file_in_artifact, file_to_upload in zip(
             artifact.fileinartifact_set.all().order_by("id"), files
         ):
-            with local_file_backend.get_stream(file_in_artifact.file) as file:
+            file_backend = workspace.scope.download_file_backend(
+                file_in_artifact.file
+            )
+            with file_backend.get_stream(file_in_artifact.file) as file:
                 assert file_to_upload.file is not None
                 file_to_upload.file.seek(0)
                 content = file_to_upload.file.read()

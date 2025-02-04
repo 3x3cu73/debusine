@@ -280,6 +280,9 @@ views.
 Groups and workspaces can only exist in a single scope. Users are global
 and might be part of multiple scopes.
 
+Since artifacts have to be stored somewhere, scopes also define the set of
+``FileStore`` where files can be stored.
+
 .. _explanation-workspaces:
 
 Workspaces
@@ -289,9 +292,6 @@ A workspace is an administrative concept hosting artifacts and
 collections. Users can get different levels of access to those artifacts
 and collections by being granted different roles on the workspace.
 
-Since artifacts have to be stored somewhere, workspaces also define the
-set of ``FileStore`` where files can be stored.
-
 Workspaces have the following important properties:
 
 * public: a boolean which indicates whether the artifacts are publicly
@@ -300,8 +300,6 @@ Workspaces have the following important properties:
 * default_expiration_delay: the minimal duration that a new
   artifact is kept in the workspace before being expired. See
   :ref:`expiration-of-data`.
-* default_file_store: the default ``FileStore`` where newly uploaded files
-  are stored.
 
 .. _explanation-workers:
 

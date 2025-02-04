@@ -11,6 +11,7 @@
 
 import abc
 import enum
+import urllib.parse
 from typing import Any, Literal, cast
 
 try:
@@ -100,6 +101,32 @@ class RuntimeStatistics(BaseArtifactDataModel):
     cpu_count: int | None = None
 
 
+def _validate_task_type(value: str) -> str:
+    """Ensure value is a valid TASK_TYPE."""
+    from debusine.tasks.models import TaskTypes
+
+    # From python 3.13:
+    # if value not in TaskTypes:
+    try:
+        TaskTypes(value)
+    except ValueError:
+        raise ValueError(f"{value!r} is not a valid task type")
+
+    return value
+
+
+def _validate_no_colons(value: str | None) -> str | None:
+    """
+    Check that value, if set, contains no colons.
+
+    This is used, for example, when colons in a value would break the framing
+    of the computed CollectionItem name.
+    """
+    if value is not None and ":" in value:
+        raise ValueError(f"{value!r} may not contain ':'")
+    return value
+
+
 class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     """Pydantic model for historical task runs."""
 
@@ -116,12 +143,81 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     result: str
     runtime_statistics: RuntimeStatistics
 
-    @pydantic.validator("context")
+    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
+        _validate_task_type
+    )
+    _validate_context = pydantic.validator("context", allow_reuse=True)(
+        _validate_no_colons
+    )
+
+
+class DebusineTaskConfiguration(BaseArtifactDataModel):
+    """Pydantic model for task configuration."""
+
+    # Really TaskTypes, but for layering reasons we don't want to import
+    # from debusine.tasks here.
+    task_type: str | None = None
+    task_name: str | None = None
+    subject: str | None = None
+    context: str | None = None
+    template: str | None = None
+
+    use_templates: list[str] = []
+    delete_values: list[str] = []
+    default_values: dict[str, Any] = {}
+    override_values: dict[str, Any] = {}
+    lock_values: list[str] = []
+    comment: str = ""
+
+    def name(self) -> str:
+        """Return the bare data item name for this task configuration."""
+        if self.template is not None:
+            return f"template:{self.template}"
+        else:
+            context = urllib.parse.quote(self.context) if self.context else ''
+            return (
+                f"{self.task_type}:{self.task_name}"
+                f":{self.subject or ''}:{context}"
+            )
+
+    _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
+        _validate_task_type
+    )
+    _validate_task_name = pydantic.validator("task_name", allow_reuse=True)(
+        _validate_no_colons
+    )
+    _validate_subject = pydantic.validator("subject", allow_reuse=True)(
+        _validate_no_colons
+    )
+    _validate_template = pydantic.validator("template", allow_reuse=True)(
+        _validate_no_colons
+    )
+
+    @pydantic.root_validator(allow_reuse=True)
     @classmethod
-    def validate_context(cls, values: str | None) -> str | None:
-        """Check `context` field.  Colons would break item name framing."""
-        if values is not None and ":" in values:
-            raise ValueError(f"Context may not contain ':'; got {values!r}")
+    def template_or_task_match(cls, values: dict[str, Any]) -> dict[str, Any]:
+        """Ensure we have either template or the other 4 match fields."""
+        if values.get("template"):
+            present: list[str] = [
+                name
+                for name in ("task_type", "task_name", "subject", "context")
+                if values.get(name)
+            ]
+            if present:
+                raise ValueError(
+                    f"{', '.join(present)} should be empty if template is set"
+                )
+        else:
+            missing: list[str] = [
+                name
+                for name in ("task_type", "task_name")
+                if not values.get(name)
+            ]
+            if missing:
+                raise ValueError(
+                    f"{', '.join(missing)} should be set for non-template"
+                    " task configuration entries"
+                )
         return values
 
 

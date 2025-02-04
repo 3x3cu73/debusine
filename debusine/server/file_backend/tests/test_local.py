@@ -47,6 +47,7 @@ class LocalFileBackendTests(TestCase):
         """Test LocalFileBackend use setting's directory for Default store."""
         Collection.objects.filter(name="_").delete()
         Workspace.objects.all().delete()
+        self.default_file_store.scopes.clear()
         self.default_file_store.delete()
 
         file_store = FileStore.objects.create(

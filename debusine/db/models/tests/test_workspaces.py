@@ -302,10 +302,7 @@ class WorkspaceTests(TestCase):
 
     def test_workspace_name_validation(self) -> None:
         """Test validation for workspace names."""
-        kwargs = {
-            "scope": self.scenario.scope,
-            "default_file_store": self.playground.get_default_file_store(),
-        }
+        kwargs = {"scope": self.scenario.scope}
         Workspace(name="foo", **kwargs).full_clean()
         Workspace(name="foo_", **kwargs).full_clean()
         with self.assertRaises(ValidationError) as exc:
@@ -319,11 +316,7 @@ class WorkspaceTests(TestCase):
     def test_default_values_fields(self) -> None:
         """Test basic behavior."""
         name = "test"
-        workspace = Workspace(
-            name=name,
-            default_file_store=FileStore.default(),
-            scope=self.scenario.scope,
-        )
+        workspace = Workspace(name=name, scope=self.scenario.scope)
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
@@ -334,13 +327,10 @@ class WorkspaceTests(TestCase):
     @context.disable_permission_checks()
     def test_scoping(self) -> None:
         """Test scoping."""
-        kwargs = {
-            "default_file_store": self.playground.get_default_file_store()
-        }
         scope1 = self.playground.get_or_create_scope("scope1")
         scope2 = self.playground.get_or_create_scope("scope2")
-        Workspace.objects.create(name="test", scope=scope1, **kwargs)
-        Workspace.objects.create(name="test", scope=scope2, **kwargs)
+        Workspace.objects.create(name="test", scope=scope1)
+        Workspace.objects.create(name="test", scope=scope2)
         with (
             transaction.atomic(),
             self.assertRaisesRegex(
@@ -350,7 +340,7 @@ class WorkspaceTests(TestCase):
                 "db_workspace_unique_scope_name",
             ),
         ):
-            Workspace.objects.create(name="test", scope=scope1, **kwargs)
+            Workspace.objects.create(name="test", scope=scope1)
 
     def test_workspace_roles_empty(self) -> None:
         """Test the WORKSPACE_ROLES query filter with no args."""
@@ -568,26 +558,25 @@ class WorkspaceTests(TestCase):
             )
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_default_file_store(self) -> None:
+    def test_file_needs_upload_initial_file_store(self) -> None:
         """
-        Test file_stores and is_file_in_workspace return the correct values.
+        Test file_needs_upload returns the correct values.
 
-        The file is added in the default FileStore.
+        The file is added in the scope's initial FileStore.
         """
         fileobj = self.playground.create_file()
         workspace = default_workspace()
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        scope = workspace.scope
+        initial_file_store = scope.file_stores.get()
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file in store
-        FileInStore.objects.create(
-            file=fileobj, store=workspace.default_file_store
-        )
+        FileInStore.objects.create(file=fileobj, store=initial_file_store)
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file to an artifact in another workspace
         other_workspace = self.playground.create_workspace(name="other")
@@ -599,9 +588,9 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add different but complete file to an artifact in this workspace
         artifact, _ = self.playground.create_artifact(workspace=workspace)
@@ -613,9 +602,9 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add incomplete file to an artifact in this workspace
         file_in_artifact = FileInArtifact.objects.create(
@@ -623,46 +612,47 @@ class WorkspaceTests(TestCase):
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Mark the previous file as complete
         file_in_artifact.complete = True
         file_in_artifact.save()
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj), [workspace.default_file_store]
+            scope.download_file_stores(fileobj), [initial_file_store]
         )
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
     @context.disable_permission_checks()
-    def test_is_file_in_workspace_other_file_stores(self) -> None:
+    def test_file_needs_upload_other_file_store(self) -> None:
         """
-        Test file_stores and is_file_in_workspace return the correct values.
+        Test file_stores and file_needs_upload return the correct values.
 
-        The file is added in a FileStore that is the non-default.
+        The file is added in a FileStore other than the scope's initial one.
         """
         fileobj = self.playground.create_file()
         workspace = default_workspace()
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        scope = workspace.scope
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
-        # Add file in a store which is not the default one
+        # Add file in a store which is not the initial one
         store = FileStore.objects.create(
             name="nas-01", backend=FileStore.BackendChoices.LOCAL
         )
-        workspace.other_file_stores.add(store)
+        scope.file_stores.add(store)
         workspace.refresh_from_db()
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file in the store
         FileInStore.objects.create(file=fileobj, store=store)
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
-        self.assertFalse(workspace.is_file_in_workspace(fileobj))
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
+        self.assertTrue(workspace.file_needs_upload(fileobj))
 
         # Add file to an artifact in this workspace
         artifact, _ = self.playground.create_artifact(workspace=workspace)
@@ -670,19 +660,19 @@ class WorkspaceTests(TestCase):
             artifact=artifact, path="test", file=fileobj, complete=True
         )
 
-        self.assertQuerySetEqual(workspace.file_stores(fileobj), [store])
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [store])
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
-        # Add file to the default store as well
+        # Add file to the initial store as well
         FileInStore.objects.create(
-            file=fileobj, store=workspace.default_file_store
+            file=fileobj, store=scope.file_stores.earliest("id")
         )
 
         self.assertQuerySetEqual(
-            workspace.file_stores(fileobj),
-            [workspace.default_file_store, store],
+            scope.download_file_stores(fileobj),
+            [scope.file_stores.earliest("id"), store],
         )
-        self.assertTrue(workspace.is_file_in_workspace(fileobj))
+        self.assertFalse(workspace.file_needs_upload(fileobj))
 
     def test_str(self) -> None:
         """Test __str__ method."""
@@ -1048,20 +1038,18 @@ class WorkspaceTests(TestCase):
 
     def test_create_checks(self) -> None:
         """Test can_create_workspace hook in save."""
-        kwargs = {"default_file_store": FileStore.default()}
-
         with mock.patch(
             "debusine.db.models.Scope.can_create_workspace"
         ) as pred:
             test1 = Workspace.objects.create(
-                name="test1", scope=self.scenario.scope, **kwargs
+                name="test1", scope=self.scenario.scope
             )
         pred.assert_called_once_with(None)
         self.assertIsNotNone(test1.pk)
 
         with override_permission(Scope, "can_create_workspace", AllowAll):
             test2 = Workspace.objects.create(
-                name="test2", scope=self.scenario.scope, **kwargs
+                name="test2", scope=self.scenario.scope
             )
         self.assertIsNotNone(test2.pk)
 
@@ -1070,7 +1058,7 @@ class WorkspaceTests(TestCase):
                 PermissionDenied, r"None cannot create workspaces in debusine"
             ):
                 Workspace.objects.create(
-                    name="test3", scope=self.scenario.scope, **kwargs
+                    name="test3", scope=self.scenario.scope
                 )
         self.assertQuerySetEqual(Workspace.objects.filter(name="test3"), [])
 
