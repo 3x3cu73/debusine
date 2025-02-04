@@ -1,0 +1,11 @@
+#!/bin/sh
+# Delete and recreate the user's development database in postgres
+#
+# Useful as a quickfix after migration conflicts during development
+(
+    cd /
+    sudo -u postgres dropdb debusine
+    sudo -u postgres createdb -O "$USER" -E UTF8 debusine
+)
+./manage.py migrate
+
