@@ -444,15 +444,20 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
                 early_dynamic_task_data.configuration_context,
             )
         )
+        orig_data = self.data
         try:
-            self.data = self.task_data_type(**configured_task_data)
-        except ValueError as exc:
-            raise TaskConfigError(
-                "Configured task data is invalid", original_exception=exc
-            )
-        work_request.configured_task_data = configured_task_data
+            try:
+                self.data = self.task_data_type(**configured_task_data)
+            except ValueError as exc:
+                raise TaskConfigError(
+                    "Configured task data is invalid", original_exception=exc
+                )
+            work_request.configured_task_data = configured_task_data
 
-        dynamic_task_data = self.compute_dynamic_data(task_database)
+            dynamic_task_data = self.compute_dynamic_data(task_database)
+        finally:
+            self.data = orig_data
+
         if dynamic_task_data is not None:
             if config_collection is not None:
                 dynamic_task_data.task_configuration_id = config_collection.pk
