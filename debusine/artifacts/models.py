@@ -181,6 +181,29 @@ class DebusineTaskConfiguration(BaseArtifactDataModel):
                 f":{self.subject or ''}:{context}"
             )
 
+    @staticmethod
+    def get_lookup_names(
+        task_type: str,
+        task_name: str,
+        subject: str | None,
+        context: str | None,
+    ) -> list[str]:
+        """Compute names to look up to get a task's configuration items."""
+        names: list[str] = []
+        context_encoded = urllib.parse.quote(context) if context else ''
+        # Global (subject=None, context=None)
+        names.append(f"{task_type}:{task_name}::")
+        # Context level (subject=None, context != None)
+        if context_encoded:
+            names.append(f"{task_type}:{task_name}::{context_encoded}")
+        # Subject level (subject != None, context=None)
+        if subject:
+            names.append(f"{task_type}:{task_name}:{subject}:")
+        # Specific-combination level (subject != None, context != None)
+        if subject and context_encoded:
+            names.append(f"{task_type}:{task_name}:{subject}:{context_encoded}")
+        return names
+
     _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
         _validate_task_type
     )
