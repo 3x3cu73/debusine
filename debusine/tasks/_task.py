@@ -51,7 +51,6 @@ from typing import (
 
 if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
-    from debusine.db.models import Collection
     from debusine.db.models.task_database import ServerSideTaskDatabaseInterface
 
 from debusine.artifacts import WorkRequestDebugLogs
@@ -59,7 +58,6 @@ from debusine.artifacts.models import CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
-    LookupChildType,
     RelationType,
     model_to_json_serializable_dict,
 )
@@ -427,38 +425,41 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         self, task_database: "ServerSideTaskDatabaseInterface"
     ) -> None:
         """Perform the server-side configuration for this task."""
-        # Import here to avoid requiring django for the other methods
-        from debusine.server.collections.lookup import lookup_single
-
         work_request = task_database.work_request
-        config_collection: Collection | None = None
 
-        if task_configuration := self.data.task_configuration:
-            lookup_result = lookup_single(
-                lookup=task_configuration,
-                workspace=work_request.workspace,
-                user=work_request.created_by,
-                default_category=CollectionCategory.TASK_CONFIGURATION,
-                workflow_root=work_request.get_workflow_root(),
-                expect_type=LookupChildType.COLLECTION,
-            )
-            config_collection = lookup_result.collection
-            configured_task_data = task_database.apply_configuration(
-                model_to_json_serializable_dict(self.data, exclude_unset=True),
-                config_collection,
-            )
-            work_request.configured_task_data = configured_task_data
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = self.compute_dynamic_data(task_database)
+        if early_dynamic_task_data is None:
+            work_request.dynamic_task_data = None
+            work_request.save()
+            return
 
-        dynamic_task_data = self.compute_dynamic_data(task_database)
-        if dynamic_task_data is not None and config_collection is not None:
-            dynamic_task_data.task_configuration_id = config_collection.pk
-        work_request.dynamic_task_data = (
-            None
-            if dynamic_task_data is None
-            else model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
+        config_collection, configured_task_data = (
+            task_database.apply_configuration(
+                self,
+                early_dynamic_task_data.subject,
+                early_dynamic_task_data.configuration_context,
             )
         )
+        try:
+            self.data = self.task_data_type(**configured_task_data)
+        except ValueError as exc:
+            raise TaskConfigError(
+                "Configured task data is invalid", original_exception=exc
+            )
+
+        dynamic_task_data = self.compute_dynamic_data(task_database)
+        if dynamic_task_data is not None:
+            if config_collection is not None:
+                dynamic_task_data.task_configuration_id = config_collection.pk
+            work_request.dynamic_task_data = model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
+        else:
+            work_request.dynamic_task_data = None
 
         work_request.save()
 
