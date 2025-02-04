@@ -147,7 +147,7 @@ Changes related to the worker requirements feature
   * add a new method ``compute_worker_requirements()`` that can generate
     additional requirements based on the analysis of the task parameters
     (and of the available history if any)
-  * expand ``configure_on_server()`` to transform values coming from
+  * expand ``ServerSideTaskDatabase.configure()`` to transform values coming from
     the ``worker_requirements`` task_data field and from the new
     ``compute_worker_requirements()`` method into real relations with the
     new ``WorkerTag`` model (while respecting the various restrictions).

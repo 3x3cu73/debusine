@@ -213,6 +213,50 @@ class ServerSideTaskDatabaseInterface(TaskDatabaseInterface, ABC):
         new_task_data.update(override_values)
         return config_collection, new_task_data
 
+    def configure(self, task: "BaseTask[Any, Any]") -> None:
+        """Perform server-side task configuration."""
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = task.compute_dynamic_data(self)
+        if early_dynamic_task_data is None:
+            self.work_request.dynamic_task_data = None
+            self.work_request.save()
+            return
+
+        config_collection, configured_task_data = self.apply_configuration(
+            task,
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
+        orig_data = task.data
+        try:
+            try:
+                task.data = task.task_data_type(**configured_task_data)
+            except ValueError as exc:
+                raise TaskConfigError(
+                    "Configured task data is invalid", original_exception=exc
+                )
+            self.work_request.configured_task_data = configured_task_data
+
+            dynamic_task_data = task.compute_dynamic_data(self)
+        finally:
+            task.data = orig_data
+
+        if dynamic_task_data is not None:
+            if config_collection is not None:
+                dynamic_task_data.task_configuration_id = config_collection.pk
+            self.work_request.dynamic_task_data = (
+                model_to_json_serializable_dict(
+                    dynamic_task_data, exclude_unset=True
+                )
+            )
+        else:
+            self.work_request.dynamic_task_data = None
+
+        self.work_request.save()
+
 
 class TaskDatabase(ServerSideTaskDatabaseInterface):
     """Implementation of database interaction in worker tasks."""

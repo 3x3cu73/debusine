@@ -235,7 +235,7 @@ class TaskDatabaseTests(TaskConfigTestCase):
             )
 
 
-class ConfigureOnServerTests(TaskConfigTestCase):
+class ConfigureTests(TaskConfigTestCase):
     """Test the full path of configuring tasks."""
 
     environment: ClassVar[Artifact]
@@ -263,7 +263,7 @@ class ConfigureOnServerTests(TaskConfigTestCase):
     def test_no_task_config(self) -> None:
         """Test without configuration to apply."""
         task = self.work_request.get_task()
-        task.configure_on_server(self.task_database)
+        self.task_database.configure(task)
         # The blueprint does not set this in the task, only in the work_request
         self.assertIsNone(task.dynamic_data)
         self.work_request.refresh_from_db()
@@ -316,7 +316,7 @@ class ConfigureOnServerTests(TaskConfigTestCase):
         self._add_config(entry)
 
         task = self.work_request.get_task()
-        task.configure_on_server(self.task_database)
+        self.task_database.configure(task)
         # The blueprint does not set this in the task, only in the work_request
         self.assertIsNone(task.dynamic_data)
         self.work_request.refresh_from_db()
@@ -381,7 +381,7 @@ class ConfigureOnServerTests(TaskConfigTestCase):
         self.work_request.save()
 
         task = self.work_request.get_task()
-        task.configure_on_server(self.task_database)
+        self.task_database.configure(task)
         # The blueprint does not set this in the task, only in the work_request
         self.assertIsNone(task.dynamic_data)
         self.work_request.refresh_from_db()
@@ -445,7 +445,7 @@ class ConfigureOnServerTests(TaskConfigTestCase):
             TaskConfigError,
             r"(?s)Configured task data is invalid.+extra fields not permitted",
         ):
-            task.configure_on_server(self.task_database)
+            self.task_database.configure(task)
 
     def test_dynamic_task_data_none(self) -> None:
         """Test with empty dynamic task data after config."""
@@ -468,7 +468,7 @@ class ConfigureOnServerTests(TaskConfigTestCase):
                 None,
             ],
         ):
-            task.configure_on_server(self.task_database)
+            self.task_database.configure(task)
         # The blueprint does not set this in the task, only in the work_request
         self.assertIsNone(task.dynamic_data)
         self.work_request.refresh_from_db()
