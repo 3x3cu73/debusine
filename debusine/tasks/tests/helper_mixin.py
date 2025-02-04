@@ -17,15 +17,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import (
-    Any,
-    Generic,
-    Protocol,
-    TYPE_CHECKING,
-    TypeVar,
-    cast,
-    overload,
-)
+from typing import Any, Generic, Protocol, TypeVar, cast, overload
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -42,7 +34,6 @@ from debusine.client.models import (
     FilesResponseType,
     StrMaxLength255,
 )
-from debusine.db.models.task_database import ServerSideTaskDatabaseInterface
 from debusine.tasks import BaseExternalTask, BaseTask
 from debusine.tasks.executors import ExecutorInterface, UnshareInstance
 from debusine.tasks.models import LookupMultiple, LookupSingle
@@ -52,9 +43,6 @@ from debusine.tasks.server import (
     TaskDatabaseInterface,
 )
 from debusine.utils import extract_generic_type_arguments
-
-if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
 ExternalTaskClass = TypeVar(
@@ -163,17 +151,6 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
         return self.settings[setting]
-
-
-class FakeServerSideTaskDatabase(
-    FakeTaskDatabase, ServerSideTaskDatabaseInterface
-):
-    """Simulate a server-side task database."""
-
-    def __init__(self, work_request: "WorkRequest", **kwargs: Any) -> None:
-        """Match the signature of db.models.work_requests.TaskDatabase."""
-        super().__init__(**kwargs)
-        self.work_request = work_request
 
 
 class TaskHelperMixin(Generic[TaskClass]):

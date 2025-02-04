@@ -37,6 +37,7 @@ from debusine.db.models import (
     Workspace,
     default_workspace,
 )
+from debusine.db.models.task_database import ServerSideTaskDatabaseInterface
 from debusine.db.tests.utils import RunInParallelTransaction
 from debusine.server.scheduler import (
     _work_request_changed,
@@ -61,10 +62,7 @@ from debusine.tasks.models import (
     WorkerType,
 )
 from debusine.tasks.server import ArtifactInfo
-from debusine.tasks.tests.helper_mixin import (
-    FakeServerSideTaskDatabase,
-    TestTaskMixin,
-)
+from debusine.tasks.tests.helper_mixin import FakeTaskDatabase, TestTaskMixin
 from debusine.test.django import (
     PlaygroundTestCase,
     TestCase,
@@ -77,6 +75,17 @@ from debusine.test.utils import (
 
 if TYPE_CHECKING:
     from debusine.test.playground import Playground
+
+
+class FakeServerSideTaskDatabase(
+    FakeTaskDatabase, ServerSideTaskDatabaseInterface
+):
+    """Simulate a server-side task database."""
+
+    def __init__(self, work_request: "WorkRequest", **kwargs: Any) -> None:
+        """Match the signature of db.models.work_requests.TaskDatabase."""
+        super().__init__(**kwargs)
+        self.work_request = work_request
 
 
 class SchedulerTestCase(PlaygroundTestCase):
