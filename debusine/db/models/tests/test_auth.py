@@ -285,6 +285,16 @@ class GroupManagerTests(TestCase):
             with self.subTest(arg=arg), self.assertRaises(exc_class):
                 Group.objects.from_scoped_name(arg)
 
+    def test_create_ephemeral(self) -> None:
+        """Test create_ephemeral."""
+        user = self.playground.get_default_user()
+        group = Group.objects.create_ephemeral(
+            scope=self.scope1, name="test", owner=user
+        )
+        self.assertEqual(group.scope, self.scope1)
+        self.assertEqual(group.name, "test")
+        self.assertQuerySetEqual(group.users.all(), [user])
+
 
 class GroupTests(TestCase):
     """Test for Group class."""
@@ -302,6 +312,10 @@ class GroupTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
+
+    def test_defaults(self) -> None:
+        """Test default values."""
+        self.assertFalse(self.group.ephemeral)
 
     def test_unique(self) -> None:
         """Test scoped uniqueness."""
