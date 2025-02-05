@@ -12,10 +12,12 @@
 import logging
 from unittest import mock
 
+from django.db import connections
+
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import WorkflowRunError
 from debusine.server.workflows.celery import run_workflow_task
-from debusine.test.django import TestCase
+from debusine.test.django import TestCase, TransactionTestCase
 
 
 class RunWorkflowTaskTests(TestCase):
@@ -136,3 +138,25 @@ class RunWorkflowTaskTests(TestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(wr.result, WorkRequest.Results.SUCCESS)
+
+
+class RunWorkflowTaskTransactionTests(TransactionTestCase):
+    """Test transactional behaviour of :py;func:`run_workflow_task`."""
+
+    def test_runs_in_transaction(self) -> None:
+        """The workflow orchestrator is run in a transaction."""
+        wr = self.playground.create_workflow(task_name="noop")
+        wr.mark_running()
+
+        def fake_populate() -> None:
+            self.assertTrue(connections["default"].in_atomic_block)
+
+        with mock.patch(
+            "debusine.server.workflows.noop.NoopWorkflow.populate",
+            side_effect=fake_populate,
+        ) as mock_noop_populate:
+            result = run_workflow_task.apply(args=(wr.id,))
+
+        self.assertFalse(result.failed())
+        self.assertTrue(result.result)
+        mock_noop_populate.assert_called_once_with()
