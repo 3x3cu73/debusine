@@ -41,6 +41,7 @@ class BareDataCategory(enum.StrEnum):
     PACKAGE_BUILD_LOG = "debian:package-build-log"
     PROMISE = "debusine:promise"
     HISTORICAL_TASK_RUN = "debusine:historical-task-run"
+    TASK_CONFIGURATION = "debusine:task-configuration"
 
     # Only implemented in tests.
     TEST = "debusine:test"
@@ -251,6 +252,7 @@ class CollectionCategory(enum.StrEnum):
     SUITE_LINTIAN = "debian:suite-lintian"
     PACKAGE_BUILD_LOGS = "debian:package-build-logs"
     WORKFLOW_INTERNAL = "debusine:workflow-internal"
+    TASK_CONFIGURATION = "debusine:task-configuration"
     TASK_HISTORY = "debusine:task-history"
 
     # Only implemented in tests.

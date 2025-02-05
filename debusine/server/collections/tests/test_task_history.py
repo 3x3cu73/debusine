@@ -216,7 +216,7 @@ class TaskHistoryManagerTests(TestCase):
         self.assertEqual(item_old.removed_by_user, self.scenario.user)
         self.assertEqual(item_old.removed_by_workflow, self.workflow)
         self.assertIsNotNone(item_old.removed_at)
-        self.assertEqual(item_old.name, "Worker:sbuild:base-files:sid/amd64:1")
+        self.assertEqual(item_new.name, "Worker:sbuild:base-files:sid/amd64:1")
         self.assertEqual(item_new.child_type, CollectionItem.Types.BARE)
         self.assertEqual(item_new.data, serialized_data)
         self.assertIsNone(item_new.removed_at)
