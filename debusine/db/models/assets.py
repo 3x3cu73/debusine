@@ -130,10 +130,7 @@ class Asset(models.Model):
                 name="%(app_label)s_%(class)s_unique_cloud_provider_acct_name",
             ),
             JsonDataUniqueConstraint(
-                fields=[
-                    "category",
-                    "data->>'fingerprint'",
-                ],
+                fields=["data->>'fingerprint'"],
                 condition=models.Q(category=AssetCategory.SIGNING_KEY),
                 nulls_distinct=False,
                 name="%(app_label)s_%(class)s_unique_signing_key_fingerprints",
