@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from _typeshed import OpenBinaryModeWriting, OpenTextModeWriting
 
 from debusine.artifacts import WorkRequestDebugLogs
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
@@ -83,6 +83,7 @@ from debusine.tasks.models import (
     parse_lookup_string_segments,
 )
 from debusine.tasks.server import (
+    ArtifactInfo,
     ServerSideTaskDatabaseInterface,
     TaskDatabaseInterface,
 )
@@ -266,6 +267,20 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         """
         with self.open_debug_log_file(filename) as file:
             file.writelines([line + "\n" for line in lines])
+
+    @staticmethod
+    def ensure_artifact_category(
+        configuration_key: str,
+        artifact_category: str,
+        expected_categories: tuple[ArtifactCategory, ...],
+    ) -> None:
+        """Raise TaskConfigError if artifact_category is not expected."""
+        if artifact_category not in expected_categories:
+            valid_categories = ", ".join(sorted(expected_categories))
+            raise TaskConfigError(
+                f"{configuration_key}: unexpected artifact category: "
+                f"{artifact_category}. Valid categories: {valid_categories}"
+            )
 
     @overload
     def open_debug_log_file(
@@ -611,6 +626,13 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         :return: None if no label could be computed from task data
         """
 
+    def get_subject(self) -> str | None:
+        """Return the subject if known or None."""
+        if self.dynamic_data is not None:
+            return self.dynamic_data.subject
+
+        return None
+
     def get_event_reactions(
         self,
         event_name: Literal[  # noqa: U100
@@ -892,7 +914,7 @@ def get_environment(
     backend: str | None,
     default_category: CollectionCategory | None = None,
     image_category: ExecutorImageCategory | None = None,
-) -> int:
+) -> ArtifactInfo:
     """
     Get an environment.
 
@@ -909,7 +931,7 @@ def get_environment(
     :param image_category: try to use an environment with this image
       category; defaults to the image category needed by the executor for
       `self.backend`
-    :return: the ID of a suitable environment artifact
+    :return: the ArtifactInfo of a suitable environment artifact
     """
     if (
         isinstance(lookup, str)
@@ -950,7 +972,7 @@ def get_environment(
 
     return task_database.lookup_single_artifact(
         lookup, default_category=default_category
-    ).id
+    )
 
 
 TDE = TypeVar("TDE", bound=BaseTaskDataWithExecutor)
@@ -977,7 +999,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
         default_category: CollectionCategory | None = None,
         image_category: ExecutorImageCategory | None = None,
         set_backend: bool = True,
-    ) -> int:
+    ) -> ArtifactInfo:
         """
         Get an environment for an executor-capable task.
 
@@ -994,7 +1016,7 @@ class BaseTaskWithExecutor(BaseExternalTask[TDE, DTDE], Generic[TDE, DTDE]):
           for `self.backend`
         :param set_backend: if True (default), try to use an environment
           matching `self.backend`
-        :return: the ID of a suitable environment artifact
+        :return: the ArtifactInfo of a suitable environment artifact
         """
         return get_environment(
             task_database=task_database,

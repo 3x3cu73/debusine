@@ -31,6 +31,7 @@ from debusine.artifacts.models import (
 from debusine.artifacts.models import DebianAutopkgtestResultStatus as rs
 from debusine.artifacts.models import (
     DebianAutopkgtestSource,
+    DebianBinaryPackage,
     DebianBinaryPackages,
     DebianSourcePackage,
     DebianUpload,
@@ -586,6 +587,8 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_source_artifact_id=5,
                 input_binary_artifacts_ids=[10, 11],
                 input_context_artifacts_ids=[],
+                subject="hello",
+                runtime_context="amd64:unshare",
             ),
         )
 
@@ -653,8 +656,82 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
                 input_source_artifact_id=5,
                 input_binary_artifacts_ids=[10, 11],
                 input_context_artifacts_ids=[2, 3],
+                subject="hello",
+                runtime_context="amd64:unshare",
             ),
         )
+
+    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        source_artifact's category is unexpected.
+        """
+        binary_artifacts_lookup = LookupMultiple.parse_obj([10, 11])
+        self.task.data.input.context_artifacts = LookupMultiple.parse_obj(
+            {"collection": "bookworm@debian:suite"}
+        )
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianBinaryPackage(
+                        srcpkg_name="hello",
+                        srcpkg_version="1.0",
+                        deb_fields={},
+                        deb_control_files=[],
+                    ),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=10,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("hello"),
+                    ),
+                    ArtifactInfo(
+                        id=11,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("hello"),
+                    ),
+                ],
+                # input.context_artifacts
+                (self.task.data.input.context_artifacts, None): [
+                    ArtifactInfo(
+                        id=2,
+                        category=ArtifactCategory.BINARY_PACKAGES,
+                        data=self.create_binary_packages_data("context"),
+                    ),
+                    ArtifactInfo(
+                        id=3,
+                        category=ArtifactCategory.UPLOAD,
+                        data=self.create_upload_data("context"),
+                    ),
+                ],
+            },
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "^input.source_artifact: unexpected artifact "
+            "category: debian:binary-package. Valid categories: "
+            "debian:source-package, debian:upload$",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_cmdline_executor_not_set(self) -> None:
         """Raise AssertionError: self.executor is not set."""
@@ -1237,6 +1314,25 @@ class AutopkgtestTests(ExternalTaskHelperMixin[Autopkgtest], TestCase):
             [],
         )
 
-    def test_label(self) -> None:
-        """Test get_label."""
+    def test_get_label_dynamic_data_is_none(self) -> None:
+        """Test get_label if dynamic_data.subject is None."""
         self.assertEqual(self.task.get_label(), "autopkgtest")
+
+    def test_get_label_dynamic_data_subject_is_none(self) -> None:
+        """Test get_label if dynamic_data is None."""
+        self.task.dynamic_data = AutopkgtestDynamicData(
+            environment_id=1,
+            input_source_artifact_id=2,
+            input_binary_artifacts_ids=[],
+        )
+        self.assertEqual(self.task.get_label(), "autopkgtest")
+
+    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
+        """Test get_label if dynamic_data.subject is set."""
+        self.task.dynamic_data = AutopkgtestDynamicData(
+            environment_id=1,
+            input_source_artifact_id=2,
+            input_binary_artifacts_ids=[],
+            subject="hello",
+        )
+        self.assertEqual(self.task.get_label(), "autopkgtest hello")

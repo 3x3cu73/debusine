@@ -55,7 +55,7 @@ class MakeSourcePackageUpload(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            ).id,
             input_source_artifact_id=task_database.lookup_single_artifact(
                 self.data.input.source_artifact
             ).id,

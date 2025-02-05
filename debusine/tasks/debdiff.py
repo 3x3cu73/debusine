@@ -52,7 +52,7 @@ class DebDiff(
                 task_database,
                 self.data.environment,
                 default_category=CollectionCategory.ENVIRONMENTS,
-            ),
+            ).id,
             input_source_artifacts_ids=(
                 None
                 if self.data.input.source_artifacts is None

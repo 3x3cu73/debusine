@@ -31,6 +31,7 @@ from debusine.artifacts.models import (
     DebianBinaryPackages,
     DebianSourcePackage,
     DoseDistCheck,
+    EmptyArtifactData,
 )
 from debusine.client.debusine import Debusine
 from debusine.client.models import ArtifactResponse, RemoteArtifact
@@ -153,6 +154,39 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         self.assertIsNone(
             self.task.compute_dynamic_data(task_db).runtime_context
         )
+
+    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
+        """Raise TaskConfigError: invalid input_source_artifact."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (5, None): ArtifactInfo(
+                    id=5,
+                    category=ArtifactCategory.BINARY_PACKAGES,
+                    data=EmptyArtifactData(),
+                ),
+            },
+            settings={
+                "DEBUSINE_FQDN": "debusine.example.com",
+            },
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "^input.source_artifact: unexpected artifact category: "
+            "debian:binary-packages. Valid categories: debian:source-package$",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def setUp(self) -> None:
         """

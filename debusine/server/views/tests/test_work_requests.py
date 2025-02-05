@@ -236,7 +236,7 @@ class WorkRequestViewTests(WorkRequestTestCase):
     def setUpTestData(cls) -> None:
         """Set up common test data."""
         super().setUpTestData()
-        cls.artifact, _ = cls.playground.create_artifact()
+        cls.artifact = cls.playground.create_source_artifact()
 
     def create_test_work_request(
         self, workspace: Workspace | None = None
@@ -514,7 +514,9 @@ class WorkRequestViewTests(WorkRequestTestCase):
                 codename="bookworm", workspace=workspace
             )
 
-            artifact, _ = self.playground.create_artifact(workspace=workspace)
+            artifact = self.playground.create_source_artifact(
+                workspace=workspace
+            )
         self.verify_post_success(
             workspace=workspace, input_artifact_id=artifact.id
         )

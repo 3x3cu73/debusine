@@ -694,6 +694,49 @@ class GetSourcePackageNameTests(TestCase):
             data_models.get_source_package_name(artifact_data), "hello"
         )
 
+    def test_DebianUpload(self) -> None:
+        """Test artifact_data is a DebianUpload."""
+        artifact_data = data_models.DebianUpload(
+            type="dpkg",
+            changes_fields={
+                "Source": "hello",
+                "Architecture": "amd64",
+                "Files": [{"name": "hello_1.0_amd64.deb"}],
+            },
+        )
+        self.assertEqual(
+            data_models.get_source_package_name(artifact_data), "hello"
+        )
+
+    def test_DebianBinaryPackage(self) -> None:
+        """Test artifact_data is a DebianBinaryPackage."""
+        artifact_data = data_models.DebianBinaryPackage(
+            srcpkg_name="hello",
+            srcpkg_version="1.0-1",
+            deb_fields={
+                "Package": "test-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+        self.assertEqual(
+            data_models.get_source_package_name(artifact_data), "hello"
+        )
+
+    def test_DebianBinaryPackages(self) -> None:
+        """Test artifact_data is a DebianBinaryPackages."""
+        artifact_data = data_models.DebianBinaryPackages(
+            srcpkg_name="hello",
+            srcpkg_version="1.0-1",
+            version="1.0",
+            architecture="amd64",
+            packages=[],
+        )
+        self.assertEqual(
+            data_models.get_source_package_name(artifact_data), "hello"
+        )
+
     def test_invalid_type(self) -> None:
         """Test artifact_data is not supported."""
         artifact_data = data_models.EmptyArtifactData()
