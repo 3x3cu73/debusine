@@ -23,6 +23,7 @@ except ImportError:
 class AssetCategory(StrEnum):
     """Possible asset categories."""
 
+    CLOUD_PROVIDER_ACCOUNT = "debusine:cloud-provider-account"
     SIGNING_KEY = "debusine:signing-key"
 
     @classmethod
@@ -73,3 +74,21 @@ class SigningKeyData(BaseAssetDataModel, category=AssetCategory.SIGNING_KEY):
     fingerprint: str
     public_key: str
     description: str | None
+
+
+class CloudProvidersType(StrEnum):
+    """Choices for CloudProviderAccountData.provider_type."""
+
+    AWS = "aws"
+    HETZNER = "hetzner"
+
+
+class CloudProviderAccountData(
+    BaseAssetDataModel, category=AssetCategory.CLOUD_PROVIDER_ACCOUNT
+):
+    """Data for a debusine:cloud-provider-account asset."""
+
+    provider_type: CloudProvidersType
+    name: str
+    credentials: dict[str, Any]
+    entry_points: dict[str, Any] | None = None

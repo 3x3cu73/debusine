@@ -13,6 +13,7 @@ from typing import Any, Generic, TYPE_CHECKING, TypeAlias, TypeVar
 
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.constraints import CheckConstraint
 
 from debusine.assets import (
     AssetCategory,
@@ -53,7 +54,9 @@ class AssetQuerySet(models.QuerySet["Asset", A], Generic[A]):
     def can_display(self, user: PermissionUser) -> "AssetQuerySet[A]":
         """Keep only Assets that can be displayed."""
         # Delegate to workspace can_display check
-        return self.filter(workspace__in=Workspace.objects.can_display(user))
+        return self.filter(
+            workspace__in=Workspace.objects.can_display(user)
+        ).exclude(category=AssetCategory.CLOUD_PROVIDER_ACCOUNT)
 
     @permission_filter
     def can_manage_permissions(
@@ -101,7 +104,9 @@ class Asset(models.Model):
     """Asset model."""
 
     category = models.CharField(max_length=255, choices=AssetCategory.choices())
-    workspace = models.ForeignKey(Workspace, on_delete=models.PROTECT)
+    workspace = models.ForeignKey(
+        Workspace, on_delete=models.PROTECT, blank=True, null=True
+    )
     data = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
@@ -117,13 +122,25 @@ class Asset(models.Model):
     class Meta(TypedModelMeta):
         constraints = [
             JsonDataUniqueConstraint(
-                fields=[
-                    "category",
-                    "data->>'fingerprint'",
-                ],
+                fields=["data->>'name'"],
+                condition=models.Q(
+                    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT
+                ),
+                nulls_distinct=False,
+                name="%(app_label)s_%(class)s_unique_cloud_provider_acct_name",
+            ),
+            JsonDataUniqueConstraint(
+                fields=["data->>'fingerprint'"],
                 condition=models.Q(category=AssetCategory.SIGNING_KEY),
                 nulls_distinct=False,
                 name="%(app_label)s_%(class)s_unique_signing_key_fingerprints",
+            ),
+            # Some categories of asset can have null workspaces, but not
+            # signing keys
+            CheckConstraint(
+                check=~models.Q(category=AssetCategory.SIGNING_KEY)
+                | models.Q(workspace__isnull=False),
+                name="%(app_label)s_%(class)s_workspace_not_null",
             ),
         ]
 
@@ -157,6 +174,11 @@ class Asset(models.Model):
             if context.worker_token.worker.worker_type == WorkerType.SIGNING:
                 return True
         if user is None or not user.is_authenticated:
+            return False
+        if not self.workspace:
+            return False
+        if self.category == AssetCategory.CLOUD_PROVIDER_ACCOUNT:
+            # Not currently creatable through the API
             return False
         return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
 
@@ -197,7 +219,7 @@ class Asset(models.Model):
         return (
             f"Id: {self.id} "
             f"Category: {self.category} "
-            f"Workspace: {self.workspace.id}"
+            f"Workspace: {self.workspace}"
         )
 
 

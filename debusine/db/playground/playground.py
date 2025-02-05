@@ -953,8 +953,6 @@ class Playground(ArtifactPlayground):
         created_by_work_request: WorkRequest | None = None,
     ) -> Asset:
         """Create an Asset."""
-        if workspace is None:
-            workspace = self.get_default_workspace()
         if created_by is None:
             created_by = self.get_default_user()
         return Asset.objects.create(
@@ -992,6 +990,8 @@ class Playground(ArtifactPlayground):
             -----END PGP PUBLIC KEY BLOCK-----
             """
             )
+        if workspace is None:
+            workspace = self.get_default_workspace()
         return self.create_asset(
             category=AssetCategory.SIGNING_KEY,
             data=SigningKeyData(

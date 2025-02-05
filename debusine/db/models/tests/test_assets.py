@@ -13,9 +13,15 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
-from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
+from debusine.assets import (
+    AssetCategory,
+    CloudProviderAccountData,
+    CloudProvidersType,
+    KeyPurpose,
+    SigningKeyData,
+)
 from debusine.db.context import context
-from debusine.db.models import Asset
+from debusine.db.models import Asset, Workspace
 from debusine.db.models.assets import AssetRoles, AssetUsage, AssetUsageRole
 from debusine.db.models.scopes import ScopeRoles
 from debusine.tasks.models import WorkerType
@@ -57,6 +63,27 @@ class AssetManagerTests(TestCase):
             self.assertEqual(Asset.objects.can_display(user).count(), 1)
             self.assertEqual(Asset.objects.can_display(user).first(), asset)
 
+    def test_can_display_cloud_provider_accounts(self) -> None:
+        default_workspace = self.playground.get_default_workspace()
+        user = self.playground.get_default_user()
+        asset = self.playground.create_asset(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            workspace=default_workspace,
+            data=CloudProviderAccountData(
+                provider_type=CloudProvidersType.AWS,
+                name="test",
+                credentials={},
+                entry_points=None,
+            ).dict(),
+            created_by=user,
+        )
+        self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
+
+        with context.local():
+            context.set_scope(default_workspace.scope)
+            context.set_user(user)
+            self.assertQuerySetEqual(Asset.objects.can_display(user), [])
+
     def test_can_manage_permissions(self) -> None:
         """Test can_manage_permissions()."""
         user = self.playground.get_default_user()
@@ -79,8 +106,8 @@ class AssetUsageManagerTests(TestCase):
 class AssetTests(TestCase):
     """Tests for Asset."""
 
-    def create_asset(self) -> Asset:
-        """Create an unsaved Asset."""
+    def create_signing_key_asset(self) -> Asset:
+        """Create an unsaved signing-key Asset."""
         return Asset(
             category=AssetCategory.SIGNING_KEY,
             workspace=self.playground.get_default_workspace(),
@@ -89,6 +116,22 @@ class AssetTests(TestCase):
                 fingerprint="ABC123",
                 public_key="PUBLIC KEY",
                 description="A Description",
+            ).dict(),
+            created_by=self.playground.get_default_user(),
+        )
+
+    def create_cloud_provider_account_asset(
+        self, workspace: Workspace | None
+    ) -> Asset:
+        """Create an unsaved cloud-provider-account Asset."""
+        return Asset(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            workspace=workspace,
+            data=CloudProviderAccountData(
+                provider_type=CloudProvidersType.AWS,
+                name="test",
+                credentials={},
+                entry_points=None,
             ).dict(),
             created_by=self.playground.get_default_user(),
         )
@@ -119,7 +162,8 @@ class AssetTests(TestCase):
 
     def test_can_create(self) -> None:
         """Test that can_create() only permits scope owners to create."""
-        asset = self.create_asset()
+        asset = self.create_signing_key_asset()
+        assert asset.workspace
 
         self.assertFalse(asset.can_create(AnonymousUser()))
         user = self.playground.get_default_user()
@@ -132,7 +176,8 @@ class AssetTests(TestCase):
 
     def test_can_create_worker(self) -> None:
         """Test that can_create() can be used by signing workers."""
-        asset = self.create_asset()
+        asset = self.create_signing_key_asset()
+        assert asset.workspace
 
         self.assertFalse(asset.can_create(AnonymousUser()))
         ext_worker_token = self.playground.create_worker_token()
@@ -149,6 +194,22 @@ class AssetTests(TestCase):
             context.set_worker_token(sig_worker_token)
             self.assertTrue(asset.can_create(AnonymousUser()))
 
+    def test_can_create_no_workspace(self) -> None:
+        asset = self.create_cloud_provider_account_asset(workspace=None)
+        user = self.playground.get_default_user()
+        self.assertFalse(asset.can_create(user))
+
+    def test_can_create_cloud_provider_account(self) -> None:
+        asset = self.create_cloud_provider_account_asset(
+            workspace=self.playground.get_default_workspace()
+        )
+        user = self.playground.get_default_user()
+        assert asset.workspace
+        self.playground.create_group_role(
+            asset.workspace.scope, ScopeRoles.OWNER, users=[user]
+        )
+        self.assertFalse(asset.can_create(user))
+
     def test_data_model(self) -> None:
         """Test data_model validations: No data."""
         asset = self.playground.create_signing_key_asset()
@@ -157,7 +218,7 @@ class AssetTests(TestCase):
 
     def test_data_model_validation_none(self) -> None:
         """Test data_model validations: No data."""
-        asset = self.create_asset()
+        asset = self.create_signing_key_asset()
         asset.data = None
 
         with self.assertRaisesRegex(
@@ -167,7 +228,7 @@ class AssetTests(TestCase):
 
     def test_data_model_validation_category(self) -> None:
         """Test data_model validations: Unknown category."""
-        asset = self.create_asset()
+        asset = self.create_signing_key_asset()
         asset.category = "unknown"
 
         with self.assertRaisesRegex(ValidationError, r"invalid asset category"):
@@ -176,7 +237,8 @@ class AssetTests(TestCase):
     def test_save_create(self) -> None:
         """Test that save requires can_create permission for creation."""
         user = self.playground.get_default_user()
-        asset = self.create_asset()
+        asset = self.create_signing_key_asset()
+        assert asset.workspace
         self.playground.create_group_role(
             asset.workspace.scope, ScopeRoles.OWNER, users=[user]
         )
@@ -192,6 +254,7 @@ class AssetTests(TestCase):
         """Test that save requires can_edit permission for modification."""
         user = self.playground.get_default_user()
         asset = self.playground.create_signing_key_asset()
+        assert asset.workspace
         self.playground.create_group_role(asset, AssetRoles.OWNER, users=[user])
         with context.local():
             context.set_scope(asset.workspace.scope)
@@ -200,3 +263,13 @@ class AssetTests(TestCase):
             self.assertTrue(asset.can_edit(user))
 
             asset.save()
+
+    def test_str(self) -> None:
+        asset = self.create_signing_key_asset()
+        self.assertEqual(
+            str(asset),
+            (
+                "Id: None Category: debusine:signing-key "
+                "Workspace: debusine/System"
+            ),
+        )
