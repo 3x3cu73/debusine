@@ -22,3 +22,4 @@ Development blueprints
     dynamic-compute
     cloning-workspaces
     experiment-workspaces
+    roles-permissions-on-groups
