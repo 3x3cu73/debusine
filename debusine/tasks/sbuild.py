@@ -86,10 +86,12 @@ class Sbuild(
             self.data.input.source_artifact
         )
 
-        if isinstance(input_source_artifact.data, DebianSourcePackage):
-            package_name = get_source_package_name(input_source_artifact.data)
-        else:
-            package_name = None
+        self.ensure_artifact_category(
+            "input.source_artifact",
+            input_source_artifact.category,
+            (ArtifactCategory.SOURCE_PACKAGE,),
+        )
+        assert isinstance(input_source_artifact.data, DebianSourcePackage)
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
@@ -117,7 +119,7 @@ class Sbuild(
                     task_database,
                     self.data.environment,
                     default_category=CollectionCategory.ENVIRONMENTS,
-                )
+                ).id
             ),
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
@@ -126,7 +128,7 @@ class Sbuild(
                 ).get_ids()
             ),
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
-            subject=package_name,
+            subject=get_source_package_name(input_source_artifact.data),
             runtime_context=runtime_context,
         )
 
@@ -699,10 +701,8 @@ class Sbuild(
 
     def get_label(self) -> str:
         """Return the task label."""
-        if (
-            self.dynamic_data is not None
-            and self.dynamic_data.subject is not None
-        ):
-            return f"build {self.dynamic_data.subject}"
-        else:
-            return "build a package"
+        return (
+            f"build {subject}"
+            if (subject := self.get_subject())
+            else "build a package"
+        )

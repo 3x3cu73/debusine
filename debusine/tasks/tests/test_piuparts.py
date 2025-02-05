@@ -30,6 +30,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianSystemTarball,
     DebianUpload,
+    EmptyArtifactData,
 )
 from debusine.client.models import (
     ArtifactResponse,
@@ -63,6 +64,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
         changes_fields={
             "Architecture": "amd64",
             "Files": [{"name": "hello_1.0_amd64.deb"}],
+            "Source": "hello",
         },
     )
 
@@ -138,6 +140,8 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
+                subject="hello",
+                runtime_context="sid:amd64",
             ),
         )
 
@@ -170,7 +174,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 ): ArtifactInfo(
                     id=44,
                     category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
+                    data=create_system_tarball_data(codename="bookworm"),
                 ),
             },
             multiple_lookups={
@@ -191,8 +195,105 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 environment_id=1,
                 input_binary_artifacts_ids=[421],
                 base_tgz_id=44,
+                subject="hello",
+                runtime_context="bookworm:amd64",
             ),
         )
+
+    def test_compute_dynamic_raise_config_task_error_wrong_environment(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        environment artifact category is unexpected.
+        """
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # base_tgz
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=EmptyArtifactData(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=EmptyArtifactData(),
+                    )
+                ]
+            },
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "^base_tgz: unexpected artifact category: debian:source-package. "
+            "Valid categories: debian:system-tarball$",
+        ):
+            self.task.compute_dynamic_data(task_db),
+
+    def test_compute_dynamic_raise_config_task_error_wrong_binary_artifact(
+        self,
+    ) -> None:
+        """
+        Test compute_dynamic_data raise TaskConfigError.
+
+        binary_artifact artifact category is unexpected.
+        """
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:architecture=amd64:"
+                    "format=tarball:backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # base_tgz
+                (44, CollectionCategory.ENVIRONMENTS): ArtifactInfo(
+                    id=44,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.binary_artifacts
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.SYSTEM_TARBALL,
+                        data=EmptyArtifactData(),
+                    )
+                ]
+            },
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            "^binary_artifact: unexpected artifact category: "
+            "debian:system-tarball. Valid categories: debian:binary-packages, "
+            "debian:upload$",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_cmdline_without_usr_sbin(self) -> None:
         """_cmdline adds `/usr/sbin` to `PATH` if it isn't there."""
@@ -650,6 +751,23 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
 
         self.task.upload_artifacts(download_directory, execution_success=True)
 
-    def test_label(self) -> None:
-        """Test get_label."""
+    def test_get_label_dynamic_data_is_none(self) -> None:
+        """Test get_label if dynamic_data.subject is None."""
         self.assertEqual(self.task.get_label(), "piuparts")
+
+    def test_get_label_dynamic_data_subject_is_none(self) -> None:
+        """Test get_label if dynamic_data is None."""
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1, input_binary_artifacts_ids=[], base_tgz_id=2
+        )
+        self.assertEqual(self.task.get_label(), "piuparts")
+
+    def test_get_label_dynamic_data_subject_is_hello(self) -> None:
+        """Test get_label if dynamic_data.subject is set."""
+        self.task.dynamic_data = PiupartsDynamicData(
+            environment_id=1,
+            input_binary_artifacts_ids=[],
+            base_tgz_id=2,
+            subject="hello",
+        )
+        self.assertEqual(self.task.get_label(), "piuparts hello")

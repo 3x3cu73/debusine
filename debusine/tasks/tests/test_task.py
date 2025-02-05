@@ -274,6 +274,18 @@ class BaseTaskTests(TestCase):
             TestWait.prefix_with_task_name("foo"), "wait:testwait:foo"
         )
 
+    def test_get_subject(self) -> None:
+        self.task.dynamic_data = BaseDynamicTaskDataWithExecutor(
+            subject="hello"
+        )
+
+        self.assertEqual(self.task.get_subject(), "hello")
+
+    def test_get_subject_dynamic_task_data_is_none(self) -> None:
+        self.task.dynamic_data = None
+
+        self.assertIsNone(self.task.get_subject())
+
     def test_configure_sets_data_attribute(self) -> None:
         """task.data is set with configure."""
         task_data = {
@@ -1930,17 +1942,14 @@ class BaseTaskWithExecutorTests(TestCase):
 
     def test_get_environment_int(self) -> None:
         """`get_environment` passes through integer lookups."""
-        task_db = FakeTaskDatabase(
-            single_lookups={
-                (1, None): ArtifactInfo(
-                    id=1,
-                    category=ArtifactCategory.TEST,
-                    data=EmptyArtifactData(),
-                )
-            }
+        artifact_info = ArtifactInfo(
+            id=1,
+            category=ArtifactCategory.TEST,
+            data=EmptyArtifactData(),
         )
+        task_db = FakeTaskDatabase(single_lookups={(1, None): artifact_info})
 
-        self.assertEqual(self.task.get_environment(task_db, 1), 1)
+        self.assertEqual(self.task.get_environment(task_db, 1), artifact_info)
 
     def test_get_environment_with_architecture_and_backend(self) -> None:
         """`get_environment` fills in architecture/backend."""
@@ -1953,22 +1962,23 @@ class BaseTaskWithExecutorTests(TestCase):
         )
         assert task.data.environment
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.TARBALL)
+        artifact_info = ArtifactInfo(
+            id=2,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=tarball:backend=unshare",
                     None,
-                ): ArtifactInfo(
-                    id=2,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                )
+                ): artifact_info
             }
         )
 
         self.assertEqual(
-            task.get_environment(task_db, task.data.environment), 2
+            task.get_environment(task_db, task.data.environment), artifact_info
         )
 
     def test_get_environment_with_architecture_from_worker(self) -> None:
@@ -1982,22 +1992,23 @@ class BaseTaskWithExecutorTests(TestCase):
         assert task.data.environment
         task.worker_host_architecture = "amd64"
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        artifact_info = ArtifactInfo(
+            id=3,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
                 (
                     "debian/match:codename=bookworm:architecture=amd64:"
                     "format=image:backend=unshare",
                     None,
-                ): ArtifactInfo(
-                    id=3,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                )
+                ): artifact_info
             }
         )
 
         self.assertEqual(
-            task.get_environment(task_db, task.data.environment), 3
+            task.get_environment(task_db, task.data.environment), artifact_info
         )
 
     def test_get_environment_with_architecture_missing(self) -> None:
@@ -2010,22 +2021,23 @@ class BaseTaskWithExecutorTests(TestCase):
         )
         assert task.data.environment
         self.patch_executor(BackendType.UNSHARE, ExecutorImageCategory.IMAGE)
+        artifact_info = ArtifactInfo(
+            id=3,
+            category=ArtifactCategory.SYSTEM_TARBALL,
+            data=create_system_tarball_data(),
+        )
         task_db = FakeTaskDatabase(
             single_lookups={
                 (
                     "debian/match:codename=bookworm:format=image:"
                     "backend=unshare",
                     None,
-                ): ArtifactInfo(
-                    id=3,
-                    category=ArtifactCategory.SYSTEM_TARBALL,
-                    data=create_system_tarball_data(),
-                )
+                ): artifact_info
             }
         )
 
         self.assertEqual(
-            task.get_environment(task_db, task.data.environment), 3
+            task.get_environment(task_db, task.data.environment), artifact_info
         )
 
     def test_prepare_executor(self) -> None:

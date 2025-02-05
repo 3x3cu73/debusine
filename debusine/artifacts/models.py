@@ -12,7 +12,7 @@
 import abc
 import enum
 import urllib.parse
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 try:
     import pydantic.v1 as pydantic
@@ -717,9 +717,21 @@ class DebDiff(ArtifactData):
         return f"debdiff {self.original} {self.new}"
 
 
-def get_source_package_name(artifact_data: DebianSourcePackage) -> str:
+def get_source_package_name(
+    artifact_data: (
+        DebianSourcePackage
+        | DebianUpload
+        | DebianBinaryPackage
+        | DebianBinaryPackages
+    ),
+) -> str:
     """Retrieve the source name of a package."""
-    if isinstance(artifact_data, DebianSourcePackage):
-        return artifact_data.name
+    match artifact_data:
+        case DebianSourcePackage():
+            return artifact_data.name
+        case DebianUpload():
+            return cast(str, artifact_data.changes_fields["Source"])
+        case DebianBinaryPackage() | DebianBinaryPackages():
+            return artifact_data.srcpkg_name
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
