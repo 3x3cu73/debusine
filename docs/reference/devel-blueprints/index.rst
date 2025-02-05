@@ -20,3 +20,5 @@ Development blueprints
     url-user-redesign
     dynamic-storage
     dynamic-compute
+    cloning-workspaces
+    experiment-workspaces
