@@ -99,7 +99,7 @@ class AutopkgtestWorkflow(
             fail_on=self.data.fail_on,
             timeout=self.data.timeout,
         )
-        wr = self.work_request.create_child(
+        wr = self.work_request_ensure_child(
             task_name="autopkgtest",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(

@@ -256,7 +256,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             extra_repositories=self.data.extra_repositories,
             binnmu=self.data.binnmu,
         )
-        wr = self.work_request.create_child(
+        wr = self.work_request_ensure_child(
             task_name="sbuild",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
