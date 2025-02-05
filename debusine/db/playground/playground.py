@@ -234,13 +234,16 @@ class Playground(ArtifactPlayground):
         name: str,
         users: list[User] | None = None,
         scope: Scope | None = None,
+        ephemeral: bool = False,
     ) -> Group:
         """Create a group, setting membership to users."""
         if scope is None:
             scope = self.get_default_scope()
         if users is None:
             users = []
-        group, created = Group.objects.get_or_create(scope=scope, name=name)
+        group, created = Group.objects.get_or_create(
+            scope=scope, name=name, ephemeral=ephemeral
+        )
         group.users.set(users)
         return group
 

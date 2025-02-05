@@ -36,11 +36,13 @@ from debusine.db.models import (
     FileInArtifact,
     FileInStore,
     FileStore,
+    Group,
     WorkRequest,
     WorkflowTemplate,
     default_file_store,
     default_workspace,
 )
+from debusine.db.playground import scenarios
 from debusine.db.tests.utils import (
     RunInParallelTransaction,
     RunInThreadAndCloseDBConnections,
@@ -49,6 +51,7 @@ from debusine.django.management.tests import call_command
 from debusine.server.collections import DebianEnvironmentsManager
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredArtifacts,
+    DeleteExpiredEphemeralGroups,
     DeleteExpiredWorkRequests,
     DeleteOperation,
 )
@@ -150,6 +153,7 @@ class DeleteExpiredCommandTests(TestCase):
             + _format_deleted_artifacts(
                 {artifact_id_1, artifact_id_2, artifact_id_3}
             )
+            + "There were no unused ephemeral groups\n"
             + "dry-run mode: no changes were made\n",
         )
 
@@ -198,17 +202,21 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(WorkRequest.objects.count(), 1)
         num_collections = Collection.objects.count()
 
+        group = self.playground.create_group(name="test", ephemeral=True)
+
         stdout, stderr, retval = call_command("delete_expired", verbosity=2)
 
         self.assertEqual(
             stdout,
             _format_deleted_work_requests([work_request_1], [collection_1])
-            + _format_deleted_artifacts({artifact_id_1, artifact_id_2}),
+            + _format_deleted_artifacts({artifact_id_1, artifact_id_2})
+            + "Deleting 1 unused ephemeral groups\n",
         )
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
         self.assertEqual(WorkRequest.objects.count(), 0)
         self.assertEqual(Collection.objects.count(), num_collections - 1)
+        self.assertQuerySetEqual(Group.objects.filter(pk=group.pk), [])
 
     def test_delete_expired_verbose_nothing_deleted(self) -> None:
         """Test delete_expired verbose: print no artifact expired."""
@@ -218,7 +226,8 @@ class DeleteExpiredCommandTests(TestCase):
         self.assertEqual(
             stdout,
             _format_deleted_work_requests([], [])
-            + "There were no expired artifacts\n",
+            + "There were no expired artifacts\n"
+            + "There were no unused ephemeral groups\n",
         )
 
 
@@ -1185,6 +1194,95 @@ class DeleteExpiredWorkRequestsTests(TestCase):
 
         # Check that it is actually deleted
         self.delete_expired.run()
+
+
+class DeleteExpiredEphemeralGroupsTest(TestCase):
+    """Tests for the DeleteExpiredEphemeralGroups class."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def setUp(self) -> None:
+        """Initialize test."""
+        self.out = io.StringIO()
+        self.err = io.StringIO()
+        self.operation = DeleteOperation(
+            out=self.out, err=self.err, dry_run=False
+        )
+        self.operation.initial_time = timezone.now()
+        self.delete_expired = DeleteExpiredEphemeralGroups(self.operation)
+
+    @contextlib.contextmanager
+    def mock_perform_deletions(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock perform_deletions."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteExpiredEphemeralGroups.perform_deletions"
+        ) as perform_deletions:
+            yield perform_deletions
+
+    @contextlib.contextmanager
+    def mock_verbose(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock operation.verbose."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteOperation.verbose"
+        ) as verbose:
+            yield verbose
+
+    def assert_dry_run_does_not_delete(self) -> None:
+        """Make sure that, with dry_run, perform_deletions is not called."""
+        old_dry_run = self.operation.dry_run
+        self.operation.dry_run = True
+        try:
+            with self.mock_perform_deletions() as perform_deletions:
+                self.delete_expired.run()
+            perform_deletions.assert_not_called()
+        finally:
+            self.operation.dry_run = old_dry_run
+
+    def test_no_unused(self) -> None:
+        """No unused ephemeral groups."""
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(self.delete_expired.groups, [])
+        perform_deletions.assert_not_called()
+        verbose.assert_called_once_with(
+            "There were no unused ephemeral groups\n"
+        )
+
+    def test_one_unused(self) -> None:
+        """One unused ephemeral group."""
+        group = self.playground.create_group(name="test", ephemeral=True)
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(self.delete_expired.groups, [group])
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with("Deleting 1 unused ephemeral groups\n")
+        self.assert_dry_run_does_not_delete()
+
+    def test_ephemeral_but_used(self) -> None:
+        """One ephemeral group in use."""
+        group = self.playground.create_group(name="test", ephemeral=True)
+        group.assign_role(self.scenario.scope, self.scenario.scope.Roles.OWNER)
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(self.delete_expired.groups, [])
+        perform_deletions.assert_not_called()
+        verbose.assert_called_once_with(
+            "There were no unused ephemeral groups\n"
+        )
 
 
 def _format_deleted_work_requests(
