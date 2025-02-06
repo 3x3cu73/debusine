@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+import datetime
 from functools import partial
 from typing import ClassVar
 from unittest import mock
@@ -28,6 +29,7 @@ from debusine.db.models import (
     FileStore,
     Group,
     Scope,
+    WorkRequest,
     Workspace,
     default_workspace,
 )
@@ -1239,6 +1241,37 @@ class WorkspaceTests(TestCase):
             users=(None, AnonymousUser(), self.scenario.user),
             denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
             token=self.playground.create_worker_token(),
+        )
+
+    def test_with_expiration_time_no_expiry(self) -> None:
+        """Test with_expiration_time with no expiry."""
+        ws = Workspace.objects.with_expiration_time().get(name="System")
+        self.assertIsNone(ws.expiration_time)
+
+    def test_with_expiration_time_created_at(self) -> None:
+        """Test with_expiration_time with only crated_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            ws.expiration_time, self.a.created_at + self.a.expiration_delay
+        )
+
+    def test_with_expiration_time_work_request_completed(self) -> None:
+        """Test with_expiration_time with only crated_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        wr = self.playground.create_work_request(
+            result=WorkRequest.Results.SUCCESS, workspace=self.a
+        )
+        wr.completed_at = self.a.created_at + datetime.timedelta(days=42)
+        wr.save()
+        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            ws.expiration_time,
+            self.a.created_at
+            + self.a.expiration_delay
+            + datetime.timedelta(days=42),
         )
 
 

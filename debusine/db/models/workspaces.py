@@ -28,7 +28,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q, QuerySet, UniqueConstraint, Value
+from django.db.models import F, Max, Q, QuerySet, UniqueConstraint, Value
+from django.db.models.functions import Greatest
 from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
@@ -121,6 +122,13 @@ def validate_workspace_name(value: str) -> None:
 
 class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     """Custom QuerySet for Workspace."""
+
+    def with_expiration_time(self) -> "WorkspaceQuerySet[A]":
+        """Annotate the queryset with expiration times."""
+        return self.annotate(
+            expiration_time=F("expiration_delay")
+            + Greatest("created_at", Max("workrequest__completed_at"))
+        )
 
     def in_current_scope(self) -> "WorkspaceQuerySet[A]":
         """Filter to workspaces in the current scope."""
