@@ -366,6 +366,7 @@ class Group(models.Model):
     users = models.ManyToManyField(
         User,
         blank=True,
+        through="db.GroupMembership",
         related_name="debusine_groups",
     )
     ephemeral = models.BooleanField(
@@ -405,3 +406,14 @@ class Group(models.Model):
             resource=resource, group=self, role=role
         )
         return cast(models.Model, assignment)
+
+
+class GroupMembership(models.Model):
+    """Membership of a user in a group."""
+
+    group = models.ForeignKey(
+        Group, on_delete=models.CASCADE, related_name="membership"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="group_memberships"
+    )
