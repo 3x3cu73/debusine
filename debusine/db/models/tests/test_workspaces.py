@@ -36,6 +36,7 @@ from debusine.db.models import (
 from debusine.db.models.auth import User
 from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.workspaces import (
+    DeleteWorkspaces,
     WORKSPACE_ROLES,
     WorkspaceChain,
     WorkspaceRole,
@@ -1348,4 +1349,40 @@ class WorkspaceRoleTests(TestCase):
         self.workspace2.delete()
         self.assertFalse(
             WorkspaceRole.objects.filter(pk=assignment.pk).exists()
+        )
+
+
+class WorkspaceDeleteTests(TestCase):
+    """Test DeleteWorkspaces."""
+
+    scenario = scenarios.UIPlayground()
+
+    def test_scan(self) -> None:
+        """Test DeleteWorkspaces scan of resources."""
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk)
+        )
+
+        self.assertQuerySetEqual(
+            operation.workflow_templates, [self.scenario.template_sbuild]
+        )
+        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.work_requests.count(), 11)
+        self.assertEqual(operation.collection_items.count(), 7)
+        self.assertEqual(operation.collections.count(), 6)
+        self.assertEqual(operation.file_in_artifacts.count(), 16)
+        self.assertEqual(operation.artifact_relations.count(), 12)
+        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.asset_usages.count(), 1)
+        self.assertEqual(operation.assets.count(), 1)
+        self.assertEqual(operation.workspace_roles.count(), 1)
+
+    def test_delete(self) -> None:
+        """Test DeleteWorkspaces deletion."""
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk)
+        )
+        operation.perform_deletions()
+        self.assertFalse(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk).exists()
         )

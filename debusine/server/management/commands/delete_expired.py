@@ -32,7 +32,9 @@ from debusine.db.models import (
     FileInStore,
     Group,
     WorkRequest,
+    Workspace,
 )
+from debusine.db.models.workspaces import DeleteWorkspaces
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -67,6 +69,9 @@ class Command(DebusineBaseCommand):
                 operation
             )
             delete_expired_ephemeral_groups.run()
+
+            delete_expired_workspaces = DeleteExpiredWorkspaces(operation)
+            delete_expired_workspaces.run()
 
         raise SystemExit(0)
 
@@ -485,3 +490,45 @@ class DeleteExpiredEphemeralGroups:
                 self.operation.verbose(
                     "There were no unused ephemeral groups\n"
                 )
+
+
+class DeleteExpiredWorkspaces:
+    """
+    Delete expired workspaces.
+
+    Delete workspaces that have expiration_delay set, ``expiration_delay`` days
+    after ``max(created_at, last_task_completion_time)``
+    """
+
+    #: Work requests to delete
+    to_delete: DeleteWorkspaces
+
+    def __init__(self, operation: DeleteOperation) -> None:
+        """
+        Initialize object.
+
+        :param operation: class used for output
+        """
+        self.operation = operation
+
+    def perform_deletions(self) -> None:
+        """Delete objects found in self.work_requests and self.collections."""
+        self.to_delete.perform_deletions()
+
+    def run(self) -> None:
+        """Find and optionally delete the expired work requests."""
+        with transaction.atomic():
+            self.to_delete = DeleteWorkspaces(
+                Workspace.objects.exclude(expiration_delay__isnull=True)
+                .with_expiration_time()
+                .filter(expiration_time__lt=timezone.now())
+            )
+            if self.to_delete.workspaces:
+                self.operation.verbose(
+                    f"Deleting {len(self.to_delete.workspaces)}"
+                    " expired workspaces\n"
+                )
+                if not self.operation.dry_run:
+                    self.perform_deletions()
+            else:
+                self.operation.verbose("There were no expired workspaces\n")

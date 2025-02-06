@@ -123,7 +123,7 @@ def validate_workspace_name(value: str) -> None:
 class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     """Custom QuerySet for Workspace."""
 
-    def with_expiration_time(self) -> "WorkspaceQuerySet[A]":
+    def with_expiration_time(self) -> "WorkspaceQuerySet[Any]":
         """Annotate the queryset with expiration times."""
         return self.annotate(
             expiration_time=F("expiration_delay")
@@ -234,6 +234,69 @@ class WorkspaceManager(models.Manager["Workspace"]):
         workspace = queryset.get(scope=scope, name=name)
         assert isinstance(workspace, Workspace)
         return workspace
+
+
+class DeleteWorkspaces:
+    """Delete all workspaces in a queryset."""
+
+    def __init__(self, workspaces: WorkspaceQuerySet["Workspace"]) -> None:
+        """Store workspaces to delete and compute affected objects."""
+        # Import here to prevent circular dependencies
+        from debusine.db import models as dmodels
+
+        self.workspaces = workspaces
+
+        # Since we use on_delete=PROTECT on most models, there may be
+        # elements in the model interdependency graphs that we are not
+        # deleting yet.
+        #
+        # It is difficult to test this without having infrastructure to
+        # simulate a fully populated database that is kept up to date as
+        # new models get added, so for the moment we limit ourselves to
+        # adding to this as the need arises.
+        self.workflow_templates = dmodels.WorkflowTemplate.objects.filter(
+            workspace__in=workspaces
+        )
+        self.work_requests = dmodels.WorkRequest.objects.filter(
+            workspace__in=workspaces
+        )
+        self.collection_items = dmodels.CollectionItem.objects.filter(
+            parent_collection__workspace__in=workspaces
+        )
+        self.collections = dmodels.Collection.objects.filter(
+            workspace__in=workspaces
+        )
+        self.file_in_artifacts = dmodels.FileInArtifact.objects.filter(
+            artifact__workspace__in=workspaces
+        )
+        self.artifact_relations = dmodels.ArtifactRelation.objects.filter(
+            Q(artifact__workspace__in=workspaces)
+            | Q(target__workspace__in=workspaces)
+        )
+        self.artifacts = dmodels.Artifact.objects.filter(
+            workspace__in=workspaces
+        )
+        self.workspace_roles = WorkspaceRole.objects.filter(
+            resource__in=workspaces
+        )
+        self.asset_usages = dmodels.AssetUsage.objects.filter(
+            workspace__in=workspaces
+        )
+        self.assets = dmodels.Asset.objects.filter(workspace__in=workspaces)
+
+    def perform_deletions(self) -> None:
+        """Delete the workspaces and all their resources."""
+        self.workflow_templates.delete()
+        self.work_requests.delete()
+        self.collection_items.delete()
+        self.collections.delete()
+        self.file_in_artifacts.delete()
+        self.artifact_relations.delete()
+        self.artifacts.delete()
+        self.asset_usages.delete()
+        self.assets.delete()
+        self.workspace_roles.delete()
+        self.workspaces.delete()
 
 
 DEFAULT_WORKSPACE_NAME = "System"

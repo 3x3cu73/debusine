@@ -165,6 +165,9 @@ class UIPlayground(DefaultContext):
         self.user.set_password("playground")
         self.user.save()
 
+        asset = self.playground.create_signing_key_asset()
+        self.playground.create_asset_usage(asset)
+
         # Pretend the user comes from Salsa
         Identity.objects.create(
             user=self.user,
