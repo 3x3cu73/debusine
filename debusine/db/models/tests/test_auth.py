@@ -409,6 +409,10 @@ class GroupTests(TestCase):
         self.assertQuerySetEqual(self.group.users.all(), [user1])
         self.assertQuerySetEqual(user1.groups.all(), [])
         self.assertQuerySetEqual(user1.debusine_groups.all(), [self.group])
+        self.assertEqual(
+            user1.group_memberships.get(group=self.group).role,
+            Group.Roles.MEMBER,
+        )
 
         self.group.users.add(user2)
 
