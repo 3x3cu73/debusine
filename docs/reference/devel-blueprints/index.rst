@@ -21,3 +21,4 @@ Development blueprints
     dynamic-storage
     dynamic-compute
     experiment-workspaces
+    roles-permissions-on-groups
