@@ -127,12 +127,12 @@ Expected changes
   local path.
 
 * Rename ``debusine-admin monthly_cleanup`` to ``debusine-admin
-  vacuum_file_store``, in preparation for it becoming a more general storage
+  vacuum_storage``, in preparation for it becoming a more general storage
   maintenance job.  Run it daily rather than monthly.
 
-* Update ``debusine-admin vacuum_file_store`` to copy or move files in a
-  scope to other stores as needed to satisfy the ``populate``, ``drain``,
-  and ``soft_max_size`` policies.
+* Update ``debusine-admin vacuum_storage`` to copy or move files in a scope
+  to other stores as needed to satisfy the ``populate``, ``drain``, and
+  ``soft_max_size`` policies.
 
 * Add a ``debusine-admin scope show`` command, showing data including a
   brief tabular representation of the contents of the scope's file stores.

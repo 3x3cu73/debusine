@@ -510,16 +510,16 @@ Delete expired resources
 The ``debusine-server`` package installs a systemd timer to run this
 command daily.
 
-.. _command-monthly-cleanup:
+.. _command-vacuum-storage:
 
-``monthly_cleanup``
-~~~~~~~~~~~~~~~~~~~
+``vacuum_storage``
+~~~~~~~~~~~~~~~~~~
 
-Report and fix inconsistencies in Debusine's DB and storage.
+Perform regular maintenance on Debusine's storage.
 
 .. code-block::
 
-  $ sudo -u debusine-server debusine-admin monthly_cleanup
+  $ sudo -u debusine-server debusine-admin vacuum_storage
 
 The ``debusine-server`` package installs a systemd timer to run this
-command monthly.
+command daily.

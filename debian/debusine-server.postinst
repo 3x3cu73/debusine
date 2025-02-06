@@ -83,6 +83,18 @@ case "$1" in
 		fi
 	fi
 
+	if dpkg --compare-versions "$2" lt-nl 0.8.2~; then
+		# Renamed to debusine-server-vacuum-storage.timer.
+		# dh_installsystemd adds a postinst snippet to enable the
+		# new unit.  (Ideally we'd transfer over state like whether
+		# the old unit was disabled and any drop-in files, but in
+		# this case that's unlikely to be important.)
+		deb-systemd-helper purge debusine-server-monthly-cleanup.timer
+		if [ -d /run/systemd/system ]; then
+			systemctl reset-failed debusine-server-monthly-cleanup.timer 2>/dev/null || true
+		fi
+	fi
+
 	db_stop
     ;;
 esac

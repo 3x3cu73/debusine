@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""debusine-admin for the monthly_cleanup."""
+"""debusine-admin to perform storage maintenance."""
 
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -28,7 +28,7 @@ class Command(DebusineBaseCommand):
     help = "Report and fix inconsistencies in Debusine's DB and storage"
 
     def add_arguments(self, parser: CommandParser) -> None:
-        """Add CLI arguments for the monthly_cleanup command."""
+        """Add CLI arguments for the vacuum_storage command."""
         parser.add_argument(
             "--dry-run",
             help="Trial run: do not modify anything",

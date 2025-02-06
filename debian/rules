@@ -79,11 +79,11 @@ execute_after_dh_installsystemd:
 		--name=debusine-server-artifacts-cleanup \
 		debusine-server-artifacts-cleanup.service
 	dh_installsystemd --package=debusine-server \
-		--name=debusine-server-monthly-cleanup \
-		debusine-server-monthly-cleanup.timer
+		--name=debusine-server-vacuum-storage \
+		debusine-server-vacuum-storage.timer
 	dh_installsystemd --package=debusine-server --no-start \
-		--name=debusine-server-monthly-cleanup \
-		debusine-server-monthly-cleanup.service
+		--name=debusine-server-vacuum-storage \
+		debusine-server-vacuum-storage.service
 	dh_installsystemd --package=debusine-server \
 		--name=debusine-server-migrate
 	dh_installsystemd --package=debusine-signing \
