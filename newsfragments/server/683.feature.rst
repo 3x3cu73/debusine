@@ -1,1 +1,2 @@
 Add ``debusine-admin scope show`` command.
+Add ``debusine-admin delete_file_store`` command.
