@@ -329,6 +329,13 @@ class GroupManager(models.Manager["Group"]):
         scope_name, group_name = scope_group.split("/", 1)
         return Group.objects.get(scope__name=scope_name, name=group_name)
 
+    def create_ephemeral(self, scope: Scope, name: str, owner: User) -> "Group":
+        """Create an ephemeral group for the given user."""
+        group = self.create(scope=scope, name=name, ephemeral=True)
+        group.users.add(owner)
+        # TODO: sets the user as an admin of the newly created group
+        return group
+
 
 class Group(models.Model):
     """
@@ -344,6 +351,9 @@ class Group(models.Model):
         User,
         blank=True,
         related_name="debusine_groups",
+    )
+    ephemeral = models.BooleanField(
+        default=False, help_text="remove the group if it has no roles assigned"
     )
 
     objects = GroupManager()
