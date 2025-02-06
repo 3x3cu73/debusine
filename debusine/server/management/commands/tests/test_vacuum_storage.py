@@ -396,7 +396,9 @@ class VacuumStorageCommandTests(TestCase):
         stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertEqual(stdout, "")
-        self.assertEqual(stderr, f"Dangling file: {file_path}\n")
+        self.assertEqual(
+            stderr, f"File in FileStore but not on disk: {file_path}\n"
+        )
         self.assertEqual(exitcode, 1)
 
     def test_file_in_upload_db_missing_from_disk(self) -> None:
@@ -419,7 +421,8 @@ class VacuumStorageCommandTests(TestCase):
         self.assertEqual(stdout, "")
         self.assertEqual(
             stderr,
-            f"Dangling file: {debusine_upload_directory / file_path}\n",
+            f"File in FileUpload but not on disk: "
+            f"{debusine_upload_directory / file_path}\n",
         )
         self.assertEqual(exitcode, 1)
 

@@ -189,7 +189,9 @@ class Command(DebusineBaseCommand):
         orphan_files = files_in_db - files_in_disk
 
         for orphan_file in orphan_files:
-            self.stderr.write(f"Dangling file: {orphan_file}")
+            self.stderr.write(
+                f"File in FileStore but not on disk: {orphan_file}"
+            )
 
         return len(orphan_files) == 0
 
@@ -230,7 +232,9 @@ class Command(DebusineBaseCommand):
         orphan_files = files_in_db - files_in_disk
 
         for orphan_file in orphan_files:
-            self.stderr.write(f"Dangling file: {orphan_file}")
+            self.stderr.write(
+                f"File in FileUpload but not on disk: {orphan_file}"
+            )
 
         return len(orphan_files) == 0
 
