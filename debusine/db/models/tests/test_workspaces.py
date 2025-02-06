@@ -16,6 +16,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import ContextConsistencyError, context
@@ -320,9 +321,14 @@ class WorkspaceTests(TestCase):
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
+        self.assertIsNone(workspace.created_at)
+        self.assertIsNone(workspace.expiration_delay)
+
+        pre_save_time = timezone.now()
 
         workspace.clean_fields()
         workspace.save()
+        self.assertGreaterEqual(workspace.created_at, pre_save_time)
 
     @context.disable_permission_checks()
     def test_scoping(self) -> None:

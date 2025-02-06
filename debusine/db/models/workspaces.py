@@ -273,6 +273,18 @@ class Workspace(models.Model):
         Scope, on_delete=models.PROTECT, related_name="workspaces"
     )
 
+    created_at = models.DateTimeField(
+        auto_now_add=True, help_text="time the workspace was created"
+    )
+    expiration_delay = models.DurationField(
+        blank=True,
+        null=True,
+        help_text=(
+            "if set, time since the last task completion time"
+            "after which the workspace can be deleted"
+        ),
+    )
+
     class Meta(TypedModelMeta):
         constraints = [
             UniqueConstraint(
