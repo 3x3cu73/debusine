@@ -7,7 +7,7 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Tests for the management command monthly_cleanup."""
+"""Tests for the management command vacuum_storage."""
 
 import os
 from datetime import datetime, timedelta
@@ -21,7 +21,7 @@ from debusine.db.context import context
 from debusine.db.models import Artifact, FileInArtifact, FileStore, FileUpload
 from debusine.django.management.tests import call_command
 from debusine.project import settings
-from debusine.server.management.commands.monthly_cleanup import Command
+from debusine.server.management.commands.vacuum_storage import Command
 from debusine.test.django import TestCase
 
 
@@ -33,8 +33,8 @@ class _FilesAndDirectories(TypedDict):
     directories: set[Path]
 
 
-class MonthlyCleanupCommandTests(TestCase):
-    """Tests for monthly_cleanup command."""
+class VacuumStorageCommandTests(TestCase):
+    """Tests for vacuum_storage command."""
 
     playground_memory_file_store = False
 
@@ -70,7 +70,7 @@ class MonthlyCleanupCommandTests(TestCase):
 
     def test_delete_file_in_disk_not_in_store_dry_run(self) -> None:
         """
-        Test monthly_cleanup find file in disk not in DB.
+        Test vacuum_storage find file in disk not in DB.
 
         Also test that is not finding a file part of an artifact.
         """
@@ -85,7 +85,7 @@ class MonthlyCleanupCommandTests(TestCase):
             self._set_modified_time_two_days_ago(orphan_file)
 
         stdout, stderr, exitcode = call_command(
-            "monthly_cleanup", "--dry-run", verbosity=2
+            "vacuum_storage", "--dry-run", verbosity=2
         )
 
         # The file was not deleted: dry-run was used
@@ -115,7 +115,7 @@ class MonthlyCleanupCommandTests(TestCase):
 
     def test_delete_file_in_disk_not_in_db(self) -> None:
         """
-        Test monthly_cleanup find and delete file that is in disk but not in DB.
+        Test vacuum_storage find and delete file that is in disk but not in DB.
 
         Also test that file part of an artifact is not deleted.
         """
@@ -129,7 +129,7 @@ class MonthlyCleanupCommandTests(TestCase):
                 directory=self.debusine_store_directory
             )
             self._set_modified_time_two_days_ago(temporary_file)
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         # The file was deleted
         self.assertFalse(temporary_file.exists())
@@ -148,7 +148,7 @@ class MonthlyCleanupCommandTests(TestCase):
         temporary_file = self.create_temporary_file(
             directory=self.debusine_store_directory
         )
-        call_command("monthly_cleanup")
+        call_command("vacuum_storage")
 
         # The file was not deleted
         self.assertTrue(temporary_file.exists())
@@ -163,7 +163,7 @@ class MonthlyCleanupCommandTests(TestCase):
             self.playground.create_artifact(paths=["README"], create_files=True)
 
         stdout, stderr, exitcode = call_command(
-            "monthly_cleanup", "--dry-run", verbosity=2
+            "vacuum_storage", "--dry-run", verbosity=2
         )
 
         self.assertEqual(
@@ -196,7 +196,7 @@ class MonthlyCleanupCommandTests(TestCase):
                 skip_add_files_in_store=False,
             )
 
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
@@ -214,7 +214,7 @@ class MonthlyCleanupCommandTests(TestCase):
         empty_dir = self.create_temporary_directory(
             directory=self.debusine_store_directory
         )
-        call_command("monthly_cleanup")
+        call_command("vacuum_storage")
 
         self.assertTrue(empty_dir.is_dir())
 
@@ -229,7 +229,7 @@ class MonthlyCleanupCommandTests(TestCase):
         rmdir_mocked = rmdir_patcher.start()
         rmdir_mocked.side_effect = OSError()
         self.addCleanup(rmdir_patcher.stop)
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         rmdir_mocked.assert_called_once()
 
@@ -258,7 +258,7 @@ class MonthlyCleanupCommandTests(TestCase):
             file_upload.save()
 
         stdout, stderr, exitcode = call_command(
-            "monthly_cleanup", "--dry-run", verbosity=2
+            "vacuum_storage", "--dry-run", verbosity=2
         )
 
         self.assertEqual(
@@ -295,7 +295,7 @@ class MonthlyCleanupCommandTests(TestCase):
             ).as_posix()
             file_upload.save()
 
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
@@ -325,7 +325,7 @@ class MonthlyCleanupCommandTests(TestCase):
                 path=upload_temporary_file.name,
             )
 
-        call_command("monthly_cleanup")
+        call_command("vacuum_storage")
 
         # FileUpload did not get deleted: recent activity
         self.assertQuerySetEqual(
@@ -341,7 +341,7 @@ class MonthlyCleanupCommandTests(TestCase):
         )
         self._set_modified_time_two_days_ago(orphan_file)
         stdout, stderr, exitcode = call_command(
-            "monthly_cleanup", "--dry-run", verbosity=2
+            "vacuum_storage", "--dry-run", verbosity=2
         )
 
         self.assertTrue(orphan_file.exists())
@@ -364,7 +364,7 @@ class MonthlyCleanupCommandTests(TestCase):
         orphan_file = self.create_temporary_file(
             directory=self.debusine_upload_directory
         )
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertTrue(orphan_file.exists())
 
@@ -378,7 +378,7 @@ class MonthlyCleanupCommandTests(TestCase):
             directory=self.debusine_upload_directory
         )
         self._set_modified_time_two_days_ago(orphan_file)
-        call_command("monthly_cleanup")
+        call_command("vacuum_storage")
 
         self.assertFalse(orphan_file.exists())
 
@@ -393,7 +393,7 @@ class MonthlyCleanupCommandTests(TestCase):
             file_path = self.get_local_file_path(artifact, path_in_artifact)
             file_path.unlink()
 
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, f"Dangling file: {file_path}\n")
@@ -412,7 +412,7 @@ class MonthlyCleanupCommandTests(TestCase):
                 file_in_artifact=file_in_artifact, path=file_path
             )
 
-        stdout, stderr, exitcode = call_command("monthly_cleanup")
+        stdout, stderr, exitcode = call_command("vacuum_storage")
 
         debusine_upload_directory = Path(self.debusine_upload_directory)
 

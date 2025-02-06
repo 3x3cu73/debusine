@@ -1,0 +1,1 @@
+Rename ``debusine-admin monthly_cleanup`` to ``debusine-admin vacuum_storage``, and run it daily.  Rename the associated ``systemd`` units similarly.
