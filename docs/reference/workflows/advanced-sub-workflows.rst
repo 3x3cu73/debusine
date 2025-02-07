@@ -40,15 +40,15 @@ items in the internal collection (e.g.
 ``internal@collections/name:build-amd64``), and add corresponding
 dependencies on work requests that promise to provide those items.
 
-Sub-workflows may depend on other steps within the root workflow while
-still being fully populated in advance of being able to run.  A
-workflow that needs more information before being able to populate
-child work requests should use :ref:`workflow callbacks
+Sub-workflows may depend on other steps within the root workflow while still
+being fully populated in advance of being able to run.  A workflow that
+needs more information before being able to populate child work requests
+should normally depend on the work requests that will provide the
+information it needs; failing that, it should use :ref:`workflow callbacks
 <workflow-callback>` to run the workflow orchestrator again when it is
-ready.  (For example, a workflow that creates a source package and
-then builds it may not know which work requests it needs to create
-until it has created the source package and can look at its
-``Architecture`` field.)
+ready.  (For example, a workflow that creates a source package and then
+builds it may not know which work requests it needs to create until it has
+created the source package and can look at its ``Architecture`` field.)
 
 Workflows should not normally have dependencies, since that means that their
 orchestrators cannot run and populate the work request graph in advance.

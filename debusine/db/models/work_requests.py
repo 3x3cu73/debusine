@@ -839,6 +839,20 @@ class WorkRequest(models.Model):
         """Set event_reactions_json from a pydantic structure."""
         self.event_reactions_json = value.dict()
 
+    def add_event_reaction(
+        self,
+        event_name: Literal[
+            "on_creation", "on_unblock", "on_success", "on_failure"
+        ],
+        action: EventReaction,
+    ) -> None:
+        """Add an event reaction."""
+        event_reactions = self.event_reactions
+        if action not in getattr(event_reactions, event_name):
+            getattr(event_reactions, event_name).append(action)
+            self.event_reactions = event_reactions
+            self.save()
+
     @contextmanager
     def scheduling_disabled(self) -> Generator[None, None, None]:
         """Temporarily disable scheduling on changes to this work request."""

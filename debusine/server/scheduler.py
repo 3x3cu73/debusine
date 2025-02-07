@@ -10,6 +10,7 @@
 """Schedule WorkRequests to Workers."""
 
 import logging
+from operator import attrgetter
 from typing import Any
 from uuid import uuid4
 
@@ -198,6 +199,7 @@ def schedule_internal() -> list[WorkRequest]:
         | Q(task_type__in={TaskTypes.WORKFLOW, TaskTypes.WAIT})
     )
 
+    workflow_roots: set[WorkRequest] = set()
     result: list[WorkRequest] = []
     for work_request in qs:
         match (work_request.task_type, work_request.task_name):
@@ -217,15 +219,15 @@ def schedule_internal() -> list[WorkRequest]:
                 result.append(work_request)
 
             case (TaskTypes.WORKFLOW, _):
-                # Workflows are populated by the corresponding workflow
-                # orchestrator.  This may take a while, so we delegate it to
-                # a Celery task.
-                # Populate only root workflows. Sub-workflows are not populated
-                # directly from the scheduler.
-                if work_request.is_workflow_root:
-                    work_request.mark_running()
-                    run_workflow_task_via_celery(work_request)
-                    result.append(work_request)
+                # Workflow population always happens via the orchestrator
+                # for the root workflow.  Sub-workflow orchestrators are not
+                # called directly from the scheduler, although if a
+                # sub-workflow is pending then its root workflow may deal
+                # with populating it.
+                workflow_root = work_request.get_workflow_root()
+                # Workflows always have a root.
+                assert workflow_root is not None
+                workflow_roots.add(workflow_root)
 
             case (TaskTypes.WAIT, _):
                 # Wait tasks are marked running immediately, but otherwise
@@ -238,6 +240,14 @@ def schedule_internal() -> list[WorkRequest]:
                 raise AssertionError(
                     f"Unexpected internal task name: {unreachable}"
                 )
+
+    for workflow_root in sorted(workflow_roots, key=attrgetter("id")):
+        # Workflows are populated by the corresponding workflow
+        # orchestrator.  This may take a while, so we delegate it to a
+        # Celery task.
+        workflow_root.mark_running()
+        run_workflow_task_via_celery(workflow_root)
+        result.append(workflow_root)
 
     return result
 

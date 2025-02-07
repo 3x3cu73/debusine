@@ -243,37 +243,41 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         # work_request is part of a workflow
         assert work_request.parent is not None
 
-        work_request.process_update_collection_with_data(
-            [
-                ActionUpdateCollectionWithData(
-                    collection="internal@collections",
-                    name_template=name,
-                    category=BareDataCategory.PROMISE,
-                    data={
-                        "promise_work_request_id": work_request.id,
-                        "promise_workflow_id": work_request.parent.id,
-                        "promise_category": category,
-                        **(data or {}),
-                    },
-                )
-            ]
-        )
-
-        event_reactions = work_request.event_reactions
+        try:
+            lookup_single(
+                f"internal@collections/{name}",
+                work_request.workspace,
+                user=work_request.created_by or AnonymousUser(),
+                workflow_root=work_request.get_workflow_root(),
+                expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+            )
+        except KeyError:
+            work_request.process_update_collection_with_data(
+                [
+                    ActionUpdateCollectionWithData(
+                        collection="internal@collections",
+                        name_template=name,
+                        category=BareDataCategory.PROMISE,
+                        data={
+                            "promise_work_request_id": work_request.id,
+                            "promise_workflow_id": work_request.parent.id,
+                            "promise_category": category,
+                            **(data or {}),
+                        },
+                    )
+                ]
+            )
 
         artifact_filters = artifact_filters or {}
-
-        event_reactions.on_success.append(
+        work_request.add_event_reaction(
+            "on_success",
             ActionUpdateCollectionWithArtifacts(
                 collection="internal@collections",
                 name_template=name,
                 variables=data,
                 artifact_filters={**artifact_filters, "category": category},
-            )
+            ),
         )
-
-        work_request.event_reactions = event_reactions
-        work_request.save()
 
     @staticmethod
     def requires_artifact(

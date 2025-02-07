@@ -1066,8 +1066,31 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         wr.refresh_from_db()
         self.assertEqual(wr.status, WorkRequest.Statuses.RUNNING)
 
-    def test_populate_not_called_for_subworkflow(self) -> None:
-        """schedule() does not dispatch sub-workflows to Celery."""
+    def test_sub_workflow(self) -> None:
+        """schedule() orchestrates pending sub-workflows via their root."""
+        with context.disable_permission_checks():
+            root_wr = self.playground.create_workflow(task_name="noop")
+            sub_wr = self.playground.create_workflow(parent=root_wr)
+            # Mark the root workflow running, to simulate the situation
+            # where it can only do part of its work and has to be called
+            # back later.
+            root_wr.mark_running()
+
+        with mock.patch(
+            "debusine.server.scheduler.run_workflow_task.apply_async",
+            side_effect=lambda *args, **kwargs: sub_wr.mark_running(),
+        ) as mock_apply_async:
+            schedule()
+
+        self.assert_dispatches_celery_task(
+            mock_apply_async, root_wr, "workflow_noop"
+        )
+        # The (fake) orchestrator was called and marked the sub-workflow as
+        # running.
+        self.assertEqual(sub_wr.status, WorkRequest.Statuses.RUNNING)
+
+    def test_groups_workflows_by_root(self) -> None:
+        """schedule() groups pending workflows by their root workflow."""
         with context.disable_permission_checks():
             root_wr = self.playground.create_workflow(task_name="noop")
             sub_wr = self.playground.create_workflow(parent=root_wr)
@@ -1077,11 +1100,10 @@ class ScheduleForWorkerTransactionTests(SchedulerTestCase, TransactionTestCase):
         ) as mock_apply_async:
             schedule()
 
+        # Only the root workflow's orchestrator is called.
         self.assert_dispatches_celery_task(
             mock_apply_async, root_wr, "workflow_noop"
         )
-
-        # Only the root workflow's work request is marked as running.
         root_wr.refresh_from_db()
         sub_wr.refresh_from_db()
         self.assertEqual(root_wr.status, WorkRequest.Statuses.RUNNING)

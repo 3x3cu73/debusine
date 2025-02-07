@@ -9,8 +9,9 @@
 
 """Unit tests for the make_signed_source workflow."""
 from collections.abc import Sequence
-from itertools import chain
 from typing import Any
+
+from django.test import override_settings
 
 from debusine.artifacts.models import (
     ArtifactCategory,
@@ -23,6 +24,7 @@ from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import Artifact, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
+from debusine.server.scheduler import schedule
 from debusine.server.workflows import MakeSignedSourceWorkflow
 from debusine.server.workflows.base import Workflow, orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -34,7 +36,6 @@ from debusine.server.workflows.models import (
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
-    SbuildData,
     SbuildInput,
     TaskTypes,
 )
@@ -106,10 +107,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
           creates an sbuild child promising a binary SIGNING_INPUT and
           BINARY_PACKAGE promising artifacts or only the artifacts (see
           create_promises / create_artifacts)
-        :param create_sbuild_promises: if True, create an `sbuild` children work
-          request that provides, for each architecture an artifact named
-          `build-{arch}` with data={"architecture": arch}
+        :param create_sbuild_promises: if True, create an `sbuild`
+          sub-workflow
         """
+        source_artifact = self.playground.create_source_artifact()
 
         class ExamplePipeline(
             TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
@@ -119,47 +120,30 @@ class MakeSignedSourceWorkflowTests(TestCase):
             def populate(self) -> None:
                 """Populate the pipeline."""
                 if create_sbuild_promises:
+                    sbuild_architectures = [
+                        *architectures,
+                        *(extra_sbuild_architectures or []),
+                    ]
                     sbuild = self.work_request_ensure_child(
                         task_type=TaskTypes.WORKFLOW,
                         task_name="sbuild",
                         task_data=SbuildWorkflowData(
-                            input=SbuildInput(source_artifact=1),
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
                             target_distribution="debian:bookworm",
-                            architectures=[
-                                *architectures,
-                                *(extra_sbuild_architectures or []),
-                            ],
+                            architectures=sbuild_architectures,
+                            signing_template_names={
+                                arch: [f"hello-{arch}-signed"]
+                                for arch in sbuild_architectures
+                            },
                         ),
                         workflow_data=WorkRequestWorkflowData(
                             display_name="sbuild", step="sbuild"
                         ),
                     )
                     sbuild.mark_running()
-                    for arch in chain(
-                        architectures, extra_sbuild_architectures or []
-                    ):
-                        child = sbuild.create_child(
-                            task_name="sbuild",
-                            task_data=SbuildData(
-                                input=SbuildInput(source_artifact=1),
-                                host_architecture=arch,
-                                environment="debian/match:codename=bookworm",
-                            ),
-                        )
-
-                        self.provides_artifact(
-                            child,
-                            ArtifactCategory.BINARY_PACKAGE,
-                            f"build-{arch}",
-                            data={"architecture": arch},
-                        )
-                        self.provides_artifact(
-                            child,
-                            ArtifactCategory.SIGNING_INPUT,
-                            f"signing-{arch}",
-                            data={"architecture": arch},
-                        )
-                    sbuild.unblock_workflow_children()
+                    orchestrate_workflow(sbuild)
 
                 make_signed_source = self.work_request_ensure_child(
                     task_type=TaskTypes.WORKFLOW,
@@ -198,7 +182,11 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 ),
                 signing_template_artifacts=LookupMultiple.parse_obj(
                     [
-                        f"internal@collections/name:signing-{arch}"
+                        {
+                            "collection": "internal@collections",
+                            "child_type": LookupChildType.ARTIFACT_OR_PROMISE,
+                            "name__startswith": f"signing-template-{arch}-",
+                        }
                         for arch in architectures
                     ]
                 ),
@@ -242,8 +230,8 @@ class MakeSignedSourceWorkflowTests(TestCase):
         for arch in architectures:
             collection_id = root.internal_collection_id
             extract_for_signing = extract_for_signings.get(
-                task_data__input__template_artifact=(
-                    f"{collection_id}@collections/name:signing-{arch}"
+                task_data__input__template_artifact__startswith=(
+                    f"{collection_id}@collections/name:signing-template-{arch}-"
                 )
             )
             self.assertEqual(
@@ -255,8 +243,8 @@ class MakeSignedSourceWorkflowTests(TestCase):
                             f"{collection_id}@collections/name:build-{arch}"
                         ],
                         "template_artifact": (
-                            f"{collection_id}@"
-                            f"collections/name:signing-{arch}"
+                            f"{collection_id}@collections/"
+                            f"name:signing-template-{arch}-hello-{arch}-signed"
                         ),
                     },
                 },
@@ -368,7 +356,8 @@ class MakeSignedSourceWorkflowTests(TestCase):
                 {
                     "environment": "debian/match:codename=bookworm",
                     "template": (
-                        f"{collection_id}@collections/name:signing-{arch}"
+                        f"{collection_id}@collections/"
+                        f"name:signing-template-{arch}-hello-{arch}-signed"
                     ),
                 },
             )
@@ -485,10 +474,10 @@ class MakeSignedSourceWorkflowTests(TestCase):
             source_package, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SOURCE_PACKAGE,
                 data=DebianSourcePackage(
-                    name="hello-signed",
+                    name=f"hello-{arch}-signed",
                     version="1.0.0",
                     type="dpkg",
-                    dsc_fields={},
+                    dsc_fields={"Architecture": arch},
                 ),
                 workspace=assemble_sign_source.workspace,
                 work_request=assemble_sign_source,
@@ -511,6 +500,18 @@ class MakeSignedSourceWorkflowTests(TestCase):
             sbuild_workflow.refresh_from_db()
             self.assertEqual(
                 sbuild_workflow.status, WorkRequest.Statuses.PENDING
+            )
+
+            # The scheduler would run on commit, but run it explicitly now
+            # so that we can test what it does.
+            with self.captureOnCommitCallbacks() as on_commit:
+                self.assertEqual(schedule(), [root])
+            with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+                for callback in on_commit:
+                    callback()
+            sbuild_workflow.refresh_from_db()
+            self.assertEqual(
+                sbuild_workflow.status, WorkRequest.Statuses.RUNNING
             )
 
     @preserve_task_registry()

@@ -256,7 +256,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             extra_repositories=self.data.extra_repositories,
             binnmu=self.data.binnmu,
         )
-        wr = self.work_request.create_child(
+        wr = self.work_request_ensure_child(
             task_name="sbuild",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -293,33 +293,30 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 "srcpkg_name": self.source_package_data.name,
                 "srcpkg_version": self.source_package_data.version,
             }
-            event_reactions = wr.event_reactions
-            event_reactions.on_creation.append(
+            wr.add_event_reaction(
+                "on_creation",
                 ActionUpdateCollectionWithData(
                     collection=build_logs_collection_id,
                     category=BareDataCategory.PACKAGE_BUILD_LOG,
                     data=variables,
-                )
+                ),
             )
-            event_reactions.on_success.append(
+            wr.add_event_reaction(
+                "on_success",
                 ActionUpdateCollectionWithArtifacts(
                     collection=build_logs_collection_id,
                     variables=variables,
                     artifact_filters={
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                )
+                ),
             )
-            wr.event_reactions = event_reactions
-            wr.save()
 
         if self.data.retry_delays is not None:
-            event_reactions = wr.event_reactions
-            event_reactions.on_failure.append(
-                ActionRetryWithDelays(delays=self.data.retry_delays)
+            wr.add_event_reaction(
+                "on_failure",
+                ActionRetryWithDelays(delays=self.data.retry_delays),
             )
-            wr.event_reactions = event_reactions
-            wr.save()
 
         for binary_package_name in self.data.signing_template_names.get(
             architecture, []
