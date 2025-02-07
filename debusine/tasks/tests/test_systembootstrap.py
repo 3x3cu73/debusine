@@ -29,6 +29,7 @@ from debian.deb822 import Deb822
 from debusine.client.exceptions import ContentValidationError
 from debusine.tasks import TaskConfigError
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     SystemBootstrapData,
     SystemBootstrapRepository,
     SystemBootstrapRepositoryCheckSignatureWith,
@@ -36,7 +37,10 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryType,
 )
 from debusine.tasks.systembootstrap import SystemBootstrap
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestCase
 
 
@@ -56,7 +60,7 @@ class SystemBootstrapTests(
         "bootstrap_options": {
             "architecture": "amd64",
             "variant": "buildd",
-            "extra_packages": ["hello"],
+            "extra_packages": ["hello", "python3"],
         },
         "bootstrap_repositories": [
             {
@@ -127,6 +131,16 @@ class SystemBootstrapTests(
 
         with self.assertRaisesRegex(TaskConfigError, msg):
             self.configure_task(task_data)
+
+    def test_compute_dynamic_data(self) -> None:
+        task_database = FakeTaskDatabase()
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_database),
+            BaseDynamicTaskData(
+                subject="bookworm", runtime_context="amd64:buildd:hello,python3"
+            ),
+        )
 
     @staticmethod
     def create_and_validate_repo(

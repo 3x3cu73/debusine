@@ -10,8 +10,12 @@
 """Unit tests for SystemImageBuild class."""
 from typing import Any
 
+from debusine.tasks.models import BaseDynamicTaskData
 from debusine.tasks.systemimagebuild import SystemImageBuild
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestCase
 
 
@@ -30,7 +34,7 @@ class SystemImageBuildTests(
     SAMPLE_TASK_DATA: dict[str, Any] = {
         "bootstrap_options": {
             "architecture": "amd64",
-            "extra_packages": ["hello"],
+            "extra_packages": ["hello", "python3"],
             "use_signed_by": True,
         },
         "bootstrap_repositories": [
@@ -63,6 +67,17 @@ class SystemImageBuildTests(
     def setUp(self) -> None:
         """Initialize test."""
         self.configure_task()
+
+    def test_compute_dynamic_data(self) -> None:
+        """Test compute_dynamic_data."""
+        task_database = FakeTaskDatabase()
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_database),
+            BaseDynamicTaskData(
+                subject="stable", runtime_context="amd64:None:hello,python3"
+            ),
+        )
 
     def test_label(self) -> None:
         """Test get_label."""
