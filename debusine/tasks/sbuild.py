@@ -86,10 +86,10 @@ class Sbuild(
             self.data.input.source_artifact
         )
 
-        self.ensure_artifact_category(
-            "input.source_artifact",
-            input_source_artifact.category,
-            (ArtifactCategory.SOURCE_PACKAGE,),
+        self.ensure_artifact_categories(
+            configuration_key="input.source_artifact",
+            category=input_source_artifact.category,
+            expected=(ArtifactCategory.SOURCE_PACKAGE,),
         )
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
 

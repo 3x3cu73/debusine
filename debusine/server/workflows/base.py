@@ -13,7 +13,6 @@ See :ref:`explanation-workflows` for a high level explanation of concepts used
 here.
 """
 import logging
-import typing
 from abc import ABCMeta, abstractmethod
 from collections.abc import Iterable
 from typing import Any, TypeVar, TypedDict, cast
@@ -482,17 +481,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         raise NotImplementedError()
 
     @staticmethod
-    def ensure_artifact_categories(
-        artifact: Artifact, categories: typing.Collection[ArtifactCategory]
-    ) -> None:
-        """Ensure that artifact has a category in categories."""
-        if artifact.category not in categories:
-            raise TaskConfigError(
-                f'Category of "{artifact}" is not one of '
-                f"{[category.value for category in categories]}"
-            )
-
-    @staticmethod
     def follow_artifact_relation(
         artifact: Artifact,
         relation_type: ArtifactRelation.Relations,
@@ -517,15 +505,18 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
         return relation.target
 
     @classmethod
-    def locate_debian_source_package(cls, artifact: Artifact) -> Artifact:
+    def locate_debian_source_package(
+        cls, configuration_key: str, artifact: Artifact
+    ) -> Artifact:
         """
         Accept a debian:upload or debian:source-package in a workflow.
 
         Resolve to the debian:source-package.
         """
         cls.ensure_artifact_categories(
-            artifact,
-            [ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
+            configuration_key=configuration_key,
+            category=artifact.category,
+            expected=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
         )
         match artifact.category:
             case ArtifactCategory.SOURCE_PACKAGE:
@@ -542,10 +533,10 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 )
 
     def locate_debian_source_package_lookup(
-        self, lookup: LookupSingle
+        self, configuration_key: str, lookup: LookupSingle
     ) -> LookupSingle:
         """
-        Return a lookup to a debian:source-packge.
+        Return a lookup to a debian:source-package.
 
         If the specified lookup returns a debian:source-package, return it.
         If it returns a debian:upload, find the related debian:source-package
@@ -559,10 +550,14 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
         if artifact.category == ArtifactCategory.UPLOAD:
-            source_package = self.locate_debian_source_package(artifact)
+            source_package = self.locate_debian_source_package(
+                configuration_key, artifact
+            )
             return f"{source_package.id}@artifacts"
         self.ensure_artifact_categories(
-            artifact, [ArtifactCategory.SOURCE_PACKAGE]
+            configuration_key=configuration_key,
+            category=artifact.category,
+            expected=[ArtifactCategory.SOURCE_PACKAGE],
         )
         return lookup
 

@@ -38,7 +38,9 @@ class WorkflowClassTests(TestCase):
             category=ArtifactCategory.TEST
         )
         Workflow.ensure_artifact_categories(
-            artifact, [ArtifactCategory.TEST, ArtifactCategory.UPLOAD]
+            configuration_key="test",
+            category=artifact.category,
+            expected=[ArtifactCategory.TEST, ArtifactCategory.UPLOAD],
         )
 
     def test_ensure_artifact_categories_mismatches(self) -> None:
@@ -46,14 +48,17 @@ class WorkflowClassTests(TestCase):
         artifact, _ = self.playground.create_artifact(
             category=ArtifactCategory.TEST
         )
+
         with self.assertRaisesRegex(
             TaskConfigError,
-            r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:system-tarball', 'debian:system-image'\]",
+            r"^test: unexpected artifact category: 'debusine:test'. "
+            r"Valid categories: \['debian:system-image', "
+            r"'debian:system-tarball'\]$",
         ):
             Workflow.ensure_artifact_categories(
-                artifact,
-                [
+                configuration_key="test",
+                category=artifact.category,
+                expected=[
                     ArtifactCategory.SYSTEM_TARBALL,
                     ArtifactCategory.SYSTEM_IMAGE,
                 ],
@@ -122,13 +127,17 @@ class WorkflowClassTests(TestCase):
     def test_locate_debian_source_package_with_srcpkg(self) -> None:
         """Test with a debian:source-package."""
         source_artifact = self.playground.create_source_artifact()
-        result = Workflow.locate_debian_source_package(source_artifact)
+        result = Workflow.locate_debian_source_package(
+            "source_artifact", source_artifact
+        )
         self.assertEqual(result, source_artifact)
 
     def test_locate_debian_source_package_with_upload(self) -> None:
         """Test with a debian:source-package."""
         upload_artifacts = self.playground.create_upload_artifacts()
-        result = Workflow.locate_debian_source_package(upload_artifacts.upload)
+        result = Workflow.locate_debian_source_package(
+            "upload_artifact", upload_artifacts.upload
+        )
         self.assertEqual(result, upload_artifacts.source)
 
     def test_locate_debian_source_package_with_junk(self) -> None:
@@ -138,10 +147,11 @@ class WorkflowClassTests(TestCase):
         )
         with self.assertRaisesRegex(
             TaskConfigError,
-            r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package', 'debian:upload'\]",
+            r"^test_artifact: unexpected artifact category: "
+            r"'debusine:test'. Valid categories: "
+            r"\['debian:source-package', 'debian:upload'\]$",
         ):
-            Workflow.locate_debian_source_package(artifact)
+            Workflow.locate_debian_source_package("test_artifact", artifact)
 
 
 class WorkflowInstanceTests(TestCase):
@@ -158,7 +168,7 @@ class WorkflowInstanceTests(TestCase):
         source_artifact = self.playground.create_source_artifact()
         self.assertEqual(
             self.workflow.locate_debian_source_package_lookup(
-                source_artifact.id
+                "source_artifact", source_artifact.id
             ),
             source_artifact.id,
         )
@@ -168,7 +178,7 @@ class WorkflowInstanceTests(TestCase):
         artifacts = self.playground.create_upload_artifacts()
         self.assertEqual(
             self.workflow.locate_debian_source_package_lookup(
-                artifacts.upload.id
+                "source_artifact", artifacts.upload.id
             ),
             f"{artifacts.source.id}@artifacts",
         )

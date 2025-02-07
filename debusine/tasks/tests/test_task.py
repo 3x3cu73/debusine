@@ -674,6 +674,29 @@ class BaseTaskTests(TestCase):
         """BaseTask.is_worker_task(): nonexistent isn't a WORKER task."""
         self.assertFalse(self.task.is_worker_task("nonexistent"))
 
+    def test_ensure_artifact_categories_artifact(self) -> None:
+        BaseTask.ensure_artifact_categories(
+            configuration_key="source_artifact",
+            category=ArtifactCategory.TEST,
+            expected=[ArtifactCategory.TEST, ArtifactCategory.SOURCE_PACKAGE],
+        )
+
+    def test_ensure_artifact_categories_raise(self) -> None:
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^source_artifact: unexpected artifact category: 'debusine:test'. "
+            r"Valid categories: "
+            r"\['debian:binary-package', 'debian:binary-packages'\]$",
+        ):
+            BaseTask.ensure_artifact_categories(
+                configuration_key="source_artifact",
+                category=ArtifactCategory.TEST,
+                expected=[
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                ],
+            )
+
 
 class TestBaseExternalTask(
     TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]

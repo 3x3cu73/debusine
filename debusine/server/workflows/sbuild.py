@@ -62,7 +62,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             workflow_root=self.work_request.get_workflow_root(),
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        return self.locate_debian_source_package(artifact)
+        return self.locate_debian_source_package(
+            "input.source_artifact", artifact
+        )
 
     @cached_property
     def source_package_data(self) -> DebianSourcePackage:
@@ -238,7 +240,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         host_architecture = self._get_host_architecture(architecture)
         input_ = self.data.input.copy()
         input_.source_artifact = self.locate_debian_source_package_lookup(
-            self.data.input.source_artifact
+            "input.source_artifact", self.data.input.source_artifact
         )
         task_data = SbuildData(
             input=input_,

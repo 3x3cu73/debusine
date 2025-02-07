@@ -766,8 +766,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
         orchestrator = create_orchestrator(invalid_artifact)
         with self.assertRaisesRegex(
             TaskConfigError,
-            r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package', 'debian:upload'\]",
+            r"^input.source_artifact: unexpected artifact category: "
+            r"'debusine:test'. Valid categories: "
+            r"\['debian:source-package', 'debian:upload'\]$",
         ):
             orchestrator.source_package
 
