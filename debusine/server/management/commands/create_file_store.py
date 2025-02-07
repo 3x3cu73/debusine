@@ -10,21 +10,23 @@
 """debusine-admin command to create file stores."""
 
 import argparse
-import sys
-from typing import Any, NoReturn
+import warnings
+from typing import Any, IO, NoReturn
 
-from django.core.exceptions import ValidationError
-from django.core.management import CommandError, CommandParser
-from django.db import transaction
+from django.core.management import CommandParser
 
 from debusine.db.models import FileStore
-from debusine.django.management.debusine_base_command import DebusineBaseCommand
+from debusine.server.management.commands import file_store
 
 
-class Command(DebusineBaseCommand):
+class Command(file_store.Command):
     """Command to create a file store."""
 
-    help = "Create a new file store."
+    help = """
+    Create a file store.
+
+    Deprecated; use `debusine-admin file_store create` instead.
+    """
 
     def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments for the create_file_store command."""
@@ -44,30 +46,15 @@ class Command(DebusineBaseCommand):
             default="-",
         )
 
-    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
-        """Clean up objects created by parsing arguments."""
-        if options["configuration"] != sys.stdin:
-            options["configuration"].close()
-
-    def handle(self, *args: Any, **options: Any) -> NoReturn:
-        """Create the file store."""
-        name = options["name"]
-        backend = options["backend"]
-        configuration = (
-            self.parse_yaml_data(options["configuration"].read()) or {}
+    def handle(
+        self, *, name: str, backend: str, configuration: IO[Any], **options: Any
+    ) -> NoReturn:
+        """Forward to `debusine-admin file_store create`."""
+        warnings.warn(
+            "The `debusine-admin create_file_store` command has been "
+            "deprecated in favour of `debusine-admin file_store create`",
+            DeprecationWarning,
         )
-
-        with transaction.atomic():
-            try:
-                file_store = FileStore(
-                    name=name, backend=backend, configuration=configuration
-                )
-                file_store.full_clean()
-                file_store.save()
-            except ValidationError as exc:
-                raise CommandError(
-                    "Error creating file store: " + "\n".join(exc.messages),
-                    returncode=3,
-                )
-
-        raise SystemExit(0)
+        super().handle_create(
+            name=name, backend=backend, configuration=configuration, **options
+        )

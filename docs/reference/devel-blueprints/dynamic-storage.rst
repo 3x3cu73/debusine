@@ -139,10 +139,11 @@ Expected changes
   A file store with no files has either never been populated or has been
   drained, and can safely be removed.
 
-* Add a ``debusine-admin delete_file_store`` command, mirroring the existing
-  ``debusine-admin create_file_store``.  It must refuse to delete a file
-  store that still contains files (unless ``--force`` is used), and suggest
-  that the store be drained first.
+* Add a ``debusine-admin file_store delete`` command, mirroring the existing
+  ``debusine-admin create_file_store`` (moved to ``debusine-admin file_store
+  create``).  It must refuse to delete a file store that still contains
+  files (unless ``--force`` is used), and suggest that the store be drained
+  first.
 
 * Add an optional ``provider_account`` (foreign key to ``Asset``) column to
   ``FileStore``, pointing to a :ref:`debusine:cloud-provider-account asset
