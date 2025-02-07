@@ -952,7 +952,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             "^environment: unexpected artifact category: "
-            "debian:source-package. Valid categories: debian:system-tarball$",
+            "'debian:source-package'. Valid categories: "
+            r"\['debian:system-tarball'\]$",
         ):
             self.task.compute_dynamic_data(task_db)
 
@@ -988,8 +989,8 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             "^input.source_artifact: unexpected artifact category: "
-            "debian:binary-packages. Valid categories: debian:source-package, "
-            "debian:upload$",
+            "'debian:binary-packages'. "
+            r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(task_db)
 
@@ -1023,8 +1024,9 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
         with self.assertRaisesRegex(
             TaskConfigError,
             "^input.binary_artifact: unexpected artifact category: "
-            "debian:source-package. Valid categories: debian:binary-package, "
-            "debian:binary-packages, debian:upload$",
+            "'debian:source-package'. Valid categories: "
+            r"\['debian:binary-package', 'debian:binary-packages', "
+            r"'debian:upload'\]$",
         ):
             self.task.compute_dynamic_data(task_db)
 

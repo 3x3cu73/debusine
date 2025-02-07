@@ -908,8 +908,9 @@ class WorkflowViewTests(TestCase):
             response,
             "Cannot create workflow",
             detail_pattern=(
-                r'Category of ".* debusine:test .*" is not one of '
-                r"\['debian:source-package', 'debian:upload'\]"
+                r"^input.source_artifact: unexpected artifact category: "
+                r"'debusine:test'. Valid categories: "
+                r"\['debian:source-package', 'debian:upload'\]$"
             ),
         )
 

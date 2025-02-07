@@ -120,8 +120,8 @@ class DebianPipelineWorkflowTests(TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package', 'debian:upload'\]",
+            r"^source_artifact: unexpected artifact category: 'debusine:test'. "
+            r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
             workflow.compute_dynamic_data(TaskDatabase(wr))
 

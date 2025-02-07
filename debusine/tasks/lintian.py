@@ -109,10 +109,10 @@ class Lintian(
 
         subject = None
         if input_source_artifact is not None:
-            self.ensure_artifact_category(
-                "input.source_artifact",
-                input_source_artifact.category,
-                (
+            self.ensure_artifact_categories(
+                configuration_key="input.source_artifact",
+                category=input_source_artifact.category,
+                expected=(
                     ArtifactCategory.SOURCE_PACKAGE,
                     ArtifactCategory.UPLOAD,
                 ),
@@ -125,10 +125,10 @@ class Lintian(
         # Validate input_binary_artifacts and get subject
         if input_binary_artifacts:
             for binary_artifact in input_binary_artifacts:
-                self.ensure_artifact_category(
-                    "input.binary_artifact",
-                    binary_artifact.category,
-                    (
+                self.ensure_artifact_categories(
+                    configuration_key="input.binary_artifact",
+                    category=binary_artifact.category,
+                    expected=(
                         ArtifactCategory.BINARY_PACKAGE,
                         ArtifactCategory.BINARY_PACKAGES,
                         ArtifactCategory.UPLOAD,
@@ -164,10 +164,10 @@ class Lintian(
             )
             environment_id = environment.id
 
-            self.ensure_artifact_category(
-                "environment",
-                environment.category,
-                (ArtifactCategory.SYSTEM_TARBALL,),
+            self.ensure_artifact_categories(
+                configuration_key="environment",
+                category=environment.category,
+                expected=(ArtifactCategory.SYSTEM_TARBALL,),
             )
             assert isinstance(environment.data, DebianSystemTarball)
 

@@ -62,7 +62,7 @@ class DebianPipelineWorkflow(
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        return self.locate_debian_source_package(artifact)
+        return self.locate_debian_source_package("source_artifact", artifact)
 
     @cached_property
     def source_package_data(self) -> DebianSourcePackage:

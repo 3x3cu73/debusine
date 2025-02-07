@@ -30,7 +30,7 @@ import tempfile
 import traceback
 from abc import ABCMeta, abstractmethod
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Collection, Generator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -269,17 +269,28 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
             file.writelines([line + "\n" for line in lines])
 
     @staticmethod
-    def ensure_artifact_category(
+    def ensure_artifact_categories(
+        *,
         configuration_key: str,
-        artifact_category: str,
-        expected_categories: tuple[ArtifactCategory, ...],
+        category: str,
+        expected: Collection[ArtifactCategory],
     ) -> None:
-        """Raise TaskConfigError if artifact_category is not expected."""
-        if artifact_category not in expected_categories:
-            valid_categories = ", ".join(sorted(expected_categories))
+        """
+        Validate that the artifact's category is one of the expected categories.
+
+        :param configuration_key: Optional key to identify the source of the
+          artifact. Provides additional context in error messages.
+        :param category: The category to validate.
+        :param expected: A collection of valid artifact categories.
+        :raises ValueError: If both 'artifact' and 'category' are provided or
+           neither is provided.
+        """
+        valid_categories = [cat.value for cat in sorted(expected)]
+        if category not in valid_categories:
             raise TaskConfigError(
-                f"{configuration_key}: unexpected artifact category: "
-                f"{artifact_category}. Valid categories: {valid_categories}"
+                f"{configuration_key}: unexpected artifact "
+                f"category: '{category}'. "
+                f"Valid categories: {valid_categories}"
             )
 
     @overload

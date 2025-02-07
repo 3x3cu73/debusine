@@ -214,7 +214,9 @@ class ReverseDependenciesAutopkgtestWorkflow(
             workflow_root=self.work_request.get_workflow_root(),
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        source_artifact = self.locate_debian_source_package(source_artifact)
+        source_artifact = self.locate_debian_source_package(
+            "source_artifact", source_artifact
+        )
         source_artifact_data = source_artifact.create_data()
         assert isinstance(source_artifact_data, DebianSourcePackage)
 

@@ -82,16 +82,21 @@ class Piuparts(
             set_backend=False,
         )
 
-        self.ensure_artifact_category(
-            "base_tgz", base_tgz.category, (ArtifactCategory.SYSTEM_TARBALL,)
+        self.ensure_artifact_categories(
+            configuration_key="base_tgz",
+            category=base_tgz.category,
+            expected=(ArtifactCategory.SYSTEM_TARBALL,),
         )
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
         for binary_artifact in input_binary_artifacts:
-            self.ensure_artifact_category(
-                "binary_artifact",
-                binary_artifact.category,
-                (ArtifactCategory.BINARY_PACKAGES, ArtifactCategory.UPLOAD),
+            self.ensure_artifact_categories(
+                configuration_key="input.binary_artifact",
+                category=binary_artifact.category,
+                expected=(
+                    ArtifactCategory.BINARY_PACKAGES,
+                    ArtifactCategory.UPLOAD,
+                ),
             )
             assert isinstance(
                 binary_artifact.data, (BinaryPackages, DebianUpload)
