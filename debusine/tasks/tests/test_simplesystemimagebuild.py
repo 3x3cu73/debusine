@@ -17,12 +17,16 @@ from unittest.mock import call, patch
 from debusine.artifacts.local_artifact import DebianSystemImageArtifact
 from debusine.tasks import SimpleSystemImageBuild
 from debusine.tasks.models import (
+    BaseDynamicTaskData,
     DiskImageFormat,
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryType,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import ExternalTaskHelperMixin
+from debusine.tasks.tests.helper_mixin import (
+    ExternalTaskHelperMixin,
+    FakeTaskDatabase,
+)
 from debusine.test import TestCase
 
 
@@ -130,6 +134,15 @@ class SimpleSystemImageBuildTests(
                     ],
                 },
             },
+        )
+
+    def test_compute_dynamic_data(self) -> None:
+        task_database = FakeTaskDatabase()
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_database),
+            BaseDynamicTaskData(
+                subject="stable", runtime_context="amd64:None:hello"
+            ),
         )
 
     def test_analyze_worker(self) -> None:

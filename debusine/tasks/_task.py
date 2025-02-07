@@ -282,8 +282,6 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
           artifact. Provides additional context in error messages.
         :param category: The category to validate.
         :param expected: A collection of valid artifact categories.
-        :raises ValueError: If both 'artifact' and 'category' are provided or
-           neither is provided.
         """
         valid_categories = [cat.value for cat in sorted(expected)]
         if category not in valid_categories:

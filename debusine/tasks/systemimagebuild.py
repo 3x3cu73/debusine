@@ -12,6 +12,7 @@ import abc
 
 from debusine.tasks import RunCommandTask
 from debusine.tasks.models import BaseDynamicTaskData, SystemImageBuildData
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class SystemImageBuild(
@@ -20,6 +21,23 @@ class SystemImageBuild(
     """Implement ontology SystemImageBuild."""
 
     TASK_VERSION = 1
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data."""
+        suite_name = self.data.bootstrap_repositories[0].suite
+
+        architecture = self.data.bootstrap_options.architecture
+        variant = self.data.bootstrap_options.variant
+        extra_packages = ",".join(
+            sorted(self.data.bootstrap_options.extra_packages)
+        )
+
+        return BaseDynamicTaskData(
+            subject=suite_name,
+            runtime_context=f"{architecture}:{variant}:{extra_packages}",
+        )
 
     def get_label(self) -> str:
         """Return the task label."""
