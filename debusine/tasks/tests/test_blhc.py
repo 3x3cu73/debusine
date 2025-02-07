@@ -13,7 +13,11 @@ from pathlib import Path
 from unittest.mock import call
 
 from debusine.artifacts import BlhcArtifact
-from debusine.artifacts.models import ArtifactCategory, DebianPackageBuildLog
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    DebianPackageBuildLog,
+    EmptyArtifactData,
+)
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -107,8 +111,31 @@ class BlhcTests(ExternalTaskHelperMixin[Blhc], TestCase):
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
-            BlhcDynamicData(input_artifact_id=421),
+            BlhcDynamicData(
+                input_artifact_id=421, subject="hello", runtime_context=None
+            ),
         )
+
+    def test_compute_dynamic_data_raise_task_config_error(self) -> None:
+        """Artifact input.artifact has unexpected category."""
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # input.artifact
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=EmptyArtifactData(),
+                )
+            }
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^input.artifact: unexpected artifact category: "
+            r"'debian:source-package'. "
+            r"Valid categories: \['debian:package-build-log'\]$",
+        ):
+            self.task.compute_dynamic_data(task_db),
 
     def test_configure_for_execution_from_artifact_error_no_build_logs(
         self,

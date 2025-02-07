@@ -725,6 +725,7 @@ def get_source_package_name(
         | DebianUpload
         | DebianBinaryPackage
         | DebianBinaryPackages
+        | DebianPackageBuildLog
     ),
 ) -> str:
     """Retrieve the source name of a package."""
@@ -735,5 +736,16 @@ def get_source_package_name(
             return cast(str, artifact_data.changes_fields["Source"])
         case DebianBinaryPackage() | DebianBinaryPackages():
             return artifact_data.srcpkg_name
+        case DebianPackageBuildLog():
+            return artifact_data.source
+
+    raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")
+
+
+def get_binary_package_name(artifact_data: DebianBinaryPackage) -> str | None:
+    """Retrieve the binary package name."""
+    match artifact_data:
+        case DebianBinaryPackage():
+            return artifact_data.deb_fields.get("Package")
 
     raise TypeError(f"Unexpected type: {type(artifact_data).__name__}")

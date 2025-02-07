@@ -714,7 +714,7 @@ class GetSourcePackageNameTests(TestCase):
             srcpkg_name="hello",
             srcpkg_version="1.0-1",
             deb_fields={
-                "Package": "test-bin",
+                "Package": "hello-bin",
                 "Version": "1.0-1+b1",
                 "Architecture": "amd64",
             },
@@ -742,8 +742,39 @@ class GetSourcePackageNameTests(TestCase):
         artifact_data = data_models.EmptyArtifactData()
 
         with self.assertRaisesRegex(
-            TypeError, "^Unexpected type: EmptyArtifactData"
+            TypeError, "^Unexpected type: EmptyArtifactData$"
         ):
             data_models.get_source_package_name(
+                artifact_data  # type: ignore[arg-type]
+            )
+
+
+class GetBinaryPackageNameTests(TestCase):
+    """Tests for function get_binary_package_name."""
+
+    def test_DebianBinaryPackage(self) -> None:
+        """Test artifact_data is a DebianBinaryPackage."""
+        artifact_data = data_models.DebianBinaryPackage(
+            srcpkg_name="hello",
+            srcpkg_version="1.0-1",
+            deb_fields={
+                "Package": "hello-bin",
+                "Version": "1.0-1+b1",
+                "Architecture": "amd64",
+            },
+            deb_control_files=[],
+        )
+        self.assertEqual(
+            data_models.get_binary_package_name(artifact_data), "hello-bin"
+        )
+
+    def test_invalid_type(self) -> None:
+        """Test artifact_data is not supported."""
+        artifact_data = data_models.EmptyArtifactData()
+
+        with self.assertRaisesRegex(
+            TypeError, "^Unexpected type: EmptyArtifactData$"
+        ):
+            data_models.get_binary_package_name(
                 artifact_data  # type: ignore[arg-type]
             )
