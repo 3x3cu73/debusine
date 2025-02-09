@@ -9,6 +9,7 @@
 
 """Unit tests for base server-side task classes."""
 
+import re
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -16,7 +17,11 @@ from unittest import mock
 from debusine.artifacts.local_artifact import WorkRequestDebugLogs
 from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, WorkRequest
-from debusine.server.tasks.base import BaseServerTask
+from debusine.db.models.permissions import format_permission_check_error
+from debusine.server.tasks.base import (
+    BaseServerTask,
+    ServerTaskPermissionDenied,
+)
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
 from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
@@ -211,3 +216,23 @@ class BaseServerTaskTests(TestCase):
                 category=WorkRequestDebugLogs._category
             ).exists()
         )
+
+    def test_enforce(self) -> None:
+        """Test enforcing permissions."""
+        work_request = self.playground.create_work_request()
+        work_request.set_current()
+        self.task.set_work_request(work_request)
+
+        workspace = self.playground.get_default_workspace()
+
+        self.task.enforce(workspace.can_display)
+
+        with self.assertRaisesRegex(
+            ServerTaskPermissionDenied,
+            re.escape(
+                format_permission_check_error(
+                    workspace.can_create_work_requests, work_request.created_by
+                )
+            ),
+        ):
+            self.task.enforce(workspace.can_create_work_requests)
