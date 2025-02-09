@@ -1,0 +1,157 @@
+# Copyright © The Debusine Developers
+# See the AUTHORS file at the top-level directory of this distribution
+#
+# This file is part of Debusine. It is subject to the license terms
+# in the LICENSE file found in the top-level directory of this
+# distribution. No part of Debusine, including this file, may be copied,
+# modified, propagated, or distributed except according to the terms
+# contained in the LICENSE file.
+
+"""debusine-admin command to manage file stores."""
+
+import argparse
+import sys
+from collections.abc import Callable
+from typing import Any, IO, NoReturn, cast
+
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError, CommandParser
+from django.db import transaction
+
+from debusine.db.models import FileStore
+from debusine.django.management.debusine_base_command import DebusineBaseCommand
+
+
+class Command(DebusineBaseCommand):
+    """Command to manage file stores."""
+
+    help = "Manage file stores."
+
+    def add_arguments(self, parser: CommandParser) -> None:
+        """Add CLI arguments for the file_store command."""
+        subparsers = parser.add_subparsers(dest="action", required=True)
+
+        create = subparsers.add_parser(
+            "create", help="Ensure a file store exists"
+        )
+        create.add_argument("name", help="Name")
+        create.add_argument(
+            "backend",
+            help="Backend type",
+            choices=dict(FileStore.BackendChoices.choices).keys(),
+        )
+        create.add_argument(
+            "--configuration",
+            type=argparse.FileType("r"),
+            help=(
+                "File path (or - for stdin) to read the configuration for the "
+                "file store. YAML format. Defaults to stdin."
+            ),
+            default="-",
+        )
+
+        delete = subparsers.add_parser("delete", help="Delete a file store")
+        delete.add_argument("name", help="Name")
+        delete.add_argument(
+            "--force",
+            action="store_true",
+            help=(
+                "Delete the file store even if it still contains files or is "
+                "still in any scope"
+            ),
+        )
+
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
+        """Clean up objects created by parsing arguments."""
+        if "configuration" in options and options["configuration"] != sys.stdin:
+            options["configuration"].close()
+
+    def handle_create(
+        self, *, name: str, backend: str, configuration: IO[Any], **options: Any
+    ) -> NoReturn:
+        """
+        Ensure a file store exists.
+
+        This is idempotent, to make it easier to invoke from Ansible.
+        """
+        configuration_data = self.parse_yaml_data(configuration.read()) or {}
+
+        with transaction.atomic():
+            file_store, _ = FileStore.objects.get_or_create(
+                name=name,
+                defaults={
+                    "backend": backend,
+                    "configuration": configuration_data,
+                },
+            )
+            if file_store.backend != backend:
+                raise CommandError(
+                    "Cannot change backend of existing file store", returncode=3
+                )
+            if file_store.configuration != configuration_data:
+                # In some cases this might be possible, but in general it is
+                # unsafe: for example, changing the base directory of a
+                # local file store would orphan any existing files there.
+                raise CommandError(
+                    "Cannot change configuration of existing file store",
+                    returncode=3,
+                )
+
+            try:
+                file_store.full_clean()
+            except ValidationError as exc:
+                raise CommandError(
+                    "Error creating file store: " + "\n".join(exc.messages),
+                    returncode=3,
+                )
+            file_store.save()
+
+        raise SystemExit(0)
+
+    def handle_delete(
+        self, *, name: str, force: bool, **options: Any
+    ) -> NoReturn:
+        """Delete the file store."""
+        with transaction.atomic():
+            try:
+                file_store = FileStore.objects.get(name=name)
+            except FileStore.DoesNotExist:
+                raise CommandError(
+                    f"File store {name!r} does not exist", returncode=3
+                )
+
+            if (num_files := file_store.files.count()) and not force:
+                raise CommandError(
+                    f"File store {name!r} still contains {num_files} files; "
+                    f"drain it first",
+                    returncode=3,
+                )
+
+            if (num_scopes := file_store.scopes.count()) and not force:
+                raise CommandError(
+                    (
+                        f"File store {name!r} is still used by {num_scopes} "
+                        f"scopes; use 'debusine-admin scope remove_file_store' "
+                        f"first"
+                    ),
+                    returncode=3,
+                )
+
+            file_store.files.clear()
+            file_store.scopes.clear()
+            file_store.delete()
+
+        raise SystemExit(0)
+
+    def handle(self, *args: Any, **options: Any) -> NoReturn:
+        """Dispatch the requested action."""
+        func = cast(
+            Callable[..., NoReturn],
+            getattr(self, f"handle_{options['action']}", None),
+        )
+        if func is None:
+            raise CommandError(
+                f"Action {options['action']!r} not found", returncode=3
+            )
+
+        func(*args, **options)

@@ -12,7 +12,6 @@
 import io
 
 import yaml
-from django.core.management import CommandError
 from django.test import override_settings
 
 from debusine.db.models import FileStore
@@ -24,21 +23,22 @@ from debusine.test.django import TestCase
 class CreateFileStoreCommandTests(TestCase):
     """Tests for the create_file_store command."""
 
-    def test_create_from_file(self) -> None:
-        """`create_file_store` creates a new file store (config in file)."""
+    def test_forwards_with_deprecation_warning(self) -> None:
+        """`create_file_store` forwards to `file_store create` and warns."""
         name = "test"
         backend = FileStore.BackendChoices.LOCAL
         configuration = {"base_directory": "/nonexistent"}
-        configuration_file = self.create_temporary_file(
-            contents=yaml.safe_dump(configuration).encode()
-        )
-        stdout, stderr, exit_code = call_command(
-            "create_file_store",
-            name,
-            backend,
-            "--configuration",
-            str(configuration_file),
-        )
+        with self.assertWarnsMessage(
+            DeprecationWarning,
+            "The `debusine-admin create_file_store` command has been "
+            "deprecated in favour of `debusine-admin file_store create`",
+        ):
+            stdout, stderr, exit_code = call_command(
+                "create_file_store",
+                name,
+                backend,
+                stdin=io.StringIO(yaml.safe_dump(configuration)),
+            )
 
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
@@ -47,105 +47,3 @@ class CreateFileStoreCommandTests(TestCase):
         file_store = FileStore.objects.get(name="test")
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
-
-    def test_create_from_stdin(self) -> None:
-        """`create_file_store` creates a new file store (config in stdin)."""
-        name = "test"
-        backend = FileStore.BackendChoices.LOCAL
-        configuration = {"base_directory": "/nonexistent"}
-        stdout, stderr, exit_code = call_command(
-            "create_file_store",
-            name,
-            backend,
-            stdin=io.StringIO(yaml.safe_dump(configuration)),
-        )
-
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
-        file_store = FileStore.objects.get(name="test")
-        self.assertEqual(file_store.backend, backend)
-        self.assertEqual(file_store.configuration, configuration)
-
-    def test_create_external(self) -> None:
-        """`create_file_store` creates a new external file store."""
-        name = "test"
-        backend = FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE
-        configuration = {
-            "archive_root_url": "https://deb.debian.org/debian",
-            "suite": "bookworm",
-            "components": ["main"],
-        }
-        stdout, stderr, exit_code = call_command(
-            "create_file_store",
-            name,
-            backend,
-            stdin=io.StringIO(yaml.safe_dump(configuration)),
-        )
-
-        self.assertEqual(stdout, "")
-        self.assertEqual(stderr, "")
-        self.assertEqual(exit_code, 0)
-
-        file_store = FileStore.objects.get(name="test")
-        self.assertEqual(file_store.backend, backend)
-        self.assertEqual(file_store.configuration, configuration)
-
-    def test_create_invalid_data_yaml(self) -> None:
-        """`create_file_store` returns error: cannot parse YAML data."""
-        with self.assertRaisesRegex(
-            CommandError, r"^Error parsing YAML:"
-        ) as exc:
-            call_command(
-                "create_file_store",
-                "test",
-                FileStore.BackendChoices.LOCAL,
-                stdin=io.StringIO(":"),
-            )
-
-        self.assertEqual(exc.exception.returncode, 3)
-
-    def test_create_invalid_data(self) -> None:
-        """`create_file_store` returns error: data is invalid."""
-        with self.assertRaisesRegex(
-            CommandError, r"^Error creating file store:"
-        ) as exc:
-            call_command(
-                "create_file_store",
-                "test",
-                FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE,
-                stdin=io.StringIO(yaml.safe_dump({})),
-            )
-
-        self.assertEqual(exc.exception.returncode, 3)
-        self.assertFalse(FileStore.objects.filter(name="test").exists())
-
-    def test_create_duplicated_name(self) -> None:
-        """`create_file_store` returns error: duplicated name."""
-        FileStore.objects.create(
-            name="test",
-            backend=FileStore.BackendChoices.LOCAL,
-            configuration={},
-        )
-        with self.assertRaisesRegex(
-            CommandError,
-            r"^Error creating file store: "
-            r"File store with this Name already exists\.$",
-        ) as exc:
-            call_command(
-                "create_file_store",
-                "test",
-                FileStore.BackendChoices.EXTERNAL_DEBIAN_SUITE,
-                stdin=io.StringIO(
-                    yaml.safe_dump(
-                        {
-                            "archive_root_url": "https://deb.debian.org/debian",
-                            "suite": "bookworm",
-                            "components": ["main"],
-                        }
-                    )
-                ),
-            )
-
-        self.assertEqual(exc.exception.returncode, 3)
