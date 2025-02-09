@@ -2254,6 +2254,21 @@ class WorkRequestTests(TestCase):
 
         self.assertIsNone(self.workflow.workflow_display_name_parameters)
 
+    def test_set_current(self) -> None:
+        """Test WorkRequest.set_current."""
+        scope = self.playground.get_or_create_scope(name="test")
+        user = self.playground.create_user(username="testuser")
+        workspace = self.playground.create_workspace(
+            scope=scope, name="test", public=True
+        )
+        work_request = self.playground.create_work_request(
+            workspace=workspace, created_by=user
+        )
+        work_request.set_current()
+        self.assertEqual(context.scope, scope)
+        self.assertEqual(context.user, user)
+        self.assertEqual(context.workspace, workspace)
+
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""

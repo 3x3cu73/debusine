@@ -800,6 +800,12 @@ class WorkRequest(models.Model):
                 assert_never(unreachable)
         return WorkRequest.objects.can_unblock(user).filter(pk=self.pk).exists()
 
+    def set_current(self) -> None:
+        """Set the execution context to this scope/user/workspace."""
+        context.set_scope(self.workspace.scope)
+        context.set_user(self.created_by)
+        self.workspace.set_current()
+
     @property
     def output_data(self) -> OutputData | None:
         """Access output_data_json as a pydantic structure."""
