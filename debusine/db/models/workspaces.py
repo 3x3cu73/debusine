@@ -215,6 +215,22 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
             )
         ).distinct()
 
+    @permission_filter
+    def can_create_experiment_workspace(
+        self, user: PermissionUser
+    ) -> "WorkspaceQuerySet[A]":
+        """Workspaces from which the user can create an experiment workspace."""
+        assert user is not None  # Enforced by decorator
+        # Workers and anonymous users are not allowed
+        if context.worker_token or not user.is_authenticated:
+            return self.none()
+        constraints = Q(public=True) | WORKSPACE_ROLES(
+            user,
+            scope=[Scope.Roles.OWNER],
+            workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
+        )
+        return self.filter(constraints).distinct()
+
 
 class WorkspaceManager(models.Manager["Workspace"]):
     """Manager for Workspace model."""
@@ -566,6 +582,40 @@ class Workspace(models.Model):
                 assert_never(unreachable)
         return (
             Workspace.objects.can_create_work_requests(user)
+            .filter(pk=self.pk)
+            .exists()
+        )
+
+    @permission_check(
+        "{user} cannot create an experiment workspace from {resource}"
+    )
+    def can_create_experiment_workspace(self, user: PermissionUser) -> bool:
+        """Check if the user can create an experiment workspace from this."""
+        assert user is not None  # enforced by decorator
+        # Workers can not create experiment workspaces
+        if context.worker_token:
+            return False
+        # Anonymous cannot create experiment workspaces
+        if not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        if self.public:
+            return True
+        match self.context_has_role(
+            user,
+            (Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR),
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return (
+            Workspace.objects.can_create_experiment_workspace(user)
             .filter(pk=self.pk)
             .exists()
         )
