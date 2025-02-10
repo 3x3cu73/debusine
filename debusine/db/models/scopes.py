@@ -22,9 +22,10 @@ from typing import (
     cast,
 )
 
+import pgtrigger
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, QuerySet, UniqueConstraint
+from django.db.models import F, Q, QuerySet, UniqueConstraint
 
 from debusine.db.context import context
 from debusine.db.models import permissions
@@ -318,6 +319,13 @@ class FileStoreInScope(models.Model):
     scope = models.ForeignKey(Scope, on_delete=models.PROTECT)
     file_store = models.ForeignKey(FileStore, on_delete=models.PROTECT)
 
+    _file_store_instance_wide = models.BooleanField(
+        default=True,
+        editable=False,
+        db_column="file_store_instance_wide",
+        help_text="Synced from FileStore.instance_wide; do not update directly",
+    )
+
     #: The priority of this store for the purpose of storing new files.
     #: When adding a new file, debusine tries stores whose policies allow
     #: adding new files in descending order of upload priority, counting
@@ -367,11 +375,35 @@ class FileStoreInScope(models.Model):
     soft_max_size = models.IntegerField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
+        triggers = [
+            pgtrigger.Trigger(
+                name="db_filestoreinscope_sync_instance_wide",
+                operation=pgtrigger.Insert | pgtrigger.Update,
+                when=pgtrigger.Before,
+                func=" ".join(
+                    """
+                    NEW.file_store_instance_wide =
+                        (SELECT db_filestore.instance_wide
+                         FROM db_filestore
+                         WHERE db_filestore.id = NEW.file_store_id);
+                    RETURN NEW;
+                    """.split()
+                ),
+            )
+        ]
         constraints = [
             UniqueConstraint(
                 fields=["scope", "file_store"],
                 name="%(app_label)s_%(class)s_unique_scope_file_store",
-            )
+            ),
+            UniqueConstraint(
+                fields=["file_store"],
+                name=(
+                    "%(app_label)s_%(class)s_"
+                    "unique_file_store_not_instance_wide"
+                ),
+                condition=Q(_file_store_instance_wide=False),
+            ),
         ]
 
     def __str__(self) -> str:

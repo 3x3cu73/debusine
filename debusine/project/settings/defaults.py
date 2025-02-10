@@ -235,6 +235,7 @@ INSTALLED_APPS: list[str] = [
     'django.contrib.staticfiles',
     'django_celery_results',
     'channels',
+    'pgtrigger',
     'rest_framework',
     'debusine.db',
     'debusine.server',

@@ -470,6 +470,7 @@ class ScopeRoleTests(TestCase):
         # self.assertFalse(ScopeRole.objects.filter(pk=assignment.pk).exists())
 
 
+@override_settings(LANGUAGE_CODE="en-us")
 class FileStoreInScopeTests(TestCase):
     """Tests for the FileStoreInScope class."""
 
@@ -484,3 +485,83 @@ class FileStoreInScopeTests(TestCase):
         self.assertEqual(
             file_store_extra.__str__(), f"{scope}/{file_store.name}"
         )
+
+    def test_instance_wide(self) -> None:
+        """Instance-wide file stores can be used by multiple scopes."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        file_store = FileStore.objects.create(
+            name="instance_wide",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "instance_wide"},
+        )
+
+        scope.file_stores.add(file_store)
+        other_scope.file_stores.add(file_store)
+
+        self.assertTrue(scope.file_stores.filter(pk=file_store.pk).exists())
+        self.assertTrue(
+            other_scope.file_stores.filter(pk=file_store.pk).exists()
+        )
+
+    def test_non_instance_wide(self) -> None:
+        """Non-instance-wide file stores can only be used by a single scope."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        file_store = FileStore.objects.create(
+            name="just_one_scope",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "just_one_scope"},
+            instance_wide=False,
+        )
+
+        scope.file_stores.add(file_store)
+        with self.assertRaisesRegex(
+            IntegrityError,
+            r'duplicate key value violates unique constraint '
+            r'"db_filestoreinscope_unique_file_store_not_instance_wide"',
+        ):
+            other_scope.file_stores.add(file_store)
+
+    def test_change_instance_wide(self) -> None:
+        """Changing `FileStore.instance_wide` checks constraints."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        default_file_store = scope.file_stores.get()
+        file_store = FileStore.objects.create(
+            name="instance_wide",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "instance_wide"},
+        )
+
+        scope.file_stores.add(file_store)
+        file_store.instance_wide = False
+        file_store.save()
+
+        # The changed instance_wide value is mirrored to the field used by
+        # the constraint.
+        self.assertFalse(
+            scope.filestoreinscope_set.get(
+                file_store=file_store
+            )._file_store_instance_wide
+        )
+
+        # The default file store's instance_wide setting is untouched.
+        self.assertTrue(default_file_store.instance_wide)
+        self.assertTrue(
+            scope.filestoreinscope_set.get(
+                file_store=default_file_store
+            )._file_store_instance_wide
+        )
+
+        # Changing instance_wide fails if the constraint would be violated.
+        file_store.instance_wide = True
+        file_store.save()
+        other_scope.file_stores.add(file_store)
+        file_store.instance_wide = False
+        with self.assertRaisesRegex(
+            IntegrityError,
+            r'duplicate key value violates unique constraint '
+            r'"db_filestoreinscope_unique_file_store_not_instance_wide"',
+        ):
+            file_store.save()
