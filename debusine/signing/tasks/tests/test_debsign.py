@@ -130,6 +130,14 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             DebsignDynamicData(unsigned_id=2),
         )
 
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        task = Debsign(task_data={"unsigned": 1, "key": "ABC123"})
+        self.assertEqual(task.get_source_artifacts_ids(), [])
+
+        task.dynamic_data = DebsignDynamicData(unsigned_id=1)
+        self.assertEqual(task.get_source_artifacts_ids(), [1])
+
     def test_fetch_input_wrong_category(self) -> None:
         """fetch_input checks the category of the unsigned artifact."""
         temp_path = self.create_temporary_directory()
