@@ -972,6 +972,7 @@ class Playground(ArtifactPlayground):
         self,
         binary_package_name: str | None = "hello",
         trusted_certs: list[str] | None = None,
+        workspace: Workspace | None = None,
     ) -> Artifact:
         """Create a minimal `debusine:signing-input` artifact."""
         artifact, _ = self.create_artifact(
@@ -980,6 +981,7 @@ class Playground(ArtifactPlayground):
                 "trusted_certs": trusted_certs,
                 "binary_package_name": binary_package_name,
             },
+            workspace=workspace,
         )
         return artifact
 

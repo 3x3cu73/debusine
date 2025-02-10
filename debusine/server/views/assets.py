@@ -22,6 +22,7 @@ from rest_framework.serializers import BaseSerializer
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.assets.models import AssetCategory
+from debusine.db.context import context
 from debusine.db.models import Artifact, ArtifactRelation, Asset, WorkRequest
 from debusine.db.models.assets import AssetQuerySet, UnknownPermissionError
 from debusine.server.exceptions import DebusineAPIException
@@ -191,13 +192,36 @@ class AssetPermissionCheckView(BaseAPIView):
         except ObjectDoesNotExist as exc:
             raise DebusineAPIException(title=str(exc))
 
+        user = work_request.created_by
+        # Note: Worker API requests can currently access all workspaces
+        # Pretent that we aren't in a worker API request.
+        # The context hack can be removed once #523 is resolved.
+        with context.local():
+            context.reset()
+
+            if not work_request.can_display(user):
+                raise DebusineAPIException(
+                    title=(
+                        f"WorkRequest {work_request.id} is not visible to "
+                        f"{user}"
+                    )
+                )
+            if not artifact.can_display(user):
+                raise DebusineAPIException(
+                    title=f"Artifact {artifact.id} is not visible to {user}"
+                )
+
+        task = work_request.get_task()
+        if artifact.id not in task.get_source_artifacts_ids():
+            raise DebusineAPIException(
+                title=f"{artifact} is not an input to {work_request}"
+            )
+
         workspace = work_request.workspace
         if workspace.name != check_request.validated_data["workspace"]:
             raise DebusineAPIException(
                 title="workspace does not match work request"
             )
-
-        user = work_request.created_by
 
         try:
             has_permission = asset.has_permission(

@@ -187,7 +187,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(bp.category, ArtifactCategory.BINARY_PACKAGES)
         self.assertEqual(bp.workspace, playground.get_default_workspace())
         self.assertEqual(bp.files.count(), 0)
-        self.assertEqual(bp.created_by, None)
+        self.assertIsNone(bp.created_by)
         self.assertIsNone(bp.created_by_work_request)
 
         artifact = DebianBinaryPackages(**bp.data)

@@ -15,12 +15,21 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
+from debusine.artifacts.models import KeyPurpose as ArtifactKeyPurpose
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
-from debusine.db.models import Asset, Scope, Workspace
+from debusine.db.models import Artifact, Asset, Scope, WorkRequest, Workspace
 from debusine.db.models.assets import AssetUsageRoles
 from debusine.db.models.scopes import ScopeRoles
 from debusine.db.playground import scenarios
+from debusine.db.playground.playground import SourceUploadArtifacts
 from debusine.server.views.assets import AssetPermissionCheckView, log
+from debusine.signing.tasks.models import (
+    DebsignData,
+    DebsignDynamicData,
+    SignData,
+    SignDynamicData,
+)
+from debusine.tasks.models import LookupMultiple, TaskTypes
 from debusine.test.django import TestCase, TestResponseType
 
 
@@ -276,12 +285,35 @@ class AssetPermissionCheckViewTests(TestCase):
             content_type="application/json",
         )
 
+    def create_debsign_work_request(
+        self,
+        asset: Asset,
+        upload_artifacts: SourceUploadArtifacts,
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """Create a debsign WorkRequest using asset and upload_artifacts."""
+        asset_model = asset.data_model
+        assert isinstance(asset_model, SigningKeyData)
+        return self.playground.create_work_request(
+            task_type=TaskTypes.SIGNING,
+            task_name="debsign",
+            task_data=DebsignData(
+                unsigned=upload_artifacts.upload.id,
+                key=asset_model.fingerprint,
+            ),
+            dynamic_task_data=DebsignDynamicData(
+                unsigned_id=upload_artifacts.upload.id
+            ).dict(),
+            mark_running=True,
+            **kwargs,
+        )
+
     def test_permission_check_on_upload(self) -> None:
         workspace = self.playground.get_default_workspace()
         token = self.playground.create_worker_token()
         asset = self.playground.create_signing_key_asset()
         upload_artifacts = self.playground.create_upload_artifacts(binary=False)
-        work_request = self.playground.create_work_request(mark_running=True)
+        work_request = self.create_debsign_work_request(asset, upload_artifacts)
         response = self.post_permission_check(
             asset_category=AssetCategory.SIGNING_KEY,
             asset_slug=asset.slug,
@@ -319,8 +351,8 @@ class AssetPermissionCheckViewTests(TestCase):
             asset_usage, AssetUsageRoles.SIGNER, users=[user]
         )
         upload_artifacts = self.playground.create_upload_artifacts(binary=False)
-        work_request = self.playground.create_work_request(
-            mark_running=True, created_by=user
+        work_request = self.create_debsign_work_request(
+            asset, upload_artifacts, created_by=user
         )
         response = self.post_permission_check(
             asset_category=AssetCategory.SIGNING_KEY,
@@ -338,13 +370,40 @@ class AssetPermissionCheckViewTests(TestCase):
         self.assertTrue(body["has_permission"])
         self.assertEqual(body["username"], user.username)
 
+    def create_sign_work_request(
+        self,
+        asset: Asset,
+        signing_input_artifacts: list[Artifact],
+        **kwargs: Any,
+    ) -> WorkRequest:
+        """Create a sign WorkRequest using asset and signing_input."""
+        asset_model = asset.data_model
+        assert isinstance(asset_model, SigningKeyData)
+        signing_input_ids = [
+            signing_input.id for signing_input in signing_input_artifacts
+        ]
+        return self.playground.create_work_request(
+            task_type=TaskTypes.SIGNING,
+            task_name="sign",
+            task_data=SignData(
+                purpose=ArtifactKeyPurpose.UEFI,
+                unsigned=LookupMultiple.parse_obj(signing_input_ids),
+                key=asset_model.fingerprint,
+            ),
+            dynamic_task_data=SignDynamicData(
+                unsigned_ids=signing_input_ids,
+            ).dict(),
+            mark_running=True,
+            **kwargs,
+        )
+
     def test_permission_check_on_signing_input(self) -> None:
         workspace = self.playground.get_default_workspace()
         token = self.playground.create_worker_token()
         asset = self.playground.create_signing_key_asset()
-        work_request = self.playground.create_work_request(mark_running=True)
-
         signing_input = self.playground.create_signing_input_artifact()
+        work_request = self.create_sign_work_request(asset, [signing_input])
+
         self.playground.create_artifact_relation(
             signing_input,
             target=self.playground.create_minimal_binary_package_artifact(),
@@ -418,7 +477,7 @@ class AssetPermissionCheckViewTests(TestCase):
     def test_permission_check_missing_artifact(self) -> None:
         token = self.playground.create_worker_token()
         asset = self.playground.create_signing_key_asset()
-        work_request = self.playground.create_work_request(mark_running=True)
+        work_request = self.create_sign_work_request(asset, [])
         response = self.post_permission_check(
             asset_category=AssetCategory.SIGNING_KEY,
             asset_slug=asset.slug,
@@ -457,11 +516,99 @@ class AssetPermissionCheckViewTests(TestCase):
             body["title"], "WorkRequest matching query does not exist."
         )
 
+    def test_permission_check_work_request_visible(self) -> None:
+        # This is an impossible scenario but it's good to have the check for
+        # completeness.
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        artifact = self.playground.create_signing_input_artifact()
+        another_scope = self.playground.get_or_create_scope(name="another")
+        private_workspace = self.playground.create_workspace(
+            scope=another_scope, public=False
+        )
+        user = self.playground.get_default_user()
+        work_request = self.create_sign_work_request(
+            asset, [artifact], workspace=private_workspace, created_by=user
+        )
+        self.assertFalse(work_request.can_display(user))
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": work_request.id,
+                "workspace": artifact.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body["title"],
+            f"WorkRequest {work_request.id} is not visible to {user}",
+        )
+
+    def test_permission_check_artifact_visible(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        another_scope = self.playground.get_or_create_scope(name="another")
+        private_workspace = self.playground.create_workspace(
+            scope=another_scope, public=False
+        )
+        artifact = self.playground.create_signing_input_artifact(
+            workspace=private_workspace
+        )
+        user = self.playground.get_default_user()
+        work_request = self.create_sign_work_request(
+            asset, [artifact], created_by=user
+        )
+        self.assertFalse(artifact.can_display(user))
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": work_request.id,
+                "workspace": artifact.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body["title"], f"Artifact {artifact.id} is not visible to {user}"
+        )
+
+    def test_permission_check_artifact_unrelated(self) -> None:
+        token = self.playground.create_worker_token()
+        asset = self.playground.create_signing_key_asset()
+        artifact = self.playground.create_signing_input_artifact()
+        user = self.playground.get_default_user()
+        work_request = self.create_sign_work_request(asset, [], created_by=user)
+        response = self.post_permission_check(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=asset.slug,
+            permission_name="sign_with",
+            token_key=token.key,
+            data={
+                "artifact_id": artifact.id,
+                "work_request_id": work_request.id,
+                "workspace": artifact.workspace.name,
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        body = response.json()
+        self.assertEqual(
+            body["title"], f"{artifact} is not an input to {work_request}"
+        )
+
     def test_permission_check_wrong_workspace(self) -> None:
         token = self.playground.create_worker_token()
         asset = self.playground.create_signing_key_asset()
         artifact = self.playground.create_signing_input_artifact()
-        work_request = self.playground.create_work_request(mark_running=True)
+        work_request = self.create_sign_work_request(asset, [artifact])
         response = self.post_permission_check(
             asset_category=AssetCategory.SIGNING_KEY,
             asset_slug=asset.slug,
@@ -481,7 +628,7 @@ class AssetPermissionCheckViewTests(TestCase):
         token = self.playground.create_worker_token()
         asset = self.playground.create_signing_key_asset()
         artifact = self.playground.create_signing_input_artifact()
-        work_request = self.playground.create_work_request(mark_running=True)
+        work_request = self.create_sign_work_request(asset, [artifact])
         response = self.post_permission_check(
             asset_category=AssetCategory.SIGNING_KEY,
             asset_slug=asset.slug,
