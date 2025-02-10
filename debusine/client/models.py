@@ -247,6 +247,7 @@ class AssetPermissionCheckResponse(StrictBaseModel):
 
     has_permission: bool
     username: str | None
+    user_id: int | None
     resource: dict[str, Any] | None
 
 

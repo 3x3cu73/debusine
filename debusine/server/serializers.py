@@ -560,6 +560,7 @@ class AssetPermissionCheckResponse(
 
     has_permission = serializers.BooleanField()
     username = serializers.CharField(max_length=150, required=False)
+    user_id = serializers.IntegerField(required=False)
     resource = serializers.DictField(
         child=serializers.CharField(max_length=255), required=False
     )

@@ -1253,6 +1253,7 @@ class DebusineTests(TestCase):
         permission_check_response = AssetPermissionCheckResponse(
             has_permission=True,
             username="testuser",
+            user_id=123,
             resource={"package": "foo"},
         )
         responses.add(

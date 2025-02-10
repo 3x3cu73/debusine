@@ -563,6 +563,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             AssetPermissionCheckResponse(
                 has_permission=False,
                 username="testuser",
+                user_id=123,
                 resource={},
             )
         )
@@ -609,7 +610,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._files = {2: self.make_files_response({"image": image})}
         task._permission_checks = {
             2: AssetPermissionCheckResponse(
-                has_permission=True, username="testuser", resource={}
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
             )
         }
         task._key = key
@@ -648,7 +652,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._files = {2: self.make_files_response({"image": image})}
         task._permission_checks = {
             2: AssetPermissionCheckResponse(
-                has_permission=True, username="testuser", resource={}
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
             )
         }
         task._key = key
@@ -670,6 +677,7 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             SigningMode.DETACHED,
             1,
             username="testuser",
+            user_id=123,
             resource={},
             log_file=mock.ANY,
         )
@@ -699,7 +707,10 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         }
         task._permission_checks = {
             2: AssetPermissionCheckResponse(
-                has_permission=True, username="testuser", resource={}
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
             )
         }
         task._key = key
@@ -856,6 +867,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             AssetPermissionCheckResponse(
                 has_permission=True,
                 username="testuser",
+                user_id=123,
                 resource={},
             )
         )
@@ -1012,6 +1024,7 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             AssetPermissionCheckResponse(
                 has_permission=True,
                 username="testuser",
+                user_id=123,
                 resource={},
             )
         )

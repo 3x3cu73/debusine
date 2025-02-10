@@ -213,6 +213,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             mode,
                             self.work_request_id,
                             username=permission_check.username,
+                            user_id=permission_check.user_id,
                             resource=permission_check.resource,
                             log_file=log_file,
                         )

@@ -352,6 +352,7 @@ class KeyTests(TestCase, DjangoTestCase):
                 SigningMode.ATTACHED,
                 123,
                 username="testuser",
+                user_id=1234,
                 resource={"package": "linux"},
                 log_file=log_file,
             )
@@ -384,6 +385,7 @@ class KeyTests(TestCase, DjangoTestCase):
             {
                 "data_sha256": hashlib.sha256(raw_data).hexdigest(),
                 "username": "testuser",
+                "user_id": 1234,
                 "resource": {
                     "package": "linux",
                 },

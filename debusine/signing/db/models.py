@@ -172,6 +172,7 @@ class Key(models.Model):
         mode: SigningMode,
         created_by_work_request_id: int,
         username: str | None = None,
+        user_id: int | None = None,
         resource: dict[str, Any] | None = None,
         log_file: BinaryIO | None = None,
     ) -> None:
@@ -224,6 +225,8 @@ class Key(models.Model):
             audit_log_data["resource"] = resource
         if username:
             audit_log_data["username"] = username
+        if user_id:
+            audit_log_data["user_id"] = user_id
 
         AuditLog.objects.create(
             event=AuditLog.Event.SIGN,

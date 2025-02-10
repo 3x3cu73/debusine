@@ -191,6 +191,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
                     SigningMode.DEBSIGN,
                     self.work_request_id,
                     username=self._permission_check.username,
+                    user_id=self._permission_check.user_id,
                     resource=self._permission_check.resource,
                     log_file=log_file,
                 )

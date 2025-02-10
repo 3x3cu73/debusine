@@ -234,6 +234,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             AssetPermissionCheckResponse(
                 has_permission=False,
                 username="testuser",
+                user_id=123,
                 resource={},
             )
         )
@@ -269,7 +270,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._files = self.make_files_response({"foo.changes": changes_file})
         task._key = key
         task._permission_check = AssetPermissionCheckResponse(
-            has_permission=True, username="testuser", resource={}
+            has_permission=True, username="testuser", user_id=123, resource={}
         )
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
@@ -302,6 +303,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
         task._permission_check = AssetPermissionCheckResponse(
             has_permission=True,
             username="testuser",
+            user_id=123,
             resource={"package": "foo"},
         )
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -322,6 +324,7 @@ class DebsignTests(SignTestMixin, TestCase, DjangoTestCase):
             SigningMode.DEBSIGN,
             1,
             username="testuser",
+            user_id=123,
             resource={"package": "foo"},
             log_file=mock.ANY,
         )
@@ -409,6 +412,7 @@ class DebsignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             AssetPermissionCheckResponse(
                 has_permission=True,
                 username="testuser",
+                user_id=123,
                 resource={},
             )
         )

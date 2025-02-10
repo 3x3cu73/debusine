@@ -329,6 +329,7 @@ class AssetPermissionCheckViewTests(TestCase):
         body = response.json()
         self.assertFalse(body["has_permission"])
         self.assertEqual(body["username"], work_request.created_by.username)
+        self.assertEqual(body["user_id"], work_request.created_by.id)
         self.assertEqual(
             body["resource"],
             {
@@ -369,6 +370,7 @@ class AssetPermissionCheckViewTests(TestCase):
         body = response.json()
         self.assertTrue(body["has_permission"])
         self.assertEqual(body["username"], user.username)
+        self.assertEqual(body["user_id"], work_request.created_by.id)
 
     def create_sign_work_request(
         self,
@@ -424,6 +426,7 @@ class AssetPermissionCheckViewTests(TestCase):
         body = response.json()
         self.assertFalse(body["has_permission"])
         self.assertEqual(body["username"], work_request.created_by.username)
+        self.assertEqual(body["user_id"], work_request.created_by.id)
         self.assertEqual(
             body["resource"],
             {

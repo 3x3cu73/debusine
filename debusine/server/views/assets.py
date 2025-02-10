@@ -238,6 +238,7 @@ class AssetPermissionCheckView(BaseAPIView):
             data={
                 "has_permission": has_permission,
                 "username": user.username,
+                "user_id": user.id,
                 "resource": self.describe_artifact(artifact),
             }
         )
