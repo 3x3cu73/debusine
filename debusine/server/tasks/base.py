@@ -10,6 +10,7 @@
 """Base support for tasks that run on server-side Celery workers."""
 
 from abc import ABCMeta
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
@@ -21,12 +22,20 @@ from debusine.db.models import (
     WorkRequest,
     Workspace,
 )
+from debusine.db.models.permissions import (
+    PermissionUser,
+    format_permission_check_error,
+)
 from debusine.tasks import BaseTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, TaskTypes
 from debusine.worker.system_information import host_architecture
 
 TD = TypeVar("TD", bound=BaseTaskData)
 DTD = TypeVar("DTD", bound=BaseDynamicTaskData)
+
+
+class ServerTaskPermissionDenied(Exception):
+    """Permission predicate checks failed on server tasks."""
 
 
 class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
@@ -101,3 +110,14 @@ class BaseServerTask(BaseTask[TD, DTD], metaclass=ABCMeta):
 
         self._debug_log_files_directory.cleanup()
         self._debug_log_files_directory = None
+
+    def enforce(self, predicate: Callable[[PermissionUser], bool]) -> None:
+        """Enforce a permission predicate."""
+        assert self.work_request is not None
+
+        if predicate(self.work_request.created_by):
+            return
+
+        raise ServerTaskPermissionDenied(
+            format_permission_check_error(predicate, context.user)
+        )

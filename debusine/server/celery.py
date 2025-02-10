@@ -15,6 +15,7 @@ from contextlib import ExitStack
 from celery import shared_task
 from django.db import transaction
 
+from debusine.db.context import context
 from debusine.db.models import WorkRequest
 from debusine.server.tasks import BaseServerTask
 from debusine.tasks import TaskConfigError
@@ -52,6 +53,9 @@ def run_server_task(work_request_id: int) -> bool:
 
     task_name = work_request.task_name
     work_request.mark_running()
+
+    context.reset()
+    work_request.set_current()
 
     if work_request.task_type != TaskTypes.SERVER:
         logger.error("Task: %s cannot run on a Celery worker", task_name)
