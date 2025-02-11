@@ -1,2 +1,3 @@
 Add ``debusine-admin scope add_file_store``, ``debusine-admin scope edit_file_store``, and ``debusine-admin scope remove_file_store`` commands.
 Add an ``instance_wide`` field to file stores, defaulting to True, which can be configured using the ``--instance-wide``/``--no-instance-wide`` options to ``debusine-admin file_store create``.  Non-instance-wide file stores may only be used by a single scope.
+Add ``soft_max_size`` and ``max_size`` fields to file stores, which can be configured using the ``--soft-max-size`` and ``--max-size`` options to ``debusine-admin file_store create``.

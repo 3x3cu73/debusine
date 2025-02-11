@@ -167,6 +167,9 @@ class FileStore(models.Model):
     configuration = models.JSONField(default=dict, blank=True)
     files = models.ManyToManyField(File, through="db.FileInStore")
     instance_wide = models.BooleanField(default=True)
+    total_size = models.IntegerField(default=0, editable=False)
+    soft_max_size = models.IntegerField(blank=True, null=True)
+    max_size = models.IntegerField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         triggers = [
@@ -254,6 +257,42 @@ class FileInStore(models.Model):
     data = models.JSONField(default=dict, blank=True)
 
     class Meta(TypedModelMeta):
+        triggers = [
+            # Maintain FileStore.total_size: adding a file to a store
+            # increases it, and removing a file from a store decreases it.
+            pgtrigger.Trigger(
+                name="db_fileinstore_total_size_insert",
+                operation=pgtrigger.Insert,
+                when=pgtrigger.After,
+                func=" ".join(
+                    """
+                    UPDATE db_filestore
+                        SET total_size = total_size + db_file.size
+                        FROM db_file
+                        WHERE
+                            db_filestore.id = NEW.store_id
+                            AND db_file.id = NEW.file_id;
+                    RETURN NULL;
+                    """.split()
+                ),
+            ),
+            pgtrigger.Trigger(
+                name="db_fileinstore_total_size_delete",
+                operation=pgtrigger.Delete,
+                when=pgtrigger.After,
+                func=" ".join(
+                    """
+                    UPDATE db_filestore
+                        SET total_size = total_size - db_file.size
+                        FROM db_file
+                        WHERE
+                            db_filestore.id = OLD.store_id
+                            AND db_file.id = OLD.file_id;
+                    RETURN NULL;
+                    """.split()
+                ),
+            ),
+        ]
         constraints = [
             UniqueConstraint(
                 fields=["store", "file"],

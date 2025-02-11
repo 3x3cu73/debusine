@@ -232,19 +232,19 @@ class Scope(models.Model):
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
-    # `fileobj` is not used here yet, but it will be used once we start
-    # honouring Scope/FileStore policies.
-    def upload_file_stores(
-        self, fileobj: File  # noqa: U100
-    ) -> QuerySet[FileStore]:
+    def upload_file_stores(self, fileobj: File) -> QuerySet[FileStore]:
         """
         Find the file stores in this scope where `fileobj` can be uploaded.
 
         The returned query set is in descending order of upload priority.
         """
-        return self.file_stores.exclude(
-            filestoreinscope__read_only=True
-        ).order_by(F("filestoreinscope__upload_priority").desc(nulls_last=True))
+        return (
+            self.file_stores.exclude(filestoreinscope__read_only=True)
+            .exclude(max_size__lt=F("total_size") + fileobj.size)
+            .order_by(
+                F("filestoreinscope__upload_priority").desc(nulls_last=True)
+            )
+        )
 
     def upload_file_backend(self, fileobj: File) -> "FileBackendInterface[Any]":
         """

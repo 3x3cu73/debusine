@@ -50,6 +50,8 @@ class FileStoreCommandTests(TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
         self.assertTrue(file_store.instance_wide)
+        self.assertIsNone(file_store.soft_max_size)
+        self.assertIsNone(file_store.max_size)
 
     def test_create_from_stdin(self) -> None:
         """`file_store create` creates a new file store (config in stdin)."""
@@ -72,6 +74,8 @@ class FileStoreCommandTests(TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
         self.assertTrue(file_store.instance_wide)
+        self.assertIsNone(file_store.soft_max_size)
+        self.assertIsNone(file_store.max_size)
 
     def test_create_external(self) -> None:
         """`file_store create` creates a new external file store."""
@@ -98,6 +102,8 @@ class FileStoreCommandTests(TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
         self.assertTrue(file_store.instance_wide)
+        self.assertIsNone(file_store.soft_max_size)
+        self.assertIsNone(file_store.max_size)
 
     def test_create_non_instance_wide(self) -> None:
         """`file_store create` creates a non-instance-wide file store."""
@@ -121,6 +127,34 @@ class FileStoreCommandTests(TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
         self.assertFalse(file_store.instance_wide)
+
+    def test_create_max_sizes(self) -> None:
+        """`file_store create` creates a file store with maximum sizes."""
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--soft-max-size",
+            "1024",
+            "--max-size",
+            "2048",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store = FileStore.objects.get(name="test")
+        self.assertEqual(file_store.backend, backend)
+        self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
+        self.assertEqual(file_store.soft_max_size, 1024)
+        self.assertEqual(file_store.max_size, 2048)
 
     def test_create_invalid_data_yaml(self) -> None:
         """`file_store create` returns error: cannot parse YAML data."""
@@ -287,6 +321,68 @@ class FileStoreCommandTests(TestCase):
 
         file_store.refresh_from_db()
         self.assertTrue(file_store.instance_wide)
+
+    def test_update_max_sizes(self) -> None:
+        """`file_store create` can change `soft_max_size` and `max_size`."""
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        file_store = FileStore.objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration=configuration,
+        )
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--soft-max-size",
+            "1024",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertEqual(file_store.soft_max_size, 1024)
+        self.assertIsNone(file_store.max_size)
+
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--max-size",
+            "2048",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertEqual(file_store.soft_max_size, 1024)
+        self.assertEqual(file_store.max_size, 2048)
+
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertEqual(file_store.soft_max_size, 1024)
+        self.assertEqual(file_store.max_size, 2048)
 
     def test_update_instance_wide_violates_constraint(self) -> None:
         """`file_store create` reports failure to change `instance_wide`."""

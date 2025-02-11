@@ -209,6 +209,29 @@ class FileStoreTests(TestCase):
         # Assert that self.file_store through model return the expected file
         self.assertEqual(self.file_store.files.first(), file)
 
+    def test_total_size(self) -> None:
+        """Adding/removing files to/from the store maintains `total_size`."""
+        files = [
+            self.playground.create_file(contents=b"\0" * length)
+            for length in (0, 4, 10, 1024, 512)
+        ]
+
+        expected_total_size = 0
+        self.file_store.refresh_from_db()
+        self.assertEqual(self.file_store.total_size, expected_total_size)
+        for file in files:
+            FileInStore.objects.create(file=file, store=self.file_store)
+            expected_total_size += file.size
+            self.file_store.refresh_from_db()
+            self.assertEqual(self.file_store.total_size, expected_total_size)
+        for file in files:
+            FileInStore.objects.filter(
+                file=file, store=self.file_store
+            ).delete()
+            expected_total_size -= file.size
+            self.file_store.refresh_from_db()
+            self.assertEqual(self.file_store.total_size, expected_total_size)
+
     def test_get_backend_object(self) -> None:
         """get_backend_object instantiates the right backend."""
         fs_local = FileStore(
