@@ -84,6 +84,7 @@ repos:
           - daphne
           - Django>=4.2,<5.2
           - django-celery-results
+          - django-pgtrigger
           - djangorestframework
           - email_validator
           - fabric

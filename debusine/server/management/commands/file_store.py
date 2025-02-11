@@ -16,7 +16,7 @@ from typing import Any, IO, NoReturn, cast
 
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from debusine.db.models import FileStore
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -49,6 +49,14 @@ class Command(DebusineBaseCommand):
             ),
             default="-",
         )
+        create.add_argument(
+            "--instance-wide",
+            action=argparse.BooleanOptionalAction,
+            help=(
+                "Whether this file store may be used by any scope "
+                "(default: --instance-wide)"
+            ),
+        )
 
         delete = subparsers.add_parser("delete", help="Delete a file store")
         delete.add_argument("name", help="Name")
@@ -67,7 +75,13 @@ class Command(DebusineBaseCommand):
             options["configuration"].close()
 
     def handle_create(
-        self, *, name: str, backend: str, configuration: IO[Any], **options: Any
+        self,
+        *,
+        name: str,
+        backend: str,
+        configuration: IO[Any],
+        instance_wide: bool | None = None,
+        **options: Any,
     ) -> NoReturn:
         """
         Ensure a file store exists.
@@ -82,6 +96,9 @@ class Command(DebusineBaseCommand):
                 defaults={
                     "backend": backend,
                     "configuration": configuration_data,
+                    "instance_wide": (
+                        True if instance_wide is None else instance_wide
+                    ),
                 },
             )
             if file_store.backend != backend:
@@ -96,15 +113,24 @@ class Command(DebusineBaseCommand):
                     "Cannot change configuration of existing file store",
                     returncode=3,
                 )
+            if (
+                instance_wide is not None
+                and file_store.instance_wide != instance_wide
+            ):
+                file_store.instance_wide = instance_wide
 
             try:
                 file_store.full_clean()
+                file_store.save()
             except ValidationError as exc:
                 raise CommandError(
                     "Error creating file store: " + "\n".join(exc.messages),
                     returncode=3,
                 )
-            file_store.save()
+            except IntegrityError as exc:
+                raise CommandError(
+                    f"Error creating file store: {exc}", returncode=3
+                )
 
         raise SystemExit(0)
 

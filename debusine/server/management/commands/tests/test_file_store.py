@@ -49,6 +49,7 @@ class FileStoreCommandTests(TestCase):
         file_store = FileStore.objects.get(name="test")
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
 
     def test_create_from_stdin(self) -> None:
         """`file_store create` creates a new file store (config in stdin)."""
@@ -70,6 +71,7 @@ class FileStoreCommandTests(TestCase):
         file_store = FileStore.objects.get(name="test")
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
 
     def test_create_external(self) -> None:
         """`file_store create` creates a new external file store."""
@@ -95,6 +97,30 @@ class FileStoreCommandTests(TestCase):
         file_store = FileStore.objects.get(name="test")
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
+
+    def test_create_non_instance_wide(self) -> None:
+        """`file_store create` creates a non-instance-wide file store."""
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--no-instance-wide",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store = FileStore.objects.get(name="test")
+        self.assertEqual(file_store.backend, backend)
+        self.assertEqual(file_store.configuration, configuration)
+        self.assertFalse(file_store.instance_wide)
 
     def test_create_invalid_data_yaml(self) -> None:
         """`file_store create` returns error: cannot parse YAML data."""
@@ -152,6 +178,7 @@ class FileStoreCommandTests(TestCase):
         file_store = FileStore.objects.get(name="test")
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
 
     def test_update_backend(self) -> None:
         """`file_store create` refuses to change the backend."""
@@ -203,6 +230,93 @@ class FileStoreCommandTests(TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+
+    def test_update_instance_wide(self) -> None:
+        """`file_store create` can change `instance_wide`."""
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        file_store = FileStore.objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration=configuration,
+        )
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--no-instance-wide",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertFalse(file_store.instance_wide)
+
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertFalse(file_store.instance_wide)
+
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--instance-wide",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertTrue(file_store.instance_wide)
+
+    def test_update_instance_wide_violates_constraint(self) -> None:
+        """`file_store create` reports failure to change `instance_wide`."""
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        file_store = FileStore.objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration=configuration,
+        )
+        for scope_name in ("scope1", "scope2"):
+            file_store.scopes.add(
+                self.playground.get_or_create_scope(scope_name)
+            )
+
+        with self.assertRaisesRegex(
+            CommandError,
+            r'^Error creating file store: '
+            r'duplicate key value violates unique constraint '
+            r'"db_filestoreinscope_unique_file_store_not_instance_wide"',
+        ):
+            call_command(
+                "file_store",
+                "create",
+                "--no-instance-wide",
+                name,
+                backend,
+                stdin=io.StringIO(yaml.safe_dump(configuration)),
+            )
 
     def create_memory_file_store(self, *, name: str) -> FileStore:
         """Create a MEMORY file store."""

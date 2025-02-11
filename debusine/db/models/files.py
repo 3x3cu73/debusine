@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
 
+import pgtrigger
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import CheckConstraint, Q, UniqueConstraint
@@ -165,6 +166,27 @@ class FileStore(models.Model):
     backend = models.CharField(max_length=255, choices=BackendChoices.choices)
     configuration = models.JSONField(default=dict, blank=True)
     files = models.ManyToManyField(File, through="db.FileInStore")
+    instance_wide = models.BooleanField(default=True)
+
+    class Meta(TypedModelMeta):
+        triggers = [
+            pgtrigger.Trigger(
+                name="db_filestore_sync_instance_wide",
+                operation=pgtrigger.Insert | pgtrigger.Update,
+                when=pgtrigger.After,
+                func=" ".join(
+                    """
+                    UPDATE db_filestoreinscope
+                        SET file_store_instance_wide = NEW.instance_wide
+                        WHERE
+                            db_filestoreinscope.file_store_id = NEW.id
+                            AND db_filestoreinscope.file_store_instance_wide
+                                != NEW.instance_wide;
+                    RETURN NEW;
+                    """.split()
+                ),
+            )
+        ]
 
     @staticmethod
     def default() -> "FileStore":
