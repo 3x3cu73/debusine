@@ -50,11 +50,16 @@ def move_workspace_file_stores_to_scope(
                 )
             other_file_stores = workspace_other_file_stores
 
-        scope.file_stores.set(
-            [default_file_store],
-            through_defaults={"upload_priority": 100, "download_priority": 100},
-        )
-        scope.file_stores.add(*other_file_stores)
+        if default_file_store is not None:
+            scope.file_stores.set(
+                [default_file_store],
+                through_defaults={
+                    "upload_priority": 100,
+                    "download_priority": 100,
+                },
+            )
+        if other_file_stores:
+            scope.file_stores.add(*other_file_stores)
 
 
 def move_scope_file_stores_to_workspace(
@@ -65,16 +70,17 @@ def move_scope_file_stores_to_workspace(
     FileStoreInScope = apps.get_model("db", "FileStoreInScope")
 
     for scope in Scope.objects.all():
-        default_file_store = scope.filestoreinscope_set.order_by(
-            F("upload_priority").desc(nulls_last=True)
-        )[0].file_store
-        other_file_stores = list(
-            scope.file_stores.exclude(pk=default_file_store.pk)
-        )
-        for workspace in scope.workspaces.all():
-            workspace.default_file_store = default_file_store
-            workspace.other_file_stores.set(other_file_stores)
-            workspace.save()
+        if scope.workspaces.exists():
+            default_file_store = scope.filestoreinscope_set.order_by(
+                F("upload_priority").desc(nulls_last=True)
+            )[0].file_store
+            other_file_stores = list(
+                scope.file_stores.exclude(pk=default_file_store.pk)
+            )
+            for workspace in scope.workspaces.all():
+                workspace.default_file_store = default_file_store
+                workspace.other_file_stores.set(other_file_stores)
+                workspace.save()
 
 
 class Migration(migrations.Migration):
