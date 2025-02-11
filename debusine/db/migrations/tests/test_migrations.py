@@ -2336,7 +2336,7 @@ class MigrationTests(TestCase):
 
         scopes = [
             OldScope.objects.create(name=f"scope{i}", label=f"Scope {i}")
-            for i in range(3)
+            for i in range(4)
         ]
         file_stores = [
             OldFileStore.objects.create(
@@ -2382,6 +2382,7 @@ class MigrationTests(TestCase):
                 ("scope1", "filestore1", 100, 100),
                 ("scope1", "filestore0", None, None),
                 ("scope2", "filestore2", 100, 100),
+                ("scope3", None, None, None),
             ],
             ordered=False,
         )
@@ -2414,6 +2415,7 @@ class MigrationTests(TestCase):
                 ("scope1", "workspace0", "filestore1", "filestore0"),
                 ("scope1", "workspace1", "filestore1", "filestore0"),
                 ("scope2", "workspace0", "filestore2", None),
+                ("scope3", None, None, None),
             ],
             ordered=False,
         )
