@@ -1,3 +1,2 @@
 File stores are now linked to scopes rather than to workspaces.  They can be configured using ``debusine-admin scope``.
 ``debusine-admin workspace define`` and ``debusine-admin workspace list`` (as well as the deprecated ``debusine-admin create_workspace``, ``debusine-admin manage_workspace``, and ``debusine-admin list_workspaces`` commands) no longer handle file stores.
-Add an ``instance_wide`` field to file stores, defaulting to True, which can be configured using the ``--instance-wide``/``--no-instance-wide`` options to ``debusine-admin file_store create``.  Non-instance-wide file stores may only be used by a single scope.
