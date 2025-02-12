@@ -31,14 +31,14 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    ServerSideTaskDatabaseInterface,
+    TaskDatabaseInterface,
 )
 
 if TYPE_CHECKING:
     from debusine.db.models.artifacts import Artifact
 
 
-class TaskDatabase(ServerSideTaskDatabaseInterface):
+class TaskDatabase(TaskDatabaseInterface):
     """Implementation of database interaction in worker tasks."""
 
     def __init__(self, work_request: WorkRequest) -> None:

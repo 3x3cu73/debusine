@@ -82,11 +82,7 @@ from debusine.tasks.models import (
     parse_key_value_lookup_segment,
     parse_lookup_string_segments,
 )
-from debusine.tasks.server import (
-    ArtifactInfo,
-    ServerSideTaskDatabaseInterface,
-    TaskDatabaseInterface,
-)
+from debusine.tasks.server import ArtifactInfo, TaskDatabaseInterface
 from debusine.utils import extract_generic_type_arguments
 
 
@@ -447,12 +443,12 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
 
         return True
 
-    def configure_on_server(
-        self, task_database: ServerSideTaskDatabaseInterface
-    ) -> None:
+    def configure_on_server(self, task_database: TaskDatabaseInterface) -> None:
         """Perform the server-side configuration for this task."""
         # TODO: replace with TaskDatabaseInterface API calls
-        work_request = task_database.work_request
+        # TODO: overriding typing for now: this will be cleaned in a followup
+        #       refactoring
+        work_request = task_database.work_request  # type: ignore[attr-defined]
         dynamic_task_data = self.compute_dynamic_data(task_database)
         work_request.dynamic_task_data = (
             None

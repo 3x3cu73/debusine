@@ -61,7 +61,7 @@ from debusine.tasks.models import (
 )
 from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
-    FakeServerSideTaskDatabase,
+    FakeTaskDatabaseBase,
     TestTaskMixin,
 )
 from debusine.test.django import (
@@ -125,8 +125,8 @@ class SchedulerTestCase(PlaygroundTestCase):
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
             "debusine.server.scheduler.TaskDatabase",
-            side_effect=lambda work_request: FakeServerSideTaskDatabase(
-                work_request,
+            side_effect=lambda work_request: FakeTaskDatabase(
+                work_request=work_request,
                 single_lookups=self.single_lookups,
                 settings={"DEBUSINE_FQDN": "debusine.example.net"},
             ),

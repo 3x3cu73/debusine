@@ -20,6 +20,7 @@ from tempfile import mkdtemp
 from typing import (
     Any,
     Generic,
+    Optional,
     Protocol,
     TYPE_CHECKING,
     TypeVar,
@@ -48,7 +49,6 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    ServerSideTaskDatabaseInterface,
     TaskDatabaseInterface,
 )
 from debusine.utils import extract_generic_type_arguments
@@ -75,6 +75,8 @@ class FakeTaskDatabase(TaskDatabaseInterface):
 
     def __init__(
         self,
+        *,
+        work_request: Optional["WorkRequest"] = None,
         single_lookups: (
             Mapping[
                 tuple[LookupSingle, CollectionCategory | None],
@@ -92,6 +94,7 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
+        self.work_request = work_request
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
         self.settings = settings or {}
@@ -163,17 +166,6 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
         return self.settings[setting]
-
-
-class FakeServerSideTaskDatabase(
-    FakeTaskDatabase, ServerSideTaskDatabaseInterface
-):
-    """Simulate a server-side task database."""
-
-    def __init__(self, work_request: "WorkRequest", **kwargs: Any) -> None:
-        """Match the signature of db.models.work_requests.TaskDatabase."""
-        super().__init__(**kwargs)
-        self.work_request = work_request
 
 
 class TaskHelperMixin(Generic[TaskClass]):
