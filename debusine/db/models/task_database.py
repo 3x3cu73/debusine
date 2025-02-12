@@ -14,6 +14,7 @@ This TaskDatabase extension is used when Task code is run server-side with
 database access.
 """
 
+import itertools
 from collections.abc import Generator, Iterable
 from typing import Any, TYPE_CHECKING, overload
 
@@ -300,17 +301,109 @@ class TaskDatabase(TaskDatabaseInterface):
             # Update the set of locked values
             locked_values.update(config_item.lock_values)
 
-        return (default_values, override_values)
+        return default_values, override_values
+
+    def apply_configuration(
+        self,
+        task: "BaseTask[Any, Any]",
+        subject: str | None,
+        context: str | None,
+    ) -> tuple[Collection | None, dict[str, Any]]:
+        """
+        Apply task configuration to a task.
+
+        :param task: the task to configure (unchanged by this function)
+        :param subject: subject for configuration lookup
+        :param context: configuration context for configuration lookup
+        :return: a pair ``(collection|None, dict[str, Any])`` with the
+                 collection used to look up configuration, and the resulting
+                 configured task data. If no collection is used, the functions
+                 returns ``(None, original_task_data)``
+        """
+        # Import here to prevent circular import
+        from debusine.server.collections.lookup import lookup_single
+
+        new_task_data = model_to_json_serializable_dict(
+            task.data, exclude_unset=True
+        )
+        if not (task_configuration := task.data.task_configuration):
+            return None, new_task_data
+
+        # Look up the debusine:task-configuration collection
+        lookup_result = lookup_single(
+            lookup=task_configuration,
+            workspace=self.work_request.workspace,
+            user=self.work_request.created_by,
+            default_category=CollectionCategory.TASK_CONFIGURATION,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        )
+        config_collection = lookup_result.collection
+
+        # Look up debusine:task-configuration items
+        lookup_names = DebusineTaskConfiguration.get_lookup_names(
+            task.TASK_TYPE, task.name, subject, context
+        )
+        config_items = itertools.chain.from_iterable(
+            self._list_configuration(config_collection, name)
+            for name in lookup_names
+        )
+
+        # Turn items into a configuration to apply
+        default_values, override_values = self._build_configuration(
+            config_items
+        )
+
+        # Apply default values (add missing values, but also replace explicit
+        # None values)
+        for k, v in default_values.items():
+            if new_task_data.get(k) is None:
+                new_task_data[k] = v
+
+        # Apply overrides
+        new_task_data.update(override_values)
+        return config_collection, new_task_data
 
     def configure(self, task: "BaseTask[Any, Any]") -> None:
         """Perform server-side task configuration."""
-        work_request = self.work_request
-        dynamic_task_data = task.compute_dynamic_data(self)
-        work_request.dynamic_task_data = (
-            None
-            if dynamic_task_data is None
-            else model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
-            )
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = task.compute_dynamic_data(self)
+        if early_dynamic_task_data is None:
+            self.work_request.dynamic_task_data = None
+            self.work_request.save()
+            return
+
+        config_collection, configured_task_data = self.apply_configuration(
+            task,
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
         )
-        work_request.save()
+        orig_data = task.data
+        try:
+            try:
+                task.data = task.task_data_type(**configured_task_data)
+            except ValueError as exc:
+                raise TaskConfigError(
+                    "Configured task data is invalid", original_exception=exc
+                )
+            self.work_request.configured_task_data = configured_task_data
+
+            dynamic_task_data = task.compute_dynamic_data(self)
+        finally:
+            task.data = orig_data
+
+        if dynamic_task_data is not None:
+            if config_collection is not None:
+                dynamic_task_data.task_configuration_id = config_collection.pk
+            self.work_request.dynamic_task_data = (
+                model_to_json_serializable_dict(
+                    dynamic_task_data, exclude_unset=True
+                )
+            )
+        else:
+            self.work_request.dynamic_task_data = None
+
+        self.work_request.save()
