@@ -19,7 +19,7 @@ import django
 from django.core.management import CommandParser
 from django.db import connection, transaction
 from django.db.backends.utils import CursorWrapper
-from django.db.models import Exists, OuterRef, ProtectedError, Q
+from django.db.models import Exists, OuterRef, ProtectedError, Q, QuerySet
 from django.utils import timezone
 
 from debusine.db.models import (
@@ -30,6 +30,7 @@ from debusine.db.models import (
     File,
     FileInArtifact,
     FileInStore,
+    Group,
     WorkRequest,
 )
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
@@ -61,6 +62,11 @@ class Command(DebusineBaseCommand):
 
             delete_expired_artifacts = DeleteExpiredArtifacts(operation)
             delete_expired_artifacts.run()
+
+            delete_expired_ephemeral_groups = DeleteExpiredEphemeralGroups(
+                operation
+            )
+            delete_expired_ephemeral_groups.run()
 
         raise SystemExit(0)
 
@@ -446,3 +452,36 @@ class DeleteExpiredWorkRequests:
                     self.perform_deletions()
             else:
                 self.operation.verbose("There were no expired work requests\n")
+
+
+class DeleteExpiredEphemeralGroups:
+    """Delete expired exphemeral groups."""
+
+    groups: QuerySet[Group]
+
+    def __init__(self, operation: DeleteOperation) -> None:
+        """
+        Initialize object.
+
+        :param operation: class used for output
+        """
+        self.operation = operation
+
+    def perform_deletions(self) -> None:
+        """Delete previously found unused ephemeral groups."""
+        self.groups.delete()
+
+    def run(self) -> None:
+        """Find and optionally delete the expired work requests."""
+        with transaction.atomic():
+            self.groups = Group.objects.unused_ephemeral()
+            if count := len(self.groups):
+                self.operation.verbose(
+                    f"Deleting {count} unused ephemeral groups\n"
+                )
+                if not self.operation.dry_run:
+                    self.perform_deletions()
+            else:
+                self.operation.verbose(
+                    "There were no unused ephemeral groups\n"
+                )
