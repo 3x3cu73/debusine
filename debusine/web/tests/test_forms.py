@@ -36,10 +36,12 @@ from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
     BootstrapMixin,
+    DaysField,
     TokenForm,
     WorkRequestForm,
     WorkflowFilterForm,
     WorkspaceChoiceField,
+    WorkspaceForm,
 )
 
 
@@ -882,3 +884,65 @@ class WorkflowFilterFormTests(TestCase):
             </select>
             """,
         )
+
+
+class DaysFieldTest(TestCase):
+    """Tests for DaysField."""
+
+    def test_prepare_value(self) -> None:
+        """Test DaysField.prepare_value."""
+        field = DaysField()
+        for orig, prepared in [
+            ("0", "0"),
+            (1, 1),
+            (timedelta(days=4), 4),
+            (None, None),
+        ]:
+            with self.subTest(orig=orig):
+                self.assertEqual(field.prepare_value(orig), prepared)
+
+    def test_to_python(self) -> None:
+        """Test DaysField.to_python."""
+        field = DaysField()
+        for orig, py in [
+            ("0", timedelta(days=0)),
+            (1, timedelta(days=1)),
+            ("", None),
+            (None, None),
+        ]:
+            with self.subTest(orig=orig):
+                self.assertEqual(field.to_python(orig), py)
+
+
+class WorkspaceFormTests(TestCase):
+    """Tests for WorkspaceForm."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def test_values_from_instances(self) -> None:
+        """Test form field values."""
+        form = WorkspaceForm(instance=self.scenario.workspace)
+        self.assertTrue(form["public"].initial)
+        self.assertIsNone(form["expiration_delay"].initial)
+        self.assertEqual(
+            form["default_expiration_delay"].initial, timedelta(days=0)
+        )
+
+    def test_values_from_data(self) -> None:
+        """Test setting form field values."""
+        ws = self.scenario.workspace
+        form = WorkspaceForm(
+            data={
+                "public": "false",
+                "expiration_delay": "7",
+                "default_expiration_delay": "14",
+            },
+            instance=ws,
+        )
+        self.assertTrue(form.is_valid())
+        form.save()
+
+        ws.refresh_from_db()
+        self.assertFalse(ws.public)
+        self.assertEqual(ws.expiration_delay, timedelta(days=7))
+        self.assertEqual(ws.default_expiration_delay, timedelta(days=14))

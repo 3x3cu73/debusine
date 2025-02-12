@@ -384,6 +384,10 @@ class Workspace(models.Model):
         """Return an absolute URL to this workspace."""
         return reverse("workspaces:detail", kwargs={"wname": self.name})
 
+    def get_absolute_url_configure(self) -> str:
+        """Return an absolute URL to configure this workspace."""
+        return reverse("workspaces:update", kwargs={"wname": self.name})
+
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:
         """Wrap save with permission checks."""

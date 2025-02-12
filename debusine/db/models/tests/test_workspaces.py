@@ -64,13 +64,6 @@ class WorkspaceManagerTests(TestCase):
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
 
-    def test_get_absolute_url(self) -> None:
-        """Test the get_absolute_url method."""
-        self.assertEqual(
-            self.scenario.workspace.get_absolute_url(),
-            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
-        )
-
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
         self.assertIs(Workspace.objects.get_roles_model(), WorkspaceRole)
@@ -272,6 +265,20 @@ class WorkspaceTests(TestCase):
     def assertPass(self, value: PartialCheckResult) -> None:
         """Check that the value is PASS."""
         self.assertEqual(value, PartialCheckResult.PASS)
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
+        )
+
+    def test_get_absolute_url_configure(self) -> None:
+        """Test the get_absolute_url_configure method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url_configure(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/configure/",
+        )
 
     def test_is_valid_workspace_name(self) -> None:
         """Test is_valid_workspace_name."""

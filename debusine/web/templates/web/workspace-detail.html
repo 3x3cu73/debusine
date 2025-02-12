@@ -1,8 +1,7 @@
 {% extends "web/_base.html" %}
 {% load debusine %}
-{% block title %}Workspace {{ workspace.name }}{% endblock %}
 {% block content %}
-    <h1>{{ workspace.name }} workspace</h1>
+    <h1>{{ title }}</h1>
     <h2>Details</h2>
     <table class="table table-hover" id="workspace-details">
         <tbody>
@@ -20,6 +19,14 @@
                 <th>Default expiration delay (days)</th>
                 <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
             </tr>
+            {% if workspace|has_perm:"can_create_artifacts" %}
+                <tr id="workspace-details-configure">
+                    <td colspan="2">
+                        <a class="btn btn-primary"
+                           href="{{ workspace.get_absolute_url_configure }}">Configure</a>
+                    </td>
+                </tr>
+            {% endif %}
         </tbody>
     </table>
     <h2>Workflow templates</h2>
