@@ -17,16 +17,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import (
-    Any,
-    Generic,
-    Optional,
-    Protocol,
-    TYPE_CHECKING,
-    TypeVar,
-    cast,
-    overload,
-)
+from typing import Any, Generic, Protocol, TypeVar, cast, overload
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -53,9 +44,6 @@ from debusine.tasks.server import (
 )
 from debusine.utils import extract_generic_type_arguments
 
-if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
-
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
 ExternalTaskClass = TypeVar(
     "ExternalTaskClass", bound=BaseExternalTask[Any, Any]
@@ -70,13 +58,12 @@ class TaskTestProtocol(Protocol, Generic[TaskClass]):
     task: TaskClass
 
 
-class FakeTaskDatabase(TaskDatabaseInterface):
+class FakeTaskDatabaseBase(TaskDatabaseInterface):
     """Fake implementation of database interaction in worker tests."""
 
     def __init__(
         self,
         *,
-        work_request: Optional["WorkRequest"] = None,
         single_lookups: (
             Mapping[
                 tuple[LookupSingle, CollectionCategory | None],
@@ -94,7 +81,6 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         settings: dict[str, str] | None = None,
     ) -> None:
         """Construct a :py:class:`FakeTaskDatabase`."""
-        self.work_request = work_request
         self.single_lookups = single_lookups or {}
         self.multiple_lookups = multiple_lookups or {}
         self.settings = settings or {}
@@ -166,6 +152,18 @@ class FakeTaskDatabase(TaskDatabaseInterface):
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
         return self.settings[setting]
+
+
+class FakeTaskDatabase(FakeTaskDatabaseBase):
+    """
+    Fake task database with empty configure implementation.
+
+    This is used for tests that do not perform database access
+    """
+
+    def configure(self, task: "BaseTask[Any, Any]") -> None:
+        """Perform server-side task configuration."""
+        raise NotImplementedError()
 
 
 class TaskHelperMixin(Generic[TaskClass]):

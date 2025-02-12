@@ -23,7 +23,10 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebusineTaskConfiguration,
 )
-from debusine.client.models import LookupChildType
+from debusine.client.models import (
+    LookupChildType,
+    model_to_json_serializable_dict,
+)
 from debusine.db.models.collections import Collection, CollectionItem
 from debusine.db.models.work_requests import WorkRequest
 from debusine.tasks import TaskConfigError
@@ -36,6 +39,7 @@ from debusine.tasks.server import (
 
 if TYPE_CHECKING:
     from debusine.db.models.artifacts import Artifact
+    from debusine.tasks import BaseTask
 
 
 class TaskDatabase(TaskDatabaseInterface):
@@ -297,3 +301,16 @@ class TaskDatabase(TaskDatabaseInterface):
             locked_values.update(config_item.lock_values)
 
         return (default_values, override_values)
+
+    def configure(self, task: "BaseTask[Any, Any]") -> None:
+        """Perform server-side task configuration."""
+        work_request = self.work_request
+        dynamic_task_data = task.compute_dynamic_data(self)
+        work_request.dynamic_task_data = (
+            None
+            if dynamic_task_data is None
+            else model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
+        )
+        work_request.save()

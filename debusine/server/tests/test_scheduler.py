@@ -78,6 +78,15 @@ if TYPE_CHECKING:
     from debusine.test.playground import Playground
 
 
+class FakeTaskDatabase(FakeTaskDatabaseBase, TaskDatabase):
+    """Use TaskDatabase's configure."""
+
+    def __init__(self, *, work_request: WorkRequest, **kwargs: Any):
+        """Also store a WorkRequest reference."""
+        super().__init__(**kwargs)
+        self.work_request = work_request
+
+
 class SchedulerTestCase(PlaygroundTestCase):
     """Additional methods to help test scheduler related functions."""
 

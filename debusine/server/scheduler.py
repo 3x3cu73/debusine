@@ -102,7 +102,7 @@ def _assign_work_request_to_worker(
 
     with work_request.scheduling_disabled():
         try:
-            task.configure_on_server(TaskDatabase(work_request))
+            TaskDatabase(work_request).configure(task)
         except Exception as exc:
             logger.warning(  # noqa: G200
                 "WorkRequest %s failed to pre-process task data, aborting it. "
