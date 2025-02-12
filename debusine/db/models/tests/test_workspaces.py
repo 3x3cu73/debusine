@@ -977,6 +977,9 @@ class WorkspaceTests(TestCase):
                 self.scenario.workspace.can_display(self.scenario.user)
             )
             self.assertFalse(
+                self.scenario.workspace.can_configure(self.scenario.user)
+            )
+            self.assertFalse(
                 self.scenario.workspace.can_create_artifacts(self.scenario.user)
             )
 
@@ -1042,6 +1045,67 @@ class WorkspaceTests(TestCase):
             "can_display",
             users=(None, AnonymousUser(), self.scenario.user),
             allowed=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_configure_public(self) -> None:
+        """Test the can_configure predicate on public workspaces."""
+        self.assertPermission(
+            "can_configure",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+        )
+
+    def test_can_configure_current(self) -> None:
+        """Test the can_configure predicate on the current workspace."""
+        user1 = self.playground.create_user("test1")
+        for role, expected in (
+            (Workspace.Roles.OWNER, True),
+            (Workspace.Roles.CONTRIBUTOR, False),
+        ):
+            with self.subTest(role=role), context.local():
+                group = self.playground.create_group_role(
+                    self.a, role, users=[self.scenario.user, user1]
+                )
+
+                context.set_scope(self.scenario.scope)
+                context.set_user(self.scenario.user)
+                self.a.set_current()
+
+                # can_configure with current workspace and user is shortcut
+                with self.assertNumQueries(0):
+                    self.assertEqual(
+                        self.a.can_configure(self.scenario.user), expected
+                    )
+
+                with self.assertNumQueries(1):
+                    self.assertEqual(self.a.can_configure(user1), expected)
+
+                group.delete()
+
+    def test_can_configure_by_roles(self) -> None:
+        """Test can_configure workspace behaviour with roles."""
+        self.assertPermissionWhenRole(
+            self.scenario.workspace.can_configure,
+            self.scenario.user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_configure_with_token(self) -> None:
+        """Test can_configure with a worker token."""
+        # Workspace is not configurable
+        self.assertPermission(
+            "can_configure",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+        )
+
+        # Workspace is also not configurable with a worker token
+        self.assertPermission(
+            "can_configure",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
             token=self.playground.create_worker_token(),
         )
 
