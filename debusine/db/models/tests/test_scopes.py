@@ -216,7 +216,7 @@ class ScopeTests(TestCase):
 
     def test_upload_file_stores(self) -> None:
         """`upload_file_stores` returns stores in the correct order."""
-        fileobj = self.playground.create_file()
+        fileobj = self.playground.create_file(contents=b"test")
         scope = self.scenario.scope
         first_store = scope.file_stores.get()
         read_only_store = FileStore.objects.create(
@@ -232,8 +232,31 @@ class ScopeTests(TestCase):
             backend=FileStore.BackendChoices.MEMORY,
             configuration={"name": "other"},
         )
-        scope.file_stores.add(other_store)
+        max_size_store = FileStore.objects.create(
+            name="full",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "full"},
+            max_size=5,
+        )
+        scope.file_stores.add(other_store, max_size_store)
 
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj),
+            [first_store, other_store, max_size_store],
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+        # If a store's max_size would be exceeded by adding the new file, it
+        # is not eligible to accept the upload.
+        self.playground.create_file_in_backend(
+            max_size_store.get_backend_object(), contents=b"abcd"
+        )
+
+        max_size_store.refresh_from_db()
+        self.assertEqual(max_size_store.total_size, 4)
         self.assertQuerySetEqual(
             scope.upload_file_stores(fileobj), [first_store, other_store]
         )

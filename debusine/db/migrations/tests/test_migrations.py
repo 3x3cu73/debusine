@@ -2476,3 +2476,72 @@ class MigrationTests(TestCase):
             r"other file stores; make them agree first$",
         ):
             executor.migrate(migrate_to)
+
+    def test_file_store_total_size(self) -> None:
+        """A migration initializes `FileStore.total_size`."""
+        migrate_from = [("db", "0128_filestore_add_size_columns")]
+        migrate_to = [("db", "0129_filestore_total_size")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldFileStore = old_apps.get_model("db", "FileStore")
+        OldFile = old_apps.get_model("db", "File")
+        OldFileInStore = old_apps.get_model("db", "FileInStore")
+        file_stores = [
+            OldFileStore.objects.create(
+                name=f"filestore{i}",
+                backend=FileStore.BackendChoices.MEMORY,
+                configuration={"name": f"filestore{i}"},
+            )
+            for i in range(2)
+        ]
+        for file_store, length in (
+            (file_stores[0], 0),
+            (file_stores[0], 4),
+            (file_stores[0], 1024),
+            (file_stores[1], 16),
+            (file_stores[1], 2048),
+        ):
+            contents = b"x" * length
+            hash_digest = _calculate_hash_from_data(contents)
+            file = OldFile.objects.create(sha256=hash_digest, size=length)
+            OldFileInStore.objects.create(store=file_store, file=file)
+
+        self.assertQuerySetEqual(
+            OldFileStore.objects.filter(
+                name__startswith="filestore"
+            ).values_list("name", "total_size"),
+            [("filestore0", None), ("filestore1", None)],
+            ordered=False,
+        )
+
+        for file_store in file_stores:
+            file_store.refresh_from_db()
+            self.assertIsNone(file_store.total_size)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewFileStore = new_apps.get_model("db", "FileStore")
+
+        self.assertQuerySetEqual(
+            NewFileStore.objects.filter(
+                name__startswith="filestore"
+            ).values_list("name", "total_size"),
+            [("filestore0", 1028), ("filestore1", 2064)],
+            ordered=False,
+        )
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        self.assertQuerySetEqual(
+            OldFileStore.objects.filter(
+                name__startswith="filestore"
+            ).values_list("name", "total_size"),
+            [("filestore0", None), ("filestore1", None)],
+            ordered=False,
+        )

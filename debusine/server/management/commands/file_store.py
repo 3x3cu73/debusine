@@ -57,6 +57,23 @@ class Command(DebusineBaseCommand):
                 "(default: --instance-wide)"
             ),
         )
+        create.add_argument(
+            "--soft-max-size",
+            type=int,
+            help=(
+                "Soft limit in bytes for the total capacity of the store; may "
+                "be exceeded temporarily during uploads, and cleaned up later "
+                "by storage maintenance"
+            ),
+        )
+        create.add_argument(
+            "--max-size",
+            type=int,
+            help=(
+                "Hard limit in bytes for the total capacity of the store; may "
+                "not be exceeded even temporarily during uploads"
+            ),
+        )
 
         delete = subparsers.add_parser("delete", help="Delete a file store")
         delete.add_argument("name", help="Name")
@@ -81,6 +98,8 @@ class Command(DebusineBaseCommand):
         backend: str,
         configuration: IO[Any],
         instance_wide: bool | None = None,
+        soft_max_size: int | None = None,
+        max_size: int | None = None,
         **options: Any,
     ) -> NoReturn:
         """
@@ -99,6 +118,8 @@ class Command(DebusineBaseCommand):
                     "instance_wide": (
                         True if instance_wide is None else instance_wide
                     ),
+                    "soft_max_size": soft_max_size,
+                    "max_size": max_size,
                 },
             )
             if file_store.backend != backend:
@@ -118,6 +139,13 @@ class Command(DebusineBaseCommand):
                 and file_store.instance_wide != instance_wide
             ):
                 file_store.instance_wide = instance_wide
+            if (
+                soft_max_size is not None
+                and file_store.soft_max_size != soft_max_size
+            ):
+                file_store.soft_max_size = soft_max_size
+            if max_size is not None and file_store.max_size != max_size:
+                file_store.max_size = max_size
 
             try:
                 file_store.full_clean()
