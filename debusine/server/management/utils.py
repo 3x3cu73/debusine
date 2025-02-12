@@ -21,6 +21,10 @@ import yaml
 from django.db.models import QuerySet
 from rich.table import Table
 
+from debusine.assets.models import AssetCategory
+from debusine.db.models import Asset
+from debusine.db.models.assets import AssetUsageRole
+
 
 @dataclass
 class Column:
@@ -188,8 +192,8 @@ class Workspaces(Printer):
             ]
 
 
-class WorkspaceRoles(Printer):
-    """Display a queryset of workspace roles."""
+class ResourceRoles(Printer):
+    """Display a queryset of resource roles."""
 
     columns = [
         Column("group", 'Group'),
@@ -283,4 +287,50 @@ class NotificationChannels(Printer):
                 notification_channel.name,
                 notification_channel.method,
                 sort_keys(notification_channel.data),
+            ]
+
+
+class Assets(Printer):
+    """Display a queryset of assets."""
+
+    columns = [
+        Column("id", "ID"),
+        Column("category", "Category"),
+        Column("workspace", "Workspace"),
+        Column("data", "Data"),
+    ]
+
+    def rows(self, qs: QuerySet[Asset]) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for asset in qs.order_by("id"):
+            data: dict[str, Any] = {}
+            match asset.category:
+                case AssetCategory.SIGNING_KEY:
+                    data = {
+                        "fingerprint": asset.data["fingerprint"],
+                        "purpose": asset.data["purpose"],
+                    }
+                case _:  # pragma: no cover
+                    data = asset.data
+            yield [asset.id, asset.category, str(asset.workspace), data]
+
+
+class AssetUsageRoles(Printer):
+    """Display a queryset of asset usage roles."""
+
+    columns = [
+        Column("workspace", "Workspace"),
+        Column("group", "Group"),
+        Column("role", "Role"),
+    ]
+
+    def rows(
+        self, qs: QuerySet[AssetUsageRole]
+    ) -> Generator[list[Any], None, None]:
+        """Generate rows to display."""
+        for asset_usage_role in qs.order_by("id"):
+            yield [
+                asset_usage_role.resource.workspace.name,
+                asset_usage_role.group.name,
+                asset_usage_role.role,
             ]

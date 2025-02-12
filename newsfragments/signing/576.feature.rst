@@ -1,0 +1,2 @@
+Allow recording username and resource data in the signing service audit log.
+Record the username and resource description in the audit log, in the :ref:`task-sign` and :ref:`task-debsign`.

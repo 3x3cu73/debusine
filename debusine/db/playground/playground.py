@@ -38,6 +38,8 @@ from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
+    CloudProviderAccountData,
+    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
 )
@@ -766,7 +768,6 @@ class Playground(ArtifactPlayground):
                 create_files=create_files,
             )
 
-    @context.disable_permission_checks()
     def create_minimal_binary_packages_artifact(
         self,
         srcpkg_name: str = "hello",
@@ -783,6 +784,30 @@ class Playground(ArtifactPlayground):
                 "version": version,
                 "architecture": architecture,
                 "packages": [],
+            },
+        )
+        return artifact
+
+    def create_minimal_binary_package_artifact(
+        self,
+        srcpkg_name: str = "hello",
+        srcpkg_version: str = "1.0-1",
+        package: str = "hello",
+        version: str = "1.0-1",
+        architecture: str = "all",
+    ) -> Artifact:
+        """Create a minimal `debian:binary-package` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.BINARY_PACKAGE,
+            data={
+                "srcpkg_name": srcpkg_name,
+                "srcpkg_version": srcpkg_version,
+                "deb_fields": {
+                    "Architecture": architecture,
+                    "Package": package,
+                    "Version": version,
+                },
+                "deb_control_files": [],
             },
         )
         return artifact
@@ -946,6 +971,23 @@ class Playground(ArtifactPlayground):
         )
         return artifact
 
+    def create_signing_input_artifact(
+        self,
+        binary_package_name: str | None = "hello",
+        trusted_certs: list[str] | None = None,
+        workspace: Workspace | None = None,
+    ) -> Artifact:
+        """Create a minimal `debusine:signing-input` artifact."""
+        artifact, _ = self.create_artifact(
+            category=ArtifactCategory.SIGNING_INPUT,
+            data={
+                "trusted_certs": trusted_certs,
+                "binary_package_name": binary_package_name,
+            },
+            workspace=workspace,
+        )
+        return artifact
+
     @context.disable_permission_checks()
     def create_asset(
         self,
@@ -1002,6 +1044,26 @@ class Playground(ArtifactPlayground):
                 fingerprint=fingerprint,
                 public_key=public_key,
                 description=description,
+            ),
+            workspace=workspace,
+            created_by=created_by,
+            created_by_work_request=created_by_work_request,
+        )
+
+    @context.disable_permission_checks()
+    def create_cloud_provider_account_asset(
+        self,
+        workspace: Workspace | None = None,
+        created_by: User | None = None,
+        created_by_work_request: WorkRequest | None = None,
+    ) -> Asset:
+        """Create a debusine:cloud-provider-account asset."""
+        return self.create_asset(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            data=CloudProviderAccountData(
+                name="test",
+                provider_type=CloudProvidersType.AWS,
+                credentials={},
             ),
             workspace=workspace,
             created_by=created_by,

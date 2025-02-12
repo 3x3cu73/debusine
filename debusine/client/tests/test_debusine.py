@@ -48,6 +48,7 @@ from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
+    AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
     CreateWorkflowRequest,
@@ -1246,6 +1247,33 @@ class DebusineTests(TestCase):
             r"specified",
         ):
             self.debusine.asset_list()
+
+    @responses.activate
+    def test_asset_permission_check(self) -> None:
+        permission_check_response = AssetPermissionCheckResponse(
+            has_permission=True,
+            username="testuser",
+            user_id=123,
+            resource={"package": "foo"},
+        )
+        responses.add(
+            responses.POST,
+            (
+                f"{self.debusine.api_url}/asset/debusine:signing-key/"
+                f"openpgp:ABC123/sign_with/"
+            ),
+            json=permission_check_response.dict(),
+        )
+        response = self.debusine.asset_permission_check(
+            asset_category="debusine:signing-key",
+            asset_slug="openpgp:ABC123",
+            permission_name="sign_with",
+            artifact_id=12,
+            work_request_id=13,
+            workspace="workspace",
+        )
+        self.assertEqual(response, permission_check_response)
+        self.assert_token_key_included_in_all_requests(self.token)
 
     @responses.activate
     def test_lookup_single(self) -> None:

@@ -33,7 +33,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.workspaces import DeleteWorkspaces, WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import WorkspaceRoles, Workspaces
+from debusine.server.management.utils import ResourceRoles, Workspaces
 
 
 class Command(DebusineBaseCommand):
@@ -326,7 +326,7 @@ class Command(DebusineBaseCommand):
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
 
         workspace_roles = WorkspaceRole.objects.filter(resource=workspace)
-        WorkspaceRoles(options["yaml"]).print(workspace_roles, self.stdout)
+        ResourceRoles(options["yaml"]).print(workspace_roles, self.stdout)
         raise SystemExit(0)
 
     def handle_grant_role(

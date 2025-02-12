@@ -42,9 +42,11 @@ from debusine.artifacts.models import (
     KeyPurpose,
     SigningResult,
 )
+from debusine.assets.models import AssetCategory
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,
+    AssetPermissionCheckResponse,
     FileResponse,
     FilesResponseType,
     RemoteArtifact,
@@ -293,6 +295,20 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             ),
         )
 
+    def test_get_source_artifacts_ids(self) -> None:
+        """Test get_source_artifacts_ids."""
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [2],
+                "key": "ABC123",
+            }
+        )
+        self.assertEqual(task.get_source_artifacts_ids(), [])
+
+        task.dynamic_data = SignDynamicData(unsigned_ids=[2])
+        self.assertEqual(task.get_source_artifacts_ids(), [2])
+
     def test_fetch_input_missing_trusted_cert(self) -> None:
         """fetch_input requires trusted_certs to match configuration."""
         trusted_cert = "0" * 64
@@ -309,6 +325,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             task_data={"purpose": KeyPurpose.UEFI, "unsigned": [2], "key": 1},
             dynamic_task_data={"unsigned_ids": [2]},
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -353,6 +371,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
         destination = self.create_temporary_directory()
@@ -395,6 +415,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -433,6 +455,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "unsigned_ids": [signing_input_id],
             },
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.return_value = signing_input_response
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -487,6 +511,8 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
                 "unsigned_ids": signing_input_ids,
             },
         )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         destination = self.create_temporary_directory()
@@ -502,6 +528,65 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             },
         )
         self.assertEqual(task._key, key)
+
+    def test_fetch_input_permission_denied(self) -> None:
+        fingerprint = "0" * 64
+        Key.objects.create(
+            purpose=Key.Purpose.UEFI,
+            fingerprint=fingerprint,
+            private_key={},
+            public_key=b"",
+        )
+        signing_input = SigningInputArtifact.create(
+            [], self.create_temporary_directory()
+        )
+        signing_input_id = 2
+        signing_input_response = self.make_artifact_response(
+            signing_input, signing_input_id
+        )
+
+        task = Sign(
+            task_data={
+                "purpose": KeyPurpose.UEFI,
+                "unsigned": [signing_input_id],
+                "key": fingerprint,
+            },
+            dynamic_task_data={
+                "unsigned_ids": [signing_input_id],
+            },
+        )
+        task.work_request_id = 1
+        task.workspace_name = "workspace"
+        debusine_mock = self.mock_debusine(task)
+        debusine_mock.download_artifact.return_value = signing_input_response
+        debusine_mock.asset_permission_check.return_value = (
+            AssetPermissionCheckResponse(
+                has_permission=False,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
+        )
+        debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
+        self.addCleanup(debug_log_files_directory.cleanup)
+        task._debug_log_files_directory = debug_log_files_directory
+        destination = self.create_temporary_directory()
+
+        self.assertFalse(task.fetch_input(destination))
+
+        self.assertEqual(
+            Path(debug_log_files_directory.name, "fetch_input.log").read_text(),
+            f"User testuser does not have permission to sign "
+            f"{signing_input_id} with uefi:{fingerprint}.\n",
+        )
+        debusine_mock.asset_permission_check.assert_called_once_with(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=f"uefi:{fingerprint}",
+            permission_name="sign_with",
+            artifact_id=signing_input_id,
+            work_request_id=task.work_request_id,
+            workspace=task.workspace_name,
+        )
 
     def test_run_error(self) -> None:
         """run() records an error result if signing fails."""
@@ -523,6 +608,14 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         task.work_request_id = 1
         task._files = {2: self.make_files_response({"image": image})}
+        task._permission_checks = {
+            2: AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
+        }
         task._key = key
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
@@ -557,6 +650,14 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         )
         task.work_request_id = 1
         task._files = {2: self.make_files_response({"image": image})}
+        task._permission_checks = {
+            2: AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
+        }
         task._key = key
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
         self.addCleanup(debug_log_files_directory.cleanup)
@@ -575,6 +676,9 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
             execute_directory / "output" / "image.sig",
             SigningMode.DETACHED,
             1,
+            username="testuser",
+            user_id=123,
+            resource={},
             log_file=mock.ANY,
         )
 
@@ -600,6 +704,14 @@ class SignTests(SignTestMixin, TestCase, DjangoTestCase):
         task.work_request_id = 1
         task._files = {
             2: self.make_files_response({"image": image, "foo.ko": foo_ko})
+        }
+        task._permission_checks = {
+            2: AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
         }
         task._key = key
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -751,6 +863,14 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
+        debusine_mock.asset_permission_check.return_value = (
+            AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
+        )
         task.work_request_id = 1
         task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -900,6 +1020,14 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
         debusine_mock = self.mock_debusine(task)
         debusine_mock.download_artifact.side_effect = download_artifact
         debusine_mock.upload_artifact.side_effect = upload_artifact
+        debusine_mock.asset_permission_check.return_value = (
+            AssetPermissionCheckResponse(
+                has_permission=True,
+                username="testuser",
+                user_id=123,
+                resource={},
+            )
+        )
         task.work_request_id = 1
         task.workspace_name = "System"
         debug_log_files_directory = TemporaryDirectory(prefix="debusine-tests-")
@@ -910,6 +1038,15 @@ class SignIntegrationTests(SignTestMixin, TestCase, TransactionTestCase):
             DEBUSINE_SIGNING_PRIVATE_KEYS=[service_private_key]
         ):
             self.assertTrue(task.execute())
+
+        debusine_mock.asset_permission_check.assert_called_once_with(
+            asset_category=AssetCategory.SIGNING_KEY,
+            asset_slug=f"openpgp:{key.fingerprint}",
+            permission_name="sign_with",
+            artifact_id=signing_input_id,
+            work_request_id=task.work_request_id,
+            workspace=task.workspace_name,
+        )
 
         # The task uploaded an artifact with the expected properties.
         self.assertEqual(len(uploaded_paths), 2)

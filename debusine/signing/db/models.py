@@ -10,7 +10,7 @@
 """Database models for the Debusine signing service."""
 
 from pathlib import Path
-from typing import BinaryIO, ClassVar, TYPE_CHECKING, TypeAlias
+from typing import Any, BinaryIO, ClassVar, TYPE_CHECKING, TypeAlias
 
 from django.conf import settings
 from django.db import models
@@ -171,6 +171,9 @@ class Key(models.Model):
         signature_path: Path,
         mode: SigningMode,
         created_by_work_request_id: int,
+        username: str | None = None,
+        user_id: int | None = None,
+        resource: dict[str, Any] | None = None,
         log_file: BinaryIO | None = None,
     ) -> None:
         """
@@ -215,10 +218,20 @@ class Key(models.Model):
             case _ as unreachable:
                 raise AssertionError(f"Unexpected purpose: {unreachable}")
 
+        audit_log_data: dict[str, Any] = {
+            "data_sha256": calculate_hash(data_path, "sha256").hex(),
+        }
+        if resource:
+            audit_log_data["resource"] = resource
+        if username:
+            audit_log_data["username"] = username
+        if user_id:
+            audit_log_data["user_id"] = user_id
+
         AuditLog.objects.create(
             event=AuditLog.Event.SIGN,
             purpose=self.purpose,
             fingerprint=self.fingerprint,
-            data={"data_sha256": calculate_hash(data_path, "sha256").hex()},
+            data=audit_log_data,
             created_by_work_request_id=created_by_work_request_id,
         )

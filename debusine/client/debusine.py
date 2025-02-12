@@ -44,6 +44,7 @@ from debusine.client.file_uploader import FileUploader
 from debusine.client.models import (
     ArtifactResponse,
     AssetCreateRequest,
+    AssetPermissionCheckResponse,
     AssetResponse,
     AssetsResponse,
     CreateWorkflowRequest,
@@ -633,6 +634,27 @@ class Debusine:
         return self._debusine_http_client.get(
             f"/asset/?{query}",
             AssetsResponse,
+        )
+
+    def asset_permission_check(
+        self,
+        *,
+        asset_category: str,
+        asset_slug: str,
+        permission_name: str,
+        artifact_id: int,
+        work_request_id: int,
+        workspace: str,
+    ) -> AssetPermissionCheckResponse:
+        """Check work_request's permission to use an asset on an artifact."""
+        return self._debusine_http_client.post(
+            f"/asset/{asset_category}/{asset_slug}/{permission_name}/",
+            AssetPermissionCheckResponse,
+            data={
+                "artifact_id": artifact_id,
+                "work_request_id": work_request_id,
+                "workspace": workspace,
+            },
         )
 
     @overload

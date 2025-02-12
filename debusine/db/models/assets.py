@@ -18,6 +18,7 @@ from django.db.models.constraints import CheckConstraint
 from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
+    SigningKeyData,
     asset_class_from_category,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
@@ -38,6 +39,10 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 else:
     TypedModelMeta = object
+
+
+class UnknownPermissionError(Exception):
+    """A permission was requested, but does not exist."""
 
 
 A = TypeVar("A")
@@ -78,6 +83,19 @@ class AssetManager(models.Manager["Asset"]):
     def get_queryset(self) -> AssetQuerySet[Any]:
         """Use the custom QuerySet."""
         return AssetQuerySet(self.model, using=self._db)
+
+    def get_by_slug(self, category: str, slug: str) -> "Asset":
+        """Return an asset with a matching slug."""
+        match category:
+            case AssetCategory.SIGNING_KEY:
+                purpose, fingerprint = slug.split(":", 1)
+                return self.get(
+                    category=category,
+                    data__purpose=purpose,
+                    data__fingerprint=fingerprint,
+                )
+            case _:
+                raise ValueError(f"No slug defined for category '{category}'")
 
 
 class AssetUsageManager(models.Manager["AssetUsage"]):
@@ -152,6 +170,19 @@ class Asset(models.Model):
         """
         self.data_model
 
+    @property
+    def slug(self) -> str:
+        """Return a string slug that uniquely identifies the asset."""
+        match self.category:
+            case AssetCategory.SIGNING_KEY:
+                data_model = self.data_model
+                assert isinstance(data_model, SigningKeyData)
+                return f"{data_model.purpose}:{data_model.fingerprint}"
+            case _:
+                raise NotImplementedError(
+                    f"No slug defined for category '{self.category}'"
+                )
+
     @permission_check("{user} cannot edit asset {resource}")
     def can_edit(self, user: PermissionUser) -> bool:
         """Can user edit this asset."""
@@ -181,6 +212,30 @@ class Asset(models.Model):
             # Not currently creatable through the API
             return False
         return ScopeRoles.OWNER in self.workspace.scope.get_roles(user)
+
+    def has_permission(
+        self,
+        permission: str,
+        user: PermissionUser,
+        workspace: Workspace | None = None,
+    ) -> bool:
+        """Check user permissions on this asset (outside request context)."""
+        if user is None or not user.is_authenticated:
+            return False
+        try:
+            role = {
+                'edit': AssetRoles.OWNER,
+                'sign_with': AssetUsageRoles.SIGNER,
+                'manage_permissions': AssetRoles.OWNER,
+            }[permission]
+        except KeyError:
+            raise UnknownPermissionError()
+        if workspace is not None:
+            return self.usage.filter(
+                workspace=workspace, roles__role=role, roles__group__users=user
+            ).exists()
+        else:
+            return self.roles.filter(role=role, group__users=user).exists()
 
     @property
     def data_model(self) -> BaseAssetDataModel:
