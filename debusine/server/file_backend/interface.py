@@ -11,8 +11,8 @@
 
 import contextlib
 import logging
-from abc import ABC, abstractmethod
-from collections.abc import Generator
+from abc import ABCMeta, abstractmethod
+from collections.abc import Generator, Hashable
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Generic, Protocol, TypeVar
@@ -26,10 +26,12 @@ from debusine.utils import NotSupportedError, extract_generic_type_arguments
 logger = logging.getLogger(__name__)
 
 FBC = TypeVar("FBC", bound=FileBackendConfiguration)
+FBI = TypeVar("FBI", bound="FileBackendInterface[Any]")
+H = TypeVar("H", bound=Hashable)
 
 
 class FileBackendStream(Protocol):
-    """The interface returned by :py:meth:`FileBackendInterface.get_stream`."""
+    """Returned by :py:meth:`FileBackendEntryInterface.get_stream`."""
 
     def read(self, length: int = ..., /) -> bytes:
         """Read bytes from the file."""
@@ -38,7 +40,84 @@ class FileBackendStream(Protocol):
         """Return the file descriptor number, if available."""
 
 
-class FileBackendInterface(Generic[FBC], ABC):
+class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
+    """A representation of an entry in a file backend."""
+
+    # The backend containing this entry.
+    backend: FBI
+
+    # An identifier for the entry.  Each entry in the backend has a
+    # different identifier; each type of backend decides how to format its
+    # identifiers.
+    _identifier: H
+
+    def __init__(self, backend: FBI, identifier: H) -> None:
+        """Initialize the entry."""
+        self.backend = backend
+        self._identifier = identifier
+
+    def __eq__(self, other: object) -> bool:
+        """Check equality with another entry."""
+        if not isinstance(other, FileBackendEntryInterface):
+            return NotImplemented
+        return bool(
+            self.backend.db_store == other.backend.db_store
+            and self._identifier == other._identifier
+        )
+
+    def __hash__(self) -> int:
+        """Return a hash of the entry."""
+        return hash((self.backend.db_store, self._identifier))
+
+    @abstractmethod
+    def get_local_path(self) -> Path | None:
+        """Return the path to a local copy of the file when possible or None."""
+
+    @abstractmethod
+    def get_url(self) -> str | None:
+        """Return a URL pointing to the content when possible or None."""
+
+    @contextlib.contextmanager
+    def get_stream(self) -> Generator[FileBackendStream, None, None]:
+        """
+        Return a file-like object that can be read.
+
+        This returns a local copy of the file if available, but can also
+        stream from a remote URL.
+        """
+        if (local_path := self.get_local_path()) is not None:
+            with open(local_path, "rb") as f:
+                yield f
+        elif (url := self.get_url()) is not None:
+            with requests.get(url, stream=True) as r:
+                r.raw.decode_content = True
+                yield r.raw
+        else:
+            raise NotSupportedError(
+                "This FileBackend doesn't support streaming"
+            )
+            # Note: this could fit a "always-redirect" remote file backend
+
+    @abstractmethod
+    def add(self, local_path: Path) -> None:
+        """
+        Add the contents of `local_path` to the underlying storage.
+
+        Most callers should use `FileBackendInterface.add_file` instead,
+        which also adds the corresponding `FileInStore` row.
+        """
+
+    @abstractmethod
+    def remove(self) -> None:
+        """
+        Remove the entry from the underlying storage.
+
+        Most callers should use `FileBackendInterface.remove_file` instead,
+        which also removes the corresponding `FileInStore` row.
+        """
+
+
+class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
     """Interface to operate files in a storage."""
 
     db_store: FileStore
@@ -63,14 +142,29 @@ class FileBackendInterface(Generic[FBC], ABC):
         return self._configuration_type(**self.db_store.configuration)
 
     @abstractmethod
-    def get_url(self, fileobj: File) -> str | None:
-        """Return a URL pointing to the content when possible or None."""
-        raise NotImplementedError()
+    def get_entry(self, fileobj: File) -> FileBackendEntryInterface[Any, Any]:
+        """Return the entry in this backend corresponding to this file."""
 
-    @abstractmethod
     def get_local_path(self, fileobj: File) -> Path | None:
         """Return the path to a local copy of the file when possible or None."""
-        raise NotImplementedError()
+        return self.get_entry(fileobj).get_local_path()
+
+    def get_url(self, fileobj: File) -> str | None:
+        """Return a URL pointing to the content when possible or None."""
+        return self.get_entry(fileobj).get_url()
+
+    @contextlib.contextmanager
+    def get_stream(
+        self, fileobj: File
+    ) -> Generator[FileBackendStream, None, None]:
+        """
+        Return a file-like object that can be read.
+
+        This returns a local copy of the file if available, but can also
+        stream from a remote URL.
+        """
+        with self.get_entry(fileobj).get_stream() as stream:
+            yield stream
 
     def remove_file(self, fileobj: File) -> None:
         """
@@ -85,12 +179,7 @@ class FileBackendInterface(Generic[FBC], ABC):
         except FileInStore.DoesNotExist:
             pass
 
-        self._remove_file(fileobj)
-
-    @abstractmethod
-    def _remove_file(self, fileobj: File) -> None:
-        """Remove the file pointed by fileobj from the underlying storage."""
-        raise NotImplementedError()
+        self.get_entry(fileobj).remove()
 
     @abstractmethod
     def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
@@ -107,27 +196,3 @@ class FileBackendInterface(Generic[FBC], ABC):
         otherwise raise an exception rather than overwriting the existing
         file.
         """
-        raise NotImplementedError()
-
-    @contextlib.contextmanager
-    def get_stream(
-        self, fileobj: File
-    ) -> Generator[FileBackendStream, None, None]:
-        """
-        Return a file-like object that can be read.
-
-        Try using the file from get_local_path(). Do not support RemoteFiles
-        yet.
-        """
-        if (local_path := self.get_local_path(fileobj)) is not None:
-            with open(local_path, "rb") as f:
-                yield f
-        elif (url := self.get_url(fileobj)) is not None:
-            with requests.get(url, stream=True) as r:
-                r.raw.decode_content = True
-                yield r.raw
-        else:
-            raise NotSupportedError(
-                "This FileBackend doesn't support streaming"
-            )
-            # Note: this could fit a "always-redirect" remote file backend

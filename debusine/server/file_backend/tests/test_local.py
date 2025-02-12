@@ -108,6 +108,7 @@ class LocalFileBackendTests(TestCase):
         # the local_store_directory is cleaned up
 
         fileobj_path = file_backend.get_local_path(fileobj)
+        assert fileobj_path is not None
 
         self.assertTrue(
             str(fileobj_path.parent).startswith(
@@ -144,9 +145,7 @@ class LocalFileBackendTests(TestCase):
         """LocalFileBackend.get_url return None."""
         fileobj = self.playground.create_file_in_backend(self.file_backend)
 
-        url = self.file_backend.get_url(  # type: ignore[func-returns-value]
-            fileobj
-        )
+        url = self.file_backend.get_url(fileobj)
         self.assertIsNone(url)
 
     def test_add_file_from_local_path_reuse_fileobj(self) -> None:
@@ -215,7 +214,9 @@ class LocalFileBackendTests(TestCase):
         fileobj_temp = File()
         fileobj_temp.hash_digest = _calculate_hash_from_data(contents)
         fileobj_temp.size = len(contents)
-        fileobj_temp_path = self.file_backend.get_local_path(fileobj_temp)
+        fileobj_temp_path = self.file_backend.get_entry(
+            fileobj_temp
+        ).get_local_path()
         fileobj_temp_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Writes the contents twice. To test that debusine will overwrite
@@ -234,7 +235,7 @@ class LocalFileBackendTests(TestCase):
 
         # The file has been properly copied
         file_in_file_backend_hash = File.calculate_hash(
-            self.file_backend.get_local_path(file)
+            self.file_backend.get_entry(file).get_local_path()
         )
 
         self.assertEqual(file.hash_digest, file_in_file_backend_hash)
@@ -285,7 +286,7 @@ class LocalFileBackendTests(TestCase):
 
         # In this test we pretend to add the file from the backend into the
         # backend. Usually it would be from outside the backend directory.
-        file_path = self.file_backend.get_local_path(fileobj)
+        file_path = self.file_backend.get_entry(fileobj).get_local_path()
 
         self.assertEqual(
             self.file_backend.add_file(file_path, fileobj), fileobj
@@ -359,26 +360,28 @@ class LocalFileBackendTests(TestCase):
         with self.file_backend.get_stream(file) as f:
             self.assertEqual(f.read(), contents)
 
-    def test_remove_file(self) -> None:
-        """LocalFileBackend._remove_file delete the file from the backend."""
+    def test_entry_remove(self) -> None:
+        """LocalFileBackendEntry.remove deletes the file from the backend."""
         file = self.playground.create_file_in_backend(self.file_backend)
+        entry = self.file_backend.get_entry(file)
 
-        self.assertTrue(self.file_backend.get_local_path(file).exists())
+        self.assertTrue(entry.get_local_path().exists())
 
-        self.file_backend._remove_file(file)
+        entry.remove()
 
-        self.assertFalse(self.file_backend.get_local_path(file).exists())
+        self.assertFalse(entry.get_local_path().exists())
 
-    def test_remove_file_did_not_exist(self) -> None:
+    def test_entry_remove_did_not_exist(self) -> None:
         """
-        LocalFileBackend.remove_file try to delete a file that did not exist.
+        LocalFileBackendEntry.remove tries to delete a file that did not exist.
 
-        This could happen if remove_file() was called concurrently.
+        This could happen if remove() was called concurrently.
         """
         file = self.playground.create_file_in_backend(self.file_backend)
-        self.file_backend.get_local_path(file).unlink()
+        entry = self.file_backend.get_entry(file)
+        entry.get_local_path().unlink()
 
-        self.file_backend._remove_file(file)
+        entry.remove()
         self.assertTrue(True)  # No exception was raised
 
     def patch_os_fsync(self) -> mock.MagicMock:
@@ -389,19 +392,21 @@ class LocalFileBackendTests(TestCase):
 
         return mocked_fsync
 
-    def test_sync_file(self) -> None:
-        """LocalFileBackend._sync_file sync the file and its directory."""
+    def test_entry_sync_file(self) -> None:
+        """LocalFileBackendEntry._sync_file sync the file and its directory."""
         mocked_fsync = self.patch_os_fsync()
 
+        entry = self.file_backend.get_entry(self.playground.create_file())
         temporary_file = self.create_temporary_file()
 
-        LocalFileBackend._sync_file(temporary_file)
+        entry._sync_file(temporary_file)
 
         # Called twice: one to os.fsync the file and again for the directory
         self.assertEqual(mocked_fsync.call_count, 2)
 
-    def test_sync_file_does_not_exist(self) -> None:
+    def test_entry_sync_file_does_not_exist(self) -> None:
         """LocalFileBackend._sync_file log warning: file does not exist."""
+        entry = self.file_backend.get_entry(self.playground.create_file())
         temporary_file = self.create_temporary_file()
         temporary_file.unlink()
 
@@ -410,4 +415,4 @@ class LocalFileBackendTests(TestCase):
         with self.assertLogsContains(
             expected_message, logger="debusine", level=logging.DEBUG
         ):
-            LocalFileBackend._sync_file(temporary_file)
+            entry._sync_file(temporary_file)
