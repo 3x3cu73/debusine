@@ -11,7 +11,7 @@
 
 import re
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -581,6 +581,29 @@ class Workspace(models.Model):
                 .distinct()
             )
         return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
+
+    @property
+    def expire_at(self) -> datetime | None:
+        """Return computed expiration date."""
+        if self.expiration_delay is None:
+            return None
+
+        # Try to reuse a value precomputed by
+        # WorkspaceQuerySet.with_expiration_time()
+        # otherwise, compute it and set it
+
+        if not hasattr(self, "expiration_time"):
+            query = Workspace.objects.with_expiration_time().filter(pk=self.pk)
+            # expiration_time is introduced by with_expiration_time but it's
+            # currently hard to explain to the type system
+            (expiration_time,) = query.values_list(
+                "expiration_time", flat=True
+            )  # type: ignore[misc]
+            setattr(self, "expiration_time", expiration_time)
+
+        return cast(
+            datetime, self.expiration_time  # type: ignore[attr-defined]
+        )
 
     def file_needs_upload(self, fileobj: File) -> bool:
         """

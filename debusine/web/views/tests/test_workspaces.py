@@ -9,6 +9,7 @@
 
 """Tests for the workspace views."""
 
+from datetime import timedelta
 from typing import ClassVar
 
 from rest_framework import status
@@ -59,13 +60,56 @@ class WorkspaceViewsTests(ViewTestMixin, TestCase):
         """Test workspace detail view."""
         response = self.client.get(self.workspace_public.get_absolute_url())
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertHTMLValid(response)
+        tree = self.assertHTMLValid(response)
+        details = self.assertHasElement(
+            tree, "//table[@id='workspace-details']"
+        )
+        self.assertHasElement(details, "//tr[@id='workspace-details-public']")
+        self.assertHasElement(
+            details, "//tr[@id='workspace-details-default-expiration']"
+        )
 
     def test_detail_permissions(self) -> None:
         """Test permissions on workspace list view."""
         self.assertSetsCurrentWorkspace(
             self.workspace_public,
             self.workspace_public.get_absolute_url(),
+        )
+
+    def test_detail_no_expiration(self) -> None:
+        """No expiration is shown on non-expiring workspaces."""
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        details = self.assertHasElement(
+            tree, "//table[@id='workspace-details']"
+        )
+        self.assertFalse(
+            details.xpath("//tr[@id='workspace-details-expiration']")
+        )
+
+    def test_detail_expiration(self) -> None:
+        """Expiration is shown on expiring workspaces."""
+        self.workspace_public.expiration_delay = timedelta(days=7)
+        self.workspace_public.save()
+
+        self.client.force_login(self.scenario.user)
+        response = self.client.get(self.workspace_public.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        details = self.assertHasElement(
+            tree, "//table[@id='workspace-details']"
+        )
+        tr = self.assertHasElement(
+            details, "//tr[@id='workspace-details-expiration']"
+        )
+        self.assertTextContentEqual(tr.th, "Expires")
+        self.assertTextContentEqual(
+            tr.td,
+            (self.workspace_public.created_at + timedelta(days=7)).strftime(
+                "%Y-%m-%d"
+            ),
         )
 
     def test_detail_can_create_artifact(self) -> None:

@@ -1250,7 +1250,7 @@ class WorkspaceTests(TestCase):
         self.assertIsNone(ws.expiration_time)
 
     def test_with_expiration_time_created_at(self) -> None:
-        """Test with_expiration_time with only crated_at."""
+        """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = datetime.timedelta(days=3)
         self.a.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
@@ -1259,7 +1259,7 @@ class WorkspaceTests(TestCase):
         )
 
     def test_with_expiration_time_work_request_completed(self) -> None:
-        """Test with_expiration_time with only crated_at."""
+        """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = datetime.timedelta(days=3)
         self.a.save()
         wr = self.playground.create_work_request(
@@ -1274,6 +1274,34 @@ class WorkspaceTests(TestCase):
             + self.a.expiration_delay
             + datetime.timedelta(days=42),
         )
+
+    def test_expire_at_no_expiry(self) -> None:
+        """Test expire_at with no expiry."""
+        self.assertIsNone(self.scenario.workspace.expire_at)
+
+    def test_expire_at(self) -> None:
+        """Test with_expiration_time, computed by expire_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        self.assertFalse(hasattr(self.a, "expiration_time"))
+        expiration_time = self.a.created_at + self.a.expiration_delay
+        self.assertEqual(self.a.expire_at, expiration_time)
+        self.assertEqual(
+            self.a.expiration_time,  # type: ignore[attr-defined]
+            expiration_time,
+        )
+
+    def test_expire_at_precomputed(self) -> None:
+        """Test with_expiration_time precomputed by with_expiration_time."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        expiration_time = self.a.created_at + self.a.expiration_delay
+        a = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            a.expiration_time,
+            expiration_time,
+        )
+        self.assertEqual(a.expire_at, expiration_time)
 
 
 class WorkspaceRoleTests(TestCase):

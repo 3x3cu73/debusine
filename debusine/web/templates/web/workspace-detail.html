@@ -4,13 +4,19 @@
 {% block content %}
     <h1>{{ workspace.name }} workspace</h1>
     <h2>Details</h2>
-    <table class="table table-hover">
+    <table class="table table-hover" id="workspace-details">
         <tbody>
-            <tr>
+            <tr id="workspace-details-public">
                 <th>Public</th>
                 <td>{{ workspace.public|yesno:"yes,no" }}</td>
             </tr>
-            <tr>
+            {% if workspace.expiration_delay %}
+                <tr id="workspace-details-expiration">
+                    <th>Expires</th>
+                    <td>{{ workspace.expire_at|date:"Y-m-d" }}</td>
+                </tr>
+            {% endif %}
+            <tr id="workspace-details-default-expiration">
                 <th>Default expiration delay (days)</th>
                 <td>{{ workspace.default_expiration_delay.days|default:"Never" }}</td>
             </tr>
