@@ -24,4 +24,13 @@ class Migration(migrations.Migration):
             name='total_size',
             field=models.IntegerField(blank=True, null=True, editable=False),
         ),
+        migrations.AddConstraint(
+            model_name='filestore',
+            constraint=models.CheckConstraint(
+                check=models.Q(
+                    ('soft_max_size__gt', models.F('max_size')), _negated=True
+                ),
+                name='db_filestore_consistent_max_sizes',
+            ),
+        ),
     ]

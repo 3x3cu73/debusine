@@ -18,7 +18,7 @@ from typing import Any, TYPE_CHECKING
 import pgtrigger
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import CheckConstraint, Q, UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, UniqueConstraint
 
 from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
@@ -188,6 +188,12 @@ class FileStore(models.Model):
                     RETURN NEW;
                     """.split()
                 ),
+            )
+        ]
+        constraints = [
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_consistent_max_sizes",
+                check=~Q(soft_max_size__gt=F("max_size")),
             )
         ]
 
