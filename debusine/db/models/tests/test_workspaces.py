@@ -64,13 +64,6 @@ class WorkspaceManagerTests(TestCase):
         super().setUpTestData()
         cls.scope1 = cls.playground.get_or_create_scope("Scope1")
 
-    def test_get_absolute_url(self) -> None:
-        """Test the get_absolute_url method."""
-        self.assertEqual(
-            self.scenario.workspace.get_absolute_url(),
-            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
-        )
-
     def test_get_roles_model(self) -> None:
         """Test the get_roles_model method."""
         self.assertIs(Workspace.objects.get_roles_model(), WorkspaceRole)
@@ -272,6 +265,20 @@ class WorkspaceTests(TestCase):
     def assertPass(self, value: PartialCheckResult) -> None:
         """Check that the value is PASS."""
         self.assertEqual(value, PartialCheckResult.PASS)
+
+    def test_get_absolute_url(self) -> None:
+        """Test the get_absolute_url method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/",
+        )
+
+    def test_get_absolute_url_configure(self) -> None:
+        """Test the get_absolute_url_configure method."""
+        self.assertEqual(
+            self.scenario.workspace.get_absolute_url_configure(),
+            f"/{settings.DEBUSINE_DEFAULT_SCOPE}/System/configure/",
+        )
 
     def test_is_valid_workspace_name(self) -> None:
         """Test is_valid_workspace_name."""
@@ -977,6 +984,9 @@ class WorkspaceTests(TestCase):
                 self.scenario.workspace.can_display(self.scenario.user)
             )
             self.assertFalse(
+                self.scenario.workspace.can_configure(self.scenario.user)
+            )
+            self.assertFalse(
                 self.scenario.workspace.can_create_artifacts(self.scenario.user)
             )
 
@@ -1042,6 +1052,67 @@ class WorkspaceTests(TestCase):
             "can_display",
             users=(None, AnonymousUser(), self.scenario.user),
             allowed=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+            token=self.playground.create_worker_token(),
+        )
+
+    def test_can_configure_public(self) -> None:
+        """Test the can_configure predicate on public workspaces."""
+        self.assertPermission(
+            "can_configure",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+        )
+
+    def test_can_configure_current(self) -> None:
+        """Test the can_configure predicate on the current workspace."""
+        user1 = self.playground.create_user("test1")
+        for role, expected in (
+            (Workspace.Roles.OWNER, True),
+            (Workspace.Roles.CONTRIBUTOR, False),
+        ):
+            with self.subTest(role=role), context.local():
+                group = self.playground.create_group_role(
+                    self.a, role, users=[self.scenario.user, user1]
+                )
+
+                context.set_scope(self.scenario.scope)
+                context.set_user(self.scenario.user)
+                self.a.set_current()
+
+                # can_configure with current workspace and user is shortcut
+                with self.assertNumQueries(0):
+                    self.assertEqual(
+                        self.a.can_configure(self.scenario.user), expected
+                    )
+
+                with self.assertNumQueries(1):
+                    self.assertEqual(self.a.can_configure(user1), expected)
+
+                group.delete()
+
+    def test_can_configure_by_roles(self) -> None:
+        """Test can_configure workspace behaviour with roles."""
+        self.assertPermissionWhenRole(
+            self.scenario.workspace.can_configure,
+            self.scenario.user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        )
+
+    def test_can_configure_with_token(self) -> None:
+        """Test can_configure with a worker token."""
+        # Workspace is not configurable
+        self.assertPermission(
+            "can_configure",
+            users=(AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
+        )
+
+        # Workspace is also not configurable with a worker token
+        self.assertPermission(
+            "can_configure",
+            users=(None, AnonymousUser(), self.scenario.user),
+            denied=[self.a, self.b, self.c, self.d, self.scenario.workspace],
             token=self.playground.create_worker_token(),
         )
 
@@ -1250,7 +1321,7 @@ class WorkspaceTests(TestCase):
         self.assertIsNone(ws.expiration_time)
 
     def test_with_expiration_time_created_at(self) -> None:
-        """Test with_expiration_time with only crated_at."""
+        """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = datetime.timedelta(days=3)
         self.a.save()
         ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
@@ -1259,7 +1330,7 @@ class WorkspaceTests(TestCase):
         )
 
     def test_with_expiration_time_work_request_completed(self) -> None:
-        """Test with_expiration_time with only crated_at."""
+        """Test with_expiration_time with only created_at."""
         self.a.expiration_delay = datetime.timedelta(days=3)
         self.a.save()
         wr = self.playground.create_work_request(
@@ -1274,6 +1345,34 @@ class WorkspaceTests(TestCase):
             + self.a.expiration_delay
             + datetime.timedelta(days=42),
         )
+
+    def test_expire_at_no_expiry(self) -> None:
+        """Test expire_at with no expiry."""
+        self.assertIsNone(self.scenario.workspace.expire_at)
+
+    def test_expire_at(self) -> None:
+        """Test with_expiration_time, computed by expire_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        self.assertFalse(hasattr(self.a, "expiration_time"))
+        expiration_time = self.a.created_at + self.a.expiration_delay
+        self.assertEqual(self.a.expire_at, expiration_time)
+        self.assertEqual(
+            self.a.expiration_time,  # type: ignore[attr-defined]
+            expiration_time,
+        )
+
+    def test_expire_at_precomputed(self) -> None:
+        """Test with_expiration_time precomputed by with_expiration_time."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        expiration_time = self.a.created_at + self.a.expiration_delay
+        a = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            a.expiration_time,
+            expiration_time,
+        )
+        self.assertEqual(a.expire_at, expiration_time)
 
 
 class WorkspaceRoleTests(TestCase):

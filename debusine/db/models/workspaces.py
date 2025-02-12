@@ -11,7 +11,7 @@
 
 import re
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import (
     Any,
     Generic,
@@ -153,6 +153,22 @@ class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
                 scope=[Scope.Roles.OWNER],
                 workspace=[Workspace.Roles.OWNER, Workspace.Roles.CONTRIBUTOR],
             )
+        return self.filter(constraints).distinct()
+
+    @permission_filter
+    def can_configure(self, user: PermissionUser) -> "WorkspaceQuerySet[A]":
+        """Keep only Workspaces that can be configured."""
+        assert user is not None  # Enforced by decorator
+        # Workers cannot change workspace configuration
+        if context.worker_token:
+            return self.none()
+        if not user.is_authenticated:
+            return self.none()
+        constraints = WORKSPACE_ROLES(
+            user,
+            scope=[Scope.Roles.OWNER],
+            workspace=[Workspace.Roles.OWNER],
+        )
         return self.filter(constraints).distinct()
 
     @permission_filter
@@ -368,6 +384,10 @@ class Workspace(models.Model):
         """Return an absolute URL to this workspace."""
         return reverse("workspaces:detail", kwargs={"wname": self.name})
 
+    def get_absolute_url_configure(self) -> str:
+        """Return an absolute URL to configure this workspace."""
+        return reverse("workspaces:update", kwargs={"wname": self.name})
+
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:
         """Wrap save with permission checks."""
@@ -462,6 +482,31 @@ class Workspace(models.Model):
             case _ as unreachable:
                 assert_never(unreachable)
         return Workspace.objects.can_display(user).filter(pk=self.pk).exists()
+
+    @permission_check("{user} cannot configure workspace {resource}")
+    def can_configure(self, user: PermissionUser) -> bool:
+        """Check if the workspace can be configured."""
+        assert user is not None  # enforced by decorator
+        # Workers cannot change a workspace configuration
+        if context.worker_token:
+            return False
+        if not user.is_authenticated:
+            return False
+        # Shortcut to avoid hitting the database for common cases
+        match self.context_has_role(
+            user,
+            Workspace.Roles.OWNER,
+            scope_roles=Scope.Roles.OWNER,
+        ):
+            case PartialCheckResult.ALLOW:
+                return True
+            case PartialCheckResult.DENY:
+                return False
+            case PartialCheckResult.PASS:
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
+        return Workspace.objects.can_configure(user).filter(pk=self.pk).exists()
 
     @permission_check("{user} cannot create artifacts in {resource}")
     def can_create_artifacts(self, user: PermissionUser) -> bool:
@@ -581,6 +626,29 @@ class Workspace(models.Model):
                 .distinct()
             )
         return cast(QuerySet["WorkspaceRole", "WorkspaceRoles"], result)
+
+    @property
+    def expire_at(self) -> datetime | None:
+        """Return computed expiration date."""
+        if self.expiration_delay is None:
+            return None
+
+        # Try to reuse a value precomputed by
+        # WorkspaceQuerySet.with_expiration_time()
+        # otherwise, compute it and set it
+
+        if not hasattr(self, "expiration_time"):
+            query = Workspace.objects.with_expiration_time().filter(pk=self.pk)
+            # expiration_time is introduced by with_expiration_time but it's
+            # currently hard to explain to the type system
+            (expiration_time,) = query.values_list(
+                "expiration_time", flat=True
+            )  # type: ignore[misc]
+            setattr(self, "expiration_time", expiration_time)
+
+        return cast(
+            datetime, self.expiration_time  # type: ignore[attr-defined]
+        )
 
     def file_needs_upload(self, fileobj: File) -> bool:
         """
