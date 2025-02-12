@@ -53,6 +53,7 @@ from debusine.server.management.commands.delete_expired import (
     DeleteExpiredArtifacts,
     DeleteExpiredEphemeralGroups,
     DeleteExpiredWorkRequests,
+    DeleteExpiredWorkspaces,
     DeleteOperation,
 )
 from debusine.test.django import TestCase, TransactionTestCase
@@ -136,6 +137,14 @@ class DeleteExpiredCommandTests(TestCase):
                 internal_collection=collection_1,
             )
 
+            create_time = timezone.now() - timedelta(days=30)
+            with mock.patch(
+                "django.utils.timezone.now", return_value=create_time
+            ):
+                self.playground.create_workspace(
+                    name="ws", expiration_delay=timedelta(days=7)
+                )
+
         num_artifacts = Artifact.objects.count()
         num_artifact_relations = ArtifactRelation.objects.count()
         num_files_in_store = FileInStore.objects.all().count()
@@ -154,6 +163,7 @@ class DeleteExpiredCommandTests(TestCase):
                 {artifact_id_1, artifact_id_2, artifact_id_3}
             )
             + "There were no unused ephemeral groups\n"
+            + "Deleting 1 expired workspaces\n"
             + "dry-run mode: no changes were made\n",
         )
 
@@ -199,6 +209,11 @@ class DeleteExpiredCommandTests(TestCase):
             expiration_delay=timedelta(days=1),
             internal_collection=collection_1,
         )
+        create_time = timezone.now() - timedelta(days=30)
+        with mock.patch("django.utils.timezone.now", return_value=create_time):
+            self.playground.create_workspace(
+                name="ws", expiration_delay=timedelta(days=7)
+            )
         self.assertEqual(WorkRequest.objects.count(), 1)
         num_collections = Collection.objects.count()
 
@@ -210,7 +225,8 @@ class DeleteExpiredCommandTests(TestCase):
             stdout,
             _format_deleted_work_requests([work_request_1], [collection_1])
             + _format_deleted_artifacts({artifact_id_1, artifact_id_2})
-            + "Deleting 1 unused ephemeral groups\n",
+            + "Deleting 1 unused ephemeral groups\n"
+            + "Deleting 1 expired workspaces\n",
         )
         self.assertEqual(Artifact.objects.count(), 0)
         self.assertEqual(ArtifactRelation.objects.count(), 0)
@@ -227,7 +243,8 @@ class DeleteExpiredCommandTests(TestCase):
             stdout,
             _format_deleted_work_requests([], [])
             + "There were no expired artifacts\n"
-            + "There were no unused ephemeral groups\n",
+            + "There were no unused ephemeral groups\n"
+            + "There were no expired workspaces\n",
         )
 
 
@@ -1283,6 +1300,110 @@ class DeleteExpiredEphemeralGroupsTest(TestCase):
         verbose.assert_called_once_with(
             "There were no unused ephemeral groups\n"
         )
+
+
+class DeleteExpiredWorkspacesTests(TestCase):
+    """Tests for the DeleteExpiredWorkspaces class."""
+
+    def setUp(self) -> None:
+        """Initialize test."""
+        self.out = io.StringIO()
+        self.err = io.StringIO()
+        self.operation = DeleteOperation(
+            out=self.out, err=self.err, dry_run=False
+        )
+        self.operation.initial_time = timezone.now()
+        self.delete_expired = DeleteExpiredWorkspaces(self.operation)
+
+    @contextlib.contextmanager
+    def mock_perform_deletions(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock perform_deletions."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteExpiredWorkspaces.perform_deletions"
+        ) as perform_deletions:
+            yield perform_deletions
+
+    @contextlib.contextmanager
+    def mock_verbose(self) -> Iterator[mock.MagicMock]:
+        """Shortcut to mock operation.verbose."""
+        with mock.patch(
+            "debusine.server.management.commands.delete_expired"
+            ".DeleteOperation.verbose"
+        ) as verbose:
+            yield verbose
+
+    def assert_dry_run_does_not_delete(self) -> None:
+        """Make sure that, with dry_run, perform_deletions is not called."""
+        old_dry_run = self.operation.dry_run
+        self.operation.dry_run = True
+        try:
+            with self.mock_perform_deletions() as perform_deletions:
+                self.delete_expired.run()
+            perform_deletions.assert_not_called()
+        finally:
+            self.operation.dry_run = old_dry_run
+
+    def test_no_expired(self) -> None:
+        """No expired workspaces."""
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(self.delete_expired.to_delete.workspaces, [])
+        perform_deletions.assert_not_called()
+        verbose.assert_called_once_with("There were no expired workspaces\n")
+
+    def test_one_expired(self) -> None:
+        """One expired workspace."""
+        create_time = timezone.now() - timedelta(days=30)
+        with mock.patch("django.utils.timezone.now", return_value=create_time):
+            ws = self.playground.create_workspace(
+                name="ws", expiration_delay=timedelta(days=7)
+            )
+
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(
+            self.delete_expired.to_delete.workspaces.all(), [ws]
+        )
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with("Deleting 1 expired workspaces\n")
+        self.assert_dry_run_does_not_delete()
+
+    def test_multiple_expired(self) -> None:
+        """Multiple expired workspaces."""
+        create_time = timezone.now() - timedelta(days=30)
+        with mock.patch("django.utils.timezone.now", return_value=create_time):
+            ws1 = self.playground.create_workspace(
+                name="ws1", expiration_delay=timedelta(days=7)
+            )
+            ws2 = self.playground.create_workspace(
+                name="ws2", expiration_delay=timedelta(days=7)
+            )
+            ws3 = self.playground.create_workspace(
+                name="ws3", expiration_delay=timedelta(days=7)
+            )
+        with (
+            self.mock_perform_deletions() as perform_deletions,
+            self.mock_verbose() as verbose,
+        ):
+            self.delete_expired.run()
+
+        self.assertQuerySetEqual(
+            self.delete_expired.to_delete.workspaces,
+            [ws1, ws2, ws3],
+            ordered=False,
+        )
+        perform_deletions.assert_called()
+        verbose.assert_called_once_with("Deleting 3 expired workspaces\n")
+        self.assert_dry_run_does_not_delete()
 
 
 def _format_deleted_work_requests(

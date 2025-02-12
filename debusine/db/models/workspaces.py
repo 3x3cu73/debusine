@@ -28,7 +28,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Q, QuerySet, UniqueConstraint, Value
+from django.db.models import F, Max, Q, QuerySet, UniqueConstraint, Value
+from django.db.models.functions import Greatest
 from django.urls import reverse
 
 from debusine.db.context import ContextConsistencyError, context
@@ -121,6 +122,13 @@ def validate_workspace_name(value: str) -> None:
 
 class WorkspaceQuerySet(QuerySet["Workspace", A], Generic[A]):
     """Custom QuerySet for Workspace."""
+
+    def with_expiration_time(self) -> "WorkspaceQuerySet[Any]":
+        """Annotate the queryset with expiration times."""
+        return self.annotate(
+            expiration_time=F("expiration_delay")
+            + Greatest("created_at", Max("workrequest__completed_at"))
+        )
 
     def in_current_scope(self) -> "WorkspaceQuerySet[A]":
         """Filter to workspaces in the current scope."""
@@ -228,6 +236,69 @@ class WorkspaceManager(models.Manager["Workspace"]):
         return workspace
 
 
+class DeleteWorkspaces:
+    """Delete all workspaces in a queryset."""
+
+    def __init__(self, workspaces: WorkspaceQuerySet["Workspace"]) -> None:
+        """Store workspaces to delete and compute affected objects."""
+        # Import here to prevent circular dependencies
+        from debusine.db import models as dmodels
+
+        self.workspaces = workspaces
+
+        # Since we use on_delete=PROTECT on most models, there may be
+        # elements in the model interdependency graphs that we are not
+        # deleting yet.
+        #
+        # It is difficult to test this without having infrastructure to
+        # simulate a fully populated database that is kept up to date as
+        # new models get added, so for the moment we limit ourselves to
+        # adding to this as the need arises.
+        self.workflow_templates = dmodels.WorkflowTemplate.objects.filter(
+            workspace__in=workspaces
+        )
+        self.work_requests = dmodels.WorkRequest.objects.filter(
+            workspace__in=workspaces
+        )
+        self.collection_items = dmodels.CollectionItem.objects.filter(
+            parent_collection__workspace__in=workspaces
+        )
+        self.collections = dmodels.Collection.objects.filter(
+            workspace__in=workspaces
+        )
+        self.file_in_artifacts = dmodels.FileInArtifact.objects.filter(
+            artifact__workspace__in=workspaces
+        )
+        self.artifact_relations = dmodels.ArtifactRelation.objects.filter(
+            Q(artifact__workspace__in=workspaces)
+            | Q(target__workspace__in=workspaces)
+        )
+        self.artifacts = dmodels.Artifact.objects.filter(
+            workspace__in=workspaces
+        )
+        self.workspace_roles = WorkspaceRole.objects.filter(
+            resource__in=workspaces
+        )
+        self.asset_usages = dmodels.AssetUsage.objects.filter(
+            workspace__in=workspaces
+        )
+        self.assets = dmodels.Asset.objects.filter(workspace__in=workspaces)
+
+    def perform_deletions(self) -> None:
+        """Delete the workspaces and all their resources."""
+        self.workflow_templates.delete()
+        self.work_requests.delete()
+        self.collection_items.delete()
+        self.collections.delete()
+        self.file_in_artifacts.delete()
+        self.artifact_relations.delete()
+        self.artifacts.delete()
+        self.asset_usages.delete()
+        self.assets.delete()
+        self.workspace_roles.delete()
+        self.workspaces.delete()
+
+
 DEFAULT_WORKSPACE_NAME = "System"
 
 
@@ -271,6 +342,18 @@ class Workspace(models.Model):
 
     scope = models.ForeignKey(
         Scope, on_delete=models.PROTECT, related_name="workspaces"
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True, help_text="time the workspace was created"
+    )
+    expiration_delay = models.DurationField(
+        blank=True,
+        null=True,
+        help_text=(
+            "if set, time since the last task completion time"
+            "after which the workspace can be deleted"
+        ),
     )
 
     class Meta(TypedModelMeta):

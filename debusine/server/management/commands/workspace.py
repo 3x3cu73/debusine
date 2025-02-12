@@ -21,24 +21,17 @@ from typing import Any, NoReturn, cast
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
-from django.db.models import Q
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
 from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
     Collection,
-    CollectionItem,
-    FileInArtifact,
     Group,
     Scope,
-    WorkRequest,
-    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
-from debusine.db.models.workspaces import WorkspaceRole
+from debusine.db.models.workspaces import DeleteWorkspaces, WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.server.management.utils import WorkspaceRoles, Workspaces
 
@@ -390,29 +383,9 @@ class Command(DebusineBaseCommand):
             raise SystemExit(0)
 
         with transaction.atomic():
-            # Since we use on_delete=PROTECT on most models, there may be
-            # elements in the model interdependency graphs that we are not
-            # deleting yet.
-            #
-            # It is difficult to test this without having infrastructure to
-            # simulate a fully populated database that is kept up to date as
-            # new models get added, so for the moment we limit ourselves to
-            # adding to this as the need arises.
-            WorkflowTemplate.objects.filter(workspace=workspace).delete()
-            WorkRequest.objects.filter(workspace=workspace).delete()
-            CollectionItem.objects.filter(
-                parent_collection__workspace=workspace
-            ).delete()
-            Collection.objects.filter(workspace=workspace).delete()
-            FileInArtifact.objects.filter(
-                artifact__workspace=workspace
-            ).delete()
-            ArtifactRelation.objects.filter(
-                Q(artifact__workspace=workspace)
-                | Q(target__workspace=workspace)
-            ).delete()
-            Artifact.objects.filter(workspace=workspace).delete()
-            WorkspaceRole.objects.filter(resource=workspace).delete()
-            workspace.delete()
+            operation = DeleteWorkspaces(
+                Workspace.objects.filter(pk=workspace.pk)
+            )
+            operation.perform_deletions()
 
         raise SystemExit(0)

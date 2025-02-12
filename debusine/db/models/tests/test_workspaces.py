@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Unit tests for the workspace models."""
+import datetime
 from functools import partial
 from typing import ClassVar
 from unittest import mock
@@ -16,6 +17,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from debusine.artifacts.models import CollectionCategory
 from debusine.db.context import ContextConsistencyError, context
@@ -27,12 +29,14 @@ from debusine.db.models import (
     FileStore,
     Group,
     Scope,
+    WorkRequest,
     Workspace,
     default_workspace,
 )
 from debusine.db.models.auth import User
 from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.workspaces import (
+    DeleteWorkspaces,
     WORKSPACE_ROLES,
     WorkspaceChain,
     WorkspaceRole,
@@ -320,9 +324,14 @@ class WorkspaceTests(TestCase):
 
         self.assertEqual(workspace.name, name)
         self.assertFalse(workspace.public)
+        self.assertIsNone(workspace.created_at)
+        self.assertIsNone(workspace.expiration_delay)
+
+        pre_save_time = timezone.now()
 
         workspace.clean_fields()
         workspace.save()
+        self.assertGreaterEqual(workspace.created_at, pre_save_time)
 
     @context.disable_permission_checks()
     def test_scoping(self) -> None:
@@ -1235,6 +1244,37 @@ class WorkspaceTests(TestCase):
             token=self.playground.create_worker_token(),
         )
 
+    def test_with_expiration_time_no_expiry(self) -> None:
+        """Test with_expiration_time with no expiry."""
+        ws = Workspace.objects.with_expiration_time().get(name="System")
+        self.assertIsNone(ws.expiration_time)
+
+    def test_with_expiration_time_created_at(self) -> None:
+        """Test with_expiration_time with only crated_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            ws.expiration_time, self.a.created_at + self.a.expiration_delay
+        )
+
+    def test_with_expiration_time_work_request_completed(self) -> None:
+        """Test with_expiration_time with only crated_at."""
+        self.a.expiration_delay = datetime.timedelta(days=3)
+        self.a.save()
+        wr = self.playground.create_work_request(
+            result=WorkRequest.Results.SUCCESS, workspace=self.a
+        )
+        wr.completed_at = self.a.created_at + datetime.timedelta(days=42)
+        wr.save()
+        ws = Workspace.objects.with_expiration_time().get(pk=self.a.pk)
+        self.assertEqual(
+            ws.expiration_time,
+            self.a.created_at
+            + self.a.expiration_delay
+            + datetime.timedelta(days=42),
+        )
+
 
 class WorkspaceRoleTests(TestCase):
     """Tests for the WorkspaceRole class."""
@@ -1309,4 +1349,40 @@ class WorkspaceRoleTests(TestCase):
         self.workspace2.delete()
         self.assertFalse(
             WorkspaceRole.objects.filter(pk=assignment.pk).exists()
+        )
+
+
+class WorkspaceDeleteTests(TestCase):
+    """Test DeleteWorkspaces."""
+
+    scenario = scenarios.UIPlayground()
+
+    def test_scan(self) -> None:
+        """Test DeleteWorkspaces scan of resources."""
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk)
+        )
+
+        self.assertQuerySetEqual(
+            operation.workflow_templates, [self.scenario.template_sbuild]
+        )
+        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.work_requests.count(), 11)
+        self.assertEqual(operation.collection_items.count(), 7)
+        self.assertEqual(operation.collections.count(), 6)
+        self.assertEqual(operation.file_in_artifacts.count(), 16)
+        self.assertEqual(operation.artifact_relations.count(), 12)
+        self.assertEqual(operation.artifacts.count(), 13)
+        self.assertEqual(operation.asset_usages.count(), 1)
+        self.assertEqual(operation.assets.count(), 1)
+        self.assertEqual(operation.workspace_roles.count(), 1)
+
+    def test_delete(self) -> None:
+        """Test DeleteWorkspaces deletion."""
+        operation = DeleteWorkspaces(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk)
+        )
+        operation.perform_deletions()
+        self.assertFalse(
+            Workspace.objects.filter(pk=self.scenario.workspace.pk).exists()
         )
