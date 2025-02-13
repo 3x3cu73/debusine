@@ -13,10 +13,43 @@ from pathlib import Path
 from typing import ClassVar
 
 from debusine.db.models import File, FileInStore, FileStore
-from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.interface import (
+    FileBackendEntryInterface,
+    FileBackendInterface,
+)
 from debusine.server.file_backend.models import FileBackendConfiguration
 from debusine.test.django import TestCase
 from debusine.utils import NotSupportedError
+
+
+class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
+    """An entry in a fake file backend."""
+
+    def get_local_path(self) -> None:
+        """Return local path of entry."""
+        return None
+
+    def get_url(self) -> None:
+        """Return URL of entry."""
+        return None
+
+    def add(self, local_path: Path) -> None:
+        """Do nothing."""
+
+    def remove(self) -> None:
+        # Ensure that the file is NOT in the DB before remove_file is called
+        # The FileBackendInterface.remove_file should have removed it from the
+        # DB before deleting the file from disk
+        fileobj = File.objects.get(sha256=self._identifier)
+        if FileInStore.objects.filter(
+            store=self.backend.db_store, file=fileobj
+        ).exists():
+            raise RuntimeError(
+                "Attempted to remove file from disk but still is referenced "
+                "by the FileInStore model"
+            )  # pragma: no cover
+
+        self.backend.remove_file_calls.append(fileobj)
 
 
 class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
@@ -31,36 +64,19 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         )
         self.remove_file_calls: list[File] = []
 
+    def get_entry(self, fileobj: File) -> FakeFileBackendEntry:
+        """Return the entry in this backend corresponding to this file."""
+        return FakeFileBackendEntry(backend=self, identifier=fileobj.sha256)
+
     def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
         """Add file in the store."""
         fileobj = File.from_local_path(local_path)
         FileInStore.objects.get_or_create(
             store=self.db_store, file=fileobj, data={}
         )
+        self.get_entry(fileobj).add(local_path)
 
         return fileobj
-
-    def get_local_path(self, fileobj: File) -> None:  # noqa: U100
-        """Return local path of fileobj."""
-        return None
-
-    def get_url(self, fileobj: File) -> None:  # noqa: U100
-        """Return URL of fileobj."""
-        return None
-
-    def _remove_file(self, fileobj: File) -> None:
-        # Ensure that the file is NOT in the DB before remove_file is called
-        # The FileBackendInterface.remove_file should have removed it from the
-        # DB before deleting the file from disk
-        if FileInStore.objects.filter(
-            store=self.db_store, file=fileobj
-        ).exists():
-            raise RuntimeError(
-                "Attempted to remove file from disk but still is referenced "
-                "by the FileInStore model"
-            )  # pragma: no cover
-
-        self.remove_file_calls.append(fileobj)
 
 
 class FileBackendInterfaceTests(TestCase):
@@ -73,6 +89,39 @@ class FileBackendInterfaceTests(TestCase):
         """Initialize file backend to be tested."""
         super().setUpTestData()
         cls.file_backend = FakeFileBackend()
+
+    def test_eq(self) -> None:
+        """Entries are equal if their file stores and identifiers are equal."""
+        other_file_store = FileStore.objects.create(
+            name="memory",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "memory"},
+        )
+        other_file_backend = other_file_store.get_backend_object()
+        fileobjs = [self.playground.create_file() for _ in range(2)]
+
+        self.assertEqual(
+            self.file_backend.get_entry(fileobjs[0]),
+            self.file_backend.get_entry(fileobjs[0]),
+        )
+        self.assertNotEqual(
+            self.file_backend.get_entry(fileobjs[0]),
+            self.file_backend.get_entry(fileobjs[1]),
+        )
+        self.assertNotEqual(
+            self.file_backend.get_entry(fileobjs[0]),
+            other_file_backend.get_entry(fileobjs[0]),
+        )
+        self.assertNotEqual(self.file_backend.get_entry(fileobjs[0]), object())
+
+    def test_hash(self) -> None:
+        """An entry is hashed using its file store and its identifier."""
+        fileobj = self.playground.create_file()
+        entry = self.file_backend.get_entry(fileobj)
+
+        self.assertEqual(
+            hash(entry), hash((self.file_backend.db_store, entry._identifier))
+        )
 
     def test_remove_file_not_in_file_backend(self) -> None:
         """

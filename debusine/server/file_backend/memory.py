@@ -15,14 +15,54 @@ import logging
 from collections import defaultdict
 from collections.abc import Generator
 from pathlib import Path
+from typing import Self
 
 from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
-from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.interface import (
+    FileBackendEntryInterface,
+    FileBackendInterface,
+)
 from debusine.server.file_backend.models import MemoryFileBackendConfiguration
 
 logger = logging.getLogger(__name__)
+
+
+class MemoryFileBackendEntry(
+    FileBackendEntryInterface["MemoryFileBackend", str]
+):
+    """
+    An entry in an in-memory file backend.
+
+    In-memory identifiers are the hex digest of the file contents.
+    """
+
+    @classmethod
+    def _create_from_file(
+        cls, backend: "MemoryFileBackend", fileobj: File
+    ) -> Self:
+        """Make an entry based on a `File`."""
+        hash_hex = fileobj.hash_digest.hex()
+        return cls(backend=backend, identifier=hash_hex)
+
+    def get_local_path(self) -> None:
+        """Return None: no local paths for in-memory files."""
+        return None
+
+    def get_url(self) -> None:
+        """Return None: no remote URLs for in-memory files."""
+        return None
+
+    def add(self, local_path: Path) -> None:
+        """Add the contents of `local_path` to the underlying storage."""
+        self.backend.storage[File.calculate_hash(local_path).hex()] = (
+            local_path.read_bytes()
+        )
+
+    def remove(self) -> None:
+        """Remove the entry from the underlying storage."""
+        self.backend.storage.pop(self._identifier, None)
 
 
 class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
@@ -37,9 +77,9 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         self.db_store = file_store
         self.storage = self.storages[self.configuration.name]
 
-    def get_local_path(self, fileobj: File) -> None:  # noqa: U100
-        """Return local_path for fileobj."""
-        return None
+    def get_entry(self, fileobj: File) -> MemoryFileBackendEntry:
+        """Return the entry in this backend corresponding to this file."""
+        return MemoryFileBackendEntry._create_from_file(self, fileobj)
 
     def _store_file(self, hash_hex: str, value: bytes) -> None:
         """Add/update a file in the storage."""
@@ -64,25 +104,17 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         file_in_store, created = FileInStore.objects.get_or_create(
             store=self.db_store, file=fileobj, data={}
         )
-        hash_hex = fileobj.hash_digest.hex()
-        contents = local_path.read_bytes()
+        entry = self.get_entry(fileobj)
+
         if created:
-            self._store_file(hash_hex, contents)
-        elif self.storage[hash_hex] != contents:
+            entry.add(local_path)
+        elif self.storage[entry._identifier] != local_path.read_bytes():
             raise ValueError(
-                f"add_file contents mismatch when trying to add {hash_hex}"
+                f"add_file contents mismatch when trying to add "
+                f"{entry._identifier}"
             )
 
         return fileobj
-
-    def get_url(self, fileobj: File) -> None:  # noqa: U100
-        """Return None: no remote URL for a file in MemoryFileBackend."""
-        return None
-
-    def _remove_file(self, fileobj: File) -> None:
-        """Remove the file pointed by fileobj from the backend."""
-        hash_hex = fileobj.hash_digest.hex()
-        self.storage.pop(hash_hex, None)
 
     @contextlib.contextmanager
     def get_stream(self, fileobj: File) -> Generator[io.BytesIO, None, None]:

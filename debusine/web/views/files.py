@@ -266,8 +266,9 @@ class FileDownloadMixin(View):
 
         scope = file_in_artifact.artifact.workspace.scope
         file_backend = scope.download_file_backend(file_in_artifact.file)
+        entry = file_backend.get_entry(file_in_artifact.file)
 
-        url = file_backend.get_url(file_in_artifact.file)
+        url = entry.get_url()
         if url is not None:
             # The client can download the file from the backend
             # TODO: this does not allow to set content-disposition, that is, to
@@ -275,7 +276,7 @@ class FileDownloadMixin(View):
             # be solved.
             return redirect(url)
 
-        with file_backend.get_stream(file_in_artifact.file) as file:
+        with entry.get_stream() as file:
             file_size = file_in_artifact.file.size
             status_code: int
             if content_range is None:

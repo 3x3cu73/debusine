@@ -40,16 +40,14 @@ class MemoryFileBackendTests(TestCase):
         """MemoryFileBackend.get_local_path returns None."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
-        local_path = self.backend.get_local_path(
-            file
-        )  # type: ignore[func-returns-value]
+        local_path = self.backend.get_local_path(file)
         self.assertIsNone(local_path)
 
     def test_get_url(self) -> None:
         """MemoryFileBackend.get_url return None."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
-        url = self.backend.get_url(file)  # type: ignore[func-returns-value]
+        url = self.backend.get_url(file)
         self.assertIsNone(url)
 
     def test_add_file_from_local_path_reuse_fileobj(self) -> None:
@@ -110,17 +108,17 @@ class MemoryFileBackendTests(TestCase):
         original_contents = b"This is a test"
         file_path = self.create_temporary_file(contents=original_contents)
         with mock.patch(
-            "debusine.server.file_backend.memory.MemoryFileBackend._store_file"
-        ) as store_file:
+            "debusine.server.file_backend.memory.MemoryFileBackendEntry.add"
+        ) as mock_add:
             self.backend.add_file(file_path)
-        store_file.assert_called_with(hexsum, original_contents)
+        mock_add.assert_called_with(file_path)
 
         self.backend._store_file(hexsum, original_contents)
         with mock.patch(
-            "debusine.server.file_backend.memory.MemoryFileBackend._store_file"
-        ) as store_file:
+            "debusine.server.file_backend.memory.MemoryFileBackendEntry.add"
+        ) as mock_add:
             self.backend.add_file(file_path)
-        store_file.assert_not_called()
+        mock_add.assert_not_called()
 
     def test_add_file_contents_mismatch(self) -> None:
         """File exists in the backend with same hash but different contents."""
@@ -156,26 +154,27 @@ class MemoryFileBackendTests(TestCase):
         with self.backend.get_stream(file) as f:
             self.assertEqual(f.read(), contents)
 
-    def test_remove_file(self) -> None:
-        """MemoryFileBackend._remove_file delete the file from the backend."""
+    def test_entry_remove(self) -> None:
+        """MemoryFileBackendEntry.remove deletes the file from the backend."""
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
         with self.backend.get_stream(file) as fd:
             fd.read()
 
-        self.backend._remove_file(file)
+        self.backend.get_entry(file).remove()
 
         with self.assertRaises(KeyError):
             with self.backend.get_stream(file) as fd:
                 pass  # pragma: no cover
 
-    def test_remove_file_twice(self) -> None:
+    def test_entry_removes_twice(self) -> None:
         """
-        MemoryFileBackend.remove_file try to delete a file that did not exist.
+        MemoryFileBackendEntry.remove tries to delete a file that did not exist.
 
-        This could happen if remove_file() was called concurrently.
+        This could happen if remove() was called concurrently.
         """
         temp_file_path = self.create_temporary_file()
         file = self.backend.add_file(temp_file_path)
-        self.backend._remove_file(file)
-        self.backend._remove_file(file)
+        entry = self.backend.get_entry(file)
+        entry.remove()
+        entry.remove()

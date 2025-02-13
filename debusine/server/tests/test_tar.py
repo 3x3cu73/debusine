@@ -154,14 +154,15 @@ class TarArtifactTests(TestCase):
         fileobj = artifact.fileinartifact_set.all()[0].file
         file_backend = artifact.workspace.scope.download_file_backend(fileobj)
 
-        local_path = file_backend.get_local_path(fileobj)
-        assert local_path is not None
-        local_path.unlink()
+        entry = file_backend.get_entry(fileobj)
+        entry.remove()
 
         tar_artifact = TarArtifact(artifact=artifact)
 
         with (
-            self.assertLogsContains(str(local_path), expected_count=2),
+            self.assertLogsContains(
+                str(entry.get_local_path()), expected_count=2
+            ),
             self.assertRaises(StopIteration),
         ):
             tar_artifact.__next__()
