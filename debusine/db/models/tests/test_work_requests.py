@@ -48,6 +48,7 @@ from debusine.db.models import (
 )
 from debusine.db.models.work_requests import (
     CannotRetry,
+    DeleteUnused,
     InternalTaskError,
     compute_workflow_runtime_status,
 )
@@ -3729,4 +3730,163 @@ class WorkflowTemplateTests(TestCase):
                     "name": template.name,
                 },
             ),
+        )
+
+
+class DeleteUnusedTests(TestCase):
+    """Test DeleteUnused."""
+
+    def test_one(self) -> None:
+        """One work request to delete."""
+        wr1 = self.playground.create_work_request()
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_multiple(self) -> None:
+        """Multiple work requests to delete."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request()
+        wr3 = self.playground.create_work_request(parent=wr2)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1, wr2, wr3})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_referenced_by_collection_item(self) -> None:
+        """
+        Work requests are not unused if referenced by a CollectionItem.
+
+        Keep work requests that:
+        - CollectionItem.created_by_workflow -> FK WorkRequest
+        - CollectionItem.removed_by_workflow -> FK WorkRequest
+        - CollectionItem.id != WorkRequest.internal_collection.id
+        """
+        collection_1 = self.playground.create_collection(
+            "internal-1", CollectionCategory.WORKFLOW_INTERNAL
+        )
+        collection_2 = self.playground.create_collection(
+            "internal-2", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request_keep = self.playground.create_work_request(
+            internal_collection=collection_2,
+        )
+
+        work_request_delete = self.playground.create_work_request(
+            internal_collection=collection_1,
+        )
+
+        # Ensure all work requests are up for deletion (they are not
+        # referenced by any CollectionItem yet)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(
+            to_delete.work_requests,
+            {work_request_delete, work_request_keep},
+        )
+
+        # Make work_request_keep to be kept: referenced by a
+        # CollectionItem (via created_by_workflow) and
+        # WorkRequest.internal_collection != collection_1
+        collection_1.manager.add_bare_data(
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_keep,
+        )
+
+        # work_request_delete is in a collection but deleted: referenced
+        # by a CollectionItem, but
+        # WorkRequest.internal-collection == collection_2
+        collection_1.manager.add_bare_data(
+            name="Item-2",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_delete,
+        )
+
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request_delete})
+
+        # work_request_keep still kept: now is referenced by a
+        # CollectionItem.removed_by_workflow
+        collection_1.manager.remove_bare_data(
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            workflow=work_request_keep,
+        )
+
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request_delete})
+
+        # Check again if no CollectionItem referenced the work requests:
+        # they are deleted
+        CollectionItem.objects.all().delete()
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(
+            to_delete.work_requests,
+            {work_request_keep, work_request_delete},
+        )
+
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_valid_parent(self) -> None:
+        """Keep work requests with non-unused parent."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        wr3 = self.playground.create_work_request()
+        to_delete = DeleteUnused(
+            WorkRequest.objects.filter(pk__in=[wr2.pk, wr3.pk])
+        )
+        self.assertEqual(to_delete.work_requests, {wr3})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
+    def test_with_collection(self) -> None:
+        """Also delete internal collections."""
+        c1 = self.playground.create_collection(
+            "Collection-1", CollectionCategory.TEST
+        )
+        wr1 = self.playground.create_work_request(internal_collection=c1)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1})
+        self.assertEqual(to_delete.collections, {c1})
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+        self.assertQuerySetEqual(Collection.objects.filter(pk=c1.pk), [])
+
+    def test_delete_with_internal_collection(self) -> None:
+        """Delete a work request referenced by an internal collection item."""
+        collection = self.playground.create_collection(
+            "internal", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request = self.playground.create_work_request(
+            internal_collection=collection
+        )
+
+        collection.manager.add_bare_data(
+            name="Item",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request,
+        )
+
+        # Work request is now expired but referenced by an item in an internal
+        # collection: it should be deleted
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request})
+
+        # Check that it is actually deleted
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+        self.assertQuerySetEqual(
+            Collection.objects.filter(pk=collection.pk), []
         )
