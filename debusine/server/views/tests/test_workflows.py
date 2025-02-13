@@ -43,6 +43,7 @@ class WorkflowTemplateViewTests(TestCase):
 
     def setUp(self) -> None:
         """Set up common objects."""
+        super().setUp()
         self.client = APIClient()
         self.token = self.scenario.user_token
 
