@@ -9,7 +9,8 @@
 
 """Pydantic models used by debusine workflows."""
 
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -427,3 +428,27 @@ class PackagePublishWorkflowData(BaseWorkflowData):
                 '"source_artifact" or "binary_artifacts" must be set'
             )
         return values
+
+
+class ExperimentWorkspaceData(BaseWorkflowData):
+    """``create_experiment_workspace`` workflow data."""
+
+    experiment_name: str
+    public: bool = True
+    owner_group: str | None = None
+    workflow_template_names: list[str] = []
+    expiration_delay: timedelta | None = timedelta(days=60)
+
+    @pydantic.validator("experiment_name")
+    @classmethod
+    def validate_experiment_name(cls, data: str) -> str:
+        """
+        Validate the experiment name.
+
+        Valid characters are the sames as workspace/group names, minus the '-'
+        """
+        # In pydantic 1.10 this could be done with constr, but mypy currently
+        # complains about their syntax
+        if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
+            raise ValueError("experiment name contains invalid characters")
+        return data

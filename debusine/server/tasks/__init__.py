@@ -20,7 +20,9 @@ from debusine.server.tasks.base import BaseServerTask  # isort: split
 from debusine.server.tasks.aptmirror import APTMirror
 from debusine.server.tasks.base import ServerTaskPermissionDenied
 from debusine.server.tasks.copy_collection_items import CopyCollectionItems
-from debusine.server.tasks.experiment_workspace import CreateExperimentWorkspace
+from debusine.server.tasks.create_experiment_workspace import (
+    CreateExperimentWorkspace,
+)
 from debusine.server.tasks.noop import ServerNoop
 from debusine.server.tasks.package_upload import PackageUpload
 from debusine.server.tasks.update_suite_lintian_collection import (

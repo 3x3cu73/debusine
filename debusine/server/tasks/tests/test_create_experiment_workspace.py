@@ -21,7 +21,7 @@ from debusine.server.tasks import (
     CreateExperimentWorkspace,
     ServerTaskPermissionDenied,
 )
-from debusine.server.tasks.experiment_workspace import CannotCreate
+from debusine.server.tasks.create_experiment_workspace import CannotCreate
 from debusine.server.tasks.models import CreateExperimentWorkspaceData
 from debusine.test.django import (
     AllowAll,
@@ -56,7 +56,7 @@ class CreateExperimentWorkspaceTests(TestCase):
         data = CreateExperimentWorkspaceData(**kwargs)
         work_request = self.playground.create_work_request(
             workspace=workspace,
-            task_name="createexperimentworkspace",
+            task_name="create_experiment_workspace",
             task_data=data,
         )
         task = CreateExperimentWorkspace(work_request.task_data)
