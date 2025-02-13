@@ -38,9 +38,9 @@ from debusine.db.models.files import (
     default_file_store,
 )
 from debusine.db.models.scopes import FileStoreInScope, Scope
+from debusine.db.models.task_database import TaskDatabase
 from debusine.db.models.work_requests import (
     NotificationChannel,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
 )
