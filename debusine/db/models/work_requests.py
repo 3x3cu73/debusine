@@ -2328,6 +2328,9 @@ class DeleteUnused:
                             Q(created_by_workflow_id=OuterRef("id"))
                             | Q(removed_by_workflow_id=OuterRef("id"))
                         )
+                        # FIXME: If the outer work request has no internal
+                        # collection, this tests the same as if the collection
+                        # item were from an internal collection
                         & ~Q(
                             parent_collection_id=OuterRef(
                                 "internal_collection_id"

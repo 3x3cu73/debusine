@@ -3890,3 +3890,57 @@ class DeleteUnusedTests(TestCase):
         self.assertQuerySetEqual(
             Collection.objects.filter(pk=collection.pk), []
         )
+
+    def test_delete_workflow_with_build_logs(self) -> None:
+        """Work requests referenced by build logs are kept."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_workflow()
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr1.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr1,
+            variables={
+                "work_request_id": wr1.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
+
+    def test_delete_work_request_with_build_logs(self) -> None:
+        """Work requests referenced by build logs are kept."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_work_request()
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr1.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr1,
+            variables={
+                "work_request_id": wr1.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
