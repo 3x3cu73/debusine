@@ -9,6 +9,8 @@
 
 """Tests for the file backend interface."""
 
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
 from unittest import mock
@@ -26,6 +28,10 @@ from debusine.utils import NotSupportedError
 
 class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
     """An entry in a fake file backend."""
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        raise NotImplementedError()
 
     def get_local_path(self) -> None:
         """Return local path of entry."""
@@ -75,6 +81,13 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
     def get_entry(self, fileobj: File) -> FakeFileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
         return FakeFileBackendEntry(backend=self, identifier=fileobj.sha256)
+
+    def list_entries(
+        self,
+        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+    ) -> Generator[FakeFileBackendEntry, None, None]:
+        """Yield entries in this backend."""
+        raise NotImplementedError()
 
 
 class FileBackendInterfaceTests(TestCase):

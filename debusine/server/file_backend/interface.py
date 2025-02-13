@@ -12,7 +12,8 @@
 import contextlib
 import logging
 from abc import ABCMeta, abstractmethod
-from collections.abc import Generator, Hashable
+from collections.abc import Callable, Generator, Hashable
+from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Generic, Protocol, TypeVar
@@ -69,6 +70,10 @@ class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
     def __hash__(self) -> int:
         """Return a hash of the entry."""
         return hash((self.backend.db_store, self._identifier))
+
+    @abstractmethod
+    def __str__(self) -> str:
+        """Return a string describing this entry, ideally some kind of path."""
 
     @abstractmethod
     def get_local_path(self) -> Path | None:
@@ -233,3 +238,16 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
             pass
 
         self.get_entry(fileobj).remove()
+
+    # TODO: The mtime_filter interface is subject to change; we may need
+    # this to look somewhat different for remote backends.
+    @abstractmethod
+    def list_entries(
+        self, mtime_filter: Callable[[datetime], bool] | None = None
+    ) -> Generator[FileBackendEntryInterface[Any, Any], None, None]:
+        """
+        Yield entries in this backend.
+
+        :param mtime_filter: If given, only yield entries where this
+          callable returns True when given their modification time.
+        """

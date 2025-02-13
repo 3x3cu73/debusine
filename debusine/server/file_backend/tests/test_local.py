@@ -10,7 +10,7 @@
 """Tests for LocalFileBackend."""
 
 import logging
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import ClassVar
 from unittest import mock
 
@@ -24,8 +24,12 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.file_backend.local import LocalFileBackend
+from debusine.server.file_backend.local import (
+    LocalFileBackend,
+    LocalFileBackendEntry,
+)
 from debusine.test.django import TestCase
+from debusine.test.utils import data_generator
 
 
 class LocalFileBackendTests(TestCase):
@@ -114,6 +118,22 @@ class LocalFileBackendTests(TestCase):
             str(fileobj_path.parent).startswith(
                 local_store_directory.as_posix()
             )
+        )
+
+    def test_entry_str(self) -> None:
+        """LocalFileBackendEntry.__str__ returns the local path."""
+        file = self.playground.create_file_in_backend(self.file_backend)
+        hash_hex = file.sha256.hex()
+        entry = self.file_backend.get_entry(file)
+        self.assertEqual(
+            str(entry),
+            str(
+                Path(self.default_file_store.configuration["base_directory"])
+                / hash_hex[0:2]
+                / hash_hex[2:4]
+                / hash_hex[4:6]
+                / f"{hash_hex}-{file.size}"
+            ),
         )
 
     def test_get_local_path_for_added_file(self) -> None:
@@ -309,3 +329,28 @@ class LocalFileBackendTests(TestCase):
             expected_message, logger="debusine", level=logging.DEBUG
         ):
             entry._sync_file(temporary_file)
+
+    def test_list_entries(self) -> None:
+        """LocalFileBackend.list_entries returns all entries in the backend."""
+        data_gen = data_generator(16)
+        files = [
+            self.playground.create_file_in_backend(
+                self.file_backend, contents=next(data_gen)
+            )
+            for _ in range(10)
+        ]
+        expected_entries: list[LocalFileBackendEntry] = []
+        for file in files:
+            hash_hex = file.sha256.hex()
+            expected_entries.append(
+                LocalFileBackendEntry(
+                    backend=self.file_backend,
+                    identifier=PurePath(hash_hex[0:2])
+                    / hash_hex[2:4]
+                    / hash_hex[4:6]
+                    / f"{hash_hex}-{file.size}",
+                )
+            )
+        self.assertCountEqual(
+            self.file_backend.list_entries(), expected_entries
+        )

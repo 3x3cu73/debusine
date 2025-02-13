@@ -14,6 +14,8 @@ import logging
 import os
 import shutil
 import tempfile
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path, PurePath
 from typing import Self
 
@@ -52,6 +54,10 @@ class LocalFileBackendEntry(
             / f"{hash_hex}-{fileobj.size}"
         )
         return cls(backend=backend, identifier=identifier)
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        return str(self.get_local_path())
 
     def get_local_path(self) -> Path:
         """Return the path to a local copy of the file."""
@@ -162,3 +168,27 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
     def get_entry(self, fileobj: File) -> LocalFileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
         return LocalFileBackendEntry._create_from_file(self, fileobj)
+
+    def list_entries(
+        self, mtime_filter: Callable[[datetime], bool] | None = None
+    ) -> Generator[LocalFileBackendEntry, None, None]:
+        """
+        Yield entries in this backend.
+
+        :param mtime_filter: If given, only yield entries where this
+          callable returns True when given their modification time.
+        """
+        for root, dirnames, filenames in os.walk(self._base_directory):
+            reldirpath = PurePath(root).relative_to(self._base_directory)
+            dirnames.sort()
+            for filename in sorted(filenames):
+                relpath = reldirpath / filename
+                if mtime_filter is not None and not mtime_filter(
+                    datetime.fromtimestamp(
+                        (self._base_directory / relpath).stat().st_mtime
+                    )
+                ):
+                    continue
+                yield LocalFileBackendEntry(
+                    backend=self, identifier=reldirpath / filename
+                )
