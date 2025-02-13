@@ -35,7 +35,9 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import (
     Exists,
+    ExpressionWrapper,
     F,
+    IntegerField,
     JSONField,
     OuterRef,
     Q,
@@ -2323,17 +2325,22 @@ class DeleteUnused:
             wr
             for wr in self.queryset.exclude(
                 Exists(
-                    CollectionItem.objects.filter(
+                    # See https://stackoverflow.com/questions/67775006/django-queryset-matching-null-value-with-null-outerref  # noqa: E501
+                    # and https://code.djangoproject.com/ticket/31714
+                    CollectionItem.objects.annotate(
+                        internal_collection_id=ExpressionWrapper(
+                            OuterRef("internal_collection_id"),
+                            output_field=IntegerField(),
+                        )
+                    ).filter(
                         (
                             Q(created_by_workflow_id=OuterRef("id"))
                             | Q(removed_by_workflow_id=OuterRef("id"))
                         )
-                        # FIXME: If the outer work request has no internal
-                        # collection, this tests the same as if the collection
-                        # item were from an internal collection
-                        & ~Q(
-                            parent_collection_id=OuterRef(
-                                "internal_collection_id"
+                        & (
+                            Q(internal_collection_id__isnull=True)
+                            | ~Q(
+                                parent_collection_id=F("internal_collection_id")
                             )
                         )
                     )
