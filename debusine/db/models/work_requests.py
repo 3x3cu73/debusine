@@ -31,7 +31,17 @@ from typing import (
 from django.core.exceptions import FieldError, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
-from django.db.models import F, JSONField, Q, QuerySet, UniqueConstraint
+from django.db.models import (
+    Exists,
+    ExpressionWrapper,
+    F,
+    IntegerField,
+    JSONField,
+    OuterRef,
+    Q,
+    QuerySet,
+    UniqueConstraint,
+)
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
@@ -71,6 +81,7 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 
     from debusine.db.models.auth import User
+    from debusine.db.models.collections import Collection
     from debusine.db.models.workers import Worker
     from debusine.server.workflows.models import (
         WorkRequestManualUnblockAction,
@@ -2123,3 +2134,100 @@ def compute_workflow_runtime_status(
     raise AssertionError(
         f"Could not compute runtime status for workflow {workflow}"
     )
+
+
+class DeleteUnused:
+    """
+    Delete work requests not currently in use.
+
+    Delete work requests that don't have unexpired child work requests.
+
+    Delete also the work requests' internal collection if present.
+    """
+
+    #: Work requests to delete
+    work_requests: set[WorkRequest]
+    #: Internal collections to delete
+    collections: set["Collection"]
+
+    def __init__(self, queryset: QuerySet[WorkRequest]) -> None:
+        """
+        Initialize object.
+
+        :param work_requests: candidate work_requests to delete
+        """
+        self.queryset = queryset
+        self.scan_work_requests()
+        self.scan_collections()
+
+    def scan_work_requests(self) -> None:
+        """Look for work requests to delete, filling self.work_requests."""
+        # to_delete: expired work requests excluding the ones referenced
+        # by a CollectionItem.created_by_workflow/removed_by_workflow
+        # that are not in the CollectionItem.parent_collection
+        #
+        # In other words: if a WorkRequest is referenced by a
+        # CollectionItem.created_by_workflow/removed_by_workflow but the
+        # CollectionItem.parent_collection is WorkRequest.internal_collection
+        # the WorkRequest can be deleted.
+        to_delete = {
+            wr
+            for wr in self.queryset.exclude(
+                Exists(
+                    # See https://stackoverflow.com/questions/67775006/django-queryset-matching-null-value-with-null-outerref  # noqa: E501
+                    # and https://code.djangoproject.com/ticket/31714
+                    CollectionItem.objects.annotate(
+                        internal_collection_id=ExpressionWrapper(
+                            OuterRef("internal_collection_id"),
+                            output_field=IntegerField(),
+                        )
+                    ).filter(
+                        (
+                            Q(created_by_workflow_id=OuterRef("id"))
+                            | Q(removed_by_workflow_id=OuterRef("id"))
+                        )
+                        & (
+                            Q(internal_collection_id__isnull=True)
+                            | ~Q(
+                                parent_collection_id=F("internal_collection_id")
+                            )
+                        )
+                    )
+                )
+            )
+        }
+
+        # Keep work requests whose parent is not in the queryset
+        while to_delete:
+            to_keep: set[WorkRequest] = set()
+            for wr in to_delete:
+                if wr.parent is not None and wr.parent not in to_delete:
+                    to_keep.add(wr)
+            to_delete -= to_keep
+            if not to_keep:
+                break
+
+        self.work_requests = to_delete
+
+    def scan_collections(self) -> None:
+        """Look for collections to delete, filling self.collections."""
+        collections: set[Collection] = set()
+        for wr in self.work_requests:
+            if wr.internal_collection:
+                collections.add(wr.internal_collection)
+        self.collections = collections
+
+    def perform_deletions(self) -> None:
+        """Delete objects found in self.work_requests and self.collections."""
+        # Import here to prevent import loop
+        from debusine.db.models.collections import Collection
+
+        CollectionItem.objects.filter(
+            parent_collection__in=self.collections
+        ).delete()
+        WorkRequest.objects.filter(
+            id__in=[wr.id for wr in self.work_requests]
+        ).delete()
+        Collection.objects.filter(
+            id__in=[c.id for c in self.collections]
+        ).delete()

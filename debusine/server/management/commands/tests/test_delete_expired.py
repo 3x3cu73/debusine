@@ -21,11 +21,7 @@ from django.db import OperationalError, connection, transaction
 from django.db.models.manager import Manager
 from django.utils import timezone
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    BareDataCategory,
-    CollectionCategory,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -1008,8 +1004,8 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         ):
             self.delete_expired.run()
 
-        self.assertEqual(self.delete_expired.work_requests, set())
-        self.assertEqual(self.delete_expired.collections, set())
+        self.assertEqual(self.delete_expired.to_delete.work_requests, set())
+        self.assertEqual(self.delete_expired.to_delete.collections, set())
         perform_deletions.assert_not_called()
         verbose.assert_called_once_with("There were no expired work requests\n")
 
@@ -1022,8 +1018,8 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         ):
             self.delete_expired.run()
 
-        self.assertEqual(self.delete_expired.work_requests, {wr1})
-        self.assertEqual(self.delete_expired.collections, set())
+        self.assertEqual(self.delete_expired.to_delete.work_requests, {wr1})
+        self.assertEqual(self.delete_expired.to_delete.collections, set())
         perform_deletions.assert_called()
         verbose.assert_called_once_with(
             "Deleting 1 expired work requests and 0 expired collections\n"
@@ -1041,176 +1037,15 @@ class DeleteExpiredWorkRequestsTests(TestCase):
         ):
             self.delete_expired.run()
 
-        self.assertEqual(self.delete_expired.work_requests, {wr1, wr2, wr3})
-        self.assertEqual(self.delete_expired.collections, set())
+        self.assertEqual(
+            self.delete_expired.to_delete.work_requests, {wr1, wr2, wr3}
+        )
+        self.assertEqual(self.delete_expired.to_delete.collections, set())
         perform_deletions.assert_called()
         verbose.assert_called_once_with(
             "Deleting 3 expired work requests and 0 expired collections\n"
         )
         self.assert_dry_run_does_not_delete()
-
-    def test_expired_but_referenced_by_collection_item(self) -> None:
-        """
-        Work requests do not expire if referenced by a CollectionItem.
-
-        Keep work requests expired and that:
-        - CollectionItem.created_by_workflow -> FK WorkRequest
-        - CollectionItem.removed_by_workflow -> FK WorkRequest
-        - CollectionItem.id != WorkRequest.internal_collection.id
-        """
-        collection_1 = self.playground.create_collection(
-            "internal-1", CollectionCategory.WORKFLOW_INTERNAL
-        )
-        collection_2 = self.playground.create_collection(
-            "internal-2", CollectionCategory.WORKFLOW_INTERNAL
-        )
-
-        work_request_keep = self.playground.create_work_request(
-            created_at=timezone.now() - timedelta(days=365),
-            expiration_delay=timedelta(days=1),
-            internal_collection=collection_2,
-        )
-
-        work_request_delete = self.playground.create_work_request(
-            created_at=timezone.now() - timedelta(days=365),
-            expiration_delay=timedelta(days=1),
-            internal_collection=collection_1,
-        )
-
-        # Ensure all work requests are deleted (they are not
-        # referenced by any CollectionItem yet)
-        with self.mock_perform_deletions():
-            self.delete_expired.run()
-
-        self.assertEqual(
-            self.delete_expired.work_requests,
-            {work_request_delete, work_request_keep},
-        )
-
-        # Make work_request_keep to be kept: referenced by a
-        # CollectionItem (via created_by_workflow) and
-        # WorkRequest.internal_collection != collection_1
-        collection_1.manager.add_bare_data(
-            name="Item-1",
-            user=self.playground.get_default_user(),
-            category=BareDataCategory.TEST,
-            workflow=work_request_keep,
-        )
-
-        # work_request_delete is in a collection but deleted: referenced
-        # by a CollectionItem, but
-        # WorkRequest.internal-collection == collection_2
-        collection_1.manager.add_bare_data(
-            name="Item-2",
-            user=self.playground.get_default_user(),
-            category=BareDataCategory.TEST,
-            workflow=work_request_delete,
-        )
-
-        with self.mock_perform_deletions():
-            self.delete_expired.run()
-
-        self.assertEqual(
-            self.delete_expired.work_requests, {work_request_delete}
-        )
-
-        # work_request_keep still kept: now is referenced by a
-        # CollectionItem.removed_by_workflow
-        collection_1.manager.remove_bare_data(
-            name="Item-1",
-            user=self.playground.get_default_user(),
-            workflow=work_request_keep,
-        )
-
-        with self.mock_perform_deletions():
-            self.delete_expired.run()
-
-        self.assertEqual(
-            self.delete_expired.work_requests, {work_request_delete}
-        )
-
-        # Check again if no CollectionItem referenced the work requests:
-        # they are deleted
-        CollectionItem.objects.all().delete()
-        with self.mock_perform_deletions():
-            self.delete_expired.run()
-
-        self.assertEqual(
-            self.delete_expired.work_requests,
-            {work_request_keep, work_request_delete},
-        )
-
-    def test_expired_but_valid_parent(self) -> None:
-        """Keep work requests with non-expired parent."""
-        wr1 = self.playground.create_work_request()
-        self.playground.create_work_request(parent=wr1, expired=True)
-        wr3 = self.playground.create_work_request(expired=True)
-        with (
-            self.mock_perform_deletions() as perform_deletions,
-            self.mock_verbose() as verbose,
-        ):
-            self.delete_expired.run()
-
-        self.assertEqual(self.delete_expired.work_requests, {wr3})
-        self.assertEqual(self.delete_expired.collections, set())
-        perform_deletions.assert_called()
-        verbose.assert_called_once_with(
-            "Deleting 1 expired work requests and 0 expired collections\n"
-        )
-        self.assert_dry_run_does_not_delete()
-
-    def test_expired_with_collection(self) -> None:
-        """Also delete internal collections."""
-        c1 = self.playground.create_collection(
-            "Collection-1", CollectionCategory.TEST
-        )
-        wr1 = self.playground.create_work_request(
-            internal_collection=c1, expired=True
-        )
-        with (
-            self.mock_perform_deletions() as perform_deletions,
-            self.mock_verbose() as verbose,
-        ):
-            self.delete_expired.run()
-
-        self.assertEqual(self.delete_expired.work_requests, {wr1})
-        self.assertEqual(self.delete_expired.collections, {c1})
-        perform_deletions.assert_called()
-        verbose.assert_called_once_with(
-            "Deleting 1 expired work requests and 1 expired collections\n"
-        )
-        self.assert_dry_run_does_not_delete()
-
-    def test_delete_expired_with_internal_collection(self) -> None:
-        """Delete a work request referenced by an internal collection item."""
-        collection = self.playground.create_collection(
-            "internal", CollectionCategory.WORKFLOW_INTERNAL
-        )
-
-        work_request = self.playground.create_work_request(
-            created_at=timezone.now() - timedelta(days=365),
-            expiration_delay=timedelta(days=1),
-            internal_collection=collection,
-        )
-
-        collection.manager.add_bare_data(
-            name="Item",
-            user=self.playground.get_default_user(),
-            category=BareDataCategory.TEST,
-            workflow=work_request,
-        )
-
-        # Work request is now expired but referenced by an item in an internal
-        # collection: it should be deleted
-        with self.mock_perform_deletions():
-            self.delete_expired.run()
-        self.assertEqual(
-            self.delete_expired.work_requests,
-            {work_request},
-        )
-
-        # Check that it is actually deleted
-        self.delete_expired.run()
 
 
 class DeleteExpiredEphemeralGroupsTest(TestCase):
