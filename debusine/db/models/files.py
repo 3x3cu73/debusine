@@ -167,9 +167,9 @@ class FileStore(models.Model):
     configuration = models.JSONField(default=dict, blank=True)
     files = models.ManyToManyField(File, through="db.FileInStore")
     instance_wide = models.BooleanField(default=True)
-    total_size = models.IntegerField(default=0, editable=False)
-    soft_max_size = models.IntegerField(blank=True, null=True)
-    max_size = models.IntegerField(blank=True, null=True)
+    total_size = models.BigIntegerField(default=0, editable=False)
+    soft_max_size = models.BigIntegerField(blank=True, null=True)
+    max_size = models.BigIntegerField(blank=True, null=True)
 
     class Meta(TypedModelMeta):
         triggers = [

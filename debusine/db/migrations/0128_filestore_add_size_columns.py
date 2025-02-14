@@ -12,17 +12,17 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='filestore',
             name='max_size',
-            field=models.IntegerField(blank=True, null=True),
+            field=models.BigIntegerField(blank=True, null=True),
         ),
         migrations.AddField(
             model_name='filestore',
             name='soft_max_size',
-            field=models.IntegerField(blank=True, null=True),
+            field=models.BigIntegerField(blank=True, null=True),
         ),
         migrations.AddField(
             model_name='filestore',
             name='total_size',
-            field=models.IntegerField(blank=True, null=True, editable=False),
+            field=models.BigIntegerField(blank=True, null=True, editable=False),
         ),
         migrations.AddConstraint(
             model_name='filestore',

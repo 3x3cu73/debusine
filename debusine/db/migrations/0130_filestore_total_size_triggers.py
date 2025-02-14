@@ -14,7 +14,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='filestore',
             name='total_size',
-            field=models.IntegerField(default=0, editable=False),
+            field=models.BigIntegerField(default=0, editable=False),
         ),
         # https://github.com/AmbitionEng/django-pgtrigger/pull/200
         pgtrigger.migrations.AddTrigger(  # type: ignore[no-untyped-call]
