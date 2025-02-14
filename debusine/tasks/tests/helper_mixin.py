@@ -17,15 +17,7 @@ from io import BytesIO
 from pathlib import Path
 from shutil import rmtree
 from tempfile import mkdtemp
-from typing import (
-    Any,
-    Generic,
-    Protocol,
-    TYPE_CHECKING,
-    TypeVar,
-    cast,
-    overload,
-)
+from typing import Any, Generic, Protocol, TypeVar, cast, overload
 from unittest import TestCase, mock
 from unittest.mock import MagicMock
 
@@ -48,13 +40,9 @@ from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
     MultipleArtifactInfo,
-    ServerSideTaskDatabaseInterface,
     TaskDatabaseInterface,
 )
 from debusine.utils import extract_generic_type_arguments
-
-if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
 
 TaskClass = TypeVar("TaskClass", bound=BaseTask[Any, Any])
 ExternalTaskClass = TypeVar(
@@ -70,11 +58,12 @@ class TaskTestProtocol(Protocol, Generic[TaskClass]):
     task: TaskClass
 
 
-class FakeTaskDatabase(TaskDatabaseInterface):
+class FakeTaskDatabaseBase(TaskDatabaseInterface):
     """Fake implementation of database interaction in worker tests."""
 
     def __init__(
         self,
+        *,
         single_lookups: (
             Mapping[
                 tuple[LookupSingle, CollectionCategory | None],
@@ -165,15 +154,16 @@ class FakeTaskDatabase(TaskDatabaseInterface):
         return self.settings[setting]
 
 
-class FakeServerSideTaskDatabase(
-    FakeTaskDatabase, ServerSideTaskDatabaseInterface
-):
-    """Simulate a server-side task database."""
+class FakeTaskDatabase(FakeTaskDatabaseBase):
+    """
+    Fake task database with empty configure implementation.
 
-    def __init__(self, work_request: "WorkRequest", **kwargs: Any) -> None:
-        """Match the signature of db.models.work_requests.TaskDatabase."""
-        super().__init__(**kwargs)
-        self.work_request = work_request
+    This is used for tests that do not perform database access
+    """
+
+    def configure(self, task: "BaseTask[Any, Any]") -> None:
+        """Perform server-side task configuration."""
+        raise NotImplementedError()
 
 
 class TaskHelperMixin(Generic[TaskClass]):

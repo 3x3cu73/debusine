@@ -18,13 +18,13 @@ interface that is implemented by server code.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, overload
+from typing import Any, TYPE_CHECKING, overload
 
 from debusine.artifacts.models import ArtifactData, CollectionCategory
 from debusine.tasks.models import LookupMultiple, LookupSingle
 
 if TYPE_CHECKING:
-    from debusine.db.models import WorkRequest
+    from debusine.tasks import BaseTask
 
 
 @dataclass
@@ -116,8 +116,6 @@ class TaskDatabaseInterface(ABC):
     def get_server_setting(self, setting: str) -> str:
         """Look up a Django setting (strings only)."""
 
-
-class ServerSideTaskDatabaseInterface(TaskDatabaseInterface, ABC):
-    """TaskDatabaseInterface with server-side database access."""
-
-    work_request: "WorkRequest"
+    @abstractmethod
+    def configure(self, task: "BaseTask[Any, Any]") -> None:
+        """Perform server-side task configuration."""
