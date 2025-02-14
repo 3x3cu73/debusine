@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ('db', '0130_filestore_total_size_triggers'),
+        ('db', '0131_workrequest_add_configured_task_data_and_version'),
     ]
 
     # 0128_filestore_add_size_columns was retroactively hacked to add these
