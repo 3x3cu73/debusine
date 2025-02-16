@@ -11,7 +11,8 @@
 
 from unittest import mock
 
-from debusine.db.models import File, FileInStore, FileStore
+from debusine.db.models import FileInStore, FileStore
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.memory import MemoryFileBackend
 from debusine.test.django import TestCase
 
@@ -50,55 +51,24 @@ class MemoryFileBackendTests(TestCase):
         url = self.backend.get_url(file)
         self.assertIsNone(url)
 
-    def test_add_file_from_local_path_reuse_fileobj(self) -> None:
+    def test_add_file(self) -> None:
         """MemoryFileBackend.add_file reuse the fileobj."""
-        temp_file_path = self.create_temporary_file(contents=b"This is a test")
+        contents = b"This is a test"
+        temp_file_path = self.create_temporary_file(contents=contents)
 
-        fileobj = File.from_local_path(temp_file_path)
+        file = self.backend.add_file(temp_file_path)
 
-        fileobj_before_id = fileobj.id
-
-        added_fileobj = self.backend.add_file(temp_file_path, fileobj=fileobj)
-
-        self.assertEqual(added_fileobj.id, fileobj_before_id)
+        self.assertEqual(file.size, len(contents))
+        self.assertEqual(file.hash_digest, _calculate_hash_from_data(contents))
         self.assertTrue(
             FileInStore.objects.filter(
-                store=self.backend.db_store, file=added_fileobj
+                store=self.backend.db_store, file=file
             ).exists()
         )
-
-    def test_add_file_from_local_path_fileobj_size_do_not_match(self) -> None:
-        """
-        MemoryFileBackend.add_file with fileobj not reused: size mismatch.
-
-        Exception is raised, file is not added in the backend.
-        """
-        original_contents = b"This is a test"
-        new_contents = b"Different content length"
-
-        temp_file_path = self.create_temporary_file(contents=original_contents)
-        fileobj = File.from_local_path(temp_file_path)
-
-        self.assertEqual(FileInStore.objects.count(), 0)
-
-        with open(temp_file_path, "wb") as f:
-            f.write(new_contents)
-
-        expected_message = (
-            "^add_file file size mismatch. Path: "
-            f"{temp_file_path} Size in disk: {len(new_contents)} "
-            f"fileobj.size: {len(original_contents)}$"
+        self.assertEqual(
+            self.backend.storages["test_memory"][file.hash_digest.hex()],
+            contents,
         )
-
-        with self.assertRaisesRegex(ValueError, expected_message):
-            self.backend.add_file(temp_file_path, fileobj=fileobj)
-
-        # No file was added in the File table
-        self.assertEqual(File.objects.count(), 1)
-
-        # No file was added in the FileInStore (wouldn't be possible
-        # since no file was added anyway)
-        self.assertEqual(FileInStore.objects.count(), 0)
 
     def test_add_file_for_an_added_file(self) -> None:
         """add_file add a file that is already in the backend."""
@@ -119,31 +89,6 @@ class MemoryFileBackendTests(TestCase):
         ) as mock_add:
             self.backend.add_file(file_path)
         mock_add.assert_not_called()
-
-    def test_add_file_contents_mismatch(self) -> None:
-        """File exists in the backend with same hash but different contents."""
-        original_contents = b"This is a test"
-        new_contents = b"Hash collision"  # same length as original_contents
-        temp_file_path = self.create_temporary_file(contents=original_contents)
-        fileobj = File.from_local_path(temp_file_path)
-        self.backend.add_file(temp_file_path)
-
-        self.assertEqual(File.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.count(), 1)
-
-        with open(temp_file_path, "wb") as f:
-            f.write(new_contents)
-
-        expected_message = (
-            f"add_file contents mismatch when trying to add "
-            f"{fileobj.hash_digest.hex()}"
-        )
-
-        with self.assertRaisesRegex(ValueError, expected_message):
-            self.backend.add_file(temp_file_path, fileobj=fileobj)
-
-        self.assertEqual(File.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.count(), 1)
 
     def test_get_stream(self) -> None:
         """MemoryFileBackend.get_stream return a stream with file contents."""

@@ -148,59 +148,7 @@ class LocalFileBackendTests(TestCase):
         url = self.file_backend.get_url(fileobj)
         self.assertIsNone(url)
 
-    def test_add_file_from_local_path_reuse_fileobj(self) -> None:
-        """LocalFileBackend.add_file reuse the fileobj."""
-        temp_file_path = self.create_temporary_file(contents=b"This is a test")
-
-        fileobj = File.from_local_path(temp_file_path)
-
-        fileobj_before_id = fileobj.id
-
-        added_fileobj = self.file_backend.add_file(
-            temp_file_path, fileobj=fileobj
-        )
-
-        self.assertEqual(added_fileobj.id, fileobj_before_id)
-        self.assertTrue(
-            FileInStore.objects.filter(
-                store=self.file_backend.db_store, file=added_fileobj
-            ).exists()
-        )
-
-    def test_add_file_from_local_path_fileobj_size_do_not_match(self) -> None:
-        """
-        LocalFileBackend.add_file with fileobj not reused: size mismatch.
-
-        Exception is raised, file is not added in the backend.
-        """
-        original_contents = b"This is a test"
-        new_contents = b"Different content length"
-
-        temp_file_path = self.create_temporary_file(contents=original_contents)
-        fileobj = File.from_local_path(temp_file_path)
-
-        self.assertEqual(FileInStore.objects.count(), 0)
-
-        with open(temp_file_path, "wb") as f:
-            f.write(new_contents)
-
-        expected_message = (
-            "^add_file file size mismatch. Path: "
-            f"{temp_file_path} Size in disk: {len(new_contents)} "
-            f"fileobj.size: {len(original_contents)}$"
-        )
-
-        with self.assertRaisesRegex(ValueError, expected_message):
-            self.file_backend.add_file(temp_file_path, fileobj=fileobj)
-
-        # No file was added in the File table
-        self.assertEqual(File.objects.count(), 1)
-
-        # No file was added in the FileInStore (wouldn't be possible
-        # since no file was added anyway)
-        self.assertEqual(FileInStore.objects.count(), 0)
-
-    def test_add_file_from_local_path_fileobj(self) -> None:
+    def test_add_file(self) -> None:
         """LocalFileBackend.add_file copy and return the file to the backend."""
         mocked_fsync = self.patch_os_fsync()
         contents = b"this is a test2"
@@ -246,35 +194,7 @@ class LocalFileBackendTests(TestCase):
         )
         mocked_fsync.assert_called()
 
-    def patch_shutil_copy_raise_filenotfound(self) -> mock.MagicMock:
-        """Patch shutil.copy: raise FileNotFoundError if called."""
-        patcher = mock.patch("shutil.copy", autospec=True)
-        mocked_copy = patcher.start()
-        mocked_copy.side_effect = FileNotFoundError
-        self.addCleanup(patcher.stop)
-
-        return mocked_copy
-
-    def test_add_file_from_local_path_file_cannot_be_copied(self) -> None:
-        """LocalFileBackend.add_file fail to copy file: no File is created."""
-        temp_file_path = self.create_temporary_file(contents=b"test")
-
-        self.patch_shutil_copy_raise_filenotfound()
-
-        try:
-            self.file_backend.add_file(temp_file_path)
-        except FileNotFoundError:
-            # shutil.copy() raised FileNotFoundError:
-            # in production this could be any error: FileNotFoundError
-            # because the file is gone when it tried to copy it, no space to
-            # finish the copy, wrong permissions,
-            # Only if the file is copied should then be referenced in the DB
-            pass
-
-        # The File in db was not created
-        self.assertFalse(File.objects.all().exists())
-
-    def test_add_file_for_an_added_file(self) -> None:
+    def test_add_file_already_in_backend(self) -> None:
         """
         LocalFileBackend.add_file add a file that is already in the backend.
 
@@ -282,41 +202,14 @@ class LocalFileBackendTests(TestCase):
         """
         fileobj = self.playground.create_file_in_backend(self.file_backend)
 
-        mocked_copy = self.patch_shutil_copy_raise_filenotfound()
-
         # In this test we pretend to add the file from the backend into the
         # backend. Usually it would be from outside the backend directory.
         file_path = self.file_backend.get_entry(fileobj).get_local_path()
 
-        self.assertEqual(
-            self.file_backend.add_file(file_path, fileobj), fileobj
-        )
-        mocked_copy.assert_not_called()
-
-    def test_add_file_contents_mismatch(self) -> None:
-        """File exists in the backend with same hash but different contents."""
-        original_contents = b"This is a test"
-        new_contents = b"Hash collision"  # same length as original_contents
-        temp_file_path = self.create_temporary_file(contents=original_contents)
-        fileobj = File.from_local_path(temp_file_path)
-        self.file_backend.add_file(temp_file_path)
-
-        self.assertEqual(File.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.count(), 1)
-
-        with open(temp_file_path, "wb") as f:
-            f.write(new_contents)
-
-        expected_message = (
-            f"add_file contents mismatch when trying to add "
-            f"{fileobj.hash_digest.hex()}"
-        )
-
-        with self.assertRaisesRegex(ValueError, expected_message):
-            self.file_backend.add_file(temp_file_path, fileobj=fileobj)
-
-        self.assertEqual(File.objects.count(), 1)
-        self.assertEqual(FileInStore.objects.count(), 1)
+        with mock.patch("shutil.copy", autospec=True):
+            self.assertEqual(
+                self.file_backend.add_file(file_path, fileobj), fileobj
+            )
 
     def test_directory_not_created_if_base_directory_do_not_exist(self) -> None:
         """

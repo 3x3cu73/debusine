@@ -18,9 +18,8 @@ from pathlib import Path, PurePath
 from typing import Self
 
 from django.conf import settings
-from django.db import transaction
 
-from debusine.db.models import File, FileInStore, FileStore
+from debusine.db.models import File, FileStore
 from debusine.server.file_backend.interface import (
     FileBackendEntryInterface,
     FileBackendInterface,
@@ -121,6 +120,16 @@ class LocalFileBackendEntry(
 
         self._sync_file(destination_file)
 
+    def same_contents(self, local_path: Path) -> bool:
+        """Check whether this entry has the same contents as `local_path`."""
+        # This standard library function maintains a cache indexed by the
+        # paths and stat signatures (type, size, mtime) of both files.  We
+        # currently assume that the `local_path` argument is always a
+        # recently-created file, so the cache will never be hit.  If this
+        # assumption no longer holds, then we may want to inline something
+        # like `filecmp._do_cmp` instead.
+        return filecmp.cmp(local_path, self.get_local_path(), shallow=False)
+
     def remove(self) -> None:
         """Remove the entry from the underlying storage."""
         file_path = self.get_local_path()
@@ -153,32 +162,3 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
     def get_entry(self, fileobj: File) -> LocalFileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
         return LocalFileBackendEntry._create_from_file(self, fileobj)
-
-    @transaction.atomic
-    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
-        """Add local_path to the filestore. Reuse fileobj if size matches."""
-        # fileobj.hash is not compared to avoid recalculating the hash
-        # of the file
-        if not fileobj:
-            fileobj = File.from_local_path(local_path)
-        elif fileobj.size != (size_in_disk := local_path.stat().st_size):
-            raise ValueError(
-                f"add_file file size mismatch. Path: {local_path} "
-                f"Size in disk: {size_in_disk} "
-                f"fileobj.size: {fileobj.size}"
-            )
-
-        file_in_store, created = FileInStore.objects.get_or_create(
-            store=self.db_store, file=fileobj, data={}
-        )
-        entry = self.get_entry(fileobj)
-
-        if created:
-            entry.add(local_path)
-        elif not filecmp.cmp(local_path, entry.get_local_path(), shallow=False):
-            raise ValueError(
-                f"add_file contents mismatch when trying to add "
-                f"{fileobj.hash_digest.hex()}"
-            )
-
-        return fileobj

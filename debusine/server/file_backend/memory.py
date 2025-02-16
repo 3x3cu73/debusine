@@ -17,9 +17,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Self
 
-from django.db import transaction
-
-from debusine.db.models import File, FileInStore, FileStore
+from debusine.db.models import File, FileStore
 from debusine.server.file_backend.interface import (
     FileBackendEntryInterface,
     FileBackendInterface,
@@ -60,6 +58,10 @@ class MemoryFileBackendEntry(
             local_path.read_bytes()
         )
 
+    def same_contents(self, local_path: Path) -> bool:
+        """Check whether this entry has the same contents as `local_path`."""
+        return self.backend.storage[self._identifier] == local_path.read_bytes()
+
     def remove(self) -> None:
         """Remove the entry from the underlying storage."""
         self.backend.storage.pop(self._identifier, None)
@@ -86,35 +88,6 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         # This is here mainly so it can be more easily mocked than a dict
         # assignment
         self.storage[hash_hex] = value
-
-    @transaction.atomic
-    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
-        """Add local_path to the filestore. Reuse fileobj if size matches."""
-        # fileobj.hash is not compared to avoid recalculating the hash
-        # of the file
-        if not fileobj:
-            fileobj = File.from_local_path(local_path)
-        elif fileobj.size != (size_in_disk := local_path.stat().st_size):
-            raise ValueError(
-                f"add_file file size mismatch. Path: {local_path} "
-                f"Size in disk: {size_in_disk} "
-                f"fileobj.size: {fileobj.size}"
-            )
-
-        file_in_store, created = FileInStore.objects.get_or_create(
-            store=self.db_store, file=fileobj, data={}
-        )
-        entry = self.get_entry(fileobj)
-
-        if created:
-            entry.add(local_path)
-        elif self.storage[entry._identifier] != local_path.read_bytes():
-            raise ValueError(
-                f"add_file contents mismatch when trying to add "
-                f"{entry._identifier}"
-            )
-
-        return fileobj
 
     @contextlib.contextmanager
     def get_stream(self, fileobj: File) -> Generator[io.BytesIO, None, None]:
