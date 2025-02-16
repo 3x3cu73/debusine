@@ -39,7 +39,7 @@ class Command(DebusineBaseCommand):
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Run the checks and fixes."""
         dry_run = options["dry_run"]
-        self._fix_files_store_directory(dry_run=dry_run)
+        self._delete_unreferenced_files(dry_run=dry_run)
         self._delete_empty_directories_in_the_store_directory(dry_run=dry_run)
         self._delete_unfinished_uploads(dry_run=dry_run)
         self._delete_orphan_files_from_upload_directory(dry_run=dry_run)
@@ -57,8 +57,8 @@ class Command(DebusineBaseCommand):
             )
         )
 
-    def _fix_files_store_directory(self, *, dry_run: bool) -> None:
-        """Fix files in the store directory that are not used by the DB."""
+    def _delete_unreferenced_files(self, *, dry_run: bool) -> None:
+        """Delete files in stores that are not referenced by the DB."""
         self.print_verbose("Checking orphan files from stores")
         one_day_ago = datetime.now() - timedelta(days=1)
 
