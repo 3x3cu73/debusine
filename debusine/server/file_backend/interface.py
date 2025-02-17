@@ -219,6 +219,7 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
 
         return fileobj
 
+    @transaction.atomic
     def remove_file(self, fileobj: File) -> None:
         """
         Remove the file from the FileStore.
