@@ -51,6 +51,14 @@ class LoginViewTests(TestCase):
         self.assertRedirects(response, reverse("homepage:homepage"))
         self.assertTrue(response.wsgi_request.user.is_authenticated)
 
+    def test_nexturl_in_session(self) -> None:
+        """Login leaves the next url in the session."""
+        response = self.client.get(
+            reverse("login") + "?next=foo",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "foo")
+
 
 class LogoutViewTests(TestCase):
     """Tests for the logout view."""

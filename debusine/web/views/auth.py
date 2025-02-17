@@ -15,7 +15,7 @@ from typing import Any, cast
 
 from django.contrib.auth import views as auth_views
 from django.db.models import QuerySet
-from django.http import HttpResponse
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -46,6 +46,14 @@ class LoginView(BaseUIView, auth_views.LoginView):
     def get_title(self) -> str:
         """Return the page title."""
         return "Log in"
+
+    def get(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        """Store the ?next argument in the session."""
+        if next_url := request.GET.get("next"):
+            request.session["sso_callback_next_url"] = next_url
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         """Tell the base template we are a login view."""
