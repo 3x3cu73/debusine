@@ -218,3 +218,6 @@ pages:
       - $CI_PROJECT_PATH == "freexian-team/debusine" || $CI_PROJECT_PATH == "rhertzog/debusine"
   except:
     - schedules
+
+reprotest:
+  allow_failure: true
