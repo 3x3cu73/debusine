@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Generic, Protocol, TypeVar
 
 import requests
+from django.db import transaction
 
 from debusine.db.models import File, FileInStore, FileStore
 from debusine.server.file_backend.models import FileBackendConfiguration
@@ -108,6 +109,17 @@ class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
         """
 
     @abstractmethod
+    def same_contents(self, local_path: Path) -> bool:
+        """
+        Check whether this entry has the same contents as `local_path`.
+
+        This is used by `FileBackendInterface.add_file` when adding a file
+        that already exists in the database.  It returns True if the
+        existing file's contents are the same as those of `local_path`,
+        otherwise False.
+        """
+
+    @abstractmethod
     def remove(self) -> None:
         """
         Remove the entry from the underlying storage.
@@ -166,6 +178,47 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
         with self.get_entry(fileobj).get_stream() as stream:
             yield stream
 
+    @transaction.atomic
+    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
+        """
+        Copy local_path to underlying storage and register it in the FileStore.
+
+        The optional ``fileobj`` provides the File used to identify the content
+        available in local_path.
+
+        The file may already exist in the store.  In that case the upload is
+        for the purpose of proving that the user has access to the file
+        contents and not merely its hash; this method checks whether the
+        file contents are the same as those already in the store, and
+        otherwise raises an exception rather than overwriting the existing
+        file.
+        """
+        # fileobj.hash is not compared to avoid recalculating the hash
+        # of the file
+        if not fileobj:
+            fileobj = File.from_local_path(local_path)
+        elif fileobj.size != (size_in_disk := local_path.stat().st_size):
+            raise ValueError(
+                f"add_file file size mismatch. Path: {local_path} "
+                f"Size in disk: {size_in_disk} "
+                f"fileobj.size: {fileobj.size}"
+            )
+
+        file_in_store, created = FileInStore.objects.get_or_create(
+            store=self.db_store, file=fileobj, data={}
+        )
+        entry = self.get_entry(fileobj)
+
+        if created:
+            entry.add(local_path)
+        elif not entry.same_contents(local_path):
+            raise ValueError(
+                f"add_file contents mismatch when trying to add "
+                f"{fileobj.hash_digest.hex()}"
+            )
+
+        return fileobj
+
     def remove_file(self, fileobj: File) -> None:
         """
         Remove the file from the FileStore.
@@ -180,19 +233,3 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
             pass
 
         self.get_entry(fileobj).remove()
-
-    @abstractmethod
-    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
-        """
-        Copy local_path to underlying storage and register it in the FileStore.
-
-        The optional ``fileobj`` provides the File used to identify the content
-        available in local_path.
-
-        The file may already exist in the store.  In that case the upload is
-        for the purpose of proving that the user has access to the file
-        contents and not merely its hash; this method must check whether the
-        file contents are the same as those already in the store, and
-        otherwise raise an exception rather than overwriting the existing
-        file.
-        """

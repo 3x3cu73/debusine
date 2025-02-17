@@ -11,8 +11,10 @@
 
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 from debusine.db.models import File, FileInStore, FileStore
+from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.file_backend.interface import (
     FileBackendEntryInterface,
     FileBackendInterface,
@@ -34,7 +36,12 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         return None
 
     def add(self, local_path: Path) -> None:
-        """Do nothing."""
+        """Record the addition."""
+        self.backend.add_file_calls.append(local_path.read_bytes())
+
+    def same_contents(self, local_path: Path) -> bool:  # noqa: U100
+        """Check whether this entry has the same contents as `local_path`."""
+        return True
 
     def remove(self) -> None:
         # Ensure that the file is NOT in the DB before remove_file is called
@@ -62,21 +69,12 @@ class FakeFileBackend(FileBackendInterface[FileBackendConfiguration]):
         self.db_store = FileStore.objects.create(
             name="Fake", backend="Fake", configuration={}
         )
+        self.add_file_calls: list[bytes] = []
         self.remove_file_calls: list[File] = []
 
     def get_entry(self, fileobj: File) -> FakeFileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
         return FakeFileBackendEntry(backend=self, identifier=fileobj.sha256)
-
-    def add_file(self, local_path: Path, fileobj: File | None = None) -> File:
-        """Add file in the store."""
-        fileobj = File.from_local_path(local_path)
-        FileInStore.objects.get_or_create(
-            store=self.db_store, file=fileobj, data={}
-        )
-        self.get_entry(fileobj).add(local_path)
-
-        return fileobj
 
 
 class FileBackendInterfaceTests(TestCase):
@@ -137,6 +135,132 @@ class FileBackendInterfaceTests(TestCase):
         self.file_backend.remove_file(fileobj)
 
         self.assertEqual(self.file_backend.remove_file_calls, [fileobj])
+
+    def test_add_file_from_local_path_reuse_fileobj(self) -> None:
+        """add_file() can reuse the fileobj."""
+        temp_file_path = self.create_temporary_file(contents=b"This is a test")
+
+        fileobj = File.from_local_path(temp_file_path)
+
+        fileobj_before_id = fileobj.id
+
+        added_fileobj = self.file_backend.add_file(
+            temp_file_path, fileobj=fileobj
+        )
+
+        self.assertEqual(added_fileobj.id, fileobj_before_id)
+        self.assertTrue(
+            FileInStore.objects.filter(
+                store=self.file_backend.db_store, file=added_fileobj
+            ).exists()
+        )
+
+    def test_add_file_from_local_path_fileobj_size_do_not_match(self) -> None:
+        """
+        add_file() with fileobj not reused: size mismatch.
+
+        Exception is raised, file is not added in the backend.
+        """
+        original_contents = b"This is a test"
+        new_contents = b"Different content length"
+
+        temp_file_path = self.create_temporary_file(contents=original_contents)
+        fileobj = File.from_local_path(temp_file_path)
+
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+        temp_file_path.write_bytes(new_contents)
+
+        expected_message = (
+            fr"^add_file file size mismatch\. Path: "
+            fr"{temp_file_path} Size in disk: {len(new_contents)} "
+            fr"fileobj\.size: {len(original_contents)}$"
+        )
+
+        with self.assertRaisesRegex(ValueError, expected_message):
+            self.file_backend.add_file(temp_file_path, fileobj=fileobj)
+
+        # No file was added in the File table
+        self.assertEqual(File.objects.count(), 1)
+
+        # No file was added in the FileInStore (wouldn't be possible
+        # since no file was added anyway)
+        self.assertEqual(FileInStore.objects.count(), 0)
+
+    def test_add_file_from_local_path_fileobj(self) -> None:
+        """add_file() copies and returns the file to the backend."""
+        contents = b"this is a test2"
+        temp_file_path = self.create_temporary_file(contents=contents)
+
+        file = self.file_backend.add_file(temp_file_path)
+
+        self.assertEqual(file.size, len(contents))
+        self.assertEqual(file.hash_digest, _calculate_hash_from_data(contents))
+        self.assertEqual(self.file_backend.add_file_calls, [contents])
+        self.assertTrue(
+            FileInStore.objects.filter(
+                store=self.file_backend.db_store, file=file
+            ).exists()
+        )
+
+    def test_add_file_from_local_path_file_cannot_be_copied(self) -> None:
+        """add_file() fails to add to storage: no File is created."""
+        temp_file_path = self.create_temporary_file(contents=b"test")
+
+        # Adding the file to the backend storage could fail for all sorts of
+        # reasons.  FileNotFoundError is an example.
+        with (
+            self.assertRaises(FileNotFoundError),
+            mock.patch.object(
+                FakeFileBackendEntry, "add", side_effect=FileNotFoundError
+            ),
+        ):
+            self.file_backend.add_file(temp_file_path)
+
+        # The File in db was not created
+        self.assertFalse(File.objects.all().exists())
+
+    def test_add_file_for_an_added_file(self) -> None:
+        """add_file() adds a file that is already in the backend."""
+        temp_file_path = self.create_temporary_file(contents=b"test")
+        fileobj = self.file_backend.add_file(temp_file_path)
+
+        self.assertEqual(self.file_backend.add_file_calls, [b"test"])
+
+        self.assertEqual(
+            self.file_backend.add_file(temp_file_path, fileobj), fileobj
+        )
+        # FileBackendEntryInterface.add is not called a second time.
+        self.assertEqual(self.file_backend.add_file_calls, [b"test"])
+
+    def test_add_file_contents_mismatch(self) -> None:
+        """File exists in the backend with same hash but different contents."""
+        original_contents = b"This is a test"
+        new_contents = b"Hash collision"  # same length as original_contents
+        temp_file_path = self.create_temporary_file(contents=original_contents)
+        fileobj = File.from_local_path(temp_file_path)
+        self.file_backend.add_file(temp_file_path)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
+
+        temp_file_path.write_bytes(new_contents)
+
+        expected_message = (
+            f"add_file contents mismatch when trying to add "
+            f"{fileobj.hash_digest.hex()}"
+        )
+
+        with (
+            self.assertRaisesRegex(ValueError, expected_message),
+            mock.patch.object(
+                FakeFileBackendEntry, "same_contents", return_value=False
+            ),
+        ):
+            self.file_backend.add_file(temp_file_path, fileobj=fileobj)
+
+        self.assertEqual(File.objects.count(), 1)
+        self.assertEqual(FileInStore.objects.count(), 1)
 
     def test_remove_file_in_file_backend(self) -> None:
         """remove_file() call _remove_file, delete file from FileInStore()."""

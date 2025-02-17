@@ -61,6 +61,15 @@ class ExternalDebianSuiteFileBackendEntry(
         """We cannot add files to external repositories."""
         raise NotImplementedError()
 
+    def same_contents(self, local_path: Path) -> bool:
+        """
+        We cannot check file contents in external repositories.
+
+        It would be possible, but there's no need since we cannot add files
+        to them.
+        """
+        raise NotImplementedError()
+
     def remove(self) -> None:
         """
         Remove the entry from the underlying storage.
