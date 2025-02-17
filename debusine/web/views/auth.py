@@ -38,8 +38,40 @@ from debusine.web.views.base import (
 )
 
 
-class LogoutView(SignonLogoutMixin, auth_views.LogoutView):
+class LoginView(BaseUIView, auth_views.LoginView):
+    """Class for the login view."""
+
+    template_name = "account/login.html"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return "Log in"
+
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Tell the base template we are a login view."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["is_login_view"] = True
+        return ctx
+
+
+class LogoutView(
+    auth_views.LogoutView,
+    SignonLogoutMixin,
+    BaseUIView,
+):
     """Class for the logout view."""
+
+    template_name = "account/logged_out.html"
+
+    def get_title(self) -> str:
+        """Return the page title."""
+        return "Logged out"
+
+    def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        """Tell the base template we are a logout view."""
+        ctx = super().get_context_data(**kwargs)
+        ctx["is_logout_view"] = True
+        return ctx
 
 
 class UserDetailView(BaseUIView, DetailViewBase[User]):
