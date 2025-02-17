@@ -57,7 +57,7 @@ class LocalFileBackendEntry(
         """Return the path to a local copy of the file."""
         return self.backend._base_directory / self._identifier
 
-    def get_url(self) -> None:
+    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return None: no remote URL for a file in LocalFileBackend."""
         return None
 

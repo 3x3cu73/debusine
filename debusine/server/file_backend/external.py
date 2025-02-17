@@ -53,8 +53,12 @@ class ExternalDebianSuiteFileBackendEntry(
         """
         return None
 
-    def get_url(self) -> str:
-        """Return a URL pointing to the content."""
+    def get_url(self, content_type: str | None = None) -> str:  # noqa: U100
+        """
+        Return a URL pointing to the content.
+
+        We cannot override the Content-Type for external repositories.
+        """
         return self.backend.archive_root_url + self._identifier
 
     def add(self, local_path: Path) -> None:

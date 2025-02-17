@@ -31,7 +31,7 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         """Return local path of entry."""
         return None
 
-    def get_url(self) -> None:
+    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return URL of entry."""
         return None
 
