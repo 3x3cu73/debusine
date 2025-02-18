@@ -20,4 +20,17 @@ class Migration(migrations.Migration):
                 to='db.asset',
             ),
         ),
+        migrations.AlterField(
+            model_name='filestore',
+            name='backend',
+            field=models.CharField(
+                choices=[
+                    ('Local', 'Local'),
+                    ('ExternalDebianSuite', 'ExternalDebianSuite'),
+                    ('Memory', 'Memory'),
+                    ('S3', 'S3'),
+                ],
+                max_length=255,
+            ),
+        ),
     ]
