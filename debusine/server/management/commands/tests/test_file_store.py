@@ -15,6 +15,11 @@ import yaml
 from django.core.management import CommandError
 from django.test import override_settings
 
+from debusine.assets.models import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
+)
 from debusine.db.models import File, FileStore, Scope
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.file_store import Command
@@ -52,6 +57,7 @@ class FileStoreCommandTests(TestCase):
         self.assertTrue(file_store.instance_wide)
         self.assertIsNone(file_store.soft_max_size)
         self.assertIsNone(file_store.max_size)
+        self.assertIsNone(file_store.provider_account)
 
     def test_create_from_stdin(self) -> None:
         """`file_store create` creates a new file store (config in stdin)."""
@@ -76,6 +82,7 @@ class FileStoreCommandTests(TestCase):
         self.assertTrue(file_store.instance_wide)
         self.assertIsNone(file_store.soft_max_size)
         self.assertIsNone(file_store.max_size)
+        self.assertIsNone(file_store.provider_account)
 
     def test_create_external(self) -> None:
         """`file_store create` creates a new external file store."""
@@ -104,6 +111,7 @@ class FileStoreCommandTests(TestCase):
         self.assertTrue(file_store.instance_wide)
         self.assertIsNone(file_store.soft_max_size)
         self.assertIsNone(file_store.max_size)
+        self.assertIsNone(file_store.provider_account)
 
     def test_create_non_instance_wide(self) -> None:
         """`file_store create` creates a non-instance-wide file store."""
@@ -127,6 +135,9 @@ class FileStoreCommandTests(TestCase):
         self.assertEqual(file_store.backend, backend)
         self.assertEqual(file_store.configuration, configuration)
         self.assertFalse(file_store.instance_wide)
+        self.assertIsNone(file_store.soft_max_size)
+        self.assertIsNone(file_store.max_size)
+        self.assertIsNone(file_store.provider_account)
 
     def test_create_max_sizes(self) -> None:
         """`file_store create` creates a file store with maximum sizes."""
@@ -155,6 +166,57 @@ class FileStoreCommandTests(TestCase):
         self.assertTrue(file_store.instance_wide)
         self.assertEqual(file_store.soft_max_size, 1024)
         self.assertEqual(file_store.max_size, 2048)
+        self.assertIsNone(file_store.provider_account)
+
+    def test_create_provider_account(self) -> None:
+        """`file_store create` creates a file store with a cloud provider."""
+        asset = self.playground.create_cloud_provider_account_asset()
+        name = "test"
+        backend = FileStore.BackendChoices.S3
+        configuration = {"bucket_name": "test-bucket"}
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--provider-account",
+            asset.data["name"],
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store = FileStore.objects.get(name="test")
+        self.assertEqual(file_store.backend, backend)
+        self.assertEqual(file_store.configuration, configuration)
+        self.assertTrue(file_store.instance_wide)
+        self.assertIsNone(file_store.soft_max_size)
+        self.assertIsNone(file_store.max_size)
+        self.assertEqual(file_store.provider_account, asset)
+
+    def test_create_nonexistent_provider_account(self) -> None:
+        """`file_store create` returns error: provider account not found."""
+        self.playground.create_cloud_provider_account_asset()
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Cloud provider account asset 'nonexistent' not found",
+        ) as exc:
+            stdout, stderr, exit_code = call_command(
+                "file_store",
+                "create",
+                "--provider-account",
+                "nonexistent",
+                "test",
+                FileStore.BackendChoices.S3,
+                stdin=io.StringIO(
+                    yaml.safe_dump({"bucket_name": "test-bucket"})
+                ),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(FileStore.objects.filter(name="test").exists())
 
     def test_create_invalid_data_yaml(self) -> None:
         """`file_store create` returns error: cannot parse YAML data."""
@@ -170,6 +232,7 @@ class FileStoreCommandTests(TestCase):
             )
 
         self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(FileStore.objects.filter(name="test").exists())
 
     def test_create_invalid_data(self) -> None:
         """`file_store create` returns error: data is invalid."""
@@ -383,6 +446,66 @@ class FileStoreCommandTests(TestCase):
         file_store.refresh_from_db()
         self.assertEqual(file_store.soft_max_size, 1024)
         self.assertEqual(file_store.max_size, 2048)
+
+    def test_update_provider_account(self) -> None:
+        """`file_store create` can change `provider_account`."""
+        provider_account_data_models = [
+            AWSProviderAccountData(
+                name=name,
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id=f"{name}-access-key",
+                    secret_access_key=f"{name}-secret-key",
+                ),
+            )
+            for name in ("account1", "account2")
+        ]
+        provider_accounts = [
+            self.playground.create_cloud_provider_account_asset(data=data)
+            for data in provider_account_data_models
+        ]
+        name = "test"
+        backend = FileStore.BackendChoices.LOCAL
+        configuration = {"base_directory": "/nonexistent"}
+        file_store = FileStore.objects.create(
+            name="test",
+            backend=FileStore.BackendChoices.LOCAL,
+            configuration=configuration,
+            provider_account=provider_accounts[0],
+        )
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            "--provider-account",
+            provider_account_data_models[1].name,
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertEqual(file_store.provider_account, provider_accounts[1])
+
+        stdout, stderr, exit_code = call_command(
+            "file_store",
+            "create",
+            name,
+            backend,
+            stdin=io.StringIO(yaml.safe_dump(configuration)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        file_store.refresh_from_db()
+        self.assertEqual(file_store.provider_account, provider_accounts[1])
 
     def test_update_instance_wide_violates_constraint(self) -> None:
         """`file_store create` reports failure to change `instance_wide`."""
