@@ -14,11 +14,16 @@ Note: to make commands easier to be invoked from Ansible, we take care to make
 them idempotent.
 """
 
+import argparse
+import sys
 from collections.abc import Callable
-from typing import Any, NoReturn, cast
+from typing import Any, IO, NoReturn, cast
 
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
+from django.db import IntegrityError, transaction
 
+from debusine.assets import AssetCategory
 from debusine.db.context import context
 from debusine.db.models import Asset, Group, Scope, Workspace
 from debusine.db.models.assets import (
@@ -44,6 +49,27 @@ class Command(DebusineBaseCommand):
     def add_arguments(self, parser: CommandParser) -> None:
         """Add CLI arguments."""
         subparsers = parser.add_subparsers(dest="action", required=True)
+
+        create = subparsers.add_parser(
+            "create", help=self.handle_create.__doc__
+        )
+        create.add_argument("category", help="Asset category")
+        create.add_argument(
+            "--workspace",
+            metavar="scope/name",
+            type=self.get_workspace,
+            help="Create asset in this workspace",
+        )
+        create.add_argument(
+            "--data",
+            dest="data_file",
+            type=argparse.FileType("r"),
+            help=(
+                "File path (or - for stdin) to read the data for the asset. "
+                "YAML format. Defaults to stdin."
+            ),
+            default="-",
+        )
 
         delete = subparsers.add_parser(
             "delete", help=self.handle_delete.__doc__
@@ -133,6 +159,11 @@ class Command(DebusineBaseCommand):
             help="Group(s) dropping the role",
         )
 
+    def cleanup_arguments(self, *args: Any, **options: Any) -> None:
+        """Clean up objects created by parsing arguments."""
+        if "data_file" in options and options["data_file"] != sys.stdin:
+            options["data_file"].close()
+
     def get_asset_by_id(self, id_: int | str) -> Asset:
         """Lookup an asset by ID."""
         try:
@@ -204,6 +235,56 @@ class Command(DebusineBaseCommand):
             getattr(self, f"handle_{options['action']}", None),
         )
         func(*args, **options)
+
+    def handle_create(
+        self,
+        category: str,
+        workspace: Workspace | None,
+        data_file: IO[Any],
+        **options: Any,
+    ) -> NoReturn:
+        """Create or update an asset."""
+        data = self.parse_yaml_data(data_file.read()) or {}
+
+        # For idempotency, we try to match the known unique constraints for
+        # various asset categories.
+        filters: dict[str, Any] = {}
+        match category:
+            case AssetCategory.CLOUD_PROVIDER_ACCOUNT:
+                filters["data__name"] = data.get("name")
+            case AssetCategory.SIGNING_KEY:
+                filters["data__fingerprint"] = data.get("fingerprint")
+            case _:  # pragma: no cover
+                # No other asset categories are defined yet.
+                pass
+
+        with transaction.atomic():
+            try:
+                try:
+                    asset = Asset.objects.get(
+                        category=category, workspace=workspace, **filters
+                    )
+                except Asset.DoesNotExist:
+                    asset = Asset.objects.create(
+                        category=category, workspace=workspace, data=data
+                    )
+                if asset.data != data:
+                    asset.data = data
+                # TODO: We can't validate constraints here, because
+                # JsonDataUniqueConstraint doesn't implement validate().  If
+                # there's a constraint violation then we'll get an
+                # IntegrityError instead.
+                asset.full_clean(validate_constraints=False)
+                asset.save()
+            except ValidationError as exc:
+                raise CommandError(
+                    "Error creating asset: " + "\n".join(exc.messages),
+                    returncode=3,
+                )
+            except IntegrityError as exc:
+                raise CommandError(f"Error creating asset: {exc}", returncode=3)
+
+        raise SystemExit(0)
 
     def handle_list(
         self,
