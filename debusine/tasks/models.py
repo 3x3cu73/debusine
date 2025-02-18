@@ -10,12 +10,12 @@
 """Models used by debusine tasks."""
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from itertools import groupby
 from pathlib import Path
-from typing import Annotated, Any, Generic, Literal, TypeAlias, TypeVar, Union
+from typing import Annotated, Any, Literal, TypeAlias, Union
 
 import debian.deb822 as deb822
 
@@ -28,31 +28,10 @@ import yaml
 
 from debusine.artifacts.models import BareDataCategory, RuntimeStatistics
 from debusine.client.models import LookupChildType
-
-_Get = TypeVar("_Get", covariant=True)
-
-
-# taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
-class classproperty(Generic[_Get]):
-    """
-    classproperty definition.
-
-    Decorator that converts a method with a single cls argument into a property
-    that can be accessed directly from the class.
-    """
-
-    def __init__(self, method: Callable[[Any], _Get]) -> None:
-        """Define __init__."""
-        self.fget = method
-
-    def __get__(
-        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
-    ) -> _Get:
-        """Define __get__."""
-        return self.fget(cls)
+from debusine.utils import DjangoChoicesEnum
 
 
-class TaskTypes(StrEnum):
+class TaskTypes(DjangoChoicesEnum):
     """Possible values for task_type."""
 
     WORKER = "Worker"
@@ -62,23 +41,13 @@ class TaskTypes(StrEnum):
     SIGNING = "Signing"
     WAIT = "Wait"
 
-    @classproperty
-    def choices(cls) -> list[tuple[str, str]]:
-        """To be compatible with django.db.models.TextChoices."""
-        return [(item, item) for item in cls]
 
-
-class WorkerType(StrEnum):
+class WorkerType(DjangoChoicesEnum):
     """The type of a Worker."""
 
     EXTERNAL = "external"
     CELERY = "celery"
     SIGNING = "signing"
-
-    @classproperty
-    def choices(cls) -> list[tuple[str, str]]:
-        """To be compatible with django.db.models.TextChoices."""
-        return [(item, item) for item in cls]
 
 
 class BackendType(StrEnum):

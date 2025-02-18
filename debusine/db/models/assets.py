@@ -121,7 +121,7 @@ class AssetUsageRoles(Roles):
 class Asset(models.Model):
     """Asset model."""
 
-    category = models.CharField(max_length=255, choices=AssetCategory.choices())
+    category = models.CharField(max_length=255, choices=AssetCategory.choices)
     workspace = models.ForeignKey(
         Workspace, on_delete=models.PROTECT, blank=True, null=True
     )

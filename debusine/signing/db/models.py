@@ -37,7 +37,7 @@ class AuditLog(models.Model):
         SIGN = "sign", "Sign"
         REGISTER = "register", "Register an externally-generated key"
 
-    purpose = models.CharField(max_length=7, choices=KeyPurpose.choices())
+    purpose = models.CharField(max_length=7, choices=KeyPurpose.choices)
     fingerprint = models.CharField(max_length=64)
     event = models.CharField(max_length=8, choices=Event.choices)
     data = models.JSONField()
@@ -138,7 +138,7 @@ class Key(models.Model):
 
     Purpose: TypeAlias = KeyPurpose
 
-    purpose = models.CharField(max_length=7, choices=Purpose.choices())
+    purpose = models.CharField(max_length=7, choices=Purpose.choices)
     fingerprint = models.CharField(max_length=64)
     private_key = models.JSONField()
     public_key = models.BinaryField()

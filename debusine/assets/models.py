@@ -10,24 +10,15 @@
 """Models used for asset data."""
 
 import abc
-from collections.abc import Generator
 from enum import StrEnum
 from typing import Any
+
+from debusine.utils import DjangoChoicesEnum
 
 try:
     import pydantic.v1 as pydantic
 except ImportError:
     import pydantic as pydantic  # type: ignore
-
-
-class DjangoChoicesEnum(StrEnum):
-    """Enable a StrEnum to be used for a Django choices field."""
-
-    @classmethod
-    def choices(cls) -> Generator[tuple[str, str]]:
-        """Return a Django model compatible set of choices."""
-        for item in cls:
-            yield (item.value, item.value)
 
 
 class AssetCategory(DjangoChoicesEnum):
