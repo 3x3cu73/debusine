@@ -14,9 +14,10 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
 from debusine.assets import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
     AssetCategory,
-    CloudProviderAccountData,
-    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
 )
@@ -75,11 +76,14 @@ class AssetManagerTests(TestCase):
         asset = self.playground.create_asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
             workspace=default_workspace,
-            data=CloudProviderAccountData(
-                provider_type=CloudProvidersType.AWS,
+            data=AWSProviderAccountData(
                 name="test",
-                credentials={},
-                entry_points=None,
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="access-key", secret_access_key="secret-key"
+                ),
             ).dict(),
             created_by=user,
         )
@@ -146,11 +150,14 @@ class AssetTests(TestCase):
         return Asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
             workspace=workspace,
-            data=CloudProviderAccountData(
-                provider_type=CloudProvidersType.AWS,
+            data=AWSProviderAccountData(
                 name="test",
-                credentials={},
-                entry_points=None,
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="access-key", secret_access_key="secret-key"
+                ),
             ).dict(),
             created_by=self.playground.get_default_user(),
         )

@@ -150,9 +150,8 @@ Expected changes
   <asset-cloud-provider-account>` with details of the provider account to
   use for this store, for backend choices where that is relevant.
 
-* Implement an Amazon S3 file store, with configuration holding the
-  necessary API keys.  ``get_url`` should be implemented using a `presigned
-  URL
+* Implement an Amazon S3 file store.  ``get_url`` should be implemented
+  using a `presigned URL
   <https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html>`__
   with a short expiration time, e.g. using `boto3
   <https://boto3.amazonaws.com/v1/documentation/api/latest/guide/s3-presigned-urls.html>`__.

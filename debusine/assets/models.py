@@ -12,7 +12,7 @@
 import abc
 from collections.abc import Generator
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any, Literal, Union
 
 try:
     import pydantic.v1 as pydantic
@@ -42,6 +42,10 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
         validate_assignment = True
         extra = pydantic.Extra.forbid
 
+
+class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
+    """An asset data model registered for use by `asset_class_from_category`."""
+
     def __init_subclass__(cls, category: AssetCategory, **kwargs: Any) -> None:
         """Register subclass in _data_models."""
         super().__init_subclass__(**kwargs)
@@ -67,7 +71,9 @@ class KeyPurpose(StrEnum):
     OPENPGP = "openpgp"
 
 
-class SigningKeyData(BaseAssetDataModel, category=AssetCategory.SIGNING_KEY):
+class SigningKeyData(
+    BaseRegisteredAssetDataModel, category=AssetCategory.SIGNING_KEY
+):
     """Data for a debusine:signing-key asset."""
 
     purpose: KeyPurpose
@@ -83,12 +89,29 @@ class CloudProvidersType(StrEnum):
     HETZNER = "hetzner"
 
 
-class CloudProviderAccountData(
-    BaseAssetDataModel, category=AssetCategory.CLOUD_PROVIDER_ACCOUNT
-):
-    """Data for a debusine:cloud-provider-account asset."""
+class AWSProviderAccountConfiguration(BaseAssetDataModel):
+    """Non-secret configuration for an AWS account."""
 
-    provider_type: CloudProvidersType
+    region_name: str
+
+
+class AWSProviderAccountCredentials(BaseAssetDataModel):
+    """Secret credentials for an AWS account."""
+
+    access_key_id: str
+    secret_access_key: str
+
+
+class AWSProviderAccountData(BaseAssetDataModel):
+    """Data for a debusine:cloud-provider-account asset for AWS."""
+
+    provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
     name: str
-    credentials: dict[str, Any]
-    entry_points: dict[str, Any] | None = None
+    configuration: AWSProviderAccountConfiguration
+    credentials: AWSProviderAccountCredentials
+
+
+CloudProviderAccountData = Annotated[
+    Union[AWSProviderAccountData], pydantic.Field(discriminator="provider_type")
+]
+_data_models[AssetCategory.CLOUD_PROVIDER_ACCOUNT] = CloudProviderAccountData

@@ -36,10 +36,11 @@ from debusine.artifacts.models import (
 )
 from debusine.artifacts.playground import ArtifactPlayground
 from debusine.assets import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
     AssetCategory,
     BaseAssetDataModel,
-    CloudProviderAccountData,
-    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
 )
@@ -1060,10 +1061,14 @@ class Playground(ArtifactPlayground):
         """Create a debusine:cloud-provider-account asset."""
         return self.create_asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
-            data=CloudProviderAccountData(
+            data=AWSProviderAccountData(
                 name="test",
-                provider_type=CloudProvidersType.AWS,
-                credentials={},
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="access-key", secret_access_key="secret-key"
+                ),
             ),
             workspace=workspace,
             created_by=created_by,

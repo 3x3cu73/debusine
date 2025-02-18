@@ -10,6 +10,9 @@
 """Models used for asset data."""
 
 from debusine.assets.models import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
     AssetCategory,
     BaseAssetDataModel,
     CloudProviderAccountData,
@@ -20,6 +23,9 @@ from debusine.assets.models import (
 )
 
 __all__ = [
+    "AWSProviderAccountConfiguration",
+    "AWSProviderAccountCredentials",
+    "AWSProviderAccountData",
     "AssetCategory",
     "BaseAssetDataModel",
     "CloudProviderAccountData",
