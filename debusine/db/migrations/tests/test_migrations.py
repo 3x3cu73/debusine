@@ -26,8 +26,8 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
-    KeyPurpose,
 )
+from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,

@@ -19,8 +19,8 @@ from django.conf import settings
 
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
-from debusine.artifacts.models import KeyPurpose, SigningResult
-from debusine.assets.models import AssetCategory
+from debusine.artifacts.models import SigningResult
+from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import (
     AssetPermissionCheckResponse,
     FilesResponseType,

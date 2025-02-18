@@ -39,10 +39,9 @@ from debusine.artifacts.models import (
     DebusineSigningInput,
     DebusineSigningOutput,
     EmptyArtifactData,
-    KeyPurpose,
     SigningResult,
 )
-from debusine.assets.models import AssetCategory
+from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.debusine import Debusine
 from debusine.client.models import (
     ArtifactResponse,

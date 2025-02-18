@@ -31,6 +31,7 @@ except ImportError:
 import debusine.artifacts.models as data_models
 from debusine import utils
 from debusine.artifacts.utils import files_in_meta_file_match_files
+from debusine.assets import KeyPurpose
 from debusine.client.models import (
     ArtifactCreateRequest,
     FileRequest,
@@ -889,7 +890,7 @@ class SigningOutputArtifact(LocalArtifact[data_models.DebusineSigningOutput]):
     @classmethod
     def create(
         cls,
-        purpose: data_models.KeyPurpose,
+        purpose: KeyPurpose,
         fingerprint: str,
         results: Iterable[data_models.SigningResult],
         files: Iterable[Path],

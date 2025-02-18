@@ -23,8 +23,8 @@ from typing import Any
 
 from debusine import utils
 from debusine.artifacts import Upload
-from debusine.artifacts.models import ArtifactCategory, KeyPurpose
-from debusine.assets.models import AssetCategory
+from debusine.artifacts.models import ArtifactCategory
+from debusine.assets import AssetCategory, KeyPurpose
 from debusine.client.models import (
     AssetPermissionCheckResponse,
     FilesResponseType,

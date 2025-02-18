@@ -13,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from debusine.artifacts.models import KeyPurpose
+from debusine.assets import KeyPurpose
 
 try:
     import pydantic.v1 as pydantic

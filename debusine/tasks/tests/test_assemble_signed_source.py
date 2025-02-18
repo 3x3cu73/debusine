@@ -29,9 +29,9 @@ from debusine.artifacts.models import (
     DebianBinaryPackage,
     DebusineSigningOutput,
     EmptyArtifactData,
-    KeyPurpose,
 )
 from debusine.artifacts.playground import ArtifactPlayground
+from debusine.assets import KeyPurpose
 from debusine.client.models import (
     ArtifactResponse,
     RelationsResponse,

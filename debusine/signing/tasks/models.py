@@ -9,7 +9,6 @@
 
 """Models used by debusine signing tasks."""
 
-from debusine.artifacts.models import KeyPurpose as ArtifactKeyPurpose
 from debusine.assets import KeyPurpose
 from debusine.tasks.models import (
     BaseDynamicTaskData,
@@ -35,7 +34,7 @@ class GenerateKeyData(BaseTaskData):
 class SignData(BaseTaskData):
     """In-memory task data for the Sign task."""
 
-    purpose: ArtifactKeyPurpose
+    purpose: KeyPurpose
     unsigned: LookupMultiple
     key: str
 

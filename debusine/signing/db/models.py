@@ -15,6 +15,7 @@ from typing import Any, BinaryIO, ClassVar, TYPE_CHECKING, TypeAlias
 from django.conf import settings
 from django.db import models
 
+from debusine.assets import KeyPurpose
 from debusine.signing.models import ProtectedKey, ProtectedKeyNaCl, SigningMode
 from debusine.signing.openssl import openssl_generate, x509_fingerprint
 from debusine.signing.sbsign import sbsign
@@ -24,13 +25,6 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 else:
     TypedModelMeta = object
-
-
-class _KeyPurpose(models.TextChoices):
-    """Choices for Key.purpose."""
-
-    UEFI = "uefi", "UEFI Secure Boot"
-    OPENPGP = "openpgp", "OpenPGP"
 
 
 class AuditLog(models.Model):
@@ -43,7 +37,7 @@ class AuditLog(models.Model):
         SIGN = "sign", "Sign"
         REGISTER = "register", "Register an externally-generated key"
 
-    purpose = models.CharField(max_length=7, choices=_KeyPurpose.choices)
+    purpose = models.CharField(max_length=7, choices=KeyPurpose.choices())
     fingerprint = models.CharField(max_length=64)
     event = models.CharField(max_length=8, choices=Event.choices)
     data = models.JSONField()
@@ -71,15 +65,15 @@ class KeyManager(models.Manager["Key"]):
     def get_fingerprint(
         self,
         *,
-        purpose: _KeyPurpose,
+        purpose: KeyPurpose,
         public_key: bytes,
         log_file: BinaryIO | None = None,
     ) -> str:
         """Get the fingerprint for a public key."""
         match purpose:
-            case _KeyPurpose.UEFI:
+            case KeyPurpose.UEFI:
                 return x509_fingerprint(public_key, log_file=log_file)
-            case _KeyPurpose.OPENPGP:
+            case KeyPurpose.OPENPGP:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_fingerprint
@@ -90,14 +84,14 @@ class KeyManager(models.Manager["Key"]):
 
     def generate(
         self,
-        purpose: _KeyPurpose,
+        purpose: KeyPurpose,
         description: str,
         created_by_work_request_id: int,
         log_file: BinaryIO | None = None,
     ) -> "Key":
         """Generate a new key."""
         match purpose:
-            case _KeyPurpose.UEFI:
+            case KeyPurpose.UEFI:
                 # For now we just hardcode the certificate lifetime: 15
                 # years is enough to extend from the start of the
                 # development period of a Debian release to the end of
@@ -106,7 +100,7 @@ class KeyManager(models.Manager["Key"]):
                 private_key, public_key = openssl_generate(
                     description, days, log_file=log_file
                 )
-            case _KeyPurpose.OPENPGP:
+            case KeyPurpose.OPENPGP:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_generate
@@ -142,9 +136,9 @@ class Key(models.Model):
 
     objects = KeyManager()
 
-    Purpose: TypeAlias = _KeyPurpose
+    Purpose: TypeAlias = KeyPurpose
 
-    purpose = models.CharField(max_length=7, choices=Purpose.choices)
+    purpose = models.CharField(max_length=7, choices=Purpose.choices())
     fingerprint = models.CharField(max_length=64)
     private_key = models.JSONField()
     public_key = models.BinaryField()
@@ -182,7 +176,7 @@ class Key(models.Model):
         `signature_path` will be overwritten with the resulting signature.
         """
         match (self.purpose, mode):
-            case _KeyPurpose.UEFI, SigningMode.ATTACHED | SigningMode.DETACHED:
+            case KeyPurpose.UEFI, SigningMode.ATTACHED | SigningMode.DETACHED:
                 sbsign(
                     self.stored_private_key,
                     self.public_key,
@@ -191,7 +185,7 @@ class Key(models.Model):
                     detached=(mode == SigningMode.DETACHED),
                     log_file=log_file,
                 )
-            case _KeyPurpose.OPENPGP, SigningMode.CLEAR:
+            case KeyPurpose.OPENPGP, SigningMode.CLEAR:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_sign
@@ -202,7 +196,7 @@ class Key(models.Model):
                     data_path=data_path,
                     signature_path=signature_path,
                 )
-            case _KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
+            case KeyPurpose.OPENPGP, SigningMode.DEBSIGN:
                 # Imported late because the gpg module has to be installed as a
                 # .deb.
                 from debusine.signing.gnupg import gpg_debsign

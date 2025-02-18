@@ -19,6 +19,8 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.assets import KeyPurpose
+
 
 class BaseArtifactDataModel(pydantic.BaseModel):
     """Base pydantic model for bare/artifact data and their components."""
@@ -678,13 +680,6 @@ class DebianAutopkgtest(ArtifactData):
     def get_label(self) -> str:
         """Return a short human-readable label for the artifact."""
         return self.source_package.name
-
-
-class KeyPurpose(enum.StrEnum):
-    """The purpose of a key."""
-
-    UEFI = "uefi"
-    OPENPGP = "openpgp"
 
 
 class DebusineSigningInput(ArtifactData):

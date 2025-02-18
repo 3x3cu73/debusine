@@ -20,17 +20,21 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
-class AssetCategory(StrEnum):
-    """Possible asset categories."""
-
-    CLOUD_PROVIDER_ACCOUNT = "debusine:cloud-provider-account"
-    SIGNING_KEY = "debusine:signing-key"
+class DjangoChoicesEnum(StrEnum):
+    """Enable a StrEnum to be used for a Django choices field."""
 
     @classmethod
     def choices(cls) -> Generator[tuple[str, str]]:
         """Return a Django model compatible set of choices."""
         for item in cls:
             yield (item.value, item.value)
+
+
+class AssetCategory(DjangoChoicesEnum):
+    """Possible asset categories."""
+
+    CLOUD_PROVIDER_ACCOUNT = "debusine:cloud-provider-account"
+    SIGNING_KEY = "debusine:signing-key"
 
 
 class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
@@ -60,7 +64,7 @@ def asset_class_from_category(
     return _data_models[category]
 
 
-class KeyPurpose(StrEnum):
+class KeyPurpose(DjangoChoicesEnum):
     """Choices for SigningKey.purpose."""
 
     UEFI = "uefi"

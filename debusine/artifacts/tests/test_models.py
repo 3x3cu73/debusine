@@ -17,6 +17,7 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 import debusine.artifacts.models as data_models
+from debusine.assets.models import KeyPurpose
 from debusine.tasks.models import TaskTypes
 
 
@@ -676,7 +677,7 @@ class DebusineSigningOutputTest(TestCase):
     def test_get_label(self) -> None:
         """get_label returns None."""
         data = data_models.DebusineSigningOutput(
-            purpose=data_models.KeyPurpose.UEFI,
+            purpose=KeyPurpose.UEFI,
             fingerprint="123456ABCD",
             results=[],
         )
