@@ -170,6 +170,9 @@ class FileStore(models.Model):
     total_size = models.BigIntegerField(default=0, editable=False)
     soft_max_size = models.BigIntegerField(blank=True, null=True)
     max_size = models.BigIntegerField(blank=True, null=True)
+    provider_account = models.ForeignKey(
+        "Asset", blank=True, null=True, on_delete=models.PROTECT
+    )
 
     class Meta(TypedModelMeta):
         triggers = [
