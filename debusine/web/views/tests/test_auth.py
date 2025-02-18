@@ -34,6 +34,26 @@ from debusine.web.views.tests.utils import (
 class LoginViewTests(TestCase):
     """Tests for the LoginView class."""
 
+    def test_get(self) -> None:
+        """Test plain get, no next= argument."""
+        response = self.client.get(reverse("login"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/")
+
+    def test_get_valid_next(self) -> None:
+        """Test plain get, valid next= argument."""
+        response = self.client.get(reverse("login") + "?next=/foo")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/foo")
+
+    def test_get_invalid_next(self) -> None:
+        """Test plain get, invalid next= argument."""
+        response = self.client.get(
+            reverse("login") + "?next=https://example.com"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/")
+
     def test_successful_login(self) -> None:
         """Successful login redirect to the homepage with authenticated user."""
         username = "testuser"

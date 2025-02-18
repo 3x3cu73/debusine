@@ -51,8 +51,7 @@ class LoginView(BaseUIView, auth_views.LoginView):
         self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponse:
         """Store the ?next argument in the session."""
-        if next_url := request.GET.get("next"):
-            request.session["sso_callback_next_url"] = next_url
+        request.session["sso_callback_next_url"] = self.get_success_url()
         return super().get(request, *args, **kwargs)
 
     def get_context_data(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
