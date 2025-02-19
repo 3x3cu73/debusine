@@ -1,8 +1,7 @@
-{% extends "web/_base.html" %}
+{% extends base_template %}
 {% load static %}
-{% block title %}Log in{% endblock %}
 {% block content %}
-    <h1 class="mb-3">Log in</h1>
+    <h1 class="mb-3">{{ title }}</h1>
     {% if request.signon %}
         <h2 class="mb-3">Log in with an external account</h2>
         <ul class="list-group mb-4">
