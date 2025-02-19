@@ -30,6 +30,7 @@ class CreateExperimentWorkspace(
     """Task that creates a workspace for experiments."""
 
     TASK_VERSION = 1
+    TASK_NAME = "create_experiment_workspace"
 
     def get_experiment_workspace_name(self) -> str:
         """Build the name of the experiment workspace."""
