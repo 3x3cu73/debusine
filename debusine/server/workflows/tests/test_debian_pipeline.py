@@ -102,7 +102,9 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
         )
 
     def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:

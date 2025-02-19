@@ -89,6 +89,7 @@ class Piuparts(
         )
         assert isinstance(base_tgz.data, DebianSystemTarball)
 
+        package_names = []
         for binary_artifact in input_binary_artifacts:
             self.ensure_artifact_categories(
                 configuration_key="input.binary_artifact",
@@ -101,7 +102,7 @@ class Piuparts(
             assert isinstance(
                 binary_artifact.data, (BinaryPackages, DebianUpload)
             )
-            package_name = get_source_package_name(binary_artifact.data)
+            package_names.append(get_source_package_name(binary_artifact.data))
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
 
@@ -113,7 +114,7 @@ class Piuparts(
             ).id,
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             base_tgz_id=base_tgz.id,
-            subject=package_name,
+            subject=" ".join(sorted(package_names)),
             runtime_context=runtime_context,
         )
 

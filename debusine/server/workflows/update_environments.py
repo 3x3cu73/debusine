@@ -28,6 +28,7 @@ from debusine.tasks.models import (
     SystemImageBuildData,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 @dataclass(frozen=True)
@@ -184,6 +185,14 @@ class UpdateEnvironmentsWorkflow(
                     artifact_filters={"category": category},
                 ),
             )
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data for this workflow."""
+        return BaseDynamicTaskData(
+            subject=self.data.vendor,
+        )
 
     def populate(self) -> None:
         """Create child work requests for all targets and architectures."""

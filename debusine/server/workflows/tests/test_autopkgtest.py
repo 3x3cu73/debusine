@@ -18,7 +18,7 @@ from debusine.artifacts.models import (
     DebusinePromise,
 )
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import (
     AutopkgtestWorkflow,
     Workflow,
@@ -407,6 +407,31 @@ class AutopkgtestWorkflowTests(TestCase):
             AutopkgtestWorkflow(autopkgtest).populate()
             children = list(WorkRequest.objects.filter(parent=autopkgtest))
             self.assertEqual(len(children), len(architectures))
+
+    def test_compute_dynamic_data(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+        wr = self.playground.create_workflow(
+            task_name="autopkgtest",
+            task_data=AutopkgtestWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = AutopkgtestWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
+        )
 
     def test_label(self) -> None:
         """Test get_label."""

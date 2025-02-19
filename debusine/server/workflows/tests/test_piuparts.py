@@ -10,10 +10,25 @@
 """Unit tests for the piuparts workflow."""
 from typing import Any
 
+from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
-from debusine.db.models import WorkRequest
+from debusine.db.models import TaskDatabase, WorkRequest
+from debusine.server.workflows import Workflow
+from debusine.server.workflows.base import orchestrate_workflow
+from debusine.server.workflows.models import (
+    BaseWorkflowData,
+    PiupartsWorkflowData,
+    SbuildWorkflowData,
+)
 from debusine.server.workflows.piuparts import PiupartsWorkflow
-from debusine.tasks.models import TaskTypes
+from debusine.tasks.models import (
+    BaseDynamicTaskData,
+    LookupMultiple,
+    SbuildData,
+    SbuildInput,
+    TaskTypes,
+)
+from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -194,6 +209,193 @@ class PiupartsWorkflowTests(TestCase):
                 "extra_repositories": None,
             },
         )
+
+    def test_compute_dynamic_data_binary_package(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = PiupartsWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(subject="hello"),
+        )
+
+    def test_compute_dynamic_data_binary_packages(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_packages_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = PiupartsWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(subject="hello"),
+        )
+
+    def test_compute_dynamic_data_multiple_source_packages(self) -> None:
+        binary_artifact_1 = (
+            self.playground.create_minimal_binary_packages_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        binary_artifact_2 = (
+            self.playground.create_minimal_binary_packages_artifact(
+                srcpkg_name="linux-base"
+            )
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [binary_artifact_1.id, binary_artifact_2.id]
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = PiupartsWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(subject="hello linux-base"),
+        )
+
+    def test_compute_dynamic_data_collection_raise_error(self) -> None:
+        binary_artifact = (
+            self.playground.create_debian_environments_collection()
+        )
+        wr = self.playground.create_workflow(
+            task_name="piuparts",
+            task_data=PiupartsWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [f"{binary_artifact.id}@collections"]
+                ),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = PiupartsWorkflow(wr)
+
+        with self.assertRaisesRegex(
+            LookupError,
+            f"^'{binary_artifact.id}@collections' is of type 'collection' "
+            f"instead of expected 'artifact_or_promise'",
+        ):
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+
+    def test_compute_dynamic_data_binary_promises(self) -> None:
+        source_artifact = self.playground.create_source_artifact()
+
+        with preserve_task_registry():
+
+            class ExamplePipeline(
+                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            ):
+                """
+                Pipeline workflow that provides a promise (e.g. by Sbuild).
+
+                Piuparts will use the promise.
+                """
+
+                def populate(self) -> None:
+                    """Populate the pipeline."""
+                    sbuild = self.work_request.create_child(
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="sbuild",
+                        task_data=SbuildWorkflowData(
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
+                            target_distribution="debian:sid",
+                            architectures=["amd64"],
+                        ),
+                    )
+                    sbuild = sbuild.create_child(
+                        task_name="sbuild",
+                        task_data=SbuildData(
+                            input=SbuildInput(
+                                source_artifact=source_artifact.id
+                            ),
+                            host_architecture="amd64",
+                            environment="debian/match:codename=sid",
+                        ),
+                    )
+                    self.provides_artifact(
+                        sbuild,
+                        ArtifactCategory.BINARY_PACKAGE,
+                        "build-arm64",
+                        data={"source_package_name": "linux-base"},
+                    )
+                    self.provides_artifact(
+                        sbuild,
+                        ArtifactCategory.BINARY_PACKAGE,
+                        "build-amd64",
+                        data={
+                            "architecture": "amd64",
+                            "source_package_name": "hello",
+                        },
+                    )
+                    self.provides_artifact(
+                        sbuild,
+                        ArtifactCategory.BINARY_PACKAGE,
+                        "build-i386",
+                        data={
+                            "architecture": "i386",
+                        },
+                    )
+
+                    self.work_request.create_child(
+                        task_type=TaskTypes.WORKFLOW,
+                        task_name="piuparts",
+                        task_data=PiupartsWorkflowData(
+                            binary_artifacts=LookupMultiple.parse_obj(
+                                [
+                                    "internal@collections/name:build-amd64",
+                                    "internal@collections/name:build-arm64",
+                                    "internal@collections/name:build-i386",
+                                ]
+                            ),
+                            vendor="debian",
+                            codename="sid",
+                        ),
+                    )
+
+            root = self.playground.create_workflow(task_name="examplepipeline")
+            root.mark_running()
+            orchestrate_workflow(root)
+
+            piuparts = WorkRequest.objects.get(
+                task_type=TaskTypes.WORKFLOW,
+                task_name="piuparts",
+            )
+
+            computed_data = PiupartsWorkflow(piuparts).compute_dynamic_data(
+                TaskDatabase(piuparts)
+            )
+            self.assertEqual(
+                computed_data, BaseDynamicTaskData(subject="hello linux-base")
+            )
 
     @context.disable_permission_checks()
     def test_get_label(self) -> None:

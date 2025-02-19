@@ -14,7 +14,8 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Collection as AbcCollection
+from collections.abc import Iterable, Sequence
 from typing import Any, TypeVar, TypedDict, cast
 
 from django.contrib.auth.models import AnonymousUser
@@ -25,7 +26,10 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebianBinaryPackage,
     DebianBinaryPackages,
+    DebianPackageBuildLog,
+    DebianSourcePackage,
     DebianUpload,
+    get_source_package_name,
 )
 from debusine.client.models import (
     LookupChildType,
@@ -560,6 +564,86 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
             expected=[ArtifactCategory.SOURCE_PACKAGE],
         )
         return lookup
+
+    @classmethod
+    def get_source_package_names(
+        cls,
+        results: Sequence[LookupResult],
+        *,
+        configuration_key: str,
+        artifact_expected_categories: AbcCollection[ArtifactCategory],
+    ) -> list[str]:
+        """
+        Return a sorted list of source package names from results.
+
+        It ensures that:
+
+        - The `LookupResult` objects contain either an artifact or promise.
+        - Artifacts belong to the artifact_expected_categories.
+        - If `LookupResult` is a promise: extracts the name from the promise
+          data "source_package_name".
+
+        :param results: A sequence of `LookupResult` objects representing
+          artifacts to be processed. Each entry is expected to be either an
+          artifact or a promise.
+        :param configuration_key: A string used by
+          `cls.ensure_artifact_categories` for the exception message.
+        :param artifact_expected_categories: valid `ArtifactCategory` that
+          artifacts must belong to.
+        :return: A sorted list of source package names.
+        """
+        source_package_names = set()
+
+        for result in results:
+            # lookup_multiple expect_type: only artifacts or promises
+            match result.result_type:
+                case CollectionItem.Types.ARTIFACT:
+                    assert result.artifact is not None
+                    category = result.artifact.category
+
+                    cls.ensure_artifact_categories(
+                        configuration_key=configuration_key,
+                        category=category,
+                        expected=artifact_expected_categories,
+                    )
+                    artifact_data = result.artifact.create_data()
+
+                    assert isinstance(
+                        artifact_data,
+                        (
+                            DebianSourcePackage,
+                            DebianUpload,
+                            DebianBinaryPackage,
+                            DebianBinaryPackages,
+                            DebianPackageBuildLog,
+                        ),
+                    )
+                    source_package_names.add(
+                        get_source_package_name(artifact_data)
+                    )
+
+                case _:
+                    # Makes coverage happy
+                    # It's a promise.
+                    assert result.result_type == CollectionItem.Types.BARE
+                    assert result.collection_item is not None
+
+                    cls.ensure_artifact_categories(
+                        configuration_key=configuration_key,
+                        category=result.collection_item.data[
+                            "promise_category"
+                        ],
+                        expected=artifact_expected_categories,
+                    )
+
+                    if (
+                        package_name := result.collection_item.data.get(
+                            "source_package_name"
+                        )
+                    ) is not None:
+                        source_package_names.add(package_name)
+
+        return sorted(source_package_names)
 
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:

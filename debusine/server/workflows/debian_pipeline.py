@@ -75,7 +75,8 @@ class DebianPipelineWorkflow(
         """Compute dynamic data for this workflow."""
         source_data = self.source_package_data
         return BaseDynamicTaskData(
-            parameter_summary=f"{source_data.name}_{source_data.version}"
+            subject=source_data.name,
+            parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
     def populate(self) -> None:
