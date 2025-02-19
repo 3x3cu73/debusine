@@ -1211,7 +1211,11 @@ class WorkRequest(models.Model):
                     TaskTypes(self.task_type), self.task_name
                 )
                 task = task_cls(
-                    task_data=self.task_data,
+                    task_data=(
+                        self.configured_task_data
+                        if self.configured_task_data is not None
+                        else self.task_data
+                    ),
                     dynamic_task_data=self.dynamic_task_data,
                 )
             case (TaskTypes.WORKFLOW, _):

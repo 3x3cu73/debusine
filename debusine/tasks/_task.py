@@ -42,6 +42,7 @@ from typing import (
     Generic,
     IO,
     Literal,
+    Self,
     TYPE_CHECKING,
     TextIO,
     TypeVar,
@@ -97,6 +98,13 @@ class TaskConfigError(Exception):
         """
         super().__init__(message)
         self.original_exception = original_exception
+
+    def add_parent_message(self, msg: str) -> None:
+        """Prepend the error message with one from the containing scope."""
+        if self.args[0]:
+            self.args = (f"{msg}: {self.args[0]}",)
+        else:
+            self.args = (msg,)
 
     def __str__(self) -> str:
         """
@@ -249,6 +257,18 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         self._debug_log_files_directory: None | (
             tempfile.TemporaryDirectory[str]
         ) = None
+
+    def instantiate_with_new_data(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> Self:
+        """Create a new task like this one, with different data."""
+        new_task = self.__class__(task_data, dynamic_task_data)
+        new_task.work_request_id = self.work_request_id
+        new_task.workspace_name = self.workspace_name
+        new_task.worker_host_architecture = self.worker_host_architecture
+        return new_task
 
     def append_to_log_file(self, filename: str, lines: list[str]) -> None:
         """

@@ -372,6 +372,8 @@ class TaskDatabase(TaskDatabaseInterface):
         # of compute_dynamic_data becomes too expensive to run twice
         early_dynamic_task_data = task.compute_dynamic_data(self)
         if early_dynamic_task_data is None:
+            # TODO: remove this check once compute_dynamic_data is changed to
+            # never return None
             self.work_request.dynamic_task_data = None
             self.work_request.save()
             return
@@ -381,20 +383,25 @@ class TaskDatabase(TaskDatabaseInterface):
             early_dynamic_task_data.subject,
             early_dynamic_task_data.configuration_context,
         )
-        orig_data = task.data
+        self.work_request.configured_task_data = configured_task_data
+
         try:
-            try:
-                task.data = task.task_data_type(**configured_task_data)
-            except ValueError as exc:
-                raise TaskConfigError(
-                    "Configured task data is invalid", original_exception=exc
-                )
-            self.work_request.configured_task_data = configured_task_data
+            # Ideally we could use self.work_request.get_task
+            # However, if a worker was previously assigned we cannot pass it
+            # again, losing significant information in BaseTask's attributes.
+            # We therefore delegate to BaseTask, which knows how to preserve
+            # information set after instantiation.
+            configured_task = task.instantiate_with_new_data(
+                configured_task_data
+            )
+        except TaskConfigError as exc:
+            exc.add_parent_message("Configured task data is invalid")
+            raise
 
-            dynamic_task_data = task.compute_dynamic_data(self)
-        finally:
-            task.data = orig_data
+        dynamic_task_data = configured_task.compute_dynamic_data(self)
 
+        # TODO: remove this check once compute_dynamic_data is changed to never
+        # return None
         if dynamic_task_data is not None:
             if config_collection is not None:
                 dynamic_task_data.task_configuration_id = config_collection.pk
