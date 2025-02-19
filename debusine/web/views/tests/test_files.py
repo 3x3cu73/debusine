@@ -361,11 +361,15 @@ class FileDownloadMixinTests(ViewTestMixin, TestCase):
             "debusine.server.file_backend.local.LocalFileBackendEntry.get_url",
             autospec=True,
             return_value=destination_url,
-        ):
+        ) as mock_get_url:
             response = self.get_stream_response(self.file)
             self.assertEqual(response.status_code, status.HTTP_302_FOUND)
             assert isinstance(response, HttpResponseRedirectBase)
             self.assertEqual(response.url, destination_url)
+            ui_info = FileUI.from_file_in_artifact(self.file)
+            mock_get_url.assert_called_once_with(
+                mock.ANY, content_type=ui_info.content_type
+            )
 
 
 class FileWidgetTests(ViewTestMixin, TestCase):
