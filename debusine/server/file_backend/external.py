@@ -9,6 +9,8 @@
 
 """Implementation of external file backends."""
 
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Self
 
@@ -44,6 +46,10 @@ class ExternalDebianSuiteFileBackendEntry(
         relative_url = file_in_store.data["relative_url"]
         assert isinstance(relative_url, str)
         return cls(backend=backend, identifier=relative_url)
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        return self.get_url()
 
     def get_local_path(self) -> None:
         """
@@ -142,3 +148,12 @@ class ExternalDebianSuiteFileBackend(
             data={'relative_url': relative_url},
         )
         return db_file
+
+    def list_entries(
+        self,
+        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+    ) -> Generator[ExternalDebianSuiteFileBackendEntry, None, None]:
+        """Yield entries in this backend."""
+        # We cannot currently iterate over all files in an external suite
+        # (though in principle it should be possible).
+        raise NotImplementedError()

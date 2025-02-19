@@ -18,7 +18,13 @@ from unittest import mock
 from django.utils import timezone
 
 from debusine.db.context import context
-from debusine.db.models import Artifact, FileInArtifact, FileStore, FileUpload
+from debusine.db.models import (
+    Artifact,
+    File,
+    FileInArtifact,
+    FileStore,
+    FileUpload,
+)
 from debusine.django.management.tests import call_command
 from debusine.project import settings
 from debusine.server.management.commands.vacuum_storage import Command
@@ -50,11 +56,11 @@ class VacuumStorageCommandTests(TestCase):
         settings.DEBUSINE_STORE_DIRECTORY = self.debusine_store_directory
 
         # Use the default FileStore using a new base_directory
-        file_store = FileStore.default()
-        file_store.configuration["base_directory"] = (
+        self.file_store = FileStore.default()
+        self.file_store.configuration["base_directory"] = (
             settings.DEBUSINE_STORE_DIRECTORY
         )
-        file_store.save()
+        self.file_store.save()
 
         # Use a new directory for the uploads
         self.debusine_upload_directory = str(self.create_temporary_directory())
@@ -382,22 +388,35 @@ class VacuumStorageCommandTests(TestCase):
 
         self.assertFalse(orphan_file.exists())
 
-    def test_file_in_store_db_missing_from_disk(self) -> None:
-        """File is referenced by the DB but not in disk in the store."""
-        with context.disable_permission_checks():
-            path_in_artifact = "README"
-            artifact, _ = self.playground.create_artifact(
-                paths=[path_in_artifact], create_files=True
-            )
+    def test_file_in_store_db_missing_from_storage(self) -> None:
+        """File is referenced by the DB but not in storage."""
+        path_in_artifact = "README"
+        artifact, _ = self.playground.create_artifact(
+            paths=[path_in_artifact], create_files=True
+        )
 
-            file_path = self.get_local_file_path(artifact, path_in_artifact)
-            file_path.unlink()
+        file_path = self.get_local_file_path(artifact, path_in_artifact)
+        hash_hex = File.calculate_hash(file_path).hex()
+
+        memory_file_store = FileStore.objects.create(
+            name="memory",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "memory"},
+        )
+        memory_file = memory_file_store.get_backend_object().add_file(file_path)
+
+        file_path.unlink()
+        memory_file_store.get_backend_object().get_entry(memory_file).remove()
 
         stdout, stderr, exitcode = call_command("vacuum_storage")
 
         self.assertEqual(stdout, "")
         self.assertEqual(
-            stderr, f"File in FileStore but not on disk: {file_path}\n"
+            stderr,
+            f"File in FileStore {self.file_store.name} but not in storage: "
+            f"{file_path}\n"
+            f"File in FileStore {memory_file_store.name} but not in storage: "
+            f"{hash_hex}\n",
         )
         self.assertEqual(exitcode, 1)
 

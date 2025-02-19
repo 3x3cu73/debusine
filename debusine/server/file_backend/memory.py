@@ -13,7 +13,8 @@ import contextlib
 import io
 import logging
 from collections import defaultdict
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path
 from typing import Self
 
@@ -43,6 +44,10 @@ class MemoryFileBackendEntry(
         """Make an entry based on a `File`."""
         hash_hex = fileobj.hash_digest.hex()
         return cls(backend=backend, identifier=hash_hex)
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        return self._identifier
 
     def get_local_path(self) -> None:
         """Return None: no local paths for in-memory files."""
@@ -95,3 +100,18 @@ class MemoryFileBackend(FileBackendInterface[MemoryFileBackendConfiguration]):
         hash_hex = fileobj.hash_digest.hex()
         with io.BytesIO(self.storage[hash_hex]) as out:
             yield out
+
+    def list_entries(
+        self,
+        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+    ) -> Generator[MemoryFileBackendEntry, None, None]:
+        """
+        Yield entries in this backend.
+
+        The `mtime_filter` parameter from the interface is not currently
+        implemented, because this backend does not record file modification
+        times.
+        """
+        assert mtime_filter is None
+        for hash_hex in self.storage:
+            yield MemoryFileBackendEntry(backend=self, identifier=hash_hex)

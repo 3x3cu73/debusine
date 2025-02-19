@@ -20,6 +20,7 @@ from django.utils import timezone
 from debusine.db.models import FileInStore, FileStore, FileUpload
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.project import settings
+from debusine.server.file_backend.interface import FileBackendEntryInterface
 
 
 class Command(DebusineBaseCommand):
@@ -38,7 +39,7 @@ class Command(DebusineBaseCommand):
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Run the checks and fixes."""
         dry_run = options["dry_run"]
-        self._fix_files_store_directory(dry_run=dry_run)
+        self._delete_unreferenced_files(dry_run=dry_run)
         self._delete_empty_directories_in_the_store_directory(dry_run=dry_run)
         self._delete_unfinished_uploads(dry_run=dry_run)
         self._delete_orphan_files_from_upload_directory(dry_run=dry_run)
@@ -56,24 +57,33 @@ class Command(DebusineBaseCommand):
             )
         )
 
-    def _fix_files_store_directory(self, *, dry_run: bool) -> None:
-        """Fix files in the store directory that are not used by the DB."""
+    def _delete_unreferenced_files(self, *, dry_run: bool) -> None:
+        """Delete files in stores that are not referenced by the DB."""
         self.print_verbose("Checking orphan files from stores")
-        store_directory_files = self._list_directory(
-            settings.DEBUSINE_STORE_DIRECTORY,
-            files_only=True,
-            filters=[self._path_older_than_one_day],
-        )
+        one_day_ago = datetime.now() - timedelta(days=1)
 
-        store_db_files = self._file_paths_from_files_in_file_stores_db()
+        # We consider only files older than a day old in order to allow a
+        # grace period for files that are in the process of being created,
+        # to avoid possible race conditions where this job deletes them
+        # while we're still in the middle of creating references to them.
+        # TODO: At the moment we can only filter by mtime in local backends,
+        # although this isn't an inherent limitation.
+        for store in FileStore.objects.filter(
+            backend=FileStore.BackendChoices.LOCAL
+        ):
+            established_entries_in_storage = set(
+                store.get_backend_object().list_entries(
+                    mtime_filter=lambda mtime: mtime < one_day_ago
+                )
+            )
+            entries_in_db = self._entries_from_files_in_file_store_db(store)
+            entries_to_delete = established_entries_in_storage - entries_in_db
 
-        files_to_delete = store_directory_files - store_db_files
+            for entry_to_delete in entries_to_delete:
+                if not dry_run:
+                    entry_to_delete.remove()
 
-        for file_to_delete in files_to_delete:
-            if not dry_run:
-                file_to_delete.unlink(missing_ok=True)
-
-            self.print_verbose(f"Deleted {file_to_delete}")
+                self.print_verbose(f"Deleted {entry_to_delete}")
 
     @staticmethod
     def _path_older_than_one_day(path: Path) -> bool:
@@ -174,44 +184,44 @@ class Command(DebusineBaseCommand):
 
     def _report_missing_files_stores_referenced_by_the_db(self) -> bool:
         """
-        Report DB referencing files that do not exist in disk.
+        Report DB referencing files that do not exist in storage.
 
         It cannot be fixed automatically.
         """
         self.print_verbose("Checking missing files from stores")
+        ok = True
 
-        files_in_disk = self._list_directory(
-            settings.DEBUSINE_STORE_DIRECTORY, files_only=True
-        )
+        for store in FileStore.objects.order_by("id"):
+            # TODO: We should do this in a way that doesn't require holding
+            # both sets in memory.
+            entries_in_storage = set(store.get_backend_object().list_entries())
+            entries_in_db = self._entries_from_files_in_file_store_db(store)
+            orphan_entries = entries_in_db - entries_in_storage
 
-        files_in_db = self._file_paths_from_files_in_file_stores_db()
+            for orphan_entry in orphan_entries:
+                self.stderr.write(
+                    f"File in FileStore {store.name} but not in storage: "
+                    f"{orphan_entry}"
+                )
 
-        orphan_files = files_in_db - files_in_disk
+            ok = ok and (len(orphan_entries) == 0)
 
-        for orphan_file in orphan_files:
-            self.stderr.write(
-                f"File in FileStore but not on disk: {orphan_file}"
-            )
-
-        return len(orphan_files) == 0
+        return ok
 
     @staticmethod
-    def _file_paths_from_files_in_file_stores_db() -> set[Path]:
-        files_in_db: set[Path] = set()
-
-        for store in FileStore.objects.all():
-            store_backend = store.get_backend_object()
-            # TODO: This should probably also filter to files that are in
-            # any of the scopes configured to use this store.  After
-            # `debusine-admin scope manage --remove-file-store`, it's
-            # possible for the store to contain files that are no longer in
-            # any of its scopes, and those should be cleaned up.
-            for file_in_store in FileInStore.objects.filter(store=store):
-                path = store_backend.get_local_path(file_in_store.file)
-                assert path is not None
-                files_in_db.add(path)
-
-        return files_in_db
+    def _entries_from_files_in_file_store_db(
+        store: FileStore,
+    ) -> set[FileBackendEntryInterface[Any, Any]]:
+        store_backend = store.get_backend_object()
+        # TODO: This should probably also filter to files that are in any of
+        # the scopes configured to use this store.  After `debusine-admin
+        # scope manage --remove-file-store`, it's possible for the store to
+        # contain files that are no longer in any of its scopes, and those
+        # should be cleaned up.
+        return {
+            store_backend.get_entry(file_in_store.file)
+            for file_in_store in FileInStore.objects.filter(store=store)
+        }
 
     def _report_missing_files_referenced_by_db_file_upload(self) -> bool:
         """Report DB referencing upload files that do not exist in disk."""

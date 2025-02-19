@@ -13,14 +13,16 @@ from unittest import mock
 
 from debusine.db.models import FileInStore, FileStore
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.file_backend.memory import MemoryFileBackend
+from debusine.server.file_backend.memory import (
+    MemoryFileBackend,
+    MemoryFileBackendEntry,
+)
 from debusine.test.django import TestCase
+from debusine.test.utils import data_generator
 
 
 class MemoryFileBackendTests(TestCase):
     """Tests for MemoryFileBackend."""
-
-    playground_needed = False
 
     def setUp(self) -> None:
         """Initialize file backend to be tested."""
@@ -36,6 +38,12 @@ class MemoryFileBackendTests(TestCase):
         """Remove test memory storage."""
         MemoryFileBackend.storages.pop("test_memory", None)
         super().tearDown()
+
+    def test_entry_str(self) -> None:
+        """MemoryFileBackendEntry.__str__ returns the hex digest."""
+        file = self.playground.create_file_in_backend(self.backend)
+        entry = self.backend.get_entry(file)
+        self.assertEqual(str(entry), file.sha256.hex())
 
     def test_get_local_path(self) -> None:
         """MemoryFileBackend.get_local_path returns None."""
@@ -123,3 +131,22 @@ class MemoryFileBackendTests(TestCase):
         entry = self.backend.get_entry(file)
         entry.remove()
         entry.remove()
+
+    def test_list_entries(self) -> None:
+        """MemoryFileBackend.list_entries returns all entries in the backend."""
+        data_gen = data_generator(16)
+        files = [
+            self.playground.create_file_in_backend(
+                self.backend, contents=next(data_gen)
+            )
+            for _ in range(10)
+        ]
+        self.assertCountEqual(
+            self.backend.list_entries(),
+            [
+                MemoryFileBackendEntry(
+                    backend=self.backend, identifier=file.sha256.hex()
+                )
+                for file in files
+            ],
+        )
