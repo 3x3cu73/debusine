@@ -10,11 +10,8 @@
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    KeyPurpose,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest

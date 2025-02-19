@@ -19,7 +19,8 @@ except ImportError:
     import pydantic  # type: ignore
 
 from debusine.artifacts import SourcePackage
-from debusine.artifacts.models import DebianSourcePackage, KeyPurpose
+from debusine.artifacts.models import DebianSourcePackage
+from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact
 from debusine.server.collections.lookup import lookup_single

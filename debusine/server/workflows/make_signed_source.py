@@ -9,7 +9,8 @@
 
 """Make signed source workflow."""
 
-from debusine.artifacts.models import ArtifactCategory, KeyPurpose
+from debusine.artifacts.models import ArtifactCategory
+from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
 from debusine.server.collections.lookup import lookup_multiple

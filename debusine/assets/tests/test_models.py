@@ -18,18 +18,6 @@ from debusine.assets import (
 )
 
 
-class TestAssetCategory(TestCase):
-    """Tests for AssetCategory."""
-
-    def test_choices(self) -> None:
-        """Test that choices() returns a suitable output."""
-        choices = list(AssetCategory.choices())
-        self.assertTrue(len(choices) >= 1)
-        self.assertIn(
-            (AssetCategory.SIGNING_KEY, AssetCategory.SIGNING_KEY), choices
-        )
-
-
 class TestBaseAssetDataModel(TestCase):
     """Tests for BaseAssetDataModel."""
 

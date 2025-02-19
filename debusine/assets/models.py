@@ -10,9 +10,10 @@
 """Models used for asset data."""
 
 import abc
-from collections.abc import Generator
 from enum import StrEnum
 from typing import Any
+
+from debusine.utils import DjangoChoicesEnum
 
 try:
     import pydantic.v1 as pydantic
@@ -20,17 +21,11 @@ except ImportError:
     import pydantic as pydantic  # type: ignore
 
 
-class AssetCategory(StrEnum):
+class AssetCategory(DjangoChoicesEnum):
     """Possible asset categories."""
 
     CLOUD_PROVIDER_ACCOUNT = "debusine:cloud-provider-account"
     SIGNING_KEY = "debusine:signing-key"
-
-    @classmethod
-    def choices(cls) -> Generator[tuple[str, str]]:
-        """Return a Django model compatible set of choices."""
-        for item in cls:
-            yield (item.value, item.value)
 
 
 class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
@@ -60,7 +55,7 @@ def asset_class_from_category(
     return _data_models[category]
 
 
-class KeyPurpose(StrEnum):
+class KeyPurpose(DjangoChoicesEnum):
     """Choices for SigningKey.purpose."""
 
     UEFI = "uefi"

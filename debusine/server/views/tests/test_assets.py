@@ -15,7 +15,6 @@ from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework import status
 
-from debusine.artifacts.models import KeyPurpose as ArtifactKeyPurpose
 from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
 from debusine.db.models import Artifact, Asset, Scope, WorkRequest, Workspace
 from debusine.db.models.assets import AssetUsageRoles
@@ -388,7 +387,7 @@ class AssetPermissionCheckViewTests(TestCase):
             task_type=TaskTypes.SIGNING,
             task_name="sign",
             task_data=SignData(
-                purpose=ArtifactKeyPurpose.UEFI,
+                purpose=KeyPurpose.UEFI,
                 unsigned=LookupMultiple.parse_obj(signing_input_ids),
                 key=asset_model.fingerprint,
             ),

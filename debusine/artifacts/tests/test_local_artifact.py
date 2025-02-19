@@ -44,6 +44,7 @@ from debusine.artifacts.local_artifact import (
     DebianSystemTarballArtifact,
     deb822dict_to_dict,
 )
+from debusine.assets import KeyPurpose
 from debusine.client.models import FileRequest, StrMaxLength255
 from debusine.test import TestCase
 
@@ -1557,7 +1558,7 @@ class SigningOutputArtifactTests(TestCase):
         )
 
         artifact = SigningOutputArtifact.create(
-            data_models.KeyPurpose.UEFI,
+            KeyPurpose.UEFI,
             "0" * 64,
             [result],
             [output_file],
@@ -1568,7 +1569,7 @@ class SigningOutputArtifactTests(TestCase):
         self.assertEqual(
             artifact.data,
             {
-                "purpose": data_models.KeyPurpose.UEFI,
+                "purpose": KeyPurpose.UEFI,
                 "fingerprint": "0" * 64,
                 "results": [result],
                 "binary_package_name": None,
@@ -1587,7 +1588,7 @@ class SigningOutputArtifactTests(TestCase):
         )
 
         artifact = SigningOutputArtifact.create(
-            data_models.KeyPurpose.UEFI,
+            KeyPurpose.UEFI,
             "0" * 64,
             [result],
             [output_file],
@@ -1599,7 +1600,7 @@ class SigningOutputArtifactTests(TestCase):
         self.assertEqual(
             artifact.data,
             {
-                "purpose": data_models.KeyPurpose.UEFI,
+                "purpose": KeyPurpose.UEFI,
                 "fingerprint": "0" * 64,
                 "results": [result],
                 "binary_package_name": "hello",
