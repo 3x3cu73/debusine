@@ -12,6 +12,7 @@
 from debusine.artifacts.models import ArtifactCategory, KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.models import WorkRequest
+from debusine.server.collections.lookup import lookup_multiple
 from debusine.server.workflows import Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -33,6 +34,7 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 
 class MakeSignedSourceWorkflow(
@@ -45,6 +47,30 @@ class MakeSignedSourceWorkflow(
     def __init__(self, work_request: WorkRequest):
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data."""
+        binaries = lookup_multiple(
+            self.data.binary_artifacts,
+            workflow_root=self.work_request.get_workflow_root(),
+            workspace=self.workspace,
+            user=self.work_request.created_by,
+            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
+        )
+
+        source_package_names = self.get_source_package_names(
+            binaries,
+            configuration_key="binary_artifacts",
+            artifact_expected_categories=(
+                ArtifactCategory.BINARY_PACKAGES,
+                ArtifactCategory.UPLOAD,
+            ),
+        )
+        return BaseDynamicTaskData(
+            subject=" ".join(source_package_names),
+        )
 
     def populate(self) -> None:
         """Create work requests and sub-workflows."""

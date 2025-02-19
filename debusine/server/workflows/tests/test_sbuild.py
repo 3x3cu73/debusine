@@ -114,7 +114,9 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
         )
 
     @context.disable_permission_checks()
@@ -339,6 +341,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "promise_workflow_id": wr.id,
                     "promise_category": ArtifactCategory.UPLOAD,
                     "binary_names": ["hello", "hello-dev"],
+                    "source_package_name": "hello",
                     "architecture": expected_arch,
                 },
             )
@@ -354,6 +357,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                         "name_template": f"build-{expected_arch}",
                         "variables": {
                             "binary_names": ["hello", "hello-dev"],
+                            "source_package_name": "hello",
                             "architecture": expected_arch,
                         },
                     }
@@ -524,6 +528,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "promise_category": ArtifactCategory.UPLOAD,
                 "binary_names": ["hello", "hello-dev"],
                 "architecture": "amd64",
+                "source_package_name": "hello",
             },
         )
         self.assert_work_request_event_reactions(
@@ -554,6 +559,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                     "variables": {
                         "binary_names": ["hello", "hello-dev"],
                         "architecture": "amd64",
+                        "source_package_name": "hello",
                     },
                 },
                 {
@@ -648,6 +654,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "variables": {
                     "binary_names": ["hello", "hello-dev"],
                     "architecture": "amd64",
+                    "source_package_name": "hello",
                 },
             },
             child.event_reactions_json["on_success"],
@@ -714,6 +721,7 @@ class SbuildWorkflowTests(CollectionTestMixin, TestCase):
                 "variables": {
                     "binary_names": ["hello-unsigned"],
                     "architecture": "amd64",
+                    "source_package_name": "hello",
                 },
             },
             child.event_reactions_json["on_success"],

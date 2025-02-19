@@ -13,7 +13,8 @@ import logging
 from unittest import mock
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.db.models import ArtifactRelation, WorkRequest
+from debusine.db.models import ArtifactRelation, CollectionItem, WorkRequest
+from debusine.server.collections.lookup import LookupResult
 from debusine.server.workflows.base import (
     Workflow,
     WorkflowRunError,
@@ -152,6 +153,118 @@ class WorkflowClassTests(TestCase):
             r"\['debian:source-package', 'debian:upload'\]$",
         ):
             Workflow.locate_debian_source_package("test_artifact", artifact)
+
+    def test_get_source_package_names(self) -> None:
+        binary_artifact_1 = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        binary_artifact_2 = (
+            self.playground.create_minimal_binary_package_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        binaries_artifact = (
+            self.playground.create_minimal_binary_packages_artifact(
+                srcpkg_name="linux-base"
+            )
+        )
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="firefox"
+        ).upload
+
+        lookup_result = [
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=binary_artifact_1,
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=binary_artifact_2,
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=binaries_artifact,
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=upload_artifact,
+            ),
+            LookupResult(
+                result_type=CollectionItem.Types.BARE,
+                collection_item=CollectionItem(
+                    data={
+                        "promise_category": ArtifactCategory.BINARY_PACKAGE,
+                        "source_package_name": "python3",
+                    }
+                ),
+            ),
+        ]
+
+        self.assertEqual(
+            Workflow.get_source_package_names(
+                lookup_result,
+                configuration_key="testing",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                    ArtifactCategory.UPLOAD,
+                ),
+            ),
+            ["firefox", "hello", "linux-base", "python3"],
+        )
+
+    def test_get_source_package_name_invalid_artifact_category(self) -> None:
+        source_artifact = self.playground.create_source_artifact(name="hello")
+
+        lookup_result = [
+            LookupResult(
+                result_type=CollectionItem.Types.ARTIFACT,
+                artifact=source_artifact,
+            )
+        ]
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^testing: unexpected artifact category: 'debian:source-package'. "
+            r"Valid categories: "
+            r"\['debian:binary-package', 'debian:binary-packages'\]$",
+        ):
+            Workflow.get_source_package_names(
+                lookup_result,
+                configuration_key="testing",
+                artifact_expected_categories=(
+                    ArtifactCategory.BINARY_PACKAGE,
+                    ArtifactCategory.BINARY_PACKAGES,
+                ),
+            )
+
+    def test_get_source_package_name_invalid_artifact_in_promise_category(
+        self,
+    ) -> None:
+        lookup_result = [
+            LookupResult(
+                result_type=CollectionItem.Types.BARE,
+                collection_item=CollectionItem(
+                    data={
+                        "promise_category": ArtifactCategory.TEST,
+                        "source_package_name": "python3",
+                    }
+                ),
+            )
+        ]
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^testing: unexpected artifact category: 'debusine:test'. "
+            r"Valid categories: \['debian:binary-package'\]$",
+        ):
+            Workflow.get_source_package_names(
+                lookup_result,
+                configuration_key="testing",
+                artifact_expected_categories=(ArtifactCategory.BINARY_PACKAGE,),
+            )
 
 
 class WorkflowInstanceTests(TestCase):

@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebianSourcePackage,
+    get_source_package_name,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
@@ -77,7 +78,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         """Compute dynamic data for this workflow."""
         source_data = self.source_package_data
         return BaseDynamicTaskData(
-            parameter_summary=f"{source_data.name}_{source_data.version}"
+            subject=source_data.name,
+            parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
     @cached_property
@@ -239,9 +241,21 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         assert self.work_request is not None
         host_architecture = self._get_host_architecture(architecture)
         input_ = self.data.input.copy()
+
         input_.source_artifact = self.locate_debian_source_package_lookup(
             "input.source_artifact", self.data.input.source_artifact
         )
+
+        source_artifact = lookup_single(
+            input_.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        assert source_artifact.category == ArtifactCategory.SOURCE_PACKAGE
+        debian_source_package = DebianSourcePackage(**source_artifact.data)
+
         task_data = SbuildData(
             input=input_,
             host_architecture=host_architecture,
@@ -274,6 +288,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             data={
                 "binary_names": self.binary_names,
                 "architecture": architecture,
+                "source_package_name": get_source_package_name(
+                    debian_source_package
+                ),
             },
         )
 

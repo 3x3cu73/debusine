@@ -104,6 +104,7 @@ class QAWorkflowTests(TestCase):
                             data={
                                 "binary_names": ["hello"],
                                 "architecture": arch,
+                                "source_package_name": "hello",
                             },
                         )
 
@@ -149,7 +150,6 @@ class QAWorkflowTests(TestCase):
         return artifact
 
     def test_compute_dynamic_data(self) -> None:
-        """Dynamic data includes a parameter summary."""
         source_artifact = self.playground.create_source_artifact(
             name="hello", version="1.0-1"
         )
@@ -168,7 +168,9 @@ class QAWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
         )
 
     def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:

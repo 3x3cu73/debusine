@@ -22,7 +22,7 @@ from debusine.artifacts.models import (
 )
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.scheduler import schedule
 from debusine.server.workflows import MakeSignedSourceWorkflow
@@ -163,6 +163,40 @@ class MakeSignedSourceWorkflowTests(TestCase):
         orchestrate_workflow(root)
 
         return root
+
+    def test_compute_dynamic_data(self) -> None:
+        binary_artifact = (
+            self.playground.create_minimal_binary_packages_artifact(
+                srcpkg_name="hello"
+            )
+        )
+        upload_artifact = self.playground.create_upload_artifacts(
+            src_name="linux-base"
+        ).upload
+        signing_artifact = self.create_signing_template_artifact("amd64")
+
+        wr = self.playground.create_workflow(
+            task_name="make_signed_source",
+            task_data=MakeSignedSourceWorkflowData(
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [binary_artifact.id, upload_artifact.id]
+                ),
+                vendor="debian",
+                codename="trixie",
+                signing_template_artifacts=LookupMultiple.parse_obj(
+                    [signing_artifact.id]
+                ),
+                architectures=["amd64"],
+                purpose=KeyPurpose("uefi"),
+                key="ABC123",
+            ),
+        )
+        workflow = MakeSignedSourceWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(subject="hello linux-base"),
+        )
 
     @preserve_task_registry()
     def test_populate(self) -> None:
