@@ -142,6 +142,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 base_tgz_id=44,
                 subject="hello",
                 runtime_context="sid:amd64",
+                configuration_context="sid",
             ),
         )
 
@@ -197,6 +198,7 @@ class PiupartsTests(ExternalTaskHelperMixin[Piuparts], TestCase):
                 base_tgz_id=44,
                 subject="hello",
                 runtime_context="bookworm:amd64",
+                configuration_context="bookworm",
             ),
         )
 

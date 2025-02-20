@@ -29,6 +29,8 @@ from debusine.artifacts.models import (
     DebianAutopkgtestResultStatus,
     DebianAutopkgtestSource,
     DebianSourcePackage,
+    DebianSystemImage,
+    DebianSystemTarball,
     DebianUpload,
     get_source_package_name,
 )
@@ -111,15 +113,27 @@ class Autopkgtest(
         assert isinstance(
             input_source_artifact.data, (DebianSourcePackage, DebianUpload)
         )
-
         package_name = get_source_package_name(input_source_artifact.data)
 
+        environment = self.get_environment(
+            task_database,
+            self.data.environment,
+            default_category=CollectionCategory.ENVIRONMENTS,
+        )
+        self.ensure_artifact_categories(
+            configuration_key="environment",
+            category=environment.category,
+            expected=(
+                ArtifactCategory.SYSTEM_TARBALL,
+                ArtifactCategory.SYSTEM_IMAGE,
+            ),
+        )
+        assert isinstance(
+            environment.data, (DebianSystemTarball, DebianSystemImage)
+        )
+
         return AutopkgtestDynamicData(
-            environment_id=self.get_environment(
-                task_database,
-                self.data.environment,
-                default_category=CollectionCategory.ENVIRONMENTS,
-            ).id,
+            environment_id=environment.id,
             input_source_artifact_id=input_source_artifact.id,
             input_binary_artifacts_ids=task_database.lookup_multiple_artifacts(
                 self.data.input.binary_artifacts
@@ -129,6 +143,7 @@ class Autopkgtest(
             ).get_ids(),
             subject=package_name,
             runtime_context=f"{self.host_architecture()}:{self.backend}",
+            configuration_context=environment.data.codename,
         )
 
     def check_directory_for_consistency_errors(

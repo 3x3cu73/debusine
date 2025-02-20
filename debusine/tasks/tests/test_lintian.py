@@ -692,6 +692,7 @@ class LintianTests(ExternalTaskHelperMixin[Lintian], TestCase):
                 input_source_artifact_id=5,
                 subject="hello",
                 runtime_context="binary-all+binary-any+source:sid",
+                configuration_context="sid",
             ),
         )
 

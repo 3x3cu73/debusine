@@ -37,6 +37,7 @@ class SystemImageBuild(
         return BaseDynamicTaskData(
             subject=suite_name,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
+            configuration_context=architecture,
         )
 
     def get_label(self) -> str:

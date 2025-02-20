@@ -161,6 +161,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 ),
                 "subject": "hello",
                 "runtime_context": "any:amd64:amd64",
+                "configuration_context": "bookworm",
             },
         )
 
@@ -748,6 +749,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
                 subject="hello",
                 runtime_context="any:amd64:amd64",
+                configuration_context="bookworm",
             ),
         )
         self.assertIsNone(wr.parent)
@@ -880,6 +882,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
                 binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
                 subject="test",
                 runtime_context="any:amd64:amd64",
+                configuration_context="bookworm",
             ),
         )
         self.assertIsNone(wr.parent)

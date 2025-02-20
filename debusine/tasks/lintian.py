@@ -155,6 +155,7 @@ class Lintian(
         what_str = "+".join(sorted(what))
 
         runtime_context = None
+        configuration_context = None
         environment_id = None
         if self.data.environment is not None:
             environment = self.get_environment(
@@ -172,6 +173,7 @@ class Lintian(
             assert isinstance(environment.data, DebianSystemTarball)
 
             runtime_context = f"{what_str}:{environment.data.codename}"
+            configuration_context = environment.data.codename
 
         return LintianDynamicData(
             environment_id=environment_id,
@@ -183,6 +185,7 @@ class Lintian(
             input_binary_artifacts_ids=input_binary_artifacts.get_ids(),
             subject=subject,
             runtime_context=runtime_context,
+            configuration_context=configuration_context,
         )
 
     @classmethod

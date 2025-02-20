@@ -65,6 +65,50 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
         ],
     }
 
+    def setUp(self) -> None:
+        """
+        Set a path to the ontology files used in the debusine tests.
+
+        If the worker is moved to a separate source package, this will
+        need to be updated.
+        """
+        self.configure_task(self.configuration("amd64", ["any"]))
+
+    def configure_task(
+        self,
+        task_data: dict[str, Any] | None = None,
+        override: dict[str, Any] | None = None,
+        remove: list[str] | None = None,
+    ) -> None:
+        """Perform further setup."""
+        if hasattr(self, "task"):
+            self._cleanup_debug_log_files_directory()
+
+        super().configure_task(task_data, override, remove)
+
+        self.task.dynamic_data = SbuildDynamicData(
+            input_source_artifact_id=int(self.task.data.input.source_artifact),
+            binnmu_maintainer="Debusine <noreply@debusine.example.com>",
+        )
+        self.task.logger.disabled = True
+        self.addCleanup(setattr, self.task.logger, "disabled", False)
+
+    def _cleanup_debug_log_files_directory(self) -> None:
+        """Delete self.task._debug_log_files_directory."""
+        if self.task._debug_log_files_directory is not None:
+            self.task._debug_log_files_directory.cleanup()
+
+    def tearDown(self) -> None:
+        """Cleanup at the end of a task."""
+        self._cleanup_debug_log_files_directory()
+
+    def mock_cmdline(self, cmdline: list[str]) -> None:
+        """Patch self.task to return cmdline."""
+        patcher = mock.patch.object(self.task, "_cmdline")
+        self.cmdline_mock = patcher.start()
+        self.cmdline_mock.return_value = cmdline
+        self.addCleanup(patcher.stop)
+
     def test_compute_dynamic_data(self) -> None:
         """Dynamic data receives relevant artifact IDs."""
         self.configure_task(
@@ -108,6 +152,7 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
                 binnmu_maintainer="Debusine <noreply@debusine.example.com>",
                 subject="hello",
                 runtime_context="all+any:amd64:amd64",
+                configuration_context="sid",
             ),
         )
 
@@ -188,50 +233,6 @@ class SbuildTests(ExternalTaskHelperMixin[Sbuild], TestCase):
             r"\['debian:source-package'\]$",
         ):
             self.task.compute_dynamic_data(task_db)
-
-    def setUp(self) -> None:
-        """
-        Set a path to the ontology files used in the debusine tests.
-
-        If the worker is moved to a separate source package, this will
-        need to be updated.
-        """
-        self.configure_task(self.configuration("amd64", ["any"]))
-
-    def configure_task(
-        self,
-        task_data: dict[str, Any] | None = None,
-        override: dict[str, Any] | None = None,
-        remove: list[str] | None = None,
-    ) -> None:
-        """Perform further setup."""
-        if hasattr(self, "task"):
-            self._cleanup_debug_log_files_directory()
-
-        super().configure_task(task_data, override, remove)
-
-        self.task.dynamic_data = SbuildDynamicData(
-            input_source_artifact_id=int(self.task.data.input.source_artifact),
-            binnmu_maintainer="Debusine <noreply@debusine.example.com>",
-        )
-        self.task.logger.disabled = True
-        self.addCleanup(setattr, self.task.logger, "disabled", False)
-
-    def _cleanup_debug_log_files_directory(self) -> None:
-        """Delete self.task._debug_log_files_directory."""
-        if self.task._debug_log_files_directory is not None:
-            self.task._debug_log_files_directory.cleanup()
-
-    def tearDown(self) -> None:
-        """Cleanup at the end of a task."""
-        self._cleanup_debug_log_files_directory()
-
-    def mock_cmdline(self, cmdline: list[str]) -> None:
-        """Patch self.task to return cmdline."""
-        patcher = mock.patch.object(self.task, "_cmdline")
-        self.cmdline_mock = patcher.start()
-        self.cmdline_mock.return_value = cmdline
-        self.addCleanup(patcher.stop)
 
     def test_configure_with_unknown_data(self) -> None:
         """Configure fails if a non-recognised key is in task_data."""
