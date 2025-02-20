@@ -39,6 +39,8 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     CollectionCategory,
     DebianSourcePackage,
+    DebianSystemImage,
+    DebianSystemTarball,
     DoseDistCheck,
     get_source_package_name,
 )
@@ -85,13 +87,29 @@ class Sbuild(
         input_source_artifact = task_database.lookup_single_artifact(
             self.data.input.source_artifact
         )
-
         self.ensure_artifact_categories(
             configuration_key="input.source_artifact",
             category=input_source_artifact.category,
             expected=(ArtifactCategory.SOURCE_PACKAGE,),
         )
         assert isinstance(input_source_artifact.data, DebianSourcePackage)
+
+        environment = self.get_environment(
+            task_database,
+            self.data.environment,
+            default_category=CollectionCategory.ENVIRONMENTS,
+        )
+        self.ensure_artifact_categories(
+            configuration_key="environment",
+            category=environment.category,
+            expected=(
+                ArtifactCategory.SYSTEM_TARBALL,
+                ArtifactCategory.SYSTEM_IMAGE,
+            ),
+        )
+        assert isinstance(
+            environment.data, (DebianSystemTarball, DebianSystemImage)
+        )
 
         DEBUSINE_FQDN = task_database.get_server_setting("DEBUSINE_FQDN")
 
@@ -112,15 +130,7 @@ class Sbuild(
             )
 
         return SbuildDynamicData(
-            environment_id=(
-                None
-                if self.data.environment is None
-                else self.get_environment(
-                    task_database,
-                    self.data.environment,
-                    default_category=CollectionCategory.ENVIRONMENTS,
-                ).id
-            ),
+            environment_id=environment.id,
             input_source_artifact_id=input_source_artifact.id,
             input_extra_binary_artifacts_ids=(
                 task_database.lookup_multiple_artifacts(
@@ -130,6 +140,7 @@ class Sbuild(
             binnmu_maintainer=f"Debusine <noreply@{DEBUSINE_FQDN}>",
             subject=get_source_package_name(input_source_artifact.data),
             runtime_context=runtime_context,
+            configuration_context=environment.data.codename,
         )
 
     def get_source_artifacts_ids(self) -> list[int]:

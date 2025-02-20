@@ -138,7 +138,9 @@ class SystemBootstrapTests(
         self.assertEqual(
             self.task.compute_dynamic_data(task_database),
             BaseDynamicTaskData(
-                subject="bookworm", runtime_context="amd64:buildd:hello,python3"
+                subject="bookworm",
+                runtime_context="amd64:buildd:hello,python3",
+                configuration_context="amd64",
             ),
         )
 

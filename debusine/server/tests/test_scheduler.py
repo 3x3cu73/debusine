@@ -719,6 +719,7 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
                 "environment_id": 2,
                 "subject": "hello",
                 "runtime_context": "binary-all+binary-any+source:sid",
+                "configuration_context": "sid",
             },
         )
 

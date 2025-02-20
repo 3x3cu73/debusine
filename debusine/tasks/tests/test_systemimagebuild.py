@@ -75,7 +75,9 @@ class SystemImageBuildTests(
         self.assertEqual(
             self.task.compute_dynamic_data(task_database),
             BaseDynamicTaskData(
-                subject="stable", runtime_context="amd64:None:hello,python3"
+                subject="stable",
+                runtime_context="amd64:None:hello,python3",
+                configuration_context="amd64",
             ),
         )
 

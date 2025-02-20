@@ -219,6 +219,7 @@ class SystemBootstrap(
         return BaseDynamicTaskData(
             subject=suite_name,
             runtime_context=f"{architecture}:{variant}:{extra_packages}",
+            configuration_context=architecture,
         )
 
     def configure_for_execution(self, download_dir: Path) -> bool:

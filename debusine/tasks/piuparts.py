@@ -105,6 +105,7 @@ class Piuparts(
             package_names.append(get_source_package_name(binary_artifact.data))
 
         runtime_context = f"{base_tgz.data.codename}:{self.host_architecture()}"
+        configuration_context = base_tgz.data.codename
 
         return PiupartsDynamicData(
             environment_id=self.get_environment(
@@ -116,6 +117,7 @@ class Piuparts(
             base_tgz_id=base_tgz.id,
             subject=" ".join(sorted(package_names)),
             runtime_context=runtime_context,
+            configuration_context=configuration_context,
         )
 
     def fetch_input(self, destination: Path) -> bool:
