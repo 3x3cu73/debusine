@@ -14,15 +14,11 @@ This TaskDatabase extension is used when Task code is run server-side with
 database access.
 """
 
-import itertools
 from typing import Any, TYPE_CHECKING, overload
 
 from django.conf import settings
 
-from debusine.artifacts.models import (
-    CollectionCategory,
-    DebusineTaskConfiguration,
-)
+from debusine.artifacts.models import CollectionCategory
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
@@ -213,8 +209,7 @@ class TaskDatabase(TaskDatabaseInterface):
                  returns ``(None, original_task_data)``
         """
         from debusine.server.collections.debusine_task_configuration import (
-            build_configuration,
-            list_configuration,
+            apply_configuration,
         )
 
         # Import here to prevent circular import
@@ -237,25 +232,15 @@ class TaskDatabase(TaskDatabaseInterface):
         )
         config_collection = lookup_result.collection
 
-        # Look up debusine:task-configuration items
-        lookup_names = DebusineTaskConfiguration.get_lookup_names(
-            task.TASK_TYPE, task.name, subject, context
+        apply_configuration(
+            new_task_data,
+            config_collection,
+            task.TASK_TYPE,
+            task.name,
+            subject,
+            context,
         )
-        config_items = itertools.chain.from_iterable(
-            list_configuration(config_collection, name) for name in lookup_names
-        )
 
-        # Turn items into a configuration to apply
-        default_values, override_values = build_configuration(config_items)
-
-        # Apply default values (add missing values, but also replace explicit
-        # None values)
-        for k, v in default_values.items():
-            if new_task_data.get(k) is None:
-                new_task_data[k] = v
-
-        # Apply overrides
-        new_task_data.update(override_values)
         return config_collection, new_task_data
 
     def configure(self, task: "BaseTask[Any, Any]") -> None:

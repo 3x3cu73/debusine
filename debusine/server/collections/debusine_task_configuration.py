@@ -9,6 +9,7 @@
 
 """The collection manager for debusine:task-configuration collections."""
 
+import itertools
 from collections.abc import Generator, Iterable
 from typing import Any
 
@@ -26,6 +27,7 @@ from debusine.server.collections.base import (
     ItemAdditionError,
 )
 from debusine.tasks import TaskConfigError
+from debusine.tasks.models import TaskTypes
 
 
 class DebusineTaskConfigurationManager(CollectionManagerInterface):
@@ -197,3 +199,41 @@ def build_configuration(
         locked_values.update(config_item.lock_values)
 
     return default_values, override_values
+
+
+def apply_configuration(
+    task_data: dict[str, Any],
+    config_collection: Collection,
+    task_type: TaskTypes,
+    task_name: str,
+    subject: str | None,
+    context: str | None,
+) -> None:
+    """
+    Apply task configuration to task_data.
+
+    :param task_data: the task data dict to configure, modified in place
+    :param task_type: the task type for configuration lookup
+    :param task_name: the task name for configuration lookup
+    :param subject: subject for configuration lookup
+    :param context: configuration context for configuration lookup
+    """
+    # Look up debusine:task-configuration items
+    lookup_names = DebusineTaskConfiguration.get_lookup_names(
+        task_type, task_name, subject, context
+    )
+    config_items = itertools.chain.from_iterable(
+        list_configuration(config_collection, name) for name in lookup_names
+    )
+
+    # Turn items into a configuration to apply
+    default_values, override_values = build_configuration(config_items)
+
+    # Apply default values (add missing values, but also replace explicit
+    # None values)
+    for k, v in default_values.items():
+        if task_data.get(k) is None:
+            task_data[k] = v
+
+    # Apply overrides
+    task_data.update(override_values)

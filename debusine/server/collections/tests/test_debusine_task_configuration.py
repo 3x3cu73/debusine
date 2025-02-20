@@ -24,6 +24,7 @@ from debusine.db.playground import scenarios
 from debusine.server.collections.base import ItemAdditionError
 from debusine.server.collections.debusine_task_configuration import (
     DebusineTaskConfigurationManager,
+    apply_configuration,
     build_configuration,
     list_configuration,
     lookup_config_by_name,
@@ -357,7 +358,7 @@ class ConfigLookupTests(TaskConfigTestCase):
 
 
 class BuildConfigurationTests(unittest.TestCase):
-    """Test build_configuration."""
+    """Test :py:func:build_configuration`."""
 
     def entry(
         self, name: str = "test", **kwargs: Any
@@ -453,3 +454,52 @@ class BuildConfigurationTests(unittest.TestCase):
             build_configuration([entry1, entry2]),
             ({"val1": 1, "val3": 3}, {"val1": 11, "val3": 33}),
         )
+
+
+class ApplyConfigurationTests(TaskConfigTestCase):
+    """Test :py:func:apply_configuration`."""
+
+    def test_no_config(self) -> None:
+        """Test without configuration to apply."""
+        task_data: dict[str, Any] = {}
+        apply_configuration(
+            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
+        )
+        self.assertEqual(task_data, {})
+
+    def test_with_config(self) -> None:
+        """Test with overrides to apply."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            default_values={"default": "added"},
+            override_values={"override": "overridden"},
+        )
+        self._add_config(entry)
+
+        task_data: dict[str, Any] = {
+            "key": "value",
+            "override": "original",
+        }
+        apply_configuration(
+            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
+        )
+        self.assertEqual(
+            task_data,
+            {"key": "value", "override": "overridden", "default": "added"},
+        )
+
+    def test_defaults_with_none(self) -> None:
+        """Test setting defaults on existing values set to None."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="noop",
+            default_values={"default": "added"},
+        )
+        self._add_config(entry)
+
+        task_data: dict[str, Any] = {"default": None}
+        apply_configuration(
+            task_data, self.collection, TaskTypes.WORKER, "noop", None, None
+        )
+        self.assertEqual(task_data, {"default": "added"})
