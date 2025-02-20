@@ -14,14 +14,13 @@ from unittest import mock
 
 from debusine.db.models import WorkRequest
 from debusine.server.workflows.base import (
-    Workflow,
     WorkflowRunError,
     orchestrate_workflow,
 )
 from debusine.server.workflows.models import BaseWorkflowData
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.models import BaseDynamicTaskData, TaskTypes
 from debusine.tasks.server import TaskDatabaseInterface
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -55,7 +54,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
+            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 
@@ -92,7 +91,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
+            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 
@@ -289,7 +288,7 @@ class OrchestrateWorkflowTests(TestCase):
             dynamic: str
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, ExampleDynamicData]
+            TestWorkflow[BaseWorkflowData, ExampleDynamicData]
         ):
             TASK_NAME = "example"
 

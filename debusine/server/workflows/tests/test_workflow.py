@@ -18,6 +18,7 @@ from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.signing.tasks.models import DebsignData
 from debusine.tasks import BaseTask
 from debusine.tasks.models import (
@@ -26,7 +27,6 @@ from debusine.tasks.models import (
     LookupMultiple,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -39,7 +39,7 @@ class WorkflowTests(TestCase):
         """Test instantiating a Workflow."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -60,7 +60,7 @@ class WorkflowTests(TestCase):
         """Test class subclass registry."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -69,14 +69,13 @@ class WorkflowTests(TestCase):
                 raise NotImplementedError()
 
         class ExampleWorkflowABC(
-            TestTaskMixin,
-            Workflow[BaseWorkflowData, BaseDynamicTaskData],
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData],
             abc.ABC,
         ):
             """Abstract workflow subclass to use for tests."""
 
         class ExampleWorkflowName(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Workflow subclass with a custom name."""
 
@@ -105,7 +104,7 @@ class WorkflowTests(TestCase):
         """Test provides_artifact() update event_reactions.on_creation."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -187,7 +186,7 @@ class WorkflowTests(TestCase):
         r"""Test requires_artifact() LookupError: key starts with promise\_."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -213,7 +212,7 @@ class WorkflowTests(TestCase):
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -265,7 +264,7 @@ class WorkflowTests(TestCase):
         """Test requires_artifact() call work_request.add_dependency()."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 
@@ -335,7 +334,7 @@ class WorkflowTests(TestCase):
         """Test work_request_ensure_child create or return work request."""
 
         class ExampleWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Concrete workflow instance to use for tests."""
 

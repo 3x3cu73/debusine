@@ -102,8 +102,9 @@ class PackagePublishWorkflow(
         )
         self.requires_artifact(wr, copies[0].source_items)
 
-    def compute_dynamic_data(
-        self, task_database: TaskDatabaseInterface  # noqa: U100
+    def build_dynamic_data(
+        self,
+        task_database: TaskDatabaseInterface,  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data for this workflow."""
         binaries = lookup_multiple(
@@ -120,9 +121,7 @@ class PackagePublishWorkflow(
             artifact_expected_categories=(ArtifactCategory.UPLOAD,),
         )
 
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def get_label(self) -> str:
         """Return the task label."""

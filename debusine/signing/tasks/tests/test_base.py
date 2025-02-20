@@ -18,11 +18,12 @@ from django.test import TestCase, TransactionTestCase
 
 from debusine.signing.tasks import BaseSigningTask
 from debusine.tasks.models import BaseDynamicTaskData, BaseTaskData, WorkerType
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
+from debusine.tasks.tests.helper_mixin import TestBaseTask
 
 
 class TestBaseSigningTask(
-    TestTaskMixin, BaseSigningTask[BaseTaskData, BaseDynamicTaskData]
+    TestBaseTask[BaseTaskData, BaseDynamicTaskData],
+    BaseSigningTask[BaseTaskData, BaseDynamicTaskData],
 ):
     """Sample class to test BaseSigningTask class."""
 
@@ -31,7 +32,7 @@ class TestBaseSigningTask(
         return connections["default"].in_atomic_block
 
 
-class TestBaseSigningTask2Data(TestTaskMixin, BaseTaskData):
+class TestBaseSigningTask2Data(BaseTaskData):
     """Data representation for TestBaseSigningTask2."""
 
     __test__ = False
@@ -40,7 +41,7 @@ class TestBaseSigningTask2Data(TestTaskMixin, BaseTaskData):
 
 
 class TestBaseSigningTask2(
-    TestTaskMixin,
+    TestBaseTask[TestBaseSigningTask2Data, BaseDynamicTaskData],
     BaseSigningTask[TestBaseSigningTask2Data, BaseDynamicTaskData],
 ):
     """Test BaseSigningTask class with jsonschema validation."""

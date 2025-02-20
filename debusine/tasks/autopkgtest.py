@@ -97,7 +97,7 @@ class Autopkgtest(
             and worker_metadata.get(available_key, False)
         )
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> AutopkgtestDynamicData:
         """Resolve artifact lookups for this task."""

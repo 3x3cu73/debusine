@@ -66,12 +66,14 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
-from debusine.server.tasks.wait import BaseWaitTask, Delay
-from debusine.server.workflows import NoopWorkflow, Workflow
+from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+from debusine.server.tasks.wait import Delay
+from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
@@ -89,7 +91,6 @@ from debusine.tasks.models import (
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import (
     AllowAll,
     ChannelsHelpersMixin,
@@ -111,7 +112,7 @@ class TestWorkflowData(BaseWorkflowData):
 
 
 class WorkRequestManagerTestsTestWorkflow(
-    TestTaskMixin, Workflow[TestWorkflowData, BaseDynamicTaskData]
+    TestWorkflow[TestWorkflowData, BaseDynamicTaskData]
 ):
     """Workflow used to test instantiation of data."""
 
@@ -1149,12 +1150,12 @@ class WorkRequestTests(TestCase):
 
             def compute_dynamic_data(
                 self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData | None:
+            ) -> BaseDynamicTaskData:
                 """Perform a lookup."""
                 task_database.lookup_single_artifact(
                     "debian@debian:environments/match:codename=bookworm"
                 )
-                return None
+                return BaseDynamicTaskData()
 
         wr = self.playground.create_work_request(
             task_name="lookuptask",
@@ -2139,7 +2140,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns NEEDS_INPUT."""
 
         class WaitNoop(
-            TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
@@ -2180,7 +2181,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns WAITING."""
 
         class WaitNoop(
-            TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
@@ -3635,7 +3636,7 @@ class WorkflowTemplateTests(TestCase):
         """Test orchestrator validation of task data."""
 
         class ValidatingWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Workflow used to test validation of template data."""
 

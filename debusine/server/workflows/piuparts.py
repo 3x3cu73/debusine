@@ -8,6 +8,7 @@
 # contained in the LICENSE file.
 
 """Piuparts workflow."""
+
 from debusine.artifacts.models import ArtifactCategory
 from debusine.client.models import LookupChildType
 from debusine.server.collections.lookup import lookup_multiple
@@ -107,7 +108,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
             # an architecture field in their data.
             self.requires_artifact(wr, arch_subset_binary_artifacts)
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data for this workflow."""
@@ -128,9 +129,7 @@ class PiupartsWorkflow(Workflow[PiupartsWorkflowData, BaseDynamicTaskData]):
             ),
         )
 
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def get_label(self) -> str:
         """Return the task label."""

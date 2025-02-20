@@ -96,7 +96,7 @@ class Lintian(
         ):
             self._severities_to_level[severity] = ranking
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> LintianDynamicData:
         """Resolve artifact lookups for this task."""

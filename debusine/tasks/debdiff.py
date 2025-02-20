@@ -49,7 +49,7 @@ class DebDiff(
         self._original_targets: list[Path] = []
         self._new_targets: list[Path] = []
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> DebDiffDynamicData:
         """Resolve artifact lookups for this task."""

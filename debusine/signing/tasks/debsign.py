@@ -77,7 +77,7 @@ class Debsign(BaseSigningTask[DebsignData, DebsignDynamicData]):
 
         return True
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> DebsignDynamicData:
         """Resolve artifact lookups for this task."""
