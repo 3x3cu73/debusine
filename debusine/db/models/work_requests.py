@@ -1211,7 +1211,11 @@ class WorkRequest(models.Model):
                     TaskTypes(self.task_type), self.task_name
                 )
                 task = task_cls(
-                    task_data=self.task_data,
+                    task_data=(
+                        self.configured_task_data
+                        if self.configured_task_data is not None
+                        else self.task_data
+                    ),
                     dynamic_task_data=self.dynamic_task_data,
                 )
             case (TaskTypes.WORKFLOW, _):
@@ -1790,8 +1794,86 @@ class WorkRequest(models.Model):
         )
         return True
 
+    def configure_for_worker(self, worker: "Worker") -> None:
+        """Populate configured and dynamic task_data for this worker."""
+        from debusine.db.models.task_database import TaskDatabase
+        from debusine.server.collections.debusine_task_configuration import (
+            apply_configuration,
+        )
+
+        # Import here to prevent circular import
+        from debusine.server.collections.lookup import lookup_single
+
+        self.configured_task_data = None
+        self.dynamic_task_data = None
+
+        # Instantiate the unconfigured task
+        task = self.get_task(worker=worker)
+        if not (task_configuration := task.data.task_configuration):
+            # We have no configuration to apply: recompute dynamic_task_data
+            # for this worker
+            if dynamic_task_data := task.compute_dynamic_data(
+                TaskDatabase(self)
+            ):
+                self.dynamic_task_data = model_to_json_serializable_dict(
+                    dynamic_task_data, exclude_unset=True
+                )
+            return
+
+        # Compute dynamic task data once to extract subject and
+        # configuration_context
+        # TODO: these values can be computed in a separate methods if the rest
+        # of compute_dynamic_data becomes too expensive to run twice
+        early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
+        # TODO: remove this check once compute_dynamic_data is changed to
+        # never return None (see !1639)
+        if early_dynamic_task_data is None:
+            return  # pragma: no cover
+
+        # Look up the debusine:task-configuration collection
+        lookup_result = lookup_single(
+            lookup=task_configuration,
+            workspace=self.workspace,
+            user=self.created_by,
+            default_category=CollectionCategory.TASK_CONFIGURATION,
+            workflow_root=self.get_workflow_root(),
+            expect_type=LookupChildType.COLLECTION,
+        )
+        config_collection = lookup_result.collection
+
+        # Compute the configured task data
+        self.configured_task_data = model_to_json_serializable_dict(
+            task.data, exclude_unset=True
+        )
+        apply_configuration(
+            self.configured_task_data,
+            config_collection,
+            task.TASK_TYPE,
+            task.name,
+            early_dynamic_task_data.subject,
+            early_dynamic_task_data.configuration_context,
+        )
+
+        # Reinstantiate using configured_task_data
+        try:
+            configured_task = self.get_task(worker=worker)
+        except TaskConfigError as exc:
+            exc.add_parent_message("Configured task data is invalid")
+            raise
+
+        if dynamic_task_data := configured_task.compute_dynamic_data(
+            TaskDatabase(self)
+        ):
+            dynamic_task_data.task_configuration_id = config_collection.pk
+            self.dynamic_task_data = model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
+        else:
+            self.dynamic_task_data = None
+
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
+        # TODO: self.configure_for_worker(worker)
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)

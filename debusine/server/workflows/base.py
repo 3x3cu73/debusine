@@ -108,7 +108,11 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def __init__(self, work_request: "WorkRequest"):
         """Instantiate a Workflow with its database instance."""
         super().__init__(
-            task_data=work_request.task_data,
+            task_data=(
+                work_request.configured_task_data
+                if work_request.configured_task_data is not None
+                else work_request.task_data
+            ),
             dynamic_task_data=work_request.dynamic_task_data,
         )
         self.set_work_request(work_request)

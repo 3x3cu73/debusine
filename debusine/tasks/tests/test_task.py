@@ -697,6 +697,34 @@ class BaseTaskTests(TestCase):
                 ],
             )
 
+    def test_instantiate_with_new_data(self) -> None:
+        task = self.task2.instantiate_with_new_data({"foo": "baz"})
+        self.assertEqual(self.task2.data.foo, "bar")
+        self.assertEqual(task.data.foo, "baz")
+
+        self.assertIsNone(task.work_request_id)
+        self.assertIsNone(task.workspace_name)
+        self.assertIsNone(task.worker_host_architecture)
+
+    def test_instantiate_with_new_data_copy_attrs(self) -> None:
+        """instantiate_with_new_data copies extra attributes."""
+        self.task2.work_request_id = 42
+        self.task2.workspace_name = "test_workspace"
+        self.task2.worker_host_architecture = "arm64"
+
+        task = self.task2.instantiate_with_new_data({"foo": "bar"})
+
+        self.assertEqual(task.work_request_id, 42)
+        self.assertEqual(task.workspace_name, "test_workspace")
+        self.assertEqual(task.worker_host_architecture, "arm64")
+
+    def test_instantiate_with_new_data_ignores_old_data(self) -> None:
+        """instantiate_with_new_data ignores existing task data."""
+        self.task2.data.bar = 1
+        task = self.task2.instantiate_with_new_data({"foo": "bar"})
+        self.assertEqual(task.data.foo, "bar")
+        self.assertIsNone(task.data.bar)
+
 
 class TestBaseExternalTask(
     TestTaskMixin, BaseExternalTask[BaseTaskData, BaseDynamicTaskData]
@@ -1219,6 +1247,15 @@ class TestsTaskConfigError(TestCase):
 
         self.assertEqual(str(error), str(original_exc))
         self.assertIs(error.original_exception, original_exc)
+
+    def test_add_parent_message(self) -> None:
+        """Test add_parent_message."""
+        for exc, expected in (
+            (TaskConfigError(None), "test"),
+            (TaskConfigError("msg"), "test: msg"),
+        ):
+            exc.add_parent_message("test")
+            self.assertEqual(exc.args[0], expected)
 
 
 class RunCommandTaskForTesting(

@@ -14,22 +14,13 @@ This TaskDatabase extension is used when Task code is run server-side with
 database access.
 """
 
-from collections.abc import Generator, Iterable
-from typing import Any, TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, overload
 
 from django.conf import settings
 
-from debusine.artifacts.models import (
-    CollectionCategory,
-    DebusineTaskConfiguration,
-)
-from debusine.client.models import (
-    LookupChildType,
-    model_to_json_serializable_dict,
-)
-from debusine.db.models.collections import Collection, CollectionItem
+from debusine.artifacts.models import CollectionCategory
+from debusine.client.models import LookupChildType
 from debusine.db.models.work_requests import WorkRequest
-from debusine.tasks import TaskConfigError
 from debusine.tasks.models import LookupMultiple, LookupSingle
 from debusine.tasks.server import (
     ArtifactInfo,
@@ -39,7 +30,6 @@ from debusine.tasks.server import (
 
 if TYPE_CHECKING:
     from debusine.db.models.artifacts import Artifact
-    from debusine.tasks import BaseTask
 
 
 class TaskDatabase(TaskDatabaseInterface):
@@ -194,123 +184,3 @@ class TaskDatabase(TaskDatabaseInterface):
         value = getattr(settings, setting)
         assert isinstance(value, str)
         return value
-
-    @staticmethod
-    def _lookup_config_by_name(
-        config_collection: "Collection", name: str
-    ) -> DebusineTaskConfiguration | None:
-        """Lookup a DebusineTaskConfiguration object by name."""
-        try:
-            item = config_collection.child_items.get(
-                name=name, child_type=CollectionItem.Types.BARE
-            )
-        except CollectionItem.DoesNotExist:
-            return None
-
-        try:
-            return DebusineTaskConfiguration(**item.data)
-        except ValueError as exc:
-            raise TaskConfigError(
-                "debusine:task-configuration item does not validate", exc
-            )
-
-    @classmethod
-    def _lookup_templates(
-        cls,
-        config_collection: "Collection",
-        entry: DebusineTaskConfiguration,
-        stack: tuple[str, ...] = (),
-    ) -> Generator[DebusineTaskConfiguration, None, None]:
-        """
-        Generate Task Configuration objects for a list of template names.
-
-        :param config_collection: collection to use for lookups
-        :param entry: entry with the list of template names to lookup
-        :param stack: template names we are currently resolving, used to detect
-                      circular loops
-        """
-        for name in entry.use_templates:
-            if name in stack:
-                raise TaskConfigError(
-                    f"{entry.name()}: template lookup cycle detected: "
-                    + "→".join(stack + (name,))
-                )
-            if (
-                template_entry := cls._lookup_config_by_name(
-                    config_collection, f"template:{name}"
-                )
-            ) is None:
-                raise TaskConfigError(
-                    f"{entry.name()} references missing template {name!r}"
-                )
-            if template_entry.use_templates:
-                yield from cls._lookup_templates(
-                    config_collection, template_entry, stack + (name,)
-                )
-            yield template_entry
-
-    @classmethod
-    def _list_configuration(
-        cls, config_collection: "Collection", name: str
-    ) -> Generator[DebusineTaskConfiguration, None, None]:
-        """
-        Lookup DebusineTaskConfiguration objects for an item name.
-
-        The resulting sequence also contains referenced template elements.
-        """
-        if (
-            entry := cls._lookup_config_by_name(config_collection, name)
-        ) is None:
-            return
-
-        # Look up referenced templates
-        yield from cls._lookup_templates(config_collection, entry)
-
-        yield entry
-
-    @staticmethod
-    def _build_configuration(
-        items: Iterable[DebusineTaskConfiguration],
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Turn config items into configuration to apply to task data."""
-        default_values: dict[str, Any] = {}
-        override_values: dict[str, Any] = {}
-        locked_values = set()
-
-        for config_item in items:
-            # Drop all the entries referenced in `delete_values` (except
-            # locked values)
-            for key in config_item.delete_values:
-                if key in locked_values:
-                    continue
-                default_values.pop(key, None)
-                override_values.pop(key, None)
-
-            # Merge the default/override values in the response
-            # (except locked values)
-            for key, value in config_item.default_values.items():
-                if key in locked_values:
-                    continue
-                default_values[key] = value
-            for key, value in config_item.override_values.items():
-                if key in locked_values:
-                    continue
-                override_values[key] = value
-
-            # Update the set of locked values
-            locked_values.update(config_item.lock_values)
-
-        return (default_values, override_values)
-
-    def configure(self, task: "BaseTask[Any, Any]") -> None:
-        """Perform server-side task configuration."""
-        work_request = self.work_request
-        dynamic_task_data = task.compute_dynamic_data(self)
-        work_request.dynamic_task_data = (
-            None
-            if dynamic_task_data is None
-            else model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
-            )
-        )
-        work_request.save()

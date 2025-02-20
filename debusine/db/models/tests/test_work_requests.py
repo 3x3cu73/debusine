@@ -16,6 +16,7 @@ from typing import Any, ClassVar, Literal
 from unittest import mock
 
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -33,12 +34,15 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebusinePromise,
+    DebusineTaskConfiguration,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
+    Artifact,
     Collection,
     CollectionItem,
     Scope,
+    TaskDatabase,
     Token,
     WorkRequest,
     Worker,
@@ -54,6 +58,9 @@ from debusine.db.models.work_requests import (
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
+from debusine.server.collections.debusine_task_configuration import (
+    DebusineTaskConfigurationManager,
+)
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
@@ -78,6 +85,7 @@ from debusine.tasks.models import (
     EventReaction,
     EventReactions,
     NoopData,
+    SbuildDynamicData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -3944,3 +3952,248 @@ class DeleteUnusedTests(TestCase):
         self.assertEqual(to_delete.collections, set())
         to_delete.perform_deletions()
         self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
+
+
+class ConfigureForWorkerTests(TestCase):
+    """test :py:meth:`WorkRequest.configure_for_worker`."""
+
+    scenario = scenarios.DefaultContext()
+
+    config_collection: ClassVar[Collection]
+    environment: ClassVar[Artifact]
+    source: ClassVar[Artifact]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+    task_database: ClassVar[TaskDatabase]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.config_collection = cls.playground.create_collection(
+            "test", CollectionCategory.TASK_CONFIGURATION
+        )
+
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        cls.environment = environment_item.artifact
+        cls.source = cls.playground.create_source_artifact()
+        cls.work_request = cls.playground.create_sbuild_work_request(
+            source=cls.source, environment=cls.environment, architecture="amd64"
+        )
+        cls.work_request.task_data["task_configuration"] = (
+            "test@debusine:task-configuration"
+        )
+        cls.work_request.save()
+        cls.worker = cls.playground.create_worker()
+
+    @classmethod
+    def _add_config(cls, entry: DebusineTaskConfiguration) -> CollectionItem:
+        """Add a config entry to config_collection."""
+        manager = DebusineTaskConfigurationManager(
+            collection=cls.config_collection
+        )
+        return manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=cls.scenario.user,
+            data=entry,
+        )
+
+    def test_no_task_config(self) -> None:
+        """Test without configuration to apply."""
+        task_data = {
+            "backend": "unshare",
+            "build_components": ["any"],
+            "environment": self.environment.pk,
+            "host_architecture": "amd64",
+            "input": {"source_artifact": self.source.pk},
+            "task_configuration": "test@debusine:task-configuration",
+        }
+        self.work_request.configure_for_worker(self.worker)
+        self.assertEqual(self.work_request.task_data, task_data)
+        self.assertEqual(self.work_request.configured_task_data, task_data)
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                "runtime_context": "any:amd64:amd64",
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_with_task_config(self) -> None:
+        """Test with overrides to apply."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={"host_architecture": "arm64"},
+            override_values={"build_profiles": ["nodoc"]},
+        )
+        self._add_config(entry)
+
+        task_data = {
+            "backend": "unshare",
+            "build_components": ["any"],
+            "environment": self.environment.pk,
+            "host_architecture": "amd64",
+            "input": {"source_artifact": self.source.pk},
+            "task_configuration": "test@debusine:task-configuration",
+        }
+        self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(self.work_request.task_data, task_data)
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            task_data | {"build_profiles": ["nodoc"]},
+        )
+        # It also affects dynamic_task_data
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                # This is None because task-configuration has set
+                # build_profiles to nodoc
+                "runtime_context": None,
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_apply_defaults(self) -> None:
+        """Test with defaults to apply."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={
+                "binnmu": {"changelog": "", "suffix": "+b1"},
+                "build_profiles": ["nodoc"],
+            },
+        )
+        self._add_config(entry)
+
+        # Explicitly set to None
+        self.work_request.task_data["build_profiles"] = None
+        self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(
+            self.work_request.task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "build_profiles": None,
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "binnmu": {"changelog": "", "suffix": "+b1"},
+                "build_components": ["any"],
+                "build_profiles": ["nodoc"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It also affects dynamic_task_data
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                # This is None because task-configuration has set
+                # build_profiles to nodoc
+                "runtime_context": None,
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_invalid_config(self) -> None:
+        """Test with invalid configuration data."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={"invalid": True},
+        )
+        self._add_config(entry)
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"(?s)Configured task data is invalid.+extra fields not permitted",
+        ):
+            self.work_request.configure_for_worker(self.worker)
+
+    def test_dynamic_task_data_none(self) -> None:
+        """Test with empty dynamic task data after config."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+        )
+        self._add_config(entry)
+        with mock.patch(
+            "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
+            side_effect=[
+                SbuildDynamicData(
+                    subject="hello",
+                    configuration_context=None,
+                    input_source_artifact_id=self.source.pk,
+                ),
+                None,
+            ],
+        ):
+            self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(
+            self.work_request.task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It also affects dynamic_task_data
+        self.assertIsNone(self.work_request.dynamic_task_data)
