@@ -25,7 +25,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
 
-from debusine.db.models import TaskDatabase, WorkRequest, Worker
+from debusine.db.models import WorkRequest, Worker
 from debusine.server.celery import run_server_task
 from debusine.server.workflows.celery import run_workflow_task
 from debusine.tasks import TaskConfigError
@@ -102,7 +102,7 @@ def _assign_work_request_to_worker(
 
     with work_request.scheduling_disabled():
         try:
-            TaskDatabase(work_request).configure(task)
+            work_request.configure_for_worker(worker)
         except Exception as exc:
             logger.warning(  # noqa: G200
                 "WorkRequest %s failed to pre-process task data, aborting it. "

@@ -11,6 +11,7 @@
 
 import inspect
 import logging
+import re
 from collections.abc import Callable
 from datetime import timedelta
 from typing import Any, ClassVar, TYPE_CHECKING
@@ -133,7 +134,7 @@ class SchedulerTestCase(PlaygroundTestCase):
     def patch_task_database(self) -> None:
         """Patch :py:class:`debusine.server.scheduler.TaskDatabase`."""
         task_database_patcher = mock.patch(
-            "debusine.server.scheduler.TaskDatabase",
+            "debusine.db.models.task_database.TaskDatabase",
             side_effect=lambda work_request: FakeTaskDatabase(
                 work_request=work_request,
                 single_lookups=self.single_lookups,
@@ -654,13 +655,18 @@ class ScheduleForWorkerTests(SchedulerTestCase, TestCase):
             result = schedule_for_worker(self.worker)
         work_request.refresh_from_db()
 
-        self.assertIn(
-            f"WorkRequest {work_request.id} failed to pre-process task data, "
-            f"aborting it. "
-            f"Task data: {work_request.task_data} "
-            f"Error: ('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})",
-            "\n".join(log.output),
+        lines = re.split(r"(?= [A-Z])", log.output[0])
+        self.assertEqual(
+            lines,
+            [
+                "WARNING:debusine.server.scheduler:"
+                f"WorkRequest {work_request.id}"
+                " failed to pre-process task data, aborting it.",
+                f" Task data: {work_request.task_data}",
+                f" Error: ('bad-lookup', {CollectionCategory.ENVIRONMENTS!r})",
+            ],
         )
+
         self.assertIsNone(result)
         self.assertEqual(work_request.status, WorkRequest.Statuses.COMPLETED)
         self.assertEqual(work_request.result, WorkRequest.Results.ERROR)
