@@ -382,6 +382,7 @@ class ConfigureTests(TaskConfigTestCase):
                 "binnmu_maintainer": (
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
+                "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
@@ -429,6 +430,7 @@ class ConfigureTests(TaskConfigTestCase):
                 "binnmu_maintainer": (
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
+                "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
@@ -496,6 +498,7 @@ class ConfigureTests(TaskConfigTestCase):
                 "binnmu_maintainer": (
                     f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
                 ),
+                "configuration_context": "bookworm",
                 "environment_id": self.environment.pk,
                 "input_extra_binary_artifacts_ids": [],
                 "input_source_artifact_id": self.source.pk,
