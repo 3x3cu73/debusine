@@ -11,7 +11,7 @@
 
 from collections.abc import Callable
 from copy import copy
-from typing import Any, Never, TYPE_CHECKING, TypeAlias
+from typing import Any, Never, NoReturn, TYPE_CHECKING, TypeAlias
 
 from django.db.models import QuerySet
 from django.http import HttpRequest
@@ -197,6 +197,30 @@ class WorkRequestSerializer(
             'artifacts',
             'workspace',
         ]
+
+
+class WorkRequestSerializerWithConfiguredTaskData(WorkRequestSerializer):
+    """Specialization of WorkRequestSerializer to feed task data to workers."""
+
+    def update(self, instance: Any, validated_data: dict[str, Any]) -> NoReturn:
+        """Disable update."""
+        raise NotImplementedError('`update()` must be implemented.')
+
+    def create(self, validated_data: dict[str, Any]) -> NoReturn:
+        """Disable create."""
+        raise NotImplementedError('`create()` must be implemented.')
+
+    def to_representation(self, instance: WorkRequest) -> dict[str, Any]:
+        """
+        Use configured_task_data instead of task_data.
+
+        This is intended to feed configured_task_data to workers without
+        breaking the worker API.
+        """
+        res = super().to_representation(instance)
+        if instance.configured_task_data:
+            res["task_data"] = instance.configured_task_data
+        return res
 
 
 class WorkRequestUpdateSerializer(WorkRequestSerializer):

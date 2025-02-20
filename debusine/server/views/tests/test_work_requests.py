@@ -95,7 +95,11 @@ class WorkRequestTestCase(TestCase):
                 'duration': work_request.duration,
                 'worker': work_request.worker_id,
                 'task_type': work_request.task_type,
-                'task_data': work_request.task_data,
+                'task_data': (
+                    work_request.configured_task_data
+                    if work_request.configured_task_data
+                    else work_request.task_data
+                ),
                 'dynamic_task_data': (
                     dynamic_task_data
                     if work_request.dynamic_task_data is None

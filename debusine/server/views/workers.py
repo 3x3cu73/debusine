@@ -20,7 +20,7 @@ from debusine.db.models.work_requests import CannotRetry
 from debusine.server.exceptions import DebusineAPIException
 from debusine.server.serializers import (
     WorkRequestCompletedSerializer,
-    WorkRequestSerializer,
+    WorkRequestSerializerWithConfiguredTaskData,
     WorkerRegisterSerializer,
 )
 from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
@@ -83,7 +83,9 @@ class GetNextWorkRequestView(BaseAPIView):
 
         status_code: int
         if work_request:
-            content = WorkRequestSerializer(work_request).data
+            content = WorkRequestSerializerWithConfiguredTaskData(
+                work_request
+            ).data
             work_request.mark_running()
             status_code = status.HTTP_200_OK
         else:
