@@ -31,7 +31,8 @@ class AutopkgtestView(WorkRequestPlugin):
     def task(self) -> Autopkgtest:
         """Return the task to display."""
         return Autopkgtest(
-            self.work_request.task_data, self.work_request.dynamic_task_data
+            self.work_request.used_task_data,
+            self.work_request.dynamic_task_data,
         )
 
     @staticmethod
