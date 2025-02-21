@@ -50,7 +50,8 @@ class LintianView(WorkRequestPlugin):
     def task(self) -> Lintian:
         """Return the task to display."""
         return Lintian(
-            self.work_request.task_data, self.work_request.dynamic_task_data
+            self.work_request.used_task_data,
+            self.work_request.dynamic_task_data,
         )
 
     @classmethod
