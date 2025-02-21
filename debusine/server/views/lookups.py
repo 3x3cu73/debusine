@@ -24,7 +24,8 @@ from debusine.server.serializers import (
     LookupResponseSerializer,
     LookupSingleSerializer,
 )
-from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
+from debusine.server.views.base import BaseAPIView
+from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.tasks.models import LookupMultiple
 
 logger = logging.getLogger(__name__)

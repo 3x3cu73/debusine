@@ -18,8 +18,8 @@ from debusine.artifacts.models import ArtifactCategory, CollectionCategory
 from debusine.client.models import LookupChildType, LookupResultType
 from debusine.db.context import context
 from debusine.db.models import CollectionItem, WorkRequest, Worker, Workspace
-from debusine.server.views.base import IsWorkerAuthenticated
 from debusine.server.views.lookups import LookupMultipleView, LookupSingleView
+from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.tasks.models import LookupMultiple
 from debusine.test.django import TestCase, TestResponseType
 

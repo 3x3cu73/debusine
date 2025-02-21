@@ -51,9 +51,9 @@ from debusine.server.views.base import (
     DestroyAPIViewBase,
     GenericAPIViewBase,
     GetOrCreateAPIView,
-    IsTokenAuthenticated,
     ListAPIViewBase,
 )
+from debusine.server.views.rest import IsTokenAuthenticated
 from debusine.utils import parse_content_range_header
 
 logger = logging.getLogger(__name__)
