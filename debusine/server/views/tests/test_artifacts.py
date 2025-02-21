@@ -46,7 +46,7 @@ from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.scopes import urlconf_scope
 from debusine.server.serializers import ArtifactSerializerResponse
 from debusine.server.views.artifacts import UploadFileView
-from debusine.server.views.base import IsTokenAuthenticated
+from debusine.server.views.rest import IsTokenAuthenticated
 from debusine.test.django import (
     JSONResponseProtocol,
     TestCase,

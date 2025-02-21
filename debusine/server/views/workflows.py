@@ -34,10 +34,12 @@ from debusine.server.views.base import (
     CanDisplayFilterBackend,
     CreateAPIViewBase,
     DestroyAPIViewBase,
-    IsTokenUserAuthenticated,
-    IsTokenUserAuthenticatedDjangoModelPermissions,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
+)
+from debusine.server.views.rest import (
+    IsTokenUserAuthenticated,
+    IsTokenUserAuthenticatedDjangoModelPermissions,
 )
 
 logger = logging.getLogger(__name__)

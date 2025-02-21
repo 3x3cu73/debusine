@@ -24,7 +24,7 @@ from debusine.artifacts.models import RuntimeStatistics
 from debusine.client.models import model_to_json_serializable_dict
 from debusine.db.context import context
 from debusine.db.models import Token, WorkRequest, Worker
-from debusine.server.views.base import IsWorkerAuthenticated
+from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.server.views.tests.test_work_requests import WorkRequestTestCase
 from debusine.server.views.workers import (
     GetNextWorkRequestView,

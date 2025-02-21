@@ -23,7 +23,8 @@ from debusine.server.serializers import (
     WorkRequestSerializerWithConfiguredTaskData,
     WorkerRegisterSerializer,
 )
-from debusine.server.views.base import BaseAPIView, IsWorkerAuthenticated
+from debusine.server.views.base import BaseAPIView
+from debusine.server.views.rest import IsWorkerAuthenticated
 from debusine.tasks.models import OutputData
 
 logger = logging.getLogger(__name__)
