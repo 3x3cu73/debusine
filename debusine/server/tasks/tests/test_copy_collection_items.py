@@ -37,7 +37,7 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.tasks.models import LookupMultiple, TaskTypes
+from debusine.tasks.models import LookupMultiple, TaskTypes, WorkerType
 from debusine.test.django import TestCase
 
 
@@ -604,7 +604,8 @@ class CopyCollectionItemsTests(TestCase):
                 ]
             ),
         )
-        self.playground.compute_dynamic_data(copy_collection_items)
+        worker = self.playground.create_worker(worker_type=WorkerType.CELERY)
+        copy_collection_items.assign_worker(worker)
         task = copy_collection_items.get_task()
         assert isinstance(task, CopyCollectionItems)
         task.set_work_request(copy_collection_items)

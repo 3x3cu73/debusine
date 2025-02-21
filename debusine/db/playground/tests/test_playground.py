@@ -10,6 +10,7 @@
 """Tests for the database playground."""
 
 import django.test
+from django.conf import settings
 from django.contrib.auth.hashers import check_password
 from django.utils import timezone
 
@@ -126,44 +127,6 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         local_path = file_backend.get_local_path(fileobj)
         assert local_path is not None
         self.assertEqual(local_path.read_bytes(), contents)
-
-    def test_compute_dynamic_data_noop(self) -> None:
-        """Test compute_dynamic_data with empty result."""
-        playground = Playground()
-        wr = playground.create_work_request(
-            task_type=TaskTypes.WORKER, task_name="noop"
-        )
-        playground.compute_dynamic_data(wr)
-        self.assertIsNone(wr.dynamic_task_data)
-
-    def test_compute_dynamic_data_sbuild(self) -> None:
-        """Test compute_dynamic_data with nonempty result."""
-        playground = Playground()
-        with context.disable_permission_checks():
-            source = playground.create_source_artifact()
-            environment_item = playground.create_debian_environment()
-        assert environment_item.artifact is not None
-        environment = environment_item.artifact
-        wr = playground.create_sbuild_work_request(
-            source=source,
-            environment=environment,
-            architecture="amd64",
-        )
-        playground.compute_dynamic_data(wr)
-        self.assertEqual(
-            wr.dynamic_task_data,
-            {
-                "environment_id": environment.pk,
-                "input_extra_binary_artifacts_ids": [],
-                "input_source_artifact_id": source.pk,
-                "binnmu_maintainer": (
-                    "Debusine <noreply@debusine-playground.net>"
-                ),
-                "subject": "hello",
-                "runtime_context": "any:amd64:amd64",
-                "configuration_context": "bookworm",
-            },
-        )
 
     def test_create_source_artifact(self) -> None:
         """Test creating a source artifact."""
@@ -746,7 +709,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
-                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
+                binnmu_maintainer=(
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
                 subject="hello",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
@@ -879,7 +844,9 @@ class PlaygroundTest(django.test.TestCase, TestCase):
             SbuildDynamicData(
                 environment_id=environment.pk,
                 input_source_artifact_id=source.pk,
-                binnmu_maintainer="Debusine <noreply@debusine-playground.net>",
+                binnmu_maintainer=(
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
                 subject="test",
                 runtime_context="any:amd64:amd64",
                 configuration_context="bookworm",
