@@ -21,7 +21,6 @@ from django.conf import settings
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import F, Model
-from django.test import override_settings
 from django.utils import timezone
 
 from debusine.artifacts import LocalArtifact
@@ -60,7 +59,6 @@ from debusine.db.models import (
     FileUpload,
     Group,
     Scope,
-    TaskDatabase,
     Token,
     User,
     WorkRequest,
@@ -434,6 +432,7 @@ class Playground(ArtifactPlayground):
         result: WorkRequest.Results | None = None,
         expired: bool = False,
         workspace: Workspace | None = None,
+        task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
@@ -456,7 +455,10 @@ class Playground(ArtifactPlayground):
         if workspace is None:
             workspace = self.create_workspace(public=True)
 
-        defaults: dict[str, Any] = {"workspace": workspace}
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": workspace,
+        }
         if "created_by" not in kwargs:
             token = self.create_user_token()
             defaults["created_by"] = token.user
@@ -1227,22 +1229,6 @@ class Playground(ArtifactPlayground):
             )
 
     @context.disable_permission_checks()
-    def compute_dynamic_data(
-        self, work_request: WorkRequest, worker: Worker | None = None
-    ) -> None:
-        """Compute dynamic data for the work request, and save it."""
-        task = work_request.get_task(worker=worker)
-        with override_settings(DEBUSINE_FQDN="debusine-playground.net"):
-            data = task.compute_dynamic_data(TaskDatabase(work_request))
-        if data:
-            work_request.dynamic_task_data = model_to_json_serializable_dict(
-                data, exclude_unset=True
-            )
-        else:
-            work_request.dynamic_task_data = None
-        work_request.save()
-
-    @context.disable_permission_checks()
     def simulate_package_build(
         self,
         source: Artifact,
@@ -1274,9 +1260,6 @@ class Playground(ArtifactPlayground):
         )
         if worker is None:
             worker = self.create_worker()
-
-        # Resolve dynamic data
-        self.compute_dynamic_data(work_request, worker)
 
         # Assign a worker
         work_request.assign_worker(worker)

@@ -95,7 +95,6 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
             environment=environment,
             workspace=cls.scenario.workspace,
         )
-        cls.playground.compute_dynamic_data(cls.work_request)
         cls.work_request.mark_running()
         cls.work_request.assign_worker(cls.playground.create_worker())
         cls.work_request.mark_completed(WorkRequest.Results.SUCCESS)

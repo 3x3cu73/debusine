@@ -73,7 +73,7 @@ class NotifyWorkRequestAssigned(ChannelsHelpersMixin, TestCase):
         super().setUpTestData()
         workspace = cls.playground.create_workspace(name="Tests")
         token = cls.playground.create_user_token()
-        cls.work_request = WorkRequest(
+        cls.work_request = cls.playground.create_work_request(
             workspace=workspace, created_by=token.user
         )
 

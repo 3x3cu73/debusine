@@ -102,7 +102,7 @@ def _assign_work_request_to_worker(
 
     with work_request.scheduling_disabled():
         try:
-            work_request.configure_for_worker(worker)
+            work_request.assign_worker(worker)
         except Exception as exc:
             logger.warning(  # noqa: G200
                 "WorkRequest %s failed to pre-process task data, aborting it. "
@@ -113,8 +113,6 @@ def _assign_work_request_to_worker(
             )
             work_request.mark_completed(WorkRequest.Results.ERROR)
             return None
-
-        work_request.assign_worker(worker)
 
     if task.TASK_TYPE is TaskTypes.SERVER:
         # Use a slightly more informative task ID than the default.
