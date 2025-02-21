@@ -219,7 +219,7 @@ class WorkRequestDetailView(
             )
 
         context["built_artifacts"] = built_artifacts
-        context["task_data"] = format_yaml(self.object.task_data)
+        context["task_data"] = format_yaml(self.object.used_task_data)
         return context
 
     def get_template_names(self) -> list[str]:

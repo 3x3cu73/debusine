@@ -12,7 +12,7 @@
 import textwrap
 from datetime import timedelta
 from types import GeneratorType
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import lxml
 import yaml
@@ -141,6 +141,11 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
                     else:
                         self.assertTextContentEqual(tr.td[1], label)
 
+    def assertHasMetadata(self, tree: lxml.objectify.ObjectifiedElement) -> Any:
+        """Ensure that metadata is shown in the page, and return it parsed."""
+        metadata = self.assertHasElement(tree, "//div[@id='metadata']")
+        return yaml.safe_load("".join(metadata.div[1].itertext()))
+
     def test_get_work_request(self) -> None:
         """View detail return work request information."""
         with context.disable_permission_checks():
@@ -180,6 +185,24 @@ class WorkRequestDetailViewTests(ViewTestMixin, TestCase):
         self.assertNotContains(
             response, "<h2>Workflow information</h2>", html=True
         )
+
+        metadata = self.assertHasMetadata(tree)
+        self.assertEqual(metadata["host_architecture"], "amd64")
+
+    def test_get_configured_work_request(self) -> None:
+        """View detail return work request information."""
+        # Simulate a configuration step
+        self.work_request.configured_task_data = (
+            self.work_request.task_data.copy()
+        )
+        self.work_request.configured_task_data["host_architecture"] = "arm64"
+        self.work_request.save()
+
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        tree = self.assertHTMLValid(response)
+        metadata = self.assertHasMetadata(tree)
+        self.assertEqual(metadata["host_architecture"], "arm64")
 
     def test_get_work_request_incomplete(self) -> None:
         """Artifacts with incomplete files are marked as incomplete."""
