@@ -819,6 +819,14 @@ class WorkRequest(models.Model):
         self.workspace.set_current()
 
     @property
+    def used_task_data(self) -> Any:
+        """Return the task data used to run this task."""
+        if self.configured_task_data is not None:
+            return self.configured_task_data
+        else:
+            return self.task_data
+
+    @property
     def output_data(self) -> OutputData | None:
         """Access output_data_json as a pydantic structure."""
         return (
@@ -1212,11 +1220,7 @@ class WorkRequest(models.Model):
                     TaskTypes(self.task_type), self.task_name
                 )
                 task = task_cls(
-                    task_data=(
-                        self.configured_task_data
-                        if self.configured_task_data is not None
-                        else self.task_data
-                    ),
+                    task_data=self.used_task_data,
                     dynamic_task_data=self.dynamic_task_data,
                 )
             case (TaskTypes.WORKFLOW, _):
