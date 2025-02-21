@@ -1873,7 +1873,7 @@ class WorkRequest(models.Model):
 
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
-        # TODO: self.configure_for_worker(worker)
+        self.configure_for_worker(worker)
         self.worker = worker
         self.save()
         notifications.notify_work_request_assigned(self)
