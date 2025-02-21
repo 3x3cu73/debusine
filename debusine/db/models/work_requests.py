@@ -1817,12 +1817,10 @@ class WorkRequest(models.Model):
         if not (task_configuration := task.data.task_configuration):
             # We have no configuration to apply: recompute dynamic_task_data
             # for this worker
-            if dynamic_task_data := task.compute_dynamic_data(
-                TaskDatabase(self)
-            ):
-                self.dynamic_task_data = model_to_json_serializable_dict(
-                    dynamic_task_data, exclude_unset=True
-                )
+            dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
+            self.dynamic_task_data = model_to_json_serializable_dict(
+                dynamic_task_data, exclude_unset=True
+            )
             return
 
         # Compute dynamic task data once to extract subject and
