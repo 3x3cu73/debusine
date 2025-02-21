@@ -2280,10 +2280,23 @@ class DeleteUnused:
         }
 
         # Keep work requests whose parent is not in the queryset
+        to_keep: set[WorkRequest]
         while to_delete:
-            to_keep: set[WorkRequest] = set()
+            to_keep = set()
             for wr in to_delete:
                 if wr.parent is not None and wr.parent not in to_delete:
+                    to_keep.add(wr)
+            to_delete -= to_keep
+            if not to_keep:
+                break
+
+        # Keep work requests that have children not in the queryset
+        while to_delete:
+            to_keep = set()
+            for wr in to_delete:
+                if wr.children.exclude(
+                    pk__in=[x.pk for x in to_delete]
+                ).exists():
                     to_keep.add(wr)
             to_delete -= to_keep
             if not to_keep:

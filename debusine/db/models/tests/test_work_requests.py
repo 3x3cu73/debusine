@@ -3858,17 +3858,19 @@ class DeleteUnusedTests(TestCase):
         )
 
     def test_valid_child(self) -> None:
-        """Delete unused work requests with unused parent."""
+        """Keep work requests with non-unused child."""
         wr1 = self.playground.create_work_request()
-        self.playground.create_work_request(parent=wr1)
+        wr2 = self.playground.create_work_request(parent=wr1)
         to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
-        self.assertEqual(to_delete.work_requests, {wr1})
+        self.assertEqual(to_delete.work_requests, set())
         self.assertEqual(to_delete.collections, set())
         to_delete.perform_deletions()
-        self.assertQuerySetEqual(WorkRequest.objects.all(), [], ordered=False)
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
 
-    def test_valid_child_with_build_log(self) -> None:
-        """Delete unused work requests with unused parent."""
+    def test_unused_child_with_build_log(self) -> None:
+        """Keep unused work requests unused child which has a build log."""
         user = self.playground.get_default_user()
         wr1 = self.playground.create_work_request()
         wr2 = self.playground.create_work_request(parent=wr1)
@@ -3890,11 +3892,15 @@ class DeleteUnusedTests(TestCase):
             },
         )
 
-        to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
-        self.assertEqual(to_delete.work_requests, {wr1})
+        to_delete = DeleteUnused(
+            WorkRequest.objects.filter(pk__in=[wr1.pk, wr2.pk])
+        )
+        self.assertEqual(to_delete.work_requests, set())
         self.assertEqual(to_delete.collections, set())
         to_delete.perform_deletions()
-        self.assertQuerySetEqual(WorkRequest.objects.all(), [], ordered=False)
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
 
     def test_with_collection(self) -> None:
         """Also delete internal collections."""
