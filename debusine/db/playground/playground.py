@@ -432,6 +432,7 @@ class Playground(ArtifactPlayground):
         result: WorkRequest.Results | None = None,
         expired: bool = False,
         workspace: Workspace | None = None,
+        task_name: str = "noop",
         task_data: BaseTaskData | dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> WorkRequest:
@@ -454,7 +455,10 @@ class Playground(ArtifactPlayground):
         if workspace is None:
             workspace = self.create_workspace(public=True)
 
-        defaults: dict[str, Any] = {"workspace": workspace}
+        defaults: dict[str, Any] = {
+            "task_name": task_name,
+            "workspace": workspace,
+        }
         if "created_by" not in kwargs:
             token = self.create_user_token()
             defaults["created_by"] = token.user

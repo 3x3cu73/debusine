@@ -2294,7 +2294,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "computer.lan", Token.objects.create()
         )
         cls.work_request = cls.playground.create_work_request(
-            task_name='request-01',
+            task_name='noop',
             worker=cls.worker,
             status=WorkRequest.Statuses.PENDING,
         )
