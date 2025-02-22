@@ -44,6 +44,7 @@ from debusine.db.models.work_requests import (
     WorkRequest,
     WorkflowTemplate,
 )
+from debusine.db.models.worker_pools import ScopeWorkerPool, WorkerPool
 from debusine.db.models.workers import Worker
 from debusine.db.models.workspaces import (
     DEFAULT_WORKSPACE_NAME,
@@ -71,11 +72,13 @@ __all__ = [
     "Identity",
     "NotificationChannel",
     "Scope",
+    "ScopeWorkerPool",
     "SYSTEM_USER_NAME",
     "TaskDatabase",
     "Token",
     "User",
     "Worker",
+    "WorkerPool",
     "WorkflowTemplate",
     "WorkRequest",
     "Workspace",
