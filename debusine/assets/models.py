@@ -38,16 +38,35 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
         extra = pydantic.Extra.forbid
 
 
+class ModelCategory(BaseAssetDataModel):
+    """All models for a category, organized by discriminator value."""
+
+    discriminator: str | None = None
+    models: dict[str | None, type[BaseAssetDataModel]] = {}
+
+
+_data_models: dict[AssetCategory, ModelCategory] = {}
+
+
 class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
     """An asset data model registered for use by `asset_data_model`."""
 
-    def __init_subclass__(cls, category: AssetCategory, **kwargs: Any) -> None:
+    def __init_subclass__(
+        cls,
+        category: AssetCategory,
+        discriminator: str | None = None,
+        **kwargs: Any,
+    ) -> None:
         """Register subclass in _data_models."""
         super().__init_subclass__(**kwargs)
-        _data_models[category] = cls
-
-
-_data_models: dict[str, type[BaseAssetDataModel]] = {}
+        if category not in _data_models:
+            _data_models[category] = ModelCategory(discriminator=discriminator)
+        modelcategory = _data_models[category]
+        assert modelcategory.discriminator == discriminator
+        discriminator_value: str | None = None
+        if discriminator:
+            discriminator_value = cls.__fields__[discriminator].default
+        modelcategory.models[discriminator_value] = cls
 
 
 def asset_data_model(
@@ -55,9 +74,25 @@ def asset_data_model(
     data: dict[str, Any],
 ) -> BaseAssetDataModel:
     """Load the DataModel for an asset, with specified category and data."""
+    category = AssetCategory(category)
     if category not in _data_models:
         raise ValueError(f"No data model for {category} exists.")
-    model = _data_models[category]
+    modelcategory = _data_models[category]
+    if modelcategory.discriminator is None:
+        model = modelcategory.models[None]
+    else:
+        if modelcategory.discriminator not in data:
+            raise ValueError(
+                f"Discriminator key {modelcategory.discriminator} "
+                f"required for {category} missing in data."
+            )
+        discriminator_value = data[modelcategory.discriminator]
+        if discriminator_value not in modelcategory.models:
+            raise ValueError(
+                f"No data model for {category} with "
+                f"{modelcategory.discriminator}={discriminator_value}."
+            )
+        model = modelcategory.models[discriminator_value]
     return model.parse_obj(data)
 
 
@@ -99,7 +134,11 @@ class AWSProviderAccountCredentials(BaseAssetDataModel):
     secret_access_key: str
 
 
-class AWSProviderAccountData(BaseAssetDataModel):
+class AWSProviderAccountData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+    discriminator="provider_type",
+):
     """Data for a debusine:cloud-provider-account asset for AWS."""
 
     provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
@@ -109,6 +148,6 @@ class AWSProviderAccountData(BaseAssetDataModel):
 
 
 CloudProviderAccountData = Annotated[
-    Union[AWSProviderAccountData], pydantic.Field(discriminator="provider_type")
+    Union[AWSProviderAccountData],
+    pydantic.Field(discriminator="provider_type"),
 ]
-_data_models[AssetCategory.CLOUD_PROVIDER_ACCOUNT] = CloudProviderAccountData

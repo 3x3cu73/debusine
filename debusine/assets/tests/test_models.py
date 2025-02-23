@@ -9,9 +9,12 @@
 
 """Test Asset data models."""
 
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from debusine.assets import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
     AssetCategory,
     KeyPurpose,
     SigningKeyData,
@@ -35,7 +38,53 @@ class TestBaseAssetDataModel(TestCase):
 
     def test_asset_data_model_unknown(self) -> None:
         """Test lookup of an unknown category."""
-        with self.assertRaisesRegex(
-            ValueError, r"No data model for unknown exists\."
+        with (
+            # Replace AssetCategory() with a noop lookup
+            mock.patch("debusine.assets.models.AssetCategory", new=str),
+            self.assertRaisesRegex(
+                ValueError, r"No data model for unknown exists\."
+            ),
         ):
             asset_data_model("unknown", {})
+
+    def test_asset_data_model_discriminator(self) -> None:
+        data = AWSProviderAccountData(
+            name="test",
+            configuration=AWSProviderAccountConfiguration(
+                region_name="test-region"
+            ),
+            credentials=AWSProviderAccountCredentials(
+                access_key_id="access-key", secret_access_key="secret-key"
+            ),
+        )
+        model = asset_data_model(
+            AssetCategory.CLOUD_PROVIDER_ACCOUNT, data.dict()
+        )
+        self.assertEqual(model, data)
+
+    def test_asset_data_model_discriminator_missing(self) -> None:
+        with (
+            self.assertRaisesRegex(
+                ValueError,
+                (
+                    r"Discriminator key provider_type required for "
+                    r"debusine:cloud-provider-account missing in data\."
+                ),
+            ),
+        ):
+            asset_data_model(AssetCategory.CLOUD_PROVIDER_ACCOUNT, {})
+
+    def test_asset_data_model_discriminator_unknown(self) -> None:
+        with (
+            self.assertRaisesRegex(
+                ValueError,
+                (
+                    r"No data model for debusine:cloud-provider-account with "
+                    r"provider_type=unknown\."
+                ),
+            ),
+        ):
+            asset_data_model(
+                AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+                {"provider_type": "unknown"},
+            )
