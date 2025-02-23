@@ -147,7 +147,34 @@ class AWSProviderAccountData(
     credentials: AWSProviderAccountCredentials
 
 
+class HetznerProviderAccountConfiguration(BaseAssetDataModel):
+    """Non-secret configuration for a Hetzner Cloud account."""
+
+    region_name: str
+
+
+class HetznerProviderAccountCredentials(BaseAssetDataModel):
+    """Secret credentials for a Hetzner Cloud account."""
+
+    api_token: str
+
+
+class HetznerProviderAccountData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+    discriminator="provider_type",
+):
+    """Data for a debusine:cloud-provider-account asset for Hetzner Cloud."""
+
+    provider_type: Literal[CloudProvidersType.HETZNER] = (
+        CloudProvidersType.HETZNER
+    )
+    name: str
+    configuration: HetznerProviderAccountConfiguration
+    credentials: HetznerProviderAccountCredentials
+
+
 CloudProviderAccountData = Annotated[
-    Union[AWSProviderAccountData],
+    Union[AWSProviderAccountData, HetznerProviderAccountData],
     pydantic.Field(discriminator="provider_type"),
 ]
