@@ -25,7 +25,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from debusine.artifacts.models import ArtifactCategory
-from debusine.assets.models import asset_class_from_category
+from debusine.assets import AssetCategory, asset_data_model
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
@@ -541,14 +541,15 @@ class AssetSerializer(DebusineSerializerMixin, serializers.Serializer[Asset]):
     def validate(self, data: dict[str, Any]) -> dict[str, Any]:
         """Validate category and data."""
         try:
-            asset_cls = asset_class_from_category(data["category"])
-        except ValueError as e:
+            # Python 3.11 doesn't support X in StrEnum
+            AssetCategory(data["category"])
+        except ValueError:
             raise serializers.ValidationError(
                 {"category": f"{data['category']} is not a known category."}
-            ) from e
+            )
 
         try:
-            asset_cls.parse_obj(data["data"])
+            asset_data_model(data["category"], data["data"])
         except ValueError as e:
             raise serializers.ValidationError(
                 {"data": f"invalid asset data: {e}"}

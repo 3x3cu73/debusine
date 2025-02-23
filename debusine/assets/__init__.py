@@ -19,7 +19,7 @@ from debusine.assets.models import (
     CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
-    asset_class_from_category,
+    asset_data_model,
 )
 
 __all__ = [
@@ -32,5 +32,5 @@ __all__ = [
     "CloudProvidersType",
     "KeyPurpose",
     "SigningKeyData",
-    "asset_class_from_category",
+    "asset_data_model",
 ]

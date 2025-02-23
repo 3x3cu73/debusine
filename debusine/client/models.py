@@ -21,11 +21,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
-from debusine.assets import (
-    AssetCategory,
-    BaseAssetDataModel,
-    asset_class_from_category,
-)
+from debusine.assets import AssetCategory, BaseAssetDataModel, asset_data_model
 from debusine.utils import calculate_hash
 
 
@@ -226,8 +222,7 @@ class AssetResponse(StrictBaseModel):
         if isinstance(values.get("data"), dict):
             category = values.get("category")
             if category:  # pragma: no cover
-                asset_cls = asset_class_from_category(category)
-                values["data"] = asset_cls.parse_obj(values["data"])
+                values["data"] = asset_data_model(category, values["data"])
         return values
 
 

@@ -39,7 +39,7 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
 
 
 class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
-    """An asset data model registered for use by `asset_class_from_category`."""
+    """An asset data model registered for use by `asset_data_model`."""
 
     def __init_subclass__(cls, category: AssetCategory, **kwargs: Any) -> None:
         """Register subclass in _data_models."""
@@ -50,13 +50,15 @@ class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
 _data_models: dict[str, type[BaseAssetDataModel]] = {}
 
 
-def asset_class_from_category(
+def asset_data_model(
     category: AssetCategory | str,
-) -> type[BaseAssetDataModel]:
-    """Look up the DataModel class for assets of category."""
+    data: dict[str, Any],
+) -> BaseAssetDataModel:
+    """Load the DataModel for an asset, with specified category and data."""
     if category not in _data_models:
         raise ValueError(f"No data model for {category} exists.")
-    return _data_models[category]
+    model = _data_models[category]
+    return model.parse_obj(data)
 
 
 class KeyPurpose(DjangoChoicesEnum):

@@ -182,8 +182,9 @@ class AssetCommandsTests(TabularOutputTests, TestCase):
     def test_create_validation_error(self) -> None:
         with self.assertRaisesRegex(
             CommandError,
-            r"^Error creating asset: invalid asset data: "
-            r".* validation errors for AWSProviderAccountData",
+            r"^Error creating asset: debusine:cloud-provider-account: "
+            r"invalid asset category or data: .* validation errors for "
+            r"AWSProviderAccountData",
         ) as exc:
             stdout, stderr, exit_code = call_command(
                 "asset",

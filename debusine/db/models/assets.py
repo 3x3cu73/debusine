@@ -19,7 +19,7 @@ from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
     SigningKeyData,
-    asset_class_from_category,
+    asset_data_model,
 )
 from debusine.db.constraints import JsonDataUniqueConstraint
 from debusine.db.context import context
@@ -244,16 +244,15 @@ class Asset(models.Model):
             raise ValidationError({"data": "data must be a dictionary"})
 
         try:
-            asset_cls = asset_class_from_category(self.category)
+            return asset_data_model(self.category, self.data)
         except ValueError as e:
             raise ValidationError(
-                {"category": f"{self.category}: invalid asset category"}
+                {
+                    "category": (
+                        f"{self.category}: invalid asset category or data: {e}"
+                    ),
+                },
             ) from e
-
-        try:
-            return asset_cls.parse_obj(self.data)
-        except ValueError as e:
-            raise ValidationError({"data": f"invalid asset data: {e}"}) from e
 
     @copy_signature_from(models.Model.save)
     def save(self, **kwargs: Any) -> None:

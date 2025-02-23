@@ -13,22 +13,29 @@ from unittest import TestCase
 
 from debusine.assets import (
     AssetCategory,
+    KeyPurpose,
     SigningKeyData,
-    asset_class_from_category,
+    asset_data_model,
 )
 
 
 class TestBaseAssetDataModel(TestCase):
     """Tests for BaseAssetDataModel."""
 
-    def test_asset_class_from_category(self) -> None:
+    def test_asset_data_model(self) -> None:
         """Test lookup of a known category."""
-        model = asset_class_from_category(AssetCategory.SIGNING_KEY)
-        self.assertEqual(model, SigningKeyData)
+        data = SigningKeyData(
+            purpose=KeyPurpose.UEFI,
+            fingerprint="ABC123",
+            public_key="PUBLIC",
+            description="A Test Signing Key",
+        )
+        model = asset_data_model(AssetCategory.SIGNING_KEY, data.dict())
+        self.assertEqual(model, data)
 
-    def test_asset_class_from_category_unknown(self) -> None:
+    def test_asset_data_model_unknown(self) -> None:
         """Test lookup of an unknown category."""
         with self.assertRaisesRegex(
             ValueError, r"No data model for unknown exists\."
         ):
-            asset_class_from_category("unknown")
+            asset_data_model("unknown", {})
