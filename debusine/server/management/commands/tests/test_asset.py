@@ -11,9 +11,18 @@
 import io
 
 import yaml
+from django.conf import settings
 from django.core.management import CommandError
 
-from debusine.db.models import Asset
+from debusine.assets.models import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
+    AssetCategory,
+    CloudProvidersType,
+    KeyPurpose,
+)
+from debusine.db.models import Asset, DEFAULT_WORKSPACE_NAME
 from debusine.db.models.assets import AssetRoles, AssetUsageRoles
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.tests.utils import TabularOutputTests
@@ -22,6 +31,209 @@ from debusine.test.django import TestCase
 
 class AssetCommandsTests(TabularOutputTests, TestCase):
     """Tests for asset management commands."""
+
+    def test_create_from_file(self) -> None:
+        data = {
+            "provider_type": CloudProvidersType.AWS,
+            "name": "test",
+            "configuration": {"region_name": "test-region"},
+            "credentials": {
+                "access_key_id": "access-key",
+                "secret_access_key": "secret-key",
+            },
+        }
+        data_file = self.create_temporary_file(
+            contents=yaml.safe_dump(data).encode()
+        )
+        stdout, stderr, exit_code = call_command(
+            "asset",
+            "create",
+            AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            "--data",
+            str(data_file),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        asset = Asset.objects.get(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT, data__name="test"
+        )
+        self.assertEqual(asset.data, data)
+        self.assertIsNone(asset.workspace)
+
+    def test_create_from_stdin(self) -> None:
+        data = {
+            "provider_type": CloudProvidersType.AWS,
+            "name": "test",
+            "configuration": {"region_name": "test-region"},
+            "credentials": {
+                "access_key_id": "access-key",
+                "secret_access_key": "secret-key",
+            },
+        }
+        stdout, stderr, exit_code = call_command(
+            "asset",
+            "create",
+            AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        asset = Asset.objects.get(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT, data__name="test"
+        )
+        self.assertEqual(asset.data, data)
+        self.assertIsNone(asset.workspace)
+
+    def test_create_updates_existing_cloud_provider_account(self) -> None:
+        self.playground.create_cloud_provider_account_asset()
+        other_asset = self.playground.create_cloud_provider_account_asset(
+            data=AWSProviderAccountData(
+                name="other",
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="other-access-key",
+                    secret_access_key="other-secret-key",
+                ),
+            )
+        )
+        data = {
+            "provider_type": CloudProvidersType.AWS,
+            "name": "test",
+            "configuration": {"region_name": "new-region"},
+            "credentials": {
+                "access_key_id": "new-access-key",
+                "secret_access_key": "new-secret-key",
+            },
+        }
+
+        stdout, stderr, exit_code = call_command(
+            "asset",
+            "create",
+            AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        asset = Asset.objects.get(
+            category=AssetCategory.CLOUD_PROVIDER_ACCOUNT, data__name="test"
+        )
+        self.assertEqual(asset.data, data)
+        self.assertIsNone(asset.workspace)
+        self.assertEqual(
+            Asset.objects.get(
+                category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+                data__name="other",
+            ).data,
+            other_asset.data,
+        )
+
+    def test_create_updates_existing_signing_key(self) -> None:
+        asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP, fingerprint="0123"
+        )
+        other_asset = self.playground.create_signing_key_asset(
+            purpose=KeyPurpose.OPENPGP, fingerprint="4567"
+        )
+        data = {
+            "purpose": KeyPurpose.OPENPGP,
+            "fingerprint": "0123",
+            "public_key": "a public key",
+            "description": "a description",
+        }
+
+        stdout, stderr, exit_code = call_command(
+            "asset",
+            "create",
+            "--workspace",
+            f"{settings.DEBUSINE_DEFAULT_SCOPE}/{DEFAULT_WORKSPACE_NAME}",
+            AssetCategory.SIGNING_KEY,
+            stdin=io.StringIO(yaml.safe_dump(data)),
+        )
+
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+
+        asset = Asset.objects.get(
+            category=AssetCategory.SIGNING_KEY, data__fingerprint="0123"
+        )
+        self.assertEqual(asset.data, data)
+        self.assertEqual(
+            asset.workspace, self.playground.get_default_workspace()
+        )
+        self.assertEqual(
+            Asset.objects.get(
+                category=AssetCategory.SIGNING_KEY, data__fingerprint="4567"
+            ).data,
+            other_asset.data,
+        )
+
+    def test_create_validation_error(self) -> None:
+        with self.assertRaisesRegex(
+            CommandError,
+            r"^Error creating asset: invalid asset data: "
+            r".* validation errors for AWSProviderAccountData",
+        ) as exc:
+            stdout, stderr, exit_code = call_command(
+                "asset",
+                "create",
+                AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+                stdin=io.StringIO(
+                    yaml.safe_dump(
+                        {
+                            "provider_type": CloudProvidersType.AWS,
+                            "name": "test",
+                        }
+                    )
+                ),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(
+            Asset.objects.filter(
+                category=AssetCategory.CLOUD_PROVIDER_ACCOUNT, data__name="test"
+            ).exists()
+        )
+
+    def test_create_integrity_error(self) -> None:
+        with self.assertRaisesRegex(
+            CommandError,
+            r'^Error creating asset: new row for relation "db_asset" violates '
+            r'check constraint "db_asset_workspace_not_null"',
+        ) as exc:
+            call_command(
+                "asset",
+                "create",
+                AssetCategory.SIGNING_KEY,
+                stdin=io.StringIO(
+                    yaml.safe_dump(
+                        {
+                            "purpose": KeyPurpose.OPENPGP,
+                            "fingerprint": "0123",
+                            "public_key": "a public key",
+                            "description": "a description",
+                        }
+                    )
+                ),
+            )
+
+        self.assertEqual(exc.exception.returncode, 3)
+        self.assertFalse(
+            Asset.objects.filter(
+                category=AssetCategory.SIGNING_KEY, data__fingerprint="0123"
+            ).exists()
+        )
 
     def test_delete_asset(self) -> None:
         asset = self.playground.create_signing_key_asset()

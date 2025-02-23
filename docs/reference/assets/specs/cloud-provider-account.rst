@@ -14,10 +14,24 @@ two providers have been implemented.
   * ``provider_type`` (string): an item from an enumeration of supported
     providers
   * ``name`` (string): the name of the provider account
-  * ``credentials`` (dictionary): provider-dependent credentials needed to
-    manage instances
-  * ``entry_points`` (dictionary, optional): provider-dependent URLs for
-    various API entry points
+  * ``configuration`` (dictionary): non-secret provider-dependent
+    information needed to manage instances (e.g. region name, entry point
+    URLs)
+  * ``credentials`` (dictionary): secret provider-dependent credentials
+    needed to manage instances
+
+For ``provider_type: aws``:
+
+  * ``configuration``:
+
+    * ``region_name``: name of AWS region (e.g. ``eu-west-1``)
+
+  * ``credentials`` (see `Manage access keys for IAM users
+    <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html>`__
+    in the AWS documentation):
+
+    * ``access_key_id``: 20-character string
+    * ``secret_access_key``: 40-character string
 
 Only a single asset can exist for a given account name.
 

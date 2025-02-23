@@ -24,6 +24,7 @@ from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
     LocalFileBackendConfiguration,
     MemoryFileBackendConfiguration,
+    S3FileBackendConfiguration,
 )
 from debusine.utils import calculate_hash
 
@@ -132,6 +133,7 @@ class _FileStoreBackendChoices(models.TextChoices):
     LOCAL = "Local", "Local"
     EXTERNAL_DEBIAN_SUITE = "ExternalDebianSuite", "ExternalDebianSuite"
     MEMORY = "Memory", "Memory"
+    S3 = "S3", "S3"
 
 
 DEFAULT_FILE_STORE_NAME = "Default"
@@ -160,6 +162,7 @@ class FileStore(models.Model):
             ExternalDebianSuiteBackendConfiguration
         ),
         BackendChoices.MEMORY: MemoryFileBackendConfiguration,
+        BackendChoices.S3: S3FileBackendConfiguration,
     }
 
     name = models.CharField(max_length=255, unique=True)
@@ -170,6 +173,9 @@ class FileStore(models.Model):
     total_size = models.BigIntegerField(default=0, editable=False)
     soft_max_size = models.BigIntegerField(blank=True, null=True)
     max_size = models.BigIntegerField(blank=True, null=True)
+    provider_account = models.ForeignKey(
+        "Asset", blank=True, null=True, on_delete=models.PROTECT
+    )
 
     class Meta(TypedModelMeta):
         triggers = [
@@ -245,6 +251,10 @@ class FileStore(models.Model):
                 )
 
                 return ExternalDebianSuiteFileBackend(self)
+            case _FileStoreBackendChoices.S3:
+                from debusine.server.file_backend.s3 import S3FileBackend
+
+                return S3FileBackend(self)
             case _ as unreachable:
                 raise NotImplementedError(
                     f"backend {unreachable!r} not supported"

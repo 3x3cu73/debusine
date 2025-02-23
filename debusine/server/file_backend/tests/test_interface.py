@@ -37,7 +37,7 @@ class FakeFileBackendEntry(FileBackendEntryInterface["FakeFileBackend", bytes]):
         """Return local path of entry."""
         return None
 
-    def get_url(self) -> None:
+    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return URL of entry."""
         return None
 
@@ -148,6 +148,24 @@ class FileBackendInterfaceTests(TestCase):
         self.file_backend.remove_file(fileobj)
 
         self.assertEqual(self.file_backend.remove_file_calls, [fileobj])
+
+    def test_remove_file_cannot_remove(self) -> None:
+        """remove_file() fails to remove from storage: File is left intact."""
+        fileobj = self.playground.create_file_in_backend(self.file_backend)
+
+        with (
+            self.assertRaises(RuntimeError),
+            mock.patch.object(
+                FakeFileBackendEntry, "remove", side_effect=RuntimeError
+            ),
+        ):
+            self.file_backend.remove_file(fileobj)
+
+        self.assertTrue(
+            FileInStore.objects.filter(
+                store=self.file_backend.db_store, file=fileobj
+            ).exists()
+        )
 
     def test_add_file_from_local_path_reuse_fileobj(self) -> None:
         """add_file() can reuse the fileobj."""

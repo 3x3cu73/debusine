@@ -43,3 +43,11 @@ class MemoryFileBackendConfiguration(FileBackendConfiguration):
     """Configuration for `MemoryFileBackend`."""
 
     name: str
+
+
+class S3FileBackendConfiguration(FileBackendConfiguration):
+    """Configuration for `S3FileBackend`."""
+
+    bucket_name: str
+    # https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html
+    storage_class: str | None = None

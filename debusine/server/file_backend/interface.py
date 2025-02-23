@@ -80,8 +80,14 @@ class FileBackendEntryInterface(Generic[FBI, H], metaclass=ABCMeta):
         """Return the path to a local copy of the file when possible or None."""
 
     @abstractmethod
-    def get_url(self) -> str | None:
-        """Return a URL pointing to the content when possible or None."""
+    def get_url(self, content_type: str | None = None) -> str | None:
+        """
+        Return a URL pointing to the content when possible or None.
+
+        :param content_type: if set, request that the HTTP response to this
+          URL should include this `Content-Type` field.  This is
+          best-effort: some backends may not support it.
+        """
 
     @contextlib.contextmanager
     def get_stream(self) -> Generator[FileBackendStream, None, None]:
@@ -166,9 +172,11 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
         """Return the path to a local copy of the file when possible or None."""
         return self.get_entry(fileobj).get_local_path()
 
-    def get_url(self, fileobj: File) -> str | None:
+    def get_url(
+        self, fileobj: File, content_type: str | None = None
+    ) -> str | None:
         """Return a URL pointing to the content when possible or None."""
-        return self.get_entry(fileobj).get_url()
+        return self.get_entry(fileobj).get_url(content_type=content_type)
 
     @contextlib.contextmanager
     def get_stream(
@@ -224,6 +232,7 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
 
         return fileobj
 
+    @transaction.atomic
     def remove_file(self, fileobj: File) -> None:
         """
         Remove the file from the FileStore.

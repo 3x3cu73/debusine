@@ -18,7 +18,8 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import IntegrityError, transaction
 
-from debusine.db.models import FileStore
+from debusine.assets.models import AssetCategory
+from debusine.db.models import Asset, FileStore
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 
@@ -74,6 +75,12 @@ class Command(DebusineBaseCommand):
                 "not be exceeded even temporarily during uploads"
             ),
         )
+        create.add_argument(
+            "--provider-account",
+            type=self.get_provider_account,
+            metavar="name",
+            help="Name of cloud provider account",
+        )
 
         delete = subparsers.add_parser("delete", help="Delete a file store")
         delete.add_argument("name", help="Name")
@@ -91,6 +98,17 @@ class Command(DebusineBaseCommand):
         if "configuration" in options and options["configuration"] != sys.stdin:
             options["configuration"].close()
 
+    def get_provider_account(self, name: str) -> Asset:
+        """Look up a cloud provider account asset by name."""
+        try:
+            return Asset.objects.get(
+                category=AssetCategory.CLOUD_PROVIDER_ACCOUNT, data__name=name
+            )
+        except Asset.DoesNotExist:
+            raise CommandError(
+                f"Cloud provider account asset {name!r} not found", returncode=3
+            )
+
     def handle_create(
         self,
         *,
@@ -100,6 +118,7 @@ class Command(DebusineBaseCommand):
         instance_wide: bool | None = None,
         soft_max_size: int | None = None,
         max_size: int | None = None,
+        provider_account: Asset | None = None,
         **options: Any,
     ) -> NoReturn:
         """
@@ -120,6 +139,7 @@ class Command(DebusineBaseCommand):
                     ),
                     "soft_max_size": soft_max_size,
                     "max_size": max_size,
+                    "provider_account": provider_account,
                 },
             )
             if file_store.backend != backend:
@@ -146,6 +166,11 @@ class Command(DebusineBaseCommand):
                 file_store.soft_max_size = soft_max_size
             if max_size is not None and file_store.max_size != max_size:
                 file_store.max_size = max_size
+            if (
+                provider_account is not None
+                and provider_account != file_store.provider_account
+            ):
+                file_store.provider_account = provider_account
 
             try:
                 file_store.full_clean()

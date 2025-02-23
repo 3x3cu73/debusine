@@ -268,7 +268,7 @@ class FileDownloadMixin(View):
         file_backend = scope.download_file_backend(file_in_artifact.file)
         entry = file_backend.get_entry(file_in_artifact.file)
 
-        url = entry.get_url()
+        url = entry.get_url(content_type=ui_info.content_type)
         if url is not None:
             # The client can download the file from the backend
             # TODO: this does not allow to set content-disposition, that is, to

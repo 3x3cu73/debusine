@@ -53,7 +53,7 @@ class MemoryFileBackendEntry(
         """Return None: no local paths for in-memory files."""
         return None
 
-    def get_url(self) -> None:
+    def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return None: no remote URLs for in-memory files."""
         return None
 
