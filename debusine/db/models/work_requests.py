@@ -11,6 +11,7 @@
 
 import logging
 import re
+from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
@@ -2280,11 +2281,32 @@ class DeleteUnused:
         }
 
         # Keep work requests whose parent is not in the queryset
+        to_keep: set[WorkRequest]
         while to_delete:
-            to_keep: set[WorkRequest] = set()
+            to_keep = set()
             for wr in to_delete:
                 if wr.parent is not None and wr.parent not in to_delete:
                     to_keep.add(wr)
+            to_delete -= to_keep
+            if not to_keep:
+                break
+
+        # Keep work requests that have children not in the queryset
+
+        # Precache children of all nodes in to_delete
+        children = defaultdict(list)
+        for child in WorkRequest.objects.filter(
+            parent__in=to_delete
+        ).select_related("parent"):
+            children[child.parent].append(child)
+
+        while to_delete:
+            to_keep = set()
+            for wr in to_delete:
+                for child in children[wr]:
+                    if child not in to_delete:
+                        to_keep.add(wr)
+                        break
             to_delete -= to_keep
             if not to_keep:
                 break

@@ -3857,6 +3857,51 @@ class DeleteUnusedTests(TestCase):
             WorkRequest.objects.all(), [wr1, wr2], ordered=False
         )
 
+    def test_valid_child(self) -> None:
+        """Keep work requests with non-unused child."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
+    def test_unused_child_with_build_log(self) -> None:
+        """Keep unused work requests unused child which has a build log."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr2.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr2,
+            variables={
+                "work_request_id": wr2.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+
+        to_delete = DeleteUnused(
+            WorkRequest.objects.filter(pk__in=[wr1.pk, wr2.pk])
+        )
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
     def test_with_collection(self) -> None:
         """Also delete internal collections."""
         c1 = self.playground.create_collection(
