@@ -60,16 +60,19 @@ class Command(DebusineBaseCommand):
     def _delete_unreferenced_files(self, *, dry_run: bool) -> None:
         """Delete files in stores that are not referenced by the DB."""
         self.print_verbose("Checking orphan files from stores")
-        one_day_ago = datetime.now() - timedelta(days=1)
+        one_day_ago = timezone.now() - timedelta(days=1)
 
         # We consider only files older than a day old in order to allow a
         # grace period for files that are in the process of being created,
         # to avoid possible race conditions where this job deletes them
         # while we're still in the middle of creating references to them.
-        # TODO: At the moment we can only filter by mtime in local backends,
+        # TODO: At the moment we can only filter by mtime in some backends,
         # although this isn't an inherent limitation.
         for store in FileStore.objects.filter(
-            backend=FileStore.BackendChoices.LOCAL
+            backend__in={
+                FileStore.BackendChoices.LOCAL,
+                FileStore.BackendChoices.S3,
+            }
         ):
             established_entries_in_storage = set(
                 store.get_backend_object().list_entries(

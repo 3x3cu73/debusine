@@ -258,5 +258,6 @@ class FileBackendInterface(Generic[FBC], metaclass=ABCMeta):
         Yield entries in this backend.
 
         :param mtime_filter: If given, only yield entries where this
-          callable returns True when given their modification time.
+          callable returns True when given their modification time.  The
+          callable may assume that its argument is an aware datetime.
         """

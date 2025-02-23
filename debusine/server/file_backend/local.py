@@ -15,7 +15,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable, Generator
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from typing import Self
 
@@ -176,7 +176,8 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
         Yield entries in this backend.
 
         :param mtime_filter: If given, only yield entries where this
-          callable returns True when given their modification time.
+          callable returns True when given their modification time.  The
+          callable may assume that its argument is an aware datetime.
         """
         for root, dirnames, filenames in os.walk(self._base_directory):
             reldirpath = PurePath(root).relative_to(self._base_directory)
@@ -185,7 +186,12 @@ class LocalFileBackend(FileBackendInterface[LocalFileBackendConfiguration]):
                 relpath = reldirpath / filename
                 if mtime_filter is not None and not mtime_filter(
                     datetime.fromtimestamp(
-                        (self._base_directory / relpath).stat().st_mtime
+                        (self._base_directory / relpath).stat().st_mtime,
+                        # In general POSIX timestamps are inherently
+                        # timezone-naive, but we can reasonably assume that
+                        # a debusine store is on a sufficiently Unix-like
+                        # file system to be UTC.
+                        tz=timezone.utc,
                     )
                 ):
                     continue

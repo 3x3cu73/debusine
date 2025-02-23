@@ -12,6 +12,8 @@
 import filecmp
 import os
 import tempfile
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path
 from typing import Self
 
@@ -40,6 +42,10 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
         return cls(
             backend=backend, identifier=f"{fileobj.sha256.hex()}-{fileobj.size}"
         )
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        return self._identifier
 
     def get_local_path(self) -> None:
         """Return None: no local paths for S3 files."""
@@ -136,3 +142,23 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
     def get_entry(self, fileobj: File) -> S3FileBackendEntry:
         """Return the entry in this backend corresponding to this file."""
         return S3FileBackendEntry._create_from_file(self, fileobj)
+
+    def list_entries(
+        self, mtime_filter: Callable[[datetime], bool] | None = None
+    ) -> Generator[S3FileBackendEntry, None, None]:
+        """
+        Yield entries in this backend.
+
+        :param mtime_before: If given, only yield entries where this
+          callable returns True when given their modification time.  The
+          callable may assume that its argument is an aware datetime.
+        """
+        paginator = self.client.get_paginator("list_objects_v2")
+        iterator = paginator.paginate(Bucket=self.configuration.bucket_name)
+        for page in iterator:
+            for item in page["Contents"]:
+                if mtime_filter is not None and not mtime_filter(
+                    item["LastModified"]
+                ):
+                    continue
+                yield S3FileBackendEntry(backend=self, identifier=item["Key"])
