@@ -9,11 +9,13 @@
 
 """Tests for S3FileBackend."""
 
+from datetime import timedelta
 from io import BytesIO
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 from botocore import stub
+from django.utils import timezone
 
 from debusine.assets.models import (
     AWSProviderAccountConfiguration,
@@ -23,8 +25,9 @@ from debusine.assets.models import (
 from debusine.db.context import context
 from debusine.db.models import Asset, File, FileInStore, FileStore
 from debusine.db.tests.utils import _calculate_hash_from_data
-from debusine.server.file_backend.s3 import S3FileBackend
+from debusine.server.file_backend.s3 import S3FileBackend, S3FileBackendEntry
 from debusine.test.django import TestCase
+from debusine.test.utils import data_generator
 
 
 class S3FileBackendTests(TestCase):
@@ -100,6 +103,13 @@ class S3FileBackendTests(TestCase):
             backend.client._request_signer._credentials.secret_key,
             provider_account_data.credentials.secret_access_key,
         )
+
+    def test_entry_str(self) -> None:
+        """`S3FileBackendEntry.__str__` returns the identifier."""
+        backend = self.file_store.get_backend_object()
+        file = self.playground.create_file()
+        entry = backend.get_entry(file)
+        self.assertEqual(str(entry), f"{file.sha256.hex()}-{file.size}")
 
     def test_get_local_path(self) -> None:
         """`S3FileBackend.get_local_path` returns None."""
@@ -278,5 +288,82 @@ class S3FileBackendTests(TestCase):
 
         with stubber:
             entry.remove()
+
+        stubber.assert_no_pending_responses()
+
+    def test_list_entries(self) -> None:
+        """`S3FileBackend.list_entries` returns all entries in the backend."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        data_gen = data_generator(16)
+        files = [
+            self.playground.create_file(contents=next(data_gen))
+            for _ in range(10)
+        ]
+        expected_entries: list[S3FileBackendEntry] = []
+        for file in files:
+            hash_hex = file.sha256.hex()
+            expected_entries.append(
+                S3FileBackendEntry(
+                    backend=backend, identifier=f"{hash_hex}-{file.size}"
+                )
+            )
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response(
+            "list_objects_v2",
+            {
+                "Contents": [
+                    {"Key": f"{file.sha256.hex()}-{file.size}"}
+                    for file in files
+                ]
+            },
+            {"Bucket": "test-bucket"},
+        )
+
+        with stubber:
+            self.assertCountEqual(backend.list_entries(), expected_entries)
+
+        stubber.assert_no_pending_responses()
+
+    def test_list_entries_mtime_filter(self) -> None:
+        """`S3FileBackend.list_entries` can filter by modification time."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        data_gen = data_generator(16)
+        files = [
+            self.playground.create_file(contents=next(data_gen))
+            for _ in range(10)
+        ]
+        expected_entries: list[S3FileBackendEntry] = []
+        for file in files:
+            hash_hex = file.sha256.hex()
+            expected_entries.append(
+                S3FileBackendEntry(
+                    backend=backend, identifier=f"{hash_hex}-{file.size}"
+                )
+            )
+        now = timezone.now()
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response(
+            "list_objects_v2",
+            {
+                "Contents": [
+                    {
+                        "Key": f"{file.sha256.hex()}-{file.size}",
+                        "LastModified": now - timedelta(days=10 - i),
+                    }
+                    for i, file in enumerate(files)
+                ]
+            },
+            {"Bucket": "test-bucket"},
+        )
+
+        with stubber:
+            self.assertCountEqual(
+                backend.list_entries(
+                    mtime_filter=lambda mtime: mtime < now - timedelta(days=6)
+                ),
+                expected_entries[:4],
+            )
 
         stubber.assert_no_pending_responses()
