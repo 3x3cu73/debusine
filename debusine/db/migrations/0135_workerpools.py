@@ -77,6 +77,77 @@ class Migration(migrations.Migration):
                 ),
             ],
         ),
+        migrations.CreateModel(
+            name='WorkerPoolStatistics',
+            fields=[
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
+                ('timestamp', models.DateTimeField(auto_now_add=True)),
+                ('runtime', models.IntegerField()),
+                (
+                    'worker',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to='db.worker',
+                    ),
+                ),
+                (
+                    'worker_pool',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to='db.workerpool',
+                    ),
+                ),
+            ],
+        ),
+        migrations.CreateModel(
+            name='WorkerPoolTaskExecutionStatistics',
+            fields=[
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name='ID',
+                    ),
+                ),
+                ('timestamp', models.DateTimeField(auto_now_add=True)),
+                ('runtime', models.IntegerField()),
+                (
+                    'scope',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to='db.scope',
+                    ),
+                ),
+                (
+                    'worker',
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to='db.worker',
+                    ),
+                ),
+                (
+                    'worker_pool',
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to='db.workerpool',
+                    ),
+                ),
+            ],
+        ),
         migrations.AddField(
             model_name='worker',
             name='instance_created_at',
@@ -96,5 +167,17 @@ class Migration(migrations.Migration):
             model_name='worker',
             name='worker_pool_data',
             field=models.JSONField(blank=True, null=True),
+        ),
+        migrations.AddIndex(
+            model_name='workerpoolstatistics',
+            index=models.Index(
+                models.F('timestamp'), name='db_worker_pool_stat_ts_idx'
+            ),
+        ),
+        migrations.AddIndex(
+            model_name='workerpooltaskexecutionstatistics',
+            index=models.Index(
+                models.F('timestamp'), name='db_worker_pool_exec_ts_idx'
+            ),
         ),
     ]

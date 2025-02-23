@@ -88,3 +88,40 @@ class ScopeWorkerPool(models.Model):
             f"Id: {self.id} WorkerPool: {self.worker_pool.name} "
             f"Scope: {self.scope.name}"
         )
+
+
+class WorkerPoolTaskExecutionStatistics(models.Model):
+    """Time spent executing tasks in a scope, stored at completion."""
+
+    worker_pool = models.ForeignKey(WorkerPool, on_delete=models.CASCADE)
+    worker = models.ForeignKey(
+        "Worker", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    scope = models.ForeignKey(Scope, on_delete=models.CASCADE)
+    timestamp = models.DateTimeField(auto_now_add=True)
+    runtime = models.IntegerField()
+
+    class Meta(TypedModelMeta):
+        indexes = [
+            models.Index(
+                "timestamp", name="%(app_label)s_worker_pool_exec_ts_idx"
+            ),
+        ]
+
+
+class WorkerPoolStatistics(models.Model):
+    """Running time for historical worker instances, stored at shutdown."""
+
+    worker_pool = models.ForeignKey(WorkerPool, on_delete=models.CASCADE)
+    worker = models.ForeignKey(
+        "Worker", null=True, blank=True, on_delete=models.SET_NULL
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+    runtime = models.IntegerField()
+
+    class Meta(TypedModelMeta):
+        indexes = [
+            models.Index(
+                "timestamp", name="%(app_label)s_worker_pool_stat_ts_idx"
+            ),
+        ]
