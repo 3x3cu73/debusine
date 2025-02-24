@@ -38,25 +38,62 @@ class BaseAssetDataModel(pydantic.BaseModel, abc.ABC):
         extra = pydantic.Extra.forbid
 
 
-class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
-    """An asset data model registered for use by `asset_class_from_category`."""
+class ModelCategory(BaseAssetDataModel):
+    """All models for a category, organized by discriminator value."""
 
-    def __init_subclass__(cls, category: AssetCategory, **kwargs: Any) -> None:
+    discriminator: str | None = None
+    models: dict[str | None, type[BaseAssetDataModel]] = {}
+
+
+_data_models: dict[AssetCategory, ModelCategory] = {}
+
+
+class BaseRegisteredAssetDataModel(BaseAssetDataModel, abc.ABC):
+    """An asset data model registered for use by `asset_data_model`."""
+
+    def __init_subclass__(
+        cls,
+        category: AssetCategory,
+        discriminator: str | None = None,
+        **kwargs: Any,
+    ) -> None:
         """Register subclass in _data_models."""
         super().__init_subclass__(**kwargs)
-        _data_models[category] = cls
+        if category not in _data_models:
+            _data_models[category] = ModelCategory(discriminator=discriminator)
+        modelcategory = _data_models[category]
+        assert modelcategory.discriminator == discriminator
+        discriminator_value: str | None = None
+        if discriminator:
+            discriminator_value = cls.__fields__[discriminator].default
+        modelcategory.models[discriminator_value] = cls
 
 
-_data_models: dict[str, type[BaseAssetDataModel]] = {}
-
-
-def asset_class_from_category(
+def asset_data_model(
     category: AssetCategory | str,
-) -> type[BaseAssetDataModel]:
-    """Look up the DataModel class for assets of category."""
+    data: dict[str, Any],
+) -> BaseAssetDataModel:
+    """Load the DataModel for an asset, with specified category and data."""
+    category = AssetCategory(category)
     if category not in _data_models:
         raise ValueError(f"No data model for {category} exists.")
-    return _data_models[category]
+    modelcategory = _data_models[category]
+    if modelcategory.discriminator is None:
+        model = modelcategory.models[None]
+    else:
+        if modelcategory.discriminator not in data:
+            raise ValueError(
+                f"Discriminator key {modelcategory.discriminator} "
+                f"required for {category} missing in data."
+            )
+        discriminator_value = data[modelcategory.discriminator]
+        if discriminator_value not in modelcategory.models:
+            raise ValueError(
+                f"No data model for {category} with "
+                f"{modelcategory.discriminator}={discriminator_value}."
+            )
+        model = modelcategory.models[discriminator_value]
+    return model.parse_obj(data)
 
 
 class KeyPurpose(DjangoChoicesEnum):
@@ -97,7 +134,11 @@ class AWSProviderAccountCredentials(BaseAssetDataModel):
     secret_access_key: str
 
 
-class AWSProviderAccountData(BaseAssetDataModel):
+class AWSProviderAccountData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+    discriminator="provider_type",
+):
     """Data for a debusine:cloud-provider-account asset for AWS."""
 
     provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
@@ -106,7 +147,34 @@ class AWSProviderAccountData(BaseAssetDataModel):
     credentials: AWSProviderAccountCredentials
 
 
+class HetznerProviderAccountConfiguration(BaseAssetDataModel):
+    """Non-secret configuration for a Hetzner Cloud account."""
+
+    region_name: str
+
+
+class HetznerProviderAccountCredentials(BaseAssetDataModel):
+    """Secret credentials for a Hetzner Cloud account."""
+
+    api_token: str
+
+
+class HetznerProviderAccountData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+    discriminator="provider_type",
+):
+    """Data for a debusine:cloud-provider-account asset for Hetzner Cloud."""
+
+    provider_type: Literal[CloudProvidersType.HETZNER] = (
+        CloudProvidersType.HETZNER
+    )
+    name: str
+    configuration: HetznerProviderAccountConfiguration
+    credentials: HetznerProviderAccountCredentials
+
+
 CloudProviderAccountData = Annotated[
-    Union[AWSProviderAccountData], pydantic.Field(discriminator="provider_type")
+    Union[AWSProviderAccountData, HetznerProviderAccountData],
+    pydantic.Field(discriminator="provider_type"),
 ]
-_data_models[AssetCategory.CLOUD_PROVIDER_ACCOUNT] = CloudProviderAccountData

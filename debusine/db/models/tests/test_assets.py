@@ -173,7 +173,9 @@ class AssetTests(TestCase):
         asset = self.playground.create_signing_key_asset()
         asset.clean()
         asset.data["something"] = 42
-        with self.assertRaisesRegex(ValidationError, r"invalid asset data"):
+        with self.assertRaisesRegex(
+            ValidationError, r"invalid asset category or data"
+        ):
             asset.clean()
 
     def test_slug(self) -> None:

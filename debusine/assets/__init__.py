@@ -17,9 +17,12 @@ from debusine.assets.models import (
     BaseAssetDataModel,
     CloudProviderAccountData,
     CloudProvidersType,
+    HetznerProviderAccountConfiguration,
+    HetznerProviderAccountCredentials,
+    HetznerProviderAccountData,
     KeyPurpose,
     SigningKeyData,
-    asset_class_from_category,
+    asset_data_model,
 )
 
 __all__ = [
@@ -30,7 +33,10 @@ __all__ = [
     "BaseAssetDataModel",
     "CloudProviderAccountData",
     "CloudProvidersType",
+    "HetznerProviderAccountConfiguration",
+    "HetznerProviderAccountCredentials",
+    "HetznerProviderAccountData",
     "KeyPurpose",
     "SigningKeyData",
-    "asset_class_from_category",
+    "asset_data_model",
 ]

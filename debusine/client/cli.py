@@ -42,7 +42,7 @@ from debusine.artifacts import (
     SourcePackage,
     Upload,
 )
-from debusine.assets import AssetCategory, asset_class_from_category
+from debusine.assets import AssetCategory, asset_data_model
 from debusine.client import exceptions
 from debusine.client.config import ConfigHandler
 from debusine.client.debusine import Debusine
@@ -1184,8 +1184,7 @@ class Cli:
     ) -> None:
         data = self._parse_yaml_data(data_yaml)
 
-        asset_cls = asset_class_from_category(category)
-        asset_data = asset_cls.parse_obj(data)
+        asset_data = asset_data_model(category, data)
 
         try:
             with self._api_call_or_fail():
