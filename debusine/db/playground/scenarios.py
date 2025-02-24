@@ -242,11 +242,14 @@ class UIPlayground(DefaultContext):
         self.add_results_to_suite(wr)
 
         # Create a variety of work requests
-        self.playground.create_work_request(
+        wr = self.playground.create_work_request(
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.SUCCESS,
             task_name="noop",
         )
+        wr.task_data = {"result": False}
+        wr.configured_task_data = {"result": True}
+        wr.save()
         self.playground.create_work_request(
             status=WorkRequest.Statuses.COMPLETED,
             result=WorkRequest.Results.FAILURE,

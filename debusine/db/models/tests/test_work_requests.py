@@ -4242,3 +4242,21 @@ class ConfigureForWorkerTests(TestCase):
         )
         # It also affects dynamic_task_data
         self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_used_task_data(self) -> None:
+        """Ensure used_task_data picks the right data."""
+        self.work_request.task_data = {}
+        self.work_request.configured_task_data = None
+        self.assertEqual(self.work_request.used_task_data, {})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = None
+        self.assertEqual(self.work_request.used_task_data, {"test": 1})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = {}
+        self.assertEqual(self.work_request.used_task_data, {})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = {"test": 2}
+        self.assertEqual(self.work_request.used_task_data, {"test": 2})
