@@ -558,9 +558,14 @@ class MakeSignedSourceWorkflowTests(TestCase):
         with context.disable_permission_checks():
             architectures = ["amd64"]
 
-            binary_artifact = (
+            binary_artifact_1 = (
                 self.playground.create_minimal_binary_packages_artifact(
                     "hello", "1.0.0", "1.0.0", "amd64"
+                )
+            )
+            binary_artifact_2 = (
+                self.playground.create_minimal_binary_package_artifact(
+                    "coreutils", "9.1", "9.1-1", "amd64"
                 )
             )
             signing_artifact = self.create_signing_template_artifact("amd64")
@@ -572,7 +577,9 @@ class MakeSignedSourceWorkflowTests(TestCase):
 
         root = self.orchestrate(
             task_data=MakeSignedSourceWorkflowData(
-                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                binary_artifacts=LookupMultiple.parse_obj(
+                    [binary_artifact_1.id, binary_artifact_2.id]
+                ),
                 signing_template_artifacts=LookupMultiple.parse_obj(
                     [signing_artifact.id]
                 ),
