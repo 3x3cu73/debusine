@@ -92,15 +92,17 @@ class S3FileBackendTests(TestCase):
         provider_account_data = self.provider_account.data_model
         assert isinstance(provider_account_data, AWSProviderAccountData)
         self.assertEqual(
-            backend.client.meta.config.region_name,
+            backend.client.meta.region_name,
             provider_account_data.configuration.region_name,
         )
+        # Private attribute not exposed by type annotations.
+        signer = getattr(backend.client, "_request_signer")
         self.assertEqual(
-            backend.client._request_signer._credentials.access_key,
+            signer._credentials.access_key,
             provider_account_data.credentials.access_key_id,
         )
         self.assertEqual(
-            backend.client._request_signer._credentials.secret_key,
+            signer._credentials.secret_key,
             provider_account_data.credentials.secret_access_key,
         )
 
