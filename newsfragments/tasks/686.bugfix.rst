@@ -1,1 +1,0 @@
-Fix accidental leakage of keyring and customization script names between :ref:`task-mmdebstrap` instances on the same worker, leading to task failure.

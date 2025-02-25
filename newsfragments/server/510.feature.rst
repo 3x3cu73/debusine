@@ -1,1 +1,0 @@
-Implement `debusine:task-history collection <collection-task-history>`.

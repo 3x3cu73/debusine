@@ -6,6 +6,285 @@ Release history
 
 .. towncrier release notes start
 
+.. _release-0.9.0:
+
+0.9.0 (2025-02-25)
+------------------
+
+Server
+~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- File stores are now linked to scopes rather than to workspaces.  They can be
+  configured using ``debusine-admin scope``.
+  ``debusine-admin workspace define`` and ``debusine-admin workspace list`` (as
+  well as the deprecated ``debusine-admin create_workspace``, ``debusine-admin
+  manage_workspace``, and ``debusine-admin list_workspaces`` commands) no
+  longer handle file stores. (`#682
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/682>`__)
+- Rename ``debusine-admin create_file_store`` command to ``debusine-admin
+  file_store create``.  (The old name is still present, but is deprecated.)
+  (`#683 <https://salsa.debian.org/freexian-team/debusine/-/issues/683>`__)
+- Rename ``debusine-admin monthly_cleanup`` to ``debusine-admin
+  vacuum_storage``, and run it daily.  Rename the associated ``systemd`` units
+  similarly. (`#684
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+
+
+Features
+^^^^^^^^
+
+- Implement :ref:`task configuration mechanism <task-configuration>`. (`#508
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/508>`__)
+- Implement `debusine:task-history collection <collection-task-history>`.
+  (`#510 <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Add API: ``1.0/asset/`` to create and list :ref:`assets`.
+  Add API:
+  ``1.0/asset/<str:asset_category>/<str:asset_slug>/<str:permission_name>`` to
+  check permissions on :ref:`assets`.
+  Add ``debusine-admin asset`` management command to manage asset permissions.
+  (`#576 <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+- Add ``debusine-admin scope add_file_store``, ``debusine-admin scope
+  edit_file_store``, and ``debusine-admin scope remove_file_store`` commands.
+  Add an ``instance_wide`` field to file stores, defaulting to True, which can
+  be configured using the ``--instance-wide``/``--no-instance-wide`` options to
+  ``debusine-admin file_store create``.  Non-instance-wide file stores may only
+  be used by a single scope.
+  Add ``soft_max_size`` and ``max_size`` fields to file stores, which can be
+  configured using the ``--soft-max-size`` and ``--max-size`` options to
+  ``debusine-admin file_store create``. (`#682
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/682>`__)
+- Add ``debusine-admin scope show`` command.
+  Add ``debusine-admin file_store delete`` command.
+  Make ``debusine-admin file_store create`` idempotent. (`#683
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/683>`__)
+- Generalize sweeps by ``debusine-admin vacuum_storage`` over files in local
+  storage to be able to handle other backends. (`#684
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/684>`__)
+- Add ``debusine-admin asset create`` command.
+  Add an S3 file backend.
+  Add ``--provider-account`` option to ``debusine-admin file_store create``, to
+  allow linking file stores to cloud provider accounts. (`#685
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/685>`__)
+- Add :ref:`debusine:cloud-provider-account assets
+  <asset-cloud-provider-account>`. (`#696
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/696>`__)
+- Implement ephemeral groups. (`#697
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/697>`__)
+- Add a plugin for the Munin monitoring server.
+  If run on the server, it should be able to automatically configure itself.
+  It provides three graphs.
+  The workrequest queue length is graphed by type and by worker architecture.
+  The third graph showes the number of registered, connected and busy workers.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Deal with expired work requests without an internal collection that are
+  referenced by build logs.
+  Fix deleting expired work requests with child work requests referenced by
+  build logs. (`#635
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/635>`__)
+- Explicitly depend on ``libjs-select2.js`` in the ``debusine-server`` package.
+- Set current context when running server tasks.
+
+
+Documentation
+^^^^^^^^^^^^^
+
+- Add blueprint for dynamic cloud compute scaling. (`#538
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/538>`__)
+- Add blueprint for dynamic cloud storage scaling. (`#539
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/539>`__)
+- Split artifacts documentation by category. (`#541
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/541>`__)
+- Add blueprint for cloning workspaces for experiments.
+  Add blueprint for granting ``ADMIN`` roles on groups to users. (`#542
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/542>`__)
+
+
+Miscellaneous
+^^^^^^^^^^^^^
+
+- `#666 <https://salsa.debian.org/freexian-team/debusine/-/issues/666>`__,
+  `#704 <https://salsa.debian.org/freexian-team/debusine/-/issues/704>`__
+
+
+Web UI
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Workspaces can now be set to expire. Owners can configure this and other
+  attributes in the web UI. (`#698
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/698>`__)
+- Display configured task data (see :ref:`task-configuration`) in views that
+  display work requests. (`#707
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/707>`__)
+- ``/{scope}/{workspace}/workflow/``: Add ``label`` tag to "With failed work
+  requests", to allow enabling/disabling the checkbox by clicking on the text.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix collection item detail URLs to allow slashes in names. (`#676
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/676>`__)
+- Handle empty Lintian artifacts. (`#677
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/677>`__)
+- Filter workflow template detail view to the current workspace. (`#680
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/680>`__)
+- Preserve redirect URL on login. (`#717
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/717>`__)
+- Fix title of homepage and scope pages.
+
+
+Client
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Add ``asset_create`` and ``asset_list`` methods to create and list
+  :ref:`assets`.
+  Add ``create-asset`` and ``list-assets`` commands to create and list assets.
+  Add ``asset_permission_check`` method to check permissions on :ref:`assets`.
+  (`#576 <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+
+
+Workflows
+~~~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`debian_pipeline <workflow-debian-pipeline>`, :ref:`make_signed_source
+  <workflow-make-signed-source>`, :ref:`package_upload
+  <workflow-package-upload>`: Signing keys are now specified by fingerprint,
+  rather than a lookup for an asset.
+  Remove the ``debian:suite-signing-keys`` collection. (`#576
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+
+
+Features
+^^^^^^^^
+
+- Add ``subject`` to dynamic data for all workflows. (`#679
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/679>`__)
+- Add workflow to create an experiment workspace. (`#699
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/699>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- :ref:`make_signed_source <workflow-make-signed-source>`: Fix passing of
+  ``debusine:signing-input`` artifacts between workflow steps. (`#689
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/689>`__)
+- Fix handling of dependencies between workflows.  In most cases workflows
+  themselves shouldn't have dependencies, but the :ref:`sbuild
+  <workflow-sbuild>` sub-workflow created by :ref:`make_signed_source
+  <workflow-make-signed-source>` is an exception. (`#690
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/690>`__)
+- :ref:`make_signed_source <workflow-make-signed-source>`: Pass all outputs
+  from the :ref:`task-sign` through to the :ref:`task-assemble-signed-source`,
+  not just one of them. (`#692
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/692>`__)
+- :ref:`make_signed_source <workflow-make-signed-source>`: Fix orchestration of
+  :ref:`sbuild <workflow-sbuild>` sub-workflow. (`#695
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/695>`__)
+
+
+Tasks
+~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`Sbuild <task-sbuild>`: Remove ``schroot`` support. (`#660
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/660>`__)
+
+
+Features
+^^^^^^^^
+
+- Add ``subject``, ``configuration_context``, and ``runtime_context`` to
+  dynamic data for all worker tasks. (`#679
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/679>`__)
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix accidental leakage of keyring and customization script names between
+  :ref:`task-mmdebstrap` instances on the same worker, leading to task failure.
+  (`#686 <https://salsa.debian.org/freexian-team/debusine/-/issues/686>`__)
+
+
+Worker
+~~~~~~
+
+Features
+^^^^^^^^
+
+- Record runtime statistics for tasks. (`#510
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
+- Log task stages to a work request debug log as well.
+
+
+Bug Fixes
+^^^^^^^^^
+
+- Fix various worker asyncio issues.
+
+
+Signing
+~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- :ref:`task-generate-key`: The result is now a ``debusine:signing-key``
+  :ref:`asset <assets>` rather than an :ref:`artifact <artifact-reference>`.
+  :ref:`task-debsign`, :ref:`task-sign`: The ``key`` parameter is now the key's
+  fingerprint, rather than an asset lookup.
+  :ref:`task-sign`, :ref:`task-debsign`: The ``signer`` role is required on
+  signing key assets, by the work request creator. (`#576
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+
+
+Features
+^^^^^^^^
+
+- Allow recording username and resource data in the signing service audit log.
+  Record the username and resource description in the audit log, in the
+  :ref:`task-sign` and :ref:`task-debsign`. (`#576
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+
+
+General
+~~~~~~~
+
+Incompatible Changes
+^^^^^^^^^^^^^^^^^^^^
+
+- Add a new primitive, :ref:`assets`, to represent objects that need
+  permissions, like :ref:`asset-signing-key`.
+  Existing work requests and workflows are migrated to refer to signing keys by
+  fingerprint.
+  Existing ``debusine:signing-key`` artifacts are migrated to assets.
+  We recommend that debusine admins audit their database for any remaining
+  artifacts with category ``debusine:signing-key``, and remove them after
+  confirming that they have been migrated to assets. This will require removing
+  any related artifact relations first. Audit query: ``SELECT * FROM
+  db_artifact WHERE category='debusine:signing-key';`` (`#576
+  <https://salsa.debian.org/freexian-team/debusine/-/issues/576>`__)
+
+
 .. _release-0.8.1:
 
 0.8.1 (2025-01-13)

@@ -1,3 +1,0 @@
-Add ``asset_create`` and ``asset_list`` methods to create and list :ref:`assets`.
-Add ``create-asset`` and ``list-assets`` commands to create and list assets.
-Add ``asset_permission_check`` method to check permissions on :ref:`assets`.
