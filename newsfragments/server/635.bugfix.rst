@@ -1,0 +1,2 @@
+Deal with expired work requests without an internal collection that are referenced by build logs.
+Fix deleting expired work requests with child work requests referenced by build logs.

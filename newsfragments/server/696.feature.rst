@@ -1,0 +1,1 @@
+Add :ref:`debusine:cloud-provider-account assets <asset-cloud-provider-account>`.

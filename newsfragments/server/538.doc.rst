@@ -1,0 +1,1 @@
+Add blueprint for dynamic cloud compute scaling.

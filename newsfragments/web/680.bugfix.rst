@@ -1,0 +1,1 @@
+Filter workflow template detail view to the current workspace.

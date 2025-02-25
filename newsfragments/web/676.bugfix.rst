@@ -1,0 +1,1 @@
+Fix collection item detail URLs to allow slashes in names.
