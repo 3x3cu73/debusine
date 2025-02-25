@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from django.core.management import CommandParser
+from django.db import transaction
 from django.utils import timezone
 
 from debusine.db.models import FileInStore, FileStore, FileUpload
@@ -39,16 +40,21 @@ class Command(DebusineBaseCommand):
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Run the checks and fixes."""
         dry_run = options["dry_run"]
-        self._delete_unreferenced_files(dry_run=dry_run)
+        with transaction.atomic():
+            self._delete_unreferenced_files(dry_run=dry_run)
         self._delete_empty_directories_in_the_store_directory(dry_run=dry_run)
-        self._delete_unfinished_uploads(dry_run=dry_run)
-        self._delete_orphan_files_from_upload_directory(dry_run=dry_run)
-        missing_files_from_stores_correct = (
-            self._report_missing_files_stores_referenced_by_the_db()
-        )
-        missing_files_from_upload_correct = (
-            self._report_missing_files_referenced_by_db_file_upload()
-        )
+        with transaction.atomic():
+            self._delete_unfinished_uploads(dry_run=dry_run)
+        with transaction.atomic():
+            self._delete_orphan_files_from_upload_directory(dry_run=dry_run)
+        with transaction.atomic():
+            missing_files_from_stores_correct = (
+                self._report_missing_files_stores_referenced_by_the_db()
+            )
+        with transaction.atomic():
+            missing_files_from_upload_correct = (
+                self._report_missing_files_referenced_by_db_file_upload()
+            )
 
         raise SystemExit(
             int(
