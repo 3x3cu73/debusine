@@ -120,6 +120,31 @@ class S3FileBackendTests(TestCase):
         FileInStore.objects.create(store=self.file_store, file=file)
         self.assertIsNone(backend.get_local_path(file))
 
+    def test_get_temporary_local_path(self) -> None:
+        """`S3FileBackendEntry.get_temporary_local_path` yields a local path."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        contents = b"This is a test"
+        temp_file_path = self.create_temporary_file(contents=contents)
+        file = File.from_local_path(temp_file_path)
+        identifier = f"{file.sha256.hex()}-{len(contents)}"
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response(
+            "head_object",
+            {"ContentLength": len(contents)},
+            {"Bucket": "test-bucket", "Key": identifier},
+        )
+        stubber.add_response(
+            "get_object",
+            {"Body": BytesIO(contents)},
+            {"Bucket": "test-bucket", "Key": identifier},
+        )
+
+        with stubber, backend.get_temporary_local_path(file) as temp_path:
+            self.assertEqual(temp_path.read_bytes(), contents)
+
+        stubber.assert_no_pending_responses()
+
     def test_get_url(self) -> None:
         """`S3FileBackend.get_url` returns a presigned URL."""
         backend = self.file_store.get_backend_object()

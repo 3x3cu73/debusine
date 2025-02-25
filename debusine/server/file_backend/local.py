@@ -15,6 +15,7 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PurePath
 from typing import Self
@@ -62,6 +63,11 @@ class LocalFileBackendEntry(
     def get_local_path(self) -> Path:
         """Return the path to a local copy of the file."""
         return self.backend._base_directory / self._identifier
+
+    @contextmanager
+    def get_temporary_local_path(self) -> Generator[Path]:
+        """Yield the path to a possibly-temporary local copy of the file."""
+        yield self.get_local_path()
 
     def get_url(self, content_type: str | None = None) -> None:  # noqa: U100
         """Return None: no remote URL for a file in LocalFileBackend."""

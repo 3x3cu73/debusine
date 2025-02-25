@@ -13,6 +13,7 @@ import filecmp
 import os
 import tempfile
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Self
@@ -51,6 +52,21 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
         """Return None: no local paths for S3 files."""
         return None
 
+    @contextmanager
+    def get_temporary_local_path(self) -> Generator[Path]:
+        """Yield a temporary local path for the file."""
+        # TODO: Once we can assume Python >= 3.12, it would be better to use
+        # delete_on_close=False here and call temp_file.close() instead of
+        # temp_file.flush().
+        with tempfile.NamedTemporaryFile(prefix="debusine-s3-") as temp_file:
+            self.backend.client.download_fileobj(
+                self.backend.configuration.bucket_name,
+                self._identifier,
+                temp_file,
+            )
+            temp_file.flush()
+            yield Path(temp_file.name)
+
     def get_url(self, content_type: str | None = None) -> str:
         """Return a presigned URL for the file."""
         params = {
@@ -87,21 +103,12 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
 
     def same_contents(self, local_path: Path) -> bool:
         """Check whether this entry has the same contents as `local_path`."""
-        # TODO: Once we can assume Python >= 3.12, it would be better to use
-        # delete_on_close=False here and call temp_file.close() instead of
-        # temp_file.flush().
-        with tempfile.NamedTemporaryFile(prefix="debusine-s3-") as temp_file:
-            self.backend.client.download_fileobj(
-                self.backend.configuration.bucket_name,
-                self._identifier,
-                temp_file,
-            )
-            temp_file.flush()
+        with self.get_temporary_local_path() as temp_path:
             # This standard library function maintains a cache indexed by
             # the paths and stat signatures (type, size, mtime) of both
-            # files.  Since `temp_file` was always created in this method,
+            # files.  Since `temp_path` was always created in this method,
             # the cache will never be hit.
-            return filecmp.cmp(local_path, temp_file.name, shallow=False)
+            return filecmp.cmp(local_path, temp_path, shallow=False)
 
     def remove(self) -> None:
         """Remove the entry from the underlying storage."""
