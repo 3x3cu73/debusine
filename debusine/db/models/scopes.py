@@ -25,7 +25,7 @@ from typing import (
 import pgtrigger
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import F, Q, QuerySet, UniqueConstraint
+from django.db.models import CheckConstraint, F, Q, QuerySet, UniqueConstraint
 
 from debusine.db.context import context
 from debusine.db.models import permissions
@@ -403,6 +403,12 @@ class FileStoreInScope(models.Model):
                     "unique_file_store_not_instance_wide"
                 ),
                 condition=Q(_file_store_instance_wide=False),
+            ),
+            # It does not make sense to request a store to be populated
+            # while also requesting it to be either drained or read-only.
+            CheckConstraint(
+                name="%(app_label)s_%(class)s_consistent_populate",
+                check=Q(populate=False) | Q(drain=False, read_only=False),
             ),
         ]
 
