@@ -232,19 +232,30 @@ class Scope(models.Model):
         # QuerySet sees a CharField, but we know it's a ScopeRoles enum
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
-    def upload_file_stores(self, fileobj: File) -> QuerySet[FileStore]:
+    def upload_file_stores(
+        self, fileobj: File, *, enforce_soft_limits: bool = False
+    ) -> QuerySet[FileStore]:
         """
         Find the file stores in this scope where `fileobj` can be uploaded.
 
         The returned query set is in descending order of upload priority.
+
+        :param enforce_soft_limits: Enforce `soft_max_size` policies as well
+          as `max_size`.
         """
-        return (
+        file_stores = (
             self.file_stores.exclude(filestoreinscope__read_only=True)
             .exclude(max_size__lt=F("total_size") + fileobj.size)
             .order_by(
                 F("filestoreinscope__upload_priority").desc(nulls_last=True)
             )
         )
+        if enforce_soft_limits:
+            # TODO: We should also enforce FileStoreInScope.soft_max_size.
+            file_stores = file_stores.exclude(
+                soft_max_size__lt=F("total_size") + fileobj.size
+            )
+        return file_stores
 
     def upload_file_backend(self, fileobj: File) -> "FileBackendInterface[Any]":
         """
