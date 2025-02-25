@@ -87,7 +87,6 @@ from debusine.tasks.models import (
     EventReaction,
     EventReactions,
     NoopData,
-    SbuildDynamicData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -4196,53 +4195,6 @@ class ConfigureForWorkerTests(TestCase):
             r"(?s)Configured task data is invalid.+extra fields not permitted",
         ):
             self.work_request.configure_for_worker(self.worker)
-
-    def test_dynamic_task_data_none(self) -> None:
-        """Test with empty dynamic task data after config."""
-        entry = DebusineTaskConfiguration(
-            task_type=TaskTypes.WORKER,
-            task_name="sbuild",
-            subject="hello",
-        )
-        self._add_config(entry)
-        with mock.patch(
-            "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
-            side_effect=[
-                SbuildDynamicData(
-                    subject="hello",
-                    configuration_context=None,
-                    input_source_artifact_id=self.source.pk,
-                ),
-                None,
-            ],
-        ):
-            self.work_request.configure_for_worker(self.worker)
-        # Configured task data is not reflected in work_request.task_data
-        self.assertEqual(
-            self.work_request.task_data,
-            {
-                "backend": "unshare",
-                "build_components": ["any"],
-                "environment": self.environment.pk,
-                "host_architecture": "amd64",
-                "input": {"source_artifact": self.source.pk},
-                "task_configuration": "test@debusine:task-configuration",
-            },
-        )
-        # It is found in configured_task_data
-        self.assertEqual(
-            self.work_request.configured_task_data,
-            {
-                "backend": "unshare",
-                "build_components": ["any"],
-                "environment": self.environment.pk,
-                "host_architecture": "amd64",
-                "input": {"source_artifact": self.source.pk},
-                "task_configuration": "test@debusine:task-configuration",
-            },
-        )
-        # It also affects dynamic_task_data
-        self.assertIsNone(self.work_request.dynamic_task_data)
 
     def test_used_task_data(self) -> None:
         """Ensure used_task_data picks the right data."""

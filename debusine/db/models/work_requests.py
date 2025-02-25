@@ -1828,10 +1828,6 @@ class WorkRequest(models.Model):
         # TODO: these values can be computed in a separate methods if the rest
         # of compute_dynamic_data becomes too expensive to run twice
         early_dynamic_task_data = task.compute_dynamic_data(TaskDatabase(self))
-        # TODO: remove this check once compute_dynamic_data is changed to
-        # never return None (see !1639)
-        if early_dynamic_task_data is None:
-            return  # pragma: no cover
 
         # Look up the debusine:task-configuration collection
         lookup_result = lookup_single(
@@ -1864,15 +1860,13 @@ class WorkRequest(models.Model):
             exc.add_parent_message("Configured task data is invalid")
             raise
 
-        if dynamic_task_data := configured_task.compute_dynamic_data(
+        dynamic_task_data = configured_task.compute_dynamic_data(
             TaskDatabase(self)
-        ):
-            dynamic_task_data.task_configuration_id = config_collection.pk
-            self.dynamic_task_data = model_to_json_serializable_dict(
-                dynamic_task_data, exclude_unset=True
-            )
-        else:
-            self.dynamic_task_data = None
+        )
+        dynamic_task_data.task_configuration_id = config_collection.pk
+        self.dynamic_task_data = model_to_json_serializable_dict(
+            dynamic_task_data, exclude_unset=True
+        )
 
     def assign_worker(self, worker: "Worker") -> None:
         """Assign worker and save it."""
