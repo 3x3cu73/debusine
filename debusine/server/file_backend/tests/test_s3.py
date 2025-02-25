@@ -352,6 +352,18 @@ class S3FileBackendTests(TestCase):
 
         stubber.assert_no_pending_responses()
 
+    def test_list_entries_empty(self) -> None:
+        """`S3FileBackend.list_entries` handles an empty backend."""
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        stubber = stub.Stubber(backend.client)
+        stubber.add_response("list_objects_v2", {}, {"Bucket": "test-bucket"})
+
+        with stubber:
+            self.assertCountEqual(backend.list_entries(), [])
+
+        stubber.assert_no_pending_responses()
+
     def test_list_entries_mtime_filter(self) -> None:
         """`S3FileBackend.list_entries` can filter by modification time."""
         backend = self.file_store.get_backend_object()

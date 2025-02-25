@@ -163,7 +163,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
         paginator = self.client.get_paginator("list_objects_v2")
         iterator = paginator.paginate(Bucket=self.configuration.bucket_name)
         for page in iterator:
-            for item in page["Contents"]:
+            for item in page.get("Contents", []):
                 if mtime_filter is not None and not mtime_filter(
                     item["LastModified"]
                 ):
