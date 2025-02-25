@@ -1,1 +1,0 @@
-Workspaces can now be set to expire. Owners can configure this and other attributes in the web UI.

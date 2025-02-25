@@ -1,1 +1,0 @@
-``/{scope}/{workspace}/workflow/``: Add ``label`` tag to "With failed work requests", to allow enabling/disabling the checkbox by clicking on the text.

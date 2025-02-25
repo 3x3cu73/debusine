@@ -1,1 +1,0 @@
-Add blueprint for dynamic cloud storage scaling.

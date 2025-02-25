@@ -1,1 +1,0 @@
-:ref:`make_signed_source <workflow-make-signed-source>`: Pass all outputs from the :ref:`task-sign` through to the :ref:`task-assemble-signed-source`, not just one of them.

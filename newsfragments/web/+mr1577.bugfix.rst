@@ -1,1 +1,0 @@
-Fix title of homepage and scope pages.

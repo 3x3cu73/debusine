@@ -1,1 +1,0 @@
-Explicitly depend on ``libjs-select2.js`` in the ``debusine-server`` package.

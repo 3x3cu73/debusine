@@ -1,4 +1,0 @@
-Add a new primitive, :ref:`assets`, to represent objects that need permissions, like :ref:`asset-signing-key`.
-Existing work requests and workflows are migrated to refer to signing keys by fingerprint.
-Existing ``debusine:signing-key`` artifacts are migrated to assets.
-We recommend that debusine admins audit their database for any remaining artifacts with category ``debusine:signing-key``, and remove them after confirming that they have been migrated to assets. This will require removing any related artifact relations first. Audit query: ``SELECT * FROM db_artifact WHERE category='debusine:signing-key';``

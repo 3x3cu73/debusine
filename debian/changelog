@@ -1,3 +1,14 @@
+debusine (0.9.0) unstable; urgency=medium
+
+  * New release.  Highlights:
+    - Generalize file storage and add an S3 backend.
+    - Implement task configuration mechanism.
+    - Move signing keys to a new asset system, to allow better control.
+    - Add most of a mechanism for cloning workspaces for experiments.
+    - Remove schroot support from sbuild task (closes: #1098674).
+
+ -- Colin Watson <cjwatson@debian.org>  Tue, 25 Feb 2025 18:15:37 +0000
+
 debusine (0.8.1) unstable; urgency=medium
 
   * New release.

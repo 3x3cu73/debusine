@@ -1,1 +1,0 @@
-Log task stages to a work request debug log as well.

@@ -1,1 +1,0 @@
-Display configured task data (see :ref:`task-configuration`) in views that display work requests.

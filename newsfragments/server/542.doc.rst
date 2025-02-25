@@ -1,2 +1,0 @@
-Add blueprint for cloning workspaces for experiments.
-Add blueprint for granting ``ADMIN`` roles on groups to users.

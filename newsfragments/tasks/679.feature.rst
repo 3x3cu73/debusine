@@ -1,1 +1,0 @@
-Add ``subject``, ``configuration_context``, and ``runtime_context`` to dynamic data for all worker tasks.
