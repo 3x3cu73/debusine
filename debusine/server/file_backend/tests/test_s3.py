@@ -106,6 +106,27 @@ class S3FileBackendTests(TestCase):
             provider_account_data.credentials.secret_access_key,
         )
 
+    def test_endpoint_url(self) -> None:
+        """The provider account can set an explicit endpoint URL."""
+        assert self.file_store.provider_account is not None
+        with context.disable_permission_checks():
+            provider_account_data = self.file_store.provider_account.data_model
+            assert isinstance(provider_account_data, AWSProviderAccountData)
+            provider_account_data.configuration.s3_endpoint_url = (
+                "https://s3.eu-west-2.amazonaws.com/"
+            )
+            self.file_store.provider_account.data = provider_account_data.dict(
+                exclude_unset=True
+            )
+            self.file_store.provider_account.save()
+
+        backend = self.file_store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        self.assertEqual(
+            backend.client.meta.endpoint_url,
+            provider_account_data.configuration.s3_endpoint_url,
+        )
+
     def test_entry_str(self) -> None:
         """`S3FileBackendEntry.__str__` returns the identifier."""
         backend = self.file_store.get_backend_object()

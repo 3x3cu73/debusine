@@ -1,0 +1,1 @@
+:ref:`debusine:cloud-provider-account asset <asset-cloud-provider-account>`: Add optional ``configuration.s3_endpoint_url`` for the ``aws`` provider type.

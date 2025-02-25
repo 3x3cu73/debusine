@@ -140,6 +140,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
         self.client = boto3.client(
             "s3",
             region_name=provider_account_data.configuration.region_name,
+            endpoint_url=provider_account_data.configuration.s3_endpoint_url,
             aws_access_key_id=provider_account_data.credentials.access_key_id,
             aws_secret_access_key=(
                 provider_account_data.credentials.secret_access_key

@@ -25,6 +25,10 @@ For ``provider_type: aws``:
   * ``configuration``:
 
     * ``region_name``: name of AWS region (e.g. ``eu-west-1``)
+    * ``s3_endpoint_url``: optional S3 endpoint URL (e.g.
+      ``https://s3.eu-west-2.amazonaws.com/``); this can be used to work
+      around `bucket propagation delays
+      <https://repost.aws/knowledge-center/s3-http-307-response>`__
 
   * ``credentials`` (see `Manage access keys for IAM users
     <https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html>`__

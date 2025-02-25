@@ -245,3 +245,9 @@ linkcheck_anchors_ignore = [
     # GitLab comments
     r"^note_[0-9]+$",
 ]
+
+linkcheck_request_headers = {
+    # This site seems to block non-browser User-Agents, but works if we look
+    # at least a bit like a browser.
+    "https://repost.aws/": {"User-Agent": "Mozilla/5.0"},
+}
