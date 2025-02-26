@@ -16,7 +16,7 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Self
+from typing import Self, TYPE_CHECKING
 
 import boto3
 
@@ -27,6 +27,11 @@ from debusine.server.file_backend.interface import (
     FileBackendInterface,
 )
 from debusine.server.file_backend.models import S3FileBackendConfiguration
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
+
+    S3Client  # fake usage for vulture
 
 
 class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
@@ -137,7 +142,17 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
             )
         provider_account_data = file_store.provider_account.data_model
         assert isinstance(provider_account_data, AWSProviderAccountData)
-        self.client = boto3.client(
+        self.client = self._make_client(provider_account_data)
+
+    def _make_client(
+        self, provider_account_data: AWSProviderAccountData
+    ) -> "S3Client":
+        """
+        Make an S3 client for this provider account.
+
+        This exists mainly so that it can be patched by tests.
+        """
+        return boto3.client(
             "s3",
             region_name=provider_account_data.configuration.region_name,
             endpoint_url=provider_account_data.configuration.s3_endpoint_url,
