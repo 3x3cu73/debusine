@@ -125,6 +125,7 @@ class AWSProviderAccountConfiguration(BaseAssetDataModel):
     """Non-secret configuration for an AWS account."""
 
     region_name: str
+    s3_endpoint_url: str | None = None
 
 
 class AWSProviderAccountCredentials(BaseAssetDataModel):

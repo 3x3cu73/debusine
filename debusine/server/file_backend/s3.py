@@ -13,9 +13,10 @@ import filecmp
 import os
 import tempfile
 from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Self
+from typing import Self, TYPE_CHECKING
 
 import boto3
 
@@ -26,6 +27,11 @@ from debusine.server.file_backend.interface import (
     FileBackendInterface,
 )
 from debusine.server.file_backend.models import S3FileBackendConfiguration
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
+
+    S3Client  # fake usage for vulture
 
 
 class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
@@ -50,6 +56,21 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
     def get_local_path(self) -> None:
         """Return None: no local paths for S3 files."""
         return None
+
+    @contextmanager
+    def get_temporary_local_path(self) -> Generator[Path]:
+        """Yield a temporary local path for the file."""
+        # TODO: Once we can assume Python >= 3.12, it would be better to use
+        # delete_on_close=False here and call temp_file.close() instead of
+        # temp_file.flush().
+        with tempfile.NamedTemporaryFile(prefix="debusine-s3-") as temp_file:
+            self.backend.client.download_fileobj(
+                self.backend.configuration.bucket_name,
+                self._identifier,
+                temp_file,
+            )
+            temp_file.flush()
+            yield Path(temp_file.name)
 
     def get_url(self, content_type: str | None = None) -> str:
         """Return a presigned URL for the file."""
@@ -87,21 +108,12 @@ class S3FileBackendEntry(FileBackendEntryInterface["S3FileBackend", str]):
 
     def same_contents(self, local_path: Path) -> bool:
         """Check whether this entry has the same contents as `local_path`."""
-        # TODO: Once we can assume Python >= 3.12, it would be better to use
-        # delete_on_close=False here and call temp_file.close() instead of
-        # temp_file.flush().
-        with tempfile.NamedTemporaryFile(prefix="debusine-s3-") as temp_file:
-            self.backend.client.download_fileobj(
-                self.backend.configuration.bucket_name,
-                self._identifier,
-                temp_file,
-            )
-            temp_file.flush()
+        with self.get_temporary_local_path() as temp_path:
             # This standard library function maintains a cache indexed by
             # the paths and stat signatures (type, size, mtime) of both
-            # files.  Since `temp_file` was always created in this method,
+            # files.  Since `temp_path` was always created in this method,
             # the cache will never be hit.
-            return filecmp.cmp(local_path, temp_file.name, shallow=False)
+            return filecmp.cmp(local_path, temp_path, shallow=False)
 
     def remove(self) -> None:
         """Remove the entry from the underlying storage."""
@@ -130,9 +142,20 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
             )
         provider_account_data = file_store.provider_account.data_model
         assert isinstance(provider_account_data, AWSProviderAccountData)
-        self.client = boto3.client(
+        self.client = self._make_client(provider_account_data)
+
+    def _make_client(
+        self, provider_account_data: AWSProviderAccountData
+    ) -> "S3Client":
+        """
+        Make an S3 client for this provider account.
+
+        This exists mainly so that it can be patched by tests.
+        """
+        return boto3.client(
             "s3",
             region_name=provider_account_data.configuration.region_name,
+            endpoint_url=provider_account_data.configuration.s3_endpoint_url,
             aws_access_key_id=provider_account_data.credentials.access_key_id,
             aws_secret_access_key=(
                 provider_account_data.credentials.secret_access_key
@@ -156,7 +179,7 @@ class S3FileBackend(FileBackendInterface[S3FileBackendConfiguration]):
         paginator = self.client.get_paginator("list_objects_v2")
         iterator = paginator.paginate(Bucket=self.configuration.bucket_name)
         for page in iterator:
-            for item in page["Contents"]:
+            for item in page.get("Contents", []):
                 if mtime_filter is not None and not mtime_filter(
                     item["LastModified"]
                 ):

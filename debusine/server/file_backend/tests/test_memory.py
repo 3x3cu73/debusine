@@ -52,6 +52,15 @@ class MemoryFileBackendTests(TestCase):
         local_path = self.backend.get_local_path(file)
         self.assertIsNone(local_path)
 
+    def test_get_temporary_local_path(self) -> None:
+        """MemoryFileBackend.get_temporary_local_path yields a local path."""
+        contents = b"This is a test"
+        temp_file_path = self.create_temporary_file(contents=contents)
+        file = self.backend.add_file(temp_file_path)
+
+        with self.backend.get_temporary_local_path(file) as temp_path:
+            self.assertEqual(temp_path.read_bytes(), contents)
+
     def test_get_url(self) -> None:
         """MemoryFileBackend.get_url return None."""
         temp_file_path = self.create_temporary_file()

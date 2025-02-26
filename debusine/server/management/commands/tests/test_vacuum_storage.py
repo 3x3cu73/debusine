@@ -10,13 +10,21 @@
 """Tests for the management command vacuum_storage."""
 
 import os
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict
 from unittest import mock
 
+from botocore import stub
 from django.utils import timezone
 
+from debusine.assets.models import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -27,6 +35,7 @@ from debusine.db.models import (
 )
 from debusine.django.management.tests import call_command
 from debusine.project import settings
+from debusine.server.file_backend.s3 import S3FileBackend
 from debusine.server.management.commands.vacuum_storage import Command
 from debusine.test.django import TestCase
 
@@ -73,6 +82,42 @@ class VacuumStorageCommandTests(TestCase):
             self.original_debusine_store_directory
         )
         settings.DEBUSINE_UPLOAD_DIRECTORY = self.original_upload_directory
+
+    def create_s3_file_store(self, **kwargs: Any) -> FileStore:
+        """Create an S3 `FileStore`."""
+        provider_account = self.playground.create_cloud_provider_account_asset(
+            data=AWSProviderAccountData(
+                name="test",
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="access-key",
+                    secret_access_key="secret-key",
+                ),
+            )
+        )
+        return FileStore.objects.create(
+            name="s3",
+            backend=FileStore.BackendChoices.S3,
+            configuration={"bucket_name": "test-bucket"},
+            provider_account=provider_account,
+            **kwargs,
+        )
+
+    @contextmanager
+    def stub_s3_file_backend(self, store: FileStore) -> Generator[stub.Stubber]:
+        """Make a stub for an S3 file store."""
+        backend = store.get_backend_object()
+        assert isinstance(backend, S3FileBackend)
+        stubber = stub.Stubber(backend.client)
+        with (
+            mock.patch.object(
+                S3FileBackend, "_make_client", return_value=backend.client
+            ),
+            stubber,
+        ):
+            yield stubber
 
     def test_delete_file_in_disk_not_in_store_dry_run(self) -> None:
         """
@@ -244,6 +289,379 @@ class VacuumStorageCommandTests(TestCase):
         self.assertEqual(exitcode, 0)
 
         self.assertTrue(empty_dir.is_dir())
+
+    def test_apply_populate_policy_dry_run(self) -> None:
+        """Populate a store: dry run."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], create_files=True
+        )
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2", {}, {"Bucket": "test-bucket"}
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", "--dry-run", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Populating {s3_file_store.name}\n"
+            + "".join(
+                f"{scope}: Would copy {file.hash_digest.hex()} from "
+                f"{self.file_store.name} to {s3_file_store.name}\n"
+                for file in artifact.files.order_by("sha256")
+            )
+            + "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_populate_policy(self) -> None:
+        """Populate a store."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], create_files=True
+        )
+        files = artifact.files.order_by("sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2", {}, {"Bucket": "test-bucket"}
+            )
+            # _apply_populate_policy
+            for file in files:
+                stubber.add_response(
+                    "put_object",
+                    {},
+                    {
+                        "Bucket": "test-bucket",
+                        "Key": f"{file.hash_digest.hex()}-{file.size}",
+                        "Body": stub.ANY,
+                        "ChecksumAlgorithm": "SHA256",
+                    },
+                )
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Populating {s3_file_store.name}\n"
+            + "".join(
+                f"{scope}: Copied {file.hash_digest.hex()} from "
+                f"{self.file_store.name} to {s3_file_store.name}\n"
+                for file in files
+            )
+            + "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_populate_policy_nothing_to_do(self) -> None:
+        """If all files are already in a `populate` store, do nothing."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], create_files=True
+        )
+        files = artifact.files.order_by("sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2",
+                    {
+                        "Contents": [
+                            {
+                                "Key": f"{file.hash_digest.hex()}-{file.size}",
+                                "LastModified": now,
+                            }
+                            for file in files
+                        ]
+                    },
+                    {"Bucket": "test-bucket"},
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_populate_policy_file_deleted_in_parallel(self) -> None:
+        """Populating a store ignores files that were deleted in parallel."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], create_files=True
+        )
+        files = artifact.files.order_by("sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+        original_refresh_from_db = File.refresh_from_db
+
+        def mock_file_refresh_from_db(file: File) -> None:
+            if file == files[1]:
+                artifact.files.remove(file)
+                self.file_store.files.remove(file)
+                file.delete()
+            return original_refresh_from_db(file)
+
+        with (
+            self.stub_s3_file_backend(s3_file_store) as stubber,
+            mock.patch.object(
+                File,
+                "refresh_from_db",
+                autospec=True,
+                side_effect=mock_file_refresh_from_db,
+            ),
+        ):
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2", {}, {"Bucket": "test-bucket"}
+            )
+            # _apply_populate_policy
+            for file in (files[0], files[2]):
+                stubber.add_response(
+                    "put_object",
+                    {},
+                    {
+                        "Bucket": "test-bucket",
+                        "Key": f"{file.hash_digest.hex()}-{file.size}",
+                        "Body": stub.ANY,
+                        "ChecksumAlgorithm": "SHA256",
+                    },
+                )
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Populating {s3_file_store.name}\n"
+            + "".join(
+                f"{scope}: Copied {file.hash_digest.hex()} from "
+                f"{self.file_store.name} to {s3_file_store.name}\n"
+                for file in (files[0], files[2])
+            )
+            + "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_populate_policy_cannot_download(self) -> None:
+        """Cannot populate files that have no other download file stores."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], create_files=True
+        )
+        files = artifact.files.order_by("sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        self.assertIn(self.file_store, scope.file_stores.all())
+        local_policies = scope.filestoreinscope_set.get(
+            file_store=self.file_store
+        )
+        local_policies.write_only = True
+        local_policies.save()
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+        now = timezone.now()
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2",
+                    {
+                        "Contents": [
+                            {
+                                "Key": f"{file.hash_digest.hex()}-{file.size}",
+                                "LastModified": now,
+                            }
+                            for file in files
+                        ]
+                    },
+                    {"Bucket": "test-bucket"},
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Populating {s3_file_store.name}\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(
+            stderr,
+            "".join(
+                f"{scope}: Wanted to populate {s3_file_store.name} with "
+                f"{file.hash_digest.hex()}, but it has no other download file "
+                f"stores\n"
+                for file in files
+            ),
+        )
+        self.assertEqual(exitcode, 1)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_populate_policy_size_exceeded(self) -> None:
+        """We stop populating a store when its size limits are reached."""
+        artifact, _ = self.playground.create_artifact(
+            paths=["1", "2", "3"], files_size=100, create_files=True
+        )
+        files = artifact.files.order_by("sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(soft_max_size=150)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(
+            s3_file_store, through_defaults={"populate": True}
+        )
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2", {"Contents": []}, {"Bucket": "test-bucket"}
+            )
+            # _apply_populate_policy
+            stubber.add_response(
+                "put_object",
+                {},
+                {
+                    "Bucket": "test-bucket",
+                    "Key": f"{files[0].hash_digest.hex()}-{files[0].size}",
+                    "Body": stub.ANY,
+                    "ChecksumAlgorithm": "SHA256",
+                },
+            )
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {"Key": f"{file.hash_digest.hex()}-{file.size}"}
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Populating {s3_file_store.name}\n"
+            f"{scope}: Copied {files[0].hash_digest.hex()} from "
+            f"{self.file_store.name} to {s3_file_store.name}\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(
+            stderr,
+            f"{scope}: Stopping population of {s3_file_store.name} to avoid "
+            f"exceeding size limits\n",
+        )
+        self.assertEqual(exitcode, 1)
+
+        stubber.assert_no_pending_responses()
 
     def test_delete_unfinished_uploads_no_delete_dry_run(self) -> None:
         """Unfinished, old FileUpload is not deleted: dry run."""

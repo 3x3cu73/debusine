@@ -16,9 +16,10 @@ from typing import Any, NoReturn
 
 from django.core.management import CommandParser
 from django.db import transaction
+from django.db.models import F, OuterRef, Subquery
 from django.utils import timezone
 
-from debusine.db.models import FileInStore, FileStore, FileUpload
+from debusine.db.models import File, FileInStore, FileStore, FileUpload, Scope
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.project import settings
 from debusine.server.file_backend.interface import FileBackendEntryInterface
@@ -43,6 +44,7 @@ class Command(DebusineBaseCommand):
         with transaction.atomic():
             self._delete_unreferenced_files(dry_run=dry_run)
         self._delete_empty_directories_in_the_store_directory(dry_run=dry_run)
+        storage_policies_correct = self._apply_storage_policies(dry_run=dry_run)
         with transaction.atomic():
             self._delete_unfinished_uploads(dry_run=dry_run)
         with transaction.atomic():
@@ -58,7 +60,8 @@ class Command(DebusineBaseCommand):
 
         raise SystemExit(
             int(
-                not missing_files_from_stores_correct
+                not storage_policies_correct
+                or not missing_files_from_stores_correct
                 or not missing_files_from_upload_correct
             )
         )
@@ -148,6 +151,147 @@ class Command(DebusineBaseCommand):
                     # call and the rmdir()
                     continue
             self.print_verbose(f"Deleted empty directory {directory}")
+
+    def _copy_file(
+        self,
+        *,
+        scope: Scope,
+        source: FileStore,
+        target: FileStore,
+        file: File,
+        dry_run: bool,
+    ) -> None:
+        """
+        Copy a file between two file stores.
+
+        If `move` is True, then also remove the file from the source.
+        """
+        if dry_run:
+            verb = "Would copy"
+        else:
+            source_backend = source.get_backend_object()
+            target_backend = target.get_backend_object()
+            with source_backend.get_temporary_local_path(file) as local_path:
+                target_backend.add_file(local_path, file)
+            verb = "Copied"
+
+        self.print_verbose(
+            f"{scope}: {verb} {file.hash_digest.hex()} from {source.name} "
+            f"to {target.name}"
+        )
+
+    def _apply_populate_policy(self, scope: Scope, *, dry_run: bool) -> bool:
+        """
+        Apply per-scope `populate` file storage policy.
+
+        This may involve copying files between stores.
+        """
+        ok = True
+
+        for store in scope.file_stores.filter(
+            filestoreinscope__populate=True
+        ).order_by("id"):
+            policies = scope.filestoreinscope_set.get(file_store=store)
+            # Enforced by a check constraint on FileStoreInScope.
+            assert not policies.drain
+            assert not policies.read_only
+
+            files_to_populate = (
+                File.objects.filter(artifact__workspace__scope=scope)
+                .exclude(filestore=store)
+                .order_by("sha256")
+            )
+            if files_to_populate.exists():
+                self.print_verbose(f"{scope}: Populating {store.name}")
+
+            for file in files_to_populate.distinct().annotate(
+                # Similar to Scope.download_file_stores, but in bulk and
+                # excluding the store being populated.
+                download_store_id=Subquery(
+                    FileStore.objects.exclude(id=store.id)
+                    .exclude(filestoreinscope__write_only=True)
+                    .filter(files=OuterRef("id"))
+                    .order_by(
+                        F("filestoreinscope__download_priority").desc(
+                            nulls_last=True
+                        ),
+                        F("filestoreinscope__upload_priority").desc(
+                            nulls_last=True
+                        ),
+                    )
+                    .values("id")[:1]
+                )
+            ):
+                # Handle each file in a separate transaction; population may
+                # take some time, and we don't want to have to wait for the
+                # entire store to be populated before files added to it are
+                # visible, or to roll back all the new FileInStore rows
+                # because one copy failed.
+                with transaction.atomic():
+                    # Because this is in a separate transaction from the
+                    # query that found files to populate, it's possible that
+                    # the file has since been deleted.  If so, we can ignore
+                    # it.
+                    try:
+                        file.refresh_from_db()
+                    except File.DoesNotExist:
+                        continue
+
+                    if file.download_store_id is None:
+                        self.stderr.write(
+                            f"{scope}: Wanted to populate {store.name} with "
+                            f"{file.hash_digest.hex()}, but it has no other "
+                            f"download file stores"
+                        )
+                        ok = False
+                        continue
+
+                    if (
+                        not scope.upload_file_stores(
+                            file, enforce_soft_limits=True
+                        )
+                        .filter(id=store.id)
+                        .exists()
+                    ):
+                        # This might be slightly premature (we could have
+                        # run into an unusually large file, and could
+                        # perhaps populate some smaller files), but stores
+                        # with the `populate` policy set ultimately need to
+                        # have enough capacity to hold everything anyway.
+                        self.stderr.write(
+                            f"{scope}: Stopping population of {store.name} to "
+                            f"avoid exceeding size limits"
+                        )
+                        ok = False
+                        break
+
+                    download_store = FileStore.objects.get(
+                        id=file.download_store_id
+                    )
+                    self._copy_file(
+                        scope=scope,
+                        source=download_store,
+                        target=store,
+                        file=file,
+                        dry_run=dry_run,
+                    )
+
+        return ok
+
+    def _apply_storage_policies(self, *, dry_run: bool) -> bool:
+        """
+        Apply per-scope file storage policies.
+
+        This may involve copying files between stores in order to satisfy
+        the `populate` policy.
+        """
+        ok = True
+
+        for scope in Scope.objects.order_by("id"):
+            if not self._apply_populate_policy(scope, dry_run=dry_run):
+                ok = False
+
+        return ok
 
     def _delete_unfinished_uploads(self, *, dry_run: bool) -> None:
         """Delete from DB and disk uploads that started more than 1 day ago."""
