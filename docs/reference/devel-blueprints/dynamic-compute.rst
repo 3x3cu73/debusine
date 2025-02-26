@@ -195,12 +195,18 @@ runtime of an instance by subtracting it from the current time.
 While :ref:`RuntimeStatistics <runtime-statistics>` contains the runtime
 duration of each task and thus allows calculating how many seconds have been
 spent on behalf of each scope by each worker, doing so on the fly would
-involve a complex database query.  To avoid that, add a
-``Worker.durations_by_scope`` many-to-many field, with the accumulated
-duration for that worker and scope as extra data on the relationship.  When
-the server is notified of a completed work request, it adds the work
-request's duration to that field.  When a dynamic worker is (re-)created, it
-sets that field to zero.
+involve a complex database query.
+To avoid that, add a model, ``WorkerPoolTaskExecutionStatistics``, to
+record each task completion against a pool and scope.
+
+The worker pool ``target_max_seconds_per_month`` limit is attempting to
+limit the total cloud running costs, and needs to take idle worker time
+into account.
+To do this, add a ``WorkerPoolStatistics`` model to record historical
+run times for instances within a pool.
+When an instance is shut down, the running time in seconds since
+``instance_created_at`` is stored in a row in this model, and
+``instance_created_at`` is set to NULL.
 
 Workers do not currently notify the server when a task is aborted.  They
 will need to start doing so, at least in order to send runtime statistics.

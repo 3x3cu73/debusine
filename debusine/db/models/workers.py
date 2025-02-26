@@ -20,6 +20,7 @@ from django.utils.text import slugify
 
 from debusine.db.models import WorkRequest
 from debusine.db.models.auth import Token
+from debusine.db.models.worker_pools import WorkerPool
 from debusine.tasks.models import WorkerType
 
 if TYPE_CHECKING:
@@ -143,6 +144,8 @@ class Worker(models.Model):
     )
     registered_at = models.DateTimeField()
     connected_at = models.DateTimeField(blank=True, null=True)
+    instance_created_at = models.DateTimeField(blank=True, null=True)
+
     # This is the token used by the Worker to authenticate
     # Users have their own tokens - this is specific to a single worker.
     token = models.OneToOneField(
@@ -165,6 +168,11 @@ class Worker(models.Model):
         default=1,
         help_text="Number of tasks this worker can run simultaneously",
     )
+
+    worker_pool = models.ForeignKey(
+        WorkerPool, blank=True, null=True, on_delete=models.PROTECT
+    )
+    worker_pool_data = JSONField(null=True, blank=True)
 
     class Meta(TypedModelMeta):
         constraints = [
