@@ -1,1 +1,1 @@
-Implement ``populate`` storage policy in ``debusine-admin vacuum_storage``.
+Implement ``populate`` and ``drain`` storage policies in ``debusine-admin vacuum_storage``.

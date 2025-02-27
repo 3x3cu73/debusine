@@ -91,7 +91,8 @@ Expected changes
   * ``write_only`` (boolean, defaults to False): If True, debusine will not
     read files from this store.  This is suitable for provider storage
     classes that are designed for long-term archival rather than routine
-    retrieval, such as S3 Glacier Deep Archive.
+    retrieval, such as S3 Glacier Deep Archive.  debusine will only upload
+    files to this store when applying the ``populate`` policy.
 
   * ``soft_max_size`` (integer, optional): An integer specifying the number
     of bytes that the file store can hold for this scope (accounting files

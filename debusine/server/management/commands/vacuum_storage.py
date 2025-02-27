@@ -159,6 +159,7 @@ class Command(DebusineBaseCommand):
         source: FileStore,
         target: FileStore,
         file: File,
+        move: bool,
         dry_run: bool,
     ) -> None:
         """
@@ -167,17 +168,33 @@ class Command(DebusineBaseCommand):
         If `move` is True, then also remove the file from the source.
         """
         if dry_run:
-            verb = "Would copy"
+            verb = "Would move" if move else "Would copy"
         else:
             source_backend = source.get_backend_object()
             target_backend = target.get_backend_object()
             with source_backend.get_temporary_local_path(file) as local_path:
                 target_backend.add_file(local_path, file)
-            verb = "Copied"
+            if move:
+                source_backend.remove_file(file)
+            verb = "Moved" if move else "Copied"
 
         self.print_verbose(
             f"{scope}: {verb} {file.hash_digest.hex()} from {source.name} "
             f"to {target.name}"
+        )
+
+    def _remove_file(
+        self, *, scope: Scope, store: FileStore, file: File, dry_run: bool
+    ) -> None:
+        """Remove a file from a file store."""
+        if dry_run:
+            verb = "Would remove"
+        else:
+            store.get_backend_object().remove_file(file)
+            verb = "Removed"
+
+        self.print_verbose(
+            f"{scope}: {verb} {file.hash_digest.hex()} from {store.name}"
         )
 
     def _apply_populate_policy(self, scope: Scope, *, dry_run: bool) -> bool:
@@ -248,7 +265,9 @@ class Command(DebusineBaseCommand):
 
                     if (
                         not scope.upload_file_stores(
-                            file, enforce_soft_limits=True
+                            file,
+                            enforce_soft_limits=True,
+                            include_write_only=True,
                         )
                         .filter(id=store.id)
                         .exists()
@@ -273,8 +292,88 @@ class Command(DebusineBaseCommand):
                         source=download_store,
                         target=store,
                         file=file,
+                        move=False,
                         dry_run=dry_run,
                     )
+
+        return ok
+
+    def _apply_drain_policy(self, scope: Scope, *, dry_run: bool) -> bool:
+        """
+        Apply per-scope `drain` file storage policy.
+
+        This may involve moving files between stores.
+        """
+        ok = True
+
+        for store in scope.file_stores.filter(
+            filestoreinscope__drain=True
+        ).order_by("id"):
+            policies = scope.filestoreinscope_set.get(file_store=store)
+            # Enforced by a check constraint on FileStoreInScope.
+            assert not policies.populate
+
+            files_to_drain = File.objects.filter(
+                artifact__workspace__scope=scope, filestore=store
+            ).order_by("sha256")
+            if files_to_drain.exists():
+                self.print_verbose(f"{scope}: Draining {store.name}")
+
+            for file in files_to_drain.distinct():
+                # Handle each file in a separate transaction; draining may
+                # take some time, and we don't want to have to wait for the
+                # entire store to be drained before files moved from it to
+                # other stores are visible, or to roll back all the new
+                # FileInStore rows because one move failed.
+                with transaction.atomic():
+                    # Because this is in a separate transaction from the
+                    # query that found files to drain, it's possible that
+                    # the file has since been deleted.  If so, we can ignore
+                    # it.
+                    try:
+                        file.refresh_from_db()
+                    except File.DoesNotExist:
+                        continue
+
+                    if (
+                        scope.download_file_stores(file)
+                        .exclude(id=store.id)
+                        .exists()
+                    ):
+                        # The file can already be downloaded from some other
+                        # store, so we just need to remove it from this one.
+                        self._remove_file(
+                            scope=scope, store=store, file=file, dry_run=dry_run
+                        )
+                    else:
+                        # We can't easily optimize this by doing it in bulk
+                        # for all files, as the answer may change if stores
+                        # exceed their soft_max_size or max_size.
+                        upload_stores = scope.upload_file_stores(
+                            file, enforce_soft_limits=True
+                        ).exclude(id=store.id)
+                        if policies.drain_to is not None:
+                            upload_stores = upload_stores.filter(
+                                name=policies.drain_to
+                            )
+                        upload_store = upload_stores.first()
+                        if upload_store is None:
+                            self.stderr.write(
+                                f"{scope}: Wanted to drain {store.name} of "
+                                f"{file.hash_digest.hex()}, but it has no "
+                                f"other upload file stores"
+                            )
+                            ok = False
+                            continue
+
+                        self._copy_file(
+                            scope=scope,
+                            source=store,
+                            target=upload_store,
+                            file=file,
+                            move=True,
+                            dry_run=dry_run,
+                        )
 
         return ok
 
@@ -282,13 +381,16 @@ class Command(DebusineBaseCommand):
         """
         Apply per-scope file storage policies.
 
-        This may involve copying files between stores in order to satisfy
-        the `populate` policy.
+        This may involve copying or moving files between stores in order to
+        satisfy the `populate` and `drain` policies.
         """
         ok = True
 
         for scope in Scope.objects.order_by("id"):
             if not self._apply_populate_policy(scope, dry_run=dry_run):
+                ok = False
+
+            if not self._apply_drain_policy(scope, dry_run=dry_run):
                 ok = False
 
         return ok
