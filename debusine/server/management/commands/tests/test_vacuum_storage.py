@@ -19,6 +19,7 @@ from typing import Any, TypedDict
 from unittest import mock
 
 from botocore import stub
+from django.db.models import F
 from django.utils import timezone
 
 from debusine.assets.models import (
@@ -681,7 +682,7 @@ class VacuumStorageCommandTests(TestCase):
     def test_apply_drain_policy_dry_run(self) -> None:
         """Drain a store: dry run."""
         scope = self.playground.get_default_scope()
-        s3_file_store = self.create_s3_file_store(soft_max_size=150)
+        s3_file_store = self.create_s3_file_store(soft_max_size=10)
         self.assertIn(self.file_store, scope.file_stores.all())
         scope.file_stores.add(s3_file_store, through_defaults={"drain": True})
         drained_artifact, _ = self.playground.create_artifact(
@@ -1079,7 +1080,6 @@ class VacuumStorageCommandTests(TestCase):
         """Cannot drain files that have no other upload file stores."""
         scope = self.playground.get_default_scope()
         s3_file_store = self.create_s3_file_store(soft_max_size=150)
-        self.assertIn(self.file_store, scope.file_stores.all())
         local_policies = scope.filestoreinscope_set.get(
             file_store=self.file_store
         )
@@ -1121,6 +1121,560 @@ class VacuumStorageCommandTests(TestCase):
             "Checking orphan files from stores\n"
             "Checking empty directories\n"
             f"{scope}: Draining {s3_file_store.name}\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(
+            stderr,
+            "".join(
+                f"{scope}: Wanted to drain {s3_file_store.name} of "
+                f"{file.hash_digest.hex()}, but it has no other upload file "
+                f"stores\n"
+                for file in files
+            ),
+        )
+        self.assertEqual(exitcode, 1)
+
+        stubber.assert_no_pending_responses()
+
+        self.assertEqual(self.get_store_contents(self.file_store), set())
+
+    def test_apply_drain_policy_cannot_upload_drain_to(self) -> None:
+        """Raise an explicit error if the `drain_to` store is ineligible."""
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store()
+        local_policies = scope.filestoreinscope_set.get(
+            file_store=self.file_store
+        )
+        local_policies.read_only = True
+        local_policies.save()
+        scope.file_stores.add(
+            s3_file_store,
+            through_defaults={"drain": True, "drain_to": self.file_store.name},
+        )
+        paths = {path: f"Test file {path}".encode() for path in ("1", "2", "3")}
+        artifact, _ = self.playground.create_artifact(
+            paths=paths, create_files=True, skip_add_files_in_store=True
+        )
+        files = artifact.files.order_by("sha256")
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2",
+                    {
+                        "Contents": [
+                            {
+                                "Key": f"{file.hash_digest.hex()}-{file.size}",
+                                "LastModified": now,
+                            }
+                            for file in files
+                        ]
+                    },
+                    {"Bucket": "test-bucket"},
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Draining {s3_file_store.name}\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(
+            stderr,
+            "".join(
+                f"{scope}: Wanted to drain {s3_file_store.name} of "
+                f"{file.hash_digest.hex()}, but {self.file_store.name} cannot "
+                f"accept it\n"
+                for file in files
+            ),
+        )
+        self.assertEqual(exitcode, 1)
+
+        stubber.assert_no_pending_responses()
+
+        self.assertEqual(self.get_store_contents(self.file_store), set())
+
+    def test_apply_max_size_limits_dry_run(self) -> None:
+        """Apply maximum size limits: dry run."""
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(soft_max_size=20)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(s3_file_store)
+        drained_artifact, _ = self.playground.create_artifact(
+            paths=["1"], files_size=10, create_files=True
+        )
+        undrained_paths = {
+            path: f"Test file {path}".encode() for path in ("2", "3")
+        }
+        undrained_artifact, _ = self.playground.create_artifact(
+            paths=undrained_paths,
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        files = File.objects.filter(
+            artifact__in=(drained_artifact, undrained_artifact)
+        ).order_by("sha256")
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+        s3_file_store.refresh_from_db()
+
+        expected_stdout = [
+            "Checking orphan files from stores\n",
+            "Checking empty directories\n",
+            f"{scope}: Draining up to {s3_file_store.total_size - 20} bytes "
+            f"from {s3_file_store.name}\n",
+        ]
+        for file in File.objects.filter(
+            artifact__in=(drained_artifact, undrained_artifact)
+        ).order_by("artifact__created_at", F("size").desc(), "sha256")[:2]:
+            if file in drained_artifact.files.all():
+                expected_stdout.append(
+                    f"{scope}: Would remove {file.hash_digest.hex()} from "
+                    f"{s3_file_store.name}\n"
+                )
+            else:
+                expected_stdout.append(
+                    f"{scope}: Would move {file.hash_digest.hex()} from "
+                    f"{s3_file_store.name} to {self.file_store.name}\n"
+                )
+        expected_stdout += [
+            "Checking unfinished file uploads\n",
+            "Checking orphan files in upload directory\n",
+            "Checking missing files from stores\n",
+            "Checking missing files from upload\n",
+        ]
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2",
+                    {
+                        "Contents": [
+                            {
+                                "Key": f"{file.hash_digest.hex()}-{file.size}",
+                                "LastModified": now,
+                            }
+                            for file in files
+                        ]
+                    },
+                    {"Bucket": "test-bucket"},
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", "--dry-run", verbosity=2
+            )
+
+        self.assertEqual(stdout, "".join(expected_stdout))
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_max_size_limits(self) -> None:
+        """Apply maximum size limits."""
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(max_size=20)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(s3_file_store)
+        paths = {path: f"Test file {path}".encode() for path in ("1", "2", "3")}
+        drained_artifact, _ = self.playground.create_artifact(
+            paths={"1": paths["1"]}, create_files=True
+        )
+        undrained_artifact, _ = self.playground.create_artifact(
+            paths={"2": paths["2"], "3": paths["3"]},
+            create_files=True,
+            skip_add_files_in_store=True,
+        )
+        files = File.objects.filter(
+            artifact__in=(drained_artifact, undrained_artifact)
+        ).order_by("artifact__created_at", F("size").desc(), "sha256")
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+        s3_file_store.refresh_from_db()
+
+        expected_stdout = [
+            "Checking orphan files from stores\n",
+            "Checking empty directories\n",
+            f"{scope}: Draining up to {s3_file_store.total_size - 20} bytes "
+            f"from {s3_file_store.name}\n",
+        ]
+        for file in files[:2]:
+            if file in drained_artifact.files.all():
+                expected_stdout.append(
+                    f"{scope}: Removed {file.hash_digest.hex()} from "
+                    f"{s3_file_store.name}\n"
+                )
+            else:
+                expected_stdout.append(
+                    f"{scope}: Moved {file.hash_digest.hex()} from "
+                    f"{s3_file_store.name} to {self.file_store.name}\n"
+                )
+        expected_stdout += [
+            "Checking unfinished file uploads\n",
+            "Checking orphan files in upload directory\n",
+            "Checking missing files from stores\n",
+            "Checking missing files from upload\n",
+        ]
+        expected_local_contents = set()
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+            # _apply_max_size_limits
+            for file in files[:2]:
+                path = file.fileinartifact_set.get().path
+                identifier = f"{file.sha256.hex()}-{file.size}"
+                if file not in drained_artifact.files.all():
+                    stubber.add_response(
+                        "head_object",
+                        {"ContentLength": len(paths[path])},
+                        {"Bucket": "test-bucket", "Key": identifier},
+                    )
+                    stubber.add_response(
+                        "get_object",
+                        {"Body": BytesIO(paths[path])},
+                        {"Bucket": "test-bucket", "Key": identifier},
+                    )
+                stubber.add_response(
+                    "delete_object",
+                    {},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+                expected_local_contents.add(paths[path])
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {
+                            "Key": (
+                                f"{files[2].hash_digest.hex()}-{files[2].size}"
+                            ),
+                            "LastModified": now,
+                        }
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(stdout, "".join(expected_stdout))
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+        self.assertEqual(
+            self.get_store_contents(self.file_store), expected_local_contents
+        )
+
+    def test_apply_max_size_limits_nothing_to_do(self) -> None:
+        """If a store with a maximum size is already empty, do nothing."""
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(soft_max_size=150)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(s3_file_store)
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2", {}, {"Bucket": "test-bucket"}
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_max_size_limits_file_deleted_in_parallel(self) -> None:
+        """Applying `max_size` ignores files that were deleted in parallel."""
+        paths = {path: f"Test file {path}".encode() for path in ("1", "2", "3")}
+        artifact, _ = self.playground.create_artifact(
+            paths=paths, create_files=True, skip_add_files_in_store=True
+        )
+        files = artifact.files.order_by(F("size").desc(), "sha256")
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(soft_max_size=5, max_size=20)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        scope.file_stores.add(s3_file_store)
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+        s3_file_store.refresh_from_db()
+        original_refresh_from_db = File.refresh_from_db
+
+        def mock_file_refresh_from_db(file: File) -> None:
+            if file == files[1]:
+                artifact.files.remove(file)
+                s3_file_store.files.remove(file)
+                file.delete()
+            return original_refresh_from_db(file)
+
+        with (
+            self.stub_s3_file_backend(s3_file_store) as stubber,
+            mock.patch.object(
+                File,
+                "refresh_from_db",
+                autospec=True,
+                side_effect=mock_file_refresh_from_db,
+            ),
+        ):
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+            # _apply_max_size_limits
+            for file in (files[0], files[2]):
+                path = file.fileinartifact_set.get().path
+                identifier = f"{file.sha256.hex()}-{file.size}"
+                stubber.add_response(
+                    "head_object",
+                    {"ContentLength": len(paths[path])},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+                stubber.add_response(
+                    "get_object",
+                    {"Body": BytesIO(paths[path])},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+                stubber.add_response(
+                    "delete_object",
+                    {},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2", {}, {"Bucket": "test-bucket"}
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Draining up to {s3_file_store.total_size - 5} bytes "
+            f"from {s3_file_store.name}\n"
+            + "".join(
+                f"{scope}: Moved {file.hash_digest.hex()} from "
+                f"{s3_file_store.name} to {self.file_store.name}\n"
+                for file in (files[0], files[2])
+            )
+            + "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+    def test_apply_max_size_limits_drain_to(self) -> None:
+        """The `drain_to` policy selects a target store."""
+        paths = {path: f"Test file {path}".encode() for path in ("1", "2", "3")}
+        artifact, _ = self.playground.create_artifact(
+            paths=paths, create_files=True, skip_add_files_in_store=True
+        )
+        files = artifact.files.order_by(F("size").desc(), "sha256")
+        scope = self.playground.get_default_scope()
+        memory_file_store = FileStore.objects.create(
+            name="memory",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "memory"},
+        )
+        s3_file_store = self.create_s3_file_store(max_size=5)
+        self.assertEqual(
+            scope.filestoreinscope_set.get(
+                file_store=self.file_store
+            ).upload_priority,
+            100,
+        )
+        scope.file_stores.add(
+            memory_file_store, through_defaults={"upload_priority": 0}
+        )
+        scope.file_stores.add(
+            s3_file_store,
+            through_defaults={"drain_to": "memory"},
+        )
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+        s3_file_store.refresh_from_db()
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files
+            stubber.add_response(
+                "list_objects_v2",
+                {
+                    "Contents": [
+                        {
+                            "Key": f"{file.hash_digest.hex()}-{file.size}",
+                            "LastModified": now,
+                        }
+                        for file in files
+                    ]
+                },
+                {"Bucket": "test-bucket"},
+            )
+            # _apply_max_size_limits
+            for file in files:
+                path = file.fileinartifact_set.get().path
+                identifier = f"{file.sha256.hex()}-{file.size}"
+                stubber.add_response(
+                    "head_object",
+                    {"ContentLength": len(paths[path])},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+                stubber.add_response(
+                    "get_object",
+                    {"Body": BytesIO(paths[path])},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+                stubber.add_response(
+                    "delete_object",
+                    {},
+                    {"Bucket": "test-bucket", "Key": identifier},
+                )
+            # _report_missing_files_stores_referenced_by_the_db
+            stubber.add_response(
+                "list_objects_v2", {}, {"Bucket": "test-bucket"}
+            )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Draining up to {s3_file_store.total_size - 5} bytes "
+            f"from {s3_file_store.name}\n"
+            + "".join(
+                f"{scope}: Moved {file.hash_digest.hex()} from "
+                f"{s3_file_store.name} to {memory_file_store.name}\n"
+                for file in files
+            )
+            + "Checking unfinished file uploads\n"
+            "Checking orphan files in upload directory\n"
+            "Checking missing files from stores\n"
+            "Checking missing files from upload\n",
+        )
+        self.assertEqual(stderr, "")
+        self.assertEqual(exitcode, 0)
+
+        stubber.assert_no_pending_responses()
+
+        self.assertEqual(
+            self.get_store_contents(memory_file_store), set(paths.values())
+        )
+
+    def test_apply_max_size_limits_cannot_upload(self) -> None:
+        """Cannot drain files that have no other upload file stores."""
+        scope = self.playground.get_default_scope()
+        s3_file_store = self.create_s3_file_store(soft_max_size=20)
+        self.assertIn(self.file_store, scope.file_stores.all())
+        local_policies = scope.filestoreinscope_set.get(
+            file_store=self.file_store
+        )
+        local_policies.read_only = True
+        local_policies.save()
+        scope.file_stores.add(s3_file_store)
+        paths = {path: f"Test file {path}".encode() for path in ("1", "2", "3")}
+        artifact, _ = self.playground.create_artifact(
+            paths=paths, create_files=True, skip_add_files_in_store=True
+        )
+        files = artifact.files.order_by("sha256")
+        now = timezone.now()
+        s3_file_store.files.add(*files)
+        s3_file_store.refresh_from_db()
+
+        with self.stub_s3_file_backend(s3_file_store) as stubber:
+            # _delete_unreferenced_files, then
+            # _report_missing_files_stores_referenced_by_the_db
+            for _ in range(2):
+                stubber.add_response(
+                    "list_objects_v2",
+                    {
+                        "Contents": [
+                            {
+                                "Key": f"{file.hash_digest.hex()}-{file.size}",
+                                "LastModified": now,
+                            }
+                            for file in files
+                        ]
+                    },
+                    {"Bucket": "test-bucket"},
+                )
+
+            stdout, stderr, exitcode = call_command(
+                "vacuum_storage", verbosity=2
+            )
+
+        self.assertEqual(
+            stdout,
+            "Checking orphan files from stores\n"
+            "Checking empty directories\n"
+            f"{scope}: Draining up to {s3_file_store.total_size - 20} bytes "
+            f"from {s3_file_store.name}\n"
             "Checking unfinished file uploads\n"
             "Checking orphan files in upload directory\n"
             "Checking missing files from stores\n"

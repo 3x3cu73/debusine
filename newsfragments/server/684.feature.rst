@@ -1,1 +1,2 @@
 Implement ``populate`` and ``drain`` storage policies in ``debusine-admin vacuum_storage``.
+Implement store-level ``soft_max_size`` and ``max_size`` limits in ``debusine-admin vacuum_storage``.

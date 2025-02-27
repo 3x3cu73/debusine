@@ -16,10 +16,17 @@ from typing import Any, NoReturn
 
 from django.core.management import CommandParser
 from django.db import transaction
-from django.db.models import F, OuterRef, Subquery
+from django.db.models import F, OuterRef, Q, Subquery
 from django.utils import timezone
 
-from debusine.db.models import File, FileInStore, FileStore, FileUpload, Scope
+from debusine.db.models import (
+    File,
+    FileInStore,
+    FileStore,
+    FileStoreInScope,
+    FileUpload,
+    Scope,
+)
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 from debusine.project import settings
 from debusine.server.file_backend.interface import FileBackendEntryInterface
@@ -197,6 +204,58 @@ class Command(DebusineBaseCommand):
             f"{scope}: {verb} {file.hash_digest.hex()} from {store.name}"
         )
 
+    def _drain_file(
+        self,
+        *,
+        scope: Scope,
+        policies: FileStoreInScope,
+        store: FileStore,
+        file: File,
+        dry_run: bool,
+    ) -> bool:
+        """Drain a file from a file store in whatever way makes sense."""
+        if scope.download_file_stores(file).exclude(id=store.id).exists():
+            # The file can already be downloaded from some other store, so
+            # we just need to remove it from this one.
+            self._remove_file(
+                scope=scope, store=store, file=file, dry_run=dry_run
+            )
+        else:
+            # We can't easily optimize this by doing it in bulk for all
+            # files, as the answer may change if stores exceed their
+            # soft_max_size or max_size.
+            upload_stores = scope.upload_file_stores(
+                file, enforce_soft_limits=True
+            ).exclude(id=store.id)
+            if policies.drain_to is not None:
+                upload_stores = upload_stores.filter(name=policies.drain_to)
+            upload_store = upload_stores.first()
+            if upload_store is None:
+                if policies.drain_to is not None:
+                    self.stderr.write(
+                        f"{scope}: Wanted to drain {store.name} of "
+                        f"{file.hash_digest.hex()}, but {policies.drain_to} "
+                        f"cannot accept it"
+                    )
+                else:
+                    self.stderr.write(
+                        f"{scope}: Wanted to drain {store.name} of "
+                        f"{file.hash_digest.hex()}, but it has no other upload "
+                        f"file stores"
+                    )
+                return False
+
+            self._copy_file(
+                scope=scope,
+                source=store,
+                target=upload_store,
+                file=file,
+                move=True,
+                dry_run=dry_run,
+            )
+
+        return True
+
     def _apply_populate_policy(self, scope: Scope, *, dry_run: bool) -> bool:
         """
         Apply per-scope `populate` file storage policy.
@@ -335,54 +394,108 @@ class Command(DebusineBaseCommand):
                     except File.DoesNotExist:
                         continue
 
-                    if (
-                        scope.download_file_stores(file)
-                        .exclude(id=store.id)
-                        .exists()
+                    if not self._drain_file(
+                        scope=scope,
+                        policies=policies,
+                        store=store,
+                        file=file,
+                        dry_run=dry_run,
                     ):
-                        # The file can already be downloaded from some other
-                        # store, so we just need to remove it from this one.
-                        self._remove_file(
-                            scope=scope, store=store, file=file, dry_run=dry_run
-                        )
-                    else:
-                        # We can't easily optimize this by doing it in bulk
-                        # for all files, as the answer may change if stores
-                        # exceed their soft_max_size or max_size.
-                        upload_stores = scope.upload_file_stores(
-                            file, enforce_soft_limits=True
-                        ).exclude(id=store.id)
-                        if policies.drain_to is not None:
-                            upload_stores = upload_stores.filter(
-                                name=policies.drain_to
-                            )
-                        upload_store = upload_stores.first()
-                        if upload_store is None:
-                            self.stderr.write(
-                                f"{scope}: Wanted to drain {store.name} of "
-                                f"{file.hash_digest.hex()}, but it has no "
-                                f"other upload file stores"
-                            )
-                            ok = False
-                            continue
+                        ok = False
 
-                        self._copy_file(
-                            scope=scope,
-                            source=store,
-                            target=upload_store,
-                            file=file,
-                            move=True,
-                            dry_run=dry_run,
-                        )
+        return ok
+
+    def _apply_max_size_limits(self, scope: Scope, *, dry_run: bool) -> bool:
+        """
+        Apply `soft_max_size` and `max_size` limits.
+
+        This may involve moving files between stores.
+        """
+        ok = True
+
+        # TODO: This doesn't handle the per-scope soft_max_size policy yet,
+        # since that involves calculating a per-scope-and-store total size
+        # and that's a bit involved.
+        for store in scope.file_stores.filter(
+            Q(soft_max_size__lt=F("total_size"))
+            | Q(max_size__lt=F("total_size"))
+        ).order_by("id"):
+            policies = scope.filestoreinscope_set.get(file_store=store)
+
+            if policies.drain and dry_run:
+                # In dry-run mode, we'll already have drained this store in
+                # a previous step, so trying to do so again here just
+                # produces confusing output.
+                continue
+
+            # Pre-compute the volume of data we need to drain, as otherwise
+            # we can't provide a useful dry-run simulation.  This approach
+            # isn't perfect because something else might still be adding
+            # files to a store whose soft_max_size is exceeded, but the next
+            # vacuum_storage run will catch up with that.
+            size_to_drain = max(
+                [
+                    store.total_size - limit
+                    for limit in (store.soft_max_size, store.max_size)
+                    if limit is not None
+                ]
+            )
+            self.print_verbose(
+                f"{scope}: Draining up to {size_to_drain} bytes from "
+                f"{store.name}"
+            )
+
+            # It's not completely clear what we should do if a store's
+            # soft_max_size/max_size is exceeded and the store is linked to
+            # multiple scopes.  In principle we could try draining files
+            # from any of its scopes.  For now we just take the simple
+            # approach of draining files from each scope in order as long as
+            # we need to, but in future we might instead decide to have some
+            # kind of priority system.
+            for file in (
+                File.objects.filter(
+                    artifact__workspace__scope=scope, filestore=store
+                )
+                .distinct()
+                .order_by("artifact__created_at", F("size").desc(), "sha256")
+            ):
+                # Handle each file in a separate transaction; draining may
+                # take some time, and we don't want to have to wait for the
+                # entire store to be drained before files moved from it to
+                # other stores are visible, or to roll back all the new
+                # FileInStore rows because one move failed.
+                with transaction.atomic():
+                    # Because this is in a separate transaction from the
+                    # query that found files to drain, it's possible that
+                    # the file has since been deleted.  If so, we can ignore
+                    # it.
+                    try:
+                        file.refresh_from_db()
+                    except File.DoesNotExist:
+                        continue
+
+                    if self._drain_file(
+                        scope=scope,
+                        policies=policies,
+                        store=store,
+                        file=file,
+                        dry_run=dry_run,
+                    ):
+                        size_to_drain -= file.size
+                        if size_to_drain <= 0:
+                            break
+                    else:
+                        ok = False
 
         return ok
 
     def _apply_storage_policies(self, *, dry_run: bool) -> bool:
         """
-        Apply per-scope file storage policies.
+        Apply file storage policies.
 
         This may involve copying or moving files between stores in order to
-        satisfy the `populate` and `drain` policies.
+        satisfy the `populate` and `drain` policies and the store-level
+        `soft_max_size` and `max_size` limits.
         """
         ok = True
 
@@ -391,6 +504,9 @@ class Command(DebusineBaseCommand):
                 ok = False
 
             if not self._apply_drain_policy(scope, dry_run=dry_run):
+                ok = False
+
+            if not self._apply_max_size_limits(scope, dry_run=dry_run):
                 ok = False
 
         return ok
