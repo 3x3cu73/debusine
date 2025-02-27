@@ -1,0 +1,1 @@
+Only upload to write-only stores when applying the ``populate`` storage policy in ``debusine-admin vacuum_storage``, not elsewhere.

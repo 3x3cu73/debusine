@@ -233,7 +233,11 @@ class Scope(models.Model):
         return cast(QuerySet["ScopeRole", "ScopeRoles"], result)
 
     def upload_file_stores(
-        self, fileobj: File, *, enforce_soft_limits: bool = False
+        self,
+        fileobj: File,
+        *,
+        enforce_soft_limits: bool = False,
+        include_write_only: bool = False,
     ) -> QuerySet[FileStore]:
         """
         Find the file stores in this scope where `fileobj` can be uploaded.
@@ -242,6 +246,11 @@ class Scope(models.Model):
 
         :param enforce_soft_limits: Enforce `soft_max_size` policies as well
           as `max_size`.
+        :param include_write_only: Uploading a file to a write-only store
+          will mean that debusine won't download it from there again, so
+          that only makes sense in specialized situations such as populating
+          a backup store.  Set this to True to include write-only stores in
+          the returned query set.
         """
         file_stores = (
             self.file_stores.exclude(filestoreinscope__read_only=True)
@@ -255,6 +264,8 @@ class Scope(models.Model):
             file_stores = file_stores.exclude(
                 soft_max_size__lt=F("total_size") + fileobj.size
             )
+        if not include_write_only:
+            file_stores = file_stores.exclude(filestoreinscope__write_only=True)
         return file_stores
 
     def upload_file_backend(self, fileobj: File) -> "FileBackendInterface[Any]":

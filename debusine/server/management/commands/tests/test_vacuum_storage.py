@@ -344,7 +344,8 @@ class VacuumStorageCommandTests(TestCase):
         s3_file_store = self.create_s3_file_store()
         self.assertIn(self.file_store, scope.file_stores.all())
         scope.file_stores.add(
-            s3_file_store, through_defaults={"populate": True}
+            s3_file_store,
+            through_defaults={"populate": True, "write_only": True},
         )
 
         with self.stub_s3_file_backend(s3_file_store) as stubber:

@@ -328,6 +328,28 @@ class ScopeTests(TestCase):
             first_store.get_backend_object().db_store,
         )
 
+    def test_upload_file_stores_include_write_only(self) -> None:
+        """`upload_file_stores` can optionally include write-only stores."""
+        fileobj = self.playground.create_file(contents=b"test")
+        scope = self.scenario.scope
+        first_store = scope.file_stores.get()
+        write_only_store = FileStore.objects.create(
+            name="write_only",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "write_only"},
+        )
+        scope.file_stores.add(
+            write_only_store, through_defaults={"write_only": True}
+        )
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [first_store]
+        )
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj, include_write_only=True),
+            [first_store, write_only_store],
+        )
+
     def test_download_file_stores(self) -> None:
         """`download_file_stores` returns stores in the correct order."""
         fileobj = self.playground.create_file()

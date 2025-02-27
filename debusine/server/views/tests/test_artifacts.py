@@ -1622,6 +1622,32 @@ class UploadFileViewTests(TestCase):
         # It got created in the new FileStore
         self.assertTrue(new_file_store.files.filter(id=file_id).exists())
 
+        # Mark the new FileStore as write-only; this means it will only be
+        # written to by vacuum_storage when applying the `populate` policy,
+        # not by ordinary file uploads.
+        new_file_store_policies = scope.filestoreinscope_set.get(
+            file_store=new_file_store
+        )
+        new_file_store_policies.write_only = True
+        new_file_store_policies.save()
+
+        # Create another file in the storage
+        self.path_in_artifact = "AUTHORS"
+        self.file_contents = b"An AUTHORS file\n"
+        new_file = self.playground.create_file(self.file_contents)
+        FileInArtifact.objects.create(
+            artifact=self.artifact, path=self.path_in_artifact, file=new_file
+        )
+        new_file_upload = self.create_file_uploaded()
+        new_file_id = new_file_upload.file_in_artifact.file.id
+        self.assertNotEqual(new_file_id, file_id)
+        UploadFileView.create_file_in_storage(new_file_upload)
+
+        # It got created in the original FileStore
+        self.assertTrue(
+            file_store_expected.files.filter(id=new_file_id).exists()
+        )
+
 
 class ArtifactRelationsViewTests(TestCase):
     """Tests for ArtifactRelationsView class."""

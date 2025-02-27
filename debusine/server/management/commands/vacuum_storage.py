@@ -248,7 +248,9 @@ class Command(DebusineBaseCommand):
 
                     if (
                         not scope.upload_file_stores(
-                            file, enforce_soft_limits=True
+                            file,
+                            enforce_soft_limits=True,
+                            include_write_only=True,
                         )
                         .filter(id=store.id)
                         .exists()
