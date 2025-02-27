@@ -12,7 +12,7 @@
 from typing import TYPE_CHECKING
 
 from django.db import models
-from django.db.models import JSONField
+from django.db.models import JSONField, QuerySet
 
 from debusine.db.models.scopes import Scope
 from debusine.server.worker_pools.models import (
@@ -25,6 +25,14 @@ if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
 else:
     TypedModelMeta = object
+
+
+class WorkerPoolManager(models.Manager["WorkerPool"]):
+    """Manager for WorkerPool model."""
+
+    def enabled(self) -> QuerySet["WorkerPool"]:
+        """Return connected workers."""
+        return WorkerPool.objects.filter(enabled=True)
 
 
 class WorkerPool(models.Model):
@@ -44,6 +52,8 @@ class WorkerPool(models.Model):
     limits = JSONField(default=dict, blank=True)
 
     registered_at = models.DateTimeField()
+
+    objects = WorkerPoolManager()
 
     def __str__(self) -> str:
         """Return the id and name of the WorkerPool."""

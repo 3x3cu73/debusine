@@ -24,6 +24,20 @@ from debusine.server.worker_pools.models import (
 from debusine.test.django import TestCase
 
 
+class WorkerPoolManagerTests(TestCase):
+    """Tests for the WorkerPoolManager Manager."""
+
+    def test_enabled(self) -> None:
+        provider_account = self.playground.create_cloud_provider_account_asset()
+        enabled = self.playground.create_worker_pool(
+            name="enabled", provider_account=provider_account
+        )
+        self.playground.create_worker_pool(
+            name="disabled", enabled=False, provider_account=provider_account
+        )
+        self.assertQuerySetEqual(WorkerPool.objects.enabled(), [enabled])
+
+
 class WorkerPoolTests(TestCase):
     """Tests for the WorkerPool model."""
 
