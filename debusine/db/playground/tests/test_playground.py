@@ -121,6 +121,19 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(playground.create_workspace(scope=testscope), ws2)
         self.assertNotEqual(ws1, ws2)
 
+    def test_create_worker_without_pool(self) -> None:
+        playground = Playground()
+        worker = playground.create_worker()
+        self.assertIsNone(worker.worker_pool)
+        self.assertIsNone(worker.instance_created_at)
+
+    def test_create_worker_with_pool(self) -> None:
+        playground = Playground()
+        worker_pool = playground.create_worker_pool(name="test")
+        worker = playground.create_worker(worker_pool=worker_pool)
+        self.assertEqual(worker.worker_pool, worker_pool)
+        self.assertIsNotNone(worker.instance_created_at)
+
     def test_create_worker_pool_explicit(self) -> None:
         playground = Playground()
         provider_account = playground.create_cloud_provider_account_asset()

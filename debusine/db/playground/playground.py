@@ -515,11 +515,15 @@ class Playground(ArtifactPlayground):
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,
         extra_dynamic_metadata: dict[str, Any] | None = None,
+        worker_pool: WorkerPool | None = None,
     ) -> Worker:
         """Return a new Worker."""
         token = self.create_bare_token()
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", worker_type=worker_type, token=token
+            "computer.lan",
+            worker_type=worker_type,
+            token=token,
+            worker_pool=worker_pool,
         )
         self.create_worker_token(worker=worker)
 
@@ -533,6 +537,10 @@ class Playground(ArtifactPlayground):
             dynamic_metadata.update(extra_dynamic_metadata)
 
         worker.set_dynamic_metadata(dynamic_metadata)
+
+        if worker_pool:
+            worker.instance_created_at = timezone.now()
+            worker.save()
 
         return worker
 
