@@ -17,7 +17,10 @@ from unittest import mock
 from django.utils import timezone
 
 from debusine.db.models import Worker, WorkerPool
+from debusine.db.playground import scenarios
 from debusine.server.provisioning import (
+    NewWorkerAllocator,
+    TASK_DURATION_SECONDS,
     create_new_workers,
     provision,
     terminate_idle,
@@ -124,3 +127,41 @@ class CreateNewWorkersTests(TestCase):
     def test_noop(self) -> None:
         """Call the function: it does nothing at the moment."""
         create_new_workers()
+
+
+class NewWorkerAllocatorTests(TestCase):
+    """Test :py:class:`NewWorkerAllocator`."""
+
+    scenario = scenarios.DefaultContext()
+
+    # TODO:
+    # def allocate_workers(
+    #     self, scope: Scope, pool: WorkerPool, amount: int  # noqa: U100
+    # ) -> int:
+    # def get_pending_task_duration(self, scope: Scope) -> int:
+    # def compute_workers_available(self, scope: Scope) -> int:
+    # def allocation_pools(self, scope: Scope) -> list[WorkerPool]:
+    # def process_scope(self, scope: Scope) -> None:
+
+    def test_compute_workers_required(self) -> None:
+        allocator = NewWorkerAllocator()
+        # We currently assume a task takes 10 minutes to run, and all tasks
+        # need to run within an hour
+        for queue_size, workers_needed in (
+            (1, 1),  # One task can run within an hour, one worker is needed
+            (6, 1),  # For up to 6 tasks, one worker is ok
+            (7, 2),  # For the 7th task, we need another worker
+            (12, 2),  # Two workers can do 12 tasks in an hour
+        ):
+            with (
+                self.subTest(queue_size=queue_size),
+                mock.patch(
+                    "debusine.server.provisioning.NewWorkerAllocator."
+                    "get_pending_task_duration",
+                    return_value=queue_size * TASK_DURATION_SECONDS,
+                ),
+            ):
+                self.assertEqual(
+                    allocator.compute_workers_required(self.scenario.scope),
+                    workers_needed,
+                )
