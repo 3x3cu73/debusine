@@ -29,6 +29,7 @@ from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
     ArtifactRelation,
+    Asset,
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     FileInArtifact,
@@ -39,6 +40,11 @@ from debusine.db.models import (
 )
 from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
+from debusine.server.worker_pools.models import (
+    AWSEC2LaunchTemplate,
+    AWSEC2WorkerPoolSpecification,
+    WorkerPoolLimits,
+)
 from debusine.server.workflows.models import WorkRequestWorkflowData
 from debusine.tasks.models import (
     BackendType,
@@ -114,6 +120,66 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         ws2 = playground.create_workspace(scope=testscope)
         self.assertEqual(playground.create_workspace(scope=testscope), ws2)
         self.assertNotEqual(ws1, ws2)
+
+    def test_create_worker_pool_explicit(self) -> None:
+        playground = Playground()
+        provider_account = playground.create_cloud_provider_account_asset()
+        specifications = AWSEC2WorkerPoolSpecification(
+            launch_templates=[
+                AWSEC2LaunchTemplate(launch_template_id="template-a")
+            ]
+        )
+        limits = WorkerPoolLimits(max_active_instances=42)
+        pool = playground.create_worker_pool(
+            name="foo",
+            enabled=False,
+            architectures=["amd64"],
+            tags=["a"],
+            provider_account=provider_account,
+            specifications=specifications,
+            instance_wide=False,
+            ephemeral=True,
+            limits=limits,
+        )
+        self.assertEqual(pool.name, "foo")
+        self.assertFalse(pool.enabled)
+        self.assertEqual(pool.architectures, ["amd64"])
+        self.assertEqual(pool.tags, ["a"])
+        self.assertEqual(pool.provider_account, provider_account)
+        self.assertEqual(pool.specifications, specifications.dict())
+        self.assertFalse(pool.instance_wide)
+        self.assertTrue(pool.ephemeral)
+        self.assertEqual(pool.limits, limits.dict())
+
+    def test_create_worker_pool_defaults(self) -> None:
+        playground = Playground()
+        pool = playground.create_worker_pool(name="foo")
+        self.assertEqual(pool.name, "foo")
+        self.assertTrue(pool.enabled)
+        self.assertEqual(pool.architectures, ["amd64", "i386"])
+        self.assertEqual(pool.tags, [])
+        self.assertIsNotNone(pool.provider_account, Asset)
+        self.assertEqual(
+            pool.specifications,
+            AWSEC2WorkerPoolSpecification(launch_templates=[]).dict(),
+        )
+        self.assertTrue(pool.instance_wide)
+        self.assertFalse(pool.ephemeral)
+        self.assertEqual(pool.limits, WorkerPoolLimits().dict())
+
+    def test_create_worker_pool_unknown_provider(self) -> None:
+        playground = Playground()
+        provider_account = playground.create_cloud_provider_account_asset()
+        provider_account.data = {"provider_type": "unknown"}
+        with context.disable_permission_checks():
+            provider_account.save()
+
+        with self.assertRaisesRegex(
+            NotImplementedError, r"No support for unknown"
+        ):
+            playground.create_worker_pool(
+                name="foo", provider_account=provider_account
+            )
 
     def test_create_file_in_backend(self) -> None:
         """create_file_in_backend() returns a File and writes contents to it."""
