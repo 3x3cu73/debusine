@@ -62,7 +62,7 @@ class WorkerManager(models.Manager["Worker"]):
         )
         workers = (
             Worker.objects.filter(connected_at__isnull=False)
-            .order_by('connected_at')
+            .order_by(F('worker_pool').asc(nulls_first=True), 'connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running__lt=F("concurrency"))
             .filter(Q(worker_type=WorkerType.CELERY) | Q(token__enabled=True))

@@ -13,7 +13,7 @@ from typing import ClassVar
 
 from django.utils import timezone
 
-from debusine.db.models import Token, WorkRequest, Worker
+from debusine.db.models import Token, WorkRequest, Worker, WorkerPool
 from debusine.db.models.workers import WorkerManager
 from debusine.tasks.models import WorkerType
 from debusine.test.django import TestCase
@@ -125,6 +125,32 @@ class WorkerManagerTests(TestCase):
 
         self.assertQuerySetEqual(
             Worker.objects.waiting_for_work_request(), [worker_enabled]
+        )
+
+    def test_waiting_for_work_request_static_first(self) -> None:
+        """Ensure waiting_for_work_request() returns static workers first."""
+        worker_static = Worker.objects.create_with_fqdn(
+            "worker-static", Token.objects.create(enabled=True)
+        )
+
+        worker_cloud = Worker.objects.create_with_fqdn(
+            "worker-cloud", Token.objects.create(enabled=True)
+        )
+        worker_cloud.worker_pool = WorkerPool.objects.create(
+            name="test",
+            provider_account=(
+                self.playground.create_cloud_provider_account_asset()
+            ),
+            registered_at=timezone.now(),
+        )
+        worker_cloud.save()
+
+        worker_cloud.mark_connected()
+        worker_static.mark_connected()
+
+        self.assertQuerySetEqual(
+            Worker.objects.waiting_for_work_request(),
+            [worker_static, worker_cloud],
         )
 
     def test_create_with_fqdn_new_fqdn(self) -> None:
