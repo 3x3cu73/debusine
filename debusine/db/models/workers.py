@@ -34,9 +34,7 @@ class WorkerManager(models.Manager["Worker"]):
 
     def connected(self) -> QuerySet["Worker"]:
         """Return connected workers."""
-        return Worker.objects.filter(connected_at__isnull=False).order_by(
-            'connected_at'
-        )
+        return self.filter(connected_at__isnull=False).order_by('connected_at')
 
     def waiting_for_work_request(self) -> QuerySet["Worker"]:
         """
@@ -61,7 +59,7 @@ class WorkerManager(models.Manager["Worker"]):
             ),
         )
         workers = (
-            Worker.objects.filter(connected_at__isnull=False)
+            self.filter(connected_at__isnull=False)
             .order_by(F('worker_pool').asc(nulls_first=True), 'connected_at')
             .annotate(count_running=running_work_request_count)
             .filter(count_running__lt=F("concurrency"))
@@ -80,9 +78,8 @@ class WorkerManager(models.Manager["Worker"]):
 
         return new_name
 
-    @classmethod
     def create_with_fqdn(
-        cls,
+        self,
         fqdn: str,
         token: Token,
         worker_type: WorkerType = WorkerType.EXTERNAL,
@@ -91,10 +88,10 @@ class WorkerManager(models.Manager["Worker"]):
         counter = 1
 
         while True:
-            name = cls._generate_unique_name(fqdn, counter)
+            name = self._generate_unique_name(fqdn, counter)
             try:
                 with transaction.atomic():
-                    return Worker.objects.create(
+                    return self.create(
                         name=name,
                         token=token,
                         worker_type=worker_type,
@@ -103,15 +100,12 @@ class WorkerManager(models.Manager["Worker"]):
             except IntegrityError:
                 counter += 1
 
-    @classmethod
-    def get_or_create_celery(cls) -> "Worker":
+    def get_or_create_celery(self) -> "Worker":
         """Return a new Worker representing the Celery task queue."""
         try:
-            return Worker.objects.get(
-                name="celery", worker_type=WorkerType.CELERY
-            )
+            return self.get(name="celery", worker_type=WorkerType.CELERY)
         except Worker.DoesNotExist:
-            return Worker.objects.create(
+            return self.create(
                 name="celery",
                 worker_type=WorkerType.CELERY,
                 registered_at=timezone.now(),
@@ -123,7 +117,7 @@ class WorkerManager(models.Manager["Worker"]):
         """Return a Worker identified by its associated secret token."""
         try:
             token_hash = hashlib.sha256(token_key.encode()).hexdigest()
-            return Worker.objects.get(token__hash=token_hash)
+            return self.get(token__hash=token_hash)
         except Worker.DoesNotExist:
             return None
 
