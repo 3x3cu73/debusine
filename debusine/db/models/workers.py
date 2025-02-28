@@ -14,7 +14,19 @@ import hashlib
 from typing import Any, Optional, TYPE_CHECKING
 
 from django.db import IntegrityError, models, transaction
-from django.db.models import CheckConstraint, Count, F, JSONField, Q, QuerySet
+from django.db.models import (
+    CheckConstraint,
+    Count,
+    Exists,
+    F,
+    JSONField,
+    Max,
+    OuterRef,
+    Q,
+    QuerySet,
+)
+from django.db.models.expressions import Case, When
+from django.db.models.functions import Extract, Greatest, Now
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -67,6 +79,34 @@ class WorkerManager(models.Manager["Worker"]):
         )
 
         return workers
+
+    def with_idle_time(self) -> QuerySet["Worker"]:
+        """
+        Annotate workers with `idle_time`.
+
+        `Worker.idle_time` will be 0 for workers currently assigned a running
+        work request, or the number of seconds the worker has been spending
+        without a running work request assigned.
+        """
+        tasks = WorkRequest.objects.filter(worker=OuterRef("pk"))
+        return self.annotate(
+            idle_time=Case(
+                When(
+                    Exists(tasks.filter(status=WorkRequest.Statuses.RUNNING)),
+                    then=0,
+                ),
+                When(
+                    Exists(tasks),
+                    then=Extract(
+                        Now() - Max(tasks.values("completed_at")), "epoch"
+                    ),
+                ),
+                default=Extract(
+                    Now() - Greatest("registered_at", "connected_at"),
+                    "epoch",
+                ),
+            )
+        )
 
     @staticmethod
     def _generate_unique_name(name: str, counter: int) -> str:
