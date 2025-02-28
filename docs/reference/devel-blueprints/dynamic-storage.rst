@@ -98,8 +98,8 @@ Expected changes
     of bytes that the file store can hold for this scope (accounting files
     that are in multiple scopes to all of the scopes in question).  This
     limit may be exceeded temporarily during uploads; the storage
-    maintenance job will move the least-recently-used files to another file
-    store to get back below the limit.
+    maintenance job will move files from least-recently-created artifacts to
+    another file store to get back below the limit.
 
 * In non-test code that reads file contents
   (``debusine.server.tar.TarArtifact``,
@@ -119,10 +119,10 @@ Expected changes
 * Add new ``soft_max_size`` and ``max_size`` integer fields to
   ``FileStore``, specifying soft and hard limits respectively in bytes for
   the total capacity of the store.  The soft limit may be exceeded
-  temporarily during uploads; the storage maintenance job will move the
-  least-recently-used files to another file store to get back below the
-  limit.  The hard limit may not be exceeded even temporarily during
-  uploads.
+  temporarily during uploads; the storage maintenance job will move files
+  from least-recently-created artifacts to another file store to get back
+  below the limit.  The hard limit may not be exceeded even temporarily
+  during uploads.
 
 * In ``debusine-admin monthly_cleanup``, handle files that do not have a
   local path.
@@ -165,8 +165,8 @@ The shared local storage should normally have the highest
 on slow data transfers.  Its store-level ``soft_max_size`` field should be
 set somewhat below the available file system size, with clearance for at
 least a week's worth of uploads if possible.  That will give the daily
-storage maintenance job time to move least-recently-used files to other file
-stores.
+storage maintenance job time to move files from least-recently-created
+artifacts to other file stores.
 
 To guard against data loss, files may be in multiple stores: for example, a
 backup store might use the ``populate`` policy to ensure that it has a copy
