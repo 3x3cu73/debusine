@@ -33,7 +33,7 @@ class Command(DebusineBaseCommand):
         """Add CLI arguments for the register_pkcs11_static_key command."""
         parser.add_argument(
             "purpose",
-            choices=Key.Purpose.values,
+            choices=list(Key.Purpose),
             help="The purpose of the key.",
         )
         parser.add_argument("pkcs11_uri", help="The pkcs11: URI for the key.")

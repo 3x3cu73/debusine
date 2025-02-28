@@ -51,7 +51,6 @@ ARTIFACT_CATEGORY_ICON_NAMES = {
     ArtifactCategory.LINTIAN: "folder",
     ArtifactCategory.PACKAGE_BUILD_LOG: "journal-text",
     ArtifactCategory.SIGNING_INPUT: "folder",
-    ArtifactCategory.SIGNING_KEY: "folder",
     ArtifactCategory.SIGNING_OUTPUT: "folder",
     ArtifactCategory.SOURCE_PACKAGE: "folder",
     ArtifactCategory.SYSTEM_IMAGE: "folder",
@@ -69,7 +68,6 @@ ARTIFACT_CATEGORY_SHORT_NAMES = {
     ArtifactCategory.LINTIAN: "lintian report",
     ArtifactCategory.PACKAGE_BUILD_LOG: "build log",
     ArtifactCategory.SIGNING_INPUT: "signing input",
-    ArtifactCategory.SIGNING_KEY: "signing key",
     ArtifactCategory.SIGNING_OUTPUT: "signing output",
     ArtifactCategory.SOURCE_PACKAGE: "source package",
     ArtifactCategory.SYSTEM_IMAGE: "system image",
@@ -126,8 +124,6 @@ class ArtifactManager(models.Manager["Artifact"]):
         created_by_work_request: Optional["WorkRequest"] = None,
     ) -> "Artifact":
         """Return a new Artifact based on a :class:`LocalArtifact`."""
-        file_store = workspace.default_file_store.get_backend_object()
-
         artifact = Artifact.objects.create(
             category=local_artifact.category,
             workspace=workspace,
@@ -137,7 +133,8 @@ class ArtifactManager(models.Manager["Artifact"]):
 
         for artifact_path, local_path in local_artifact.files.items():
             file = File.from_local_path(local_path)
-            file_store.add_file(local_path, fileobj=file)
+            file_backend = workspace.scope.upload_file_backend(file)
+            file_backend.add_file(local_path, fileobj=file)
             FileInArtifact.objects.create(
                 artifact=artifact, path=artifact_path, file=file, complete=True
             )

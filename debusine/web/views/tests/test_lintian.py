@@ -8,11 +8,13 @@
 # contained in the LICENSE file.
 
 """Unit tests for Lintian work request plugin."""
+import copy
 import json
 import uuid
 from pathlib import Path
 from typing import ClassVar
 
+from django.db.models import F
 from django.http import HttpResponseBase
 from django.template.loader import get_template
 
@@ -143,9 +145,9 @@ class LintianViewTests(TestCase):
         :param contents: contents written into the file that is added in the
           artifact
         """
-        file_backend = (
-            artifact.workspace.default_file_store.get_backend_object()
-        )
+        file_backend = artifact.workspace.scope.file_stores.order_by(
+            F("filestoreinscope__upload_priority").desc(nulls_last=True)
+        )[0].get_backend_object()
         if complete:
             fileobj = self.playground.create_file_in_backend(
                 file_backend, contents
@@ -650,3 +652,29 @@ class LintianViewTests(TestCase):
 
         response = self.client.get(self.work_request.get_absolute_url())
         self.assertNotContains(response, "Lintian output", html=True)
+
+    def test_show_configured_task_data(self) -> None:
+        """The view shows configured task data if present."""
+        orig_source_id = self.work_request.task_data["input"]["source_artifact"]
+        configured_source_id = orig_source_id + 42
+
+        # Try unconfigured
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(
+            response.context["request_data"]["source_artifact"]["lookup"],
+            orig_source_id,
+        )
+
+        # Try configured
+        self.work_request.configured_task_data = copy.deepcopy(
+            self.work_request.task_data
+        )
+        self.work_request.configured_task_data["input"][
+            "source_artifact"
+        ] = configured_source_id
+        self.work_request.save()
+        response = self.client.get(self.work_request.get_absolute_url())
+        self.assertEqual(
+            response.context["request_data"]["source_artifact"]["lookup"],
+            configured_source_id,
+        )

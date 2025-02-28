@@ -108,7 +108,7 @@ Debusine specific commands are under the ``[server]`` section::
     manage_notification_channel
     manage_user
     manage_worker
-    monthly_cleanup
+    vacuum_storage
 
 You can see the command specific help using ``--help``, for example:
 
@@ -331,9 +331,9 @@ What the package does on installation
 * Installs a systemd service (``debusine-server.service``) that uses Daphne to make the
   Debusine server available on ``/var/lib/debusine/server/daphne.sock``
 * Creates the directories ``/var/log/debusine/server`` and ``/var/lib/debusine-server``
-* Install a systemd timer unit to run monthly ``debusine-admin monthly_cleanup``.
+* Install a systemd timer unit to run daily ``debusine-admin vacuum_storage``.
   (see it using ``systemctl list-timers``, disable it for the next boot via
-  ``systemctl disable debusine-server-monthly-cleanup.timer`` or stop it now
-  ``systemctl stop debusine-server-monthly-cleanup.timer``).
+  ``systemctl disable debusine-server-vacuum-storage.timer`` or stop it now
+  ``systemctl stop debusine-server-vacuum-storage.timer``).
 
 .. _Django documentation email settings: https://docs.djangoproject.com/en/3.2/ref/settings/#email-host

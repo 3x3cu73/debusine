@@ -73,18 +73,16 @@ The ``task_data`` associated to this task can contain the following keys:
     (``debian:binary-package`` or ``debian:binary-packages``) are downloaded
     and made available to apt when installing build-dependencies.
 
-* ``distribution`` (required if ``backend`` is ``schroot``): name of the target
-  distribution.
 * ``environment`` (:ref:`lookup-single` with default category
-  ``debian:environments``), required if ``backend`` is not ``schroot``):
+  ``debian:environments``, required):
   artifact of category ``debian:system-tarball`` or ``debian:system-image``
   artifact, depending on the backend type. ``QEMU`` and ``INCUS_VM`` require
   a ``debian:system-image`` artifact, while the other backends require a
   ``debian:system-tarball``.
 * ``backend`` (optional, defaults to ``unshare``):
   If ``auto``, the task uses the default.
-  Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``,
-  ``schroot``, and ``unshare``.
+  Supported backends: ``incus-lxc``, ``incus-vm``, ``qemu``, and
+  ``unshare``.
 * ``extra_repositories`` (optional): a list of extra repositories to enable.
   Each repository is described by a dictionary with the following
   possible keys:

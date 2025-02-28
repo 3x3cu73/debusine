@@ -17,7 +17,7 @@ from django.core.management import CommandError, CommandParser
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
-from debusine.db.models import Collection, FileStore, Group, Scope, Workspace
+from debusine.db.models import Collection, Group, Scope, Workspace
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
 
 # TODO: this is deprecated in favor of the 'workspace' command
@@ -49,11 +49,6 @@ class Command(DebusineBaseCommand):
             " workspace before being expired (default: 0)",
         )
         parser.add_argument(
-            "--default-file-store",
-            metavar="NAME",
-            help="Name of the default file store to use for this workspace",
-        )
-        parser.add_argument(
             "--no-singleton-collections",
             dest="singleton_collections",
             action="store_false",
@@ -80,19 +75,13 @@ class Command(DebusineBaseCommand):
         try:
             scope = Scope.objects.get(name=scope_name)
             workspace, _ = Workspace.objects.get_or_create(
-                name=workspace_name,
-                default_file_store=FileStore.default(),
-                scope=scope,
+                name=workspace_name, scope=scope
             )
             if options["public"]:
                 workspace.public = True
             if options["default_expiration_delay"]:
                 workspace.default_expiration_delay = timedelta(
                     days=options["default_expiration_delay"]
-                )
-            if options["default_file_store"]:
-                workspace.default_file_store = FileStore.objects.get(
-                    name=options["default_file_store"]
                 )
             workspace.full_clean()
             workspace.save()
@@ -113,11 +102,6 @@ class Command(DebusineBaseCommand):
         except ValidationError as exc:
             raise CommandError(
                 "Error creating workspace: " + "\n".join(exc.messages),
-                returncode=3,
-            )
-        except FileStore.DoesNotExist:
-            raise CommandError(
-                f'File store "{options["default_file_store"]}" not found',
                 returncode=3,
             )
         except Scope.DoesNotExist:

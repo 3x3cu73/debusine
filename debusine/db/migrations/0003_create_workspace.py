@@ -4,21 +4,18 @@ from django.db import migrations
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
-from debusine.db.models import DEFAULT_WORKSPACE_NAME, default_file_store
+from debusine.db.models import DEFAULT_FILE_STORE_NAME, DEFAULT_WORKSPACE_NAME
 
 
 def create_system_workspace(
     apps: StateApps, schema_editor: BaseDatabaseSchemaEditor
 ) -> None:
     Workspace = apps.get_model("db", "Workspace")
+    FileStore = apps.get_model("db", "FileStore")
 
-    # It uses default_file_store_id because during the migrations
-    # Workspace.default_file_store is of type "__fake__.Workspace" instead of
-    # Workspace and it fails a check when creating the object.
-    # This is partially explained in https://code.djangoproject.com/ticket/24282
     Workspace.objects.create(
         name=DEFAULT_WORKSPACE_NAME,
-        default_file_store_id=default_file_store().id,
+        default_file_store=FileStore.objects.get(name=DEFAULT_FILE_STORE_NAME),
     )
 
 

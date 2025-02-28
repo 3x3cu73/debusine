@@ -9,9 +9,8 @@
 
 """Views for the server application."""
 
-from debusine.server.views.base import IsTokenAuthenticated, ProblemResponse
+from debusine.server.views.rest import ProblemResponse
 
 __all__ = [
-    "IsTokenAuthenticated",
     "ProblemResponse",
 ]

@@ -53,7 +53,7 @@ class PackageUpload(
         return PackageUploadDynamicData(
             input_upload_id=task_database.lookup_single_artifact(
                 self.data.input.upload
-            )
+            ).id
         )
 
     def fetch_upload(self, destination: Path) -> list[Path] | None:
@@ -71,7 +71,6 @@ class PackageUpload(
             )
             return None
 
-        file_backend = upload.workspace.default_file_store.get_backend_object()
         upload_paths: list[Path] = []
         for file_in_artifact in upload.fileinartifact_set.select_related(
             "file"
@@ -82,8 +81,10 @@ class PackageUpload(
                 raise AssertionError(
                     f"{file_in_artifact.path} escapes directory"
                 )
+            file = file_in_artifact.file
+            file_backend = upload.workspace.scope.download_file_backend(file)
             with (
-                file_backend.get_stream(file_in_artifact.file) as infile,
+                file_backend.get_stream(file) as infile,
                 file_path.open(mode="wb") as outfile,
             ):
                 shutil.copyfileobj(infile, outfile)

@@ -36,10 +36,12 @@ from debusine.test.django import TestCase
 from debusine.web.forms import (
     ArtifactForm,
     BootstrapMixin,
+    DaysField,
     TokenForm,
     WorkRequestForm,
     WorkflowFilterForm,
     WorkspaceChoiceField,
+    WorkspaceForm,
 )
 
 
@@ -244,9 +246,8 @@ class WorkRequestFormTests(TestCase):
         build_components:
         - any
         - all
-        distribution: stable
+        environment: debian/match:codename=bookworm
         host_architecture: amd64
-        backend: schroot
         input:
             source_artifact: 5
         """  # noqa: E501
@@ -353,7 +354,7 @@ class WorkRequestFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertRegex(
             str(form.errors["task_data"][0]),
-            'The backend "auto" requires "environment" to be set',
+            r'environment\s+field required \(type=value_error\.missing\)',
         )
 
     def test_clean_data_yaml_return_dictionary(self) -> None:
@@ -484,15 +485,15 @@ class ArtifactFormTests(TestCase):
         )
         self.assertEqual(artifact.expiration_delay, timedelta(days=1))
 
-        file_backend = self.workspace.default_file_store.get_backend_object()
-
         for file_in_artifact, file_uploaded in zip(
             artifact.fileinartifact_set.order_by("id"), files_to_upload
         ):
             self.assertEqual(file_in_artifact.path, file_uploaded)
             self.assertTrue(file_in_artifact.complete)
+            fileobj = file_in_artifact.file
+            file_backend = self.workspace.scope.upload_file_backend(fileobj)
 
-            with file_backend.get_stream(file_in_artifact.file) as file:
+            with file_backend.get_stream(fileobj) as file:
                 self.assertEqual(file.read(), files_to_upload[file_uploaded])
 
     def test_form_save_no_commit(self) -> None:
@@ -883,3 +884,65 @@ class WorkflowFilterFormTests(TestCase):
             </select>
             """,
         )
+
+
+class DaysFieldTest(TestCase):
+    """Tests for DaysField."""
+
+    def test_prepare_value(self) -> None:
+        """Test DaysField.prepare_value."""
+        field = DaysField()
+        for orig, prepared in [
+            ("0", "0"),
+            (1, 1),
+            (timedelta(days=4), 4),
+            (None, None),
+        ]:
+            with self.subTest(orig=orig):
+                self.assertEqual(field.prepare_value(orig), prepared)
+
+    def test_to_python(self) -> None:
+        """Test DaysField.to_python."""
+        field = DaysField()
+        for orig, py in [
+            ("0", timedelta(days=0)),
+            (1, timedelta(days=1)),
+            ("", None),
+            (None, None),
+        ]:
+            with self.subTest(orig=orig):
+                self.assertEqual(field.to_python(orig), py)
+
+
+class WorkspaceFormTests(TestCase):
+    """Tests for WorkspaceForm."""
+
+    scenario = scenarios.DefaultContext(set_current=True)
+
+    def test_values_from_instances(self) -> None:
+        """Test form field values."""
+        form = WorkspaceForm(instance=self.scenario.workspace)
+        self.assertTrue(form["public"].initial)
+        self.assertIsNone(form["expiration_delay"].initial)
+        self.assertEqual(
+            form["default_expiration_delay"].initial, timedelta(days=0)
+        )
+
+    def test_values_from_data(self) -> None:
+        """Test setting form field values."""
+        ws = self.scenario.workspace
+        form = WorkspaceForm(
+            data={
+                "public": "false",
+                "expiration_delay": "7",
+                "default_expiration_delay": "14",
+            },
+            instance=ws,
+        )
+        self.assertTrue(form.is_valid())
+        form.save()
+
+        ws.refresh_from_db()
+        self.assertFalse(ws.public)
+        self.assertEqual(ws.expiration_delay, timedelta(days=7))
+        self.assertEqual(ws.default_expiration_delay, timedelta(days=14))

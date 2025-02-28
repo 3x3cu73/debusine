@@ -208,10 +208,13 @@ class IntegrationTestHelpersMixin(TestCase):
             return cls._create_artifact(artifact_type, data, files, temp_path)
 
     @classmethod
-    def create_artifact_signing_input(cls, files: dict[str, bytes]) -> int:
+    def create_artifact_signing_input(
+        cls, binary_package_name: str, files: dict[str, bytes]
+    ) -> int:
         """
         Create a signing-input artifact.
 
+        :param binary_package_name: name of the binary package this represents.
         :param files: mapping of filenames to contents, each of which is to
           be signed
         :return: the created artifact ID
@@ -225,7 +228,9 @@ class IntegrationTestHelpersMixin(TestCase):
 
             return cls._create_artifact(
                 artifact_type,
-                {},
+                {
+                    "binary_package_name": binary_package_name,
+                },
                 [temp_path / filename for filename in files],
                 temp_path,
             )

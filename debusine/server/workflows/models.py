@@ -9,11 +9,12 @@
 
 """Pydantic models used by debusine workflows."""
 
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from debusine.artifacts.models import KeyPurpose
+from debusine.assets import KeyPurpose
 
 try:
     import pydantic.v1 as pydantic
@@ -182,7 +183,7 @@ class PackageUploadWorkflowData(BaseWorkflowData):
     merge_uploads: bool = False
     since_version: str | None = None
     target_distribution: str | None = None
-    key: LookupSingle | None = None
+    key: str | None = None
     require_signature: bool = True
     target: PackageUploadTarget
     delayed_days: int | None = None
@@ -202,7 +203,7 @@ class MakeSignedSourceWorkflowData(BaseWorkflowData):
     codename: str
     architectures: list[str]
     purpose: KeyPurpose
-    key: LookupSingle
+    key: str
     sbuild_backend: BackendType = BackendType.AUTO
 
 
@@ -368,11 +369,11 @@ class DebianPipelineWorkflowData(BaseWorkflowData):
 
     enable_make_signed_source: bool = False
     make_signed_source_purpose: KeyPurpose | None = None
-    make_signed_source_key: LookupSingle | None = None
+    make_signed_source_key: str | None = None
 
     enable_upload: bool = False
 
-    upload_key: LookupSingle | None = None
+    upload_key: str | None = None
     upload_require_signature: bool = True
     upload_include_source: bool = True
     upload_include_binaries: bool = True
@@ -427,3 +428,27 @@ class PackagePublishWorkflowData(BaseWorkflowData):
                 '"source_artifact" or "binary_artifacts" must be set'
             )
         return values
+
+
+class ExperimentWorkspaceData(BaseWorkflowData):
+    """``create_experiment_workspace`` workflow data."""
+
+    experiment_name: str
+    public: bool = True
+    owner_group: str | None = None
+    workflow_template_names: list[str] = []
+    expiration_delay: timedelta | None = timedelta(days=60)
+
+    @pydantic.validator("experiment_name")
+    @classmethod
+    def validate_experiment_name(cls, data: str) -> str:
+        """
+        Validate the experiment name.
+
+        Valid characters are the sames as workspace/group names, minus the '-'
+        """
+        # In pydantic 1.10 this could be done with constr, but mypy currently
+        # complains about their syntax
+        if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
+            raise ValueError("experiment name contains invalid characters")
+        return data

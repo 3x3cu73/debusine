@@ -13,7 +13,12 @@ from unittest import mock
 from unittest.mock import call
 
 from debusine.artifacts import Upload
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianUpload,
+    EmptyArtifactData,
+)
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -21,16 +26,20 @@ from debusine.client.models import (
 )
 from debusine.tasks import MergeUploads, TaskConfigError
 from debusine.tasks.models import LookupMultiple, MergeUploadsDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
-class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
-    """Test the MergeUploads Task class."""
+class MergeUploadsTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
+    """Test the MergeUploads class."""
 
     SAMPLE_TASK_DATA = {
         "environment": "debian/match:codename=bookworm",
@@ -55,11 +64,40 @@ class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
                     "debian/match:codename=bookworm:format=tarball:"
                     "backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
             },
             multiple_lookups={
                 # input.uploads
-                (binary_artifacts_lookup, None): [421, 666]
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Files": [{"name": "hello_1.0_amd64.deb"}],
+                                "Source": "hello",
+                            },
+                        ),
+                    ),
+                    ArtifactInfo(
+                        id=666,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "s390x",
+                                "Files": [{"name": "hello_1.0_s390x.deb"}],
+                                "Source": "hello",
+                            },
+                        ),
+                    ),
+                ]
             },
         )
 
@@ -68,8 +106,111 @@ class MergeUploadsTaskTests(ExternalTaskHelperMixin[MergeUploads], TestCase):
             MergeUploadsDynamicData(
                 environment_id=1,
                 input_uploads_ids=[421, 666],
+                subject="hello",
             ),
         )
+
+    def test_compute_dynamic_data_subject_is_none(self) -> None:
+        """Uploading packages with different source package names."""
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:format=tarball:"
+                    "backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.uploads
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "amd64",
+                                "Files": [{"name": "hello_1.0_amd64.deb"}],
+                                "Source": "hello",
+                            },
+                        ),
+                    ),
+                    ArtifactInfo(
+                        id=666,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "s390x",
+                                "Files": [{"name": "hello_1.0_s390x.deb"}],
+                                "Source": "python",
+                            },
+                        ),
+                    ),
+                ]
+            },
+        )
+
+        self.assertEqual(
+            self.task.compute_dynamic_data(task_db),
+            MergeUploadsDynamicData(
+                environment_id=1,
+                input_uploads_ids=[421, 666],
+                subject=None,
+            ),
+        )
+
+    def test_compute_dynamic_raise_task_error_wrong_category(self) -> None:
+        binary_artifacts_lookup = LookupMultiple.parse_obj([421, 666])
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:format=tarball:"
+                    "backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+            },
+            multiple_lookups={
+                # input.uploads
+                (binary_artifacts_lookup, None): [
+                    ArtifactInfo(
+                        id=421,
+                        category=ArtifactCategory.SYSTEM_TARBALL,
+                        data=EmptyArtifactData(),
+                    ),
+                    ArtifactInfo(
+                        id=666,
+                        category=ArtifactCategory.UPLOAD,
+                        data=DebianUpload(
+                            type="dpkg",
+                            changes_fields={
+                                "Architecture": "s390x",
+                                "Files": [{"name": "hello_1.0_s390x.deb"}],
+                                "Source": "python",
+                            },
+                        ),
+                    ),
+                ]
+            },
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"^input.uploads: unexpected artifact category: "
+            r"'debian:system-tarball'. Valid categories: \['debian:upload'\]$",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_configure_fails_with_missing_required_data(  # noqa: D102
         self,

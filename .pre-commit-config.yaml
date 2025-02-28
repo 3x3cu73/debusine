@@ -77,6 +77,8 @@ repos:
           # .[server,signing,tests] here; see
           # https://github.com/pre-commit/pre-commit/issues/730.
           - aiohttp
+          - boto3
+          - botocore
           - celery[redis]
           - channels
           - channels_redis
@@ -84,6 +86,7 @@ repos:
           - daphne
           - Django>=4.2,<5.2
           - django-celery-results
+          - django-pgtrigger
           - djangorestframework
           - email_validator
           - fabric
@@ -109,6 +112,7 @@ repos:
           - rich
           - tenacity
           # Dependencies specific to mypy.
+          - boto3-stubs[boto3]
           - django-stubs[compatible-mypy]
           - djangorestframework-stubs
           - pydantic[email]

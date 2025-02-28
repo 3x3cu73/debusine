@@ -23,6 +23,7 @@ try:
 except ImportError:
     import pydantic as pydantic  # type: ignore
 
+from debusine.artifacts.models import DebianSystemTarball
 from debusine.client.models import (
     ArtifactResponse,
     FileResponse,
@@ -158,6 +159,27 @@ def create_listing_response(
         ),
         previous=None,
         results=[arg.dict() for arg in args],
+    )
+
+
+def create_system_tarball_data(
+    codename: str = "sid",
+    variant: str | None = None,
+    architecture: str = "amd64",
+) -> DebianSystemTarball:
+    """Return data suitable for a test debian:system-tarball artifact."""
+    return DebianSystemTarball(
+        filename="system.tar.xz",
+        vendor="debian",
+        codename=codename,
+        mirror=pydantic.parse_obj_as(
+            pydantic.AnyUrl, "https://deb.debian.org/debian"
+        ),
+        variant=variant,
+        pkglist={},
+        architecture=architecture,
+        with_dev=False,
+        with_init=False,
     )
 
 

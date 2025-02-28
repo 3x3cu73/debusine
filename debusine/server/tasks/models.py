@@ -9,6 +9,8 @@
 
 """Models used by debusine server-side tasks."""
 
+import datetime
+import re
 from typing import Any
 
 try:
@@ -123,3 +125,27 @@ class CopyCollectionItemsData(BaseTaskData):
     """In-memory task data for the CopyCollectionItems task."""
 
     copies: list[CopyCollectionItemsCopies] = pydantic.Field(min_items=1)
+
+
+class CreateExperimentWorkspaceData(BaseTaskData):
+    """In-memory task data for CreateExperimentWorkspace."""
+
+    experiment_name: str
+    public: bool = True
+    owner_group: str | None = None
+    workflow_template_names: list[str] = []
+    expiration_delay: datetime.timedelta | None = datetime.timedelta(days=60)
+
+    @pydantic.validator("experiment_name")
+    @classmethod
+    def validate_experiment_name(cls, data: str) -> str:
+        """
+        Validate the experiment name.
+
+        Valid characters are the sames as workspace/group names, minus the '-'
+        """
+        # In pydantic 1.10 this could be done with constr, but mypy currently
+        # complains about their syntax
+        if not re.match(r"^[A-Za-z][A-Za-z0-9+._]*$", data):
+            raise ValueError("experiment name contains invalid characters")
+        return data

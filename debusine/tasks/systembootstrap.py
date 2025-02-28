@@ -14,7 +14,7 @@ import shlex
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Generic, TypeVar, cast
+from typing import Any, Generic, TypeVar, cast
 from urllib.parse import urljoin
 
 import requests
@@ -30,6 +30,7 @@ from debusine.tasks.models import (
     SystemBootstrapRepositoryCheckSignatureWith,
     SystemBootstrapRepositoryKeyring,
 )
+from debusine.tasks.server import TaskDatabaseInterface
 
 SBD = TypeVar("SBD", bound=SystemBootstrapData)
 
@@ -43,17 +44,24 @@ class SystemBootstrap(
 
     _OS_RELEASE_FILE = "os-release"
 
-    # keyrings that will be uploaded into the chroot
-    _upload_keyrings: list[Path] = []
+    def __init__(
+        self,
+        task_data: dict[str, Any],
+        dynamic_task_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Initialize SystemBootstrap."""
+        super().__init__(task_data, dynamic_task_data)
+        # keyrings that will be uploaded into the chroot
+        self._upload_keyrings: list[Path] = []
 
-    # all the keyrings that have been downloaded
-    _keyrings: list[Path] = []
+        # all the keyrings that have been downloaded
+        self._keyrings: list[Path] = []
 
-    _host_sources_file: Path | None = None
-    _chroot_sources_file: Path | None = None
+        self._host_sources_file: Path | None = None
+        self._chroot_sources_file: Path | None = None
 
-    # customization_script file
-    _customization_script: Path | None = None
+        # customization_script file
+        self._customization_script: Path | None = None
 
     @staticmethod
     def _download_key(
@@ -196,6 +204,23 @@ class SystemBootstrap(
                 )
 
         return components
+
+    def compute_dynamic_data(
+        self, task_database: TaskDatabaseInterface  # noqa: U100
+    ) -> BaseDynamicTaskData:
+        """Compute dynamic data."""
+        suite_name = self.data.bootstrap_repositories[0].suite
+
+        architecture = self.data.bootstrap_options.architecture
+        variant = self.data.bootstrap_options.variant
+        extra_packages = ",".join(
+            sorted(self.data.bootstrap_options.extra_packages)
+        )
+        return BaseDynamicTaskData(
+            subject=suite_name,
+            runtime_context=f"{architecture}:{variant}:{extra_packages}",
+            configuration_context=architecture,
+        )
 
     def configure_for_execution(self, download_dir: Path) -> bool:
         """Create file.sources and add it into the log."""

@@ -8,7 +8,6 @@ Development blueprints
 
     permissions
     permission-predicates
-    signing-permissions
     ui-views
     package-upload
     task-configuration
@@ -18,3 +17,7 @@ Development blueprints
     debian-pipeline
     url-redesign
     url-user-redesign
+    dynamic-storage
+    dynamic-compute
+    experiment-workspaces
+    roles-permissions-on-groups

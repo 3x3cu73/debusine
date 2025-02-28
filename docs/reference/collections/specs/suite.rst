@@ -29,7 +29,6 @@ archive. Its ``name`` is the name of the suite.
 
   * ``debian:source-package`` artifacts
   * ``debian:binary-package`` artifacts
-  * ``debian:suite-signing-keys`` collections
 
 * Per-item data:
 

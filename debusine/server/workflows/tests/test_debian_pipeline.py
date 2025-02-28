@@ -9,13 +9,9 @@
 
 """Unit tests for the debian pipeline workflow."""
 from typing import Any, ClassVar
-from unittest.mock import call, patch
 
-from debusine.artifacts.models import (
-    ArtifactCategory,
-    CollectionCategory,
-    KeyPurpose,
-)
+from debusine.artifacts.models import ArtifactCategory, CollectionCategory
+from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
@@ -30,7 +26,6 @@ from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
     CollectionItemMatcherKind,
-    LookupMultiple,
     TaskTypes,
 )
 from debusine.test.django import TestCase
@@ -104,7 +99,9 @@ class DebianPipelineWorkflowTests(TestCase):
 
         self.assertEqual(
             workflow.compute_dynamic_data(TaskDatabase(wr)),
-            BaseDynamicTaskData(parameter_summary="hello_1.0-1"),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
         )
 
     def test_compute_dynamic_data_source_artifact_wrong_category(self) -> None:
@@ -122,8 +119,8 @@ class DebianPipelineWorkflowTests(TestCase):
 
         with self.assertRaisesRegex(
             TaskConfigError,
-            r'Category of ".* debusine:test .*" is not one of '
-            r"\['debian:source-package', 'debian:upload'\]",
+            r"^source_artifact: unexpected artifact category: 'debusine:test'. "
+            r"Valid categories: \['debian:source-package', 'debian:upload'\]$",
         ):
             workflow.compute_dynamic_data(TaskDatabase(wr))
 
@@ -234,20 +231,15 @@ class DebianPipelineWorkflowTests(TestCase):
             qa.workflow_data_json, {"display_name": "QA", "step": "qa"}
         )
 
-        self.assertQuerySetEqual(
-            qa.dependencies.all(),
-            list(
-                WorkRequest.objects.filter(
-                    task_type=TaskTypes.WORKER, task_name="sbuild"
-                )
-            ),
-        )
-
         # QaWorkflow.populate() was called and created its tasks
         self.assertTrue(qa.children.exists())
         for child in qa.children.all():
             # Children are sub-workflows, so go straight to RUNNING.
             self.assertEqual(child.status, WorkRequest.Statuses.RUNNING)
+
+        self.assertQuerySetEqual(
+            qa.children.earliest("id").dependencies.all(), []
+        )
 
     def test_populate_qa_with_sbuild_subset(self) -> None:
         """`sbuild` may only create a subset of the requested architectures."""
@@ -527,23 +519,16 @@ class DebianPipelineWorkflowTests(TestCase):
 
     def test_populate_make_signed_source(self) -> None:
         """Populate create a make_signed_source workflow."""
-        with patch.object(
-            DebianPipelineWorkflow,
-            "requires_artifact",
-            wraps=DebianPipelineWorkflow.requires_artifact,
-        ) as requires_artifact_wrapper:
-            workflow = self.orchestrate(
-                extra_data={
-                    "architectures": ["amd64"],
-                    "source_artifact": self.source_artifact.id,
-                    "enable_make_signed_source": True,
-                    "make_signed_source_purpose": KeyPurpose.OPENPGP,
-                    "signing_template_names": {
-                        "amd64": ["hello"],
-                    },
-                    "make_signed_source_key": 80,
-                }
-            )
+        workflow = self.orchestrate(
+            extra_data={
+                "architectures": ["amd64"],
+                "source_artifact": self.source_artifact.id,
+                "enable_make_signed_source": True,
+                "make_signed_source_purpose": KeyPurpose.OPENPGP,
+                "signing_template_names": {"amd64": ["hello"]},
+                "make_signed_source_key": "ABC123",
+            }
+        )
 
         expected_binary_artifacts = [
             {
@@ -564,7 +549,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "architectures": ["amd64"],
                 "binary_artifacts": expected_binary_artifacts,
                 "codename": "bookworm",
-                "key": 80,
+                "key": "ABC123",
                 "purpose": "openpgp",
                 "sbuild_backend": BackendType.AUTO,
                 "signing_template_artifacts": [
@@ -581,54 +566,50 @@ class DebianPipelineWorkflowTests(TestCase):
                 "step": "make_signed_source",
             },
         )
+        self.assertQuerySetEqual(make_signed_source.dependencies.all(), [])
 
-        # There are two calls to self.requires_artifact:
-        # self.requires_artifact(wr, binary_artifacts)
-        # self.requires_artifact(wr, LookupMultiple.parse_obj...)
-        # But both of them are adding the same WorkRequest to depend on:
-        # the sbuild work request (which generates the binary artifacts and the
-        # signing artifacts
+        # MakeSignedSource.populate() was called and created its tasks.
+        # They are all blocked, with the first one depending on sbuild and
+        # the others depending on the previous one in sequence.
         self.assertQuerySetEqual(
-            make_signed_source.dependencies.all(),
-            list(
-                WorkRequest.objects.filter(
-                    task_type=TaskTypes.WORKER, task_name="sbuild"
-                )
+            make_signed_source.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
-        )
-
-        # Assert that the correct calls were made
-        requires_artifact_wrapper.assert_has_calls(
             [
-                call(
-                    make_signed_source,
-                    LookupMultiple.parse_obj(expected_binary_artifacts),
-                ),
-                call(
-                    make_signed_source,
-                    LookupMultiple.parse_obj(
-                        [
-                            "internal@collections/"
-                            "name:signing-template-amd64-hello"
-                        ]
-                    ),
-                ),
-            ]
-        )
-
-        # MakeSignedSource.populate() was called and created its tasks
-        self.assertTrue(make_signed_source.children.exists())
-        for child in make_signed_source.children.filter():
-            # The sbuild sub-workflow is running.  Everything else is
-            # blocked.
-            self.assertEqual(
-                child.status,
                 (
-                    WorkRequest.Statuses.RUNNING
-                    if child.task_type == TaskTypes.WORKFLOW
-                    else WorkRequest.Statuses.BLOCKED
+                    TaskTypes.WORKER,
+                    "extractforsigning",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
                 ),
-            )
+                (
+                    TaskTypes.SIGNING,
+                    "sign",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "extractforsigning",
+                ),
+                (
+                    TaskTypes.WORKER,
+                    "assemblesignedsource",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.SIGNING,
+                    "sign",
+                ),
+                (
+                    TaskTypes.WORKFLOW,
+                    "sbuild",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "assemblesignedsource",
+                ),
+            ],
+        )
 
     def test_populate_package_upload(self) -> None:
         """Populate create an upload_package workflow."""
@@ -639,7 +620,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},
-                "make_signed_source_key": 80,
+                "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
                 "codename": "trixie",
@@ -684,29 +665,62 @@ class DebianPipelineWorkflowTests(TestCase):
             package_upload.workflow_data_json,
             {"display_name": "package upload", "step": "package_upload"},
         )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
+        # PackageUpload.populate() was called and created its tasks.
+        # MakeSourcePackageUpload only requires the source artifact and so
+        # can start immediately.  Everything else is blocked.
         self.assertQuerySetEqual(
-            package_upload.dependencies.all(),
-            list(
-                WorkRequest.objects.filter(
-                    task_type=TaskTypes.WORKER, task_name="sbuild"
-                )
+            package_upload.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
-        )
-
-        # PackageUpload.populate() was called and created its tasks
-        self.assertTrue(package_upload.children.exists())
-        for child in package_upload.children.all():
-            # MakeSourcePackageUpload only requires the source artifact and
-            # so can start immediately.  Everything else is blocked.
-            self.assertEqual(
-                child.status,
+            # Work requests to construct, sign, and upload the source package.
+            [
                 (
-                    WorkRequest.Statuses.PENDING
-                    if child.task_name == "makesourcepackageupload"
-                    else WorkRequest.Statuses.BLOCKED
+                    TaskTypes.WORKER,
+                    "makesourcepackageupload",
+                    WorkRequest.Statuses.PENDING,
+                    None,
+                    None,
                 ),
-            )
+                (
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "makesourcepackageupload",
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "packageupload",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                ),
+            ]
+            # Work requests to sign and upload each of the two binary packages.
+            + [
+                (
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "packageupload",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                ),
+            ]
+            * 2,
+        )
 
     def test_populate_upload_package_no_include_source_binaries(self) -> None:
         """Populate create upload_workflow without source neither binaries."""
@@ -717,7 +731,7 @@ class DebianPipelineWorkflowTests(TestCase):
                 "enable_make_signed_source": True,
                 "make_signed_source_purpose": KeyPurpose.OPENPGP,
                 "signing_template_names": {"amd64": ["hello"]},
-                "make_signed_source_key": 80,
+                "make_signed_source_key": "ABC123",
                 "enable_upload": True,
                 "vendor": "debian",
                 "codename": "trixie",
@@ -806,29 +820,60 @@ class DebianPipelineWorkflowTests(TestCase):
             package_upload.workflow_data_json,
             {"display_name": "package upload", "step": "package_upload"},
         )
+        self.assertQuerySetEqual(package_upload.dependencies.all(), [])
 
+        # PackageUpload.populate() was called and created its tasks.
+        # MakeSourcePackageUpload only requires the source artifact and so
+        # can start immediately.  Everything else is blocked.
         self.assertQuerySetEqual(
-            package_upload.dependencies.all(),
-            list(
-                WorkRequest.objects.filter(
-                    task_type=TaskTypes.WORKER, task_name="sbuild"
-                )
+            package_upload.children.order_by("id").values_list(
+                "task_type",
+                "task_name",
+                "status",
+                "dependencies__task_type",
+                "dependencies__task_name",
             ),
-        )
-
-        # PackageUpload.populate() was called and created its tasks
-        self.assertTrue(package_upload.children.exists())
-        for child in package_upload.children.all():
-            # MakeSourcePackageUpload only requires the source artifact and
-            # so can start immediately.  Everything else is blocked.
-            self.assertEqual(
-                child.status,
+            [
                 (
-                    WorkRequest.Statuses.PENDING
-                    if child.task_name == "makesourcepackageupload"
-                    else WorkRequest.Statuses.BLOCKED
+                    TaskTypes.WORKER,
+                    "makesourcepackageupload",
+                    WorkRequest.Statuses.PENDING,
+                    None,
+                    None,
                 ),
-            )
+                (
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "makesourcepackageupload",
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "packageupload",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                ),
+            ]
+            + [
+                (
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WORKER,
+                    "sbuild",
+                ),
+                (
+                    TaskTypes.SERVER,
+                    "packageupload",
+                    WorkRequest.Statuses.BLOCKED,
+                    TaskTypes.WAIT,
+                    "externaldebsign",
+                ),
+            ]
+            * 2,
+        )
 
     def test_get_label(self) -> None:
         """Test get_label."""

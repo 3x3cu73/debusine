@@ -16,6 +16,7 @@ from debusine.db.models.artifacts import (
     FileInArtifact,
     FileUpload,
 )
+from debusine.db.models.assets import Asset, AssetUsage
 from debusine.db.models.auth import (
     Group,
     Identity,
@@ -36,10 +37,10 @@ from debusine.db.models.files import (
     FileStore,
     default_file_store,
 )
-from debusine.db.models.scopes import Scope
+from debusine.db.models.scopes import FileStoreInScope, Scope
+from debusine.db.models.task_database import TaskDatabase
 from debusine.db.models.work_requests import (
     NotificationChannel,
-    TaskDatabase,
     WorkRequest,
     WorkflowTemplate,
 )
@@ -53,6 +54,8 @@ from debusine.db.models.workspaces import (
 __all__ = [
     "Artifact",
     "ArtifactRelation",
+    "Asset",
+    "AssetUsage",
     "Collection",
     "CollectionItem",
     "CollectionItemMatchConstraint",
@@ -62,6 +65,7 @@ __all__ = [
     "FileInArtifact",
     "FileInStore",
     "FileStore",
+    "FileStoreInScope",
     "FileUpload",
     "Group",
     "Identity",

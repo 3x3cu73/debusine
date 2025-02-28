@@ -55,12 +55,15 @@ dependencies = [
 
 [project.optional-dependencies]
 server = [
+  "boto3",                          # deb: python3-boto3
+  "botocore",                       # deb: python3-botocore
   "celery[redis]",                  # deb: python3-celery
   "channels",                       # deb: python3-django-channels
   "channels_redis >= 4.0.0",        # deb: python3-channels-redis (>= 4.0.0)
   "daphne >= 4.0.0",                # deb: daphne (>= 4.0.0)
   "Django >= 4.2,<5.2",             # deb: python3-django (>= 3:4.2)
   "django-celery-results",          # deb: python3-django-celery-results
+  "django-pgtrigger",               # deb: python3-django-pgtrigger
   "djangorestframework >= 3.14.0",  # deb: python3-djangorestframework (>= 3.14.0)
   "fabric",                         # deb: python3-fabric
   "jsonpath-rw >= 1.4.0",           # deb: python3-jsonpath-rw (>= 1.4.0)

@@ -12,13 +12,16 @@
 import hashlib
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
+from enum import StrEnum
 from pathlib import Path
 from types import GenericAlias
 from typing import (
     Any,
+    Generic,
     Literal,
     TYPE_CHECKING,
+    TypeVar,
     TypedDict,
     Union,
     get_args,
@@ -44,6 +47,29 @@ def calculate_hash(file_path: Path, hash_name: str) -> bytes:
             hasher.update(chunk)
 
     return hasher.digest()
+
+
+_Get = TypeVar("_Get", covariant=True)
+
+
+# taken from functional.py in python3-django 3:4.2.11-1 to avoid the dependency
+class classproperty(Generic[_Get]):
+    """
+    classproperty definition.
+
+    Decorator that converts a method with a single cls argument into a property
+    that can be accessed directly from the class.
+    """
+
+    def __init__(self, method: Callable[[Any], _Get]) -> None:
+        """Define __init__."""
+        self.fget = method
+
+    def __get__(
+        self, instance: Any | None, cls: type[Any] | None = None  # noqa: U100
+    ) -> _Get:
+        """Define __get__."""
+        return self.fget(cls)
 
 
 def _error_message_invalid_header(header_name: str, header_value: str) -> str:
@@ -247,6 +273,16 @@ def extract_generic_type_arguments(
     the specializing type arguments so that they can be used as factories.
     """
     return get_args(_get_specialization(cls, expected_origin))
+
+
+class DjangoChoicesEnum(StrEnum):
+    """Enable a StrEnum to be used for a Django choices field."""
+
+    @classproperty
+    def choices(cls) -> Generator[tuple[str, str]]:
+        """Return a Django model compatible set of choices."""
+        for item in cls:
+            yield (item, item)
 
 
 class NotSupportedError(Exception):

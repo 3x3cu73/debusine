@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
-from debusine.db.models import Artifact, WorkRequest
+from debusine.db.models import Artifact, TaskDatabase, WorkRequest
 from debusine.server.workflows import LintianWorkflow, Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
@@ -21,6 +21,7 @@ from debusine.server.workflows.models import (
     LintianWorkflowData,
     SbuildWorkflowData,
 )
+from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
     BaseDynamicTaskData,
@@ -162,7 +163,6 @@ class LintianWorkflowTests(TestCase):
                 ),
                 vendor="debian",
                 codename="trixie",
-                backend=BackendType.SCHROOT,
             ),
             architectures=architectures,
         )
@@ -191,6 +191,7 @@ class LintianWorkflowTests(TestCase):
             self.assertEqual(
                 lintian.task_data,
                 {
+                    "backend": Lintian.DEFAULT_BACKEND,
                     "environment": "debian/match:codename=trixie",
                     "exclude_tags": [],
                     "fail_on_severity": "none",
@@ -204,7 +205,6 @@ class LintianWorkflowTests(TestCase):
                         ),
                         "source_artifact": self.source_artifact.id,
                     },
-                    "backend": BackendType.SCHROOT,
                     "output": {},
                     "target_distribution": "debian:trixie",
                 },
@@ -291,6 +291,32 @@ class LintianWorkflowTests(TestCase):
         LintianWorkflow(wr).populate()
 
         self.assertQuerySetEqual(wr.children.all(), children, ordered=False)
+
+    def test_compute_dynamic_data(self) -> None:
+        source_artifact = self.playground.create_source_artifact(
+            name="hello", version="1.0-1"
+        )
+        binary_artifact = (
+            self.playground.create_minimal_binary_package_artifact()
+        )
+
+        wr = self.playground.create_workflow(
+            task_name="lintian",
+            task_data=LintianWorkflowData(
+                source_artifact=source_artifact.id,
+                binary_artifacts=LookupMultiple.parse_obj([binary_artifact.id]),
+                vendor="debian",
+                codename="trixie",
+            ),
+        )
+        workflow = LintianWorkflow(wr)
+
+        self.assertEqual(
+            workflow.compute_dynamic_data(TaskDatabase(wr)),
+            BaseDynamicTaskData(
+                subject="hello", parameter_summary="hello_1.0-1"
+            ),
+        )
 
     def test_get_label(self) -> None:
         """Test get_label."""

@@ -16,6 +16,7 @@ from typing import Any, ClassVar, Literal
 from unittest import mock
 
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -32,12 +33,16 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
+    DebusinePromise,
+    DebusineTaskConfiguration,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
+    Artifact,
     Collection,
     CollectionItem,
     Scope,
+    TaskDatabase,
     Token,
     WorkRequest,
     Worker,
@@ -47,11 +52,15 @@ from debusine.db.models import (
 )
 from debusine.db.models.work_requests import (
     CannotRetry,
+    DeleteUnused,
     InternalTaskError,
     compute_workflow_runtime_status,
 )
 from debusine.db.playground import scenarios
 from debusine.server.collections import CollectionManagerInterface
+from debusine.server.collections.debusine_task_configuration import (
+    DebusineTaskConfigurationManager,
+)
 from debusine.server.management.commands.delete_expired import (
     DeleteExpiredWorkRequests,
     DeleteOperation,
@@ -76,6 +85,7 @@ from debusine.tasks.models import (
     EventReaction,
     EventReactions,
     NoopData,
+    SbuildDynamicData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -87,7 +97,10 @@ from debusine.test.django import (
     TestCase,
     override_permission,
 )
-from debusine.test.utils import preserve_task_registry
+from debusine.test.utils import (
+    create_system_tarball_data,
+    preserve_task_registry,
+)
 
 
 class TestWorkflowData(BaseWorkflowData):
@@ -886,7 +899,7 @@ class WorkRequestTests(TestCase):
         del wr.task_data["environment"]
         with self.assertRaisesRegex(
             ValidationError,
-            'The backend "auto" requires "environment" to be set',
+            r'environment\\n\s+field required \(type=value_error\.missing\)',
         ):
             wr.full_clean()
 
@@ -1158,7 +1171,9 @@ class WorkRequestTests(TestCase):
         with context.disable_permission_checks():
             tarball, _ = self.playground.create_artifact(
                 category=ArtifactCategory.SYSTEM_TARBALL,
-                data={"architecture": "amd64", "codename": "bookworm"},
+                data=create_system_tarball_data(
+                    codename="bookworm", architecture="amd64"
+                ),
             )
         collection.manager.add_artifact(tarball, user=self.scenario.user)
 
@@ -1583,6 +1598,7 @@ class WorkRequestTests(TestCase):
             parent=workflow,
             task_name="noop",
         )
+        assert wr_to_retry.parent_id is not None
         wr_aborted = self.playground.create_work_request(
             parent=workflow,
             task_name="noop",
@@ -1591,20 +1607,24 @@ class WorkRequestTests(TestCase):
         wr_to_retry.mark_aborted()
         wr_aborted.mark_aborted()
 
-        data = {
-            "promise_workflow_id": wr_to_retry.parent_id,
-            "promise_category": "something",
-        }
         debusine_promise_updated = collection.manager.add_bare_data(
             category=BareDataCategory.PROMISE,
             name="test-1",
-            data={**data, "promise_work_request_id": wr_to_retry.id},
+            data=DebusinePromise(
+                promise_work_request_id=wr_to_retry.id,
+                promise_workflow_id=wr_to_retry.parent_id,
+                promise_category="something",
+            ),
             user=user,
         )
         debusine_promise_not_updated = collection.manager.add_bare_data(
             category=BareDataCategory.PROMISE,
             name="test-2",
-            data={**data, "promise_work_request_id": wr_aborted.id},
+            data=DebusinePromise(
+                promise_work_request_id=wr_aborted.id,
+                promise_workflow_id=wr_to_retry.parent_id,
+                promise_category="something",
+            ),
             user=user,
         )
 
@@ -1927,12 +1947,14 @@ class WorkRequestTests(TestCase):
         """Test the can_unblock predicate."""
         scope_owner = self.playground.create_user("scope_owner")
         self.playground.create_group_role(
-            self.scenario.scope, Scope.Roles.OWNER, scope_owner
+            self.scenario.scope, Scope.Roles.OWNER, users=[scope_owner]
         )
 
         workspace_owner = self.playground.create_user("workspace_owner")
         self.playground.create_group_role(
-            self.scenario.workspace, Workspace.Roles.OWNER, workspace_owner
+            self.scenario.workspace,
+            Workspace.Roles.OWNER,
+            users=[workspace_owner],
         )
 
         # Anonymous and not-owners not allowed
@@ -2241,6 +2263,21 @@ class WorkRequestTests(TestCase):
 
         self.assertIsNone(self.workflow.workflow_display_name_parameters)
 
+    def test_set_current(self) -> None:
+        """Test WorkRequest.set_current."""
+        scope = self.playground.get_or_create_scope(name="test")
+        user = self.playground.create_user(username="testuser")
+        workspace = self.playground.create_workspace(
+            scope=scope, name="test", public=True
+        )
+        work_request = self.playground.create_work_request(
+            workspace=workspace, created_by=user
+        )
+        work_request.set_current()
+        self.assertEqual(context.scope, scope)
+        self.assertEqual(context.user, user)
+        self.assertEqual(context.workspace, workspace)
+
 
 class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
     """Tests for the WorkRequest class scheduling."""
@@ -2257,7 +2294,7 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "computer.lan", Token.objects.create()
         )
         cls.work_request = cls.playground.create_work_request(
-            task_name='request-01',
+            task_name='noop',
             worker=cls.worker,
             status=WorkRequest.Statuses.PENDING,
         )
@@ -2903,6 +2940,45 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         rdep.refresh_from_db()
         self.assertEqual(rdep.status, WorkRequest.Statuses.PENDING)
 
+    def test_add_event_reaction(self) -> None:
+        """`add_event_reaction` is idempotent."""
+        update_collection_with_artifacts = ActionUpdateCollectionWithArtifacts(
+            collection="internal@collections",
+            name_template="test",
+            artifact_filters={"category": ArtifactCategory.TEST},
+        )
+        self.work_request.add_event_reaction(
+            "on_success", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(on_success=[update_collection_with_artifacts]),
+        )
+
+        self.work_request.add_event_reaction(
+            "on_success", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(on_success=[update_collection_with_artifacts]),
+        )
+
+        send_notification = ActionSendNotification(channel="test")
+        self.work_request.add_event_reaction("on_success", send_notification)
+        self.work_request.add_event_reaction(
+            "on_failure", update_collection_with_artifacts
+        )
+        self.assertEqual(
+            self.work_request.event_reactions,
+            EventReactions(
+                on_success=[
+                    update_collection_with_artifacts,
+                    send_notification,
+                ],
+                on_failure=[update_collection_with_artifacts],
+            ),
+        )
+
     def test_create_child_non_workflow(self) -> None:
         """Non-WORKFLOW work requests may not have children."""
         with self.assertRaisesRegex(
@@ -3076,9 +3152,11 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         item = cm.lookup("name:actiontest_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_replacement)
+        self.assertEqual(item.data, {"name": "actiontest", "type": "rebuild"})
         item = cm.lookup("name:actiontest2_rebuild")
         assert item is not None
         self.assertEqual(item.artifact, a_added)
+        self.assertEqual(item.data, {"name": "actiontest2", "type": "rebuild"})
 
     @context.disable_permission_checks()
     def test_update_collection_with_artifacts_no_name_template(self) -> None:
@@ -3661,3 +3739,524 @@ class WorkflowTemplateTests(TestCase):
                 },
             ),
         )
+
+
+class DeleteUnusedTests(TestCase):
+    """Test DeleteUnused."""
+
+    def test_one(self) -> None:
+        """One work request to delete."""
+        wr1 = self.playground.create_work_request()
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_multiple(self) -> None:
+        """Multiple work requests to delete."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request()
+        wr3 = self.playground.create_work_request(parent=wr2)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1, wr2, wr3})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_referenced_by_collection_item(self) -> None:
+        """
+        Work requests are not unused if referenced by a CollectionItem.
+
+        Keep work requests that:
+        - CollectionItem.created_by_workflow -> FK WorkRequest
+        - CollectionItem.removed_by_workflow -> FK WorkRequest
+        - CollectionItem.id != WorkRequest.internal_collection.id
+        """
+        collection_1 = self.playground.create_collection(
+            "internal-1", CollectionCategory.WORKFLOW_INTERNAL
+        )
+        collection_2 = self.playground.create_collection(
+            "internal-2", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request_keep = self.playground.create_work_request(
+            internal_collection=collection_2,
+        )
+
+        work_request_delete = self.playground.create_work_request(
+            internal_collection=collection_1,
+        )
+
+        # Ensure all work requests are up for deletion (they are not
+        # referenced by any CollectionItem yet)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(
+            to_delete.work_requests,
+            {work_request_delete, work_request_keep},
+        )
+
+        # Make work_request_keep to be kept: referenced by a
+        # CollectionItem (via created_by_workflow) and
+        # WorkRequest.internal_collection != collection_1
+        collection_1.manager.add_bare_data(
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_keep,
+        )
+
+        # work_request_delete is in a collection but deleted: referenced
+        # by a CollectionItem, but
+        # WorkRequest.internal-collection == collection_2
+        collection_1.manager.add_bare_data(
+            name="Item-2",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request_delete,
+        )
+
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request_delete})
+
+        # work_request_keep still kept: now is referenced by a
+        # CollectionItem.removed_by_workflow
+        collection_1.manager.remove_bare_data(
+            name="Item-1",
+            user=self.playground.get_default_user(),
+            workflow=work_request_keep,
+        )
+
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request_delete})
+
+        # Check again if no CollectionItem referenced the work requests:
+        # they are deleted
+        CollectionItem.objects.all().delete()
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(
+            to_delete.work_requests,
+            {work_request_keep, work_request_delete},
+        )
+
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+
+    def test_valid_parent(self) -> None:
+        """Keep work requests with non-unused parent."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        wr3 = self.playground.create_work_request()
+        to_delete = DeleteUnused(
+            WorkRequest.objects.filter(pk__in=[wr2.pk, wr3.pk])
+        )
+        self.assertEqual(to_delete.work_requests, {wr3})
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
+    def test_valid_child(self) -> None:
+        """Keep work requests with non-unused child."""
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        to_delete = DeleteUnused(WorkRequest.objects.filter(pk__in=[wr1.pk]))
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
+    def test_unused_child_with_build_log(self) -> None:
+        """Keep unused work requests unused child which has a build log."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_work_request()
+        wr2 = self.playground.create_work_request(parent=wr1)
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr2.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr2,
+            variables={
+                "work_request_id": wr2.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+
+        to_delete = DeleteUnused(
+            WorkRequest.objects.filter(pk__in=[wr1.pk, wr2.pk])
+        )
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(
+            WorkRequest.objects.all(), [wr1, wr2], ordered=False
+        )
+
+    def test_with_collection(self) -> None:
+        """Also delete internal collections."""
+        c1 = self.playground.create_collection(
+            "Collection-1", CollectionCategory.TEST
+        )
+        wr1 = self.playground.create_work_request(internal_collection=c1)
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {wr1})
+        self.assertEqual(to_delete.collections, {c1})
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+        self.assertQuerySetEqual(Collection.objects.filter(pk=c1.pk), [])
+
+    def test_delete_with_internal_collection(self) -> None:
+        """Delete a work request referenced by an internal collection item."""
+        collection = self.playground.create_collection(
+            "internal", CollectionCategory.WORKFLOW_INTERNAL
+        )
+
+        work_request = self.playground.create_work_request(
+            internal_collection=collection
+        )
+
+        collection.manager.add_bare_data(
+            name="Item",
+            user=self.playground.get_default_user(),
+            category=BareDataCategory.TEST,
+            workflow=work_request,
+        )
+
+        # Work request is now expired but referenced by an item in an internal
+        # collection: it should be deleted
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, {work_request})
+
+        # Check that it is actually deleted
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [])
+        self.assertQuerySetEqual(
+            Collection.objects.filter(pk=collection.pk), []
+        )
+
+    def test_delete_workflow_with_build_logs(self) -> None:
+        """Work requests referenced by build logs are kept."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_workflow()
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr1.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr1,
+            variables={
+                "work_request_id": wr1.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
+
+    def test_delete_work_request_with_build_logs(self) -> None:
+        """Work requests referenced by build logs are kept."""
+        user = self.playground.get_default_user()
+        wr1 = self.playground.create_work_request()
+        build_log = self.playground.create_build_log_artifact()
+        build_logs = wr1.workspace.get_singleton_collection(
+            user=user, category=CollectionCategory.PACKAGE_BUILD_LOGS
+        )
+        build_logs.manager.add_artifact(
+            build_log,
+            user=user,
+            workflow=wr1,
+            variables={
+                "work_request_id": wr1.id,
+                "vendor": "debian",
+                "codename": "bookworm",
+                "architecture": "amd64",
+                "srcpkg_name": "hello-2",
+                "srcpkg_version": "1.0-2",
+            },
+        )
+        to_delete = DeleteUnused(WorkRequest.objects.all())
+        self.assertEqual(to_delete.work_requests, set())
+        self.assertEqual(to_delete.collections, set())
+        to_delete.perform_deletions()
+        self.assertQuerySetEqual(WorkRequest.objects.all(), [wr1])
+
+
+class ConfigureForWorkerTests(TestCase):
+    """test :py:meth:`WorkRequest.configure_for_worker`."""
+
+    scenario = scenarios.DefaultContext()
+
+    config_collection: ClassVar[Collection]
+    environment: ClassVar[Artifact]
+    source: ClassVar[Artifact]
+    worker: ClassVar[Worker]
+    work_request: ClassVar[WorkRequest]
+    task_database: ClassVar[TaskDatabase]
+
+    @classmethod
+    def setUpTestData(cls) -> None:
+        """Set up common test data."""
+        super().setUpTestData()
+        cls.config_collection = cls.playground.create_collection(
+            "test", CollectionCategory.TASK_CONFIGURATION
+        )
+
+        environment_item = cls.playground.create_debian_environment()
+        assert environment_item.artifact is not None
+        cls.environment = environment_item.artifact
+        cls.source = cls.playground.create_source_artifact()
+        cls.work_request = cls.playground.create_sbuild_work_request(
+            source=cls.source, environment=cls.environment, architecture="amd64"
+        )
+        cls.work_request.task_data["task_configuration"] = (
+            "test@debusine:task-configuration"
+        )
+        cls.work_request.save()
+        cls.worker = cls.playground.create_worker()
+
+    @classmethod
+    def _add_config(cls, entry: DebusineTaskConfiguration) -> CollectionItem:
+        """Add a config entry to config_collection."""
+        manager = DebusineTaskConfigurationManager(
+            collection=cls.config_collection
+        )
+        return manager.add_bare_data(
+            BareDataCategory.TASK_CONFIGURATION,
+            user=cls.scenario.user,
+            data=entry,
+        )
+
+    def test_no_task_config(self) -> None:
+        """Test without configuration to apply."""
+        task_data = {
+            "backend": "unshare",
+            "build_components": ["any"],
+            "environment": self.environment.pk,
+            "host_architecture": "amd64",
+            "input": {"source_artifact": self.source.pk},
+            "task_configuration": "test@debusine:task-configuration",
+        }
+        self.work_request.configure_for_worker(self.worker)
+        self.assertEqual(self.work_request.task_data, task_data)
+        self.assertEqual(self.work_request.configured_task_data, task_data)
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                "runtime_context": "any:amd64:amd64",
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_with_task_config(self) -> None:
+        """Test with overrides to apply."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={"host_architecture": "arm64"},
+            override_values={"build_profiles": ["nodoc"]},
+        )
+        self._add_config(entry)
+
+        task_data = {
+            "backend": "unshare",
+            "build_components": ["any"],
+            "environment": self.environment.pk,
+            "host_architecture": "amd64",
+            "input": {"source_artifact": self.source.pk},
+            "task_configuration": "test@debusine:task-configuration",
+        }
+        self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(self.work_request.task_data, task_data)
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            task_data | {"build_profiles": ["nodoc"]},
+        )
+        # It also affects dynamic_task_data
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                # This is None because task-configuration has set
+                # build_profiles to nodoc
+                "runtime_context": None,
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_apply_defaults(self) -> None:
+        """Test with defaults to apply."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={
+                "binnmu": {"changelog": "", "suffix": "+b1"},
+                "build_profiles": ["nodoc"],
+            },
+        )
+        self._add_config(entry)
+
+        # Explicitly set to None
+        self.work_request.task_data["build_profiles"] = None
+        self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(
+            self.work_request.task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "build_profiles": None,
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "binnmu": {"changelog": "", "suffix": "+b1"},
+                "build_components": ["any"],
+                "build_profiles": ["nodoc"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It also affects dynamic_task_data
+        self.assertEqual(
+            self.work_request.dynamic_task_data,
+            {
+                "binnmu_maintainer": (
+                    f"Debusine <noreply@{settings.DEBUSINE_FQDN}>"
+                ),
+                "configuration_context": "bookworm",
+                "environment_id": self.environment.pk,
+                "input_extra_binary_artifacts_ids": [],
+                "input_source_artifact_id": self.source.pk,
+                # This is None because task-configuration has set
+                # build_profiles to nodoc
+                "runtime_context": None,
+                "subject": "hello",
+                "task_configuration_id": self.config_collection.pk,
+            },
+        )
+
+    def test_invalid_config(self) -> None:
+        """Test with invalid configuration data."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+            default_values={"invalid": True},
+        )
+        self._add_config(entry)
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"(?s)Configured task data is invalid.+extra fields not permitted",
+        ):
+            self.work_request.configure_for_worker(self.worker)
+
+    def test_dynamic_task_data_none(self) -> None:
+        """Test with empty dynamic task data after config."""
+        entry = DebusineTaskConfiguration(
+            task_type=TaskTypes.WORKER,
+            task_name="sbuild",
+            subject="hello",
+        )
+        self._add_config(entry)
+        with mock.patch(
+            "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
+            side_effect=[
+                SbuildDynamicData(
+                    subject="hello",
+                    configuration_context=None,
+                    input_source_artifact_id=self.source.pk,
+                ),
+                None,
+            ],
+        ):
+            self.work_request.configure_for_worker(self.worker)
+        # Configured task data is not reflected in work_request.task_data
+        self.assertEqual(
+            self.work_request.task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It is found in configured_task_data
+        self.assertEqual(
+            self.work_request.configured_task_data,
+            {
+                "backend": "unshare",
+                "build_components": ["any"],
+                "environment": self.environment.pk,
+                "host_architecture": "amd64",
+                "input": {"source_artifact": self.source.pk},
+                "task_configuration": "test@debusine:task-configuration",
+            },
+        )
+        # It also affects dynamic_task_data
+        self.assertIsNone(self.work_request.dynamic_task_data)
+
+    def test_used_task_data(self) -> None:
+        """Ensure used_task_data picks the right data."""
+        self.work_request.task_data = {}
+        self.work_request.configured_task_data = None
+        self.assertEqual(self.work_request.used_task_data, {})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = None
+        self.assertEqual(self.work_request.used_task_data, {"test": 1})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = {}
+        self.assertEqual(self.work_request.used_task_data, {})
+
+        self.work_request.task_data = {"test": 1}
+        self.work_request.configured_task_data = {"test": 2}
+        self.assertEqual(self.work_request.used_task_data, {"test": 2})

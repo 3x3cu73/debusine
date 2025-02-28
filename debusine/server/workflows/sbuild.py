@@ -19,6 +19,7 @@ from debusine.artifacts.models import (
     BareDataCategory,
     CollectionCategory,
     DebianSourcePackage,
+    get_source_package_name,
 )
 from debusine.client.models import LookupChildType
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
@@ -59,9 +60,12 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             self.data.input.source_artifact,
             self.workspace,
             user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        return self.locate_debian_source_package(artifact)
+        return self.locate_debian_source_package(
+            "input.source_artifact", artifact
+        )
 
     @cached_property
     def source_package_data(self) -> DebianSourcePackage:
@@ -74,7 +78,8 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         """Compute dynamic data for this workflow."""
         source_data = self.source_package_data
         return BaseDynamicTaskData(
-            parameter_summary=f"{source_data.name}_{source_data.version}"
+            subject=source_data.name,
+            parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
     @cached_property
@@ -176,7 +181,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                     else self.data.backend
                 ),
                 default_category=CollectionCategory.ENVIRONMENTS,
-            )
+            ).id
         except KeyError:
             raise WorkflowValidationError(
                 "environment not found for"
@@ -199,19 +204,10 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
 
         vendor, codename = self.data.target_distribution.split(":", 1)
 
-        match self.data.backend:
-            case BackendType.SCHROOT:
-                # TODO: validate that this is using valid architecture names
-                # (if #310 is accepted).
-
-                # 'distribution' is validated later through the
-                # schroot list on the Worker
-                pass
-            case _:
-                # Make sure we have environments for all architectures we need
-                for arch in self.architectures:
-                    # Attempt to get the environment to validate its lookup
-                    self._get_environment(arch)
+        # Make sure we have environments for all architectures we need
+        for arch in self.architectures:
+            # Attempt to get the environment to validate its lookup
+            self._get_environment(arch)
 
     def populate(self) -> None:
         """Create sbuild WorkRequests for all architectures."""
@@ -235,45 +231,36 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
         assert not existing_arches - self.architectures
 
         if arches := self.architectures - existing_arches:
-            match self.data.backend:
-                case BackendType.SCHROOT:
-                    self._populate_schroot(arches)
-                case _:
-                    self._populate_any(arches)
+            for architecture in sorted(arches):
+                self._populate_single(
+                    architecture, environment=self._get_environment_lookup()
+                )
 
-    def _populate_schroot(self, architectures: set[str]) -> None:
-        """Create WorkRequests using the schroot backend."""
-        vendor, codename = self.data.target_distribution.split(":", 1)
-        for architecture in sorted(architectures):
-            self._populate_single(architecture, distribution=codename)
-
-    def _populate_any(self, architectures: set[str]) -> None:
-        """Create WorkRequests using non-schroot backends."""
-        for architecture in sorted(architectures):
-            self._populate_single(
-                architecture, environment=self._get_environment_lookup()
-            )
-
-    def _populate_single(
-        self,
-        architecture: str,
-        *,
-        environment: str | None = None,
-        distribution: str | None = None,
-    ) -> None:
+    def _populate_single(self, architecture: str, *, environment: str) -> None:
         """Create a single sbuild WorkRequest."""
         assert self.work_request is not None
         host_architecture = self._get_host_architecture(architecture)
         input_ = self.data.input.copy()
+
         input_.source_artifact = self.locate_debian_source_package_lookup(
-            self.data.input.source_artifact
+            "input.source_artifact", self.data.input.source_artifact
         )
+
+        source_artifact = lookup_single(
+            input_.source_artifact,
+            self.workspace,
+            user=self.work_request.created_by,
+            workflow_root=self.work_request.get_workflow_root(),
+            expect_type=LookupChildType.ARTIFACT,
+        ).artifact
+        assert source_artifact.category == ArtifactCategory.SOURCE_PACKAGE
+        debian_source_package = DebianSourcePackage(**source_artifact.data)
+
         task_data = SbuildData(
             input=input_,
             host_architecture=host_architecture,
             environment=environment,
             backend=self.data.backend,
-            distribution=distribution,
             build_components=[
                 (
                     SbuildBuildComponent.ALL
@@ -285,7 +272,7 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             extra_repositories=self.data.extra_repositories,
             binnmu=self.data.binnmu,
         )
-        wr = self.work_request.create_child(
+        wr = self.work_request_ensure_child(
             task_name="sbuild",
             task_data=task_data,
             workflow_data=WorkRequestWorkflowData(
@@ -301,6 +288,9 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
             data={
                 "binary_names": self.binary_names,
                 "architecture": architecture,
+                "source_package_name": get_source_package_name(
+                    debian_source_package
+                ),
             },
         )
 
@@ -322,33 +312,30 @@ class SbuildWorkflow(Workflow[SbuildWorkflowData, BaseDynamicTaskData]):
                 "srcpkg_name": self.source_package_data.name,
                 "srcpkg_version": self.source_package_data.version,
             }
-            event_reactions = wr.event_reactions
-            event_reactions.on_creation.append(
+            wr.add_event_reaction(
+                "on_creation",
                 ActionUpdateCollectionWithData(
                     collection=build_logs_collection_id,
                     category=BareDataCategory.PACKAGE_BUILD_LOG,
                     data=variables,
-                )
+                ),
             )
-            event_reactions.on_success.append(
+            wr.add_event_reaction(
+                "on_success",
                 ActionUpdateCollectionWithArtifacts(
                     collection=build_logs_collection_id,
                     variables=variables,
                     artifact_filters={
                         "category": ArtifactCategory.PACKAGE_BUILD_LOG
                     },
-                )
+                ),
             )
-            wr.event_reactions = event_reactions
-            wr.save()
 
         if self.data.retry_delays is not None:
-            event_reactions = wr.event_reactions
-            event_reactions.on_failure.append(
-                ActionRetryWithDelays(delays=self.data.retry_delays)
+            wr.add_event_reaction(
+                "on_failure",
+                ActionRetryWithDelays(delays=self.data.retry_delays),
             )
-            wr.event_reactions = event_reactions
-            wr.save()
 
         for binary_package_name in self.data.signing_template_names.get(
             architecture, []

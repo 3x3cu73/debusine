@@ -42,9 +42,9 @@ always be run on an external worker within some kind of container.
 
 There are three tasks for this (:ref:`ExtractForSigning
 <task-extract-for-signing>`, :ref:`Sign <task-sign>`, and
-:ref:`AssembleSignedSource <task-assemble-signed-source>`), three artifact
-categories to mediate these tasks (:ref:`debusine:signing-key
-<artifact-signing-key>`, :ref:`debusine:signing-input
+:ref:`AssembleSignedSource <task-assemble-signed-source>`), an asset
+(:ref:`debusine:signing-key <asset-signing-key>`), two artifact
+categories to mediate these tasks (:ref:`debusine:signing-input
 <artifact-signing-input>`, and :ref:`debusine:signing-output
 <artifact-signing-output>`), and a :ref:`make_signed_source workflow
 <workflow-make-signed-source>` to tie everything together.
@@ -57,14 +57,11 @@ an OpenPGP key, which is used by the :ref:`package_upload workflow
 Signing key management
 ======================
 
-There is a :ref:`debian:suite-signing-keys <collection-suite-signing-keys>`
-collection category, allowing signing keys to be associated with suites and
-optionally with specific source package names in that suite.
+The :ref:`task-configuration` mechanism should be used to select the
+appropriate signing keys automatically.
 
 There will be API and UI actions to generate new signing keys for a package
-in a suite.  It is not possible to set the signing key for a package to a
-particular known fingerprint via the API or the UI; doing that requires
-administrative access to the database.
+in a suite.
 
 .. _key-protection:
 

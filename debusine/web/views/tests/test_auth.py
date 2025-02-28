@@ -19,7 +19,7 @@ from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 
-from debusine.db.models import Group, Token, User
+from debusine.db.models import Token, User
 from debusine.db.models.auth import Identity
 from debusine.db.playground import scenarios
 from debusine.server.signon.providers import Provider
@@ -33,6 +33,26 @@ from debusine.web.views.tests.utils import (
 
 class LoginViewTests(TestCase):
     """Tests for the LoginView class."""
+
+    def test_get(self) -> None:
+        """Test plain get, no next= argument."""
+        response = self.client.get(reverse("login"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/")
+
+    def test_get_valid_next(self) -> None:
+        """Test plain get, valid next= argument."""
+        response = self.client.get(reverse("login") + "?next=/foo")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/foo")
+
+    def test_get_invalid_next(self) -> None:
+        """Test plain get, invalid next= argument."""
+        response = self.client.get(
+            reverse("login") + "?next=https://example.com"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "/")
 
     def test_successful_login(self) -> None:
         """Successful login redirect to the homepage with authenticated user."""
@@ -50,6 +70,14 @@ class LoginViewTests(TestCase):
 
         self.assertRedirects(response, reverse("homepage:homepage"))
         self.assertTrue(response.wsgi_request.user.is_authenticated)
+
+    def test_nexturl_in_session(self) -> None:
+        """Login leaves the next url in the session."""
+        response = self.client.get(
+            reverse("login") + "?next=foo",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.session["sso_callback_next_url"], "foo")
 
 
 class LogoutViewTests(TestCase):
@@ -107,14 +135,14 @@ class UserDetailViewTests(ViewTestMixin, TestCase):
         another_groups = ("wobble", "wibble", "wabble")
 
         for name in debusine_groups:
-            Group.objects.create(
-                scope=self.scenario.scope, name=name
-            ).users.add(self.scenario.user)
+            self.playground.create_group(
+                name=name, scope=self.scenario.scope, users=[self.scenario.user]
+            )
 
         scope = self.playground.get_or_create_scope("another")
         for name in another_groups:
-            Group.objects.create(scope=scope, name=name).users.add(
-                self.scenario.user
+            self.playground.create_group(
+                name=name, scope=scope, users=[self.scenario.user]
             )
 
         response = self.client.get(self.scenario.user.get_absolute_url())

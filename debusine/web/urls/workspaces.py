@@ -22,6 +22,11 @@ workspace_urlpatterns: list[URLPattern | URLResolver] = [
         name="detail",
     ),
     path(
+        "configure/",
+        views.WorkspaceUpdateView.as_view(),
+        name="update",
+    ),
+    path(
         "collection/",
         include(
             "debusine.web.urls.collections",

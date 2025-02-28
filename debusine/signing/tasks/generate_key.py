@@ -9,9 +9,10 @@
 
 """Signing task to generate a new key."""
 
+import base64
 from pathlib import Path
 
-from debusine.artifacts import SigningKeyArtifact
+from debusine.assets import AssetCategory, SigningKeyData
 from debusine.signing.db.models import Key
 from debusine.signing.tasks import BaseSigningTask
 from debusine.signing.tasks.models import GenerateKeyData
@@ -41,18 +42,22 @@ class GenerateKey(BaseSigningTask[GenerateKeyData, BaseDynamicTaskData]):
     def upload_artifacts(
         self, execute_directory: Path, *, execution_success: bool  # noqa: U100
     ) -> None:
-        """Upload signing key artifact."""
+        """Create a signing key asset."""
         assert self.debusine is not None
+        assert self.workspace_name is not None
         # run() always either returns True or raises an exception; in the
         # latter case we won't get here.
         assert execution_success
         assert self._key is not None
 
-        signing_key_artifact = SigningKeyArtifact.create(
-            self.data.purpose, self._key.fingerprint, self._key.public_key
-        )
-        self.debusine.upload_artifact(
-            signing_key_artifact,
+        self.debusine.asset_create(
+            category=AssetCategory.SIGNING_KEY,
+            data=SigningKeyData(
+                purpose=self.data.purpose,
+                fingerprint=self._key.fingerprint,
+                public_key=base64.b64encode(self._key.public_key).decode(),
+                description=self.data.description,
+            ),
             workspace=self.workspace_name,
             work_request=self.work_request_id,
         )

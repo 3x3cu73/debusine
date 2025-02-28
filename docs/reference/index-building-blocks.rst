@@ -14,7 +14,9 @@ workflows (and that you can use to build new workflows).
 
 .. toctree::
 
-   artifacts
+   artifacts/index
+   assets/index
+   bare-data/index
    collections/index
    tasks/index
    workflows/index

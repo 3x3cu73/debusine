@@ -11,6 +11,7 @@
 
 import shutil
 from collections import defaultdict
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any, assert_never
 
@@ -18,8 +19,13 @@ from django.conf import settings
 
 from debusine import utils
 from debusine.artifacts import SigningOutputArtifact
-from debusine.artifacts.models import KeyPurpose, SigningResult
-from debusine.client.models import FilesResponseType, RelationType
+from debusine.artifacts.models import SigningResult
+from debusine.assets import AssetCategory, KeyPurpose
+from debusine.client.models import (
+    AssetPermissionCheckResponse,
+    FilesResponseType,
+    RelationType,
+)
 from debusine.signing.db.models import Key
 from debusine.signing.models import SigningMode
 from debusine.signing.tasks import BaseSigningTask
@@ -42,6 +48,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         self._files: dict[int, FilesResponseType] | None = None
         self._key: Key | None = None
+        self._permission_checks: dict[int, AssetPermissionCheckResponse] = {}
         self._results: dict[int, list[SigningResult]] = defaultdict(list)
 
     @classmethod
@@ -75,17 +82,29 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         self, task_database: TaskDatabaseInterface
     ) -> SignDynamicData:
         """Resolve artifact lookups for this task."""
+        unsigned = task_database.lookup_multiple_artifacts(self.data.unsigned)
         return SignDynamicData(
-            unsigned_ids=task_database.lookup_multiple_artifacts(
-                self.data.unsigned
-            ),
-            key_id=task_database.lookup_single_artifact(self.data.key),
+            unsigned_ids=unsigned.get_ids(),
+            unsigned_binary_package_names=[
+                getattr(item.data, "binary_package_name", None)
+                for item in unsigned
+            ],
         )
+
+    def get_source_artifacts_ids(self) -> list[int]:
+        """Return the list of source artifact IDs used by this task."""
+        if not self.dynamic_data:
+            return []
+        return self.dynamic_data.unsigned_ids
 
     def fetch_input(self, destination: Path) -> bool:
         """Fetch artifacts and database objects needed by the task."""
+        assert self.debusine is not None
         assert self.dynamic_data is not None
+        assert self.work_request_id is not None
+        assert self.workspace_name is not None
 
+        asset_slug = f"{self.data.purpose}:{self.data.key}"
         self._files = {}
         for unsigned_id in self.dynamic_data.unsigned_ids:
             unsigned = self.fetch_artifact(unsigned_id, destination)
@@ -101,28 +120,36 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     return False
             self._files[unsigned_id] = unsigned.files
 
-        key_artifact = self.fetch_artifact(
-            self.dynamic_data.key_id, destination
-        )
-        purpose = key_artifact.data["purpose"]
-        if purpose != self.data.purpose:
-            self.append_to_log_file(
-                "fetch_input.log",
-                [
-                    f"Signing key has purpose {purpose}; expected "
-                    f"{self.data.purpose}"
-                ],
+            permission_check = self.debusine.asset_permission_check(
+                asset_category=AssetCategory.SIGNING_KEY,
+                asset_slug=asset_slug,
+                permission_name="sign_with",
+                artifact_id=unsigned_id,
+                work_request_id=self.work_request_id,
+                workspace=self.workspace_name,
             )
-            return False
-        fingerprint = key_artifact.data["fingerprint"]
+            if not permission_check.has_permission:
+                self.append_to_log_file(
+                    "fetch_input.log",
+                    [
+                        f"User {permission_check.username} does not have "
+                        f"permission to sign {unsigned_id} with {asset_slug}."
+                    ],
+                )
+                return False
+            self._permission_checks[unsigned_id] = permission_check
+
         try:
             self._key = Key.objects.get(
-                purpose=purpose, fingerprint=fingerprint
+                purpose=self.data.purpose, fingerprint=self.data.key
             )
         except Key.DoesNotExist:
             self.append_to_log_file(
                 "fetch_input.log",
-                [f"Signing key {purpose}:{fingerprint} does not exist"],
+                [
+                    f"Signing key {self.data.purpose}:{self.data.key} "
+                    f"does not exist"
+                ],
             )
             return False
 
@@ -178,12 +205,16 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                             mode = SigningMode.CLEAR
                         case _ as unreachable:
                             assert_never(unreachable)
+                    permission_check = self._permission_checks[unsigned_id]
                     try:
                         self._key.sign(
                             data_path,
                             signature_path,
                             mode,
                             self.work_request_id,
+                            username=permission_check.username,
+                            user_id=permission_check.user_id,
+                            resource=permission_check.resource,
                             log_file=log_file,
                         )
                         signed_any = True
@@ -210,7 +241,10 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
         assert self.debusine is not None
         assert self._key is not None
 
-        for unsigned_id in self.dynamic_data.unsigned_ids:
+        for unsigned_id, unsigned_binary_package_name in zip_longest(
+            self.dynamic_data.unsigned_ids,
+            self.dynamic_data.unsigned_binary_package_names,
+        ):
             signing_output_artifact = SigningOutputArtifact.create(
                 KeyPurpose(self._key.purpose),
                 self._key.fingerprint,
@@ -221,6 +255,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
                     if result.output_file is not None
                 ],
                 execute_directory / "output",
+                binary_package_name=unsigned_binary_package_name,
             )
             uploaded_signing_output_artifact = self.debusine.upload_artifact(
                 signing_output_artifact,
@@ -230,11 +265,6 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
             self.debusine.relation_create(
                 uploaded_signing_output_artifact.id,
                 unsigned_id,
-                RelationType.RELATES_TO,
-            )
-            self.debusine.relation_create(
-                uploaded_signing_output_artifact.id,
-                self.dynamic_data.key_id,
                 RelationType.RELATES_TO,
             )
 

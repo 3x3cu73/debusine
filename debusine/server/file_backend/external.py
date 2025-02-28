@@ -9,15 +9,84 @@
 
 """Implementation of external file backends."""
 
+from collections.abc import Callable, Generator
+from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from debusine.db.models import File, FileInStore, FileStore
-from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.file_backend.interface import (
+    FileBackendEntryInterface,
+    FileBackendInterface,
+)
 from debusine.server.file_backend.models import (
     ExternalDebianSuiteBackendConfiguration,
 )
 from debusine.utils import NotSupportedError
+
+
+class ExternalDebianSuiteFileBackendEntry(
+    FileBackendEntryInterface["ExternalDebianSuiteFileBackend", str]
+):
+    """
+    An entry in an external repository.
+
+    External repository identifiers are relative URLs under the archive root
+    URL.
+    """
+
+    @classmethod
+    def _create_from_file(
+        cls, backend: "ExternalDebianSuiteFileBackend", fileobj: File
+    ) -> Self:
+        """Make an entry based on a `File`."""
+        file_in_store = FileInStore.objects.get(
+            file=fileobj, store=backend.db_store
+        )
+        relative_url = file_in_store.data["relative_url"]
+        assert isinstance(relative_url, str)
+        return cls(backend=backend, identifier=relative_url)
+
+    def __str__(self) -> str:
+        """Return a string describing this entry."""
+        return self.get_url()
+
+    def get_local_path(self) -> None:
+        """
+        Return None: no local path for now.
+
+        This may change if we cache the remote file locally.
+        """
+        return None
+
+    def get_url(self, content_type: str | None = None) -> str:  # noqa: U100
+        """
+        Return a URL pointing to the content.
+
+        We cannot override the Content-Type for external repositories.
+        """
+        return self.backend.archive_root_url + self._identifier
+
+    def add(self, local_path: Path) -> None:
+        """We cannot add files to external repositories."""
+        raise NotImplementedError()
+
+    def same_contents(self, local_path: Path) -> bool:
+        """
+        We cannot check file contents in external repositories.
+
+        It would be possible, but there's no need since we cannot add files
+        to them.
+        """
+        raise NotImplementedError()
+
+    def remove(self) -> None:
+        """
+        Remove the entry from the underlying storage.
+
+        This may change if we cache the remote file locally.
+        """
+        raise NotImplementedError()
 
 
 class ExternalDebianSuiteFileBackend(
@@ -36,6 +105,12 @@ class ExternalDebianSuiteFileBackend(
         self.suite = self.configuration.suite
         self.components = self.configuration.components
 
+    def get_entry(self, fileobj: File) -> ExternalDebianSuiteFileBackendEntry:
+        """Return the entry in this backend corresponding to this file."""
+        return ExternalDebianSuiteFileBackendEntry._create_from_file(
+            self, fileobj
+        )
+
     def remove_file(self, db_file: File) -> None:  # noqa: U100
         """
         Remove the file from the FileStore.
@@ -45,14 +120,6 @@ class ExternalDebianSuiteFileBackend(
         raise NotSupportedError(
             "ExternalDebianSuiteFileBackend is a read-only file backend"
         )
-
-    def _remove_file(self, db_file: File) -> None:  # noqa: U100
-        """
-        Remove the file pointed by fileobj from the underlying storage.
-
-        This may change if we cache the remote file locally.
-        """
-        raise NotImplementedError()
 
     def add_file(
         self, local_path: Path, db_file: File | None = None  # noqa: U100
@@ -66,23 +133,6 @@ class ExternalDebianSuiteFileBackend(
         raise NotSupportedError(
             "ExternalDebianSuiteFileBackend is a read-only file backend"
         )
-
-    def get_local_path(self, db_file: File) -> Path | None:  # noqa: U100
-        """
-        Return None: no local path for now.
-
-        This may change if we cache the remote file locally.
-        """
-        return None
-
-    def get_url(self, db_file: File) -> str | None:
-        """Return a URL pointing to the content when possible or None."""
-        file_in_store = FileInStore.objects.get(
-            file=db_file, store=self.db_store
-        )
-        relative_url = file_in_store.data["relative_url"]
-        assert isinstance(relative_url, str)
-        return self.archive_root_url + relative_url
 
     def add_remote_file(
         self,
@@ -102,3 +152,12 @@ class ExternalDebianSuiteFileBackend(
             data={'relative_url': relative_url},
         )
         return db_file
+
+    def list_entries(
+        self,
+        mtime_filter: Callable[[datetime], bool] | None = None,  # noqa: U100
+    ) -> Generator[ExternalDebianSuiteFileBackendEntry, None, None]:
+        """Yield entries in this backend."""
+        # We cannot currently iterate over all files in an external suite
+        # (though in principle it should be possible).
+        raise NotImplementedError()

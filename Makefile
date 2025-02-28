@@ -1,7 +1,7 @@
-# PYTHONDEVMODE to enable PYTHONASYNCDEBUG=1 and other flags.
+# PYTHONDEVMODE to enable PYTHONASYNCIODEBUG=1 and other flags.
 # PYTHONTRACEMALLOC=1 is helpful when debugging ResourceWarnings, but is too
 # slow to leave enabled all the time.
-PYTHON_ENVIRONMENT := PYTHONASYNCDEBUG=1 PYTHONDEBUG=1 PYTHONWARNINGS=always::ResourceWarning
+PYTHON_ENVIRONMENT := PYTHONASYNCIODEBUG=1 PYTHONDEBUG=1 PYTHONWARNINGS=always::ResourceWarning
 
 ifeq ($(VERBOSE),1)
     VERBOSE_OPTION_DJANGO_TESTS:= -v 2
@@ -27,6 +27,7 @@ coverage:
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run ./manage.py test debusine.db debusine.django debusine.server debusine.web debusine.project debusine.test $(VERBOSE_OPTION_DJANGO_TESTS)
 	$(PYTHON_ENVIRONMENT) DJANGO_SETTINGS_MODULE=debusine.signing.settings python3 -m coverage run ./manage.py test debusine.signing $(VERBOSE_OPTION_DJANGO_TESTS)
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -m unittest discover debusine.artifacts $(VERBOSE_OPTION_TESTS)
+	$(PYTHON_ENVIRONMENT) python3 -m coverage run -m unittest discover debusine.assets $(VERBOSE_OPTION_TESTS)
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -m unittest discover debusine.client $(VERBOSE_OPTION_TESTS)
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -m unittest discover debusine.tasks $(VERBOSE_OPTION_TESTS)
 	$(PYTHON_ENVIRONMENT) python3 -m coverage run -m unittest discover debusine.worker $(VERBOSE_OPTION_TESTS)

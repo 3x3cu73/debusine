@@ -29,7 +29,9 @@ class ExternalDebsign(
     ) -> ExternalDebsignDynamicData:
         """Resolve artifact lookups for this task."""
         return ExternalDebsignDynamicData(
-            unsigned_id=task_database.lookup_single_artifact(self.data.unsigned)
+            unsigned_id=task_database.lookup_single_artifact(
+                self.data.unsigned
+            ).id
         )
 
     def _execute(self) -> bool:

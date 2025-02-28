@@ -158,13 +158,13 @@ Example::
       use_templates:
         - uefi-sign
       default_values:
-        make_signed_source_key: sid@debian:suite-signing-keys/fingerprint:AEC1234
+        make_signed_source_key: AEC1234
 
     template:uefi-sign-with-grub-key:
       use_templates:
         - uefi-sign
       default_values:
-        make_signed_source_key: sid@debian:suite-signing-keys/fingerprint:CBD3214
+        make_signed_source_key: CBD3214
 
     Workflow:debian-pipeline:fwupd-efi::
       use_templates:
@@ -206,7 +206,7 @@ task next to the configuration for the debian-pipeline workflow::
 
     Worker:sbuild::jessie:
       override_values:
-        backend: schroot
+        backend: incus-lxc
 
 This specific example shows how the ``sbuild_backend`` parameter might no
 longer be needed on the ``debian-pipeline`` workflow. We might still want
@@ -310,28 +310,28 @@ Implementation plan
   to store the version of the code that has been used to compute the
   dynamic task data.
 
-* Create a new ``configure_on_server()`` method on Task that builds up
+* Create a new ``configure()`` method on ``TaskDatabase`` that builds up
   on ``compute_dynamic_data()`` and that computes the
   ``configured_task_data`` field::
 
-    def configure_on_server(..., task_database: TaskDatabaseInterface):
+    def configure(task: BaseTask[Any, Any]):
         # 1. Compute dynamic data (including the subject / context /
         # task_configuration_id values)
-        dynamic_data = self.compute_dynamic_data(task_database)
+        dynamic_data = task.compute_dynamic_data(self)
 
         # 2. Apply the configuration from task-configuration (when
         # possible)
-        configured_data = task_database.apply_configuration(
-            self.task_data, dynamic_data)
+        configured_data = self.apply_configuration(
+            task.data, dynamic_data)
 
         # 3. Recompute the dynamic data with the configured_data
-        self.task_data = configured_data
-        dynamic_data = self.compute_dynamic_data(task_database)
+        task.data = configured_data
+        dynamic_data = task.compute_dynamic_data(self)
 
         # 4. Store everything in the database
-        task_database.set_configured_task_data(configured_data)
-        task_database.set_dynamic_data(dynamic_data)
-        task_database.set_version(self.TASK_VERSION)
+        self.set_configured_task_data(configured_data)
+        self.set_dynamic_data(dynamic_data)
+        self.set_version(self.TASK_VERSION)
 
 * Hook that new method in place of the current ``compute_dynamic_data()``
   in the scheduler. Make sure the Task class is fed with

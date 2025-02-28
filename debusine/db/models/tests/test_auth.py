@@ -285,6 +285,78 @@ class GroupManagerTests(TestCase):
             with self.subTest(arg=arg), self.assertRaises(exc_class):
                 Group.objects.from_scoped_name(arg)
 
+    def test_create_ephemeral(self) -> None:
+        """Test create_ephemeral."""
+        user = self.playground.get_default_user()
+        group = Group.objects.create_ephemeral(
+            scope=self.scope1, name="test", owner=user
+        )
+        self.assertEqual(group.scope, self.scope1)
+        self.assertEqual(group.name, "test")
+        self.assertQuerySetEqual(group.users.all(), [user])
+
+    def test_unused_ephemeral_unused(self) -> None:
+        """Test unused_ephemeral."""
+        self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
+
+        self.group1.ephemeral = True
+        self.group1.save()
+        self.assertQuerySetEqual(
+            Group.objects.unused_ephemeral(), [self.group1]
+        )
+
+    def test_unused_ephemeral_used_by_scope(self) -> None:
+        """Test unused_ephemeral for a group used by a Scope."""
+        self.group1.ephemeral = True
+        self.group1.save()
+        self.assertQuerySetEqual(
+            Group.objects.unused_ephemeral(), [self.group1]
+        )
+
+        self.group1.assign_role(self.scope1, Scope.Roles.OWNER)
+        self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
+
+    def test_unused_ephemeral_used_by_workspace(self) -> None:
+        """Test unused_ephemeral for a group used by a Workspace."""
+        self.group1.ephemeral = True
+        self.group1.save()
+        self.assertQuerySetEqual(
+            Group.objects.unused_ephemeral(), [self.group1]
+        )
+
+        workspace = self.playground.create_workspace(scope=self.scope1)
+        self.group1.assign_role(workspace, workspace.Roles.OWNER)
+        self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
+
+    def test_unused_ephemeral_used_by_asset(self) -> None:
+        """Test unused_ephemeral for a group used by an Asset."""
+        self.group1.ephemeral = True
+        self.group1.save()
+        self.assertQuerySetEqual(
+            Group.objects.unused_ephemeral(), [self.group1]
+        )
+
+        workspace = self.playground.create_workspace(scope=self.scope1)
+        asset = self.playground.create_signing_key_asset(workspace=workspace)
+        self.group1.assign_role(asset, asset.Roles.OWNER)
+        self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
+
+    def test_unused_ephemeral_used_by_asset_usage(self) -> None:
+        """Test unused_ephemeral for a group used by an AssetUsage."""
+        self.group1.ephemeral = True
+        self.group1.save()
+        self.assertQuerySetEqual(
+            Group.objects.unused_ephemeral(), [self.group1]
+        )
+
+        workspace = self.playground.create_workspace(scope=self.scope1)
+        asset = self.playground.create_signing_key_asset(workspace=workspace)
+        asset_usage = self.playground.create_asset_usage(
+            asset, workspace=workspace
+        )
+        self.group1.assign_role(asset_usage, asset_usage.Roles.SIGNER)
+        self.assertQuerySetEqual(Group.objects.unused_ephemeral(), [])
+
 
 class GroupTests(TestCase):
     """Test for Group class."""
@@ -302,6 +374,10 @@ class GroupTests(TestCase):
     def test_str(self) -> None:
         """Test stringification."""
         self.assertEqual(str(self.group), f"{self.scenario.scope.name}/group")
+
+    def test_defaults(self) -> None:
+        """Test default values."""
+        self.assertFalse(self.group.ephemeral)
 
     def test_unique(self) -> None:
         """Test scoped uniqueness."""

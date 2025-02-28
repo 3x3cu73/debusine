@@ -53,12 +53,14 @@ from debusine.server.views.base import (
     BaseAPIView,
     CanDisplayFilterBackend,
     GenericAPIViewBase,
-    IsGet,
-    IsTokenAuthenticated,
-    IsTokenUserAuthenticated,
     ListAPIViewBase,
     RetrieveAPIViewBase,
     UpdateAPIViewBase,
+)
+from debusine.server.views.rest import (
+    IsGet,
+    IsTokenAuthenticated,
+    IsTokenUserAuthenticated,
 )
 from debusine.tasks import BaseTask
 from debusine.tasks.models import ActionTypes, TaskTypes

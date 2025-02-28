@@ -13,7 +13,11 @@ from unittest import mock
 from unittest.mock import call
 
 from debusine.artifacts import Upload
-from debusine.artifacts.models import CollectionCategory
+from debusine.artifacts.models import (
+    ArtifactCategory,
+    CollectionCategory,
+    DebianSourcePackage,
+)
 from debusine.client.models import (
     LookupResultType,
     LookupSingleResponse,
@@ -21,18 +25,22 @@ from debusine.client.models import (
 )
 from debusine.tasks import MakeSourcePackageUpload, TaskConfigError
 from debusine.tasks.models import MakeSourcePackageUploadDynamicData
+from debusine.tasks.server import ArtifactInfo
 from debusine.tasks.tests.helper_mixin import (
     ExternalTaskHelperMixin,
     FakeTaskDatabase,
 )
 from debusine.test import TestCase
-from debusine.test.utils import create_artifact_response
+from debusine.test.utils import (
+    create_artifact_response,
+    create_system_tarball_data,
+)
 
 
-class MakeSourcePackageUploadTaskTests(
+class MakeSourcePackageUploadTests(
     ExternalTaskHelperMixin[MakeSourcePackageUpload], TestCase
 ):
-    """Test the MakeSourcePackageUpload Task class."""
+    """Test the MakeSourcePackageUpload class."""
 
     SAMPLE_TASK_DATA = {
         "environment": "debian/match:codename=bookworm",
@@ -56,18 +64,62 @@ class MakeSourcePackageUploadTaskTests(
                     "debian/match:codename=bookworm:format=tarball:"
                     "backend=unshare",
                     CollectionCategory.ENVIRONMENTS,
-                ): 1,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
                 # input.source_artifact
-                (421, None): 421,
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.SOURCE_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
             }
         )
 
         self.assertEqual(
             self.task.compute_dynamic_data(task_db),
             MakeSourcePackageUploadDynamicData(
-                environment_id=1, input_source_artifact_id=421
+                environment_id=1,
+                input_source_artifact_id=421,
+                subject="hello",
             ),
         )
+
+    def test_compute_dynamic_data_raise_task_config_error_source(self) -> None:
+        task_db = FakeTaskDatabase(
+            single_lookups={
+                # environment
+                (
+                    "debian/match:codename=bookworm:format=tarball:"
+                    "backend=unshare",
+                    CollectionCategory.ENVIRONMENTS,
+                ): ArtifactInfo(
+                    id=1,
+                    category=ArtifactCategory.SYSTEM_TARBALL,
+                    data=create_system_tarball_data(),
+                ),
+                # input.source_artifact
+                (421, None): ArtifactInfo(
+                    id=421,
+                    category=ArtifactCategory.BINARY_PACKAGE,
+                    data=DebianSourcePackage(
+                        name="hello", version="1.0", type="dpkg", dsc_fields={}
+                    ),
+                ),
+            }
+        )
+
+        with self.assertRaisesRegex(
+            TaskConfigError,
+            r"input.source_artifact: unexpected artifact category: "
+            r"'debian:binary-package'. Valid categories: "
+            r"\['debian:source-package'\]",
+        ):
+            self.task.compute_dynamic_data(task_db)
 
     def test_configure_fails_with_missing_required_data(  # noqa: D102
         self,

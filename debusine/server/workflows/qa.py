@@ -51,7 +51,7 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
             user=self.work_request.created_by,
             expect_type=LookupChildType.ARTIFACT,
         ).artifact
-        return self.locate_debian_source_package(artifact)
+        return self.locate_debian_source_package("source_artifact", artifact)
 
     @cached_property
     def source_package_data(self) -> DebianSourcePackage:
@@ -64,7 +64,8 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
         """Compute dynamic data for this workflow."""
         source_data = self.source_package_data
         return BaseDynamicTaskData(
-            parameter_summary=f"{source_data.name}_{source_data.version}"
+            subject=source_data.name,
+            parameter_summary=f"{source_data.name}_{source_data.version}",
         )
 
     def populate(self) -> None:
@@ -171,9 +172,11 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 step="autopkgtest",
             ),
         )
-        self.requires_artifact(wr, source_artifact)
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The autopkgtest workflow's children will have dependencies on the
+        # work requests creating source_artifact and binary_artifacts, but the
+        # autopkgtest workflow itself doesn't need that in order to populate
+        # itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_reverse_dependencies_autopkgtest(
@@ -208,9 +211,11 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 step="reverse-dependencies-autopkgtest",
             ),
         )
-        self.requires_artifact(wr, source_artifact)
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The reverse_dependencies_autopkgtest workflow's descendants will have
+        # dependencies on the work requests creating source_artifact and
+        # binary_artifacts, but the reverse_dependencies_autopkgtest workflow
+        # itself doesn't need that in order to populate itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_lintian(
@@ -242,9 +247,11 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 step="lintian",
             ),
         )
-        self.requires_artifact(wr, source_artifact)
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The lintian workflow's descendants will have dependencies on the work
+        # requests creating source_artifact and binary_artifacts, but the
+        # lintian workflow itself doesn't need that in order to populate
+        # itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def _populate_piuparts(
@@ -274,9 +281,10 @@ class QAWorkflow(Workflow[QAWorkflowData, BaseDynamicTaskData]):
                 step="piuparts",
             ),
         )
-
-        self.requires_artifact(wr, binary_artifacts)
-
+        # The piuparts workflow's descendants will have dependencies on the
+        # work requests creating binary_artifacts, but the piuparts workflow
+        # itself doesn't need that in order to populate itself.
+        wr.mark_running()
         orchestrate_workflow(wr)
 
     def get_label(self) -> str:

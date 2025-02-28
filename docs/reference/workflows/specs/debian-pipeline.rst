@@ -79,9 +79,9 @@ This builds on the existing :ref:`sbuild workflow <workflow-sbuild>`.
   * ``make_signed_source_purpose`` (string, required only if
     ``enable_make_signed_source`` is True): the purpose of the key to sign
     with; see :ref:`task-sign`
-  * ``make_signed_source_key`` (:ref:`lookup-single`, required only if
-    ``enable_make_signed_source`` is True): the ``debusine:signing-key``
-    artifact to sign with; must match ``purpose``
+  * ``make_signed_source_key`` (string, required only if
+    ``enable_make_signed_source`` is True): the fingerprint to sign
+    with; must match ``purpose``
 
   * ``enable_confirmation`` (boolean, defaults to False): whether the
     generated workflow includes a confirmation step asking the user to

@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 
 from debusine.db.context import context
-from debusine.db.models import Group, Scope
+from debusine.db.models import FileInStore, FileStore, Group, Scope
 from debusine.db.models.permissions import PartialCheckResult
 from debusine.db.models.scopes import ScopeRole, is_valid_scope_name
 from debusine.db.playground import scenarios
@@ -206,13 +206,174 @@ class ScopeTests(TestCase):
             self.assertDeny(scope.context_has_role(user, [Scope.Roles.OWNER]))
 
         self.playground.create_group_role(
-            scope, Scope.Roles.OWNER, self.scenario.user
+            scope, Scope.Roles.OWNER, users=[self.scenario.user]
         )
 
         with context.local():
             self.scenario.set_current()
             self.assertAllow(scope.context_has_role(user, Scope.Roles.OWNER))
             self.assertAllow(scope.context_has_role(user, [Scope.Roles.OWNER]))
+
+    def test_upload_file_stores(self) -> None:
+        """`upload_file_stores` returns stores in the correct order."""
+        fileobj = self.playground.create_file(contents=b"test")
+        scope = self.scenario.scope
+        first_store = scope.file_stores.get()
+        read_only_store = FileStore.objects.create(
+            name="read_only",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "read_only"},
+        )
+        scope.file_stores.add(
+            read_only_store, through_defaults={"read_only": True}
+        )
+        other_store = FileStore.objects.create(
+            name="other",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "other"},
+        )
+        max_size_store = FileStore.objects.create(
+            name="full",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "full"},
+            max_size=5,
+        )
+        scope.file_stores.add(other_store, max_size_store)
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj),
+            [first_store, other_store, max_size_store],
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+        # If a store's max_size would be exceeded by adding the new file, it
+        # is not eligible to accept the upload.
+        self.playground.create_file_in_backend(
+            max_size_store.get_backend_object(), contents=b"abcd"
+        )
+
+        max_size_store.refresh_from_db()
+        self.assertEqual(max_size_store.total_size, 4)
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+        # The default store has an upload priority of 100.  Test ordering
+        # relative to that.
+        other_store_extra = scope.filestoreinscope_set.get(
+            file_store=other_store
+        )
+        other_store_extra.upload_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [other_store, first_store]
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
+
+        other_store_extra.upload_priority = 90
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.upload_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.upload_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+    def test_download_file_stores(self) -> None:
+        """`download_file_stores` returns stores in the correct order."""
+        fileobj = self.playground.create_file()
+        scope = self.scenario.scope
+        first_store = scope.file_stores.get()
+        write_only_store = FileStore.objects.create(
+            name="write_only",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "write_only"},
+        )
+        scope.file_stores.add(
+            write_only_store, through_defaults={"write_only": True}
+        )
+        other_store = FileStore.objects.create(
+            name="other",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "other"},
+        )
+        scope.file_stores.add(other_store)
+
+        self.assertQuerySetEqual(scope.download_file_stores(fileobj), [])
+        self.assertRaises(IndexError, scope.download_file_backend, fileobj)
+
+        FileInStore.objects.create(file=fileobj, store=first_store)
+        FileInStore.objects.create(file=fileobj, store=write_only_store)
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+        FileInStore.objects.create(file=fileobj, store=other_store)
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
+
+        # The default store has upload and download priorities of 100.  Test
+        # ordering relative to that.
+        other_store_extra = scope.filestoreinscope_set.get(
+            file_store=other_store
+        )
+        other_store_extra.download_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [other_store, first_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
+
+        other_store_extra.download_priority = 100
+        other_store_extra.upload_priority = 200
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [other_store, first_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            other_store.get_backend_object().db_store,
+        )
+
+        other_store_extra.upload_priority = 90
+        other_store_extra.save()
+
+        self.assertQuerySetEqual(
+            scope.download_file_stores(fileobj), [first_store, other_store]
+        )
+        self.assertEqual(
+            scope.download_file_backend(fileobj).db_store,
+            first_store.get_backend_object().db_store,
+        )
 
     def test_can_display(self) -> None:
         """Test the can_display predicate."""
@@ -250,7 +411,9 @@ class ScopeTests(TestCase):
         """Test can_create_workspace with user owner of the scope."""
         scope = self.scenario.scope
         user = self.scenario.user
-        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user]
+        )
         with self.assertNumQueries(1):
             self.assertTrue(scope.can_create_workspace(user))
         self.assertQuerySetEqual(
@@ -261,7 +424,9 @@ class ScopeTests(TestCase):
         """Test can_create_workspace with current user owner of the scope."""
         scope = self.scenario.scope
         user = self.scenario.user
-        self.playground.create_group_role(scope, Scope.Roles.OWNER, user)
+        self.playground.create_group_role(
+            scope, Scope.Roles.OWNER, users=[user]
+        )
         self.scenario.set_current()
         # Testing the current user can shortcut checking the current roles
         with self.assertNumQueries(0):
@@ -326,3 +491,100 @@ class ScopeRoleTests(TestCase):
         # )
         # self.scope2.delete()
         # self.assertFalse(ScopeRole.objects.filter(pk=assignment.pk).exists())
+
+
+@override_settings(LANGUAGE_CODE="en-us")
+class FileStoreInScopeTests(TestCase):
+    """Tests for the FileStoreInScope class."""
+
+    scenario = scenarios.DefaultScopeUser()
+
+    def test_str(self) -> None:
+        """`FileStoreInScope.__str__` returns basic information."""
+        scope = self.scenario.scope
+        file_store = scope.file_stores.get()
+        file_store_extra = scope.filestoreinscope_set.get()
+
+        self.assertEqual(
+            file_store_extra.__str__(), f"{scope}/{file_store.name}"
+        )
+
+    def test_instance_wide(self) -> None:
+        """Instance-wide file stores can be used by multiple scopes."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        file_store = FileStore.objects.create(
+            name="instance_wide",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "instance_wide"},
+        )
+
+        scope.file_stores.add(file_store)
+        other_scope.file_stores.add(file_store)
+
+        self.assertTrue(scope.file_stores.filter(pk=file_store.pk).exists())
+        self.assertTrue(
+            other_scope.file_stores.filter(pk=file_store.pk).exists()
+        )
+
+    def test_non_instance_wide(self) -> None:
+        """Non-instance-wide file stores can only be used by a single scope."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        file_store = FileStore.objects.create(
+            name="just_one_scope",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "just_one_scope"},
+            instance_wide=False,
+        )
+
+        scope.file_stores.add(file_store)
+        with self.assertRaisesRegex(
+            IntegrityError,
+            r'duplicate key value violates unique constraint '
+            r'"db_filestoreinscope_unique_file_store_not_instance_wide"',
+        ):
+            other_scope.file_stores.add(file_store)
+
+    def test_change_instance_wide(self) -> None:
+        """Changing `FileStore.instance_wide` checks constraints."""
+        scope = self.scenario.scope
+        other_scope = self.playground.get_or_create_scope(name="other")
+        default_file_store = scope.file_stores.get()
+        file_store = FileStore.objects.create(
+            name="instance_wide",
+            backend=FileStore.BackendChoices.MEMORY,
+            configuration={"name": "instance_wide"},
+        )
+
+        scope.file_stores.add(file_store)
+        file_store.instance_wide = False
+        file_store.save()
+
+        # The changed instance_wide value is mirrored to the field used by
+        # the constraint.
+        self.assertFalse(
+            scope.filestoreinscope_set.get(
+                file_store=file_store
+            )._file_store_instance_wide
+        )
+
+        # The default file store's instance_wide setting is untouched.
+        self.assertTrue(default_file_store.instance_wide)
+        self.assertTrue(
+            scope.filestoreinscope_set.get(
+                file_store=default_file_store
+            )._file_store_instance_wide
+        )
+
+        # Changing instance_wide fails if the constraint would be violated.
+        file_store.instance_wide = True
+        file_store.save()
+        other_scope.file_stores.add(file_store)
+        file_store.instance_wide = False
+        with self.assertRaisesRegex(
+            IntegrityError,
+            r'duplicate key value violates unique constraint '
+            r'"db_filestoreinscope_unique_file_store_not_instance_wide"',
+        ):
+            file_store.save()

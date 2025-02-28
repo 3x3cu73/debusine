@@ -21,28 +21,19 @@ from typing import Any, NoReturn, cast
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, CommandParser
 from django.db import transaction
-from django.db.models import Q
 
 from debusine.artifacts.models import SINGLETON_COLLECTION_CATEGORIES
 from debusine.db.context import context
 from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
     Collection,
-    CollectionItem,
-    DEFAULT_FILE_STORE_NAME,
-    FileInArtifact,
-    FileStore,
     Group,
     Scope,
-    WorkRequest,
-    WorkflowTemplate,
     Workspace,
     default_workspace,
 )
-from debusine.db.models.workspaces import WorkspaceRole
+from debusine.db.models.workspaces import DeleteWorkspaces, WorkspaceRole
 from debusine.django.management.debusine_base_command import DebusineBaseCommand
-from debusine.server.management.utils import WorkspaceRoles, Workspaces
+from debusine.server.management.utils import ResourceRoles, Workspaces
 
 
 class Command(DebusineBaseCommand):
@@ -89,12 +80,6 @@ class Command(DebusineBaseCommand):
             help="Minimal time (in days) that a new artifact is kept in the"
             " workspace before being expired, 0 means no expiration"
             " (default: 30)",
-        )
-        define.add_argument(
-            "--default-file-store",
-            metavar="NAME",
-            help="Name of the default file store to use for this workspace"
-            f" (default: {DEFAULT_FILE_STORE_NAME})",
         )
         define.add_argument(
             "--no-singleton-collections",
@@ -225,17 +210,6 @@ class Command(DebusineBaseCommand):
             )
         return group
 
-    def get_file_store(self, file_store_name: str) -> FileStore:
-        """Lookup a file store."""
-        try:
-            file_store = FileStore.objects.get(name=file_store_name)
-        except FileStore.DoesNotExist:
-            raise CommandError(
-                f'File store "{file_store_name}" not found',
-                returncode=3,
-            )
-        return file_store
-
     @context.disable_permission_checks()
     def handle(self, *args: Any, **options: Any) -> NoReturn:
         """Dispatch the requested action."""
@@ -278,17 +252,12 @@ class Command(DebusineBaseCommand):
                         # defaults:
                         public=False,
                         default_expiration_delay=timedelta(30),
-                        default_file_store=FileStore.default(),
                     )
                 if options["public"] is not None:
                     workspace.public = options["public"]
                 if options["default_expiration_delay"] is not None:
                     workspace.default_expiration_delay = timedelta(
                         days=options["default_expiration_delay"]
-                    )
-                if options["default_file_store"] is not None:
-                    workspace.default_file_store = self.get_file_store(
-                        options["default_file_store"]
                     )
                 workspace.full_clean()
                 workspace.save()
@@ -357,7 +326,7 @@ class Command(DebusineBaseCommand):
         scope, workspace = self.get_scope_and_workspace(scope_workspace)
 
         workspace_roles = WorkspaceRole.objects.filter(resource=workspace)
-        WorkspaceRoles(options["yaml"]).print(workspace_roles, self.stdout)
+        ResourceRoles(options["yaml"]).print(workspace_roles, self.stdout)
         raise SystemExit(0)
 
     def handle_grant_role(
@@ -414,29 +383,9 @@ class Command(DebusineBaseCommand):
             raise SystemExit(0)
 
         with transaction.atomic():
-            # Since we use on_delete=PROTECT on most models, there may be
-            # elements in the model interdependency graphs that we are not
-            # deleting yet.
-            #
-            # It is difficult to test this without having infrastructure to
-            # simulate a fully populated database that is kept up to date as
-            # new models get added, so for the moment we limit ourselves to
-            # adding to this as the need arises.
-            WorkflowTemplate.objects.filter(workspace=workspace).delete()
-            WorkRequest.objects.filter(workspace=workspace).delete()
-            CollectionItem.objects.filter(
-                parent_collection__workspace=workspace
-            ).delete()
-            Collection.objects.filter(workspace=workspace).delete()
-            FileInArtifact.objects.filter(
-                artifact__workspace=workspace
-            ).delete()
-            ArtifactRelation.objects.filter(
-                Q(artifact__workspace=workspace)
-                | Q(target__workspace=workspace)
-            ).delete()
-            Artifact.objects.filter(workspace=workspace).delete()
-            WorkspaceRole.objects.filter(resource=workspace).delete()
-            workspace.delete()
+            operation = DeleteWorkspaces(
+                Workspace.objects.filter(pk=workspace.pk)
+            )
+            operation.perform_deletions()
 
         raise SystemExit(0)
