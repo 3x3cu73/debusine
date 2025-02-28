@@ -12,7 +12,15 @@
 import hashlib
 import re
 import secrets
-from typing import Any, Generic, Optional, TYPE_CHECKING, TypeVar, cast
+from typing import (
+    Any,
+    Generic,
+    Optional,
+    TYPE_CHECKING,
+    TypeAlias,
+    TypeVar,
+    cast,
+)
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -23,9 +31,9 @@ from django.db import models
 from django.db.models import CheckConstraint, Q, QuerySet, UniqueConstraint
 from django.urls import reverse
 
+from debusine.db.models import permissions
 from debusine.db.models.permissions import (
     PermissionUser,
-    Roles,
     get_resource_scope,
     permission_check,
     permission_filter,
@@ -353,6 +361,13 @@ class GroupManager(models.Manager["Group"]):
         return Group.objects.filter(ephemeral=True).filter(constraints)
 
 
+class GroupRoles(permissions.Roles):
+    """Available roles for a Scope."""
+
+    ADMIN = "admin", "Admin"
+    MEMBER = "member", "Member"
+
+
 class Group(models.Model):
     """
     Connect users to roles.
@@ -361,11 +376,14 @@ class Group(models.Model):
     entirely distinct and unrelated.
     """
 
+    Roles: TypeAlias = GroupRoles
+
     name = models.CharField(max_length=255, validators=[validate_group_name])
     scope = models.ForeignKey(Scope, null=False, on_delete=models.PROTECT)
     users = models.ManyToManyField(
         User,
         blank=True,
+        through="db.GroupMembership",
         related_name="debusine_groups",
     )
     ephemeral = models.BooleanField(
@@ -387,7 +405,7 @@ class Group(models.Model):
         return f"{self.scope.name}/{self.name}"
 
     def assign_role(
-        self, resource: models.Model, role: Roles | str
+        self, resource: models.Model, role: permissions.Roles | str
     ) -> models.Model:
         """Assign a role on a resource."""
         if get_resource_scope(resource) != self.scope:
@@ -405,3 +423,19 @@ class Group(models.Model):
             resource=resource, group=self, role=role
         )
         return cast(models.Model, assignment)
+
+
+class GroupMembership(models.Model):
+    """Membership of a user in a group."""
+
+    Roles: TypeAlias = GroupRoles
+
+    group = models.ForeignKey(
+        Group, on_delete=models.CASCADE, related_name="membership"
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="group_memberships"
+    )
+    role = models.CharField(
+        max_length=16, choices=Roles.choices, default=Roles.MEMBER
+    )

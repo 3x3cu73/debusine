@@ -196,3 +196,102 @@ class ReloadModel(Operation):
         to_state: ProjectState,  # noqa: U100
     ) -> None:
         """No schema change."""
+
+
+# https://docs.djangoproject.com/en/4.2/howto/writing-migrations/#changing-a-manytomanyfield-to-use-a-through-model
+# gives advice on renaming the table used as a "through" model for a
+# many-to-many field, but it doesn't handle renaming the associated
+# constraints, indexes, and sequences whose names were generated based on
+# the original table name.  It seems quite difficult to extract the relevant
+# names from the Django migrator so that we can generate the appropriate SQL
+# statements to rename them all.  And we can't just query the relevant
+# PostgreSQL catalog tables in the migration, because the current database
+# state might not match the projected migration state (e.g. in sqlmigrate).
+#
+# PL/pgSQL to the rescue!  We generate SQL that queries the catalog tables
+# to find the associated constraints, indexes, and sequences, and executes
+# the appropriate ALTER statements.  When that SQL is actually executed, the
+# database state must be up to date.
+#
+# The catalog queries here are simplified from
+# django.db.backends.postgresql.introspection.
+_rename_table_sql = """
+DO $$
+DECLARE
+    from_name text := %s;
+    to_name text := %s;
+    name text;
+BEGIN
+    EXECUTE format('ALTER TABLE %%I RENAME TO %%I', from_name, to_name);
+
+    FOR name IN
+        SELECT c.conname
+        FROM pg_constraint AS c
+        JOIN pg_class AS cl ON c.conrelid = cl.oid
+        WHERE
+            cl.relname = to_name
+            AND pg_catalog.pg_table_is_visible(cl.oid)
+            AND starts_with(c.conname, from_name || '_')
+            -- Primary key, unique, and exclusion constraints are
+            -- automatically backed by indexes, so we'll deal with them
+            -- separately.
+            AND c.contype NOT IN ('p', 'u', 'x')
+    LOOP
+        EXECUTE format(
+            'ALTER TABLE %%I RENAME CONSTRAINT %%I TO %%I',
+            to_name,
+            name,
+            to_name || substring(name FROM char_length(from_name) + 1)
+        );
+    END LOOP;
+
+    FOR name IN
+        SELECT i.relname
+        FROM
+            pg_class i
+            JOIN pg_index idx ON idx.indexrelid = i.oid
+            JOIN pg_class tbl ON tbl.oid = idx.indrelid
+                AND tbl.relname = to_name
+                AND pg_catalog.pg_table_is_visible(tbl.oid)
+        WHERE starts_with(i.relname, from_name || '_')
+    LOOP
+        EXECUTE format(
+            'ALTER INDEX %%I RENAME TO %%I',
+            name,
+            to_name || substring(name FROM char_length(from_name) + 1)
+        );
+    END LOOP;
+
+    FOR name IN
+        SELECT s.relname
+        FROM
+            pg_class s
+            JOIN pg_depend d ON d.objid = s.oid
+                AND d.classid = 'pg_class'::regclass
+                AND d.refclassid = 'pg_class'::regclass
+            JOIN pg_class tbl ON tbl.oid = d.refobjid
+                AND tbl.relname = to_name
+                AND pg_catalog.pg_table_is_visible(tbl.oid)
+        WHERE
+            s.relkind = 'S'
+            AND starts_with(s.relname, from_name || '_')
+    LOOP
+        EXECUTE format(
+            'ALTER SEQUENCE %%I RENAME TO %%I',
+            name,
+            to_name || substring(name FROM char_length(from_name) + 1)
+        );
+    END LOOP;
+END;
+$$;
+"""
+
+
+def make_table_and_relations_renamer(
+    from_name: str, to_name: str
+) -> migrations.RunSQL:
+    """Return an operation that renames a table and its associated relations."""
+    return migrations.RunSQL(
+        sql=[(_rename_table_sql, (from_name, to_name))],
+        reverse_sql=[(_rename_table_sql, (to_name, from_name))],
+    )

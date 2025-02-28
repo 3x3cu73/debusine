@@ -33,6 +33,7 @@ from debusine.db.models import (
     DEFAULT_FILE_STORE_NAME,
     DEFAULT_WORKSPACE_NAME,
     FileStore,
+    Group,
     SYSTEM_USER_NAME,
     User,
     WorkRequest,
@@ -2545,3 +2546,78 @@ class MigrationTests(TestCase):
             [("filestore0", None), ("filestore1", None)],
             ordered=False,
         )
+
+    def test_group_user_through(self) -> None:
+        """Test converting user-group m2m to through model."""
+        migrate_from = [("db", "0135_workerpools")]
+        migrate_to = [("db", "0136_add_groupmembership")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldScope = old_apps.get_model("db", "Scope")
+        OldGroup = old_apps.get_model("db", "Group")
+        old_user = self.get_test_user_for_apps(old_apps)
+        old_scope = OldScope.objects.create(name="scope")
+        old_group = OldGroup.objects.create(scope=old_scope, name="group")
+        old_group.users.add(old_user)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewGroup = new_apps.get_model("db", "Group")
+        new_user = self.get_test_user_for_apps(new_apps)
+        new_group = NewGroup.objects.get(name="group")
+        # user is still a member
+        self.assertQuerySetEqual(new_group.users.all(), [new_user])
+        membership = new_group.membership.first()
+        # we have a through table
+        self.assertEqual(membership._meta.label, "db.GroupMembership")
+        self.assertEqual(membership.group, new_group)
+        self.assertEqual(membership.user, new_user)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        # user is still a member
+        old_group.refresh_from_db()
+        self.assertQuerySetEqual(old_group.users.all(), [old_user])
+
+    def test_user_group_roles(self) -> None:
+        """Test converting user-group m2m to through model."""
+        migrate_from = [("db", "0136_add_groupmembership")]
+        migrate_to = [("db", "0137_add_groupmembership_role")]
+
+        executor = MigrationExecutor(
+            connection, progress_callback=_migrate_check_constraints
+        )
+        executor.migrate(migrate_from)
+        old_apps = executor.loader.project_state(migrate_from).apps
+        OldScope = old_apps.get_model("db", "Scope")
+        OldGroup = old_apps.get_model("db", "Group")
+        old_user = self.get_test_user_for_apps(old_apps)
+        old_scope = OldScope.objects.create(name="scope")
+        old_group = OldGroup.objects.create(scope=old_scope, name="group")
+        old_group.users.add(old_user)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_to)
+
+        new_apps = executor.loader.project_state(migrate_to).apps
+        NewGroup = new_apps.get_model("db", "Group")
+        new_user = self.get_test_user_for_apps(new_apps)
+        new_group = NewGroup.objects.get(name="group")
+        membership = new_group.membership.first()
+        self.assertEqual(membership.group, new_group)
+        self.assertEqual(membership.user, new_user)
+        self.assertEqual(membership.role, Group.Roles.MEMBER)
+
+        executor.loader.build_graph()
+        executor.migrate(migrate_from)
+
+        # user is still a member
+        old_group.refresh_from_db()
+        self.assertQuerySetEqual(old_group.users.all(), [old_user])
