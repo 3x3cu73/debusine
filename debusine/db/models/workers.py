@@ -83,6 +83,7 @@ class WorkerManager(models.Manager["Worker"]):
         fqdn: str,
         token: Token,
         worker_type: WorkerType = WorkerType.EXTERNAL,
+        worker_pool: WorkerPool | None = None,
     ) -> "Worker":
         """Return a new Worker with its name based on fqdn, with token."""
         counter = 1
@@ -96,6 +97,7 @@ class WorkerManager(models.Manager["Worker"]):
                         token=token,
                         worker_type=worker_type,
                         registered_at=timezone.now(),
+                        worker_pool=worker_pool,
                     )
             except IntegrityError:
                 counter += 1

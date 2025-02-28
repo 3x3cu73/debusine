@@ -41,6 +41,7 @@ from debusine.assets import (
     AssetCategory,
     BaseAssetDataModel,
     CloudProviderAccountData,
+    CloudProvidersType,
     KeyPurpose,
     SigningKeyData,
 )
@@ -65,6 +66,7 @@ from debusine.db.models import (
     User,
     WorkRequest,
     Worker,
+    WorkerPool,
     WorkflowTemplate,
     Workspace,
 )
@@ -76,6 +78,11 @@ from debusine.db.models.permissions import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
+from debusine.server.worker_pools.models import (
+    AWSEC2WorkerPoolSpecification,
+    WorkerPoolLimits,
+    WorkerPoolSpecifications,
+)
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
@@ -508,11 +515,15 @@ class Playground(ArtifactPlayground):
         self,
         worker_type: WorkerType = WorkerType.EXTERNAL,
         extra_dynamic_metadata: dict[str, Any] | None = None,
+        worker_pool: WorkerPool | None = None,
     ) -> Worker:
         """Return a new Worker."""
         token = self.create_bare_token()
         worker = Worker.objects.create_with_fqdn(
-            "computer.lan", worker_type=worker_type, token=token
+            "computer.lan",
+            worker_type=worker_type,
+            token=token,
+            worker_pool=worker_pool,
         )
         self.create_worker_token(worker=worker)
 
@@ -527,7 +538,56 @@ class Playground(ArtifactPlayground):
 
         worker.set_dynamic_metadata(dynamic_metadata)
 
+        if worker_pool:
+            worker.instance_created_at = timezone.now()
+            worker.save()
+
         return worker
+
+    @context.disable_permission_checks()
+    def create_worker_pool(
+        self,
+        name: str,
+        enabled: bool = True,
+        architectures: list[str] | None = None,
+        tags: list[str] | None = None,
+        provider_account: Asset | None = None,
+        specifications: WorkerPoolSpecifications | None = None,
+        instance_wide: bool = True,
+        ephemeral: bool = False,
+        limits: WorkerPoolLimits | None = None,
+    ) -> WorkerPool:
+        """Return a new WorkerPool."""
+        if architectures is None:
+            architectures = ["amd64", "i386"]
+        if tags is None:
+            tags = []
+        if provider_account is None:
+            provider_account = self.create_cloud_provider_account_asset()
+        if specifications is None:
+            provider_type = provider_account.data["provider_type"]
+            match provider_type:
+                case CloudProvidersType.AWS:
+                    specifications = AWSEC2WorkerPoolSpecification(
+                        launch_templates=[]
+                    )
+                case _:
+                    raise NotImplementedError(f"No support for {provider_type}")
+        if limits is None:
+            limits = WorkerPoolLimits()
+        pool = WorkerPool.objects.create(
+            name=name,
+            provider_account=provider_account,
+            enabled=enabled,
+            architectures=architectures,
+            tags=tags,
+            specifications=specifications.dict(),
+            instance_wide=instance_wide,
+            ephemeral=ephemeral,
+            limits=limits.dict(),
+            registered_at=timezone.now(),
+        )
+        return pool
 
     @context.disable_permission_checks()
     def create_file(self, contents: bytes = b"test") -> File:
