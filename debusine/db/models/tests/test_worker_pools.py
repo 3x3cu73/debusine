@@ -9,14 +9,17 @@
 
 """Unit tests for the worker pool models."""
 
+from unittest import mock
+
 from debusine.assets import (
     HetznerProviderAccountConfiguration,
     HetznerProviderAccountCredentials,
     HetznerProviderAccountData,
 )
-from debusine.db.models import ScopeWorkerPool, WorkerPool
-from debusine.server.worker_pools.models import (
+from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
+from debusine.server.worker_pools import (
     AWSEC2LaunchTemplate,
+    AWSEC2WorkerPool,
     AWSEC2WorkerPoolSpecification,
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
@@ -96,6 +99,78 @@ class WorkerPoolTests(TestCase):
             ),
         ):
             worker_pool.specifications_model
+
+    def create_pool_with_one_running_worker(
+        self,
+    ) -> tuple[WorkerPool, list[Worker], list[Worker]]:
+        """Return a worker_pool with a mix of workers, some running."""
+        worker_pool = self.playground.create_worker_pool(name="pool")
+        running: list[Worker] = []
+        stopped: list[Worker] = []
+        for id_ in range(3):
+            worker = self.playground.create_worker(worker_pool=worker_pool)
+            if id_ == 2:
+                worker.instance_created_at = None
+                worker.save()
+                stopped.append(worker)
+            else:
+                running.append(worker)
+        return worker_pool, running, stopped
+
+    def test_workers_running(self) -> None:
+        worker_pool, running, _ = self.create_pool_with_one_running_worker()
+        self.assertQuerySetEqual(
+            worker_pool.workers_running.order_by("id"), running
+        )
+
+    def test_workers_stopped(self) -> None:
+        worker_pool, _, stopped = self.create_pool_with_one_running_worker()
+        self.assertQuerySetEqual(
+            worker_pool.workers_stopped.order_by("id"), stopped
+        )
+
+    def test_provider_interface(self) -> None:
+        worker_pool = self.playground.create_worker_pool(name="pool")
+        self.assertIsInstance(worker_pool.provider_interface, AWSEC2WorkerPool)
+
+    def test_launch_workers(self) -> None:
+        worker_pool = self.playground.create_worker_pool(name="pool")
+        # Create one pre-existing worker
+        Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
+        with (
+            mock.patch.object(
+                worker_pool, "provider_interface", autospec=True
+            ) as mock_provider_interface,
+        ):
+            worker_pool.launch_workers(3)
+        self.assertEqual(
+            mock_provider_interface.launch_worker.mock_calls,
+            [
+                mock.call(Worker.objects.get(name="pool-001")),
+                mock.call(Worker.objects.get(name="pool-002")),
+                mock.call(Worker.objects.get(name="pool-003")),
+            ],
+        )
+        self.assertEqual(worker_pool.worker_set.count(), 3)
+
+    def test_launch_workers_preexisting(self) -> None:
+        worker_pool = self.playground.create_worker_pool(name="pool")
+        # Create two pre-existing workers
+        Worker.objects.create_pool_members(worker_pool=worker_pool, count=2)
+        with (
+            mock.patch.object(
+                worker_pool, "provider_interface", autospec=True
+            ) as mock_provider_interface,
+        ):
+            worker_pool.launch_workers(2)
+        self.assertEqual(
+            mock_provider_interface.launch_worker.mock_calls,
+            [
+                mock.call(Worker.objects.get(name="pool-001")),
+                mock.call(Worker.objects.get(name="pool-002")),
+            ],
+        )
+        self.assertEqual(worker_pool.worker_set.count(), 2)
 
 
 class ScopeWorkerPoolTests(TestCase):

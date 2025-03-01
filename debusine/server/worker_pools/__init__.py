@@ -7,4 +7,33 @@
 # modified, propagated, or distributed except according to the terms
 # contained in the LICENSE file.
 
-"""Worker Pools."""
+"""Cloud Worker Pools."""
+from debusine.server.worker_pools.amazon_ec2 import AWSEC2WorkerPool
+from debusine.server.worker_pools.base import (
+    WorkerPoolInterface,
+    provider_interface,
+)
+from debusine.server.worker_pools.models import (
+    AWSEC2AllocationStrategy,
+    AWSEC2InstanceType,
+    AWSEC2LaunchTemplate,
+    AWSEC2WorkerPoolSpecification,
+    ScopeWorkerPoolLimits,
+    WorkerPoolLimits,
+    WorkerPoolSpecifications,
+    worker_pool_specifications_model,
+)
+
+__all__ = [
+    "AWSEC2AllocationStrategy",
+    "AWSEC2InstanceType",
+    "AWSEC2LaunchTemplate",
+    "AWSEC2WorkerPool",
+    "AWSEC2WorkerPoolSpecification",
+    "ScopeWorkerPoolLimits",
+    "WorkerPoolInterface",
+    "WorkerPoolLimits",
+    "WorkerPoolSpecifications",
+    "provider_interface",
+    "worker_pool_specifications_model",
+]

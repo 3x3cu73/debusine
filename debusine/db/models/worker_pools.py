@@ -9,21 +9,26 @@
 
 """Data models for pools of workers."""
 
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from django.db import models
 from django.db.models import JSONField, QuerySet
 
 from debusine.db.models.scopes import Scope
-from debusine.server.worker_pools.models import (
+from debusine.server.worker_pools import (
     ScopeWorkerPoolLimits,
+    WorkerPoolInterface,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
+    provider_interface,
     worker_pool_specifications_model,
 )
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.db.models.workers import Worker
 else:
     TypedModelMeta = object
 
@@ -77,6 +82,32 @@ class WorkerPool(models.Model):
                 f"provider_account with a matching provider_type."
             )
         return model
+
+    @property
+    def workers_running(self) -> QuerySet["Worker"]:
+        """Return the Worker instances that are currently running."""
+        return self.worker_set.filter(instance_created_at__isnull=False)
+
+    @property
+    def workers_stopped(self) -> QuerySet["Worker"]:
+        """Return the Worker instances that are currently stopped."""
+        return self.worker_set.filter(instance_created_at__isnull=True)
+
+    @cached_property
+    def provider_interface(self) -> WorkerPoolInterface:
+        """Return a WorkerPoolInterface instance for this pool."""
+        return provider_interface(self)
+
+    def launch_workers(self, count: int) -> None:
+        """Launch count additional worker instances."""
+        from debusine.db.models.workers import Worker
+
+        available = self.workers_stopped.count()
+        if available < count:
+            Worker.objects.create_pool_members(self, count - available)
+
+        for worker in self.workers_stopped.order_by("name")[:count]:
+            self.provider_interface.launch_worker(worker)
 
 
 class ScopeWorkerPool(models.Model):
