@@ -18,5 +18,6 @@ workflows (and that you can use to build new workflows).
    assets/index
    bare-data/index
    collections/index
+   file-stores/index
    tasks/index
    workflows/index
