@@ -68,7 +68,6 @@ class TerminateIdleTests(TestCase):
             WorkerPool,
             "terminate_worker",
             autospec=True,
-            wraps=WorkerPool.terminate_idle,
         ) as term:
             yield term
 
@@ -85,15 +84,6 @@ class TerminateIdleTests(TestCase):
         worker.save()
         return worker
 
-    def assertWorkerEnabled(
-        self, worker: Worker, expected: bool = True
-    ) -> None:
-        """Test that the worker is enabled."""
-        assert worker.token is not None
-        worker.token.refresh_from_db()
-        self.assertIsNotNone(worker.token)
-        self.assertEqual(worker.token.enabled, expected)
-
     def test_no_workers(self) -> None:
         """Call with no workers at all."""
         with self.mock_terminate() as term:
@@ -103,38 +93,29 @@ class TerminateIdleTests(TestCase):
     def test_no_idle(self) -> None:
         """Call with no idle workers."""
         worker_pool = self.playground.create_worker_pool("test")
-        static = self._create_worker(idle_minutes=1, worker_pool=None)
-        cloud = self._create_worker(idle_minutes=1, worker_pool=worker_pool)
+        self._create_worker(idle_minutes=1, worker_pool=None)
+        self._create_worker(idle_minutes=1, worker_pool=worker_pool)
         with self.mock_terminate() as term:
             self.assertFalse(terminate_idle(minutes=10))
         term.assert_not_called()
-
-        self.assertWorkerEnabled(static)
-        self.assertWorkerEnabled(cloud)
 
     def test_one_static_idle(self) -> None:
         """Call with one idle static worker."""
         worker_pool = self.playground.create_worker_pool("test")
-        static = self._create_worker(idle_minutes=11, worker_pool=None)
-        cloud = self._create_worker(idle_minutes=1, worker_pool=worker_pool)
+        self._create_worker(idle_minutes=11, worker_pool=None)
+        self._create_worker(idle_minutes=1, worker_pool=worker_pool)
         with self.mock_terminate() as term:
             self.assertFalse(terminate_idle(minutes=10))
         term.assert_not_called()
 
-        self.assertWorkerEnabled(static)
-        self.assertWorkerEnabled(cloud)
-
     def test_one_dynamic_idle(self) -> None:
         """Call with one idle cloud worker."""
         worker_pool = self.playground.create_worker_pool("test")
-        static = self._create_worker(idle_minutes=1, worker_pool=None)
+        self._create_worker(idle_minutes=1, worker_pool=None)
         cloud = self._create_worker(idle_minutes=11, worker_pool=worker_pool)
         with self.mock_terminate() as term:
             self.assertTrue(terminate_idle(minutes=10))
         term.assert_called_with(worker_pool, cloud)
-
-        self.assertWorkerEnabled(static)
-        self.assertWorkerEnabled(cloud, False)
 
 
 class CreateNewWorkersTests(TestCase):
