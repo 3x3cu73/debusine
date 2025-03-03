@@ -16,14 +16,13 @@ import yaml
 from django.core.management.base import CommandError
 from django.test import override_settings
 
-from debusine.assets import AWSProviderAccountData
+from debusine.assets import DummyProviderAccountData
 from debusine.db.models import Worker, WorkerPool
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.worker_pool import Command
 from debusine.server.worker_pools import (
-    AWSEC2LaunchTemplate,
-    AWSEC2WorkerPoolSpecification,
-    WorkerPoolInterface,
+    DummyWorkerPool,
+    DummyWorkerPoolSpecification,
     WorkerPoolLimits,
 )
 from debusine.test.django import TestCase
@@ -37,8 +36,8 @@ class WorkerPoolCommandTests(TestCase):
         name = "test"
         provider_account = self.playground.create_cloud_provider_account_asset()
         provider_account_data = provider_account.data_model
-        assert isinstance(provider_account_data, AWSProviderAccountData)
-        specifications = AWSEC2WorkerPoolSpecification(launch_templates=[])
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications = DummyWorkerPoolSpecification(features=["foo"])
 
         stdout, stderr, exit_code = call_command(
             "worker_pool",
@@ -71,12 +70,8 @@ class WorkerPoolCommandTests(TestCase):
         name = "test"
         provider_account = self.playground.create_cloud_provider_account_asset()
         provider_account_data = provider_account.data_model
-        assert isinstance(provider_account_data, AWSProviderAccountData)
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="template-a")
-            ]
-        )
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications = DummyWorkerPoolSpecification(features=["something"])
         specifications_file = self.create_temporary_file(
             contents=specifications.json().encode()
         )
@@ -211,14 +206,9 @@ class WorkerPoolCommandTests(TestCase):
     def test_delete_running_workers_force(self) -> None:
         pool = self.playground.create_worker_pool(name="test")
         worker = self.playground.create_worker(worker_pool=pool)
-        with mock.patch(
-            "debusine.db.models.worker_pools.WorkerPool.provider_interface",
-            new_callable=mock.PropertyMock,
-        ) as mock_provider_interface_property:
-            mock_provider_interface = mock.Mock(spec=WorkerPoolInterface)
-            mock_provider_interface_property.return_value = (
-                mock_provider_interface
-            )
+        with mock.patch.object(
+            DummyWorkerPool, "terminate_worker"
+        ) as mock_terminate_worker:
             stdout, stderr, exit_code = call_command(
                 "worker_pool",
                 "delete",
@@ -228,7 +218,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertEqual(stdout, "")
         self.assertEqual(stderr, "")
         self.assertEqual(exit_code, 0)
-        mock_provider_interface.terminate_worker.assert_called_once_with(worker)
+        mock_terminate_worker.assert_called_once_with(worker)
         self.assertFalse(WorkerPool.objects.filter(name="test").exists())
         self.assertFalse(Worker.objects.filter(id=worker.id).exists())
 

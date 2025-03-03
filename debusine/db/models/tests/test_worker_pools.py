@@ -9,8 +9,6 @@
 
 """Unit tests for the worker pool models."""
 
-from unittest import mock
-
 from debusine.assets import (
     HetznerProviderAccountConfiguration,
     HetznerProviderAccountCredentials,
@@ -19,8 +17,9 @@ from debusine.assets import (
 from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
 from debusine.server.worker_pools import (
     AWSEC2LaunchTemplate,
-    AWSEC2WorkerPool,
     AWSEC2WorkerPoolSpecification,
+    DummyWorkerPool,
+    DummyWorkerPoolSpecification,
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
 )
@@ -58,11 +57,7 @@ class WorkerPoolTests(TestCase):
 
     def test_specifications_model(self) -> None:
         provider_account = self.playground.create_cloud_provider_account_asset()
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="launch-template-1")
-            ],
-        )
+        specifications = DummyWorkerPoolSpecification(features=["foo"])
         worker_pool = WorkerPool(
             specifications=specifications.dict(),
             provider_account=provider_account,
@@ -131,46 +126,28 @@ class WorkerPoolTests(TestCase):
 
     def test_provider_interface(self) -> None:
         worker_pool = self.playground.create_worker_pool(name="pool")
-        self.assertIsInstance(worker_pool.provider_interface, AWSEC2WorkerPool)
+        self.assertIsInstance(worker_pool.provider_interface, DummyWorkerPool)
 
     def test_launch_workers(self) -> None:
         worker_pool = self.playground.create_worker_pool(name="pool")
         # Create one pre-existing worker
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
-        with (
-            mock.patch.object(
-                worker_pool, "provider_interface", autospec=True
-            ) as mock_provider_interface,
-        ):
-            worker_pool.launch_workers(3)
-        self.assertEqual(
-            mock_provider_interface.launch_worker.mock_calls,
-            [
-                mock.call(Worker.objects.get(name="pool-001")),
-                mock.call(Worker.objects.get(name="pool-002")),
-                mock.call(Worker.objects.get(name="pool-003")),
-            ],
-        )
+        worker_pool.launch_workers(3)
         self.assertEqual(worker_pool.worker_set.count(), 3)
+        self.assertEqual(
+            worker_pool.workers_running.filter(
+                worker_pool_data__launched=True
+            ).count(),
+            3,
+        )
 
     def test_launch_workers_preexisting(self) -> None:
         worker_pool = self.playground.create_worker_pool(name="pool")
         # Create two pre-existing workers
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=2)
-        with (
-            mock.patch.object(
-                worker_pool, "provider_interface", autospec=True
-            ) as mock_provider_interface,
-        ):
-            worker_pool.launch_workers(2)
-        self.assertEqual(
-            mock_provider_interface.launch_worker.mock_calls,
-            [
-                mock.call(Worker.objects.get(name="pool-001")),
-                mock.call(Worker.objects.get(name="pool-002")),
-            ],
-        )
+        worker_pool.launch_workers(2)
         self.assertEqual(worker_pool.worker_set.count(), 2)
+        self.assertEqual(worker_pool.workers_running.count(), 2)
 
 
 class ScopeWorkerPoolTests(TestCase):

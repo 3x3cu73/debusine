@@ -24,7 +24,16 @@ from debusine.artifacts.models import (
     DebianUpload,
     DebusineSigningInput,
 )
-from debusine.assets import AssetCategory, KeyPurpose, SigningKeyData
+from debusine.assets import (
+    AWSProviderAccountConfiguration,
+    AWSProviderAccountCredentials,
+    AWSProviderAccountData,
+    AssetCategory,
+    CloudProvidersType,
+    DummyProviderAccountData,
+    KeyPurpose,
+    SigningKeyData,
+)
 from debusine.db.context import context
 from debusine.db.models import (
     Artifact,
@@ -43,6 +52,7 @@ from debusine.db.playground import scenarios
 from debusine.server.worker_pools.models import (
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
+    DummyWorkerPoolSpecification,
     WorkerPoolLimits,
 )
 from debusine.server.workflows.models import WorkRequestWorkflowData
@@ -174,11 +184,23 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertIsNotNone(pool.provider_account, Asset)
         self.assertEqual(
             pool.specifications,
-            AWSEC2WorkerPoolSpecification(launch_templates=[]).dict(),
+            DummyWorkerPoolSpecification().dict(),
         )
         self.assertTrue(pool.instance_wide)
         self.assertFalse(pool.ephemeral)
         self.assertEqual(pool.limits, WorkerPoolLimits().dict())
+
+    def test_create_worker_pool_aws(self) -> None:
+        playground = Playground()
+        pool = playground.create_worker_pool(
+            provider_account=playground.create_cloud_provider_account_asset(
+                cloud_provider=CloudProvidersType.AWS
+            ),
+        )
+        self.assertEqual(
+            pool.specifications,
+            AWSEC2WorkerPoolSpecification(launch_templates=[]).dict(),
+        )
 
     def test_create_worker_pool_unknown_provider(self) -> None:
         playground = Playground()
@@ -517,6 +539,38 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         self.assertEqual(data_model.fingerprint, "ABCDEF")
         self.assertEqual(data_model.public_key, "PUBLIC KEY")
         self.assertEqual(data_model.description, "Custom Asset")
+
+    def test_create_cloud_provider_account_asset_defaults(self) -> None:
+        playground = Playground()
+        asset = playground.create_cloud_provider_account_asset()
+        self.assertEqual(
+            asset.data, DummyProviderAccountData(name="test").dict()
+        )
+
+    def test_create_cloud_provider_account_asset_custom_data(self) -> None:
+        playground = Playground()
+        data = DummyProviderAccountData(name="test", secret="custom-secret")
+        asset = playground.create_cloud_provider_account_asset(data=data)
+        self.assertEqual(asset.data, data.dict())
+
+    def test_create_cloud_provider_account_asset_aws(self) -> None:
+        playground = Playground()
+        asset = playground.create_cloud_provider_account_asset(
+            cloud_provider=CloudProvidersType.AWS
+        )
+        self.assertEqual(
+            asset.data,
+            AWSProviderAccountData(
+                name="test",
+                configuration=AWSProviderAccountConfiguration(
+                    region_name="test-region"
+                ),
+                credentials=AWSProviderAccountCredentials(
+                    access_key_id="access-key",
+                    secret_access_key="secret-key",
+                ),
+            ).dict(),
+        )
 
     def test_create_asset_usage_defaults(self) -> None:
         """Test create_asset_usage with default workspace."""

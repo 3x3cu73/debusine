@@ -9,15 +9,15 @@
 
 """Test the Worker Pool base API."""
 
-from debusine.server.worker_pools import AWSEC2WorkerPool, provider_interface
+from debusine.server.worker_pools import DummyWorkerPool, provider_interface
 from debusine.test.django import TestCase
 
 
 class TestWorkerPoolInterface(TestCase):
     """Tests for WorkerPoolInterface."""
 
-    def test_lookup_aws(self) -> None:
+    def test_lookup_test(self) -> None:
         worker_pool = self.playground.create_worker_pool(name="test")
         worker_pool_api = provider_interface(worker_pool)
-        self.assertIsInstance(worker_pool_api, AWSEC2WorkerPool)
+        self.assertIsInstance(worker_pool_api, DummyWorkerPool)
         self.assertEqual(worker_pool_api.worker_pool, worker_pool)

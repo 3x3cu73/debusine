@@ -74,6 +74,18 @@ class ScopeWorkerPoolLimits(BaseWorkerPoolDataModel):
     target_latency_seconds: int | None = None
 
 
+# Test Dummy:
+
+
+class DummyWorkerPoolSpecification(
+    WorkerPoolSpecifications, provider_type=CloudProvidersType.DUMMY
+):
+    """Specifications for a DummyWorkerPool."""
+
+    provider_type: Literal[CloudProvidersType.DUMMY] = CloudProvidersType.DUMMY
+    features: list[str] = []
+
+
 # Amazon AWS EC2:
 
 

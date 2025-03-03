@@ -13,11 +13,13 @@ from debusine.server.worker_pools.base import (
     WorkerPoolInterface,
     provider_interface,
 )
+from debusine.server.worker_pools.dummy import DummyWorkerPool
 from debusine.server.worker_pools.models import (
     AWSEC2AllocationStrategy,
     AWSEC2InstanceType,
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
+    DummyWorkerPoolSpecification,
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
@@ -30,6 +32,8 @@ __all__ = [
     "AWSEC2LaunchTemplate",
     "AWSEC2WorkerPool",
     "AWSEC2WorkerPoolSpecification",
+    "DummyWorkerPool",
+    "DummyWorkerPoolSpecification",
     "ScopeWorkerPoolLimits",
     "WorkerPoolInterface",
     "WorkerPoolLimits",
