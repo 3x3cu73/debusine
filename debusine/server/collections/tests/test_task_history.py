@@ -205,6 +205,28 @@ class TaskHistoryManagerTests(TestCase):
 
         self.assertEqual(item.name, "Worker:sbuild:::1")
 
+    def test_add_bare_data_quotes_subject_and_context(self) -> None:
+        """`add_bare_data` URL-encodes subject and context."""
+        item = self.manager.add_bare_data(
+            BareDataCategory.HISTORICAL_TASK_RUN,
+            user=self.scenario.user,
+            workflow=self.workflow,
+            data=DebusineHistoricalTaskRun(
+                task_type=TaskTypes.WORKER,
+                task_name="sbuild",
+                subject="hello:world",
+                context="any:amd64:amd64",
+                timestamp=int(timezone.now().timestamp()),
+                work_request_id=1,
+                result=WorkRequest.Results.SUCCESS,
+                runtime_statistics=RuntimeStatistics(duration=1),
+            ),
+        )
+
+        self.assertEqual(
+            item.name, "Worker:sbuild:hello%3Aworld:any%3Aamd64%3Aamd64:1"
+        )
+
     def test_add_bare_data_replace(self) -> None:
         """`add_bare_data` can replace an existing bare data item."""
         data = DebusineHistoricalTaskRun(
@@ -465,6 +487,7 @@ class TaskHistoryManagerTests(TestCase):
                 ("base-files", "sid/amd64", 2),
                 ("base-passwd", "sid/amd64", 3),
                 ("base-files", "sid/amd64", 4),
+                ("hello:world", "any:amd64:amd64", 5),
             )
         ]
 
@@ -483,6 +506,12 @@ class TaskHistoryManagerTests(TestCase):
             ),
             items[2],
         )
+        self.assertEqual(
+            self.manager.lookup(
+                "last-entry:Worker:sbuild:hello%3Aworld:any%3Aamd64%3Aamd64"
+            ),
+            items[4],
+        )
 
     def test_lookup_last_success(self) -> None:
         """`lookup` for `last-success` returns the last matching success."""
@@ -500,6 +529,12 @@ class TaskHistoryManagerTests(TestCase):
                 ("base-files", "sid/amd64", 2, WorkRequest.Results.SUCCESS),
                 ("base-passwd", "sid/amd64", 3, WorkRequest.Results.SUCCESS),
                 ("base-files", "sid/amd64", 4, WorkRequest.Results.FAILURE),
+                (
+                    "hello:world",
+                    "any:amd64:amd64",
+                    5,
+                    WorkRequest.Results.SUCCESS,
+                ),
             )
         ]
 
@@ -511,6 +546,12 @@ class TaskHistoryManagerTests(TestCase):
                 "last-success:Worker:sbuild:base-files:sid/amd64"
             ),
             items[1],
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "last-success:Worker:sbuild:hello%3Aworld:any%3Aamd64%3Aamd64"
+            ),
+            items[4],
         )
 
     def test_lookup_last_failure(self) -> None:
@@ -529,6 +570,12 @@ class TaskHistoryManagerTests(TestCase):
                 ("base-files", "sid/amd64", 2, WorkRequest.Results.FAILURE),
                 ("base-passwd", "sid/amd64", 3, WorkRequest.Results.FAILURE),
                 ("base-files", "sid/amd64", 4, WorkRequest.Results.SUCCESS),
+                (
+                    "hello:world",
+                    "any:amd64:amd64",
+                    5,
+                    WorkRequest.Results.FAILURE,
+                ),
             )
         ]
 
@@ -540,6 +587,12 @@ class TaskHistoryManagerTests(TestCase):
                 "last-failure:Worker:sbuild:base-files:sid/amd64"
             ),
             items[1],
+        )
+        self.assertEqual(
+            self.manager.lookup(
+                "last-failure:Worker:sbuild:hello%3Aworld:any%3Aamd64%3Aamd64"
+            ),
+            items[4],
         )
 
     def test_lookup_filter_unexpected_format(self) -> None:

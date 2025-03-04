@@ -11,6 +11,7 @@
 
 import re
 from typing import Any, TypedDict
+from urllib.parse import quote, unquote
 
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
@@ -71,14 +72,14 @@ class TaskHistoryManager(CollectionManagerInterface):
         work_request_id = data["work_request_id"]
         task_type = data["task_type"]
         task_name = data["task_name"]
-        subject = data.get("subject") or ""
-        context = data.get("context") or ""
+        quoted_subject = quote(data.get("subject") or "")
+        quoted_context = quote(data.get("context") or "")
 
         name_elements = [
             task_type,
             task_name,
-            subject,
-            context,
+            quoted_subject,
+            quoted_context,
             str(work_request_id),
         ]
         name = ":".join(name_elements)
@@ -194,8 +195,8 @@ class TaskHistoryManager(CollectionManagerInterface):
             query_filter &= Q(
                 data__task_type=m.group(2),
                 data__task_name=m.group(3),
-                subject=m.group(4),
-                context=m.group(5),
+                subject=unquote(m.group(4)),
+                context=unquote(m.group(5)),
             )
             match m.group(1):
                 case "last-entry":
