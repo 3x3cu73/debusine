@@ -12,10 +12,10 @@ and some binary packages.
 
   * ``binary_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-packages``, ``debian:binary-package`` or ``debian:upload``
-    artifacts representing the binary packages to test
+    artifacts representing the binary packages to sign
   * ``signing_template_artifacts`` (:ref:`lookup-multiple`, required): the
     ``debian:binary-package`` artifacts representing
-    the binary packages to test
+    the binary packages to sign
 
   * ``vendor`` (string, required): the distribution vendor on which to sign
   * ``codename`` (string, required): the distribution codename on which to
