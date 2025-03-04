@@ -16,7 +16,7 @@ from debusine.server.tasks.models import (
     CopyCollectionItemsCopies,
     CopyCollectionItemsData,
 )
-from debusine.server.workflows import Workflow
+from debusine.server.workflows import Workflow, workflow_utils
 from debusine.server.workflows.models import (
     PackagePublishWorkflowData,
     WorkRequestWorkflowData,
@@ -114,7 +114,7 @@ class PackagePublishWorkflow(
             expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
         )
 
-        source_package_names = self.get_source_package_names(
+        source_package_names = workflow_utils.get_source_package_names(
             binaries,
             configuration_key="binary_artifacts",
             artifact_expected_categories=(ArtifactCategory.UPLOAD,),
