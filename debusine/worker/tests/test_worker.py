@@ -43,7 +43,6 @@ from debusine.client.models import (
     model_to_json_serializable_dict,
 )
 from debusine.tasks import (
-    BaseExternalTask,
     BaseTask,
     BaseTaskWithExecutor,
     Noop,
@@ -60,7 +59,7 @@ from debusine.tasks.models import (
     TaskTypes,
     WorkerType,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
+from debusine.tasks.tests.helper_mixin import TestBaseExternalTask, TestBaseTask
 from debusine.test import TestCase
 from debusine.test.utils import create_artifact_response
 from debusine.worker import Worker
@@ -1064,8 +1063,7 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class ServerTest(
-            TestTaskMixin,
-            BaseTask[ServerTestData, task_models.BaseDynamicTaskData],
+            TestBaseTask[ServerTestData, task_models.BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SERVER
@@ -1113,8 +1111,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestTaskMixin,
-            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData],
+            TestBaseExternalTask[
+                SigningTestData, task_models.BaseDynamicTaskData
+            ],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING
@@ -1190,8 +1189,9 @@ class WorkerTests(TestCase, server.DebusineAioHTTPTestCase):
             pass
 
         class SigningTest(
-            TestTaskMixin,
-            BaseExternalTask[SigningTestData, task_models.BaseDynamicTaskData],
+            TestBaseExternalTask[
+                SigningTestData, task_models.BaseDynamicTaskData
+            ],
         ):
             TASK_VERSION = 1
             TASK_TYPE = TaskTypes.SIGNING

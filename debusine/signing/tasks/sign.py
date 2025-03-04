@@ -78,7 +78,7 @@ class Sign(BaseSigningTask[SignData, SignDynamicData]):
 
         return True
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> SignDynamicData:
         """Resolve artifact lookups for this task."""

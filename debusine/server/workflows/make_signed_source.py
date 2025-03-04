@@ -49,7 +49,7 @@ class MakeSignedSourceWorkflow(
         """Instantiate a Workflow with its database instance."""
         super().__init__(work_request)
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data."""
@@ -70,9 +70,7 @@ class MakeSignedSourceWorkflow(
                 ArtifactCategory.UPLOAD,
             ),
         )
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def populate(self) -> None:
         """Create work requests and sub-workflows."""

@@ -151,16 +151,15 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 )
                 return False
 
-            if dynamic_task_data is not None:
-                self.work_request.dynamic_task_data = (
-                    model_to_json_serializable_dict(
-                        dynamic_task_data, exclude_unset=True
-                    )
+            self.work_request.dynamic_task_data = (
+                model_to_json_serializable_dict(
+                    dynamic_task_data, exclude_unset=True
                 )
-                self.work_request.save()
-                self.dynamic_data = self.dynamic_task_data_type(
-                    **self.work_request.dynamic_task_data
-                )
+            )
+            self.work_request.save()
+            self.dynamic_data = self.dynamic_task_data_type(
+                **self.work_request.dynamic_task_data
+            )
 
         return True
 

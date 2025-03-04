@@ -29,6 +29,7 @@ from debusine.db.models import Collection, CollectionItem, WorkRequest
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.tasks import BaseServerTask
 from debusine.server.tasks.models import UpdateDerivedCollectionData
+from debusine.tasks import DefaultDynamicData
 from debusine.tasks.models import BaseDynamicTaskData
 
 TD = TypeVar("TD", bound=UpdateDerivedCollectionData)
@@ -51,7 +52,9 @@ class DerivedCollectionChange:
     base_item_ids: set[int] = pydantic.Field(default_factory=set)
 
 
-class UpdateDerivedCollection(ABC, BaseServerTask[TD, BaseDynamicTaskData]):
+class UpdateDerivedCollection(
+    ABC, BaseServerTask[TD, BaseDynamicTaskData], DefaultDynamicData[TD]
+):
     """Task that updates a derived collection from a base collection."""
 
     TASK_VERSION = 1

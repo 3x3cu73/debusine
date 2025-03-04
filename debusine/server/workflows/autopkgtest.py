@@ -145,7 +145,7 @@ class AutopkgtestWorkflow(
             for architecture in new_architectures:
                 self._populate_single(architecture)
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data for this workflow."""

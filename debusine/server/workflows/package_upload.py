@@ -146,7 +146,7 @@ class PackageUploadWorkflow(
 
         self._populate_package_uploads()
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data for this workflow."""
@@ -188,9 +188,7 @@ class PackageUploadWorkflow(
                 set(source_package_names) | set(source_artifact_names)
             )
 
-        return BaseDynamicTaskData(
-            subject=" ".join(source_package_names),
-        )
+        return BaseDynamicTaskData(subject=" ".join(source_package_names))
 
     def _populate_make_source_package_upload(
         self,

@@ -66,12 +66,14 @@ from debusine.server.management.commands.delete_expired import (
     DeleteOperation,
 )
 from debusine.server.tasks import ServerNoop
-from debusine.server.tasks.wait import BaseWaitTask, Delay
-from debusine.server.workflows import NoopWorkflow, Workflow
+from debusine.server.tasks.tests.helpers import TestBaseWaitTask
+from debusine.server.tasks.wait import Delay
+from debusine.server.workflows import NoopWorkflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     WorkRequestWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
@@ -85,11 +87,9 @@ from debusine.tasks.models import (
     EventReaction,
     EventReactions,
     NoopData,
-    SbuildDynamicData,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import (
     AllowAll,
     ChannelsHelpersMixin,
@@ -111,7 +111,7 @@ class TestWorkflowData(BaseWorkflowData):
 
 
 class WorkRequestManagerTestsTestWorkflow(
-    TestTaskMixin, Workflow[TestWorkflowData, BaseDynamicTaskData]
+    TestWorkflow[TestWorkflowData, BaseDynamicTaskData]
 ):
     """Workflow used to test instantiation of data."""
 
@@ -1149,12 +1149,12 @@ class WorkRequestTests(TestCase):
 
             def compute_dynamic_data(
                 self, task_database: TaskDatabaseInterface
-            ) -> BaseDynamicTaskData | None:
+            ) -> BaseDynamicTaskData:
                 """Perform a lookup."""
                 task_database.lookup_single_artifact(
                     "debian@debian:environments/match:codename=bookworm"
                 )
-                return None
+                return BaseDynamicTaskData()
 
         wr = self.playground.create_work_request(
             task_name="lookuptask",
@@ -2139,7 +2139,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns NEEDS_INPUT."""
 
         class WaitNoop(
-            TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
@@ -2180,7 +2180,7 @@ class WorkRequestTests(TestCase):
         """Test compute_workflow_runtime_status returns WAITING."""
 
         class WaitNoop(
-            TestTaskMixin, BaseWaitTask[BaseTaskData, BaseDynamicTaskData]
+            TestBaseWaitTask[BaseTaskData, BaseDynamicTaskData],
         ):
             TASK_VERSION = 1
 
@@ -3635,7 +3635,7 @@ class WorkflowTemplateTests(TestCase):
         """Test orchestrator validation of task data."""
 
         class ValidatingWorkflow(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Workflow used to test validation of template data."""
 
@@ -4195,53 +4195,6 @@ class ConfigureForWorkerTests(TestCase):
             r"(?s)Configured task data is invalid.+extra fields not permitted",
         ):
             self.work_request.configure_for_worker(self.worker)
-
-    def test_dynamic_task_data_none(self) -> None:
-        """Test with empty dynamic task data after config."""
-        entry = DebusineTaskConfiguration(
-            task_type=TaskTypes.WORKER,
-            task_name="sbuild",
-            subject="hello",
-        )
-        self._add_config(entry)
-        with mock.patch(
-            "debusine.tasks.sbuild.Sbuild.compute_dynamic_data",
-            side_effect=[
-                SbuildDynamicData(
-                    subject="hello",
-                    configuration_context=None,
-                    input_source_artifact_id=self.source.pk,
-                ),
-                None,
-            ],
-        ):
-            self.work_request.configure_for_worker(self.worker)
-        # Configured task data is not reflected in work_request.task_data
-        self.assertEqual(
-            self.work_request.task_data,
-            {
-                "backend": "unshare",
-                "build_components": ["any"],
-                "environment": self.environment.pk,
-                "host_architecture": "amd64",
-                "input": {"source_artifact": self.source.pk},
-                "task_configuration": "test@debusine:task-configuration",
-            },
-        )
-        # It is found in configured_task_data
-        self.assertEqual(
-            self.work_request.configured_task_data,
-            {
-                "backend": "unshare",
-                "build_components": ["any"],
-                "environment": self.environment.pk,
-                "host_architecture": "amd64",
-                "input": {"source_artifact": self.source.pk},
-                "task_configuration": "test@debusine:task-configuration",
-            },
-        )
-        # It also affects dynamic_task_data
-        self.assertIsNone(self.work_request.dynamic_task_data)
 
     def test_used_task_data(self) -> None:
         """Ensure used_task_data picks the right data."""

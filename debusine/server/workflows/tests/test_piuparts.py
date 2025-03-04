@@ -13,7 +13,6 @@ from typing import Any
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
 from debusine.db.models import TaskDatabase, WorkRequest
-from debusine.server.workflows import Workflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -21,6 +20,7 @@ from debusine.server.workflows.models import (
     SbuildWorkflowData,
 )
 from debusine.server.workflows.piuparts import PiupartsWorkflow
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.models import (
     BaseDynamicTaskData,
     LookupMultiple,
@@ -28,7 +28,6 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -310,7 +309,7 @@ class PiupartsWorkflowTests(TestCase):
         with preserve_task_registry():
 
             class ExamplePipeline(
-                TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+                TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
             ):
                 """
                 Pipeline workflow that provides a promise (e.g. by Sbuild).

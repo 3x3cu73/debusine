@@ -423,7 +423,7 @@ class ReverseDependenciesAutopkgtestWorkflow(
         for source, binaries in self.get_reverse_dependencies():
             self._populate_single(source, binaries)
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface  # noqa: U100
     ) -> BaseDynamicTaskData:
         """Compute dynamic data for this workflow."""

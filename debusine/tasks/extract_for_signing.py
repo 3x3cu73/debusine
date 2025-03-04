@@ -82,7 +82,7 @@ class ExtractForSigning(
         executor_available_key = f"executor:{self.backend}:available"
         return bool(worker_metadata.get(executor_available_key, False))
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> ExtractForSigningDynamicData:
         """Resolve artifact lookups for this task."""

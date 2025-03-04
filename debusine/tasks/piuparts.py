@@ -67,7 +67,7 @@ class Piuparts(
         self._base_tar_data: DebianSystemTarball | None = None
         self._scripts_dir: Path | None = None
 
-    def compute_dynamic_data(
+    def build_dynamic_data(
         self, task_database: TaskDatabaseInterface
     ) -> PiupartsDynamicData:
         """Resolve artifact lookups for this task."""

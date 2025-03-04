@@ -14,13 +14,14 @@ from typing import Any, ClassVar
 from debusine.artifacts.models import ArtifactCategory
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.workflows import LintianWorkflow, Workflow
+from debusine.server.workflows import LintianWorkflow
 from debusine.server.workflows.base import orchestrate_workflow
 from debusine.server.workflows.models import (
     BaseWorkflowData,
     LintianWorkflowData,
     SbuildWorkflowData,
 )
+from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.tasks.lintian import Lintian
 from debusine.tasks.models import (
     BackendType,
@@ -30,7 +31,6 @@ from debusine.tasks.models import (
     SbuildInput,
     TaskTypes,
 )
-from debusine.tasks.tests.helper_mixin import TestTaskMixin
 from debusine.test.django import TestCase
 from debusine.test.utils import preserve_task_registry
 
@@ -77,7 +77,7 @@ class LintianWorkflowTests(TestCase):
         """Create and orchestrate a LintianWorkflow."""
 
         class ExamplePipeline(
-            TestTaskMixin, Workflow[BaseWorkflowData, BaseDynamicTaskData]
+            TestWorkflow[BaseWorkflowData, BaseDynamicTaskData]
         ):
             """Lintian workflow."""
 
