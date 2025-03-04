@@ -115,7 +115,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertEqual(pool.limits, limits.dict())
 
     def test_create_idempotent(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         specifications_file = self.create_temporary_file(
             contents=yaml.safe_dump(pool.specifications).encode()
         )
@@ -168,7 +168,7 @@ class WorkerPoolCommandTests(TestCase):
             )
 
     def test_delete(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "delete",
@@ -192,7 +192,7 @@ class WorkerPoolCommandTests(TestCase):
             )
 
     def test_delete_running_workers(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         self.playground.create_worker(worker_pool=pool)
         with self.assertRaisesRegex(
             CommandError, r"Worker pool 'test' has 1 running workers\."
@@ -204,7 +204,7 @@ class WorkerPoolCommandTests(TestCase):
             )
 
     def test_delete_running_workers_force(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         worker = self.playground.create_worker(worker_pool=pool)
         with mock.patch.object(
             DummyWorkerPool, "terminate_worker"
@@ -223,7 +223,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertFalse(Worker.objects.filter(id=worker.id).exists())
 
     def test_enable(self) -> None:
-        pool = self.playground.create_worker_pool(name="test", enabled=False)
+        pool = self.playground.create_worker_pool(enabled=False)
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "enable",
@@ -238,7 +238,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertTrue(pool.enabled)
 
     def test_disable(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "disable",

@@ -17,7 +17,7 @@ class DumyWorkerPoolTest(TestCase):
     """Tests for DummyWorkerPool."""
 
     def test_launch_worker(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="test")
+        worker_pool = self.playground.create_worker_pool()
         worker_pool_api = DummyWorkerPool(worker_pool=worker_pool)
 
         worker = self.playground.create_worker(worker_pool=worker_pool)
@@ -30,7 +30,7 @@ class DumyWorkerPoolTest(TestCase):
         self.assertEqual(worker.worker_pool_data, {"launched": True})
 
     def test_terminate_worker(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="test")
+        worker_pool = self.playground.create_worker_pool()
         worker_pool_api = DummyWorkerPool(worker_pool=worker_pool)
 
         worker = self.playground.create_worker(worker_pool=worker_pool)

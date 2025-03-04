@@ -549,7 +549,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_worker_pool(
         self,
-        name: str,
+        name: str = "test",
         enabled: bool = True,
         architectures: list[str] | None = None,
         tags: list[str] | None = None,

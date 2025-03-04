@@ -99,7 +99,7 @@ class WorkerPoolTests(TestCase):
         self,
     ) -> tuple[WorkerPool, list[Worker], list[Worker]]:
         """Return a worker_pool with a mix of workers, some running."""
-        worker_pool = self.playground.create_worker_pool(name="pool")
+        worker_pool = self.playground.create_worker_pool()
         running: list[Worker] = []
         stopped: list[Worker] = []
         for id_ in range(3):
@@ -125,11 +125,11 @@ class WorkerPoolTests(TestCase):
         )
 
     def test_provider_interface(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="pool")
+        worker_pool = self.playground.create_worker_pool()
         self.assertIsInstance(worker_pool.provider_interface, DummyWorkerPool)
 
     def test_launch_workers(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="pool")
+        worker_pool = self.playground.create_worker_pool()
         # Create one pre-existing worker
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=1)
         worker_pool.launch_workers(3)
@@ -142,7 +142,7 @@ class WorkerPoolTests(TestCase):
         )
 
     def test_launch_workers_preexisting(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="pool")
+        worker_pool = self.playground.create_worker_pool()
         # Create two pre-existing workers
         Worker.objects.create_pool_members(worker_pool=worker_pool, count=2)
         worker_pool.launch_workers(2)

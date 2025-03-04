@@ -139,7 +139,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
     def test_create_worker_with_pool(self) -> None:
         playground = Playground()
-        worker_pool = playground.create_worker_pool(name="test")
+        worker_pool = playground.create_worker_pool()
         worker = playground.create_worker(worker_pool=worker_pool)
         self.assertEqual(worker.worker_pool, worker_pool)
         self.assertIsNotNone(worker.instance_created_at)
@@ -176,8 +176,8 @@ class PlaygroundTest(django.test.TestCase, TestCase):
 
     def test_create_worker_pool_defaults(self) -> None:
         playground = Playground()
-        pool = playground.create_worker_pool(name="foo")
-        self.assertEqual(pool.name, "foo")
+        pool = playground.create_worker_pool()
+        self.assertEqual(pool.name, "test")
         self.assertTrue(pool.enabled)
         self.assertEqual(pool.architectures, ["amd64", "i386"])
         self.assertEqual(pool.tags, [])
@@ -212,9 +212,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
         with self.assertRaisesRegex(
             NotImplementedError, r"No support for unknown"
         ):
-            playground.create_worker_pool(
-                name="foo", provider_account=provider_account
-            )
+            playground.create_worker_pool(provider_account=provider_account)
 
     def test_create_file_in_backend(self) -> None:
         """create_file_in_backend() returns a File and writes contents to it."""

@@ -17,7 +17,7 @@ class TestWorkerPoolInterface(TestCase):
     """Tests for WorkerPoolInterface."""
 
     def test_lookup_test(self) -> None:
-        worker_pool = self.playground.create_worker_pool(name="test")
+        worker_pool = self.playground.create_worker_pool()
         worker_pool_api = provider_interface(worker_pool)
         self.assertIsInstance(worker_pool_api, DummyWorkerPool)
         self.assertEqual(worker_pool_api.worker_pool, worker_pool)
