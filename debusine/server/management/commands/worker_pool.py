@@ -206,7 +206,7 @@ class Command(DebusineBaseCommand):
                 )
 
             for worker in worker_pool.workers_running:
-                worker_pool.provider_interface.terminate_worker(worker)
+                worker_pool.terminate_worker(worker)
 
             Worker.objects.filter(worker_pool=worker_pool).delete()
             worker_pool.delete()

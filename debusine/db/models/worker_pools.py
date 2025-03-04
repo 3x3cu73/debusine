@@ -12,7 +12,7 @@
 from functools import cached_property
 from typing import TYPE_CHECKING
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
 
 from debusine.db.models.scopes import Scope
@@ -108,6 +108,22 @@ class WorkerPool(models.Model):
 
         for worker in self.workers_stopped.order_by("name")[:count]:
             self.provider_interface.launch_worker(worker)
+
+    def terminate_worker(self, worker: "Worker") -> None:
+        """Terminate the specified worker instance."""
+        if worker.worker_pool != self:
+            raise ValueError(
+                f"pool {self} cannot terminate worker"
+                f" for pool {worker.worker_pool}"
+            )
+
+        # Commit this early to avoid scheduling any more work on the worker
+        with transaction.atomic():
+            assert worker.token
+            worker.token.disable()
+
+        # Trigger worker termination
+        self.provider_interface.terminate_worker(worker)
 
 
 class ScopeWorkerPool(models.Model):

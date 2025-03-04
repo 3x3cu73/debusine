@@ -149,6 +149,35 @@ class WorkerPoolTests(TestCase):
         self.assertEqual(worker_pool.worker_set.count(), 2)
         self.assertEqual(worker_pool.workers_running.count(), 2)
 
+    def test_terminate_worker(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=worker_pool)
+        assert worker.token
+        self.assertTrue(worker.token.enabled)
+
+        worker_pool.terminate_worker(worker)
+
+        worker.token.refresh_from_db()
+        self.assertFalse(worker.token.enabled)
+
+        worker.refresh_from_db()
+        # The provider should have done this on termination:
+        self.assertIsNone(worker.instance_created_at)
+
+    def test_terminate_worker_wrong_pool(self) -> None:
+        worker_pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker()
+
+        with self.assertRaisesRegex(
+            ValueError,
+            r"pool Id: \d+ Name: test cannot terminate worker for pool None",
+        ):
+            worker_pool.terminate_worker(worker)
+
+        worker.refresh_from_db()
+        # The provider should have done this on termination:
+        self.assertIsNone(worker.instance_created_at)
+
 
 class ScopeWorkerPoolTests(TestCase):
     """Tests for the ScopeWorkerPool model."""
