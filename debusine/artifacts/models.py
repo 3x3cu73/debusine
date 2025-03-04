@@ -137,7 +137,7 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     # from debusine.tasks here.
     task_type: str
     task_name: str
-    subject: str
+    subject: str | None = None
     context: str | None = None
     timestamp: int
     work_request_id: int
