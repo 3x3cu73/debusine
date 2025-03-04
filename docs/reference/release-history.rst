@@ -38,7 +38,7 @@ Features
 
 - Implement :ref:`task configuration mechanism <task-configuration>`. (`#508
   <https://salsa.debian.org/freexian-team/debusine/-/issues/508>`__)
-- Implement `debusine:task-history collection <collection-task-history>`.
+- Implement :ref:`debusine:task-history collection <collection-task-history>`.
   (`#510 <https://salsa.debian.org/freexian-team/debusine/-/issues/510>`__)
 - Add API: ``1.0/asset/`` to create and list :ref:`assets`.
   Add API:

@@ -1,0 +1,1 @@
+Automatically add task runs to the appropriate :ref:`debusine:task-history collection <collection-task-history>`.

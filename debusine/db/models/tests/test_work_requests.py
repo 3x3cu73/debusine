@@ -35,6 +35,7 @@ from debusine.artifacts.models import (
     CollectionCategory,
     DebusinePromise,
     DebusineTaskConfiguration,
+    RuntimeStatistics,
 )
 from debusine.db.context import ContextConsistencyError, context
 from debusine.db.models import (
@@ -77,6 +78,7 @@ from debusine.server.workflows.tests.helpers import TestWorkflow
 from debusine.signing.tasks import SigningNoop
 from debusine.tasks import Noop, TaskConfigError
 from debusine.tasks.models import (
+    ActionRecordInTaskHistory,
     ActionRetryWithDelays,
     ActionSendNotification,
     ActionTypes,
@@ -87,6 +89,9 @@ from debusine.tasks.models import (
     EventReaction,
     EventReactions,
     NoopData,
+    OutputData,
+    SbuildData,
+    SbuildInput,
     TaskTypes,
 )
 from debusine.tasks.server import TaskDatabaseInterface
@@ -3020,6 +3025,9 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
         base_actions: dict[str, list[EventReaction]] = {
             action: [] for action in ActionTypes
         }
+        base_actions[ActionTypes.RECORD_IN_TASK_HISTORY].append(
+            ActionRecordInTaskHistory()
+        )
 
         wr = self.playground.create_work_request(
             task_name="eventreactionstask", task_data=NoopData()
@@ -3520,6 +3528,162 @@ class WorkRequestWorkerTests(ChannelsHelpersMixin, TestCase):
             "retry-with-delays action may only be used in a workflow",
         ):
             wr.mark_completed(WorkRequest.Results.FAILURE)
+
+    def test_record_in_task_history(self) -> None:
+        """Record a task run in a task-history collection."""
+        wr = self.playground.create_work_request(
+            assign_new_worker=True, mark_running=True
+        )
+        assert wr.started_at is not None
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+
+        task_history = wr.workspace.get_singleton_collection(
+            user=wr.created_by, category=CollectionCategory.TASK_HISTORY
+        )
+        task_run = task_history.manager.lookup(
+            f"last-success:{wr.task_type}:{wr.task_name}::"
+        )
+        assert task_run is not None
+        self.assertEqual(
+            task_run.name, f"{wr.task_type}:{wr.task_name}:::{wr.id}"
+        )
+        self.assertEqual(task_run.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(
+            task_run.category, BareDataCategory.HISTORICAL_TASK_RUN
+        )
+        self.assertEqual(
+            task_run.data,
+            {
+                "task_type": wr.task_type,
+                "task_name": wr.task_name,
+                "subject": None,
+                "context": None,
+                "timestamp": int(wr.started_at.timestamp()),
+                "work_request_id": wr.id,
+                "result": WorkRequest.Results.SUCCESS,
+                "runtime_statistics": {"duration": 10},
+            },
+        )
+
+    def test_record_in_task_history_no_collection(self) -> None:
+        """We don't record a task run if there's no task-history collection."""
+        wr = self.playground.create_work_request(
+            assign_new_worker=True, mark_running=True
+        )
+        wr.workspace.get_singleton_collection(
+            user=wr.created_by, category=CollectionCategory.TASK_HISTORY
+        ).delete()
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+
+        self.assertFalse(
+            CollectionItem.active_objects.filter(
+                child_type=CollectionItem.Types.BARE,
+                category=BareDataCategory.HISTORICAL_TASK_RUN,
+            ).exists()
+        )
+
+    def test_record_in_task_history_bad_task_data(self) -> None:
+        """We record a task run even if the task data is bad."""
+        wr = self.playground.create_work_request(
+            assign_new_worker=True, mark_running=True
+        )
+        assert wr.started_at is not None
+        wr.task_data = {"nonsense": 0}
+        # Covering this case requires a manually-added event reaction; it
+        # isn't added automatically if we can't construct the task.
+        wr.event_reactions = EventReactions(
+            on_failure=[ActionRecordInTaskHistory()]
+        )
+        wr.save()
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+        wr.mark_completed(WorkRequest.Results.FAILURE, output_data)
+
+        task_history = wr.workspace.get_singleton_collection(
+            user=wr.created_by, category=CollectionCategory.TASK_HISTORY
+        )
+        task_run = task_history.manager.lookup(
+            f"last-failure:{wr.task_type}:{wr.task_name}::"
+        )
+        assert task_run is not None
+        self.assertEqual(
+            task_run.name, f"{wr.task_type}:{wr.task_name}:::{wr.id}"
+        )
+        self.assertEqual(task_run.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(
+            task_run.category, BareDataCategory.HISTORICAL_TASK_RUN
+        )
+        self.assertEqual(
+            task_run.data,
+            {
+                "task_type": wr.task_type,
+                "task_name": wr.task_name,
+                "subject": None,
+                "context": None,
+                "timestamp": int(wr.started_at.timestamp()),
+                "work_request_id": wr.id,
+                "result": WorkRequest.Results.FAILURE,
+                "runtime_statistics": {"duration": 10},
+            },
+        )
+
+    def test_record_in_task_history_with_subject_and_context(self) -> None:
+        """We record subject and context for the task run if available."""
+        source_artifact = self.playground.create_source_artifact(name="hello")
+        environment = self.playground.create_debian_environment()
+        assert environment.artifact_id is not None
+        wr = self.playground.create_work_request(
+            assign_new_worker=True,
+            mark_running=True,
+            task_name="sbuild",
+            task_data=SbuildData(
+                input=SbuildInput(source_artifact=source_artifact.id),
+                host_architecture="amd64",
+                environment=environment.artifact_id,
+            ),
+        )
+        assert wr.started_at is not None
+        output_data = OutputData(
+            runtime_statistics=RuntimeStatistics(duration=10)
+        )
+        wr.mark_completed(WorkRequest.Results.SUCCESS, output_data)
+
+        task_history = wr.workspace.get_singleton_collection(
+            user=wr.created_by, category=CollectionCategory.TASK_HISTORY
+        )
+        task_run = task_history.manager.lookup(
+            f"last-success:{wr.task_type}:{wr.task_name}:"
+            f"hello:any%3Aamd64%3Aamd64"
+        )
+        assert task_run is not None
+        self.assertEqual(
+            task_run.name,
+            f"{wr.task_type}:{wr.task_name}:hello:any%3Aamd64%3Aamd64:{wr.id}",
+        )
+        self.assertEqual(task_run.child_type, CollectionItem.Types.BARE)
+        self.assertEqual(
+            task_run.category, BareDataCategory.HISTORICAL_TASK_RUN
+        )
+        self.assertEqual(
+            task_run.data,
+            {
+                "task_type": wr.task_type,
+                "task_name": wr.task_name,
+                "subject": "hello",
+                "context": "any:amd64:amd64",
+                "timestamp": int(wr.started_at.timestamp()),
+                "work_request_id": wr.id,
+                "result": WorkRequest.Results.SUCCESS,
+                "runtime_statistics": {"duration": 10},
+            },
+        )
 
 
 class WorkflowTemplateManagerTests(TestCase):
