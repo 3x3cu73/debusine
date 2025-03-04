@@ -19,6 +19,7 @@ from debusine.server.worker_pools.models import (
     ScopeWorkerPoolLimits,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
+    worker_pool_specifications_model,
 )
 
 if TYPE_CHECKING:
@@ -67,7 +68,7 @@ class WorkerPool(models.Model):
     @property
     def specifications_model(self) -> WorkerPoolSpecifications:
         """Return the pydantic model for specifications."""
-        model = WorkerPoolSpecifications.parse_obj(self.specifications)
+        model = worker_pool_specifications_model(self.specifications)
         provider_model = self.provider_account.data_model
         assert hasattr(provider_model, "provider_type")
         if provider_model.provider_type != model.provider_type:

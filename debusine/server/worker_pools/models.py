@@ -11,7 +11,7 @@
 
 import abc
 from enum import StrEnum
-from typing import Annotated, Literal, Union
+from typing import Any, Literal
 
 from debusine.assets import CloudProvidersType
 
@@ -29,6 +29,34 @@ class BaseWorkerPoolDataModel(pydantic.BaseModel, abc.ABC):
 
         validate_assignment = True
         extra = pydantic.Extra.forbid
+
+
+_worker_pool_specifications_models: dict[
+    CloudProvidersType, type["WorkerPoolSpecifications"]
+] = {}
+
+
+class WorkerPoolSpecifications(BaseWorkerPoolDataModel, abc.ABC):
+    """Base class for WorkerPool.specifications data models."""
+
+    provider_type: CloudProvidersType
+
+    def __init_subclass__(
+        cls,
+        provider_type: CloudProvidersType,
+        **kwargs: Any,
+    ) -> None:
+        """Register subclass in _worker_pool_specifications_models."""
+        super().__init_subclass__(**kwargs)
+        _worker_pool_specifications_models[provider_type] = cls
+
+
+def worker_pool_specifications_model(
+    data: dict[str, Any]
+) -> WorkerPoolSpecifications:
+    """Load the WorkerPoolSpecifications subclass model for data."""
+    model = _worker_pool_specifications_models[data["provider_type"]]
+    return model.parse_obj(data)
 
 
 class WorkerPoolLimits(BaseWorkerPoolDataModel):
@@ -81,7 +109,9 @@ class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     priority: int | None = None
 
 
-class AWSEC2WorkerPoolSpecification(BaseWorkerPoolDataModel):
+class AWSEC2WorkerPoolSpecification(
+    WorkerPoolSpecifications, provider_type=CloudProvidersType.AWS
+):
     """Specifications for an AWS EC2 WorkerPool."""
 
     provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
@@ -92,9 +122,3 @@ class AWSEC2WorkerPoolSpecification(BaseWorkerPoolDataModel):
     )
     # Spot:
     max_total_price: int | None = None
-
-
-WorkerPoolSpecifications = Annotated[
-    Union[AWSEC2WorkerPoolSpecification],
-    pydantic.Field(discriminator="provider_type"),
-]
