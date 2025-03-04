@@ -14,8 +14,6 @@ here.
 """
 import logging
 from abc import ABCMeta, abstractmethod
-from collections.abc import Collection as AbcCollection
-from collections.abc import Iterable, Sequence
 from typing import Any, TypeVar, TypedDict, cast
 
 from django.contrib.auth.models import AnonymousUser
@@ -24,20 +22,12 @@ from debusine.artifacts.models import (
     ArtifactCategory,
     BareDataCategory,
     CollectionCategory,
-    DebianBinaryPackage,
-    DebianBinaryPackages,
-    DebianPackageBuildLog,
-    DebianSourcePackage,
-    DebianUpload,
-    get_source_package_name,
 )
 from debusine.client.models import (
     LookupChildType,
     model_to_json_serializable_dict,
 )
 from debusine.db.models import (
-    Artifact,
-    ArtifactRelation,
     Collection,
     CollectionItem,
     TaskDatabase,
@@ -46,12 +36,7 @@ from debusine.db.models import (
     Workspace,
 )
 from debusine.db.models.work_requests import InternalTaskError
-from debusine.server.collections.lookup import (
-    LookupResult,
-    lookup_multiple,
-    lookup_single,
-    reconstruct_lookup,
-)
+from debusine.server.collections.lookup import lookup_multiple, lookup_single
 from debusine.server.tasks.base import BaseServerTask
 from debusine.server.workflows.models import (
     BaseWorkflowData,
@@ -372,99 +357,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
                 ),
             )
 
-    def get_available_architectures(
-        self, *, vendor: str, codename: str
-    ) -> set[str]:
-        """Get architectures available for use with this vendor/codename."""
-        architectures = set()
-
-        for result in lookup_multiple(
-            LookupMultiple.parse_obj(
-                {"collection": vendor, "data__codename": codename}
-            ),
-            self.workspace,
-            user=self.work_request.created_by,
-            default_category=CollectionCategory.ENVIRONMENTS,
-            expect_type=LookupChildType.ARTIFACT,
-        ):
-            architectures.add(result.artifact.data.get("architecture"))
-
-        architectures.add("all")
-
-        return architectures
-
-    @staticmethod
-    def lookup_result_architecture(result: LookupResult) -> str:
-        """Get architecture from result of looking up an artifact."""
-        architecture: str | None
-
-        if result.artifact is not None:
-            artifact_data = result.artifact.create_data()
-            match artifact_data:
-                case DebianBinaryPackages():
-                    architecture = artifact_data.architecture
-                case DebianBinaryPackage():
-                    architecture = artifact_data.deb_fields.get("Architecture")
-                case DebianUpload():
-                    architecture = artifact_data.changes_fields.get(
-                        "Architecture"
-                    )
-                case _:
-                    raise ArtifactHasNoArchitecture(f"{type(artifact_data)}")
-
-            assert isinstance(architecture, str)
-            return architecture
-
-        elif result.collection_item is not None:
-            architecture = result.collection_item.data.get("architecture")
-            if isinstance(architecture, str):
-                return architecture
-
-        else:
-            raise ValueError(
-                "Unexpected result: must have collection_item or artifact"
-            )
-
-        raise ValueError(
-            f"Cannot determine architecture for lookup result: {result}"
-        )
-
-    def filter_artifact_lookup_by_arch(
-        self, lookup: LookupMultiple, architectures: Iterable[str]
-    ) -> LookupMultiple:
-        """Filter an artifact lookup by architecture."""
-        results = lookup_multiple(
-            lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
-        )
-        relevant: list[LookupSingle] = []
-        for result in results:
-            arch_in_lookup = self.lookup_result_architecture(result)
-            if arch_in_lookup in architectures:
-                relevant.append(reconstruct_lookup(result))
-
-        return LookupMultiple.parse_obj(sorted(relevant))
-
-    def get_architectures(self, lookup: LookupMultiple) -> set[str]:
-        """
-        Return set with all the architectures in the artifacts from the lookup.
-
-        The architectures are extracted from each lookup result using
-        :py:meth:`lookup_result_architecture`.
-        """
-        results = lookup_multiple(
-            lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT_OR_PROMISE,
-        )
-
-        return {self.lookup_result_architecture(result) for result in results}
-
     def lookup_singleton_collection(
         self,
         category: CollectionCategory,
@@ -483,167 +375,6 @@ class Workflow(BaseServerTask[WD, DTD], metaclass=ABCMeta):
     def _execute(self) -> bool:
         """Unused abstract method from BaseTask: populate() is used instead."""
         raise NotImplementedError()
-
-    @staticmethod
-    def follow_artifact_relation(
-        artifact: Artifact,
-        relation_type: ArtifactRelation.Relations,
-        category: ArtifactCategory,
-    ) -> Artifact:
-        """Follow relations from artifact to find an artifact of category."""
-        try:
-            relation = artifact.relations.get(
-                type=relation_type, target__category=category
-            )
-        except ArtifactRelation.DoesNotExist:
-            raise TaskConfigError(
-                f"Unable to find an artifact of category {category.value} with "
-                f'a relationship of type {relation_type} from "{artifact}"'
-            )
-        except ArtifactRelation.MultipleObjectsReturned:
-            raise TaskConfigError(
-                f"Multiple artifacts of category {category.value} with "
-                f'a relationship of type {relation_type} from "{artifact}" '
-                f"found"
-            )
-        return relation.target
-
-    @classmethod
-    def locate_debian_source_package(
-        cls, configuration_key: str, artifact: Artifact
-    ) -> Artifact:
-        """
-        Accept a debian:upload or debian:source-package in a workflow.
-
-        Resolve to the debian:source-package.
-        """
-        cls.ensure_artifact_categories(
-            configuration_key=configuration_key,
-            category=artifact.category,
-            expected=[ArtifactCategory.SOURCE_PACKAGE, ArtifactCategory.UPLOAD],
-        )
-        match artifact.category:
-            case ArtifactCategory.SOURCE_PACKAGE:
-                return artifact
-            case ArtifactCategory.UPLOAD:
-                return cls.follow_artifact_relation(
-                    artifact,
-                    ArtifactRelation.Relations.EXTENDS,
-                    ArtifactCategory.SOURCE_PACKAGE,
-                )
-            case _ as unreachable:  # pragma: no cover
-                raise AssertionError(
-                    f"Unexpected artifact category: {unreachable}"
-                )
-
-    def locate_debian_source_package_lookup(
-        self, configuration_key: str, lookup: LookupSingle
-    ) -> LookupSingle:
-        """
-        Return a lookup to a debian:source-package.
-
-        If the specified lookup returns a debian:source-package, return it.
-        If it returns a debian:upload, find the related debian:source-package
-        and return a lookup to it.
-        """
-        artifact = lookup_single(
-            lookup,
-            self.workspace,
-            user=self.work_request.created_by,
-            workflow_root=self.work_request.get_workflow_root(),
-            expect_type=LookupChildType.ARTIFACT,
-        ).artifact
-        if artifact.category == ArtifactCategory.UPLOAD:
-            source_package = self.locate_debian_source_package(
-                configuration_key, artifact
-            )
-            return f"{source_package.id}@artifacts"
-        self.ensure_artifact_categories(
-            configuration_key=configuration_key,
-            category=artifact.category,
-            expected=[ArtifactCategory.SOURCE_PACKAGE],
-        )
-        return lookup
-
-    @classmethod
-    def get_source_package_names(
-        cls,
-        results: Sequence[LookupResult],
-        *,
-        configuration_key: str,
-        artifact_expected_categories: AbcCollection[ArtifactCategory],
-    ) -> list[str]:
-        """
-        Return a sorted list of source package names from results.
-
-        It ensures that:
-
-        - The `LookupResult` objects contain either an artifact or promise.
-        - Artifacts belong to the artifact_expected_categories.
-        - If `LookupResult` is a promise: extracts the name from the promise
-          data "source_package_name".
-
-        :param results: A sequence of `LookupResult` objects representing
-          artifacts to be processed. Each entry is expected to be either an
-          artifact or a promise.
-        :param configuration_key: A string used by
-          `cls.ensure_artifact_categories` for the exception message.
-        :param artifact_expected_categories: valid `ArtifactCategory` that
-          artifacts must belong to.
-        :return: A sorted list of source package names.
-        """
-        source_package_names = set()
-
-        for result in results:
-            # lookup_multiple expect_type: only artifacts or promises
-            match result.result_type:
-                case CollectionItem.Types.ARTIFACT:
-                    assert result.artifact is not None
-                    category = result.artifact.category
-
-                    cls.ensure_artifact_categories(
-                        configuration_key=configuration_key,
-                        category=category,
-                        expected=artifact_expected_categories,
-                    )
-                    artifact_data = result.artifact.create_data()
-
-                    assert isinstance(
-                        artifact_data,
-                        (
-                            DebianSourcePackage,
-                            DebianUpload,
-                            DebianBinaryPackage,
-                            DebianBinaryPackages,
-                            DebianPackageBuildLog,
-                        ),
-                    )
-                    source_package_names.add(
-                        get_source_package_name(artifact_data)
-                    )
-
-                case _:
-                    # Makes coverage happy
-                    # It's a promise.
-                    assert result.result_type == CollectionItem.Types.BARE
-                    assert result.collection_item is not None
-
-                    cls.ensure_artifact_categories(
-                        configuration_key=configuration_key,
-                        category=result.collection_item.data[
-                            "promise_category"
-                        ],
-                        expected=artifact_expected_categories,
-                    )
-
-                    if (
-                        package_name := result.collection_item.data.get(
-                            "source_package_name"
-                        )
-                    ) is not None:
-                        source_package_names.add(package_name)
-
-        return sorted(source_package_names)
 
 
 def orchestrate_workflow(work_request: WorkRequest) -> None:

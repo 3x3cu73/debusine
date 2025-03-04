@@ -15,7 +15,7 @@ from debusine.assets import KeyPurpose
 from debusine.client.models import LookupChildType
 from debusine.db.context import context
 from debusine.db.models import Artifact, TaskDatabase, WorkRequest
-from debusine.server.workflows import DebianPipelineWorkflow
+from debusine.server.workflows import DebianPipelineWorkflow, workflow_utils
 from debusine.server.workflows.base import (
     WorkflowRunError,
     orchestrate_workflow,
@@ -136,7 +136,9 @@ class DebianPipelineWorkflowTests(TestCase):
             ),
         )
         workflow = DebianPipelineWorkflow(wr)
-        self.assertEqual(workflow.source_package, upload_artifacts.source)
+        self.assertEqual(
+            workflow_utils.source_package(workflow), upload_artifacts.source
+        )
 
     def test_populate_use_available_architectures(self) -> None:
         """
