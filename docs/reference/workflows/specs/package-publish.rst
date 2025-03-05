@@ -137,8 +137,3 @@ to ``copies`` as follows:
 * ``target_collection``: target task history collection
 * ``unembargo``: ``{unembargo}``
 * ``replace``: ``{replace}``
-
-.. todo::
-
-   Copying into :ref:`debusine:task-history <collection-task-history>` still
-   needs to be added once that collection is fully implemented.
