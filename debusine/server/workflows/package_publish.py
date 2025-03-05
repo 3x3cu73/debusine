@@ -67,14 +67,24 @@ class PackagePublishWorkflow(
         ]
 
         if self.data.binary_artifacts.__root__:
-            source_build_logs_collection = self.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS
-            )
-            target_build_logs_collection = self.lookup_singleton_collection(
-                CollectionCategory.PACKAGE_BUILD_LOGS,
-                workspace=target_workspace,
-            )
-            if source_build_logs_collection != target_build_logs_collection:
+            try:
+                source_build_logs_collection = self.lookup_singleton_collection(
+                    CollectionCategory.PACKAGE_BUILD_LOGS
+                )
+            except KeyError:
+                source_build_logs_collection = None
+            try:
+                target_build_logs_collection = self.lookup_singleton_collection(
+                    CollectionCategory.PACKAGE_BUILD_LOGS,
+                    workspace=target_workspace,
+                )
+            except KeyError:
+                target_build_logs_collection = None
+            if (
+                source_build_logs_collection is not None
+                and target_build_logs_collection is not None
+                and source_build_logs_collection != target_build_logs_collection
+            ):
                 copies.append(
                     CopyCollectionItemsCopies(
                         source_items=LookupMultiple.parse_obj(
@@ -86,6 +96,45 @@ class PackagePublishWorkflow(
                             }
                         ),
                         target_collection=target_build_logs_collection.id,
+                        unembargo=self.data.unembargo,
+                        replace=self.data.replace,
+                    )
+                )
+
+            try:
+                source_task_history_collection = (
+                    self.lookup_singleton_collection(
+                        CollectionCategory.TASK_HISTORY
+                    )
+                )
+            except KeyError:
+                source_task_history_collection = None
+            try:
+                target_task_history_collection = (
+                    self.lookup_singleton_collection(
+                        CollectionCategory.TASK_HISTORY,
+                        workspace=target_workspace,
+                    )
+                )
+            except KeyError:
+                target_task_history_collection = None
+            if (
+                source_task_history_collection is not None
+                and target_task_history_collection is not None
+                and source_task_history_collection
+                != target_task_history_collection
+            ):
+                copies.append(
+                    CopyCollectionItemsCopies(
+                        source_items=LookupMultiple.parse_obj(
+                            {
+                                "collection": source_task_history_collection.id,
+                                "lookup__same_workflow": (
+                                    self.data.binary_artifacts
+                                ),
+                            }
+                        ),
+                        target_collection=target_task_history_collection.id,
                         unembargo=self.data.unembargo,
                         replace=self.data.replace,
                     )
