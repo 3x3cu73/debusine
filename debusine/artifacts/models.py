@@ -137,7 +137,7 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
     # from debusine.tasks here.
     task_type: str
     task_name: str
-    subject: str
+    subject: str | None = None
     context: str | None = None
     timestamp: int
     work_request_id: int
@@ -148,9 +148,6 @@ class DebusineHistoricalTaskRun(BaseArtifactDataModel):
 
     _validate_task_type = pydantic.validator("task_type", allow_reuse=True)(
         _validate_task_type
-    )
-    _validate_context = pydantic.validator("context", allow_reuse=True)(
-        _validate_no_colons
     )
 
 

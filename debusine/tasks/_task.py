@@ -64,6 +64,7 @@ from debusine.tasks.executors import (
     executor_class,
 )
 from debusine.tasks.models import (
+    ActionRecordInTaskHistory,
     BackendType,
     BaseDynamicTaskData,
     BaseDynamicTaskDataWithExecutor,
@@ -659,7 +660,10 @@ class BaseTask(Generic[TD, DTD], metaclass=ABCMeta):
         This allows tasks to provide actions that are processed by the
         server at various points in the lifecycle of the work request.
         """
-        return []
+        event_reactions: list[EventReaction] = []
+        if event_name in {"on_success", "on_failure"}:
+            event_reactions.append(ActionRecordInTaskHistory())
+        return event_reactions
 
 
 class BaseExternalTask(BaseTask[TD, DTD], Generic[TD, DTD], metaclass=ABCMeta):
