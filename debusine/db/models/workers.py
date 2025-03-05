@@ -102,7 +102,7 @@ class WorkerManager(models.Manager["Worker"]):
                     ),
                 ),
                 default=Extract(
-                    Now() - Greatest("registered_at", "connected_at"),
+                    Now() - Greatest("registered_at", "instance_created_at"),
                     "epoch",
                 ),
             )

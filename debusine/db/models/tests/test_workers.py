@@ -256,7 +256,7 @@ class WorkerManagerTests(TestCase):
             'worker-a', Token.objects.create(enabled=True)
         )
         worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.connected_at = timezone.now() - datetime.timedelta(days=1)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
         worker.save()
 
         idle_time = (
@@ -271,7 +271,7 @@ class WorkerManagerTests(TestCase):
             'worker-a', Token.objects.create(enabled=True)
         )
         worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.connected_at = timezone.now() - datetime.timedelta(days=1)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
         worker.save()
         work_request = self.playground.create_work_request(worker=worker)
         work_request.mark_running()
@@ -289,7 +289,7 @@ class WorkerManagerTests(TestCase):
             'worker-a', Token.objects.create(enabled=True)
         )
         worker.registered_at = timezone.now() - datetime.timedelta(days=2)
-        worker.connected_at = timezone.now() - datetime.timedelta(days=1)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
         worker.save()
         work_request = self.playground.create_work_request(worker=worker)
         work_request.mark_running()
