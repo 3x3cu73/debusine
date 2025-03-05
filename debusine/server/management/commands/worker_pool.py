@@ -122,7 +122,7 @@ class Command(DebusineBaseCommand):
 
     def cleanup_arguments(self, *args: Any, **options: Any) -> None:
         """Clean up objects created by parsing arguments."""
-        for opt in ["configuration", "limits"]:
+        for opt in ["specifications", "limits"]:
             if options.get(opt) and options[opt] != sys.stdin:
                 options[opt].close()
 
