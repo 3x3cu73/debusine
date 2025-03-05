@@ -16,7 +16,6 @@ from debusine.assets import (
 )
 from debusine.db.models import ScopeWorkerPool, Worker, WorkerPool
 from debusine.server.worker_pools import (
-    AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPool,
     DummyWorkerPoolSpecification,
@@ -76,11 +75,7 @@ class WorkerPoolTests(TestCase):
                 ),
             )
         )
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="launch-template-1")
-            ],
-        )
+        specifications = AWSEC2WorkerPoolSpecification(launch_templates=[])
         worker_pool = WorkerPool(
             name="foo",
             specifications=specifications.dict(),

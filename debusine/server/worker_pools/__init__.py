@@ -15,7 +15,6 @@ from debusine.server.worker_pools.base import (
 )
 from debusine.server.worker_pools.dummy import DummyWorkerPool
 from debusine.server.worker_pools.models import (
-    AWSEC2AllocationStrategy,
     AWSEC2InstanceType,
     AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
@@ -27,7 +26,6 @@ from debusine.server.worker_pools.models import (
 )
 
 __all__ = [
-    "AWSEC2AllocationStrategy",
     "AWSEC2InstanceType",
     "AWSEC2LaunchTemplate",
     "AWSEC2WorkerPool",

@@ -89,6 +89,13 @@ class DummyWorkerPoolSpecification(
 # Amazon AWS EC2:
 
 
+class DebusineInstallSource(StrEnum):
+    """Source for installing debusine-worker."""
+
+    BACKPORTS = "backports"
+    DAILY_BUILDS = "daily-builds"
+
+
 class AWSEC2InstanceType(StrEnum):
     """Type of AWS EC2 Instances to launch."""
 
@@ -96,29 +103,46 @@ class AWSEC2InstanceType(StrEnum):
     SPOT = "spot"
 
 
-class AWSEC2AllocationStrategy(StrEnum):
-    """
-    Allocation Strategy for AWS EC2 Instances.
+class MinMaxRequirements(BaseWorkerPoolDataModel):
+    """Minimum and Optional Maximum Requirements."""
 
-    https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-fleet-allocation-strategy.html
-    """
+    Min: int
+    Max: int | None = None
 
-    # Both:
-    LOWEST_PRICE = "lowest-price"
-    # Spot:
-    DIVERSIFIED = "diversified"
-    CAPACITY_OPTIMIZED = "capacity-optimized"
-    CAPACITY_OPTIMIZED_PRIORITIZED = "capacity-optimized-prioritized"
-    PRICE_CAPACITY_OPTIMIZED = "price-capacity-optimized"
-    # On-Demand:
-    PRIORITIZED = "prioritized"
+
+class AWSInstanceRequirementFilterEnum(StrEnum):
+    """Values for AWSEC2InstanceRequirements options that select features."""
+
+    INCLUDED = "included"
+    EXCLUDED = "excluded"
+    REQUIRED = "required"
+
+
+class AWSEC2InstanceRequirements(BaseWorkerPoolDataModel):
+    """AWS EC2 Instance Requirements."""
+
+    VCpuCount: MinMaxRequirements
+    MemoryMiB: MinMaxRequirements
+    MemoryGiBPerVCpu: MinMaxRequirements | None = None
+    SpotMaxPricePercentageOverLowestPrice: int | None = None
+    MaxSpotPriceAsPercentageOfOptimalOnDemandPrice: int | None = None
+    BurstablePerformance: AWSInstanceRequirementFilterEnum = (
+        AWSInstanceRequirementFilterEnum.EXCLUDED
+    )
 
 
 class AWSEC2LaunchTemplate(BaseWorkerPoolDataModel):
     """AWS EC2 Launch Template."""
 
-    launch_template_id: str
-    priority: int | None = None
+    EbsOptimized: bool = False
+    ImageId: str
+    KeyName: str | None = None
+    SecurityGroupIds: list[str]
+    InstanceRequirements: AWSEC2InstanceRequirements
+    # In GiB:
+    root_device_size: int | None = None
+    swap_size: int | None = None
+    tags: dict[str, str] = {}
 
 
 class AWSEC2WorkerPoolSpecification(
@@ -129,8 +153,8 @@ class AWSEC2WorkerPoolSpecification(
     provider_type: Literal[CloudProvidersType.AWS] = CloudProvidersType.AWS
     launch_templates: list[AWSEC2LaunchTemplate]
     instance_type: AWSEC2InstanceType = AWSEC2InstanceType.SPOT
-    allocation_strategy: AWSEC2AllocationStrategy = (
-        AWSEC2AllocationStrategy.LOWEST_PRICE
-    )
     # Spot:
-    max_total_price: int | None = None
+    max_spot_price_per_hour: float | None = None
+    debusine_install_source: DebusineInstallSource = (
+        DebusineInstallSource.BACKPORTS
+    )

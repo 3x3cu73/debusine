@@ -50,7 +50,6 @@ from debusine.db.models import (
 from debusine.db.models.scopes import ScopeRole
 from debusine.db.playground import scenarios
 from debusine.server.worker_pools.models import (
-    AWSEC2LaunchTemplate,
     AWSEC2WorkerPoolSpecification,
     DummyWorkerPoolSpecification,
     WorkerPoolLimits,
@@ -147,11 +146,7 @@ class PlaygroundTest(django.test.TestCase, TestCase):
     def test_create_worker_pool_explicit(self) -> None:
         playground = Playground()
         provider_account = playground.create_cloud_provider_account_asset()
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="template-a")
-            ]
-        )
+        specifications = AWSEC2WorkerPoolSpecification(launch_templates=[])
         limits = WorkerPoolLimits(max_active_instances=42)
         pool = playground.create_worker_pool(
             name="foo",
