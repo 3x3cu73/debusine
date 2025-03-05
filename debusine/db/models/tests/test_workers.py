@@ -9,6 +9,7 @@
 
 """Unit tests for the worker models."""
 
+import datetime
 from typing import ClassVar
 
 from django.utils import timezone
@@ -234,6 +235,73 @@ class WorkerManagerTests(TestCase):
     def test_get_worker_or_none_return_none(self) -> None:
         """WorkerManager.get_worker_or_none() return None."""
         self.assertIsNone(Worker.objects.get_worker_or_none('does-not-exist'))
+
+    def test_with_idle_time_no_work_requests_not_connected(self) -> None:
+        """Test idle_time with no work requests assigned and never connected."""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', Token.objects.create(enabled=True)
+        )
+        worker.registered_at = timezone.now() - datetime.timedelta(days=1)
+        worker.save()
+
+        idle_time = (
+            Worker.objects.with_idle_time().get(pk=worker.pk)
+        ).idle_time  # type: ignore[attr-defined]
+        self.assertGreaterEqual(idle_time, 86400)
+        self.assertLessEqual(idle_time, 86400 + 3600)
+
+    def test_with_idle_time_no_work_requests_connected(self) -> None:
+        """Compute idle_time with no work requests assigned and connected."""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', Token.objects.create(enabled=True)
+        )
+        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.save()
+
+        idle_time = (
+            Worker.objects.with_idle_time().get(pk=worker.pk)
+        ).idle_time  # type: ignore[attr-defined]
+        self.assertGreaterEqual(idle_time, 86400)
+        self.assertLessEqual(idle_time, 86400 + 3600)
+
+    def test_with_idle_time_running_task(self) -> None:
+        """Compute idle_time with a running task."""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', Token.objects.create(enabled=True)
+        )
+        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.save()
+        work_request = self.playground.create_work_request(worker=worker)
+        work_request.mark_running()
+        worker.refresh_from_db()
+        self.assertTrue(worker.is_busy())
+
+        idle_time = (
+            Worker.objects.with_idle_time().get(pk=worker.pk)
+        ).idle_time  # type: ignore[attr-defined]
+        self.assertGreaterEqual(idle_time, 0)
+
+    def test_with_idle_time_completed_task(self) -> None:
+        """Compute idle_time with a running task."""
+        worker = Worker.objects.create_with_fqdn(
+            'worker-a', Token.objects.create(enabled=True)
+        )
+        worker.registered_at = timezone.now() - datetime.timedelta(days=2)
+        worker.instance_created_at = timezone.now() - datetime.timedelta(days=1)
+        worker.save()
+        work_request = self.playground.create_work_request(worker=worker)
+        work_request.mark_running()
+        work_request.mark_completed(WorkRequest.Results.SUCCESS)
+        work_request.completed_at = timezone.now() - datetime.timedelta(hours=6)
+        work_request.save()
+
+        idle_time = (
+            Worker.objects.with_idle_time().get(pk=worker.pk)
+        ).idle_time  # type: ignore[attr-defined]
+        self.assertGreaterEqual(idle_time, 6 * 3600)
+        self.assertLessEqual(idle_time, 7 * 3600)
 
 
 class WorkerTests(TestCase):
