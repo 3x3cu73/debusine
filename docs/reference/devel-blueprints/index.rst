@@ -11,7 +11,6 @@ Development blueprints
     ui-views
     package-upload
     task-configuration
-    task-statistics
     build-instructions
     scoped-urls
     debian-pipeline
