@@ -5,6 +5,7 @@ Reference for debusine contributors
 ===================================
 
 .. toctree::
+   :maxdepth: 3
 
    design-goals
    Team organization <development-team-organization>
