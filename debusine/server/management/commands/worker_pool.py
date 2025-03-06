@@ -195,22 +195,20 @@ class Command(DebusineBaseCommand):
     ) -> NoReturn:
         """Delete the worker pool."""
         with transaction.atomic():
-            pool_workers = Worker.objects.select_for_update().filter(
-                worker_pool=worker_pool
-            )
-            running_workers = pool_workers.filter(
-                instance_created_at__isnull=False
-            )
-            if running_workers.exists() and not force:
+            if worker_pool.workers_running.exists() and not force:
                 raise CommandError(
                     (
                         f"Worker pool {worker_pool.name!r} has "
-                        f"{running_workers.count()} running workers."
+                        f"{worker_pool.workers_running.count()} running "
+                        f"workers."
                     ),
                     returncode=1,
                 )
-            # TODO: Attempt to shut down running workers
-            pool_workers.delete()
+
+            for worker in worker_pool.workers_running:
+                worker_pool.terminate_worker(worker)
+
+            Worker.objects.filter(worker_pool=worker_pool).delete()
             worker_pool.delete()
         raise SystemExit(0)
 

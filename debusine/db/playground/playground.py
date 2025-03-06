@@ -42,6 +42,7 @@ from debusine.assets import (
     BaseAssetDataModel,
     CloudProviderAccountData,
     CloudProvidersType,
+    DummyProviderAccountData,
     KeyPurpose,
     SigningKeyData,
 )
@@ -78,8 +79,9 @@ from debusine.db.models.permissions import (
 from debusine.db.tests.utils import _calculate_hash_from_data
 from debusine.server.collections.lookup import lookup_single
 from debusine.server.file_backend.interface import FileBackendInterface
-from debusine.server.worker_pools.models import (
+from debusine.server.worker_pools import (
     AWSEC2WorkerPoolSpecification,
+    DummyWorkerPoolSpecification,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
 )
@@ -547,7 +549,7 @@ class Playground(ArtifactPlayground):
     @context.disable_permission_checks()
     def create_worker_pool(
         self,
-        name: str,
+        name: str = "test",
         enabled: bool = True,
         architectures: list[str] | None = None,
         tags: list[str] | None = None,
@@ -567,6 +569,8 @@ class Playground(ArtifactPlayground):
         if specifications is None:
             provider_type = provider_account.data["provider_type"]
             match provider_type:
+                case CloudProvidersType.DUMMY:
+                    specifications = DummyWorkerPoolSpecification()
                 case CloudProvidersType.AWS:
                     specifications = AWSEC2WorkerPoolSpecification(
                         launch_templates=[]
@@ -1118,21 +1122,27 @@ class Playground(ArtifactPlayground):
     def create_cloud_provider_account_asset(
         self,
         data: CloudProviderAccountData | None = None,
+        cloud_provider: CloudProvidersType | None = None,
         workspace: Workspace | None = None,
         created_by: User | None = None,
         created_by_work_request: WorkRequest | None = None,
     ) -> Asset:
         """Create a debusine:cloud-provider-account asset."""
         if data is None:
-            data = AWSProviderAccountData(
-                name="test",
-                configuration=AWSProviderAccountConfiguration(
-                    region_name="test-region"
-                ),
-                credentials=AWSProviderAccountCredentials(
-                    access_key_id="access-key", secret_access_key="secret-key"
-                ),
-            )
+            match cloud_provider:
+                case CloudProvidersType.AWS:
+                    data = AWSProviderAccountData(
+                        name="test",
+                        configuration=AWSProviderAccountConfiguration(
+                            region_name="test-region"
+                        ),
+                        credentials=AWSProviderAccountCredentials(
+                            access_key_id="access-key",
+                            secret_access_key="secret-key",
+                        ),
+                    )
+                case _:
+                    data = DummyProviderAccountData(name="test")
         return self.create_asset(
             category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
             data=data,

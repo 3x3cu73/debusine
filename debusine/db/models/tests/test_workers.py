@@ -185,6 +185,21 @@ class WorkerManagerTests(TestCase):
         self.assertEqual(worker.worker_type, WorkerType.EXTERNAL)
         self.assertIsNotNone(worker.pk)
 
+    def test_create_pool_members(self) -> None:
+        worker_pool = self.playground.create_worker_pool(name="pool")
+        # 1 existing worker in the middle of our scheme
+        Worker.objects.create_with_fqdn(
+            "pool-002", token=Token.objects.create()
+        )
+
+        Worker.objects.create_pool_members(worker_pool, 3)
+        self.assertQuerySetEqual(
+            Worker.objects.filter(worker_pool=worker_pool)
+            .order_by("name")
+            .values_list("name", flat=True),
+            ["pool-001", "pool-003", "pool-004"],
+        )
+
     def test_get_or_create_celery(self) -> None:
         """WorkerManager.get_or_create_celery returns a Celery worker."""
         worker = Worker.objects.get_or_create_celery()

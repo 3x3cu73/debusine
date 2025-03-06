@@ -119,6 +119,7 @@ class CloudProvidersType(StrEnum):
 
     AWS = "aws"
     HETZNER = "hetzner"
+    DUMMY = "dummy"
 
 
 class AWSProviderAccountConfiguration(BaseAssetDataModel):
@@ -175,7 +176,23 @@ class HetznerProviderAccountData(
     credentials: HetznerProviderAccountCredentials
 
 
+class DummyProviderAccountData(
+    BaseRegisteredAssetDataModel,
+    category=AssetCategory.CLOUD_PROVIDER_ACCOUNT,
+    discriminator="provider_type",
+):
+    """Data for a debusine:cloud-provider-account asset for test cases."""
+
+    provider_type: Literal[CloudProvidersType.DUMMY] = CloudProvidersType.DUMMY
+    name: str
+    secret: str = "secret"
+
+
 CloudProviderAccountData = Annotated[
-    Union[AWSProviderAccountData, HetznerProviderAccountData],
+    Union[
+        AWSProviderAccountData,
+        HetznerProviderAccountData,
+        DummyProviderAccountData,
+    ],
     pydantic.Field(discriminator="provider_type"),
 ]

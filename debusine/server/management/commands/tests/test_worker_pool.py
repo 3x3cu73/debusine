@@ -10,18 +10,19 @@
 """Tests for the management command worker_pool."""
 
 from io import StringIO
+from unittest import mock
 
 import yaml
 from django.core.management.base import CommandError
 from django.test import override_settings
 
-from debusine.assets import AWSProviderAccountData
-from debusine.db.models import WorkerPool
+from debusine.assets import DummyProviderAccountData
+from debusine.db.models import Worker, WorkerPool
 from debusine.django.management.tests import call_command
 from debusine.server.management.commands.worker_pool import Command
-from debusine.server.worker_pools.models import (
-    AWSEC2LaunchTemplate,
-    AWSEC2WorkerPoolSpecification,
+from debusine.server.worker_pools import (
+    DummyWorkerPool,
+    DummyWorkerPoolSpecification,
     WorkerPoolLimits,
 )
 from debusine.test.django import TestCase
@@ -35,8 +36,8 @@ class WorkerPoolCommandTests(TestCase):
         name = "test"
         provider_account = self.playground.create_cloud_provider_account_asset()
         provider_account_data = provider_account.data_model
-        assert isinstance(provider_account_data, AWSProviderAccountData)
-        specifications = AWSEC2WorkerPoolSpecification(launch_templates=[])
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications = DummyWorkerPoolSpecification(features=["foo"])
 
         stdout, stderr, exit_code = call_command(
             "worker_pool",
@@ -69,12 +70,8 @@ class WorkerPoolCommandTests(TestCase):
         name = "test"
         provider_account = self.playground.create_cloud_provider_account_asset()
         provider_account_data = provider_account.data_model
-        assert isinstance(provider_account_data, AWSProviderAccountData)
-        specifications = AWSEC2WorkerPoolSpecification(
-            launch_templates=[
-                AWSEC2LaunchTemplate(launch_template_id="template-a")
-            ]
-        )
+        assert isinstance(provider_account_data, DummyProviderAccountData)
+        specifications = DummyWorkerPoolSpecification(features=["something"])
         specifications_file = self.create_temporary_file(
             contents=specifications.json().encode()
         )
@@ -118,7 +115,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertEqual(pool.limits, limits.dict())
 
     def test_create_idempotent(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         specifications_file = self.create_temporary_file(
             contents=yaml.safe_dump(pool.specifications).encode()
         )
@@ -171,7 +168,7 @@ class WorkerPoolCommandTests(TestCase):
             )
 
     def test_delete(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "delete",
@@ -195,7 +192,7 @@ class WorkerPoolCommandTests(TestCase):
             )
 
     def test_delete_running_workers(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         self.playground.create_worker(worker_pool=pool)
         with self.assertRaisesRegex(
             CommandError, r"Worker pool 'test' has 1 running workers\."
@@ -206,8 +203,27 @@ class WorkerPoolCommandTests(TestCase):
                 "test",
             )
 
+    def test_delete_running_workers_force(self) -> None:
+        pool = self.playground.create_worker_pool()
+        worker = self.playground.create_worker(worker_pool=pool)
+        with mock.patch.object(
+            DummyWorkerPool, "terminate_worker"
+        ) as mock_terminate_worker:
+            stdout, stderr, exit_code = call_command(
+                "worker_pool",
+                "delete",
+                "test",
+                "--force",
+            )
+        self.assertEqual(stdout, "")
+        self.assertEqual(stderr, "")
+        self.assertEqual(exit_code, 0)
+        mock_terminate_worker.assert_called_once_with(worker)
+        self.assertFalse(WorkerPool.objects.filter(name="test").exists())
+        self.assertFalse(Worker.objects.filter(id=worker.id).exists())
+
     def test_enable(self) -> None:
-        pool = self.playground.create_worker_pool(name="test", enabled=False)
+        pool = self.playground.create_worker_pool(enabled=False)
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "enable",
@@ -222,7 +238,7 @@ class WorkerPoolCommandTests(TestCase):
         self.assertTrue(pool.enabled)
 
     def test_disable(self) -> None:
-        pool = self.playground.create_worker_pool(name="test")
+        pool = self.playground.create_worker_pool()
         stdout, stderr, exit_code = call_command(
             "worker_pool",
             "disable",

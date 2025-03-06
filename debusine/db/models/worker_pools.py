@@ -9,20 +9,26 @@
 
 """Data models for pools of workers."""
 
+from functools import cached_property
 from typing import TYPE_CHECKING
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import JSONField, QuerySet
 
 from debusine.db.models.scopes import Scope
-from debusine.server.worker_pools.models import (
+from debusine.server.worker_pools import (
     ScopeWorkerPoolLimits,
+    WorkerPoolInterface,
     WorkerPoolLimits,
     WorkerPoolSpecifications,
+    provider_interface,
+    worker_pool_specifications_model,
 )
 
 if TYPE_CHECKING:
     from django_stubs_ext.db.models import TypedModelMeta
+
+    from debusine.db.models.workers import Worker
 else:
     TypedModelMeta = object
 
@@ -67,7 +73,7 @@ class WorkerPool(models.Model):
     @property
     def specifications_model(self) -> WorkerPoolSpecifications:
         """Return the pydantic model for specifications."""
-        model = WorkerPoolSpecifications.parse_obj(self.specifications)
+        model = worker_pool_specifications_model(self.specifications)
         provider_model = self.provider_account.data_model
         assert hasattr(provider_model, "provider_type")
         if provider_model.provider_type != model.provider_type:
@@ -76,6 +82,48 @@ class WorkerPool(models.Model):
                 f"provider_account with a matching provider_type."
             )
         return model
+
+    @property
+    def workers_running(self) -> QuerySet["Worker"]:
+        """Return the Worker instances that are currently running."""
+        return self.worker_set.filter(instance_created_at__isnull=False)
+
+    @property
+    def workers_stopped(self) -> QuerySet["Worker"]:
+        """Return the Worker instances that are currently stopped."""
+        return self.worker_set.filter(instance_created_at__isnull=True)
+
+    @cached_property
+    def provider_interface(self) -> WorkerPoolInterface:
+        """Return a WorkerPoolInterface instance for this pool."""
+        return provider_interface(self)
+
+    def launch_workers(self, count: int) -> None:
+        """Launch count additional worker instances."""
+        from debusine.db.models.workers import Worker
+
+        available = self.workers_stopped.count()
+        if available < count:
+            Worker.objects.create_pool_members(self, count - available)
+
+        for worker in self.workers_stopped.order_by("name")[:count]:
+            self.provider_interface.launch_worker(worker)
+
+    def terminate_worker(self, worker: "Worker") -> None:
+        """Terminate the specified worker instance."""
+        if worker.worker_pool != self:
+            raise ValueError(
+                f"pool {self} cannot terminate worker"
+                f" for pool {worker.worker_pool}"
+            )
+
+        # Commit this early to avoid scheduling any more work on the worker
+        with transaction.atomic():
+            assert worker.token
+            worker.token.disable()
+
+        # Trigger worker termination
+        self.provider_interface.terminate_worker(worker)
 
 
 class ScopeWorkerPool(models.Model):

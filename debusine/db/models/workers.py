@@ -142,6 +142,33 @@ class WorkerManager(models.Manager["Worker"]):
             except IntegrityError:
                 counter += 1
 
+    def create_pool_members(
+        self,
+        worker_pool: WorkerPool,
+        count: int,
+    ) -> None:
+        """
+        Create count new External Workers in worker_pool.
+
+        Use throw-away tokens, they'll be replaced on instance start-up.
+        """
+        created = 0
+        index = 1
+        while created < count:
+            with transaction.atomic():
+                try:
+                    self.create(
+                        name=f"{worker_pool.name}-{index:03}",
+                        token=Token.objects.create(),
+                        worker_type=WorkerType.EXTERNAL,
+                        worker_pool=worker_pool,
+                        registered_at=timezone.now(),
+                    )
+                    created += 1
+                except IntegrityError:
+                    pass
+            index += 1
+
     def get_or_create_celery(self) -> "Worker":
         """Return a new Worker representing the Celery task queue."""
         try:
