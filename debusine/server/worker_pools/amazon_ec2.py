@@ -9,6 +9,7 @@
 
 """API for provisioning and managing AWS EC2 cloud workers."""
 
+from functools import lru_cache
 from typing import Any, TYPE_CHECKING
 
 import boto3
@@ -94,3 +95,18 @@ class AWSEC2WorkerPool(
                 ]
             )
         return config
+
+    @lru_cache
+    def _lookup_image_root_device_name(self, image_id: str) -> str:
+        """Look up the DeviceName of the root filesystem in the image."""
+        response = self.client.describe_images(ImageIds=[image_id])
+        images = response["Images"]
+        if len(images) != 1:
+            raise ValueError(
+                f"Found {len(images)} images instead of the expected 1"
+            )
+        image = images[0]
+
+        if image["RootDeviceType"] != "ebs":
+            raise ValueError(f"Image {image_id} is not EBS-backed")
+        return image["RootDeviceName"]

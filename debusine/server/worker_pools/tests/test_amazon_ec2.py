@@ -11,6 +11,8 @@
 
 from typing import Any
 
+from botocore import stub
+
 from debusine.assets import AWSProviderAccountData, CloudProvidersType
 from debusine.db.context import context
 from debusine.db.models import Asset, WorkerPool
@@ -130,3 +132,55 @@ class TestAWSEC2WorkerPool(TestCase):
             ],
         )
         self.assertGreater(len(config.runcmd), 0)
+
+    def test_lookup_image_root_device_name(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with stub.Stubber(worker_pool.client) as stubber:
+            stubber.add_response(
+                method="describe_images",
+                expected_params={"ImageIds": ["test-image"]},
+                service_response={
+                    "Images": [
+                        {
+                            "RootDeviceName": "/dev/xvda",
+                            "RootDeviceType": "ebs",
+                        }
+                    ]
+                },
+            )
+            root_device = worker_pool._lookup_image_root_device_name(
+                "test-image"
+            )
+        self.assertEqual(root_device, "/dev/xvda")
+
+    def test_lookup_image_root_device_name_no_image(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                ValueError, r"Found 0 images instead of the expected 1"
+            ),
+        ):
+            stubber.add_response(
+                method="describe_images",
+                expected_params={"ImageIds": ["test-image"]},
+                service_response={"Images": []},
+            )
+            worker_pool._lookup_image_root_device_name("test-image")
+
+    def test_lookup_image_root_device_name_instance_store(self) -> None:
+        worker_pool = self.get_worker_pool()
+        with (
+            stub.Stubber(worker_pool.client) as stubber,
+            self.assertRaisesRegex(
+                ValueError, r"Image test-image is not EBS-backed"
+            ),
+        ):
+            stubber.add_response(
+                method="describe_images",
+                expected_params={"ImageIds": ["test-image"]},
+                service_response={
+                    "Images": [{"RootDeviceType": "instance-store"}]
+                },
+            )
+            worker_pool._lookup_image_root_device_name("test-image")
