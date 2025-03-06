@@ -454,6 +454,19 @@ class ViewTestMixin(BaseDjangoTestCase):
         )
         self.assertEqual(ul.li[-1].form.get("action"), reverse("logout"))
 
+    def assertNavHasPlumbing(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page navbar has "Plumbing" drop down."""
+        a = self.assertHasElement(tree, "//a[@id='navbar-plumbing-actions']")
+        self.assertTextContentEqual(a, "Plumbing")
+
+    def assertNavNoPlumbing(
+        self, tree: lxml.objectify.ObjectifiedElement
+    ) -> None:
+        """Check that the page navbar has no "Plumbing" drop down."""
+        self.assertFalse(tree.xpath("//a[@id='navbar-plumbing-actions']"))
+
 
 def html_check_icon(value: bool) -> str:
     """Return HTML for check icon."""
